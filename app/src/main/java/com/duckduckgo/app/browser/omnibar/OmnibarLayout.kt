@@ -1058,6 +1058,12 @@ class OmnibarLayout @JvmOverloads constructor(
         }
     }
 
+    private fun cancelCustomTabAnimations() {
+        if (this::animatorHelper.isInitialized) {
+            animatorHelper.cancelAnimations(customTabViews())
+        }
+    }
+
     private fun cancelEasterEggLogoAnimation() {
         daxIcon.removeCallbacks(playEasterEggLogoWiggle)
         easterEggLogoAnimator?.cancel()
@@ -1207,6 +1213,10 @@ class OmnibarLayout @JvmOverloads constructor(
 
                     customTabShieldIcon.setOnClickListener { _ ->
                         omnibarItemPressedListener?.onCustomTabPrivacyDashboardPressed()
+                    }
+
+                    customTabToolbar.setOnClickListener {
+                        cancelCustomTabAnimations()
                     }
 
                     customTabToolbar.setOnLongClickListener {
