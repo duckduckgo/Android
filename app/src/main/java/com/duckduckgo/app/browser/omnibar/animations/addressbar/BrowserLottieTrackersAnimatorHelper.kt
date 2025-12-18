@@ -70,6 +70,7 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
     private lateinit var cookieScene: ViewGroup
     private lateinit var cookieViewBackground: View
     private var cookieCosmeticHide: Boolean = false
+    private var currentShieldViews: List<View> = emptyList()
 
     private var enqueueCookiesAnimation = false
     private var isCookiesAnimationRunning = false
@@ -103,6 +104,8 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
     ) {
         if (isCookiesAnimationRunning || isAdBlockingAnimationRunning || addressBarTrackersAnimator.isAnimationRunning) return
 
+        currentShieldViews = shieldViews
+
         addressBarTrackersAnimator.startAnimation(
             context = context,
             sceneRoot = sceneRoot,
@@ -122,7 +125,7 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
             },
         )
         sceneRoot.setOnClickListener {
-            cancelAnimations(omnibarViews)
+            cancelAnimations(omnibarViews, shieldViews)
         }
     }
 
@@ -275,12 +278,14 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
 
     override fun cancelAnimations(
         omnibarViews: List<View>,
+        shieldViews: List<View>,
     ) {
         conflatedJob.cancel()
         addressBarTrackersAnimator.cancelAnimation()
         stopCookiesAnimation()
         stopAdBlockingAnimation()
         omnibarViews.forEach { it.alpha = 1f }
+        shieldViews.forEach { it.alpha = 1f }
     }
 
     private fun tryToStartCookiesAnimation(
@@ -310,7 +315,7 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
         }
 
         hasCookiesAnimationBeenCanceled = false
-        val allOmnibarViews: List<View> = (omnibarViews).filterNotNull().toList()
+        val allOmnibarViews: List<View> = omnibarViews
         cookieView.show()
         cookieView.alpha = 0F
         cookieView.setAnimation(
@@ -434,6 +439,7 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
         if (this::firstScene.isInitialized) {
             TransitionManager.go(firstScene)
         }
+        currentShieldViews.forEach { it.alpha = 1f }
         cookieViewBackground.alpha = 0f
         cookieScene.gone()
         cookieView.gone()
