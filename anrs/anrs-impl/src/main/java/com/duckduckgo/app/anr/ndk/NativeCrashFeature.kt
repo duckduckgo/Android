@@ -54,6 +54,9 @@ interface NativeCrashFeature {
 
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
     fun nativeCrashReportsFullWebViewVersion(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun uploadMinidumps(): Toggle
 }
 
 @ContributesBinding(AppScope::class)
