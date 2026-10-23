@@ -6,6 +6,7 @@
         <activity android:name=".DuckAiUrlSettingsActivity" android:exported="false"/>
         <activity android:name=".DuckAiDevActivity" android:exported="false"/>
         <activity android:name=".DuckAiUsageWarningsDevActivity" android:exported="false"/>
+        <activity android:name=".locallm.LocalLlmChatActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
     </application>
 
 </manifest>

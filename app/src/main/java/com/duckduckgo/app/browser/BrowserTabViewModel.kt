@@ -324,6 +324,8 @@ import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.store.TabStatsBucketing
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.app.usage.search.SearchCountDao
+import com.duckduckgo.appbuildconfig.api.AppBuildConfig
+import com.duckduckgo.appbuildconfig.api.isInternalBuild
 import com.duckduckgo.autoconsent.api.AutoconsentResult
 import com.duckduckgo.autoconsent.impl.pixels.AutoConsentPixel
 import com.duckduckgo.autoconsent.impl.pixels.AutoconsentPixelManager
@@ -581,6 +583,7 @@ class BrowserTabViewModel @Inject constructor(
     private val omnibarRepository: OmnibarRepository,
     private val contentScopeScriptsSubscriptionEventPluginPoint: PluginPoint<ContentScopeScriptsSubscriptionEventPlugin>,
     private val pageContextJSHelper: PageContextJSHelper,
+    private val appBuildConfig: AppBuildConfig,
     private val tabPageContextRepository: TabPageContextRepository,
     private val syncStatusChangedObserver: SyncStatusChangedObserver,
     private val serpLogos: SerpLogos,
@@ -778,6 +781,7 @@ class BrowserTabViewModel @Inject constructor(
 
     private var autoCompleteJob = ConflatedJob()
     private var serpLogoJob = ConflatedJob()
+    private var localChatPageContextJob = ConflatedJob()
     private var favouriteSerpLogoUrl: String? = null
     private var pdfDownloadJob = ConflatedJob()
     private var suggestRedirectJob = ConflatedJob()
@@ -2719,6 +2723,7 @@ class BrowserTabViewModel @Inject constructor(
             if (androidBrowserConfig.storePageContext().isEnabled()) {
                 collectPageContext()
             }
+            if (appBuildConfig.isInternalBuild()) collectPageContextForLocalChat()
         }
     }
 
@@ -5956,6 +5961,18 @@ class BrowserTabViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Internal builds collect each finished page for the on-device model chat. Pages report finished while
+     * content is still filling in, so collect again once it has settled; the newest collection wins.
+     */
+    private fun collectPageContextForLocalChat() {
+        localChatPageContextJob += viewModelScope.launch {
+            if (!androidBrowserConfig.storePageContext().isEnabled()) collectPageContext()
+            delay(LOCAL_CHAT_PAGE_SETTLE_MS)
+            collectPageContext()
+        }
+    }
+
     fun collectPageContext() {
         viewModelScope.launch {
             val subscriptionEvent = pageContextJSHelper.collectPageContext()
@@ -6143,6 +6160,9 @@ class BrowserTabViewModel @Inject constructor(
         private const val UPGRADED_PROGRESS_THRESHOLD = 95
 
         private const val REFRESH_TRIGGER_DEBOUNCE_MILLIS = 200L
+
+        // Measured on Wikipedia: the full article arrived 1.7 s after the first, partial collection.
+        private const val LOCAL_CHAT_PAGE_SETTLE_MS = 2_000L
 
         // Minimum progress to show web content again after decided to hide web content (possible spoofing attack).
         // We think that progress is enough to assume next site has already loaded new content.

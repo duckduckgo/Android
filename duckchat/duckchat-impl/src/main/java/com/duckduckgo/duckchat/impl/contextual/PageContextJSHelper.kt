@@ -19,6 +19,7 @@ package com.duckduckgo.duckchat.impl.contextual
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.squareup.anvil.annotations.ContributesBinding
+import logcat.logcat
 import org.json.JSONObject
 import javax.inject.Inject
 
@@ -35,7 +36,9 @@ interface PageContextJSHelper {
 }
 
 @ContributesBinding(AppScope::class)
-class RealPageContextJSHelper @Inject constructor() : PageContextJSHelper {
+class RealPageContextJSHelper @Inject constructor(
+    private val latestPageContextStore: LatestPageContextStore,
+) : PageContextJSHelper {
     override suspend fun processPageContext(
         featureName: String,
         method: String,
@@ -48,6 +51,8 @@ class RealPageContextJSHelper @Inject constructor() : PageContextJSHelper {
 
         val serializedPageData = data?.optString(KEY_SERIALIZED_PAGE_DATA, null)
         if (!serializedPageData.isNullOrBlank()) {
+            latestPageContextStore.store(serializedPageData)
+            logcat { "LocalLlm: page context collected, ${serializedPageData.length} chars serialized" }
             return serializedPageData
         }
         return null

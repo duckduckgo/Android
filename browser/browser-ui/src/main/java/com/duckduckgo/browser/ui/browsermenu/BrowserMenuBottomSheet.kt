@@ -161,6 +161,9 @@ class BrowserMenuBottomSheet(
     val duckAiNewVoiceChatMenuItem: MenuItemView
         get() = duckAiSectionBinding.duckAiNewVoiceChatMenuItem
 
+    val duckAiNewLocalChatMenuItem: MenuItemView
+        get() = duckAiSectionBinding.duckAiNewLocalChatMenuItem
+
     val duckChatHistoryMenuItem: MenuItemView
         get() = duckAiSectionBinding.duckAiChatsMenuItem
 

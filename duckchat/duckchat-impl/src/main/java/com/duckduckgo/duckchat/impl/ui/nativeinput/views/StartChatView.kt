@@ -94,7 +94,10 @@ class StartChatView @JvmOverloads constructor(
         val scope = findViewTreeLifecycleOwner()?.lifecycleScope ?: return
         visibilityJob?.cancel()
         visibilityJob = viewModel.isVisible
-            .onEach { visible ->
+            .onEach { browserVisible ->
+                // The context check can let the plugin through before an edit surface publishes its own context,
+                // and isVisible follows the browser tab's state, so edit surfaces opt out here.
+                val visible = browserVisible && host?.isEditSurface() != true
                 isVisible = visible
                 (parent as? View)?.isVisible = visible
             }

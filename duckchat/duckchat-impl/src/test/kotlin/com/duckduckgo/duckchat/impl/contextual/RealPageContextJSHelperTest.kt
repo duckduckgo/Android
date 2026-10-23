@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RealPageContextJSHelperTest {
 
-    private val testee = RealPageContextJSHelper()
+    private val testee = RealPageContextJSHelper(LatestPageContextStore())
 
     @Test
     fun whenNonCollectionResultMethodThenReturnsNull() = runTest {

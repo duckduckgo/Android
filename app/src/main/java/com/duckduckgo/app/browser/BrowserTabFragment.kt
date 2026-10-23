@@ -348,6 +348,7 @@ import com.duckduckgo.duckchat.api.DuckChatHistorySource
 import com.duckduckgo.duckchat.api.InputMode
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState.InteractionLock
 import com.duckduckgo.duckchat.impl.contextual.DuckChatContextualSharedViewModel
+import com.duckduckgo.duckchat.impl.contextual.LocalModelChatParams
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.js.messaging.api.JsCallbackData
 import com.duckduckgo.js.messaging.api.JsMessageCallback
@@ -1886,6 +1887,15 @@ class BrowserTabFragment :
                 pixel.fire(DuckChatPixelName.DUCK_CHAT_VOICE_ENTRY_TAPPED_COUNT)
                 pixel.fire(DuckChatPixelName.DUCK_CHAT_VOICE_ENTRY_TAPPED_DAILY, type = Daily())
                 duckChat.openVoiceDuckChat(DuckChatEntryPoint.VOICE)
+            }
+            // Only internal builds register a screen for LocalModelChatParams, so the item stays hidden elsewhere.
+            globalActivityStarter.startIntent(requireContext(), LocalModelChatParams)?.let { localChatIntent ->
+                duckAiNewLocalChatMenuItem.isVisible = true
+                onMenuItemClicked(duckAiNewLocalChatMenuItem) {
+                    // Collect this page's text so the local chat can summarize it without the sheet having run.
+                    sharedContextualViewModel.requestPageContext()
+                    startActivity(localChatIntent)
+                }
             }
             onMenuItemClicked(duckChatHistoryMenuItem) {
                 pixel.fire(DuckChatPixelName.DUCK_CHAT_SETTINGS_SIDEBAR_TAPPED)

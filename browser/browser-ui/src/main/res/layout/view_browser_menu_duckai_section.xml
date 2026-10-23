@@ -45,6 +45,15 @@
         app:primaryText="@string/chatMenuPopupNewVoiceChat" />
 
     <com.duckduckgo.common.ui.view.MenuItemView
+        android:id="@+id/duckAiNewLocalChatMenuItem"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:iconDrawable="@drawable/ic_device_mobile_24"
+        app:menuSize="medium"
+        app:primaryText="@string/browserMenuNewLocalChat" />
+
+    <com.duckduckgo.common.ui.view.MenuItemView
         android:id="@+id/duckAiChatsMenuItem"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

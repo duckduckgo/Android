@@ -21,4 +21,25 @@
     <string name="devSettingsDuckAiUsageWarningsUsageActedOnRecorded">Recorded. Card hidden until the snapshot changes</string>
     <string name="devSettingsDuckAiUsageWarningsResetUsageDismissal">Reset usage notice state</string>
     <string name="devSettingsDuckAiUsageWarningsUsageDismissalReset">Usage notice dismissal and acted-on state reset</string>
+    <string name="localLlmChatCapabilityTitle">Local Model Chat</string>
+    <string name="localLlmChatCapabilitySubtitle">Chat, summarize pages and group tabs or bookmarks with a sideloaded GGUF model</string>
+    <string name="localLlmChatEmptyTitle">Private chat</string>
+    <string name="localLlmChatEmptySubtitle">Runs entirely on this device. Nothing you type is sent anywhere or saved, and the chat is gone when you leave. Models are read from %1$s</string>
+    <string name="localLlmChatNoModels">No .gguf models. adb push one to %1$s</string>
+    <string name="localLlmChatPrivacyNote">Private: on this device only, nothing sent or saved. Answers can be wrong and are not medical, legal or financial advice.</string>
+    <string name="localLlmChatNoModel">No model</string>
+    <string name="localLlmChatHint">Ask anything privately…</string>
+    <string name="localLlmChatReplyHint">Reply…</string>
+    <string name="localLlmChatGenerating">••• Generating response</string>
+    <string name="localLlmChatStop">Stop</string>
+    <string name="localLlmChatNewChat">New chat</string>
+    <string name="localLlmChatCopy">Copy</string>
+    <string name="localLlmChatCopied">Copied</string>
+    <string name="localLlmChatChipPhoto">Photo</string>
+    <string name="localLlmChatPhotoDescription">Photo sent to the model</string>
+    <string name="localLlmChatChipSummarize">Summarize page</string>
+    <string name="localLlmChatChipSuggest">Suggest prompts</string>
+    <string name="localLlmChatChipGroupTabs">Group tabs</string>
+    <string name="localLlmChatChipGroupBookmarks">Group bookmarks</string>
+    <string name="localLlmChatNoPage">Open the Duck.ai contextual sheet on a page first</string>
 </resources>

@@ -26,4 +26,5 @@
     <string name="browserMenuSendInternalFeedback">Send Internal Feedback</string>
     <string name="chatMenuPopupChat">Chat</string>
     <string name="chatMenuPopupImage">Image</string>
+    <string name="browserMenuNewLocalChat">New Local Chat</string>
 </resources>
