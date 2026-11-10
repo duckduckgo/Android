@@ -21,12 +21,6 @@ import android.content.Context
 import android.graphics.BlurMaskFilter
 import android.graphics.drawable.Drawable
 import android.os.Build
-import android.view.animation.AccelerateDecelerateInterpolator
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
@@ -47,27 +41,19 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.onFocusedBoundsChanged
-import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -92,7 +78,6 @@ import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
@@ -114,7 +99,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.constrainHeight
@@ -129,13 +113,6 @@ import com.duckduckgo.common.ui.compose.theme.LocalOnboardingColors
 import com.duckduckgo.common.ui.compose.theme.asTextStyle
 import com.duckduckgo.common.ui.compose.theme.rememberOnboardingContext
 import com.duckduckgo.mobile.android.R
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.launch
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.time.Duration
@@ -164,7 +141,7 @@ internal fun dialogActionLayout(
 )
 
 @Composable
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 internal fun DaxOnboardingDialogCore(
     contentKey: String,
     title: AnnotatedString,
@@ -197,16 +174,38 @@ internal fun DaxOnboardingDialogCore(
     animateContentSizeChanges: Boolean = true,
 ) {
     val inInspectionMode = LocalInspectionMode.current
-    val compositionScope = rememberCoroutineScope()
-    val motionScale = compositionScope.coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    val intro = remember(contentKey) { DaxOnboardingDialogIntro(animate && motionScale != 0f && !inInspectionMode, entryDelay) }
-    val shell = remember { DaxOnboardingDialogShell(initiallyVisible = !intro.animate, tail = tail, tailExtended = tailExtended) }
-    val sampledAnimate = intro.animate
+    val holder = rememberDaxOnboardingDialogStateHolder(
+        contentKey = contentKey,
+        state = state,
+        animate = animate,
+        entryDelay = entryDelay,
+        tail = tail,
+        tailExtended = tailExtended,
+        boundsAnimationDuration = boundsAnimationDuration,
+        animateContentSizeChanges = animateContentSizeChanges,
+    )
+    DaxOnboardingDialogEffects(
+        holder = holder,
+        contentKey = contentKey,
+        state = state,
+        animate = animate,
+        tail = tail,
+        tailExtended = tailExtended,
+        boundsAnimationDuration = boundsAnimationDuration,
+        hasHeader = headerImage != null,
+        hasTitle = title.text.isNotEmpty(),
+        onIntroFinished = onIntroFinished,
+    )
+    val intro = holder.intro
+    val contentSlot = remember(intro) {
+        movableContentOf<@Composable DaxOnboardingDialogContentScope.() -> Unit> { slot ->
+            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                val contentScope = remember(this, intro) { DaxOnboardingDialogContentScopeImpl(this, intro) }
+                contentScope.slot()
+            }
+        }
+    }
     val settled = intro.settled
-    val latestOnIntroFinished by rememberUpdatedState(onIntroFinished)
-    val latestTail by rememberUpdatedState(tail)
-    val latestTailExtended by rememberUpdatedState(tailExtended)
-    val latestHeaderImage by rememberUpdatedState(headerImage)
     val requestSkip = intro.requestSkip
     val latestIntro by rememberUpdatedState(intro)
     val finishAnimationLabel = stringResource(R.string.onboardingDialogFinishAnimation)
@@ -235,182 +234,17 @@ internal fun DaxOnboardingDialogCore(
         }
     }
 
-    val cardSizeTracker = remember(contentKey) { CardSizeTracker() }
-    val replacingEnteredShell = remember(contentKey) { shell.entered }
-    val latestTitle by rememberUpdatedState(title)
-
-    DisposableEffect(state, contentKey) {
-        state.attach(requestSkip, !settled)
-        onDispose { state.detach(requestSkip) }
-    }
-    SideEffect { state.updateAnimating(requestSkip, !settled) }
-
-    LaunchedEffect(intro, intro.phase, intro.skipRequested) {
-        intro.runPhase(
-            shell = shell,
-            hasHeader = { latestHeaderImage != null },
-            morphEnteredShell = morphEnteredShell@{
-                if (replacingEnteredShell) {
-                    val sizes = snapshotFlow { cardSizeTracker.lastSize }.filterNotNull()
-                    if (cardSizeTracker.bounded) {
-                        // The height limit can change after the replacement is measured.
-                        sizes.mapLatest { shell.cardSize.animateTo(it, boundsTween(boundsAnimationDuration)) }.firstOrNull()
-                    } else {
-                        sizes.firstOrNull()?.let { shell.cardSize.snapTo(it) }
-                    }
-                    cardSizeTracker.hasMeasured = true
-                }
-            },
-            settleShell = { shell.settle(latestTail, latestTailExtended, cardSizeTracker.lastSize) },
-            hasTitle = { latestTitle.text.isNotEmpty() },
-            onFinished = {
-                state.updateAnimating(requestSkip, false)
-                latestOnIntroFinished(contentKey)
-            },
-        )
-    }
-
-    val density = LocalDensity.current
-    val dismissOffsetPx = with(density) { DaxOnboardingDialogDefaults.DismissOffset.roundToPx() }
-    val tailBandHeight = if (tail == DaxOnboardingDialogTail.None) 0 else with(density) { onboardingTailBandHeightPx() }
-    val animatedTailBand = if (animateContentSizeChanges) {
-        null
-    } else {
-        animateIntAsState(
-            targetValue = tailBandHeight,
-            animationSpec = if (settled && animate && motionScale != 0f) boundsTween(boundsAnimationDuration) else snap(),
-            label = "Onboarding tail band",
-        )
-    }
-    val measuredTailBandHeight = { if (intro.settled) animatedTailBand?.value ?: tailBandHeight else tailBandHeight }
-
-    fun hostMaximumCardHeight() = state.availableHeightPx?.let { (it - dismissOffsetPx).coerceAtLeast(0) }
-
-    fun maximumCardHeight(parentMaximum: Int) = minOf(hostMaximumCardHeight() ?: Constraints.Infinity, parentMaximum)
-
-    fun updateCardSize(
-        size: DaxOnboardingCardSize,
-        maximum: Int = maximumCardHeight(cardSizeTracker.placedMaxHeight ?: cardSizeTracker.measuredMaxHeight),
-    ) {
-        cardSizeTracker.naturalSize = size
-        val target = size.copy(height = size.height.coerceAtMost(maximum))
-        cardSizeTracker.lastSize = target
-        val awaitingMorph = replacingEnteredShell && sampledAnimate && !cardSizeTracker.hasMeasured && !intro.settled
-        if (awaitingMorph) return
-        compositionScope.launch {
-            if (animateContentSizeChanges && cardSizeTracker.hasMeasured && intro.settled && animate && motionScale != 0f) {
-                if (!shell.cardSize.isRunning || shell.cardSize.targetValue != target) {
-                    shell.cardSize.animateTo(target, boundsTween(boundsAnimationDuration))
-                }
-            } else {
-                cardSizeTracker.hasMeasured = true
-                shell.cardSize.snapTo(target)
-            }
-        }
-    }
-    LaunchedEffect(cardSizeTracker, state, dismissOffsetPx, animate, motionScale, boundsAnimationDuration) {
-        snapshotFlow { maximumCardHeight(cardSizeTracker.placedMaxHeight ?: Constraints.Infinity) }.collect { maximum ->
-            val size = cardSizeTracker.naturalSize ?: return@collect
-            if (size.height.coerceAtMost(maximum) != cardSizeTracker.lastSize?.height) updateCardSize(size, maximum)
-        }
-    }
-
-    val renderedCardSize = {
-        shell.cardSize.value.takeIf {
-            it.height > 0 && boundsAnimationDuration != Duration.ZERO &&
-                ((intro.settled && cardSizeTracker.hasMeasured) || (replacingEnteredShell && sampledAnimate && cardSizeTracker.bounded))
-        }
-    }
-    val renderedTailBandHeight = {
-        if (!animateContentSizeChanges && intro.settled) measuredTailBandHeight() else renderedCardSize()?.tailBandHeight ?: tailBandHeight
-    }
-
-    val animateTailPosition = if (settled) animate else sampledAnimate
-    LaunchedEffect(contentKey, tail, animateTailPosition, motionScale, boundsAnimationDuration) {
-        val target = tailPlacementFor(tail)
-        if (!target.present) {
-            // Keep the position until the tail is out of sight, including during an interrupted retraction.
-            snapshotFlow { renderedTailBandHeight() }.firstOrNull { it == 0 } ?: return@LaunchedEffect
-            shell.tailPlacement.snapTo(target.toOffset())
-            shell.tailMirror.snapTo(target.mirrorFraction)
-            return@LaunchedEffect
-        }
-        if (animateTailPosition && motionScale != 0f && shell.tailPlacement.value.y > 0f && renderedTailBandHeight() > 0) {
-            val duration = DaxOnboardingDialogDefaults.TailPositionDuration.inWholeMilliseconds.toInt()
-            coroutineScope {
-                launch { shell.tailPlacement.animateTo(target.toOffset(), tween(duration, easing = FastOutSlowInEasing)) }
-                launch { shell.tailMirror.animateTo(target.mirrorFraction, tween(duration, easing = FastOutSlowInEasing)) }
-            }
-        } else {
-            shell.tailPlacement.snapTo(target.toOffset())
-            shell.tailMirror.snapTo(target.mirrorFraction)
-        }
-    }
-    // The tail is already at depth when content introduces itself; only a settled change animates.
-    LaunchedEffect(contentKey, tailExtended, animate, settled) {
-        val target = if (tailExtended) 1f else 0f
-        if (settled && animate && motionScale != 0f) {
-            shell.tailDepth.animateTo(
-                target,
-                tween(DaxOnboardingDialogDefaults.ContentFadeDuration.inWholeMilliseconds.toInt(), easing = FastOutSlowInEasing),
-            )
-        } else {
-            shell.tailDepth.snapTo(target)
-        }
-    }
-
-    val contentSlot = remember(intro) {
-        movableContentOf<@Composable DaxOnboardingDialogContentScope.() -> Unit> { slot ->
-            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                val contentScope = remember(this, intro) { DaxOnboardingDialogContentScopeImpl(this, intro) }
-                contentScope.slot()
-            }
-        }
-    }
-    val scrollState = remember(contentKey) { ScrollState(0) }
     val scrollbar = if (showScrollbar) {
         val context = rememberOnboardingContext()
         remember(context) { PlatformScrollbar.from(context) }
     } else {
         null
     }
-    val focusedContentRequester = remember(contentKey) { BringIntoViewRequester() }
-    fun reportContentSize(size: IntSize) {
-        state.updateContentHeight(requestSkip, size.height)
-        updateCardSize(DaxOnboardingCardSize(size.height, measuredTailBandHeight()))
-    }
-
-    var focusedChild by remember(contentKey) { mutableStateOf<LayoutCoordinates?>(null) }
-    var scrollingContent by remember(contentKey) { mutableStateOf<LayoutCoordinates?>(null) }
-    LaunchedEffect(contentKey, scrollState) {
-        snapshotFlow { Triple(scrollState.viewportSize, focusedChild, scrollingContent) }
-            .collectLatest { (viewportHeight, child, parent) ->
-                if (viewportHeight > 0 && child?.isAttached == true && parent?.isAttached == true) {
-                    focusedContentRequester.bringIntoView(parent.localBoundingBoxOf(child, clipBounds = false))
-                }
-            }
-    }
-    val tailAtRest = { !sampledAnimate && !intro.finished }
-    val renderedTailPlacement = { if (tailAtRest()) tailPlacementFor(tail).toOffset() else shell.tailPlacement.value }
-    val renderedTailDepth = { if (tailAtRest()) { if (tailExtended) 1f else 0f } else shell.tailDepth.value }
-    val renderedTailMirror = { if (tailAtRest()) tailPlacementFor(tail).mirrorFraction else shell.tailMirror.value }
-    val bubbleShape = {
-        val placement = renderedTailPlacement()
-        DaxSpeechBubbleShape(
-            cornerRadius = DaxOnboardingDialogDefaults.CornerRadius,
-            tailPosition = DaxSpeechBubbleTailPosition.Interpolated(placement.x, placement.y),
-            tailBandHeightPx = renderedTailBandHeight(),
-            depth = renderedTailDepth(),
-            mirrorFraction = renderedTailMirror(),
-        )
-    }
-    val shellAlpha = { if (tailAtRest()) 1f else shell.cardAlpha.value }
     val colors = DaxOnboardingDialogDefaults.colors
     val rowHorizontalPadding = if (landscapeLayout) DaxOnboardingDialogDefaults.LandscapeHorizontalPadding else 0.dp
     val primaryCtaHorizontalPadding = if (landscapeLayout) 0.dp else DaxOnboardingDialogDefaults.ContentHorizontalPadding
     val textPadding = if (landscapeLayout) 0.dp else textHorizontalPadding
     val contentPadding = if (landscapeLayout) 0.dp else contentHorizontalPadding
-    val onboardingIconsPrimary = LocalOnboardingColors.current.iconsPrimary
     // Reads the phase at focus time, not `settled`: content may request focus as the intro settles, before recomposition.
     val contentGate = Modifier
         .focusProperties { if (intro.phase != IntroPhase.Settled) onEnter = { cancelFocusChange() } }
@@ -431,157 +265,93 @@ internal fun DaxOnboardingDialogCore(
     ) {
         Box(Modifier.fillMaxWidth()) {
             val cardModifier = Modifier
-                .groupAlphaWithOverflow(CardShadowOverflow, shellAlpha)
-                .bubbleStroke(bubbleShape, colors.stroke, DaxOnboardingDialogDefaults.StrokeWidth)
-                .shadowAndClip(bubbleShape, colors.shadow, elevation)
-                .bubbleFill(bubbleShape, colors.surface)
+                .groupAlphaWithOverflow(CardShadowOverflow, holder.shellAlpha)
+                .bubbleStroke(holder.bubbleShape, colors.stroke, DaxOnboardingDialogDefaults.StrokeWidth)
+                .shadowAndClip(holder.bubbleShape, colors.shadow, elevation)
+                .bubbleFill(holder.bubbleShape, colors.surface)
                 .then(
                     if (inInspectionMode) {
                         Modifier
                     } else {
                         Modifier.animatedCardSize(
-                            cardSizeTracker,
-                            ::hostMaximumCardHeight,
-                            { if (animateContentSizeChanges || !intro.settled) renderedCardSize()?.height else null },
+                            holder.cardSizeTracker,
+                            { holder.hostMaximumCardHeight },
+                            holder::animatedHeight,
                         )
                     },
                 )
-                .then(scrollbar?.let { Modifier.platformScrollbar(scrollState, it) } ?: Modifier)
-                .verticalScroll(scrollState, enabled = settled)
+                .then(scrollbar?.let { Modifier.platformScrollbar(holder.scrollState, it) } ?: Modifier)
+                .verticalScroll(holder.scrollState, enabled = settled)
 
             Box(modifier = cardModifier.fillMaxWidth()) {
                 key(contentKey) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onFocusedBoundsChanged { focusedChild = it }
-                            .onGloballyPositioned { scrollingContent = it }
-                            .bringIntoViewRequester(focusedContentRequester)
-                            .onSizeChanged { size ->
-                                // View hosts may measure at widths they never place.
-                                val placedWidth = cardSizeTracker.placedContentWidth
-                                if (placedWidth == null || placedWidth == size.width) reportContentSize(size)
-                            }
-                            .onPlaced { coordinates ->
-                                val size = coordinates.size
-                                val previousWidth = cardSizeTracker.placedContentWidth
-                                if (previousWidth != size.width) {
-                                    cardSizeTracker.placedContentWidth = size.width
-                                    if (previousWidth != null || cardSizeTracker.naturalSize?.height != size.height) reportContentSize(size)
-                                }
-                            }
+                            .onFocusedBoundsChanged { holder.focusedChild = it }
+                            .onGloballyPositioned { holder.scrollingContent = it }
+                            .bringIntoViewRequester(holder.focusedContentRequester)
+                            .onSizeChanged(holder::onContentSizeChanged)
+                            .onPlaced { holder.onContentPlaced(it.size) }
                             .padding(
                                 top = topPadding,
                                 bottom = bottomPadding,
                             ),
                     ) {
-                        Layout(
-                            content = {
-                                Column {
-                                    DialogText(
-                                        intro = intro,
-                                        title = title,
-                                        titleStyle = titleStyle,
-                                        textAlign = textAlign,
-                                        headerImage = headerImage,
-                                        body = body,
-                                        titleBodySpacing = if (landscapeLayout) {
-                                            DaxOnboardingDialogDefaults.LandscapeTitleBodySpacing
-                                        } else {
-                                            titleBodySpacing
-                                        },
-                                        textHorizontalPadding = textPadding,
-                                        contentColor = colors.content,
-                                        contentGate = contentGate,
-                                    )
-                                }
-                                Column {
-                                    DialogActions(
-                                        intro = intro,
-                                        content = content,
-                                        contentSlot = contentSlot,
-                                        primaryCta = primaryCta,
-                                        landscape = landscapeLayout,
-                                        headerToActionsSpacing = headerToActionsSpacing,
-                                        contentHorizontalPadding = contentPadding,
-                                        primaryCtaHorizontalPadding = primaryCtaHorizontalPadding,
-                                        useNativeCtaInsets = useNativeCtaInsets,
-                                        contentGate = contentGate,
-                                    )
-                                }
-                            },
+                        DialogBodyLayout(
+                            landscape = landscapeLayout,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = rowHorizontalPadding),
-                        ) { measurables, constraints ->
-                            val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
-                            if (landscapeLayout) {
-                                val gap = DaxOnboardingDialogDefaults.LandscapeTextCtaSpacing.roundToPx()
-                                    .coerceAtMost(constraints.maxWidth)
-                                val actionsWidth = DaxOnboardingDialogDefaults.LandscapeCtaWidth.roundToPx()
-                                    .coerceAtMost(constraints.maxWidth - gap)
-                                val actions = measurables[1].measure(looseConstraints.copy(minWidth = actionsWidth, maxWidth = actionsWidth))
-                                val textWidth = if (constraints.hasBoundedWidth) constraints.maxWidth - actions.width - gap else 0
-                                val text = measurables[0].measure(
-                                    if (constraints.hasBoundedWidth) {
-                                        looseConstraints.copy(minWidth = textWidth, maxWidth = textWidth)
+                            text = {
+                                DialogText(
+                                    intro = intro,
+                                    title = title,
+                                    titleStyle = titleStyle,
+                                    textAlign = textAlign,
+                                    headerImage = headerImage,
+                                    body = body,
+                                    titleBodySpacing = if (landscapeLayout) {
+                                        DaxOnboardingDialogDefaults.LandscapeTitleBodySpacing
                                     } else {
-                                        looseConstraints
+                                        titleBodySpacing
                                     },
+                                    textHorizontalPadding = textPadding,
+                                    contentColor = colors.content,
+                                    contentGate = contentGate,
                                 )
-                                val height = maxOf(text.height, actions.height)
-                                layout(constraints.constrainWidth(text.width + gap + actions.width), constraints.constrainHeight(height)) {
-                                    text.placeRelative(0, 0)
-                                    actions.placeRelative(text.width + gap, (height - actions.height) / 2)
-                                }
-                            } else {
-                                val text = measurables[0].measure(looseConstraints)
-                                val actions = measurables[1].measure(looseConstraints.offset(vertical = -text.height))
-                                layout(
-                                    constraints.constrainWidth(maxOf(text.width, actions.width)),
-                                    constraints.constrainHeight(text.height + actions.height),
-                                ) {
-                                    text.placeRelative(0, 0)
-                                    actions.placeRelative(0, text.height)
-                                }
-                            }
-                        }
+                            },
+                            actions = {
+                                DialogActions(
+                                    intro = intro,
+                                    content = content,
+                                    contentSlot = contentSlot,
+                                    primaryCta = primaryCta,
+                                    landscape = landscapeLayout,
+                                    headerToActionsSpacing = headerToActionsSpacing,
+                                    contentHorizontalPadding = contentPadding,
+                                    primaryCtaHorizontalPadding = primaryCtaHorizontalPadding,
+                                    useNativeCtaInsets = useNativeCtaInsets,
+                                    contentGate = contentGate,
+                                )
+                            },
+                        )
 
-                        val spacerHeight = measuredTailBandHeight()
+                        val spacerHeight = holder.measuredTailBandHeight
                         if (spacerHeight > 0) {
-                            Spacer(Modifier.height(with(density) { spacerHeight.toDp() }))
+                            Spacer(Modifier.height(with(LocalDensity.current) { spacerHeight.toDp() }))
                         }
                     }
                 }
             }
 
             if (dismiss != null) {
-                DaxIconButton(
-                    onClick = dismiss.onDismiss,
-                    iconPainter = painterResource(R.drawable.ic_close_16),
-                    contentDescription = dismiss.contentDescription,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = DaxOnboardingDialogDefaults.DismissOffset, y = -DaxOnboardingDialogDefaults.DismissOffset)
-                        .size(DaxOnboardingDialogDefaults.DismissSize)
-                        .drawAlpha { if (tailAtRest()) 1f else shell.dismissAlpha.value }
-                        .clip(CircleShape)
-                        .background(colors.surface, CircleShape)
-                        .border(BorderStroke(DaxOnboardingDialogDefaults.StrokeWidth, colors.stroke), CircleShape),
-                    enabled = settled,
-                    iconSize = 16.dp,
-                    colors = DaxIconButtonColors(
-                        containerColor = Color.Transparent,
-                        contentColor = onboardingIconsPrimary,
-                        disabledContainerColor = Color.Transparent,
-                        disabledContentColor = onboardingIconsPrimary,
-                    ),
-                )
+                DialogDismissButton(dismiss, holder.dismissAlpha, enabled = settled, modifier = Modifier.align(Alignment.TopEnd))
             }
         }
         AnimatedDaxOnboardingStepIndicator(
             step = step,
-            animate = animate && motionScale != 0f && !inInspectionMode,
+            animate = animate && holder.motionEnabled && !inInspectionMode,
             skipFadeOut = intro.skipRequested,
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -591,9 +361,88 @@ internal fun DaxOnboardingDialogCore(
                     // ConstraintLayout rounds negative solved coordinates toward zero.
                     layout(placeable.width, 0) { placeable.place(0, (-placeable.height / 2 + .5f).toInt()) }
                 }
-                .graphicsLayer { alpha = shellAlpha() },
+                .graphicsLayer { alpha = holder.shellAlpha() },
         )
     }
+}
+
+@Composable
+private fun DialogBodyLayout(
+    landscape: Boolean,
+    text: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Layout(
+        content = {
+            Column { text() }
+            Column { actions() }
+        },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+        if (landscape) {
+            val gap = DaxOnboardingDialogDefaults.LandscapeTextCtaSpacing.roundToPx()
+                .coerceAtMost(constraints.maxWidth)
+            val actionsWidth = DaxOnboardingDialogDefaults.LandscapeCtaWidth.roundToPx()
+                .coerceAtMost(constraints.maxWidth - gap)
+            val actions = measurables[1].measure(looseConstraints.copy(minWidth = actionsWidth, maxWidth = actionsWidth))
+            val textWidth = if (constraints.hasBoundedWidth) constraints.maxWidth - actions.width - gap else 0
+            val text = measurables[0].measure(
+                if (constraints.hasBoundedWidth) {
+                    looseConstraints.copy(minWidth = textWidth, maxWidth = textWidth)
+                } else {
+                    looseConstraints
+                },
+            )
+            val height = maxOf(text.height, actions.height)
+            layout(constraints.constrainWidth(text.width + gap + actions.width), constraints.constrainHeight(height)) {
+                text.placeRelative(0, 0)
+                actions.placeRelative(text.width + gap, (height - actions.height) / 2)
+            }
+        } else {
+            val text = measurables[0].measure(looseConstraints)
+            val actions = measurables[1].measure(looseConstraints.offset(vertical = -text.height))
+            layout(
+                constraints.constrainWidth(maxOf(text.width, actions.width)),
+                constraints.constrainHeight(text.height + actions.height),
+            ) {
+                text.placeRelative(0, 0)
+                actions.placeRelative(0, text.height)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DialogDismissButton(
+    dismiss: DaxOnboardingDialogDismiss,
+    alpha: () -> Float,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = DaxOnboardingDialogDefaults.colors
+    val onboardingIconsPrimary = LocalOnboardingColors.current.iconsPrimary
+    DaxIconButton(
+        onClick = dismiss.onDismiss,
+        iconPainter = painterResource(R.drawable.ic_close_16),
+        contentDescription = dismiss.contentDescription,
+        modifier = modifier
+            .offset(x = DaxOnboardingDialogDefaults.DismissOffset, y = -DaxOnboardingDialogDefaults.DismissOffset)
+            .size(DaxOnboardingDialogDefaults.DismissSize)
+            .drawAlpha(alpha)
+            .clip(CircleShape)
+            .background(colors.surface, CircleShape)
+            .border(BorderStroke(DaxOnboardingDialogDefaults.StrokeWidth, colors.stroke), CircleShape),
+        enabled = enabled,
+        iconSize = 16.dp,
+        colors = DaxIconButtonColors(
+            containerColor = Color.Transparent,
+            contentColor = onboardingIconsPrimary,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = onboardingIconsPrimary,
+        ),
+    )
 }
 
 @Composable
@@ -795,20 +644,6 @@ internal fun tailPlacementFor(tail: DaxOnboardingDialogTail): DaxSpeechBubbleTai
 }
 
 internal fun DaxSpeechBubbleTailPlacement.toOffset(): Offset = Offset(edgeFraction, offsetDp)
-
-private val BoundsAnimationEasing = Easing(AccelerateDecelerateInterpolator()::getInterpolation)
-
-private fun <T> boundsTween(duration: Duration) = tween<T>(duration.inWholeMilliseconds.toInt(), easing = BoundsAnimationEasing)
-
-private class CardSizeTracker {
-    var placedContentWidth: Int? = null
-    var naturalSize: DaxOnboardingCardSize? = null
-    var lastSize by mutableStateOf<DaxOnboardingCardSize?>(null)
-    var hasMeasured = false
-    var measuredMaxHeight = Int.MAX_VALUE
-    var placedMaxHeight by mutableStateOf<Int?>(null)
-    val bounded: Boolean get() = measuredMaxHeight != Int.MAX_VALUE
-}
 
 private fun Modifier.shadowAndClip(shape: () -> Shape, color: Color, elevation: Dp): Modifier = then(
     if (elevation == 0.dp) {
