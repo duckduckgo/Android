@@ -21,6 +21,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.duckduckgo.agesignals.impl.AgeSignalsError.APP_NOT_OWNED
 import com.duckduckgo.agesignals.impl.AgeSignalsError.INTERNAL_ERROR
 import com.duckduckgo.agesignals.impl.AgeSignalsError.NETWORK_ERROR
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotApplicable
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotShared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
@@ -115,8 +116,9 @@ class AgeSignalsCheckerTest {
     fun whenAccessIsSharedThenSignalsAreCheckedAndSharedIsRecorded() = runTest {
         val recording = use(RecordingManager(playManager()))
 
-        checker.check { activity }
+        val returned = checker.check { activity }
 
+        assertEquals(Shared, returned)
         assertEquals(ALL_CALLS, recording.calls)
         assertEquals(Shared, store.lastOutcome()?.outcome)
         assertNull(store.lastFailure())
@@ -140,8 +142,9 @@ class AgeSignalsCheckerTest {
         ).forEach { (step, error) ->
             manager = playManager(failure = step to error)
 
-            checker.check { activity }
+            val returned = checker.check { activity }
 
+            assertEquals("$step", Failed(step, error), returned)
             assertEquals("$step", step to error, store.lastFailure()?.let { it.step to it.error })
             assertNull("$step", store.lastOutcome())
         }
@@ -151,8 +154,9 @@ class AgeSignalsCheckerTest {
     fun whenNoActivityIsAvailableToRequestAccessThenNothingIsRecordedAndAccessIsNotRequested() = runTest {
         val recording = use(RecordingManager(playManager()))
 
-        checker.check { null }
+        val returned = checker.check { null }
 
+        assertNull(returned)
         assertEquals(FEATURES_ONLY, recording.calls)
         assertNull(store.lastOutcome())
         assertNull(store.lastFailure())
