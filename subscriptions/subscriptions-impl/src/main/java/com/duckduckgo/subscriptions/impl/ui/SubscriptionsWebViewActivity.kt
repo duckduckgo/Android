@@ -139,6 +139,9 @@ import java.io.Serializable
 import javax.inject.Inject
 import javax.inject.Named
 
+/** Finishes with [SubscriptionsWebViewActivity.RESULT_STORE_CANCELLATION_REQUESTED] when the user continues to cancel */
+data object SubscriptionCancellationFlowScreen : ActivityParams
+
 data class SubscriptionsWebViewActivityWithParams(
     val url: String,
     val toolbarConfig: ToolbarConfig = DaxSubscription,
@@ -161,6 +164,7 @@ data class SubscriptionsWebViewActivityWithParams(
 @ContributeToActivityStarter(SubscriptionPurchase::class, screenName = "subscriptions.purchase")
 @ContributeToActivityStarter(SubscriptionUpgrade::class, screenName = "subscriptions.upgrade")
 @ContributeToActivityStarter(SubscriptionsWebViewActivityWithParams::class)
+@ContributeToActivityStarter(SubscriptionCancellationFlowScreen::class)
 class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationDialogListener {
 
     @Inject
@@ -224,6 +228,8 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
     private val binding: ActivitySubscriptionsWebviewBinding by viewBinding()
 
     private lateinit var params: SubscriptionsWebViewActivityWithParams
+    private var isCancellationFlow = false
+    private var cancellationFlowLoadFailed = false
 
     // Used to represent a file to download, but may first require permission
     private var pendingFileDownload: PendingFileDownload? = null
@@ -311,6 +317,7 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
                 context = this,
                 onRenderProcessCrash = ::recoverFromRenderProcessCrash,
                 subscriptionRestoreWideEvent = subscriptionRestoreWideEvent,
+                onMainFrameLoadError = if (isCancellationFlow) ::onCancellationFlowLoadError else null,
             )
             it.settings.apply {
                 userAgentString = CUSTOM_UA
@@ -409,6 +416,14 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
                     webViewActivityWithParams
                 }
             }.appendFunnelOriginToUrl()
+        }
+
+        intent.getActivityParams(SubscriptionCancellationFlowScreen::class.java)?.let {
+            isCancellationFlow = true
+            return SubscriptionsWebViewActivityWithParams(
+                url = subscriptionsUrlProvider.cancelUrl,
+                toolbarConfig = CustomTitle(getString(string.subscriptionSettingCancelSubscription)),
+            )
         }
 
         intent.getActivityParams(SubscriptionUpgrade::class.java)?.let { params ->
@@ -580,7 +595,7 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
 
     private fun processCommand(command: Command) {
         when (command) {
-            is BackToSettings, BackToSettingsActivateSuccess -> finishToSettings()
+            is BackToSettings, BackToSettingsActivateSuccess -> if (isCancellationFlow) finish() else finishToSettings()
             is SendJsEvent -> sendJsEvent(command.event)
             is SendResponseToJs -> sendResponseToJs(command.data)
             is SubscriptionSelected -> selectSubscription(command.id, command.offerId, command.experiments)
@@ -597,7 +612,7 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
             is OpenNotificationSettings -> openNotificationSettings()
             Reload -> binding.webview.reload()
             is ShowFeatureInfo -> showFeatureInfo(command.feature)
-            RequestStoreCancellation -> Unit
+            RequestStoreCancellation -> if (isCancellationFlow) finishRequestingStoreCancellation()
         }
     }
 
@@ -606,6 +621,29 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
             "SubscriptionsWebViewActivity: Loading subscriptions webview with URL: $url"
         }
         binding.webview.loadUrl(url)
+    }
+
+    private fun finishRequestingStoreCancellation() {
+        if (isFinishing) return
+        setResult(RESULT_STORE_CANCELLATION_REQUESTED)
+        finish()
+    }
+
+    private fun onCancellationFlowLoadError() {
+        if (cancellationFlowLoadFailed || isFinishing) return
+        cancellationFlowLoadFailed = true
+        TextAlertDialogBuilder(this)
+            .setTitle(string.subscriptionCancellationFlowErrorTitle)
+            .setMessage(string.subscriptionCancellationFlowErrorMessage)
+            .setPositiveButton(string.ok)
+            .addEventListener(
+                object : TextAlertDialogBuilder.EventListener() {
+                    override fun onDialogDismissed() {
+                        finishRequestingStoreCancellation()
+                    }
+                },
+            )
+            .show()
     }
 
     private fun showFeatureInfo(feature: SubscriptionOnboardingFeature) {
@@ -892,6 +930,7 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
         private const val PERMISSION_REQUEST_WRITE_EXTERNAL_STORAGE = 200
         private const val CUSTOM_UA =
             "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.0.0 Mobile DuckDuckGo/5 Safari/537.36"
+        const val RESULT_STORE_CANCELLATION_REQUESTED = RESULT_FIRST_USER + 1
         private const val ACTIVITY_LAUNCHED_AFTER_WEBVIEW_RENDER_PROCESS_CRASH = "activity_launched_after_webview_render_process_crash"
     }
 }
