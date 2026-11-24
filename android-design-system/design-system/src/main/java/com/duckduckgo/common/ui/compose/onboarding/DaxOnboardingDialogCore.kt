@@ -184,6 +184,10 @@ internal fun DaxOnboardingDialogCore(
         boundsAnimationDuration = boundsAnimationDuration,
         animateContentSizeChanges = animateContentSizeChanges,
     )
+    // The host and resize settings can change while the measured content stays the same size.
+    val onContentSizeChanged = remember(holder, state, animate, boundsAnimationDuration, holder.motionScale, holder.dismissOffsetPx) {
+        holder::onContentSizeChanged
+    }
     DaxOnboardingDialogEffects(
         holder = holder,
         contentKey = contentKey,
@@ -287,7 +291,7 @@ internal fun DaxOnboardingDialogCore(
                             .onFocusedBoundsChanged { holder.focusedChild = it }
                             .onGloballyPositioned { holder.scrollingContent = it }
                             .bringIntoViewRequester(holder.focusedContentRequester)
-                            .onSizeChanged(holder::onContentSizeChanged)
+                            .onSizeChanged(onContentSizeChanged)
                             .onPlaced { holder.onContentPlaced(it.size) }
                             .padding(
                                 top = topPadding,
