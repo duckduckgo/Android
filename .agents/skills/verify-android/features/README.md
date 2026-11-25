@@ -38,6 +38,7 @@ Recipes reach their starting point the way a user does. `$V wait` for the first 
 - **Duck.ai chat:** browser menu, `$V tap id:newDuckChatMenuItem`, `$V wait id:duckAIHeader 25`.
 - **Subscription Settings:** (staging app, subscribed) Settings, `$V tap id:subscriptionSettingContainer`, `$V assert where SubscriptionSettingsActivity`. Unsubscribed, the same section holds `subscriptionGet` and `subscriptionRestore` (subscriptions.md).
 - **App Tracking Protection:** Settings, `$V scroll up` until `text:App Tracking Protection` is visible, `$V tap "text:App Tracking Protection"`: `VpnOnboardingActivity` until the user has onboarded, `DeviceShieldTrackerActivity` after (`steps.apptp`).
+- **PIR dev settings:** Settings, `$V scroll up` until `text:PIR dev settings` is visible (Internal Features), `$V tap "text:PIR dev settings"`, `$V assert where PirDevSettingsActivity`. Its "Open PIR Dashboard" (`id:pirOpenDashboard`) opens `PirDashboardWebViewActivity` whatever the subscription state.
 
 ## Proof and skip reporting
 
@@ -60,6 +61,7 @@ code) or not attempted.
 | [sync.md](sync.md) | Sync & Backup: turning Sync on and off, the login audit log check after real syncs (app open, background), Device Activity; setup through a debug broadcast | Sync & Backup, Sync Dev Settings |
 | [segment-skip.md](segment-skip.md) | Segment Skip: the segmentSkip flags (parent, mvpEnabled, softLaunchEnabled), skip-mode settings, dataset download, the state pixel, Ask to Skip, controls, Always with Undo Skip, Never, and Duck Player | Settings > Ad Blocking, a YouTube video with Duck Player set to Never or Always |
 | [page-translation.md](page-translation.md) | Page translation: the Translate banner on a foreign-language page, the language pack download, progress, Show Original, the offline error, swiping the banner, and Settings > Translations (Ask to Translate Pages, language packs) | a Spanish Wikipedia article (URLs in the recipe), Settings > Translations |
+| [pir.md](pir.md) | Personal Information Removal: Settings rows, the free scan (landing page, profile steps, scan-only run, results, notification), the subscriber dashboard, dev settings | PIR dev settings, Settings |
 
 Without a recipe yet: bookmarks, page forms, the rest of Settings, onboarding, autofill and downloads.
 Paid plans: the debug build is subscribed only when its account already is, as in [vpn.md](vpn.md), and can't
