@@ -145,7 +145,7 @@
             <com.airbnb.lottie.LottieAnimationView
                 android:id="@+id/daxPromptBrowserComparisonDax"
                 android:layout_width="wrap_content"
-                android:layout_height="199dp"
+                android:layout_height="168dp"
                 android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
                 app:layout_constrainedWidth="true"
