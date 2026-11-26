@@ -70,6 +70,10 @@
     <color name="pondwater90">#02254D</color>
     <color name="pondwater100">#01142D</color>
 
+    <color name="rb_text_primary_light">#F509192D</color>
+    <color name="rb_surface_decoration_primary_light">#0F09192D</color>
+    <color name="rb_surface_decoration_primary_dark">#0FFFFFFF</color>
+
     <!-- Lilypad -->
     <color name="lilypad0">#F8FCF9</color>
     <color name="lilypad10">#E2F3E9</color>

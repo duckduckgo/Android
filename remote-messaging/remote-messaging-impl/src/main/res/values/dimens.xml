@@ -19,4 +19,19 @@
     <dimen name="featuredListItemHorizontalMargin">24dp</dimen>
     <dimen name="featuredListItemBottomMargin">20dp</dimen>
     <dimen name="featuredListItemTopMargin">16dp</dimen>
+
+    <dimen name="brandWhatsNewContentTopPadding">70dp</dimen>
+    <dimen name="brandWhatsNewCloseButtonSize">44dp</dimen>
+    <dimen name="brandWhatsNewCloseButtonEndMargin">10dp</dimen>
+    <dimen name="brandWhatsNewFooterVerticalMargin">18dp</dimen>
+    <dimen name="brandWhatsNewHeaderImageSize">96dp</dimen>
+    <dimen name="brandWhatsNewListItemImageSize">48dp</dimen>
+    <dimen name="brandWhatsNewListItemTextTopPadding">6dp</dimen>
+    <dimen name="brandWhatsNewListItemChevronWidth">8dp</dimen>
+    <dimen name="brandWhatsNewListItemChevronHeight">22dp</dimen>
+    <dimen name="brandWhatsNewSectionTitleTopMargin">28dp</dimen>
+    <dimen name="brandWhatsNewSectionTitleBottomMargin">6dp</dimen>
+    <dimen name="brandWhatsNewSectionTitleMinHeight">21dp</dimen>
+    <dimen name="brandWhatsNewSectionTitleCornerRadius">1000dp</dimen>
+    <dimen name="brandWhatsNewFeaturedImageSize">72dp</dimen>
 </resources>
