@@ -19,14 +19,13 @@ package com.duckduckgo.common.ui.view.dialog
 import android.app.Dialog
 import android.content.Context
 import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.RadioGroup
 import androidx.core.view.children
 import androidx.core.view.isVisible
-import androidx.core.view.marginStart
-import androidx.core.view.marginTop
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.viewbinding.ViewBinding
 import com.duckduckgo.common.ui.view.button.ButtonType
@@ -35,9 +34,12 @@ import com.duckduckgo.common.ui.view.button.DaxButtonGhost
 import com.duckduckgo.common.ui.view.button.DaxButtonGhostAlt
 import com.duckduckgo.common.ui.view.button.DaxButtonPrimary
 import com.duckduckgo.common.ui.view.button.DaxButtonSecondary
+import com.duckduckgo.mobile.android.databinding.DialogCustomAlertBinding
 import com.google.android.material.button.MaterialButton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,8 +84,8 @@ class RebrandDialogButtonsTest {
 
     private fun ViewGroup.button(text: String): MaterialButton = visibleButtons().single { it.text == text }
 
-    // Top to bottom, every button fills the container and the visible edges of neighbours are 8dp apart. Material's
-    // 6dp insets (without the rebrand button overlay) already leave 12dp, and the margin cannot go negative.
+    // Stacked variant: top to bottom, every button fills the container and the visible edges of neighbours are 8dp apart.
+    // Material's 6dp insets (without the rebrand button overlay) already leave 12dp, and the margin cannot go negative.
     private fun assertStacked(container: ViewGroup, buttons: List<MaterialButton>) {
         val contentWidth = container.width - container.paddingStart - container.paddingEnd
         assertTrue(contentWidth > 0)
@@ -95,15 +97,16 @@ class RebrandDialogButtonsTest {
         }
     }
 
-    // Develop's row: negative then positive on one line, both narrower than the container.
-    private fun assertRow(container: ViewGroup, negative: MaterialButton, positive: MaterialButton) {
-        assertEquals(negative.top, positive.top)
-        assertTrue(negative.right <= positive.left)
-        assertTrue(positive.width < container.width - container.paddingStart - container.paddingEnd)
+    // Text Alert, Destructive and Radio list variants: one line, sized to the labels, 8dp apart, against the container's end.
+    private fun assertRow(container: ViewGroup, start: MaterialButton, end: MaterialButton) {
+        assertEquals(start.top, end.top)
+        assertEquals(container.dp(8), end.left - start.right)
+        assertEquals(container.width - container.paddingEnd, end.right)
+        assertTrue(end.width < container.width - container.paddingStart - container.paddingEnd)
     }
 
     @Test
-    fun textDialogStacksBrandButtonsOnlyWithToggleOn() {
+    fun textDialogShowsSecondaryThenPrimaryInARowOnlyWithToggleOn() {
         listOf(false, true).forEach { enabled ->
             listOf(false, true).forEach { rebrandButtons ->
                 val dialog = shownDialog {
@@ -118,33 +121,30 @@ class RebrandDialogButtonsTest {
                 val positive = container.button("Keep")
                 val negative = container.button(dialog.context.getString(android.R.string.cancel))
                 assertTrue(positive is DaxButtonPrimary)
-                if (enabled) {
-                    assertTrue(negative is DaxButtonSecondary)
-                    assertEquals(listOf(positive, negative), container.visibleButtons())
-                    assertStacked(container, listOf(positive, negative))
-                } else {
-                    assertTrue(negative is DaxButtonGhost)
-                    assertRow(container, negative, positive)
-                }
+                assertTrue(if (enabled) negative is DaxButtonSecondary else negative is DaxButtonGhost)
+                assertRow(container, negative, positive)
                 dialog.dismiss()
             }
         }
     }
 
     @Test
-    fun textDialogKeepsNonGhostTypesWithToggleOn() {
-        val dialog = shownDialog {
-            TextAlertDialogBuilder(context(true))
-                .setTitle("Title")
-                .setPositiveButton("Delete", ButtonType.DESTRUCTIVE)
-                .setNegativeButton(android.R.string.cancel, ButtonType.GHOST_ALT)
-                .show()
+    fun textDialogDestructiveVariantShowsSecondaryThenDestructiveWithToggleOn() {
+        listOf(false, true).forEach { enabled ->
+            val dialog = shownDialog {
+                TextAlertDialogBuilder(context(enabled))
+                    .setTitle("Title")
+                    .setPositiveButton("Delete", ButtonType.DESTRUCTIVE)
+                    .setNegativeButton(android.R.string.cancel, ButtonType.GHOST_ALT)
+                    .show()
+            }
+            val container = dialog.findViewById<ViewGroup>(CommonR.id.textAlertDialogButtonContainer)
+            val buttons = container.visibleButtons()
+            val expectedNegative = if (enabled) DaxButtonSecondary::class else DaxButtonGhostAlt::class
+            assertEquals(listOf(expectedNegative, DaxButtonDestructive::class), buttons.map { it::class })
+            assertRow(container, buttons[0], buttons[1])
+            dialog.dismiss()
         }
-        val container = dialog.findViewById<ViewGroup>(CommonR.id.textAlertDialogButtonContainer)
-        val buttons = container.visibleButtons()
-        assertTrue(buttons[0] is DaxButtonDestructive)
-        assertTrue(buttons[1] is DaxButtonGhostAlt)
-        dialog.dismiss()
     }
 
     @Test
@@ -152,8 +152,13 @@ class RebrandDialogButtonsTest {
         var positiveClicks = 0
         var negativeClicks = 0
         val listener = object : TextAlertDialogBuilder.EventListener() {
-            override fun onPositiveButtonClicked() { positiveClicks++ }
-            override fun onNegativeButtonClicked() { negativeClicks++ }
+            override fun onPositiveButtonClicked() {
+                positiveClicks++
+            }
+
+            override fun onNegativeButtonClicked() {
+                negativeClicks++
+            }
         }
         listOf("Keep" to { positiveClicks }, "Cancel" to { negativeClicks }).forEach { (text, clicks) ->
             val dialog = shownDialog {
@@ -186,13 +191,13 @@ class RebrandDialogButtonsTest {
             assertEquals(container.dp(24), container.paddingEnd)
             assertEquals(container.dp(8), container.paddingTop + buttons.first().insetTop)
             assertEquals(container.dp(24), container.paddingBottom + buttons.last().insetBottom)
-            assertStacked(container, buttons)
+            assertRow(container, buttons[0], buttons[1])
             dialog.dismiss()
         }
     }
 
     @Test
-    fun radioDialogStacksBrandButtonsOnlyWithToggleOn() {
+    fun radioDialogKeepsGhostThenPrimaryInARowWithToggleOnAndOff() {
         listOf(false, true).forEach { enabled ->
             listOf(false, true).forEach { spacing ->
                 val dialog = shownDialog {
@@ -207,18 +212,8 @@ class RebrandDialogButtonsTest {
                 val positive = container.button(dialog.context.getString(android.R.string.ok))
                 val negative = container.button(dialog.context.getString(android.R.string.cancel))
                 assertTrue(positive is DaxButtonPrimary)
-                if (enabled) {
-                    assertTrue(negative is DaxButtonSecondary)
-                    assertEquals(listOf(positive, negative), container.visibleButtons())
-                    assertStacked(container, listOf(positive, negative))
-                } else {
-                    assertTrue(negative is DaxButtonGhost)
-                    assertRow(container, negative, positive)
-                }
-                if (spacing) {
-                    assertEquals(container.dp(24), container.paddingStart)
-                    assertEquals(container.dp(8), container.paddingTop + container.visibleButtons().first().insetTop)
-                }
+                assertTrue(negative is DaxButtonGhost)
+                assertRow(container, negative, positive)
                 dialog.dismiss()
             }
         }
@@ -237,17 +232,15 @@ class RebrandDialogButtonsTest {
             }
             val container = dialog.findViewById<ViewGroup>(CommonR.id.radioListAlertDialogButtonContainer)
             val positive = container.button(dialog.context.getString(android.R.string.ok))
-            val negative = container.button(dialog.context.getString(android.R.string.cancel))
             assertFalse(positive.isEnabled)
             dialog.findViewById<RadioGroup>(CommonR.id.radioListDialogRadioGroup).check(2)
             assertTrue(positive.isEnabled)
-            assertTrue(negative.isEnabled)
             dialog.dismiss()
         }
     }
 
     @Test
-    fun stackedDialogDefaultButtonsBecomePrimaryThenSecondaryWithToggleOn() {
+    fun stackedDialogDefaultButtonsBecomeFullWidthPrimaryThenSecondaryWithToggleOn() {
         listOf(false, true).forEach { enabled ->
             listOf(false, true).forEach { rebrandUpdate ->
                 val dialog = shownDialog {
@@ -271,10 +264,7 @@ class RebrandDialogButtonsTest {
                     assertStacked(layout, buttons)
                 } else {
                     assertTrue(buttons.all { it is DaxButtonGhost })
-                    if (!rebrandUpdate) {
-                        assertTrue(buttons.all { it.width < layout.width })
-                        assertTrue(buttons.all { it.marginTop == 0 })
-                    }
+                    if (!rebrandUpdate) assertTrue(buttons.all { it.width < layout.width })
                 }
                 dialog.dismiss()
             }
@@ -321,7 +311,7 @@ class RebrandDialogButtonsTest {
     }
 
     @Test
-    fun stackedDialogExplicitTypesMapGhostToSecondaryOnlyWithToggleOn() {
+    fun stackedDialogExplicitGhostTypesBecomeSecondaryOnlyWithToggleOn() {
         listOf(false, true).forEach { enabled ->
             val dialog = shownDialog {
                 StackedAlertDialogBuilder(context(enabled))
@@ -336,8 +326,12 @@ class RebrandDialogButtonsTest {
                     .show()
             }
             val buttons = dialog.findViewById<ViewGroup>(CommonR.id.stackedAlertDialogButtonLayout).visibleButtons()
-            val expectedSecond = if (enabled) DaxButtonSecondary::class else DaxButtonGhost::class
-            assertEquals(listOf(DaxButtonPrimary::class, expectedSecond, DaxButtonGhostAlt::class), buttons.map { it::class })
+            val expected = if (enabled) {
+                listOf(DaxButtonPrimary::class, DaxButtonSecondary::class, DaxButtonSecondary::class)
+            } else {
+                listOf(DaxButtonPrimary::class, DaxButtonGhost::class, DaxButtonGhostAlt::class)
+            }
+            assertEquals(expected, buttons.map { it::class })
             dialog.dismiss()
         }
     }
@@ -351,7 +345,9 @@ class RebrandDialogButtonsTest {
                 .setStackedButtons(listOf(android.R.string.ok, android.R.string.cancel))
                 .addEventListener(
                     object : StackedAlertDialogBuilder.EventListener() {
-                        override fun onButtonClicked(position: Int) { clicked = position }
+                        override fun onButtonClicked(position: Int) {
+                            clicked = position
+                        }
                     },
                 )
                 .show()
@@ -362,7 +358,7 @@ class RebrandDialogButtonsTest {
     }
 
     @Test
-    fun customDialogStacksBrandButtonsOnlyWithToggleOn() {
+    fun customDialogShowsSecondaryThenPrimaryInARowOnlyWithToggleOn() {
         listOf(false, true).forEach { enabled ->
             listOf(false, true).forEach { spacing ->
                 val dialog = shownDialog {
@@ -374,29 +370,18 @@ class RebrandDialogButtonsTest {
                         .setNegativeButton(android.R.string.cancel)
                         .show()
                 }
-                val root = dialog.findViewById<ViewGroup>(CommonR.id.customDialogButtonColumn).parent as ViewGroup
-                val column = dialog.findViewById<ViewGroup>(CommonR.id.customDialogButtonColumn)
-                val ok = dialog.context.getString(android.R.string.ok)
-                val cancel = dialog.context.getString(android.R.string.cancel)
-                if (enabled) {
-                    val buttons = column.visibleButtons()
-                    assertTrue(root.visibleButtons().isEmpty())
-                    assertEquals(listOf(ok, cancel), buttons.map { it.text.toString() })
-                    assertEquals(listOf(DaxButtonPrimary::class, DaxButtonSecondary::class), buttons.map { it::class })
-                    assertStacked(column, buttons)
-                    if (spacing) {
-                        assertEquals(column.dp(24), column.marginStart)
-                        assertEquals(column.dp(16), column.marginTop + buttons.first().insetTop)
-                        val gapBelow = root.height - root.paddingBottom - column.bottom + buttons.last().insetBottom
-                        assertEquals(column.dp(24), gapBelow)
-                    }
-                } else {
-                    assertFalse(column.isVisible)
-                    val positive = root.button(ok)
-                    val negative = root.button(cancel)
-                    assertTrue(positive is DaxButtonPrimary)
-                    assertTrue(negative is DaxButtonGhost)
-                    assertRow(root, negative, positive)
+                val positive = dialog.findViewById<MaterialButton>(CommonR.id.customDialogPositiveButton)
+                val negative = dialog.findViewById<MaterialButton>(CommonR.id.customDialogNegativeButton)
+                val root = positive.parent as ViewGroup
+                assertEquals(dialog.context.getString(android.R.string.cancel), negative.text.toString())
+                assertTrue(positive is DaxButtonPrimary)
+                assertTrue(if (enabled) negative is DaxButtonSecondary else negative is DaxButtonGhost)
+                assertEquals(positive.top, negative.top)
+                assertEquals(root.dp(8), positive.left - negative.right)
+                if (spacing) {
+                    // The Flow keeps develop's 16dp gap above and, with dialog spacing, 24dp to the card's end and bottom edges.
+                    assertEquals(root.width - root.dp(24), positive.right)
+                    assertEquals(root.dp(24), root.height - root.paddingBottom - positive.bottom + positive.insetBottom)
                 }
                 dialog.dismiss()
             }
@@ -404,8 +389,8 @@ class RebrandDialogButtonsTest {
     }
 
     @Test
-    fun customDialogButtonsKeepClickAndDismissWiringWithToggleOn() {
-        var positiveClicks = 0
+    fun customDialogSwappedSecondaryButtonKeepsClickAndDismissWiring() {
+        var negativeClicks = 0
         val dialog = shownDialog {
             val context = context(true)
             CustomAlertDialogBuilder(context)
@@ -415,13 +400,53 @@ class RebrandDialogButtonsTest {
                 .setNegativeButton(android.R.string.cancel)
                 .addEventListener(
                     object : CustomAlertDialogBuilder.EventListener() {
-                        override fun onPositiveButtonClicked() { positiveClicks++ }
+                        override fun onNegativeButtonClicked() {
+                            negativeClicks++
+                        }
                     },
                 )
                 .show()
         }
-        dialog.findViewById<ViewGroup>(CommonR.id.customDialogButtonColumn).visibleButtons().first().performClick()
-        assertEquals(1, positiveClicks)
+        dialog.findViewById<MaterialButton>(CommonR.id.customDialogNegativeButton).performClick()
+        assertEquals(1, negativeClicks)
         assertFalse(dialog.isShowing)
+    }
+
+    @Test
+    fun brandDialogSecondarySwapsAnXmlGhostButtonInPlaceOnlyWithToggleOn() {
+        listOf(false, true).forEach { enabled ->
+            val binding = DialogCustomAlertBinding.inflate(LayoutInflater.from(context(enabled)))
+            val ghost = binding.customDialogNegativeButton
+            ghost.text = "Not now"
+            val container = ghost.parent as ViewGroup
+            val index = container.indexOfChild(ghost)
+            val params = ghost.layoutParams
+
+            val result = ghost.brandDialogSecondary()
+
+            if (enabled) {
+                assertTrue(result is DaxButtonSecondary)
+                assertEquals(CommonR.id.customDialogNegativeButton, result.id)
+                assertEquals("Not now", result.text.toString())
+                assertSame(params, result.layoutParams)
+                assertSame(result, container.getChildAt(index))
+                assertFalse(ghost.parent != null)
+            } else {
+                assertSame(ghost, result)
+                assertSame(ghost, container.getChildAt(index))
+            }
+        }
+    }
+
+    @Test
+    fun brandDialogSecondaryRequiresAParentOnlyWithToggleOn() {
+        val unattachedGhost = DaxButtonGhost(context(true), attrs = null)
+        val exception = assertThrows(IllegalStateException::class.java) {
+            unattachedGhost.brandDialogSecondary()
+        }
+        assertEquals("brandDialogSecondary requires a DaxButtonGhost with a ViewGroup parent", exception.message)
+
+        val legacyGhost = DaxButtonGhost(context(false), attrs = null)
+        assertSame(legacyGhost, legacyGhost.brandDialogSecondary())
     }
 }
