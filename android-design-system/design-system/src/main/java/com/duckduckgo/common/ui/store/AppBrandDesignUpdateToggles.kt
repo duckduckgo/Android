@@ -73,6 +73,10 @@ interface AppBrandDesignUpdateToggles {
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun dialogSpacing(): Toggle
 
+    /** Gates full-width, vertically stacked dialog buttons with brand Primary and Secondary styling. */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun dialogButtons(): Toggle
+
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun bottomSheets(): Toggle
 
