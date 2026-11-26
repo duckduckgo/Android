@@ -17,6 +17,7 @@
 package com.duckduckgo.privacy.config.api
 
 import com.duckduckgo.feature.toggles.api.FeatureException
+import com.duckduckgo.url.DaxUrl
 
 /** Public interface for the Unprotected Temporary feature */
 interface UnprotectedTemporary {
@@ -27,6 +28,12 @@ interface UnprotectedTemporary {
      * otherwise.
      */
     fun isAnException(url: String): Boolean
+
+    /**
+     * Same as [isAnException], for a [url] the caller already resolved once, so per-request hot paths
+     * don't re-parse it for every exception.
+     */
+    fun isAnException(url: DaxUrl): Boolean
 
     /** The unprotected temporary exceptions list */
     val unprotectedTemporaryExceptions: List<FeatureException>

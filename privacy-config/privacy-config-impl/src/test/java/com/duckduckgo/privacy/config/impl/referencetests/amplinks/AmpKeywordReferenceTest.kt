@@ -53,7 +53,7 @@ class AmpKeywordReferenceTest(private val testCase: TestCase) {
     fun setup() {
         mockAmpLinks()
         testee = RealAmpLinks(mockRepository, mockFeatureToggle, mockUnprotectedTemporary, mockUserAllowListRepository)
-        whenever(mockUnprotectedTemporary.isAnException(any())).thenReturn(false)
+        whenever(mockUnprotectedTemporary.isAnException(any<String>())).thenReturn(false)
         whenever(mockFeatureToggle.isFeatureEnabled(PrivacyFeatureName.AmpLinksFeatureName.value, true)).thenReturn(true)
     }
 

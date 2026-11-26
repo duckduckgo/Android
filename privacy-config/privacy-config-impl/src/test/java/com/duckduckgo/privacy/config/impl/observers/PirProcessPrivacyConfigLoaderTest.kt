@@ -19,6 +19,7 @@ package com.duckduckgo.privacy.config.impl.observers
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.feature.toggles.api.fakeDaxDomainResolver
 import com.duckduckgo.privacy.config.store.AllowlistRuleEntity
 import com.duckduckgo.privacy.config.store.ContentBlockingExceptionEntity
 import com.duckduckgo.privacy.config.store.PrivacyConfigDatabase
@@ -66,9 +67,27 @@ class PirProcessPrivacyConfigLoaderTest {
 
         val dispatcherProvider = coroutineRule.testDispatcherProvider
         val scope = coroutineRule.testScope
-        trackerAllowlistRepository = RealTrackerAllowlistRepository(mockDatabase, scope, dispatcherProvider, isMainProcess = false)
-        contentBlockingRepository = RealContentBlockingRepository(mockDatabase, scope, dispatcherProvider, isMainProcess = false)
-        unprotectedTemporaryRepository = RealUnprotectedTemporaryRepository(mockDatabase, scope, dispatcherProvider, isMainProcess = false)
+        trackerAllowlistRepository = RealTrackerAllowlistRepository(
+            mockDatabase,
+            scope,
+            dispatcherProvider,
+            isMainProcess = false,
+            domainResolver = ::fakeDaxDomainResolver,
+        )
+        contentBlockingRepository = RealContentBlockingRepository(
+            mockDatabase,
+            scope,
+            dispatcherProvider,
+            isMainProcess = false,
+            domainResolver = ::fakeDaxDomainResolver,
+        )
+        unprotectedTemporaryRepository = RealUnprotectedTemporaryRepository(
+            mockDatabase,
+            scope,
+            dispatcherProvider,
+            isMainProcess = false,
+            domainResolver = ::fakeDaxDomainResolver,
+        )
 
         testee = PirProcessPrivacyConfigLoader(
             trackerAllowlistRepository,

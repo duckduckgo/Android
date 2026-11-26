@@ -16,6 +16,8 @@
 
 package com.duckduckgo.privacy.config.api
 
+import com.duckduckgo.url.DaxUrl
+
 /** Public interface for the Tracker Allowlist feature */
 interface TrackerAllowlist {
     /**
@@ -25,6 +27,15 @@ interface TrackerAllowlist {
      */
     fun isAnException(
         documentURL: String,
+        url: String,
+    ): Boolean
+
+    /**
+     * Same as [isAnException], for a [documentUrl] the caller already resolved once, so per-request hot
+     * paths don't re-parse it for every rule domain.
+     */
+    fun isAnException(
+        documentUrl: DaxUrl,
         url: String,
     ): Boolean
 }

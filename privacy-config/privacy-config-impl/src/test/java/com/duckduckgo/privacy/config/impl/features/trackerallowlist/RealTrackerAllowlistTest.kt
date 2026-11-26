@@ -18,6 +18,7 @@ package com.duckduckgo.privacy.config.impl.features.trackerallowlist
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.feature.toggles.api.FeatureToggle
+import com.duckduckgo.feature.toggles.api.fakeDaxDomainResolver
 import com.duckduckgo.privacy.config.store.AllowlistRuleEntity
 import com.duckduckgo.privacy.config.store.TrackerAllowlistEntity
 import com.duckduckgo.privacy.config.store.features.trackerallowlist.TrackerAllowlistRepository
@@ -242,6 +243,6 @@ class RealTrackerAllowlistTest {
 
     private fun givenAllowlistContains(vararg entities: TrackerAllowlistEntity) {
         val list = entities.toList()
-        whenever(mockTrackerAllowlistRepository.rulesByDomain).thenReturn(buildRulesByDomain(list))
+        whenever(mockTrackerAllowlistRepository.rulesByDomain).thenReturn(buildRulesByDomain(list, ::fakeDaxDomainResolver))
     }
 }

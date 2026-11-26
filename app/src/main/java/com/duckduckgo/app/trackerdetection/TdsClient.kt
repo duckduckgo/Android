@@ -18,17 +18,18 @@ package com.duckduckgo.app.trackerdetection
 
 import android.net.Uri
 import com.duckduckgo.app.browser.UriString.Companion.host
-import com.duckduckgo.app.browser.UriString.Companion.sameOrSubdomain
 import com.duckduckgo.app.trackerdetection.model.Action.BLOCK
 import com.duckduckgo.app.trackerdetection.model.Action.IGNORE
 import com.duckduckgo.app.trackerdetection.model.Rule
 import com.duckduckgo.app.trackerdetection.model.TdsTracker
+import com.duckduckgo.url.DaxDomain
 import logcat.logcat
 
 class TdsClient(
     override val name: Client.ClientName,
     trackers: List<TdsTracker>,
     private val urlToTypeMapper: UrlToTypeMapper,
+    private val domainResolver: (String) -> DaxDomain?,
 ) : Client {
 
     private val compiledTrackerByDomain: Map<String, CompiledTracker> = trackers.associate { tracker ->
@@ -38,7 +39,14 @@ class TdsClient(
                 runCatching { ".*${rule.rule}.*".toRegex() }
                     .onFailure { logcat { "TDS rule failed to compile, skipping: ${rule.rule} (${it.message})" } }
                     .getOrNull()
-                    ?.let { regex -> CompiledRule(rule = rule, regex = regex) }
+                    ?.let { regex ->
+                        CompiledRule(
+                            rule = rule,
+                            regex = regex,
+                            optionDomains = rule.options?.domains?.mapNotNull(domainResolver),
+                            exceptionDomains = rule.exceptions?.domains?.mapNotNull(domainResolver),
+                        )
+                    }
             },
         )
     }
@@ -95,6 +103,8 @@ class TdsClient(
         // The request type depends only on (url, requestHeaders), so it is invariant across rules. Computing it once.
         var type: String? = null
         var typeResolved = false
+        // Resolved at most once per request, and only if a matching rule restricts by domain.
+        val documentDomain by lazy(LazyThreadSafetyMode.NONE) { documentUrl.host?.let(domainResolver) }
         compiled.rules.forEach { compiledRule ->
             val rule = compiledRule.rule
             if (url.matches(compiledRule.regex)) {
@@ -105,7 +115,7 @@ class TdsClient(
 
                 val options = rule.options
                 if (options != null) {
-                    if (!matchedDomainAndTypes(options.domains, options.types, documentUrl, type)) {
+                    if (!matchedDomainAndTypes(options.domains, compiledRule.optionDomains, options.types, { documentDomain }, type)) {
                         // Continue to the next rule instead
                         return@forEach
                     }
@@ -113,7 +123,7 @@ class TdsClient(
 
                 val exceptions = rule.exceptions
                 if (exceptions != null) {
-                    if (matchedDomainAndTypes(exceptions.domains, exceptions.types, documentUrl, type)) {
+                    if (matchedDomainAndTypes(exceptions.domains, compiledRule.exceptionDomains, exceptions.types, { documentDomain }, type)) {
                         return MatchedResult(shouldBlock = false, isATracker = true)
                     }
                 }
@@ -135,13 +145,18 @@ class TdsClient(
         return MatchedResult(shouldBlock = (compiled.tracker.defaultAction == BLOCK), isATracker = true)
     }
 
-    private fun matchedDomainAndTypes(
+    /** [ruleDomains] drives the null/empty semantics; [resolvedDomains] is the same list pre-resolved for matching. */
+    private inline fun matchedDomainAndTypes(
         ruleDomains: List<String>?,
+        resolvedDomains: List<DaxDomain>?,
         ruleTypes: List<String>?,
-        documentUrl: Uri,
+        documentDomain: () -> DaxDomain?,
         type: String?,
     ): Boolean {
-        val matchesDomain = ruleDomains?.any { domain -> sameOrSubdomain(documentUrl, domain) }
+        val matchesDomain = ruleDomains?.let {
+            val document = documentDomain() ?: return@let false
+            resolvedDomains.orEmpty().any { it.sameOrSubdomain(document) }
+        }
         val matchesType = ruleTypes?.contains(type)
 
         return when {
@@ -161,6 +176,8 @@ class TdsClient(
     private data class CompiledRule(
         val rule: Rule,
         val regex: Regex,
+        val optionDomains: List<DaxDomain>?,
+        val exceptionDomains: List<DaxDomain>?,
     )
 
     private data class CompiledTracker(

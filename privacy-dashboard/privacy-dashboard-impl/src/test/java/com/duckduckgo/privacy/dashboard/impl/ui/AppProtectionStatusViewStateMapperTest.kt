@@ -43,7 +43,7 @@ internal class AppProtectionStatusViewStateMapperTest {
 
     @Test
     fun whenSiteUrlIsAContentBlockingExceptionThenFeatureNotEnabled() {
-        whenever(mockContentBlocking.isAnException(any())).thenReturn(true)
+        whenever(mockContentBlocking.isAnException(any<String>())).thenReturn(true)
 
         val viewState = testee.mapFromSite(site())
 
@@ -52,7 +52,7 @@ internal class AppProtectionStatusViewStateMapperTest {
 
     @Test
     fun whenContentBlockingEnabledThenFeatureEnabled() {
-        whenever(mockContentBlocking.isAnException(any())).thenReturn(false)
+        whenever(mockContentBlocking.isAnException(any<String>())).thenReturn(false)
 
         val viewState = testee.mapFromSite(site())
 
@@ -68,7 +68,7 @@ internal class AppProtectionStatusViewStateMapperTest {
 
     @Test
     fun whenSiteIsUnprotectedTemporaryThenUnprotectedIsTrue() {
-        whenever(mockUnprotectedTemporary.isAnException(any())).thenReturn(true)
+        whenever(mockUnprotectedTemporary.isAnException(any<String>())).thenReturn(true)
 
         val viewState = testee.mapFromSite(site())
 

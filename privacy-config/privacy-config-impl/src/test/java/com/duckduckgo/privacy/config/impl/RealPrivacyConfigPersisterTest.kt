@@ -24,6 +24,7 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.test.api.InMemorySharedPreferences
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.feature.toggles.api.FeatureException
+import com.duckduckgo.feature.toggles.api.fakeDaxDomainResolver
 import com.duckduckgo.privacy.config.api.PrivacyConfigCallbackPlugin
 import com.duckduckgo.privacy.config.api.PrivacyFeatureName
 import com.duckduckgo.privacy.config.api.PrivacyFeaturePlugin
@@ -112,6 +113,7 @@ class RealPrivacyConfigPersisterTest {
                 TestScope(),
                 coroutineRule.testDispatcherProvider,
                 isMainProcess = true,
+                domainResolver = ::fakeDaxDomainResolver,
             )
     }
 

@@ -49,6 +49,7 @@ import com.duckduckgo.privacy.config.store.features.trackingparameters.RealTrack
 import com.duckduckgo.privacy.config.store.features.trackingparameters.TrackingParametersRepository
 import com.duckduckgo.privacy.config.store.features.unprotectedtemporary.RealUnprotectedTemporaryRepository
 import com.duckduckgo.privacy.config.store.features.unprotectedtemporary.UnprotectedTemporaryRepository
+import com.duckduckgo.url.DaxUrlProvider
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
@@ -88,8 +89,9 @@ object DatabaseModule {
         @AppCoroutineScope appCoroutineScope: CoroutineScope,
         dispatcherProvider: DispatcherProvider,
         @IsMainProcess isMainProcess: Boolean,
+        daxUrlProvider: DaxUrlProvider,
     ): TrackerAllowlistRepository {
-        return RealTrackerAllowlistRepository(database, appCoroutineScope, dispatcherProvider, isMainProcess)
+        return RealTrackerAllowlistRepository(database, appCoroutineScope, dispatcherProvider, isMainProcess, daxUrlProvider::getDomain)
     }
 
     @SingleIn(AppScope::class)
@@ -99,8 +101,9 @@ object DatabaseModule {
         @AppCoroutineScope appCoroutineScope: CoroutineScope,
         dispatcherProvider: DispatcherProvider,
         @IsMainProcess isMainProcess: Boolean,
+        daxUrlProvider: DaxUrlProvider,
     ): ContentBlockingRepository {
-        return RealContentBlockingRepository(database, appCoroutineScope, dispatcherProvider, isMainProcess)
+        return RealContentBlockingRepository(database, appCoroutineScope, dispatcherProvider, isMainProcess, daxUrlProvider::getDomain)
     }
 
     @SingleIn(AppScope::class)
@@ -145,8 +148,9 @@ object DatabaseModule {
         @AppCoroutineScope appCoroutineScope: CoroutineScope,
         dispatcherProvider: DispatcherProvider,
         @IsMainProcess isMainProcess: Boolean,
+        daxUrlProvider: DaxUrlProvider,
     ): UnprotectedTemporaryRepository {
-        return RealUnprotectedTemporaryRepository(database, appCoroutineScope, dispatcherProvider, isMainProcess)
+        return RealUnprotectedTemporaryRepository(database, appCoroutineScope, dispatcherProvider, isMainProcess, daxUrlProvider::getDomain)
     }
 
     @SingleIn(AppScope::class)

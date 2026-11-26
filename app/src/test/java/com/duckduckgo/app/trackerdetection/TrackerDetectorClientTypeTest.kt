@@ -52,6 +52,7 @@ class TrackerDetectorClientTypeTest {
         mockContentBlocking,
         mockTrackerAllowlist,
         mockAdClickManager,
+        daxUrlProvider = testDaxUrlProvider(),
     )
 
     @Before

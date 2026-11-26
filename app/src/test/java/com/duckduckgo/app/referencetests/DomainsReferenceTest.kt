@@ -53,6 +53,7 @@ import com.duckduckgo.app.trackerdetection.db.TdsDomainEntityDao
 import com.duckduckgo.app.trackerdetection.db.TdsEntityDao
 import com.duckduckgo.app.trackerdetection.db.TrackerDetectionDatabase
 import com.duckduckgo.app.trackerdetection.flags.OptimizeCnameDetectionRCWrapper
+import com.duckduckgo.app.trackerdetection.testDaxUrlProvider
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.test.FileUtilities
@@ -261,6 +262,7 @@ class DomainsReferenceTest(private val testCase: TestCase) {
             mockContentBlocking,
             mockTrackerAllowlist,
             mockAdClickManager,
+            daxUrlProvider = testDaxUrlProvider(),
         )
         trackerDetector = trackerDetectorImpl
         trackerDetectorClientProvider = trackerDetectorImpl
@@ -272,7 +274,7 @@ class DomainsReferenceTest(private val testCase: TestCase) {
         val entities = tdsJson.jsonToEntities()
         val domainEntities = tdsJson.jsonToDomainEntities()
         val cnameEntities = tdsJson.jsonToCnameEntities()
-        val client = TdsClient(Client.ClientName.TDS, trackers, RealUrlToTypeMapper())
+        val client = TdsClient(Client.ClientName.TDS, trackers, RealUrlToTypeMapper(), domainResolver = testDaxUrlProvider()::getDomain)
 
         tdsEntityDao.insertAll(entities)
         tdsDomainEntityDao.insertAll(domainEntities)

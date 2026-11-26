@@ -18,6 +18,7 @@ package com.duckduckgo.privacy.config.impl.referencetests.trackerallowlist
 
 import com.duckduckgo.common.test.FileUtilities
 import com.duckduckgo.feature.toggles.api.FeatureToggle
+import com.duckduckgo.feature.toggles.api.fakeDaxDomainResolver
 import com.duckduckgo.privacy.config.api.PrivacyFeatureName
 import com.duckduckgo.privacy.config.impl.features.trackerallowlist.RealTrackerAllowlist
 import com.duckduckgo.privacy.config.store.TrackerAllowlistEntity
@@ -106,7 +107,7 @@ class TrackerAllowlistReferenceTest(private val testCase: TestCase) {
             val allowlistEntity = jsonAdapter.fromJson(jsonObject.get(it).toString())
             exceptions.add(allowlistEntity!!.copy(domain = it))
         }
-        whenever(mockTrackerAllowlistRepository.rulesByDomain).thenReturn(buildRulesByDomain(exceptions))
+        whenever(mockTrackerAllowlistRepository.rulesByDomain).thenReturn(buildRulesByDomain(exceptions, ::fakeDaxDomainResolver))
     }
 
     data class TestCase(

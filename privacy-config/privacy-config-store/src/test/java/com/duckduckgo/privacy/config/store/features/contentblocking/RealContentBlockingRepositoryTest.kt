@@ -17,6 +17,7 @@
 package com.duckduckgo.privacy.config.store.features.contentblocking
 
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.feature.toggles.api.fakeDaxDomainResolver
 import com.duckduckgo.privacy.config.store.ContentBlockingExceptionEntity
 import com.duckduckgo.privacy.config.store.PrivacyConfigDatabase
 import com.duckduckgo.privacy.config.store.toFeatureException
@@ -56,6 +57,7 @@ class RealContentBlockingRepositoryTest {
                 TestScope(),
                 coroutineRule.testDispatcherProvider,
                 true,
+                domainResolver = ::fakeDaxDomainResolver,
             )
 
         assertEquals(
@@ -73,6 +75,7 @@ class RealContentBlockingRepositoryTest {
                     TestScope(),
                     coroutineRule.testDispatcherProvider,
                     true,
+                    domainResolver = ::fakeDaxDomainResolver,
                 )
 
             testee.updateAll(listOf())
@@ -90,6 +93,7 @@ class RealContentBlockingRepositoryTest {
                     TestScope(),
                     coroutineRule.testDispatcherProvider,
                     true,
+                    domainResolver = ::fakeDaxDomainResolver,
                 )
             assertEquals(1, testee.exceptions.size)
             reset(mockContentBlockingDao)

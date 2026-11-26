@@ -85,6 +85,7 @@ class TrackerDataLoaderTest {
             entityLookupRefresher = mockEntityLookupRefresher,
             cloakedCnameRefresher = mockCloakedCnameRefresher,
             dispatcherProvider = coroutineRule.testDispatcherProvider,
+            daxUrlProvider = testDaxUrlProvider(),
         )
     }
 

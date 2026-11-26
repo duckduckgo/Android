@@ -54,6 +54,7 @@ import com.duckduckgo.app.trackerdetection.db.TdsDomainEntityDao
 import com.duckduckgo.app.trackerdetection.db.TdsEntityDao
 import com.duckduckgo.app.trackerdetection.db.TrackerDetectionDatabase
 import com.duckduckgo.app.trackerdetection.flags.OptimizeCnameDetectionRCWrapper
+import com.duckduckgo.app.trackerdetection.testDaxUrlProvider
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.test.FileUtilities
@@ -317,6 +318,7 @@ class RequestBlocklistReferenceTest(private val testCase: TestCase) {
             contentBlocking,
             trackerAllowlist,
             mockAdClickManager,
+            daxUrlProvider = testDaxUrlProvider(),
         )
         trackerDetector = trackerDetectorImpl
         trackerDetectorClientProvider = trackerDetectorImpl
@@ -332,6 +334,7 @@ class RequestBlocklistReferenceTest(private val testCase: TestCase) {
             name = Client.ClientName.TDS,
             trackers = trackers,
             urlToTypeMapper = RealUrlToTypeMapper(),
+            domainResolver = testDaxUrlProvider()::getDomain,
         )
 
         tdsEntityDao.insertAll(entities)
@@ -369,9 +372,13 @@ class RequestBlocklistReferenceTest(private val testCase: TestCase) {
         }
 
         whenever(unprotectedTemporaryRepository.exceptions).thenReturn(CopyOnWriteArrayList(unprotectedTemporaryExceptions))
+        whenever(unprotectedTemporaryRepository.exceptionDomains)
+            .thenReturn(unprotectedTemporaryExceptions.mapNotNull { testDaxUrlProvider().getDomain(it.domain) })
         val unprotectedTemporary = RealUnprotectedTemporary(unprotectedTemporaryRepository)
 
         whenever(contentBlockingRepository.exceptions).thenReturn(CopyOnWriteArrayList(contentBlockingExceptions))
+        whenever(contentBlockingRepository.exceptionDomains)
+            .thenReturn(contentBlockingExceptions.mapNotNull { testDaxUrlProvider().getDomain(it.domain) })
         contentBlocking = RealContentBlocking(contentBlockingRepository, fakeToggle, unprotectedTemporary)
     }
 
@@ -384,7 +391,7 @@ class RequestBlocklistReferenceTest(private val testCase: TestCase) {
             TrackerAllowlistEntity(entry.key, entry.value.rules)
         } ?: emptyList()
 
-        whenever(trackerAllowlistRepository.rulesByDomain).thenReturn(buildRulesByDomain(allowlistEntries))
+        whenever(trackerAllowlistRepository.rulesByDomain).thenReturn(buildRulesByDomain(allowlistEntries, testDaxUrlProvider()::getDomain))
         trackerAllowlist = RealTrackerAllowlist(trackerAllowlistRepository, fakeToggle)
     }
 

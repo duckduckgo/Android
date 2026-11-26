@@ -21,6 +21,7 @@ import com.duckduckgo.feature.toggles.api.FeatureException
 import com.duckduckgo.privacy.config.store.PrivacyConfigDatabase
 import com.duckduckgo.privacy.config.store.UnprotectedTemporaryEntity
 import com.duckduckgo.privacy.config.store.toFeatureException
+import com.duckduckgo.url.DaxDomain
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -29,6 +30,9 @@ interface UnprotectedTemporaryRepository {
     fun loadToMemory()
 
     val exceptions: List<FeatureException>
+
+    /** [exceptions] resolved once per load, for matching without re-parsing each entry. */
+    val exceptionDomains: List<DaxDomain>
 }
 
 class RealUnprotectedTemporaryRepository(
@@ -36,6 +40,7 @@ class RealUnprotectedTemporaryRepository(
     coroutineScope: CoroutineScope,
     dispatcherProvider: DispatcherProvider,
     isMainProcess: Boolean,
+    private val domainResolver: (String) -> DaxDomain?,
 ) : UnprotectedTemporaryRepository {
 
     private val unprotectedTemporaryDao: UnprotectedTemporaryDao =
@@ -45,6 +50,10 @@ class RealUnprotectedTemporaryRepository(
     private var snapshot: List<FeatureException> = emptyList()
 
     override val exceptions get() = snapshot
+
+    @Volatile
+    override var exceptionDomains: List<DaxDomain> = emptyList()
+        private set
 
     init {
         coroutineScope.launch(dispatcherProvider.io()) {
@@ -60,6 +69,8 @@ class RealUnprotectedTemporaryRepository(
     }
 
     override fun loadToMemory() {
-        snapshot = unprotectedTemporaryDao.getAll().map { it.toFeatureException() }
+        val loaded = unprotectedTemporaryDao.getAll().map { it.toFeatureException() }
+        exceptionDomains = loaded.mapNotNull { domainResolver(it.domain) }
+        snapshot = loaded
     }
 }

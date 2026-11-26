@@ -21,8 +21,10 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.feature.toggles.api.FeatureToggle
 import com.duckduckgo.privacy.config.api.PrivacyFeatureName
 import com.duckduckgo.privacy.config.api.TrackerAllowlist
+import com.duckduckgo.privacy.config.store.features.trackerallowlist.ALL_DOMAINS
 import com.duckduckgo.privacy.config.store.features.trackerallowlist.CompiledRule
 import com.duckduckgo.privacy.config.store.features.trackerallowlist.TrackerAllowlistRepository
+import com.duckduckgo.url.DaxUrl
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import javax.inject.Inject
@@ -37,6 +39,20 @@ class RealTrackerAllowlist @Inject constructor(
     override fun isAnException(
         documentURL: String,
         url: String,
+    ): Boolean = matchesRule(url) { compiledRule ->
+        compiledRule.rule.domains.any { domain -> UriString.sameOrSubdomain(documentURL, domain) }
+    }
+
+    override fun isAnException(
+        documentUrl: DaxUrl,
+        url: String,
+    ): Boolean = matchesRule(url) { compiledRule ->
+        compiledRule.domains.any { documentUrl.matches(it) }
+    }
+
+    private inline fun matchesRule(
+        url: String,
+        documentMatches: (CompiledRule) -> Boolean,
     ): Boolean {
         if (!featureToggle.isFeatureEnabled(PrivacyFeatureName.TrackerAllowlistFeatureName.value, true)) {
             return false
@@ -47,8 +63,7 @@ class RealTrackerAllowlist @Inject constructor(
         return rules.any { compiledRule ->
             val regex = compiledRule.regex ?: return@any false
             if (!cleanedUrl.matches(regex)) return@any false
-            val ruleDomains = compiledRule.rule.domains
-            ruleDomains.contains("<all>") || ruleDomains.any { domain -> UriString.sameOrSubdomain(documentURL, domain) }
+            compiledRule.rule.domains.contains(ALL_DOMAINS) || documentMatches(compiledRule)
         }
     }
 

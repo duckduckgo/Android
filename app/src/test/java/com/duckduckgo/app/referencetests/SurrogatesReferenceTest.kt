@@ -53,6 +53,7 @@ import com.duckduckgo.app.trackerdetection.db.TdsCnameEntityDao
 import com.duckduckgo.app.trackerdetection.db.TdsDomainEntityDao
 import com.duckduckgo.app.trackerdetection.db.TdsEntityDao
 import com.duckduckgo.app.trackerdetection.db.TrackerDetectionDatabase
+import com.duckduckgo.app.trackerdetection.testDaxUrlProvider
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.test.FileUtilities
@@ -247,6 +248,7 @@ class SurrogatesReferenceTest(private val testCase: TestCase) {
             mockContentBlocking,
             mockTrackerAllowlist,
             mockAdClickManager,
+            daxUrlProvider = testDaxUrlProvider(),
         )
         trackerDetector = trackerDetectorImpl
         trackerDetectorClientProvider = trackerDetectorImpl
@@ -262,6 +264,7 @@ class SurrogatesReferenceTest(private val testCase: TestCase) {
             name = Client.ClientName.TDS,
             trackers = trackers,
             urlToTypeMapper = RealUrlToTypeMapper(),
+            domainResolver = testDaxUrlProvider()::getDomain,
         )
 
         tdsEntityDao.insertAll(entities)

@@ -53,7 +53,7 @@ class TrackingParameterReferenceTest(private val testCase: TestCase) {
     fun setup() {
         mockTrackingParameters()
         testee = RealTrackingParameters(mockRepository, mockFeatureToggle, mockUnprotectedTemporary, mockUserAllowListRepository)
-        whenever(mockUnprotectedTemporary.isAnException(any())).thenReturn(false)
+        whenever(mockUnprotectedTemporary.isAnException(any<String>())).thenReturn(false)
         whenever(mockFeatureToggle.isFeatureEnabled(PrivacyFeatureName.TrackingParametersFeatureName.value, true)).thenReturn(true)
     }
 

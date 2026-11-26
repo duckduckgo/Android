@@ -363,7 +363,7 @@ class TdsClientTest {
 
         for (useUri in listOf(false, true)) {
             val tdsTracker = TdsTracker(trackerDomain, action, OWNER, CATEGORY, rule?.let { listOf(it) } ?: emptyList())
-            val testee = TdsClient(TDS, listOf(tdsTracker), mockUrlToTypeMapper)
+            val testee = TdsClient(TDS, listOf(tdsTracker), mockUrlToTypeMapper, domainResolver = testDaxUrlProvider()::getDomain)
             val result = if (useUri) {
                 testee.matches(url.toUri(), DOCUMENT_URL, mapOf())
             } else {
@@ -381,6 +381,7 @@ class TdsClientTest {
             TDS,
             listOf(TdsTracker(Domain("tracker.com"), BLOCK, OWNER, CATEGORY, listOf(rule))),
             mockUrlToTypeMapper,
+            domainResolver = testDaxUrlProvider()::getDomain,
         )
 
         assertEquals("script.js", testee.matches("http://api.tracker.com/auth/script.js", DOCUMENT_URL, mapOf()).surrogate)
@@ -397,6 +398,7 @@ class TdsClientTest {
             TDS,
             listOf(TdsTracker(trackerDomain, IGNORE, OWNER, CATEGORY, listOf(invalidRule))),
             mockUrlToTypeMapper,
+            domainResolver = testDaxUrlProvider()::getDomain,
         )
 
         assertEquals(false, testee.matches(url, DOCUMENT_URL, mapOf()).matches)
@@ -406,7 +408,7 @@ class TdsClientTest {
     @Test
     fun whenUrlHasExactHostMatchThenTrackerIsFound() {
         val tracker = TdsTracker(Domain("tracker.com"), BLOCK, OWNER, CATEGORY, emptyList())
-        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper)
+        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper, domainResolver = testDaxUrlProvider()::getDomain)
 
         assertEquals(true, testee.matches("http://tracker.com/script.js", DOCUMENT_URL, mapOf()).matches)
         assertEquals(true, testee.matches("http://tracker.com/script.js".toUri(), DOCUMENT_URL, mapOf()).matches)
@@ -415,7 +417,7 @@ class TdsClientTest {
     @Test
     fun whenUrlIsSubdomainOfTrackerThenTrackerIsFound() {
         val tracker = TdsTracker(Domain("tracker.com"), BLOCK, OWNER, CATEGORY, emptyList())
-        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper)
+        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper, domainResolver = testDaxUrlProvider()::getDomain)
 
         assertEquals(true, testee.matches("http://a.b.tracker.com/script.js", DOCUMENT_URL, mapOf()).matches)
         assertEquals(true, testee.matches("http://a.b.tracker.com/script.js".toUri(), DOCUMENT_URL, mapOf()).matches)
@@ -425,7 +427,7 @@ class TdsClientTest {
     fun whenOverlappingDomainsExistThenLongestSuffixWins() {
         val parent = TdsTracker(Domain("tracker.com"), IGNORE, OWNER, CATEGORY, emptyList())
         val child = TdsTracker(Domain("sub.tracker.com"), BLOCK, "ChildOwner", CATEGORY, emptyList())
-        val testee = TdsClient(TDS, listOf(parent, child), mockUrlToTypeMapper)
+        val testee = TdsClient(TDS, listOf(parent, child), mockUrlToTypeMapper, domainResolver = testDaxUrlProvider()::getDomain)
 
         // api.sub.tracker.com matches both entries; longest-suffix-wins selects sub.tracker.com (BLOCK).
         val result = testee.matches("http://api.sub.tracker.com/script.js", DOCUMENT_URL, mapOf())
@@ -436,7 +438,7 @@ class TdsClientTest {
     @Test
     fun whenUrlHostHasNoMatchThenResultIsNoMatch() {
         val tracker = TdsTracker(Domain("tracker.com"), BLOCK, OWNER, CATEGORY, emptyList())
-        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper)
+        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper, domainResolver = testDaxUrlProvider()::getDomain)
 
         val result = testee.matches("http://nontracker.com/script.js", DOCUMENT_URL, mapOf())
         assertEquals(false, result.matches)
@@ -446,7 +448,7 @@ class TdsClientTest {
     @Test
     fun whenUrlHasNoHostThenResultIsNoMatch() {
         val tracker = TdsTracker(Domain("tracker.com"), BLOCK, OWNER, CATEGORY, emptyList())
-        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper)
+        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper, domainResolver = testDaxUrlProvider()::getDomain)
 
         val result = testee.matches("not-a-url", DOCUMENT_URL, mapOf())
         assertEquals(false, result.matches)
@@ -456,7 +458,7 @@ class TdsClientTest {
     @Test
     fun whenUrlIsSingleLabelHostThenResultIsNoMatch() {
         val tracker = TdsTracker(Domain("tracker.com"), BLOCK, OWNER, CATEGORY, emptyList())
-        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper)
+        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper, domainResolver = testDaxUrlProvider()::getDomain)
 
         val result = testee.matches("http://localhost/script.js", DOCUMENT_URL, mapOf())
         assertEquals(false, result.matches)
@@ -468,7 +470,7 @@ class TdsClientTest {
         // tracker domain is "com.example" — request to "evilcom.example" must NOT match
         // because label-walk only follows whole labels, not suffix substrings.
         val tracker = TdsTracker(Domain("com.example"), BLOCK, OWNER, CATEGORY, emptyList())
-        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper)
+        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper, domainResolver = testDaxUrlProvider()::getDomain)
 
         val result = testee.matches("http://evilcom.example/script.js", DOCUMENT_URL, mapOf())
         assertEquals(false, result.matches)
@@ -478,7 +480,7 @@ class TdsClientTest {
     @Test
     fun whenUrlIsSubdomainOfTrackerWithMultiLabelSuffixThenTrackerIsFound() {
         val tracker = TdsTracker(Domain("tracker.co.uk"), BLOCK, OWNER, CATEGORY, emptyList())
-        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper)
+        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper, domainResolver = testDaxUrlProvider()::getDomain)
 
         assertEquals(true, testee.matches("http://static.tracker.co.uk/script.js", DOCUMENT_URL, mapOf()).matches)
     }
@@ -486,7 +488,7 @@ class TdsClientTest {
     @Test
     fun whenHostIsExactlyETldPlusOneThenTrackerIsFound() {
         val tracker = TdsTracker(Domain("tracker.co.uk"), BLOCK, OWNER, CATEGORY, emptyList())
-        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper)
+        val testee = TdsClient(TDS, listOf(tracker), mockUrlToTypeMapper, domainResolver = testDaxUrlProvider()::getDomain)
 
         assertEquals(true, testee.matches("http://tracker.co.uk/script.js", DOCUMENT_URL, mapOf()).matches)
     }

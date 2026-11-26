@@ -21,6 +21,7 @@ import com.duckduckgo.feature.toggles.api.FeatureException
 import com.duckduckgo.privacy.config.store.ContentBlockingExceptionEntity
 import com.duckduckgo.privacy.config.store.PrivacyConfigDatabase
 import com.duckduckgo.privacy.config.store.toFeatureException
+import com.duckduckgo.url.DaxDomain
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
@@ -29,6 +30,9 @@ interface ContentBlockingRepository {
     fun updateAll(exceptions: List<ContentBlockingExceptionEntity>)
     fun loadToMemory()
     val exceptions: CopyOnWriteArrayList<FeatureException>
+
+    /** [exceptions] resolved once per load, for matching without re-parsing each entry. */
+    val exceptionDomains: List<DaxDomain>
 }
 
 class RealContentBlockingRepository(
@@ -36,10 +40,15 @@ class RealContentBlockingRepository(
     coroutineScope: CoroutineScope,
     dispatcherProvider: DispatcherProvider,
     isMainProcess: Boolean,
+    private val domainResolver: (String) -> DaxDomain?,
 ) : ContentBlockingRepository {
 
     private val contentBlockingDao: ContentBlockingDao = database.contentBlockingDao()
     override val exceptions = CopyOnWriteArrayList<FeatureException>()
+
+    @Volatile
+    override var exceptionDomains: List<DaxDomain> = emptyList()
+        private set
 
     init {
         coroutineScope.launch(dispatcherProvider.io()) {
@@ -57,5 +66,6 @@ class RealContentBlockingRepository(
     override fun loadToMemory() {
         exceptions.clear()
         contentBlockingDao.getAll().map { exceptions.add(it.toFeatureException()) }
+        exceptionDomains = exceptions.mapNotNull { domainResolver(it.domain) }
     }
 }

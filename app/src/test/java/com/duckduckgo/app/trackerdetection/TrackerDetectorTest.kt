@@ -30,6 +30,7 @@ import com.duckduckgo.app.trackerdetection.model.TrackerType
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.privacy.config.api.ContentBlocking
 import com.duckduckgo.privacy.config.api.TrackerAllowlist
+import com.duckduckgo.url.DaxUrl
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +55,7 @@ class TrackerDetectorTest {
         mockContentBlocking,
         mockTrackerAllowlist,
         mockAdClickManager,
+        daxUrlProvider = testDaxUrlProvider(),
     )
 
     @Test
@@ -432,7 +434,7 @@ class TrackerDetectorTest {
 
     @Test
     fun whenSiteIsInContentBlockingExceptionsListAndSomeClientsMatchThenEvaluateReturnsUnblockedTrackingEvent() {
-        whenever(mockContentBlocking.isAnException(anyString())).thenReturn(true)
+        whenever(mockContentBlocking.isAnException(any<DaxUrl>())).thenReturn(true)
         trackerDetector.addClient(alwaysMatchingClient(CLIENT_A))
         val expected = TrackingEvent(
             documentUrl = "http://example.com/index.com",
@@ -453,7 +455,7 @@ class TrackerDetectorTest {
 
     @Test
     fun whenSiteIsInContentBlockingExceptionsListAndSomeClientsMatchThenEvaluateReturnsUnblockedTrackingEvent2() {
-        whenever(mockContentBlocking.isAnException(anyString())).thenReturn(true)
+        whenever(mockContentBlocking.isAnException(any<DaxUrl>())).thenReturn(true)
         trackerDetector.addClient(alwaysMatchingClient(CLIENT_A))
         val expected = TrackingEvent(
             documentUrl = "http://example.com/index.com",
@@ -516,7 +518,7 @@ class TrackerDetectorTest {
 
     @Test
     fun whenRequestIsInAllowlistAndSomeClientsMatchThenEvaluateReturnsUnblockedTrackingEvent() {
-        whenever(mockTrackerAllowlist.isAnException(anyString(), anyString())).thenReturn(true)
+        whenever(mockTrackerAllowlist.isAnException(any<DaxUrl>(), anyString())).thenReturn(true)
         trackerDetector.addClient(alwaysMatchingClient(CLIENT_A))
         val expected = TrackingEvent(
             documentUrl = "http://example.com/index.com",
@@ -537,7 +539,7 @@ class TrackerDetectorTest {
 
     @Test
     fun whenRequestIsInAllowlistAndSomeClientsMatchThenEvaluateReturnsUnblockedTrackingEvent2() {
-        whenever(mockTrackerAllowlist.isAnException(anyString(), anyString())).thenReturn(true)
+        whenever(mockTrackerAllowlist.isAnException(any<DaxUrl>(), anyString())).thenReturn(true)
         trackerDetector.addClient(alwaysMatchingClient(CLIENT_A))
         val expected = TrackingEvent(
             documentUrl = "http://example.com/index.com",

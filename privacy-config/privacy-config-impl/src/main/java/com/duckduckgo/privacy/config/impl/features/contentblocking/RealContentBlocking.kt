@@ -23,6 +23,7 @@ import com.duckduckgo.privacy.config.api.ContentBlocking
 import com.duckduckgo.privacy.config.api.PrivacyFeatureName
 import com.duckduckgo.privacy.config.api.UnprotectedTemporary
 import com.duckduckgo.privacy.config.store.features.contentblocking.ContentBlockingRepository
+import com.duckduckgo.url.DaxUrl
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import javax.inject.Inject
@@ -38,6 +39,14 @@ class RealContentBlocking @Inject constructor(
     override fun isAnException(url: String): Boolean {
         return if (featureToggle.isFeatureEnabled(PrivacyFeatureName.ContentBlockingFeatureName.value, true)) {
             unprotectedTemporary.isAnException(url) || matches(url)
+        } else {
+            false
+        }
+    }
+
+    override fun isAnException(url: DaxUrl): Boolean {
+        return if (featureToggle.isFeatureEnabled(PrivacyFeatureName.ContentBlockingFeatureName.value, true)) {
+            unprotectedTemporary.isAnException(url) || contentBlockingRepository.exceptionDomains.any { url.matches(it) }
         } else {
             false
         }

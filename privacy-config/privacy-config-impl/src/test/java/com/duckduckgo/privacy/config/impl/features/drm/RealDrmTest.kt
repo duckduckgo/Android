@@ -148,6 +148,6 @@ class RealDrmTest {
     }
 
     private fun givenUrlIsInUnprotectedTemporary() {
-        whenever(mockUnprotectedTemporary.isAnException(any())).thenReturn(true)
+        whenever(mockUnprotectedTemporary.isAnException(any<String>())).thenReturn(true)
     }
 }

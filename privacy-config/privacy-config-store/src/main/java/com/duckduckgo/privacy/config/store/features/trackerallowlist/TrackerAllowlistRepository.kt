@@ -20,6 +20,7 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.privacy.config.store.AllowlistRuleEntity
 import com.duckduckgo.privacy.config.store.PrivacyConfigDatabase
 import com.duckduckgo.privacy.config.store.TrackerAllowlistEntity
+import com.duckduckgo.url.DaxDomain
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import logcat.logcat
@@ -33,6 +34,8 @@ interface TrackerAllowlistRepository {
 data class CompiledRule(
     val rule: AllowlistRuleEntity,
     val regex: Regex?,
+    /** [rule]'s domains resolved once at load; `<all>` and unresolvable entries are not included. */
+    val domains: List<DaxDomain> = emptyList(),
 )
 
 class RealTrackerAllowlistRepository(
@@ -40,6 +43,7 @@ class RealTrackerAllowlistRepository(
     coroutineScope: CoroutineScope,
     dispatcherProvider: DispatcherProvider,
     isMainProcess: Boolean,
+    private val domainResolver: (String) -> DaxDomain?,
 ) : TrackerAllowlistRepository {
 
     private val trackerAllowlistDao: TrackerAllowlistDao = database.trackerAllowlistDao()
@@ -62,11 +66,14 @@ class RealTrackerAllowlistRepository(
     }
 
     override fun loadToMemory() {
-        rulesByDomain = buildRulesByDomain(trackerAllowlistDao.getAll())
+        rulesByDomain = buildRulesByDomain(trackerAllowlistDao.getAll(), domainResolver)
     }
 }
 
-fun buildRulesByDomain(exceptions: List<TrackerAllowlistEntity>): Map<String, List<CompiledRule>> {
+fun buildRulesByDomain(
+    exceptions: List<TrackerAllowlistEntity>,
+    domainResolver: (String) -> DaxDomain?,
+): Map<String, List<CompiledRule>> {
     val map = HashMap<String, List<CompiledRule>>(exceptions.size)
     exceptions.forEach { entity ->
         // Keys are www-stripped to match UriString.host(), which strips a leading "www." via
@@ -77,9 +84,11 @@ fun buildRulesByDomain(exceptions: List<TrackerAllowlistEntity>): Map<String, Li
             val regex = runCatching { ".*${rule.rule}.*".toRegex() }
                 .onFailure { logcat(tag = "TrackerAllowlistRepository") { "Rule failed to compile, skipping: ${rule.rule} (${it.message})" } }
                 .getOrNull()
-            CompiledRule(rule = rule, regex = regex)
+            CompiledRule(rule = rule, regex = regex, domains = rule.domains.filter { it != ALL_DOMAINS }.mapNotNull(domainResolver))
         }
         map.merge(key, compiledRules) { existing, new -> existing + new }
     }
     return map
 }
+
+const val ALL_DOMAINS = "<all>"

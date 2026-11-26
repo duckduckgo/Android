@@ -31,6 +31,8 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.privacy.config.api.ContentBlocking
 import com.duckduckgo.privacy.config.api.TrackerAllowlist
 import com.duckduckgo.tracker.detection.api.TrackerDetector
+import com.duckduckgo.url.DaxUrl
+import com.duckduckgo.url.DaxUrlProvider
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
@@ -48,6 +50,7 @@ class TrackerDetectorImpl @Inject constructor(
     private val contentBlocking: ContentBlocking,
     private val trackerAllowlist: TrackerAllowlist,
     private val adClickManager: AdClickManager,
+    private val daxUrlProvider: DaxUrlProvider,
 ) : TrackerDetector, TrackerDetectorClientProvider {
 
     private val clients = CopyOnWriteArrayList<Client>()
@@ -58,6 +61,13 @@ class TrackerDetectorImpl @Inject constructor(
      */
     @Volatile
     private var blockingClients: List<Client> = emptyList()
+
+    /**
+     * Every subresource request of a page carries the same document URL, so it is resolved once and reused
+     * until a request for another document arrives.
+     */
+    @Volatile
+    private var lastDocument: Pair<String, DaxUrl>? = null
 
     /**
      * Adds a new client. If the client's name matches an existing client, old client is replaced
@@ -127,14 +137,15 @@ class TrackerDetectorImpl @Inject constructor(
         isDocumentInAllowedList: Boolean,
         entity: Entity?,
     ): TrackingEvent {
+        val document = resolveDocument(documentUrlString)
         val isInAdClickAllowList = adClickManager.isExemption(documentUrlString, urlString)
-        val isInTrackerAllowList = trackerAllowlist.isAnException(documentUrlString, urlString)
+        val isInTrackerAllowList = trackerAllowlist.isAnException(document, urlString)
         val isATrackerAllowed = result.isATracker && !result.matches
         val shouldBlock = result.matches &&
             !sameEntity &&
             !isInTrackerAllowList &&
             !isInAdClickAllowList &&
-            !contentBlocking.isAnException(documentUrlString)
+            !contentBlocking.isAnException(document)
 
         val status = when {
             sameEntity -> TrackerStatus.SAME_ENTITY_ALLOWED
@@ -150,6 +161,11 @@ class TrackerDetectorImpl @Inject constructor(
         logcat(VERBOSE) { "$documentUrlString resource $urlString WAS identified as a tracker and status=$status" }
 
         return TrackingEvent(documentUrlString, urlString, result.categories, entity, result.surrogate, status, type)
+    }
+
+    private fun resolveDocument(documentUrlString: String): DaxUrl {
+        lastDocument?.let { (raw, resolved) -> if (raw == documentUrlString) return resolved }
+        return daxUrlProvider.getUrl(documentUrlString).also { lastDocument = documentUrlString to it }
     }
 
     private fun removePortFromUrl(uri: Uri): Uri {

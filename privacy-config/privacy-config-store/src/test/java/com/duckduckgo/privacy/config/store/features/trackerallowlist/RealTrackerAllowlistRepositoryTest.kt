@@ -17,6 +17,7 @@
 package com.duckduckgo.privacy.config.store.features.trackerallowlist
 
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.feature.toggles.api.fakeDaxDomainResolver
 import com.duckduckgo.privacy.config.store.AllowlistRuleEntity
 import com.duckduckgo.privacy.config.store.PrivacyConfigDatabase
 import com.duckduckgo.privacy.config.store.TrackerAllowlistEntity
@@ -50,6 +51,7 @@ class RealTrackerAllowlistRepositoryTest {
                 TestScope(),
                 coroutineRule.testDispatcherProvider,
                 isMainProcess = true,
+                domainResolver = ::fakeDaxDomainResolver,
             )
     }
 
@@ -63,6 +65,7 @@ class RealTrackerAllowlistRepositoryTest {
                 TestScope(),
                 coroutineRule.testDispatcherProvider,
                 isMainProcess = true,
+                domainResolver = ::fakeDaxDomainResolver,
             )
 
         assertEquals(setOf("domain"), testee.rulesByDomain.keys)
@@ -77,6 +80,7 @@ class RealTrackerAllowlistRepositoryTest {
                     TestScope(),
                     coroutineRule.testDispatcherProvider,
                     isMainProcess = true,
+                    domainResolver = ::fakeDaxDomainResolver,
                 )
 
             testee.updateAll(listOf())
@@ -94,6 +98,7 @@ class RealTrackerAllowlistRepositoryTest {
                     TestScope(),
                     coroutineRule.testDispatcherProvider,
                     isMainProcess = true,
+                    domainResolver = ::fakeDaxDomainResolver,
                 )
             assertEquals(1, testee.rulesByDomain.size)
             reset(mockTrackerAllowlistDao)
@@ -130,7 +135,7 @@ class RealTrackerAllowlistRepositoryTest {
             rules = listOf(AllowlistRuleEntity(rule = "bad.com/[unterminated", domains = listOf("<all>"), reason = "")),
         )
 
-        val result = buildRulesByDomain(listOf(bad))
+        val result = buildRulesByDomain(listOf(bad), ::fakeDaxDomainResolver)
 
         assertNull(result["bad.com"]?.first()?.regex)
     }
@@ -146,7 +151,7 @@ class RealTrackerAllowlistRepositoryTest {
             rules = listOf(AllowlistRuleEntity(rule = "tracker.com/b", domains = listOf("<all>"), reason = "")),
         )
 
-        val result = buildRulesByDomain(listOf(a, b))
+        val result = buildRulesByDomain(listOf(a, b), ::fakeDaxDomainResolver)
 
         assertEquals(setOf("tracker.com"), result.keys)
         assertEquals(2, result["tracker.com"]?.size)

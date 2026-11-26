@@ -32,6 +32,7 @@ dependencies {
     implementation Square.moshi
 
     testImplementation project(path: ':common-test')
+    testImplementation project(path: ':feature-toggles-test')
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation (KotlinX.coroutines.test) {
         // We exclude kotlinx-coroutines-debug because it bundles ByteBuddy, which conflicts with Mockito.

@@ -204,9 +204,9 @@ class BrokenSiteSubmitterTest {
 
     @Test
     fun whenSiteInUnprotectedTemporaryThenProtectionsAreOff() {
-        whenever(mockContentBlocking.isAnException(any())).thenReturn(false)
+        whenever(mockContentBlocking.isAnException(any<String>())).thenReturn(false)
         whenever(mockUserAllowListRepository.isDomainInUserAllowList(any())).thenReturn(false)
-        whenever(mockUnprotectedTemporary.isAnException(any())).thenReturn(true)
+        whenever(mockUnprotectedTemporary.isAnException(any<String>())).thenReturn(true)
         val brokenSite = getBrokenSite()
 
         testee.submitBrokenSiteFeedback(brokenSite, toggle = false)
@@ -221,9 +221,9 @@ class BrokenSiteSubmitterTest {
 
     @Test
     fun whenSiteInUserAllowListThenProtectionsAreOff() {
-        whenever(mockContentBlocking.isAnException(any())).thenReturn(false)
+        whenever(mockContentBlocking.isAnException(any<String>())).thenReturn(false)
         whenever(mockUserAllowListRepository.isDomainInUserAllowList(any())).thenReturn(true)
-        whenever(mockUnprotectedTemporary.isAnException(any())).thenReturn(false)
+        whenever(mockUnprotectedTemporary.isAnException(any<String>())).thenReturn(false)
         val brokenSite = getBrokenSite()
 
         testee.submitBrokenSiteFeedback(brokenSite, toggle = false)
@@ -238,9 +238,9 @@ class BrokenSiteSubmitterTest {
 
     @Test
     fun whenSiteInContentBlockingThenProtectionsAreOff() {
-        whenever(mockContentBlocking.isAnException(any())).thenReturn(true)
+        whenever(mockContentBlocking.isAnException(any<String>())).thenReturn(true)
         whenever(mockUserAllowListRepository.isDomainInUserAllowList(any())).thenReturn(false)
-        whenever(mockUnprotectedTemporary.isAnException(any())).thenReturn(false)
+        whenever(mockUnprotectedTemporary.isAnException(any<String>())).thenReturn(false)
         val brokenSite = getBrokenSite()
 
         testee.submitBrokenSiteFeedback(brokenSite, toggle = false)
@@ -257,9 +257,9 @@ class BrokenSiteSubmitterTest {
     fun whenSiteInContentBlockingDisabledThenProtectionsAreOff() {
         whenever(mockFeatureToggle.isFeatureEnabled(PrivacyFeatureName.ContentBlockingFeatureName.value, true)).thenReturn(false)
 
-        whenever(mockContentBlocking.isAnException(any())).thenReturn(true)
+        whenever(mockContentBlocking.isAnException(any<String>())).thenReturn(true)
         whenever(mockUserAllowListRepository.isDomainInUserAllowList(any())).thenReturn(true)
-        whenever(mockUnprotectedTemporary.isAnException(any())).thenReturn(true)
+        whenever(mockUnprotectedTemporary.isAnException(any<String>())).thenReturn(true)
         val brokenSite = getBrokenSite()
 
         testee.submitBrokenSiteFeedback(brokenSite, toggle = false)
@@ -274,9 +274,9 @@ class BrokenSiteSubmitterTest {
 
     @Test
     fun whenSiteAllowedThenProtectionsAreOn() {
-        whenever(mockContentBlocking.isAnException(any())).thenReturn(false)
+        whenever(mockContentBlocking.isAnException(any<String>())).thenReturn(false)
         whenever(mockUserAllowListRepository.isDomainInUserAllowList(any())).thenReturn(false)
-        whenever(mockUnprotectedTemporary.isAnException(any())).thenReturn(false)
+        whenever(mockUnprotectedTemporary.isAnException(any<String>())).thenReturn(false)
         val brokenSite = getBrokenSite()
 
         testee.submitBrokenSiteFeedback(brokenSite, toggle = false)
@@ -309,9 +309,9 @@ class BrokenSiteSubmitterTest {
     @Test
     fun whenDeviceIsEnglishThenIncludeLoginSite() {
         whenever(mockAppBuildConfig.deviceLocale).thenReturn(Locale.ENGLISH)
-        whenever(mockContentBlocking.isAnException(any())).thenReturn(false)
+        whenever(mockContentBlocking.isAnException(any<String>())).thenReturn(false)
         whenever(mockUserAllowListRepository.isDomainInUserAllowList(any())).thenReturn(false)
-        whenever(mockUnprotectedTemporary.isAnException(any())).thenReturn(false)
+        whenever(mockUnprotectedTemporary.isAnException(any<String>())).thenReturn(false)
         val brokenSite = getBrokenSite()
 
         testee.submitBrokenSiteFeedback(brokenSite, toggle = false)
@@ -327,9 +327,9 @@ class BrokenSiteSubmitterTest {
     @Test
     fun whenDeviceIsNotEnglishThenDoNotIncludeLoginSite() {
         whenever(mockAppBuildConfig.deviceLocale).thenReturn(Locale.FRANCE)
-        whenever(mockContentBlocking.isAnException(any())).thenReturn(false)
+        whenever(mockContentBlocking.isAnException(any<String>())).thenReturn(false)
         whenever(mockUserAllowListRepository.isDomainInUserAllowList(any())).thenReturn(false)
-        whenever(mockUnprotectedTemporary.isAnException(any())).thenReturn(false)
+        whenever(mockUnprotectedTemporary.isAnException(any<String>())).thenReturn(false)
         val brokenSite = getBrokenSite()
 
         testee.submitBrokenSiteFeedback(brokenSite, toggle = false)

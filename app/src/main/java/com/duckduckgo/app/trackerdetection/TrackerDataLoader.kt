@@ -34,6 +34,7 @@ import com.duckduckgo.app.trackerdetection.db.TrackerDetectionDatabase
 import com.duckduckgo.app.trackerdetection.model.TdsMetadata
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.url.DaxUrlProvider
 import com.squareup.moshi.Moshi
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
@@ -68,6 +69,7 @@ class TrackerDataLoader @Inject constructor(
     private val entityLookupRefresher: EntityLookupRefresher,
     private val cloakedCnameRefresher: CloakedCnameRefresher,
     private val dispatcherProvider: DispatcherProvider,
+    private val daxUrlProvider: DaxUrlProvider,
 ) : MainProcessLifecycleObserver, PirProcessLifecycleObserver {
 
     override fun onCreate(owner: LifecycleOwner) {
@@ -123,6 +125,7 @@ class TrackerDataLoader @Inject constructor(
             name = Client.ClientName.TDS,
             trackers = trackers,
             urlToTypeMapper = urlToTypeMapper,
+            domainResolver = daxUrlProvider::getDomain,
         )
         trackerDetectorClientProvider.addClient(client)
         entityLookupRefresher.refresh()

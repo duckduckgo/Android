@@ -26,6 +26,7 @@ import com.duckduckgo.common.utils.domain
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.feature.toggles.api.FeatureException
 import com.duckduckgo.privacy.config.api.UnprotectedTemporary
+import com.duckduckgo.url.DaxUrl
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -65,6 +66,8 @@ class FakeUnprotected(private val exceptionList: List<String>) : UnprotectedTemp
     override fun isAnException(url: String): Boolean {
         return exceptionList.contains(url.toUri().domain())
     }
+
+    override fun isAnException(url: DaxUrl): Boolean = TODO("Autoconsent only checks String URLs")
 
     override val unprotectedTemporaryExceptions: List<FeatureException>
         get() = exceptionList.map { FeatureException(domain = it, reason = "A reason") }

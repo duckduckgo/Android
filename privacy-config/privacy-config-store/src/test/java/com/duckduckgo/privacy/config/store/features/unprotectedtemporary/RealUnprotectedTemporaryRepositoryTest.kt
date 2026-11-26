@@ -17,6 +17,7 @@
 package com.duckduckgo.privacy.config.store.features.unprotectedtemporary
 
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.feature.toggles.api.fakeDaxDomainResolver
 import com.duckduckgo.privacy.config.store.PrivacyConfigDatabase
 import com.duckduckgo.privacy.config.store.UnprotectedTemporaryEntity
 import com.duckduckgo.privacy.config.store.toFeatureException
@@ -50,6 +51,7 @@ class RealUnprotectedTemporaryRepositoryTest {
                 TestScope(),
                 coroutineRule.testDispatcherProvider,
                 isMainProcess = true,
+                domainResolver = ::fakeDaxDomainResolver,
             )
     }
 
@@ -63,6 +65,7 @@ class RealUnprotectedTemporaryRepositoryTest {
                 TestScope(),
                 coroutineRule.testDispatcherProvider,
                 isMainProcess = true,
+                domainResolver = ::fakeDaxDomainResolver,
             )
 
         assertEquals(unprotectedTemporaryException.toFeatureException(), testee.exceptions.first())
@@ -77,6 +80,7 @@ class RealUnprotectedTemporaryRepositoryTest {
                     TestScope(),
                     coroutineRule.testDispatcherProvider,
                     isMainProcess = true,
+                    domainResolver = ::fakeDaxDomainResolver,
                 )
 
             testee.updateAll(listOf())
@@ -94,6 +98,7 @@ class RealUnprotectedTemporaryRepositoryTest {
                     TestScope(),
                     coroutineRule.testDispatcherProvider,
                     isMainProcess = true,
+                    domainResolver = ::fakeDaxDomainResolver,
                 )
             assertEquals(1, testee.exceptions.size)
             reset(mockUnprotectedTemporaryDao)
@@ -163,6 +168,7 @@ class RealUnprotectedTemporaryRepositoryTest {
             TestScope(),
             coroutineRule.testDispatcherProvider,
             isMainProcess = true,
+            domainResolver = ::fakeDaxDomainResolver,
         )
 
     private fun givenUnprotectedTemporaryDaoContainsExceptions() {

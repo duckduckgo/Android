@@ -19,6 +19,7 @@ package com.duckduckgo.privacy.config.impl
 import com.duckduckgo.common.test.FileUtilities
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.plugins.PluginPoint
+import com.duckduckgo.feature.toggles.api.fakeDaxDomainResolver
 import com.duckduckgo.privacy.config.api.PrivacyFeaturePlugin
 import com.duckduckgo.privacy.config.impl.RealPrivacyConfigPersisterTest.FakePrivacyVariantManagerPlugin
 import com.duckduckgo.privacy.config.impl.features.contentblocking.ContentBlockingPlugin
@@ -57,12 +58,15 @@ class ReferenceTestUtilities(
 
     var privacyRepository: PrivacyConfigRepository = RealPrivacyConfigRepository(db)
     var privacyFeatureTogglesRepository: PrivacyFeatureTogglesRepository = mock()
-    var unprotectedTemporaryRepository: UnprotectedTemporaryRepository = RealUnprotectedTemporaryRepository(db, TestScope(), dispatcherProvider, true)
-    var contentBlockingRepository: ContentBlockingRepository = RealContentBlockingRepository(db, TestScope(), dispatcherProvider, true)
+    var unprotectedTemporaryRepository: UnprotectedTemporaryRepository =
+        RealUnprotectedTemporaryRepository(db, TestScope(), dispatcherProvider, true, domainResolver = ::fakeDaxDomainResolver)
+    var contentBlockingRepository: ContentBlockingRepository =
+        RealContentBlockingRepository(db, TestScope(), dispatcherProvider, true, domainResolver = ::fakeDaxDomainResolver)
     var httpsRepository: HttpsRepository = RealHttpsRepository(db, TestScope(), dispatcherProvider, true)
     var drmRepository: DrmRepository = RealDrmRepository(db, TestScope(), dispatcherProvider, true)
     var gpcRepository: GpcRepository = RealGpcRepository(mock(), db, TestScope(), dispatcherProvider, true)
-    var trackerAllowlistRepository: TrackerAllowlistRepository = RealTrackerAllowlistRepository(db, TestScope(), dispatcherProvider, true)
+    var trackerAllowlistRepository: TrackerAllowlistRepository =
+        RealTrackerAllowlistRepository(db, TestScope(), dispatcherProvider, true, domainResolver = ::fakeDaxDomainResolver)
 
     // Add your plugin to this list in order for it to be tested against some basic reference tests
     private fun getPrivacyFeaturePlugins(): List<PrivacyFeaturePlugin> {
