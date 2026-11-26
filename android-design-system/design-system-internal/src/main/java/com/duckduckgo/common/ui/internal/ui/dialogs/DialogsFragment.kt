@@ -64,11 +64,13 @@ import com.duckduckgo.common.ui.view.button.ButtonType.DESTRUCTIVE
 import com.duckduckgo.common.ui.view.button.ButtonType.GHOST
 import com.duckduckgo.common.ui.view.button.ButtonType.GHOST_ALT
 import com.duckduckgo.common.ui.view.dialog.ActionBottomSheetDialog
+import com.duckduckgo.common.ui.view.dialog.CustomAlertDialogBuilder
 import com.duckduckgo.common.ui.view.dialog.PromoBottomSheetDialog
 import com.duckduckgo.common.ui.view.dialog.RadioListAlertDialogBuilder
 import com.duckduckgo.common.ui.view.dialog.RadioListOption
 import com.duckduckgo.common.ui.view.dialog.StackedAlertDialogBuilder
 import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
+import com.duckduckgo.common.ui.view.text.DaxTextView
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.first
@@ -665,6 +667,30 @@ class DialogsFragment : Fragment() {
                     )
                 },
             )
+        }
+
+        view.findViewById<Button>(R.id.customAlertDialogButton)?.let {
+            it.setOnClickListener {
+                val content = DaxTextView(requireContext()).apply { text = optionText }
+                CustomAlertDialogBuilder(requireContext())
+                    .setTitle(CommonR.string.text_dialog_title)
+                    .setMessage(CommonR.string.text_dialog_message)
+                    .setView { content }
+                    .setPositiveButton(CommonR.string.text_dialog_positive)
+                    .setNegativeButton(CommonR.string.text_dialog_negative)
+                    .addEventListener(
+                        object : CustomAlertDialogBuilder.EventListener() {
+                            override fun onPositiveButtonClicked() {
+                                Snackbar.make(it, "Positive Button Clicked", Snackbar.LENGTH_SHORT).show()
+                            }
+
+                            override fun onNegativeButtonClicked() {
+                                Snackbar.make(it, "Negative Button Clicked", Snackbar.LENGTH_SHORT).show()
+                            }
+                        },
+                    )
+                    .show()
+            }
         }
 
         view.findViewById<Button>(R.id.actionBottomSheetButton)?.let { button ->
