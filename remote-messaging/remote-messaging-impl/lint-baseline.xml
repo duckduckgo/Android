@@ -7,7 +7,7 @@
         errorLine1="                Intent(Settings.ACTION_CREDENTIAL_PROVIDER).apply {"
         errorLine2="                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/com/duckduckgo/remote/messaging/impl/modal/cardslist/CardsListRemoteMessageView.kt"
+            file="src/main/java/com/duckduckgo/remote/messaging/impl/modal/cardslist/CardsListCommandHandler.kt"
             line="200"
             column="24"/>
     </issue>
