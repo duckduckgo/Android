@@ -149,10 +149,15 @@ class DaxPromptBrowserComparisonActivity : DuckDuckGoActivity() {
     }
 
     private fun setupBrandDesign() {
-        // Onboarding themes its comparison screen from the in-app theme, not the system night mode, so this does too.
-        val themeRes = if (isDarkThemeEnabled()) CommonR.style.Theme_DuckDuckGo_Dark_Onboarding else CommonR.style.Theme_DuckDuckGo_Light_Onboarding
+        // Picks the card theme and horizon from the in-app theme, not the system night mode. Onboarding's card
+        // theme does the same, but its horizon is still a -night resource.
+        val isDarkTheme = isDarkThemeEnabled()
+        val themeRes = if (isDarkTheme) CommonR.style.Theme_DuckDuckGo_Dark_Onboarding else CommonR.style.Theme_DuckDuckGo_Light_Onboarding
         val inflater = layoutInflater.cloneInContext(ContextThemeWrapper(this, themeRes))
         val brandBinding = ActivityDaxPromptBrowserComparisonBrandDesignBinding.inflate(inflater)
+        brandBinding.daxPromptBrowserComparisonBackground.setImageResource(
+            if (isDarkTheme) R.drawable.dax_prompt_browser_comparison_horizon_dark else R.drawable.dax_prompt_browser_comparison_horizon_light,
+        )
         brandBinding.daxPromptBrowserComparisonTitle.text = getString(R.string.dax_prompt_browser_comparison_message_title).preventWidows()
         brandBinding.daxPromptBrowserComparisonChart.browserComparisonChartChromeCard.addBottomShadow()
         brandBinding.daxPromptBrowserComparisonChart.browserComparisonChartDdgCard.addBottomShadow()

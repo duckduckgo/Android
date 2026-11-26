@@ -42,7 +42,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="@id/daxPromptBrowserComparisonBackgroundGuideline"
         app:layout_constraintVertical_bias="1"
-        app:srcCompat="@drawable/dax_prompt_browser_comparison_horizon" />
+        tools:srcCompat="@drawable/dax_prompt_browser_comparison_horizon_light" />
 
     <ScrollView
         android:id="@+id/daxPromptBrowserComparisonScrollView"
