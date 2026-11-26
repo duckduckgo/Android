@@ -156,7 +156,7 @@ class DaxPromptBrowserComparisonActivity : DuckDuckGoActivity() {
         val inflater = layoutInflater.cloneInContext(ContextThemeWrapper(this, themeRes))
         val brandBinding = ActivityDaxPromptBrowserComparisonBrandDesignBinding.inflate(inflater)
         brandBinding.daxPromptBrowserComparisonBackground.setImageResource(
-            if (isDarkTheme) R.drawable.dax_prompt_browser_comparison_horizon_dark else R.drawable.dax_prompt_browser_comparison_horizon_light,
+            if (isDarkTheme) CommonR.drawable.onboarding_background_horizon_dark else CommonR.drawable.onboarding_background_horizon_light,
         )
         brandBinding.daxPromptBrowserComparisonTitle.text = getString(R.string.dax_prompt_browser_comparison_message_title).preventWidows()
         brandBinding.daxPromptBrowserComparisonChart.browserComparisonChartChromeCard.addBottomShadow()
