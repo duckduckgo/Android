@@ -2720,6 +2720,11 @@ class BrowserTabFragment :
         viewModel.onUserSubmittedQuery(url, QueryOrigin.FromBookmark)
     }
 
+    /** Makes the next input this tab opens land on [target], for a tab that is already loaded. */
+    fun armInputModeTarget(target: InputMode) {
+        viewModel.armInputModeTarget(target)
+    }
+
     fun applyNativeInputLaunch(launch: NativeInputLaunch) {
         if (nativeInputManager.isNativeInputShown()) {
             nativeInputManager.applyLaunch(tabId = tabId, launch = launch.toDuckChatLaunch())
@@ -4237,6 +4242,10 @@ class BrowserTabFragment :
                 override fun onDuckAISidebarButtonPressed() {
                     pixel.fire(DuckChatPixelName.DUCK_CHAT_OMNIBAR_SIDEBAR_TAPPED)
                     viewModel.onDuckChatSidebarButtonPressed()
+                }
+
+                override fun onDuckAiHomeButtonPressed() {
+                    browserActivity?.openSearchNewTabPage()
                 }
             },
         )

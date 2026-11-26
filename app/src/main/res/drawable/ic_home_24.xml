@@ -1,0 +1,26 @@
+<!--
+  ~ Copyright (c) 2026 DuckDuckGo
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="?attr/daxColorPrimaryIcon"
+        android:fillType="evenOdd"
+        android:pathData="M9.27884 3.13056C10.7877 1.64237 13.2124 1.64233 14.7212 3.13056L21.7681 10.0812C22.0629 10.3721 22.0662 10.8469 21.7754 11.1418C21.5509 11.3694 21.2171 11.4225 20.9407 11.3015V17.0312C20.9407 19.7753 18.716 21.9999 15.972 21.9999H13.5669C13.5639 22 13.5609 22.0002 13.5579 22.0002H10.4419C10.4387 22.0002 10.4354 22 10.4322 21.9999H8.02811C5.28397 21.9999 3.0594 19.7753 3.05936 17.0312V11.3015C2.78298 11.4226 2.4492 11.3694 2.22464 11.1418C1.9338 10.8469 1.93708 10.3721 2.23197 10.0812L9.27884 3.13056ZM13.6678 4.19843C12.743 3.28633 11.2571 3.28636 10.3323 4.19843L4.55936 9.89228V17.0312C4.5594 18.9469 6.1124 20.4999 8.02811 20.4999H8.32059C8.23767 20.2654 8.19195 20.0131 8.19193 19.7502V12.7612C8.19193 11.5186 9.19932 10.5112 10.4419 10.5112H13.5579C14.8005 10.5112 15.8079 11.5186 15.8079 12.7612V19.7502C15.8079 20.0131 15.7624 20.2654 15.6795 20.4999H15.972C17.8876 20.4999 19.4407 18.9469 19.4407 17.0312V9.89228L13.6678 4.19843ZM10.4419 12.0112C10.0278 12.0112 9.69193 12.347 9.69193 12.7612V19.7502C9.69203 20.161 10.0225 20.4947 10.4322 20.4999H13.5657C13.9763 20.4958 14.3078 20.1617 14.3079 19.7502V12.7612C14.3079 12.347 13.9721 12.0112 13.5579 12.0112H10.4419Z" />
+</vector>

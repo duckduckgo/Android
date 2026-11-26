@@ -103,4 +103,6 @@
     <string name="incognitoKeyboardToggle">Incognito Keyboard</string>
     <string name="incognitoKeyboardDescription">Asks your keyboard not to learn from what you type in DuckDuckGo. Fire Tabs always use the incognito keyboard.</string>
 
+    <string name="duckAiHomeButtonContentDescription" instruction="Button in a Duck.ai chat that opens a new tab to search">Home</string>
+
 </resources>

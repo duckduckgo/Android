@@ -373,4 +373,11 @@ interface DuckChatFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
     fun unifiedToggleInputSimplifiedPromptBox(): Toggle
+
+    /**
+     * @return `true` when Duck.ai chat tabs show a Home button in the omnibar that opens the New Tab Page on Search.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun duckAiHomeButton(): Toggle
 }

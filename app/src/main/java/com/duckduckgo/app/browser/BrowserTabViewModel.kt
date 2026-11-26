@@ -4221,6 +4221,10 @@ class BrowserTabViewModel @Inject constructor(
         }
     }
 
+    fun armInputModeTarget(target: InputMode) {
+        inputModeTarget = target
+    }
+
     /**
      * The input-screen mode the next auto-launched input screen on this tab should open in, cleared as
      * it is read. Prefers this tab's own launch target (e.g. "New Tab" → Search) and falls back to

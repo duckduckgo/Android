@@ -42,6 +42,7 @@ import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatInputModeState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.FakeToggleStore
@@ -115,6 +116,9 @@ class OmnibarLayoutViewModelTest {
     }
     private val fakeProgressBarUpgradeFeature = FakeFeatureToggleFactory.create(ProgressBarUpgradeFeature::class.java)
     private val fakeAppBrandDesignUpdateToggles = FakeFeatureToggleFactory.create(AppBrandDesignUpdateToggles::class.java)
+    private val fakeDuckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java).apply {
+        duckAiHomeButton().setRawStoredState(State(enable = false))
+    }
 
     private lateinit var fakeStandardizedLeadingIconToggle: StandardizedLeadingIconFeatureToggle
     private lateinit var fakeOmnibarPreFillKillSwitch: OmnibarPreFillKillSwitch
@@ -197,6 +201,7 @@ class OmnibarLayoutViewModelTest {
             standardizedLeadingIconToggle = fakeStandardizedLeadingIconToggle,
             omnibarPreFillKillSwitch = fakeOmnibarPreFillKillSwitch,
             progressBarUpgradeFeature = fakeProgressBarUpgradeFeature,
+            duckChatFeature = fakeDuckChatFeature,
             appBrandDesignUpdateToggles = fakeAppBrandDesignUpdateToggles,
         )
     }
@@ -1749,6 +1754,56 @@ class OmnibarLayoutViewModelTest {
             val viewState = expectMostRecentItem()
             assertTrue(viewState.showDuckAISidebar)
             assertTrue(viewState.showDuckAIHeader)
+        }
+    }
+
+    @Test
+    fun whenDuckAILoadedAndHomeButtonEnabledThenHomeShown() = runTest {
+        fakeDuckChatFeature.duckAiHomeButton().setRawStoredState(State(enable = true))
+        initializeViewModel()
+
+        givenDuckAILoaded()
+
+        testee.viewState.test {
+            assertTrue(expectMostRecentItem().showDuckAiHome)
+        }
+    }
+
+    @Test
+    fun whenDuckAILoadedAndHomeButtonDisabledThenHomeHidden() = runTest {
+        fakeDuckChatFeature.duckAiHomeButton().setRawStoredState(State(enable = false))
+        initializeViewModel()
+
+        givenDuckAILoaded()
+
+        testee.viewState.test {
+            assertFalse(expectMostRecentItem().showDuckAiHome)
+        }
+    }
+
+    @Test
+    fun whenSiteLoadedAndHomeButtonEnabledThenHomeHidden() = runTest {
+        fakeDuckChatFeature.duckAiHomeButton().setRawStoredState(State(enable = true))
+        initializeViewModel()
+
+        givenSiteLoaded(RANDOM_URL)
+
+        testee.viewState.test {
+            assertFalse(expectMostRecentItem().showDuckAiHome)
+        }
+    }
+
+    @Test
+    fun whenDuckAILoadedAndVoiceSessionActiveOnSelectedTabThenHomeHidden() = runTest {
+        fakeDuckChatFeature.duckAiHomeButton().setRawStoredState(State(enable = true))
+        selectedTabFlow.value = TabEntity(tabId = "tab1", position = 0)
+        activeVoiceSessionsFlow.value = setOf("tab1")
+        initializeViewModel()
+
+        givenDuckAILoaded()
+
+        testee.viewState.test {
+            assertFalse(expectMostRecentItem().showDuckAiHome)
         }
     }
 

@@ -347,6 +347,10 @@ class BrowserViewModel @Inject constructor(
         return emptyTabIds.firstOrNull { it == selectedTabId } ?: emptyTabIds.firstOrNull()
     }
 
+    /** An open New Tab Page the user didn't reach from another tab, so reusing it doesn't break a back-to-source path. */
+    suspend fun findEmptyNewTabPageTabId(): String? =
+        tabRepository.getTabs().firstOrNull { it.url.isNullOrBlank() && it.sourceTabId.isNullOrBlank() }?.tabId
+
     fun launchFromThirdParty() {
         pixel.fire(
             AppPixelName.APP_THIRD_PARTY_LAUNCH,

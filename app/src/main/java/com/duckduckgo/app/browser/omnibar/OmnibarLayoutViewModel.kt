@@ -71,6 +71,7 @@ import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatInputModeState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.privacy.dashboard.impl.pixels.PrivacyDashboardPixels
 import com.duckduckgo.serp.logos.api.SerpLogo
@@ -115,6 +116,7 @@ class OmnibarLayoutViewModel @Inject constructor(
     private val standardizedLeadingIconToggle: StandardizedLeadingIconFeatureToggle,
     private val omnibarPreFillKillSwitch: OmnibarPreFillKillSwitch,
     private val progressBarUpgradeFeature: ProgressBarUpgradeFeature,
+    private val duckChatFeature: DuckChatFeature,
     appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles,
 ) : ViewModel() {
 
@@ -241,6 +243,7 @@ class OmnibarLayoutViewModel @Inject constructor(
         val showFindInPage: Boolean = false,
         val showDuckAIHeader: Boolean = false,
         val showDuckAISidebar: Boolean = false,
+        val showDuckAiHome: Boolean = false,
         val isNativeChatInputEnabled: Boolean = false,
         val useSoftwareRenderingMode: Boolean = false,
         val isProgressBarUpgradeEnabled: Boolean = false,
@@ -352,7 +355,10 @@ class OmnibarLayoutViewModel @Inject constructor(
 
         voiceActiveOnSelectedTab.onEach { voiceActive ->
             _viewState.update {
-                it.copy(showDuckAISidebar = shouldShowDuckAiSidebar(it.viewMode, voiceActive))
+                it.copy(
+                    showDuckAISidebar = shouldShowDuckAiSidebar(it.viewMode, voiceActive),
+                    showDuckAiHome = shouldShowDuckAiHome(it.viewMode, voiceActive),
+                )
             }
         }.launchIn(viewModelScope)
 
@@ -474,6 +480,11 @@ class OmnibarLayoutViewModel @Inject constructor(
         voiceActive: Boolean = voiceActiveOnSelectedTab.value,
     ): Boolean = shouldShowDuckAiHeader(viewMode) && !voiceActive
 
+    private fun shouldShowDuckAiHome(
+        viewMode: ViewMode,
+        voiceActive: Boolean = voiceActiveOnSelectedTab.value,
+    ): Boolean = shouldShowDuckAiSidebar(viewMode, voiceActive) && duckChatFeature.duckAiHomeButton().isEnabled()
+
     fun onViewModeChanged(viewMode: ViewMode) {
         val currentViewMode = _viewState.value.viewMode
         logcat { "Omnibar: onViewModeChanged $viewMode" }
@@ -506,6 +517,7 @@ class OmnibarLayoutViewModel @Inject constructor(
                             updateOmnibarText = true,
                             showDuckAIHeader = shouldShowDuckAiHeader(viewMode),
                             showDuckAISidebar = shouldShowDuckAiSidebar(viewMode),
+                            showDuckAiHome = shouldShowDuckAiHome(viewMode),
                         )
                     }
                 }
@@ -535,6 +547,7 @@ class OmnibarLayoutViewModel @Inject constructor(
                             showShadows = false,
                             showDuckAIHeader = shouldShowDuckAiHeader(viewMode),
                             showDuckAISidebar = shouldShowDuckAiSidebar(viewMode),
+                            showDuckAiHome = shouldShowDuckAiHome(viewMode),
                         )
                     }
                 }

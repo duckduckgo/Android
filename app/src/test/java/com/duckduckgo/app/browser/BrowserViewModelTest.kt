@@ -941,6 +941,27 @@ class BrowserViewModelTest {
         assertEquals("empty", testee.findEmptyDuckAiTabId())
     }
 
+    @Test
+    fun whenNoNewTabPageIsOpenThenNoEmptyNewTabPageIsFound() = runTest {
+        givenTabs(webTab, emptyDuckAiTab)
+
+        assertNull(testee.findEmptyNewTabPageTabId())
+    }
+
+    @Test
+    fun whenNewTabPageIsOpenThenItsIdIsReturned() = runTest {
+        givenTabs(webTab, TabEntity(tabId = "ntp", url = null), emptyDuckAiTab)
+
+        assertEquals("ntp", testee.findEmptyNewTabPageTabId())
+    }
+
+    @Test
+    fun whenNewTabPageWasOpenedFromAnotherTabThenItIsNotReused() = runTest {
+        givenTabs(TabEntity(tabId = "child-ntp", url = "", sourceTabId = "web"), webTab)
+
+        assertNull(testee.findEmptyNewTabPageTabId())
+    }
+
     private suspend fun givenTabs(vararg tabs: TabEntity, selected: TabEntity? = null) {
         whenever(mockDuckChat.isDuckChatUrl(any())).thenAnswer { (it.getArgument<Uri>(0)).host == "duck.ai" }
         whenever(mockTabRepository.getTabs()).thenReturn(tabs.toList())
