@@ -308,44 +308,48 @@ class RadioListAlertDialogBuilder(val context: Context) : DaxAlertDialog {
             }
         }
 
+        val positiveButtonView = setButtons(binding, dialog)
+
         with(binding.radioListDialogRadioGroup) {
             selectedOption?.let { check(it) }
             setOnCheckedChangeListener { _, checkedId ->
                 listener.onRadioItemSelected(checkedId)
-                // enable positive button added to the container
-                binding.radioListAlertDialogButtonContainer.getChildAt(1).isEnabled = true
+                positiveButtonView.isEnabled = true
             }
         }
-
-        setButtons(binding, dialog)
     }
 
     private fun setButtons(
         binding: DialogSingleChoiceAlertBinding,
         dialog: AlertDialog,
-    ) {
-        val positiveButtonView = positiveButtonType.getView(context)
-        val negativeButton = negativeButtonType
-        if (negativeButton != null) {
-            val negativeButtonView = negativeButton.getView(context)
-            setButtonListener(negativeButtonView, negativeButtonText, dialog) { listener.onNegativeButtonClicked() }
-
-            binding.radioListAlertDialogButtonContainer.addView(negativeButtonView)
-            val layoutParams = negativeButtonView.layoutParams as ViewGroup.MarginLayoutParams
-            layoutParams.setMargins(
-                context.resources.getDimensionPixelSize(R.dimen.keyline_2),
-                layoutParams.topMargin,
-                layoutParams.rightMargin,
-                layoutParams.bottomMargin,
-            )
-            positiveButtonView.layoutParams = layoutParams
-        }
-
+    ): DaxButton {
+        val positiveButtonView = context.dialogButtonView(positiveButtonType)
         positiveButtonView.isEnabled = selectedOption != null
-        binding.radioListAlertDialogButtonContainer.addView(positiveButtonView)
         setButtonListener(positiveButtonView, positiveButtonText, dialog) {
             listener.onPositiveButtonClicked(binding.radioListDialogRadioGroup.checkedRadioButtonId)
         }
+        val negativeButtonView = negativeButtonType?.let { context.dialogButtonView(it) }?.also {
+            setButtonListener(it, negativeButtonText, dialog) { listener.onNegativeButtonClicked() }
+        }
+        val container = binding.radioListAlertDialogButtonContainer
+
+        if (context.isBrandDialogButtonsEnabled()) {
+            container.addBrandDialogButtons(listOfNotNull(positiveButtonView, negativeButtonView))
+        } else {
+            if (negativeButtonView != null) {
+                container.addView(negativeButtonView)
+                val layoutParams = negativeButtonView.layoutParams as ViewGroup.MarginLayoutParams
+                layoutParams.setMargins(
+                    context.resources.getDimensionPixelSize(R.dimen.keyline_2),
+                    layoutParams.topMargin,
+                    layoutParams.rightMargin,
+                    layoutParams.bottomMargin,
+                )
+                positiveButtonView.layoutParams = layoutParams
+            }
+            container.addView(positiveButtonView)
+        }
+        return positiveButtonView
     }
 
     private fun setButtonListener(
