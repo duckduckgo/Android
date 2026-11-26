@@ -25,6 +25,7 @@ import android.content.res.Configuration
 import android.os.Build.VERSION.SDK_INT
 import android.os.Bundle
 import android.provider.Settings
+import android.view.ContextThemeWrapper
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResult
@@ -55,6 +56,7 @@ import kotlinx.coroutines.flow.onEach
 import logcat.LogPriority.WARN
 import logcat.logcat
 import javax.inject.Inject
+import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
 @ContributeToActivityStarter(DaxPromptBrowserComparisonParams::class)
@@ -146,9 +148,14 @@ class DaxPromptBrowserComparisonActivity : DuckDuckGoActivity() {
     }
 
     private fun setupBrandDesign() {
-        val brandBinding = ActivityDaxPromptBrowserComparisonBrandDesignBinding.inflate(layoutInflater)
+        // Onboarding themes its comparison screen from the in-app theme, not the system night mode, so this does too.
+        val themeRes = if (isDarkThemeEnabled()) CommonR.style.Theme_DuckDuckGo_Dark_Onboarding else CommonR.style.Theme_DuckDuckGo_Light_Onboarding
+        val inflater = layoutInflater.cloneInContext(ContextThemeWrapper(this, themeRes))
+        val brandBinding = ActivityDaxPromptBrowserComparisonBrandDesignBinding.inflate(inflater)
         brandBinding.daxPromptBrowserComparisonChart.browserComparisonChartChromeCard.addBottomShadow()
         brandBinding.daxPromptBrowserComparisonChart.browserComparisonChartDdgCard.addBottomShadow()
+        // addBottomShadow() turns off clipToPadding on every ancestor. Turn it back on so scrolled content doesn't draw under the system bars.
+        brandBinding.daxPromptBrowserComparisonScrollView.clipToPadding = true
         // Insetting the scroll view rather than the root keeps the shoreline drawn behind the system bars.
         edgeToEdgeHandler.applySystemBarInsets(brandBinding.daxPromptBrowserComparisonScrollView)
         setContentView(brandBinding.root)
