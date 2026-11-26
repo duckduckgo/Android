@@ -70,6 +70,9 @@ interface AppBrandDesignUpdateToggles {
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun infoPanels(): Toggle
 
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun browserComparisonPrompt(): Toggle
+
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun dialogSpacing(): Toggle
 
