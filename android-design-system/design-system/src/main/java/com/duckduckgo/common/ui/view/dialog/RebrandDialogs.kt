@@ -145,9 +145,7 @@ private fun CompoundButton.spaceButtonLabel(start: Int = 0) {
     }
 }
 
-// Brand dialog buttons (the dialogButtons() toggle), after the Alert Template 2026 design. Every rule for how dialog actions look
-// and stack lives below. Text and Custom dialogs keep side-by-side buttons with Secondary for Ghost, Radio dialogs are unchanged,
-// and only stacked dialogs go full width.
+// The brand dialog buttons below sit temporarily behind the dialogButtons() toggle until it is removed.
 
 /** True when the dialogButtons() brand update applies to dialogs shown from this context. */
 internal fun Context.isBrandDialogButtonsEnabled(): Boolean = isRebrandAreaEnabled(R.attr.daxRebrandDialogButtons)
