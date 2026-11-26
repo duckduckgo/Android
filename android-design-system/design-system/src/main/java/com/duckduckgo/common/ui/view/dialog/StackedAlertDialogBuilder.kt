@@ -385,7 +385,7 @@ class StackedAlertDialogBuilder(val context: Context) : DaxAlertDialog {
         }
 
         if (isBrandDialogButtonsEnabled) {
-            root.addBrandDialogButtons(buttons)
+            root.addBrandStackedDialogButtons(buttons)
             return
         }
 
@@ -408,6 +408,34 @@ class StackedAlertDialogBuilder(val context: Context) : DaxAlertDialog {
         }
         if (titleText.isEmpty()) {
             throw Exception("TextAlertDialog: You must always provide a Title")
+        }
+    }
+}
+
+/** Style for a brand stacked button the caller gave no type: Primary first, then Secondary, or a final Destructive when destructive. */
+private fun brandStackedButtonType(
+    index: Int,
+    lastIndex: Int,
+    isDestructive: Boolean,
+): ButtonType = when {
+    isDestructive && index == lastIndex -> ButtonType.DESTRUCTIVE
+    index == 0 && !isDestructive -> ButtonType.PRIMARY
+    else -> ButtonType.SECONDARY
+}
+
+/**
+ * Adds [buttons] to this vertical container top to bottom, each full width, with an 8dp gap between the visible button edges.
+ * The primary action goes first so it sits on top.
+ */
+private fun ViewGroup.addBrandStackedDialogButtons(buttons: List<MaterialButton>) {
+    val gap = resources.getDimensionPixelSize(R.dimen.keyline_2)
+    buttons.forEachIndexed { index, button ->
+        addView(button)
+        button.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            width = ViewGroup.LayoutParams.MATCH_PARENT
+            height = ViewGroup.LayoutParams.WRAP_CONTENT
+            val above = buttons.getOrNull(index - 1)
+            topMargin = if (above == null) 0 else (gap - above.insetBottom - button.insetTop).coerceAtLeast(0)
         }
     }
 }
