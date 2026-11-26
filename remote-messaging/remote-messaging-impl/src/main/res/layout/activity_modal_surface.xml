@@ -18,10 +18,18 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <com.duckduckgo.remote.messaging.impl.modal.cardslist.CardsListRemoteMessageView
-        android:id="@+id/cardsListRemoteMessageView"
+    <ViewStub
+        android:id="@+id/legacyCardsListStub"
+        android:inflatedId="@+id/cardsListRemoteMessageView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:visibility="gone"/>
+        android:layout="@layout/view_modal_surface_legacy" />
+
+    <ViewStub
+        android:id="@+id/brandCardsListStub"
+        android:inflatedId="@+id/brandCardsListRemoteMessageView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout="@layout/view_modal_surface_brand" />
 
 </FrameLayout>
