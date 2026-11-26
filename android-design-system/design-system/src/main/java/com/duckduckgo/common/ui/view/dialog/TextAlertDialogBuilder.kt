@@ -243,26 +243,29 @@ class TextAlertDialogBuilder(val context: Context) : DaxAlertDialog {
         binding: DialogTextAlertBinding,
         dialog: AlertDialog,
     ) {
-        // add buttons
-        val positiveButtonView = positiveButtonType.getView(context)
-        val negativeButton = negativeButtonType
-        if (negativeButton != null) {
-            val negativeButtonView = negativeButton.getView(context)
-            setButtonListener(negativeButtonView, negativeButtonText, dialog) { listener.onNegativeButtonClicked() }
-
-            binding.textAlertDialogButtonContainer.addView(negativeButtonView)
-            val layoutParams = negativeButtonView.layoutParams as ViewGroup.MarginLayoutParams
-            layoutParams.setMargins(
-                context.resources.getDimensionPixelSize(R.dimen.keyline_2),
-                layoutParams.topMargin,
-                layoutParams.rightMargin,
-                layoutParams.bottomMargin,
-            )
-            positiveButtonView.layoutParams = layoutParams
-        }
-
+        val positiveButtonView = context.dialogButtonView(positiveButtonType)
         setButtonListener(positiveButtonView, positiveButtonText, dialog) { listener.onPositiveButtonClicked() }
-        binding.textAlertDialogButtonContainer.addView(positiveButtonView)
+        val negativeButtonView = negativeButtonType?.let { context.dialogButtonView(it) }?.also {
+            setButtonListener(it, negativeButtonText, dialog) { listener.onNegativeButtonClicked() }
+        }
+        val container = binding.textAlertDialogButtonContainer
+
+        if (context.isBrandDialogButtonsEnabled()) {
+            container.addBrandDialogButtons(listOfNotNull(positiveButtonView, negativeButtonView))
+        } else {
+            if (negativeButtonView != null) {
+                container.addView(negativeButtonView)
+                val layoutParams = negativeButtonView.layoutParams as ViewGroup.MarginLayoutParams
+                layoutParams.setMargins(
+                    context.resources.getDimensionPixelSize(R.dimen.keyline_2),
+                    layoutParams.topMargin,
+                    layoutParams.rightMargin,
+                    layoutParams.bottomMargin,
+                )
+                positiveButtonView.layoutParams = layoutParams
+            }
+            container.addView(positiveButtonView)
+        }
 
         binding.textAlertDialogCheckBox.setOnCheckedChangeListener { compoundButton, checked ->
             listener.onCheckedChanged(checked)

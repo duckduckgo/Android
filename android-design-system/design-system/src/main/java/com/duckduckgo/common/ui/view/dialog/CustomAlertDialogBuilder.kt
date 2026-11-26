@@ -21,7 +21,9 @@ import android.view.LayoutInflater
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.viewbinding.ViewBinding
+import com.duckduckgo.common.ui.view.button.ButtonType
 import com.duckduckgo.common.ui.view.gone
+import com.duckduckgo.common.ui.view.show
 import com.duckduckgo.mobile.android.databinding.DialogCustomAlertBinding
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
@@ -145,6 +147,11 @@ class CustomAlertDialogBuilder(val context: Context) : DaxAlertDialog {
             binding.customDialogMessage.text = messageText
         }
 
+        if (context.isBrandDialogButtonsEnabled()) {
+            setBrandButtons(binding, dialog)
+            return
+        }
+
         if (positiveButtonText.isEmpty()) {
             binding.customDialogPositiveButton.gone()
         } else {
@@ -164,5 +171,37 @@ class CustomAlertDialogBuilder(val context: Context) : DaxAlertDialog {
                 dialog.dismiss()
             }
         }
+    }
+
+    // The XML buttons sit in a horizontal Flow and the negative one is Ghost, so the brand layout builds its own column.
+    private fun setBrandButtons(
+        binding: DialogCustomAlertBinding,
+        dialog: AlertDialog,
+    ) {
+        binding.dialogButtonFlow.gone()
+        binding.customDialogPositiveButton.gone()
+        binding.customDialogNegativeButton.gone()
+        val buttons = listOfNotNull(
+            positiveButtonText.takeIf { it.isNotEmpty() }?.let { text ->
+                context.dialogButtonView(ButtonType.PRIMARY).apply {
+                    this.text = text
+                    setOnClickListener {
+                        listener.onPositiveButtonClicked()
+                        dialog.dismiss()
+                    }
+                }
+            },
+            negativeButtonText.takeIf { it.isNotEmpty() }?.let { text ->
+                context.dialogButtonView(ButtonType.GHOST).apply {
+                    this.text = text
+                    setOnClickListener {
+                        listener.onNegativeButtonClicked()
+                        dialog.dismiss()
+                    }
+                }
+            },
+        )
+        binding.customDialogButtonColumn.show()
+        binding.customDialogButtonColumn.addBrandDialogButtons(buttons)
     }
 }
