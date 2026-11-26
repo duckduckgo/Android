@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright (c) 2026 DuckDuckGo
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/daxPromptBrowserComparisonContainer"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/onboardingSurfaceBackdrop"
+    android:theme="@style/ThemeOverlay.DuckDuckGo.Onboarding"
+    tools:context=".ui.DaxPromptBrowserComparisonActivity">
+
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/daxPromptBrowserComparisonShorelineGuideline"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        app:layout_constraintGuide_percent="0.44" />
+
+    <ImageView
+        android:id="@+id/daxPromptBrowserComparisonShoreline"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@id/daxPromptBrowserComparisonShorelineGuideline"
+        app:srcCompat="@drawable/onboarding_background_shoreline" />
+
+    <ScrollView
+        android:id="@+id/daxPromptBrowserComparisonScrollView"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <com.duckduckgo.common.ui.view.shape.DaxOnboardingBubbleCardView
+                android:id="@+id/daxPromptBrowserComparisonCard"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:layout_marginTop="@dimen/keyline_5"
+                app:arrowOffsetStart="48dp"
+                app:layout_constraintBottom_toTopOf="@id/daxPromptBrowserComparisonDax"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintVertical_bias="1"
+                app:layout_constraintVertical_chainStyle="packed"
+                app:layout_constraintWidth_max="600dp"
+                app:showArrow="true">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingTop="28dp"
+                    android:paddingBottom="20dp">
+
+                    <com.duckduckgo.common.ui.view.text.DaxTextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="20dp"
+                        android:layout_marginBottom="@dimen/keyline_4"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:paddingHorizontal="@dimen/keyline_3"
+                        android:text="@string/dax_prompt_browser_comparison_message_title"
+                        app:typography="onboarding_title" />
+
+                    <include
+                        android:id="@+id/daxPromptBrowserComparisonChart"
+                        layout="@layout/browser_comparison_chart_brand_design"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="20dp" />
+
+                    <com.duckduckgo.common.ui.view.button.DaxButtonBrand
+                        android:id="@+id/daxPromptBrowserComparisonPrimaryButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="20dp"
+                        android:layout_marginTop="20dp"
+                        android:text="@string/dax_prompt_browser_comparison_message_primary_button"
+                        app:daxButtonBrandTypography="duckSans" />
+
+                    <com.duckduckgo.common.ui.view.button.DaxButtonSecondary
+                        android:id="@+id/daxPromptBrowserComparisonSecondaryButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="20dp"
+                        android:text="@string/dax_prompt_browser_comparison_message_ghost_button"
+                        android:textAppearance="@style/Typography.DuckDuckGo.Rebrand.ButtonDuckSans"
+                        android:theme="@style/ThemeOverlay.Rebrand"
+                        tools:ignore="DeprecatedWidgetInXml,InvalidDaxButtonDuckSans,InvalidDaxButtonProperty" />
+
+                </LinearLayout>
+
+            </com.duckduckgo.common.ui.view.shape.DaxOnboardingBubbleCardView>
+
+            <ImageView
+                android:id="@+id/daxPromptBrowserComparisonCloseButton"
+                android:layout_width="@dimen/keyline_7"
+                android:layout_height="@dimen/keyline_7"
+                android:layout_marginTop="-12dp"
+                android:layout_marginEnd="-12dp"
+                android:background="@drawable/background_browser_comparison_brand_design_close_button"
+                android:contentDescription="@string/dax_prompt_browser_comparison_close"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:outlineProvider="none"
+                android:padding="@dimen/keyline_4"
+                android:translationZ="8dp"
+                app:layout_constraintEnd_toEndOf="@id/daxPromptBrowserComparisonCard"
+                app:layout_constraintTop_toTopOf="@id/daxPromptBrowserComparisonCard"
+                app:srcCompat="@drawable/ic_close_16"
+                app:tint="?attr/onboardingIconsPrimary" />
+
+            <ImageView
+                android:id="@+id/daxPromptBrowserComparisonDax"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:layout_marginStart="@dimen/keyline_3"
+                android:layout_marginBottom="@dimen/keyline_7"
+                android:importantForAccessibility="no"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="@id/daxPromptBrowserComparisonCard"
+                app:layout_constraintTop_toBottomOf="@id/daxPromptBrowserComparisonCard"
+                app:srcCompat="@drawable/ic_dax_icon" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+    </ScrollView>
+
+</androidx.constraintlayout.widget.ConstraintLayout>
