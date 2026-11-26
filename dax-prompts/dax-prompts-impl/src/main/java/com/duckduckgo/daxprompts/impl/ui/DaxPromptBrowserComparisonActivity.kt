@@ -38,12 +38,14 @@ import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
+import com.duckduckgo.common.ui.view.addBottomShadow
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.daxprompts.api.DaxPromptBrowserComparisonParams
 import com.duckduckgo.daxprompts.api.LaunchSource
 import com.duckduckgo.daxprompts.impl.R
 import com.duckduckgo.daxprompts.impl.databinding.ActivityDaxPromptBrowserComparisonBinding
+import com.duckduckgo.daxprompts.impl.databinding.ActivityDaxPromptBrowserComparisonBrandDesignBinding
 import com.duckduckgo.daxprompts.impl.ui.DaxPromptBrowserComparisonViewModel.Command
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
@@ -99,6 +101,11 @@ class DaxPromptBrowserComparisonActivity : DuckDuckGoActivity() {
 
         enableTransparentEdgeToEdge()
 
+        if (viewModel.isBrandDesign) {
+            setupBrandDesign()
+            return
+        }
+
         setContentView(binding.root)
         // Full-bleed background on the root, no separate toolbar, everything else constrained to
         // "parent" - a single root padding call clears the close button (top), the comparison card's
@@ -136,6 +143,34 @@ class DaxPromptBrowserComparisonActivity : DuckDuckGoActivity() {
             @Suppress("DEPRECATION")
             overridePendingTransition(0, R.anim.slide_to_bottom)
         }
+    }
+
+    private fun setupBrandDesign() {
+        val brandBinding = ActivityDaxPromptBrowserComparisonBrandDesignBinding.inflate(layoutInflater)
+        brandBinding.daxPromptBrowserComparisonChart.browserComparisonChartChromeCard.addBottomShadow()
+        brandBinding.daxPromptBrowserComparisonChart.browserComparisonChartDdgCard.addBottomShadow()
+        // Insetting the scroll view rather than the root keeps the shoreline drawn behind the system bars.
+        edgeToEdgeHandler.applySystemBarInsets(brandBinding.daxPromptBrowserComparisonScrollView)
+        setContentView(brandBinding.root)
+
+        if (SDK_INT >= 34) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, R.anim.slide_to_bottom)
+        }
+
+        brandBinding.daxPromptBrowserComparisonCloseButton.setOnClickListener {
+            viewModel.onCloseButtonClicked()
+        }
+        brandBinding.daxPromptBrowserComparisonPrimaryButton.setOnClickListener {
+            viewModel.onPrimaryButtonClicked()
+        }
+        brandBinding.daxPromptBrowserComparisonSecondaryButton.setOnClickListener {
+            viewModel.onGhostButtonClicked()
+        }
+        setupObservers()
+        setupOnBackNavigation()
+        setupOrientationMode()
+
+        viewModel.onPromptShown()
     }
 
     private fun setupListeners() {
