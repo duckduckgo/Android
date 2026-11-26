@@ -24,23 +24,25 @@
     tools:context=".ui.DaxPromptBrowserComparisonActivity">
 
     <androidx.constraintlayout.widget.Guideline
-        android:id="@+id/daxPromptBrowserComparisonShorelineGuideline"
+        android:id="@+id/daxPromptBrowserComparisonBackgroundGuideline"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         app:layout_constraintGuide_percent="0.44" />
 
     <ImageView
-        android:id="@+id/daxPromptBrowserComparisonShoreline"
+        android:id="@+id/daxPromptBrowserComparisonBackground"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHeight_max="216dp"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@id/daxPromptBrowserComparisonShorelineGuideline"
-        app:srcCompat="@drawable/onboarding_background_shoreline" />
+        app:layout_constraintTop_toTopOf="@id/daxPromptBrowserComparisonBackgroundGuideline"
+        app:layout_constraintVertical_bias="1"
+        app:srcCompat="@drawable/dax_prompt_browser_comparison_horizon" />
 
     <ScrollView
         android:id="@+id/daxPromptBrowserComparisonScrollView"
@@ -64,7 +66,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="20dp"
                 android:layout_marginTop="@dimen/keyline_5"
-                app:arrowOffsetStart="48dp"
+                app:arrowOffsetEnd="80dp"
                 app:layout_constraintBottom_toTopOf="@id/daxPromptBrowserComparisonDax"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
@@ -82,6 +84,7 @@
                     android:paddingBottom="20dp">
 
                     <com.duckduckgo.common.ui.view.text.DaxTextView
+                        android:id="@+id/daxPromptBrowserComparisonTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginHorizontal="20dp"
@@ -139,17 +142,19 @@
                 app:srcCompat="@drawable/ic_close_16"
                 app:tint="?attr/onboardingIconsPrimary" />
 
-            <ImageView
+            <com.airbnb.lottie.LottieAnimationView
                 android:id="@+id/daxPromptBrowserComparisonDax"
-                android:layout_width="72dp"
-                android:layout_height="72dp"
-                android:layout_marginStart="@dimen/keyline_3"
-                android:layout_marginBottom="@dimen/keyline_7"
+                android:layout_width="wrap_content"
+                android:layout_height="199dp"
+                android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
+                app:layout_constrainedWidth="true"
                 app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintStart_toStartOf="@id/daxPromptBrowserComparisonCard"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/daxPromptBrowserComparisonCard"
-                app:srcCompat="@drawable/ic_dax_icon" />
+                app:lottie_rawRes="@raw/dax_prompt_browser_comparison_wing"
+                app:lottie_progress="0.5" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
 
