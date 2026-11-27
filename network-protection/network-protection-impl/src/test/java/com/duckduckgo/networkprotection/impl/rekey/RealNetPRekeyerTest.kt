@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.appbuildconfig.api.BuildFlavor
 import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.networkprotection.impl.NetPVpnFeature.NETP_VPN
 import com.duckduckgo.networkprotection.impl.configuration.WgTunnel
 import com.duckduckgo.networkprotection.impl.configuration.WgTunnelConfig
@@ -217,14 +218,14 @@ class RealNetPRekeyerTest {
     private suspend fun assertNoRekey() {
         verify(wgTunnel, never()).createWgConfig(any())
         verify(wgTunnel, never()).createAndSetWgConfig(any())
-        verify(vpnFeaturesRegistry, never()).refreshFeature(NETP_VPN)
+        verify(vpnFeaturesRegistry, never()).requestReconfiguration(any())
         verify(networkProtectionPixels, never()).reportRekeyCompleted()
     }
 
     private suspend fun assertRekey() {
         verify(wgTunnel, never()).createWgConfig(any())
         verify(wgTunnel).createAndSetWgConfig(any())
-        verify(vpnFeaturesRegistry).refreshFeature(NETP_VPN)
+        verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.REKEY)
         verify(networkProtectionPixels).reportRekeyCompleted()
     }
 }

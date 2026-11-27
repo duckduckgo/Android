@@ -45,6 +45,7 @@ import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.di.android.AndroidInjection
 import com.duckduckgo.di.scopes.VpnScope
 import com.duckduckgo.library.loader.LibraryLoader
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.dao.VpnServiceStateStatsDao
 import com.duckduckgo.mobile.android.vpn.feature.AppTpRemoteFeatures
 import com.duckduckgo.mobile.android.vpn.integration.VpnNetworkStackProvider
@@ -175,7 +176,7 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
                     // but it's a workaround to avoid early establish() binding failures
                     delay(100)
                 }
-                startVpn(operation.alwaysOnTriggered, operation.startId, operation.coalescedRequests)
+                startVpn(operation.alwaysOnTriggered, operation.startId, operation.coalescedRequests, operation.trigger, operation.mergedTriggers)
             }
             is VpnOperation.Stop -> stopVpn(operation.reason, operation.startId)
             VpnOperation.Destroy -> vpnNetworkStack.onDestroyVpn()
@@ -286,7 +287,14 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
                 vpnOperations.submit(VpnOperation.Stop(VpnStopReason.SELF_STOP(snoozeTriggerAtMillisExtra), startId))
             }
             ACTION_RESTART_VPN -> {
-                vpnOperations.submit(VpnOperation.Start(alwaysOnTriggered = false, waitForForeground = false, startId = startId))
+                vpnOperations.submit(
+                    VpnOperation.Start(
+                        alwaysOnTriggered = false,
+                        waitForForeground = false,
+                        startId = startId,
+                        trigger = VpnRestartTrigger.fromValue(intent.getStringExtra(ACTION_RESTART_VPN_TRIGGER_EXTRA)),
+                    ),
+                )
             }
             else -> logcat(ERROR) { "Unknown intent action: $action" }
         }
@@ -306,6 +314,8 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
         isAlwaysOnTriggered: Boolean,
         startId: Int,
         coalescedRequests: Int,
+        trigger: VpnRestartTrigger,
+        mergedTriggers: Set<VpnRestartTrigger>,
     ) = withContext(serviceDispatcher) {
         /** Returns the failure when the current stack could not be stopped: it is then left running, not destroyed. */
         suspend fun updateNetworkStackUponRestart(): Result<Unit> {
@@ -356,6 +366,8 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
                 networkStackName = restartNetworkStack.name,
                 inPlace = restartInPlace,
                 coalescedRequests = coalescedRequests,
+                trigger = trigger,
+                mergedTriggers = mergedTriggers,
             )
         }
 
@@ -880,9 +892,10 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
             }
         }
 
-        private fun restartIntent(context: Context): Intent {
+        private fun restartIntent(context: Context, trigger: VpnRestartTrigger): Intent {
             return serviceIntent(context).also {
                 it.action = ACTION_RESTART_VPN
+                it.putExtra(ACTION_RESTART_VPN_TRIGGER_EXTRA, trigger.value)
             }
         }
 
@@ -964,22 +977,23 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
             }
         }
 
-        private fun restartService(context: Context) {
+        private fun restartService(context: Context, trigger: VpnRestartTrigger) {
             val applicationContext = context.applicationContext
 
-            restartIntent(applicationContext).run {
+            restartIntent(applicationContext, trigger).run {
                 applicationContext.startForegroundServiceWithFallback(this)
             }
         }
 
         internal fun restartVpnService(
             context: Context,
+            trigger: VpnRestartTrigger,
             forceGc: Boolean = false,
             forceRestart: Boolean = false,
         ) {
             val applicationContext = context.applicationContext
             if (isServiceRunning(applicationContext)) {
-                restartService(applicationContext)
+                restartService(applicationContext, trigger)
 
                 if (forceGc) {
                     logcat { "VPN log: Forcing a garbage collection to run while VPN is restarting" }
@@ -1013,6 +1027,7 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
         private const val ACTION_RESTART_VPN = "ACTION_RESTART_VPN"
         private const val ACTION_SNOOZE_VPN = "ACTION_SNOOZE_VPN"
         private const val ACTION_SNOOZE_VPN_EXTRA = "triggerAtMillis"
+        private const val ACTION_RESTART_VPN_TRIGGER_EXTRA = "restartTrigger"
         private const val ACTION_ALWAYS_ON_START = "android.net.VpnService"
     }
 

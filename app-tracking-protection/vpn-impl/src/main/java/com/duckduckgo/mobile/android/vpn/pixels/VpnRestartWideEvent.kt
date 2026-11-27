@@ -24,6 +24,7 @@ import com.duckduckgo.app.statistics.wideevents.WideEventClient
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.mobile.android.vpn.AppTpVpnFeature
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.feature.AppTpRemoteFeatures
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -41,8 +42,17 @@ import kotlin.time.Duration.Companion.seconds
  * legacy tear-down-and-rebuild path.
  */
 interface VpnRestartWideEvent {
-    /** [coalescedRequests] is how many later restart requests were merged into this one while it was queued. */
-    fun onRestartStarted(networkStackName: String, inPlace: Boolean, coalescedRequests: Int)
+    /**
+     * [coalescedRequests] is how many later restart requests were merged into this one while it was queued,
+     * [trigger] is why the request that queued it was made, and [mergedTriggers] are why the merged ones were made.
+     */
+    fun onRestartStarted(
+        networkStackName: String,
+        inPlace: Boolean,
+        coalescedRequests: Int,
+        trigger: VpnRestartTrigger,
+        mergedTriggers: Set<VpnRestartTrigger> = emptySet(),
+    )
     fun onPhaseStarted(phase: Phase)
     fun onPhaseCompleted(phase: Phase)
     fun onRestartSucceeded()
@@ -88,7 +98,13 @@ class VpnRestartWideEventImpl @Inject constructor(
     private var wideEventId: Long? = null
     private var activePhase: VpnRestartWideEvent.Phase? = null
 
-    override fun onRestartStarted(networkStackName: String, inPlace: Boolean, coalescedRequests: Int) {
+    override fun onRestartStarted(
+        networkStackName: String,
+        inPlace: Boolean,
+        coalescedRequests: Int,
+        trigger: VpnRestartTrigger,
+        mergedTriggers: Set<VpnRestartTrigger>,
+    ) {
         coroutineScope.launch {
             mutex.withLock {
                 if (!appTpRemoteFeatures.restartWideEvent().isEnabled()) return@launch
@@ -106,7 +122,8 @@ class VpnRestartWideEventImpl @Inject constructor(
                         KEY_RESTART_MODE to if (inPlace) RESTART_MODE_IN_PLACE else RESTART_MODE_LEGACY,
                         KEY_NETWORK_STACK to networkStackName.toNetworkStackValue(),
                         KEY_COALESCED_REQUESTS to bucketCoalescedRequests(coalescedRequests),
-                    ),
+                        KEY_TRIGGER to trigger.value,
+                    ) + mergedTriggers.associate { "$KEY_MERGED_TRIGGER_PREFIX${it.value}" to "true" },
                     cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
                     samplingProbability = SAMPLING_PROBABILITY,
                 ).getOrNull() ?: return@launch
@@ -184,6 +201,8 @@ class VpnRestartWideEventImpl @Inject constructor(
         const val NETP_STACK_NAME = "NETP_VPN"
 
         const val KEY_COALESCED_REQUESTS = "coalesced_requests"
+        const val KEY_TRIGGER = "trigger"
+        const val KEY_MERGED_TRIGGER_PREFIX = "merged_trigger."
 
         const val KEY_RESTART_DURATION = "restart_duration_ms_bucketed"
 

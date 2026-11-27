@@ -64,7 +64,7 @@ class VpnFeaturesRegistryImpl @Inject constructor(
                 // we use random UUID to force change listener to be called
                 putString(feature.featureName, UUID.randomUUID().toString())
             }
-            vpnServiceWrapper.restartVpnService(forceRestart = true)
+            vpnServiceWrapper.restartVpnService(VpnRestartTrigger.FEATURE_REGISTERED, forceRestart = true)
         } finally {
             mutex.unlock()
         }
@@ -80,7 +80,7 @@ class VpnFeaturesRegistryImpl @Inject constructor(
 
                 logcat { "unregisterFeature: $feature" }
                 if (registeredFeatures().isNotEmpty()) {
-                    vpnServiceWrapper.restartVpnService(forceRestart = true)
+                    vpnServiceWrapper.restartVpnService(VpnRestartTrigger.FEATURE_UNREGISTERED, forceRestart = true)
                 } else {
                     vpnServiceWrapper.stopService()
                 }
@@ -106,8 +106,8 @@ class VpnFeaturesRegistryImpl @Inject constructor(
         return@withContext registeredFeatures().isNotEmpty()
     }
 
-    override suspend fun refreshFeature(feature: VpnFeature) = withContext(dispatcherProvider.io()) {
-        vpnServiceWrapper.restartVpnService(forceRestart = false)
+    override suspend fun requestReconfiguration(trigger: VpnRestartTrigger) = withContext(dispatcherProvider.io()) {
+        vpnServiceWrapper.restartVpnService(trigger, forceRestart = false)
     }
 
     override suspend fun getRegisteredFeatures(): List<VpnFeature> = withContext(dispatcherProvider.io()) {
@@ -156,8 +156,8 @@ class VpnFeaturesRegistryImpl @Inject constructor(
 open class VpnServiceWrapper @Inject constructor(
     private val context: Context,
 ) {
-    open fun restartVpnService(forceRestart: Boolean) {
-        TrackerBlockingVpnService.restartVpnService(context, forceRestart = forceRestart)
+    open fun restartVpnService(trigger: VpnRestartTrigger, forceRestart: Boolean) {
+        TrackerBlockingVpnService.restartVpnService(context, trigger, forceRestart = forceRestart)
     }
 
     open fun stopService() {

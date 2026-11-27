@@ -16,6 +16,7 @@
 
 package com.duckduckgo.mobile.android.vpn.service
 
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.service.VpnOperation.Destroy
 import com.duckduckgo.mobile.android.vpn.service.VpnOperation.Start
 import com.duckduckgo.mobile.android.vpn.service.VpnOperation.Stop
@@ -90,7 +91,7 @@ class VpnOperationQueueTest {
         repeat(3) { queue.submit(restart) }
         advanceUntilIdle()
 
-        assertEquals(listOf(restart, restart.copy(coalescedRequests = 2)), executor.executed)
+        assertEquals(listOf(restart, restart.copy(coalescedRequests = 2, mergedTriggers = setOf(VpnRestartTrigger.UNKNOWN))), executor.executed)
     }
 
     @Test
@@ -106,7 +107,45 @@ class VpnOperationQueueTest {
         advanceUntilIdle()
 
         assertEquals(
-            listOf(restart, Start(alwaysOnTriggered = true, waitForForeground = true, startId = 1, coalescedRequests = 2)),
+            listOf(
+                restart,
+                Start(
+                    alwaysOnTriggered = true,
+                    waitForForeground = true,
+                    startId = 1,
+                    coalescedRequests = 2,
+                    mergedTriggers = setOf(VpnRestartTrigger.UNKNOWN),
+                ),
+            ),
+            executor.executed,
+        )
+    }
+
+    @Test
+    fun whenPendingStartsAreMergedThenTheMergedStartKeepsTheFirstPendingTriggerAndRecordsTheOthers() = runTest {
+        val executor = RecordingExecutor()
+        val queue = queue(executor)
+        fun restartFor(trigger: VpnRestartTrigger) = Start(alwaysOnTriggered = false, waitForForeground = false, startId = 1, trigger = trigger)
+
+        queue.submit(restartFor(VpnRestartTrigger.USER_ACTION))
+        runCurrent()
+        queue.submit(restartFor(VpnRestartTrigger.NEW_APP))
+        queue.submit(restartFor(VpnRestartTrigger.CONFIG_CHANGE))
+        queue.submit(restartFor(VpnRestartTrigger.CONNECTIVITY_LOSS))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                restartFor(VpnRestartTrigger.USER_ACTION),
+                Start(
+                    alwaysOnTriggered = false,
+                    waitForForeground = false,
+                    startId = 1,
+                    coalescedRequests = 2,
+                    trigger = VpnRestartTrigger.NEW_APP,
+                    mergedTriggers = setOf(VpnRestartTrigger.CONFIG_CHANGE, VpnRestartTrigger.CONNECTIVITY_LOSS),
+                ),
+            ),
             executor.executed,
         )
     }
@@ -151,7 +190,10 @@ class VpnOperationQueueTest {
         queue.submit(restart.copy(startId = 3))
         advanceUntilIdle()
 
-        assertEquals(listOf(restart, restart.copy(startId = 3, coalescedRequests = 1)), executor.executed)
+        assertEquals(
+            listOf(restart, restart.copy(startId = 3, coalescedRequests = 1, mergedTriggers = setOf(VpnRestartTrigger.UNKNOWN))),
+            executor.executed,
+        )
     }
 
     @Test

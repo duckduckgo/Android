@@ -21,6 +21,8 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.VpnScope
+import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.feature.AppTpRemoteFeatures
 import com.duckduckgo.mobile.android.vpn.pixels.DeviceShieldPixels
 import com.duckduckgo.mobile.android.vpn.service.VpnServiceCallbacks
@@ -53,6 +55,7 @@ class AppTPVpnConnectivityLossListener @Inject constructor(
     private val dispatcherProvider: DispatcherProvider,
     private val context: Context,
     private val deviceShieldPixels: DeviceShieldPixels,
+    private val vpnFeaturesRegistry: VpnFeaturesRegistry,
 ) : VpnConnectivityLossListenerPlugin, VpnServiceCallbacks {
 
     private val preferences: SharedPreferences by lazy { context.getSharedPreferences(FILENAME, Context.MODE_PRIVATE) }
@@ -83,7 +86,7 @@ class AppTPVpnConnectivityLossListener @Inject constructor(
                 } else {
                     logcat(WARN) { "AppTP detected connectivity loss, re-configuring..." }
                     deviceShieldPixels.reportConnectivityLossRestart()
-                    appTrackingProtection.restart()
+                    vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.CONNECTIVITY_LOSS)
                 }
             }
         }
