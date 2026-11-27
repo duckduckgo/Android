@@ -16,6 +16,7 @@
 
 package com.duckduckgo.mobile.android.vpn.service
 
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor.VpnStopReason
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +37,13 @@ internal sealed interface VpnOperation {
         val startId: Int,
         /** How many later Start requests were merged into this one while it was pending. */
         val coalescedRequests: Int = 0,
+        /**
+         * Why this start was requested. When Starts merge, the merged one keeps the first pending Start's trigger:
+         * that request is what queued the restart, and the later ones are counted in [coalescedRequests].
+         */
+        val trigger: VpnRestartTrigger = VpnRestartTrigger.UNKNOWN,
+        /** Triggers of the later Start requests merged into this one, so a merge doesn't hide why they were made. */
+        val mergedTriggers: Set<VpnRestartTrigger> = emptySet(),
     ) : VpnOperation
 
     data class Stop(val reason: VpnStopReason, val startId: Int) : VpnOperation
@@ -108,6 +116,8 @@ internal class VpnOperationQueue(
                         waitForForeground = last.waitForForeground || operation.waitForForeground,
                         startId = maxOf(last.startId, operation.startId),
                         coalescedRequests = last.coalescedRequests + 1 + operation.coalescedRequests,
+                        trigger = last.trigger,
+                        mergedTriggers = last.mergedTriggers + operation.trigger + operation.mergedTriggers,
                     )
                 } else {
                     pending.addLast(operation)

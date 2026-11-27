@@ -1,0 +1,16 @@
+{
+    "m_atp_ev_apptp_connectivity_loss_restart": {
+        "description": "Fired when AppTP restarts the VPN because it detected repeated connectivity loss, before giving up on recovering.",
+        "owners": ["aitorvs"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_atp_ev_apptp_connectivity_loss_stop": {
+        "description": "Fired when AppTP stops the VPN because restarting it did not recover from repeated connectivity loss.",
+        "owners": ["aitorvs"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": ["appVersion"]
+    }
+}

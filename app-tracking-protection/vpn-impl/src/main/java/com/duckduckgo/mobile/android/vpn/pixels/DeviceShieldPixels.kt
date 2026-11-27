@@ -375,6 +375,12 @@ interface DeviceShieldPixels {
 
     fun reportTunnelThreadAbnormalCrash()
 
+    /** Fired when AppTP restarts the VPN because it detected repeated connectivity loss. */
+    fun reportConnectivityLossRestart()
+
+    /** Fired when AppTP gives up and stops the VPN because restarting did not recover from repeated connectivity loss. */
+    fun reportConnectivityLossStop()
+
     fun reportVpnAlwaysOnTriggered()
 
     fun notifyStartFailed()
@@ -886,6 +892,16 @@ class RealDeviceShieldPixels @Inject constructor(
     override fun reportTunnelThreadAbnormalCrash() {
         tryToFireDailyPixel(DeviceShieldPixelNames.ATP_REPORT_TUNNEL_THREAD_CRASH_DAILY)
         firePixel(DeviceShieldPixelNames.ATP_REPORT_TUNNEL_THREAD_STOP_CRASH)
+    }
+
+    override fun reportConnectivityLossRestart() {
+        tryToFireDailyPixel(DeviceShieldPixelNames.ATP_REPORT_CONNECTIVITY_LOSS_RESTART_DAILY)
+        firePixel(DeviceShieldPixelNames.ATP_REPORT_CONNECTIVITY_LOSS_RESTART)
+    }
+
+    override fun reportConnectivityLossStop() {
+        tryToFireDailyPixel(DeviceShieldPixelNames.ATP_REPORT_CONNECTIVITY_LOSS_STOP_DAILY)
+        firePixel(DeviceShieldPixelNames.ATP_REPORT_CONNECTIVITY_LOSS_STOP)
     }
 
     override fun reportVpnAlwaysOnTriggered() {
