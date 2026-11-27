@@ -175,7 +175,7 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
                     // but it's a workaround to avoid early establish() binding failures
                     delay(100)
                 }
-                startVpn(operation.alwaysOnTriggered, operation.startId)
+                startVpn(operation.alwaysOnTriggered, operation.startId, operation.coalescedRequests)
             }
             is VpnOperation.Stop -> stopVpn(operation.reason, operation.startId)
             VpnOperation.Destroy -> vpnNetworkStack.onDestroyVpn()
@@ -305,6 +305,7 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
     private suspend fun startVpn(
         isAlwaysOnTriggered: Boolean,
         startId: Int,
+        coalescedRequests: Int,
     ) = withContext(serviceDispatcher) {
         /** Returns the failure when the current stack could not be stopped: it is then left running, not destroyed. */
         suspend fun updateNetworkStackUponRestart(): Result<Unit> {
@@ -351,7 +352,11 @@ class TrackerBlockingVpnService : VpnService(), CoroutineScope by MainScope(), V
 
         if (restartNetworkStack != null) {
             // Every timed phase runs on the stack the restart brings up, which differs from the running one when a VPN feature was toggled
-            vpnRestartWideEvent.onRestartStarted(networkStackName = restartNetworkStack.name, inPlace = restartInPlace)
+            vpnRestartWideEvent.onRestartStarted(
+                networkStackName = restartNetworkStack.name,
+                inPlace = restartInPlace,
+                coalescedRequests = coalescedRequests,
+            )
         }
 
         // An in-place restart prepares the next stack and establishes the new tunnel while the current tunnel is

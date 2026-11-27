@@ -41,7 +41,8 @@ import kotlin.time.Duration.Companion.seconds
  * legacy tear-down-and-rebuild path.
  */
 interface VpnRestartWideEvent {
-    fun onRestartStarted(networkStackName: String, inPlace: Boolean)
+    /** [coalescedRequests] is how many later restart requests were merged into this one while it was queued. */
+    fun onRestartStarted(networkStackName: String, inPlace: Boolean, coalescedRequests: Int)
     fun onPhaseStarted(phase: Phase)
     fun onPhaseCompleted(phase: Phase)
     fun onRestartSucceeded()
@@ -87,7 +88,7 @@ class VpnRestartWideEventImpl @Inject constructor(
     private var wideEventId: Long? = null
     private var activePhase: VpnRestartWideEvent.Phase? = null
 
-    override fun onRestartStarted(networkStackName: String, inPlace: Boolean) {
+    override fun onRestartStarted(networkStackName: String, inPlace: Boolean, coalescedRequests: Int) {
         coroutineScope.launch {
             mutex.withLock {
                 if (!appTpRemoteFeatures.restartWideEvent().isEnabled()) return@launch
@@ -104,6 +105,7 @@ class VpnRestartWideEventImpl @Inject constructor(
                     metadata = mapOf(
                         KEY_RESTART_MODE to if (inPlace) RESTART_MODE_IN_PLACE else RESTART_MODE_LEGACY,
                         KEY_NETWORK_STACK to networkStackName.toNetworkStackValue(),
+                        KEY_COALESCED_REQUESTS to bucketCoalescedRequests(coalescedRequests),
                     ),
                     cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
                     samplingProbability = SAMPLING_PROBABILITY,
@@ -181,6 +183,8 @@ class VpnRestartWideEventImpl @Inject constructor(
         // NetPVpnFeature.NETP_VPN.featureName lives in network-protection-impl, which this module cannot depend on
         const val NETP_STACK_NAME = "NETP_VPN"
 
+        const val KEY_COALESCED_REQUESTS = "coalesced_requests"
+
         const val KEY_RESTART_DURATION = "restart_duration_ms_bucketed"
 
         val RESTART_BUCKETS: Set<Duration> = setOf(
@@ -194,4 +198,12 @@ class VpnRestartWideEventImpl @Inject constructor(
             30.seconds,
         )
     }
+}
+
+/** Buckets the number of merged restart requests into "0", "1", "2-4" or "5+" to keep the wide event's cardinality low. */
+internal fun bucketCoalescedRequests(count: Int): String = when {
+    count <= 0 -> "0"
+    count == 1 -> "1"
+    count <= 4 -> "2-4"
+    else -> "5+"
 }

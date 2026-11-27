@@ -30,6 +30,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -70,13 +71,13 @@ class VpnRestartWideEventTest {
     fun whenRestartStartedThenFlowStartsWithModeAndStackAndTotalInterval() = runTest {
         whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any())).thenReturn(Result.success(42L))
 
-        wideEvent.onRestartStarted(networkStackName = AppTpVpnFeature.APPTP_VPN.featureName, inPlace = true)
+        wideEvent.onRestartStarted(networkStackName = AppTpVpnFeature.APPTP_VPN.featureName, inPlace = true, coalescedRequests = 0)
         advanceUntilIdle()
 
         verify(wideEventClient).flowStart(
             name = eq("vpn-restart"),
             flowEntryPoint = anyOrNull(),
-            metadata = eq(mapOf("restart_mode" to "in_place", "network_stack" to "apptp")),
+            metadata = eq(mapOf("restart_mode" to "in_place", "network_stack" to "apptp", "coalesced_requests" to "0")),
             cleanupPolicy = any(),
             samplingProbability = eq(0.1f),
             definition = any(),
@@ -94,13 +95,13 @@ class VpnRestartWideEventTest {
     fun whenRestartStartedForLegacyNetpRestartThenMetadataReflectsIt() = runTest {
         whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any())).thenReturn(Result.success(42L))
 
-        wideEvent.onRestartStarted(networkStackName = "NETP_VPN", inPlace = false)
+        wideEvent.onRestartStarted(networkStackName = "NETP_VPN", inPlace = false, coalescedRequests = 0)
         advanceUntilIdle()
 
         verify(wideEventClient).flowStart(
             name = eq("vpn-restart"),
             flowEntryPoint = anyOrNull(),
-            metadata = eq(mapOf("restart_mode" to "legacy", "network_stack" to "netp")),
+            metadata = eq(mapOf("restart_mode" to "legacy", "network_stack" to "netp", "coalesced_requests" to "0")),
             cleanupPolicy = any(),
             samplingProbability = any(),
             definition = any(),
@@ -111,13 +112,13 @@ class VpnRestartWideEventTest {
     fun whenNetworkStackIsUnknownThenItIsReportedAsOther() = runTest {
         whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any())).thenReturn(Result.success(42L))
 
-        wideEvent.onRestartStarted(networkStackName = "empty", inPlace = true)
+        wideEvent.onRestartStarted(networkStackName = "empty", inPlace = true, coalescedRequests = 0)
         advanceUntilIdle()
 
         verify(wideEventClient).flowStart(
             name = any(),
             flowEntryPoint = anyOrNull(),
-            metadata = eq(mapOf("restart_mode" to "in_place", "network_stack" to "other")),
+            metadata = eq(mapOf("restart_mode" to "in_place", "network_stack" to "other", "coalesced_requests" to "0")),
             cleanupPolicy = any(),
             samplingProbability = any(),
             definition = any(),
@@ -125,10 +126,34 @@ class VpnRestartWideEventTest {
     }
 
     @Test
+    fun whenRestartMergedRequestsThenMetadataReportsBucketedCount() = runTest {
+        whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any())).thenReturn(Result.success(42L))
+
+        wideEvent.onRestartStarted(networkStackName = AppTpVpnFeature.APPTP_VPN.featureName, inPlace = true, coalescedRequests = 3)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowStart(
+            name = any(),
+            flowEntryPoint = anyOrNull(),
+            metadata = eq(mapOf("restart_mode" to "in_place", "network_stack" to "apptp", "coalesced_requests" to "2-4")),
+            cleanupPolicy = any(),
+            samplingProbability = any(),
+            definition = any(),
+        )
+    }
+
+    @Test
+    fun coalescedRequestsAreBucketedToLowCardinalityValues() {
+        val buckets = listOf(0, 1, 2, 4, 5, 100).associateWith { bucketCoalescedRequests(it) }
+
+        assertEquals(mapOf(0 to "0", 1 to "1", 2 to "2-4", 4 to "2-4", 5 to "5+", 100 to "5+"), buckets)
+    }
+
+    @Test
     fun whenToggleDisabledThenNoFlowStarts() = runTest {
         appTpRemoteFeatures.restartWideEvent().setRawStoredState(Toggle.State(enable = false))
 
-        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true)
+        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true, coalescedRequests = 0)
         wideEvent.onPhaseStarted(Phase.TUNNEL_ESTABLISH)
         advanceUntilIdle()
 
@@ -149,7 +174,7 @@ class VpnRestartWideEventTest {
     @Test
     fun whenPhaseStartsAndCompletesThenIntervalAndStepAreRecorded() = runTest {
         whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any())).thenReturn(Result.success(42L))
-        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true)
+        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true, coalescedRequests = 0)
 
         wideEvent.onPhaseStarted(Phase.TUNNEL_ESTABLISH)
         wideEvent.onPhaseCompleted(Phase.TUNNEL_ESTABLISH)
@@ -171,7 +196,7 @@ class VpnRestartWideEventTest {
     @Test
     fun whenRestartSucceedsThenTotalIntervalEndsAndFlowFinishesWithSuccess() = runTest {
         whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any())).thenReturn(Result.success(42L))
-        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true)
+        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true, coalescedRequests = 0)
 
         wideEvent.onRestartSucceeded()
         advanceUntilIdle()
@@ -185,7 +210,7 @@ class VpnRestartWideEventTest {
     @Test
     fun whenRestartSucceedsThenLaterPhasesAreIgnored() = runTest {
         whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any())).thenReturn(Result.success(42L))
-        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true)
+        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true, coalescedRequests = 0)
         wideEvent.onRestartSucceeded()
 
         wideEvent.onPhaseStarted(Phase.NETWORK_STACK_START)
@@ -197,7 +222,7 @@ class VpnRestartWideEventTest {
     @Test
     fun whenRestartFailsThenFlowFinishesWithFailureReason() = runTest {
         whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any())).thenReturn(Result.success(42L))
-        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true)
+        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true, coalescedRequests = 0)
 
         wideEvent.onRestartFailed(FailureReason.NETWORK_STACK_PREPARE_FAILED)
         advanceUntilIdle()
@@ -212,7 +237,7 @@ class VpnRestartWideEventTest {
     @Test
     fun whenRestartFailsMidPhaseThenPhaseAndTotalIntervalsEndBeforeFinish() = runTest {
         whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any())).thenReturn(Result.success(42L))
-        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true)
+        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true, coalescedRequests = 0)
         wideEvent.onPhaseStarted(Phase.TUNNEL_ESTABLISH)
 
         wideEvent.onRestartFailed(FailureReason.TUNNEL_ESTABLISH_FAILED)
@@ -228,7 +253,7 @@ class VpnRestartWideEventTest {
     @Test
     fun whenRestartFailsBetweenPhasesThenOnlyTotalIntervalEnds() = runTest {
         whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any())).thenReturn(Result.success(42L))
-        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true)
+        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true, coalescedRequests = 0)
         wideEvent.onPhaseStarted(Phase.NETWORK_STACK_PREPARE)
         wideEvent.onPhaseCompleted(Phase.NETWORK_STACK_PREPARE)
 
@@ -244,9 +269,9 @@ class VpnRestartWideEventTest {
         whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any()))
             .thenReturn(Result.success(1L))
             .thenReturn(Result.success(2L))
-        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true)
+        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true, coalescedRequests = 0)
 
-        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true)
+        wideEvent.onRestartStarted(networkStackName = "APP_TP_VPN", inPlace = true, coalescedRequests = 0)
         advanceUntilIdle()
 
         verify(wideEventClient).flowFinish(wideEventId = eq(1L), status = eq(FlowStatus.Unknown), metadata = any())

@@ -33,6 +33,11 @@
                 "enum": ["apptp", "netp", "other"]
             },
             {
+                "key": "feature.data.ext.coalesced_requests",
+                "description": "How many later restart requests were merged into this restart while it was queued behind another VPN operation, bucketed",
+                "enum": ["0", "1", "2-4", "5+"]
+            },
+            {
                 "key": "feature.data.ext.failure_reason",
                 "description": "Phase that failed. Only present on FAILURE events.",
                 "enum": [

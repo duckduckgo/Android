@@ -76,6 +76,11 @@
                                     "description": "Network stack the restart brings up: the running one, or the new one when a VPN feature was toggled on or off",
                                     "enum": ["apptp", "netp", "other"]
                                 },
+                                "coalesced_requests": {
+                                    "type": "string",
+                                    "description": "How many later restart requests were merged into this restart while it was queued behind another VPN operation, bucketed",
+                                    "enum": ["0", "1", "2-4", "5+"]
+                                },
                                 "failure_reason": {
                                     "type": "string",
                                     "description": "Phase that failed. Only present on FAILURE events.",
