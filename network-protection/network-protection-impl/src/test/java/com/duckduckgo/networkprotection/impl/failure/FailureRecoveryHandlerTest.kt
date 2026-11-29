@@ -20,6 +20,7 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.networkprotection.impl.CurrentTimeProvider
 import com.duckduckgo.networkprotection.impl.NetPVpnFeature
 import com.duckduckgo.networkprotection.impl.VpnRemoteFeatures
@@ -157,7 +158,7 @@ class FailureRecoveryHandlerTest {
         verify(wgTunnel).markTunnelUnhealthy()
         verify(wgTunnel).markTunnelHealthy()
         verify(wgTunnelConfig).setWgConfig(newConfig)
-        verify(vpnFeaturesRegistry).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
         verify(networkProtectionPixels).reportFailureRecoveryStarted()
         verify(networkProtectionPixels).reportFailureRecoveryCompletedWithServerUnhealthy()
         verify(networkProtectionPixels, never()).reportFailureRecoveryCompletedWithDifferentTunnelAddress()
@@ -177,7 +178,7 @@ class FailureRecoveryHandlerTest {
         verify(wgTunnel).markTunnelUnhealthy()
         verify(wgTunnel).markTunnelHealthy()
         verify(wgTunnelConfig).setWgConfig(newConfig)
-        verify(vpnFeaturesRegistry).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
         verify(networkProtectionPixels).reportFailureRecoveryStarted()
         verify(networkProtectionPixels).reportFailureRecoveryCompletedWithServerUnhealthy()
         verify(networkProtectionPixels).reportFailureRecoveryCompletedWithDifferentTunnelAddress()
@@ -196,7 +197,7 @@ class FailureRecoveryHandlerTest {
         verify(wgTunnel).markTunnelUnhealthy()
         verify(wgTunnel, never()).markTunnelHealthy()
         verify(wgTunnelConfig, never()).setWgConfig(any())
-        verify(vpnFeaturesRegistry, never()).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry, never()).requestReconfiguration(any())
         verify(networkProtectionPixels).reportFailureRecoveryStarted()
         verify(networkProtectionPixels).reportFailureRecoveryCompletedWithServerHealthy()
     }
@@ -216,7 +217,7 @@ class FailureRecoveryHandlerTest {
         verify(wgTunnel).markTunnelUnhealthy()
         verify(wgTunnel).markTunnelHealthy()
         verify(wgTunnelConfig).setWgConfig(newConfig)
-        verify(vpnFeaturesRegistry).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
         verify(networkProtectionPixels).reportFailureRecoveryStarted()
         verify(networkProtectionPixels).reportFailureRecoveryCompletedWithServerUnhealthy()
         verify(networkProtectionPixels, never()).reportFailureRecoveryCompletedWithDifferentTunnelAddress()
@@ -237,7 +238,7 @@ class FailureRecoveryHandlerTest {
         verify(wgTunnel).markTunnelUnhealthy()
         verify(wgTunnel).markTunnelHealthy()
         verify(wgTunnelConfig).setWgConfig(newConfig)
-        verify(vpnFeaturesRegistry).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
         verify(networkProtectionPixels).reportFailureRecoveryStarted()
         verify(networkProtectionPixels).reportFailureRecoveryCompletedWithServerUnhealthy()
         verify(networkProtectionPixels).reportFailureRecoveryCompletedWithDifferentTunnelAddress()
@@ -260,7 +261,7 @@ class FailureRecoveryHandlerTest {
         verify(wgTunnel, times(2)).markTunnelUnhealthy()
         verify(wgTunnel, times(3)).markTunnelHealthy()
         verify(wgTunnelConfig, times(2)).setWgConfig(newConfig)
-        verify(vpnFeaturesRegistry, times(2)).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry, times(2)).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
         verify(networkProtectionPixels, times(2)).reportFailureRecoveryStarted()
         verify(networkProtectionPixels, times(2)).reportFailureRecoveryCompletedWithServerUnhealthy()
     }
@@ -282,7 +283,7 @@ class FailureRecoveryHandlerTest {
         verify(wgTunnel, times(2)).markTunnelUnhealthy()
         verify(wgTunnel, times(3)).markTunnelHealthy()
         verify(wgTunnelConfig, times(2)).setWgConfig(newConfig)
-        verify(vpnFeaturesRegistry, times(2)).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry, times(2)).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
         verify(networkProtectionPixels, times(2)).reportFailureRecoveryStarted()
         verify(networkProtectionPixels, times(2)).reportFailureRecoveryCompletedWithServerUnhealthy()
     }
@@ -295,7 +296,7 @@ class FailureRecoveryHandlerTest {
 
         verifyNoInteractions(portProbingCoordinator)
         verify(wgTunnel, never()).markTunnelHealthy()
-        verify(vpnFeaturesRegistry, never()).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry, never()).requestReconfiguration(any())
     }
 
     @Test
@@ -310,7 +311,7 @@ class FailureRecoveryHandlerTest {
         verify(wgTunnel).markTunnelUnhealthy()
         verify(wgTunnel).markTunnelHealthy()
         verify(wgTunnelConfig, never()).setWgConfig(any())
-        verify(vpnFeaturesRegistry).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
         verify(networkProtectionPixels).reportFailureRecoveryCompletedWithServerHealthy()
     }
 
@@ -324,7 +325,7 @@ class FailureRecoveryHandlerTest {
 
         verify(portProbingCoordinator).probeAndSelect()
         verify(wgTunnel, never()).markTunnelHealthy()
-        verify(vpnFeaturesRegistry, never()).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry, never()).requestReconfiguration(any())
         verify(networkProtectionPixels).reportFailureRecoveryCompletedWithServerHealthy()
     }
 
@@ -338,7 +339,7 @@ class FailureRecoveryHandlerTest {
 
         verify(portProbingCoordinator).probeAndSelect()
         verify(wgTunnel, never()).markTunnelHealthy()
-        verify(vpnFeaturesRegistry, never()).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry, never()).requestReconfiguration(any())
     }
 
     @Test
@@ -354,7 +355,7 @@ class FailureRecoveryHandlerTest {
 
         verifyNoInteractions(portProbingCoordinator)
         verify(wgTunnelConfig).setWgConfig(newConfig)
-        verify(vpnFeaturesRegistry).refreshFeature(NetPVpnFeature.NETP_VPN)
+        verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
     }
 
     private suspend fun givenFailureRecoveryReturnsSameServer() {
