@@ -29,6 +29,7 @@ import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.exchange.v2.AdvertisedExchangeV2Version
+import com.duckduckgo.sync.impl.exchange.v2.PairingRole
 import com.duckduckgo.sync.impl.pixels.RealSyncPixels.Companion.FLOW_VERSION_V2_1
 import com.duckduckgo.sync.impl.pixels.RealSyncPixels.Companion.UI_VERSION_V2
 import com.duckduckgo.sync.impl.pixels.SyncPixelParameters.SYNC_SETUP_FLOW_VERSION
@@ -43,6 +44,7 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TimeoutStage
 import com.duckduckgo.sync.impl.pixels.toKnownLaunchSource
 import com.duckduckgo.sync.impl.pixels.toSetupFailureReason
+import com.duckduckgo.sync.impl.ui.SyncEntryPoint
 import com.duckduckgo.sync.impl.ui.pairing.read.camera.CameraAccess
 import com.duckduckgo.sync.store.SyncStore
 import dev.zacsweers.metro.ContributesBinding
@@ -78,44 +80,53 @@ interface SyncSetupWideEvent {
     fun onFlowCancelled()
     fun onSyncRestoreStarted()
 
-    // Unified wide event API
-    fun onPairingSessionReset()
-    fun onStep(step: SetupStep)
-    fun onUpdate(change: (SetupFields) -> SetupFields)
-    fun onSucceeded()
-    fun onFailed(reason: SetupFailureReason, timeoutStage: TimeoutStage? = null)
-    fun onCancelled(reason: SetupCancellationReason)
-}
+    // Flow entry and exit
+    fun onUnifiedFlowStarted(launchSource: String, setupMode: SetupMode)
+    fun onUnifiedChoiceScreenShown()
+    fun onUnifiedSetupModeSelected(setupMode: SetupMode)
+    fun onUnifiedUserClosed()
 
-internal fun SyncSetupWideEvent.onPairingOutcome(outcome: DispatchOutcome) {
-    when (outcome) {
-        DispatchOutcome.AlreadyConnected -> {
-            onCancelled(SetupCancellationReason.ALREADY_PAIRED)
-        }
-        is DispatchOutcome.UpgradeRequired -> {
-            onFailed(SetupFailureReason.NEEDS_UPGRADE)
-        }
-        is DispatchOutcome.Failed -> {
-            val cancelled = outcome.cancellationReason ?: when (outcome.code) {
-                AccountErrorCodes.PAIRING_CANCELLED.code, AccountErrorCodes.PAIRING_REJECTED.code -> SetupCancellationReason.SYNC_CONFIRMATION_DENIED
-                else -> null
-            }
-            if (cancelled != null) onCancelled(cancelled) else onFailed(outcome.code.toSetupFailureReason(), outcome.timeoutStage)
-        }
-        else -> Unit
-    }
-}
+    // Device authentication
+    fun onUnifiedDeviceAuthShown()
+    fun onUnifiedDeviceAuthFinished(denial: Denial?)
 
-data class SetupFields(
-    val setupMode: SetupMode,
-    val role: SetupRole? = null,
-    val peerKind: PeerKind? = null,
-    val connectMethod: ConnectMethod? = null,
-    val accountSwitch: Boolean = false,
-    val flowVersion: ExchangeProtocolVersion.Supported,
-    val deviceAuthShown: Boolean = false,
-    val deviceAuthDenial: Denial? = null,
-)
+    // Code entry and display
+    fun onUnifiedCodePreparationStarted()
+    fun onUnifiedCodeScreenShown()
+    fun onUnifiedCodeInputStarted(connectMethod: ConnectMethod)
+    fun onUnifiedCodeEntryShown()
+    fun onUnifiedDisplayedCodeAccepted()
+    fun onUnifiedCodeRejected()
+
+    // Pairing session and protocol
+    fun onUnifiedPairingSessionReset()
+    fun onUnifiedVersionNegotiated(version: ExchangeProtocolVersion.Supported)
+    fun onUnifiedRoleElected(role: SetupRole, peerKind: PeerKind?, pairingRole: PairingRole?)
+    fun onUnifiedSameAccountDetected(peerKind: PeerKind?)
+    fun onUnifiedPeerProtocolUnsupported()
+    fun onUnifiedSessionTimedOut(stage: TimeoutStage?)
+    fun onUnifiedPairingOutcome(outcome: DispatchOutcome)
+    fun onUnifiedLegacyPairingFailed(reason: SetupFailureReason)
+
+    // Confirmation
+    fun onUnifiedConfirmationScreenShown()
+    fun onUnifiedConfirmationAccepted()
+    fun onUnifiedWaitingForConfirmation()
+    fun onUnifiedConfirmationDeclined()
+
+    // Account setup and login
+    fun onUnifiedAccountSwitchStarted()
+    fun onUnifiedAccountSwitchDeclined()
+    fun onUnifiedSyncPreparationStarted()
+    fun onUnifiedAccountCreated()
+    fun onUnifiedAccountCreationFailed()
+    fun onUnifiedLoginSucceeded(entryPoint: SyncEntryPoint)
+    fun onUnifiedConnectedDeviceMissing(entryPoint: SyncEntryPoint)
+
+    // Recovery code presentation
+    fun onUnifiedRecoveryCodeShown()
+    fun onUnifiedRecoveryCodeFailed(reason: SetupFailureReason)
+}
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
@@ -133,34 +144,9 @@ class SyncSetupWideEventImpl @Inject constructor(
     private val mutex = Mutex()
     private var currentData: EventData? = null
 
-    private fun enqueue(command: suspend () -> Unit) {
-        appCoroutineScope.launch(serialDispatcher) {
-            mutex.withLock {
-                try {
-                    command()
-                } catch (e: Exception) {
-                    currentCoroutineContext().ensureActive()
-                    logcat(WARN) { "Sync setup wide event: report failed: ${e.message}" }
-                }
-            }
-        }
-    }
-
     override fun onFlowStarted(launchSource: String, setupMode: SetupMode) = enqueue {
-        val isUnified = isUnifiedEventEnabled()
-        // Without the unified event, we keep sending only the back up attempts the event has always covered.
-        if (!isUnified && setupMode != SetupMode.SINGLE_DEVICE) return@enqueue
-        finishOpenEvent()
-        if (!isEventEnabled()) return@enqueue
-
-        val flowId = startFlow(launchSource) ?: return@enqueue
-        val unified = if (isUnified) createUnifiedData(setupMode) else null
-        currentData = EventData(flowId = flowId, unified = unified)
-        if (unified != null) {
-            startInterval(flowId, SetupInterval.Total)
-            startInterval(flowId, SetupInterval.LastStep)
-            unified.appendLastStep(flowId)
-        }
+        if (isUnifiedEventEnabled() || setupMode != SetupMode.SINGLE_DEVICE) return@enqueue
+        startAttempt(launchSource, setupMode, isUnified = false)
     }
 
     /**
@@ -213,28 +199,6 @@ class SyncSetupWideEventImpl @Inject constructor(
         currentData = null
     }
 
-    private suspend fun startFlow(launchSource: String): Long? = wideEventClient.flowStart(
-        name = FLOW_NAME,
-        flowEntryPoint = launchSource.toKnownLaunchSource(),
-        metadata = mapOf(
-            KEY_USER_AUTH_REQUIRED to buildConfig.isAuthRequired.toString(),
-            SYNC_SETUP_UI_VERSION to UI_VERSION_V2,
-            SYNC_SETUP_FLOW_VERSION to FLOW_VERSION_V2_1,
-        ),
-        cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
-    ).getOrNull()
-
-    private suspend fun finishOpenEvent() {
-        val openAttempt = currentData ?: return
-        val unified = openAttempt.unified
-        if (unified != null) {
-            finishUnifiedAttempt(openAttempt.flowId, unified, FlowStatus.Unknown, mapOf(KEY_STATUS_REASON to STATUS_REASON_DUPLICATED))
-        } else {
-            wideEventClient.flowFinish(wideEventId = openAttempt.flowId, status = FlowStatus.Unknown)
-        }
-        currentData = null
-    }
-
     private fun recordStep(stepName: String) = withFlowId { flowId ->
         wideEventClient.flowStep(wideEventId = flowId, stepName = stepName, success = true)
     }
@@ -246,7 +210,146 @@ class SyncSetupWideEventImpl @Inject constructor(
         currentData = null
     }
 
-    override fun onStep(step: SetupStep) = enqueue {
+    override fun onUnifiedFlowStarted(launchSource: String, setupMode: SetupMode) = enqueue {
+        if (!isUnifiedEventEnabled()) return@enqueue
+        startAttempt(launchSource, setupMode, isUnified = true)
+    }
+
+    override fun onUnifiedChoiceScreenShown() = recordUnifiedStep(SetupStep.CHOICE_SCREEN)
+
+    override fun onUnifiedSetupModeSelected(setupMode: SetupMode) = updateUnifiedFields { current ->
+        current.copy(setupMode = setupMode)
+    }
+
+    override fun onUnifiedUserClosed() = enqueue { cancel(SetupCancellationReason.USER_CLOSED) }
+
+    override fun onUnifiedDeviceAuthShown() {
+        recordUnifiedStep(SetupStep.DEVICE_AUTH)
+        updateUnifiedFields { current ->
+            current.copy(deviceAuthShown = true)
+        }
+    }
+
+    override fun onUnifiedDeviceAuthFinished(denial: Denial?) = updateUnifiedFields { current ->
+        current.copy(deviceAuthDenial = denial)
+    }
+
+    override fun onUnifiedCodePreparationStarted() = recordUnifiedStep(SetupStep.PREPARING_CODE)
+
+    override fun onUnifiedCodeScreenShown() = recordUnifiedStep(SetupStep.CODE_SCREEN)
+
+    override fun onUnifiedCodeInputStarted(connectMethod: ConnectMethod) = updateUnifiedFields { current ->
+        current.copy(connectMethod = connectMethod)
+    }
+
+    override fun onUnifiedCodeEntryShown() = recordUnifiedStep(SetupStep.CODE_ENTRY)
+
+    override fun onUnifiedDisplayedCodeAccepted() {
+        updateUnifiedFields { current ->
+            current.copy(connectMethod = ConnectMethod.SHOW_CODE)
+        }
+        recordUnifiedStep(SetupStep.CODE_ACCEPTED_BY_OTHER_DEVICE)
+    }
+
+    override fun onUnifiedCodeRejected() = enqueue { cancel(SetupCancellationReason.CODE_REJECTED) }
+
+    override fun onUnifiedPairingSessionReset() = enqueue {
+        val openAttempt = currentData ?: return@enqueue
+        val unified = openAttempt.unified ?: return@enqueue
+        val fields = unified.fields.copy(role = null, peerKind = null, flowVersion = advertisedExchangeVersion.resolve())
+        val updated = unified.copy(fields = fields)
+        currentData = openAttempt.copy(unified = updated)
+        updated.appendLastStep(openAttempt.flowId)
+    }
+
+    override fun onUnifiedVersionNegotiated(version: ExchangeProtocolVersion.Supported) = updateUnifiedFields { current ->
+        current.copy(flowVersion = version)
+    }
+
+    override fun onUnifiedRoleElected(role: SetupRole, peerKind: PeerKind?, pairingRole: PairingRole?) = updateUnifiedFields { current ->
+        current.copy(
+            role = role,
+            peerKind = peerKind,
+            connectMethod = if (pairingRole == PairingRole.Presenter) ConnectMethod.SHOW_CODE else current.connectMethod,
+        )
+    }
+
+    override fun onUnifiedSameAccountDetected(peerKind: PeerKind?) = updateUnifiedFields { current ->
+        current.copy(peerKind = peerKind)
+    }
+
+    override fun onUnifiedPeerProtocolUnsupported() = enqueue { fail(SetupFailureReason.NEEDS_UPGRADE) }
+
+    override fun onUnifiedSessionTimedOut(stage: TimeoutStage?) = enqueue { fail(SetupFailureReason.SESSION_TIMEOUT, stage) }
+
+    override fun onUnifiedPairingOutcome(outcome: DispatchOutcome) = enqueue {
+        when (outcome) {
+            DispatchOutcome.AlreadyConnected -> cancel(SetupCancellationReason.ALREADY_PAIRED)
+            is DispatchOutcome.UpgradeRequired -> fail(SetupFailureReason.NEEDS_UPGRADE)
+            is DispatchOutcome.Failed -> {
+                val cancelled = outcome.cancellationReason ?: when (outcome.code) {
+                    AccountErrorCodes.PAIRING_CANCELLED.code,
+                    AccountErrorCodes.PAIRING_REJECTED.code,
+                    -> SetupCancellationReason.SYNC_CONFIRMATION_DENIED
+                    else -> null
+                }
+                if (cancelled != null) cancel(cancelled) else fail(outcome.code.toSetupFailureReason(), outcome.timeoutStage)
+            }
+            else -> Unit
+        }
+    }
+
+    override fun onUnifiedLegacyPairingFailed(reason: SetupFailureReason) = enqueue { fail(reason) }
+
+    override fun onUnifiedConfirmationScreenShown() = recordUnifiedStep(SetupStep.CONFIRMATION_SCREEN)
+
+    override fun onUnifiedConfirmationAccepted() = recordUnifiedStep(SetupStep.SYNC_CONFIRMATION)
+
+    override fun onUnifiedWaitingForConfirmation() = recordUnifiedStep(SetupStep.WAITING_FOR_CONFIRMATION)
+
+    override fun onUnifiedConfirmationDeclined() = enqueue { cancel(SetupCancellationReason.SYNC_CONFIRMATION_DENIED) }
+
+    override fun onUnifiedAccountSwitchStarted() = updateUnifiedFields { current ->
+        current.copy(accountSwitch = true)
+    }
+
+    override fun onUnifiedAccountSwitchDeclined() = enqueue { cancel(SetupCancellationReason.ACCOUNT_SWITCH_DECLINED) }
+
+    override fun onUnifiedSyncPreparationStarted() = recordUnifiedStep(SetupStep.PREPARING_SYNC)
+
+    override fun onUnifiedAccountCreated() = recordUnifiedStep(SetupStep.ACCOUNT_CREATED)
+
+    override fun onUnifiedAccountCreationFailed() = enqueue { fail(SetupFailureReason.ACCOUNT_CREATION_FAILED) }
+
+    override fun onUnifiedLoginSucceeded(entryPoint: SyncEntryPoint) = enqueue {
+        if (entryPoint == SyncEntryPoint.ADD_DEVICE) finishAfterLogin()
+    }
+
+    override fun onUnifiedConnectedDeviceMissing(entryPoint: SyncEntryPoint) = enqueue {
+        // Pairing succeeded despite missing device details; finish before the caller can report cancellation.
+        if (entryPoint != SyncEntryPoint.ADD_DEVICE) finishAfterLogin()
+    }
+
+    override fun onUnifiedRecoveryCodeShown() = enqueue {
+        val attempt = currentData ?: return@enqueue
+        val unified = attempt.unified ?: return@enqueue
+        val updated = unified.moveToStep(attempt.flowId, SetupStep.RECOVERY_CODE_SHOWN)
+        currentData = attempt.copy(unified = updated)
+        updated.appendLastStep(attempt.flowId)
+        finishUnifiedAttempt(FlowStatus.Success, emptyMap())
+    }
+
+    override fun onUnifiedRecoveryCodeFailed(reason: SetupFailureReason) = enqueue { fail(reason) }
+
+    private suspend fun createUnifiedData(setupMode: SetupMode) = UnifiedData(
+        // Until a pairing session negotiates a version, we report the newest one this device supports.
+        fields = SetupFields(setupMode = setupMode, flowVersion = advertisedExchangeVersion.resolve()),
+        initialSetupMode = setupMode,
+        existingAccount = withContext(dispatchers.io()) { syncStore.isSignedIn() },
+        lastStep = SetupStep.STARTED,
+    )
+
+    private fun recordUnifiedStep(step: SetupStep) = enqueue {
         val openAttempt = currentData ?: return@enqueue
         val previous = openAttempt.unified ?: return@enqueue
         val unified = if (step == previous.lastStep) previous else previous.moveToStep(openAttempt.flowId, step)
@@ -272,25 +375,22 @@ class SyncSetupWideEventImpl @Inject constructor(
         return copy(lastStep = step, isPreparingSyncRunning = preparingSyncRunning, sawCodeEntry = sawCodeEntry || step == SetupStep.CODE_ENTRY)
     }
 
-    override fun onPairingSessionReset() = enqueue {
-        val openAttempt = currentData ?: return@enqueue
-        val unified = openAttempt.unified ?: return@enqueue
-        val fields = unified.fields.copy(role = null, peerKind = null, flowVersion = advertisedExchangeVersion.resolve())
-        val updated = unified.copy(fields = fields)
-        currentData = openAttempt.copy(unified = updated)
-        updated.appendLastStep(openAttempt.flowId)
-    }
-
-    override fun onUpdate(change: (SetupFields) -> SetupFields) = enqueue {
+    private fun updateUnifiedFields(change: (SetupFields) -> SetupFields) = enqueue {
         val openAttempt = currentData ?: return@enqueue
         val unified = openAttempt.unified?.let { it.copy(fields = change(it.fields)) } ?: return@enqueue
         currentData = openAttempt.copy(unified = unified)
         unified.appendLastStep(openAttempt.flowId)
     }
 
-    override fun onSucceeded() = enqueue { finishUnifiedAttempt(FlowStatus.Success, metadata = emptyMap()) }
+    private suspend fun UnifiedData.appendLastStep(flowId: Long) {
+        wideEventClient.flowAppendToPath(wideEventId = flowId, step = lastStep.value, metadata = metadata())
+    }
 
-    override fun onFailed(reason: SetupFailureReason, timeoutStage: TimeoutStage?) = enqueue {
+    private suspend fun finishAfterLogin() {
+        finishUnifiedAttempt(FlowStatus.Success, metadata = emptyMap())
+    }
+
+    private suspend fun fail(reason: SetupFailureReason, timeoutStage: TimeoutStage? = null) {
         when (reason) {
             SetupFailureReason.ALREADY_PAIRED -> cancel(SetupCancellationReason.ALREADY_PAIRED)
             SetupFailureReason.ALREADY_UPGRADED -> cancel(SetupCancellationReason.ALREADY_UPGRADED)
@@ -301,8 +401,6 @@ class SyncSetupWideEventImpl @Inject constructor(
             else -> finishUnifiedAttempt(FlowStatus.Failure(reason = reason.value), metadata = mapOf(KEY_STATUS_REASON to reason.value))
         }
     }
-
-    override fun onCancelled(reason: SetupCancellationReason) = enqueue { cancel(reason) }
 
     private suspend fun cancel(reason: SetupCancellationReason) {
         val denial = currentData?.unified?.fields?.deviceAuthDenial
@@ -353,36 +451,15 @@ class SyncSetupWideEventImpl @Inject constructor(
         endInterval(flowId, SetupInterval.Total)
         endInterval(flowId, SetupInterval.LastStep)
         if (unified.isPreparingSyncRunning) endInterval(flowId, SetupInterval.PreparingSync)
-        val sessionMetadata = buildMap {
+        val finalMetadata = buildMap {
             unified.fields.role?.let { put(KEY_ROLE, it.value) }
             unified.fields.peerKind?.let { put(KEY_PEER_KIND, it.value) }
-        }
-        val finalMetadata = sessionMetadata + if (unified.sawCodeEntry) {
-            metadata + (KEY_CAMERA_PERMISSION to if (cameraAccess.isPermissionGranted()) CAMERA_PERMISSION_GRANTED else CAMERA_PERMISSION_DENIED)
-        } else {
-            metadata
+            putAll(metadata)
+            if (unified.sawCodeEntry) {
+                put(KEY_CAMERA_PERMISSION, if (cameraAccess.isPermissionGranted()) CAMERA_PERMISSION_GRANTED else CAMERA_PERMISSION_DENIED)
+            }
         }
         wideEventClient.flowFinish(wideEventId = flowId, status = status, metadata = finalMetadata)
-    }
-
-    private suspend fun startInterval(flowId: Long, interval: SetupInterval) {
-        wideEventClient.intervalStart(wideEventId = flowId, key = interval.key, buckets = interval.buckets)
-    }
-
-    private suspend fun endInterval(flowId: Long, interval: SetupInterval) {
-        wideEventClient.intervalEnd(wideEventId = flowId, key = interval.key)
-    }
-
-    private suspend fun createUnifiedData(setupMode: SetupMode) = UnifiedData(
-        // Until a pairing session negotiates a version, we report the newest one this device supports.
-        fields = SetupFields(setupMode = setupMode, flowVersion = advertisedExchangeVersion.resolve()),
-        initialSetupMode = setupMode,
-        existingAccount = withContext(dispatchers.io()) { syncStore.isSignedIn() },
-        lastStep = SetupStep.STARTED,
-    )
-
-    private suspend fun UnifiedData.appendLastStep(flowId: Long) {
-        wideEventClient.flowAppendToPath(wideEventId = flowId, step = lastStep.value, metadata = metadata())
     }
 
     private fun UnifiedData.metadata(): Map<String, String> = buildMap {
@@ -394,6 +471,63 @@ class SyncSetupWideEventImpl @Inject constructor(
         put(KEY_SETUP_MODE, fields.setupMode.value)
         put(KEY_INITIAL_SETUP_MODE, initialSetupMode.value)
         fields.connectMethod?.let { put(KEY_CONNECT_METHOD, it.value) }
+    }
+
+    private suspend fun startInterval(flowId: Long, interval: SetupInterval) {
+        wideEventClient.intervalStart(wideEventId = flowId, key = interval.key, buckets = interval.buckets)
+    }
+
+    private suspend fun endInterval(flowId: Long, interval: SetupInterval) {
+        wideEventClient.intervalEnd(wideEventId = flowId, key = interval.key)
+    }
+
+    private suspend fun startAttempt(launchSource: String, setupMode: SetupMode, isUnified: Boolean) {
+        finishOpenEvent()
+        if (!isEventEnabled()) return
+
+        val flowId = startFlow(launchSource) ?: return
+        val unified = if (isUnified) createUnifiedData(setupMode) else null
+        currentData = EventData(flowId = flowId, unified = unified)
+        if (unified != null) {
+            startInterval(flowId, SetupInterval.Total)
+            startInterval(flowId, SetupInterval.LastStep)
+            unified.appendLastStep(flowId)
+        }
+    }
+
+    private suspend fun startFlow(launchSource: String): Long? = wideEventClient.flowStart(
+        name = FLOW_NAME,
+        flowEntryPoint = launchSource.toKnownLaunchSource(),
+        metadata = mapOf(
+            KEY_USER_AUTH_REQUIRED to buildConfig.isAuthRequired.toString(),
+            SYNC_SETUP_UI_VERSION to UI_VERSION_V2,
+            SYNC_SETUP_FLOW_VERSION to FLOW_VERSION_V2_1,
+        ),
+        cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+    ).getOrNull()
+
+    private suspend fun finishOpenEvent() {
+        val openAttempt = currentData ?: return
+        val unified = openAttempt.unified
+        if (unified != null) {
+            finishUnifiedAttempt(openAttempt.flowId, unified, FlowStatus.Unknown, mapOf(KEY_STATUS_REASON to STATUS_REASON_DUPLICATED))
+        } else {
+            wideEventClient.flowFinish(wideEventId = openAttempt.flowId, status = FlowStatus.Unknown)
+        }
+        currentData = null
+    }
+
+    private fun enqueue(command: suspend () -> Unit) {
+        appCoroutineScope.launch(serialDispatcher) {
+            mutex.withLock {
+                try {
+                    command()
+                } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    logcat(WARN) { "Sync setup wide event: report failed: ${e.message}" }
+                }
+            }
+        }
     }
 
     private fun withFlowId(block: suspend (Long) -> Unit) = enqueue {
@@ -409,31 +543,14 @@ class SyncSetupWideEventImpl @Inject constructor(
         syncFeature.value.sendUnifiedSyncSetupWideEvent().isEnabled()
     }
 
-    private data class EventData(
-        val flowId: Long,
-        val unified: UnifiedData?,
-    )
-
-    private data class UnifiedData(
-        val fields: SetupFields,
-        val initialSetupMode: SetupMode,
-        val existingAccount: Boolean,
-        val lastStep: SetupStep,
-        val isPreparingSyncRunning: Boolean = false,
-        val sawCodeEntry: Boolean = false,
-    )
-
-    private enum class SetupInterval(val key: String, val buckets: Set<Duration>) {
-        Total(key = "total_latency_ms_bucketed", buckets = SHARED_LATENCY_BUCKETS),
-        LastStep(key = "last_step_latency_ms_bucketed", buckets = SHARED_LATENCY_BUCKETS),
-        PreparingSync(key = "preparing_sync_latency_ms_bucketed", buckets = SHARED_LATENCY_BUCKETS),
-    }
-
     private companion object {
+        // Shared flow and interval metadata
         const val FLOW_NAME = "sync-setup"
         const val KEY_USER_AUTH_REQUIRED = "user_auth_required"
         const val KEY_ACCOUNT_CREATION_LATENCY = "account_creation_latency_ms_bucketed"
         const val KEY_INITIAL_SYNC_LATENCY = "initial_sync_latency_ms_bucketed"
+
+        // Legacy steps
         const val STEP_DEVICE_AUTH_NOT_ENROLLED = "device_auth_not_enrolled"
         const val STEP_USER_AUTH = "user_auth"
         const val STEP_INTRO_SCREEN_SHOWN = "intro_screen_shown"
@@ -442,6 +559,8 @@ class SyncSetupWideEventImpl @Inject constructor(
         const val STEP_ACCOUNT_CREATION_FAILED = "account_creation_failed"
         const val STEP_RECOVERY_CODE_SHOWN = "recovery_code_shown"
         const val STEP_RECOVERY_CODE_GENERATION_FAILED = "recovery_code_generation_failed"
+
+        // Unified metadata
         const val KEY_STATUS_REASON = "status_reason"
         const val KEY_STATUS_SUB_REASON = "status_sub_reason"
         const val STATUS_REASON_DUPLICATED = "duplicated"
@@ -459,6 +578,37 @@ class SyncSetupWideEventImpl @Inject constructor(
         const val CAMERA_PERMISSION_GRANTED = "granted"
         const val CAMERA_PERMISSION_DENIED = "denied"
     }
+}
+
+private data class EventData(
+    val flowId: Long,
+    val unified: UnifiedData?,
+)
+
+private data class UnifiedData(
+    val fields: SetupFields,
+    val initialSetupMode: SetupMode,
+    val existingAccount: Boolean,
+    val lastStep: SetupStep,
+    val isPreparingSyncRunning: Boolean = false,
+    val sawCodeEntry: Boolean = false,
+)
+
+private data class SetupFields(
+    val setupMode: SetupMode,
+    val role: SetupRole? = null,
+    val peerKind: PeerKind? = null,
+    val connectMethod: ConnectMethod? = null,
+    val accountSwitch: Boolean = false,
+    val flowVersion: ExchangeProtocolVersion.Supported,
+    val deviceAuthShown: Boolean = false,
+    val deviceAuthDenial: Denial? = null,
+)
+
+private enum class SetupInterval(val key: String, val buckets: Set<Duration>) {
+    Total(key = "total_latency_ms_bucketed", buckets = SHARED_LATENCY_BUCKETS),
+    LastStep(key = "last_step_latency_ms_bucketed", buckets = SHARED_LATENCY_BUCKETS),
+    PreparingSync(key = "preparing_sync_latency_ms_bucketed", buckets = SHARED_LATENCY_BUCKETS),
 }
 
 internal val SHARED_LATENCY_BUCKETS = setOf(

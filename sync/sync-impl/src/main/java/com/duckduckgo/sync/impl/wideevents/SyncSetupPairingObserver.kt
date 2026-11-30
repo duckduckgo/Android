@@ -21,21 +21,17 @@ import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2Event
 import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2Message
 import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2State
 import com.duckduckgo.sync.impl.exchange.v2.LocalTrigger
-import com.duckduckgo.sync.impl.exchange.v2.PairingRole
 import com.duckduckgo.sync.impl.exchange.v2.Role
 import com.duckduckgo.sync.impl.exchange.v2.SessionErrorKind
-import com.duckduckgo.sync.impl.pixels.SyncPixels.ConnectMethod
 import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TimeoutStage
 
 internal class SyncSetupPairingObserver(private val setupEvent: SyncSetupWideEvent) {
     private var joinerTimeoutStage: TimeoutStage? = null
 
     init {
-        setupEvent.onPairingSessionReset()
+        setupEvent.onUnifiedPairingSessionReset()
     }
 
     fun onEvent(event: ExchangeV2Event) {
@@ -46,7 +42,7 @@ internal class SyncSetupPairingObserver(private val setupEvent: SyncSetupWideEve
                     ExchangeProtocolVersion.V2_1 -> ExchangeProtocolVersion.V2_1
                     else -> return
                 }
-                setupEvent.onUpdate { it.copy(flowVersion = version) }
+                setupEvent.onUnifiedVersionNegotiated(version)
             }
             is ExchangeV2Event.RoleElected -> {
                 joinerTimeoutStage = if (event.role == Role.Joiner) TimeoutStage.WAITING_FOR_CONFIRMATION else null
@@ -55,40 +51,36 @@ internal class SyncSetupPairingObserver(private val setupEvent: SyncSetupWideEve
                     Role.Joiner -> SetupRole.JOINER
                 }
                 val kind = event.peerKind.toPeerKind()
-                val presenter = event.ownPairingRole == PairingRole.Presenter
-                setupEvent.onUpdate {
-                    it.copy(role = role, peerKind = kind, connectMethod = if (presenter) ConnectMethod.SHOW_CODE else it.connectMethod)
-                }
+                setupEvent.onUnifiedRoleElected(role, kind, event.ownPairingRole)
             }
             is ExchangeV2Event.Transition -> {
                 when {
                     event.from == ExchangeV2State.Bootstrapped && event.to == ExchangeV2State.Negotiating &&
                         event.trigger is ExchangeV2Message.Hello -> {
-                        setupEvent.onUpdate { it.copy(connectMethod = ConnectMethod.SHOW_CODE) }
-                        setupEvent.onStep(SetupStep.CODE_ACCEPTED_BY_OTHER_DEVICE)
+                        setupEvent.onUnifiedDisplayedCodeAccepted()
                     }
                     event.to == ExchangeV2State.SameAccountAbort -> {
                         val kind = (event.trigger as? ExchangeV2Message.RecoveryCodeAvailable)?.kind.toPeerKind()
-                        setupEvent.onUpdate { it.copy(peerKind = kind) }
+                        setupEvent.onUnifiedSameAccountDetected(kind)
                     }
                     event.from == ExchangeV2State.Joiner.Waiting && event.to == ExchangeV2State.Joiner.Waiting &&
                         event.trigger is ExchangeV2Message.RecoveryCodeConfirmed -> {
                         joinerTimeoutStage = TimeoutStage.WAITING_FOR_RECOVERY_CODE
-                        setupEvent.onStep(SetupStep.PREPARING_SYNC)
+                        setupEvent.onUnifiedSyncPreparationStarted()
                     }
                     event.to == ExchangeV2State.Joiner.Confirming || event.to == ExchangeV2State.Host.Confirming ->
-                        setupEvent.onStep(SetupStep.CONFIRMATION_SCREEN)
+                        setupEvent.onUnifiedConfirmationScreenShown()
                     event.localTrigger == LocalTrigger.UserConfirmedJoiner -> {
-                        setupEvent.onStep(SetupStep.SYNC_CONFIRMATION)
-                        setupEvent.onStep(SetupStep.WAITING_FOR_CONFIRMATION)
+                        setupEvent.onUnifiedConfirmationAccepted()
+                        setupEvent.onUnifiedWaitingForConfirmation()
                     }
                     event.localTrigger == LocalTrigger.UserConfirmedHost -> {
-                        setupEvent.onStep(SetupStep.SYNC_CONFIRMATION)
-                        setupEvent.onStep(SetupStep.PREPARING_SYNC)
+                        setupEvent.onUnifiedConfirmationAccepted()
+                        setupEvent.onUnifiedSyncPreparationStarted()
                     }
                     event.to == ExchangeV2State.Joiner.Joining && event.from != event.to -> {
                         joinerTimeoutStage = TimeoutStage.LOGGING_IN
-                        setupEvent.onStep(SetupStep.PREPARING_SYNC)
+                        setupEvent.onUnifiedSyncPreparationStarted()
                     }
                 }
             }
@@ -99,9 +91,9 @@ internal class SyncSetupPairingObserver(private val setupEvent: SyncSetupWideEve
                     } else {
                         event.timeoutStage
                     }
-                    setupEvent.onFailed(SetupFailureReason.SESSION_TIMEOUT, stage)
+                    setupEvent.onUnifiedSessionTimedOut(stage)
                 }
-                SessionErrorKind.PeerProtocolTooNew -> setupEvent.onFailed(SetupFailureReason.NEEDS_UPGRADE)
+                SessionErrorKind.PeerProtocolTooNew -> setupEvent.onUnifiedPeerProtocolUnsupported()
                 else -> Unit
             }
             else -> Unit

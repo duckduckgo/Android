@@ -46,7 +46,6 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPath
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -235,7 +234,7 @@ class RealSyncCodeDispatcherTest {
         verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
         verify(syncAccountRepository, never()).joinAccountFromThirdPartyRecoveryCode(any())
         verify(runner, never()).startScan(any())
-        verify(setupEvent, never()).onStep(SetupStep.PREPARING_SYNC)
+        verify(setupEvent, never()).onUnifiedSyncPreparationStarted()
     }
 
     @Test fun `direct recovery code with missing or blank required fields is rejected before login`() = runTest {
@@ -258,7 +257,7 @@ class RealSyncCodeDispatcherTest {
         }
         verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
         verify(syncAccountRepository, never()).joinAccountFromThirdPartyRecoveryCode(any())
-        verify(setupEvent, never()).onStep(SetupStep.PREPARING_SYNC)
+        verify(setupEvent, never()).onUnifiedSyncPreparationStarted()
     }
 
     @Test fun `valid direct recovery records preparation immediately before login`() = runTest {
@@ -270,11 +269,11 @@ class RealSyncCodeDispatcherTest {
             }
             whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
             whenever(syncAccountRepository.processCode(any(), anyOrNull())).thenAnswer {
-                org.mockito.kotlin.verify(setupEvent).onStep(SetupStep.PREPARING_SYNC)
+                org.mockito.kotlin.verify(setupEvent).onUnifiedSyncPreparationStarted()
                 Result.Success(true)
             }
             whenever(syncAccountRepository.joinAccountFromThirdPartyRecoveryCode(any())).thenAnswer {
-                org.mockito.kotlin.verify(setupEvent).onStep(SetupStep.PREPARING_SYNC)
+                org.mockito.kotlin.verify(setupEvent).onUnifiedSyncPreparationStarted()
                 Result.Success(true)
             }
 
@@ -304,7 +303,7 @@ class RealSyncCodeDispatcherTest {
         }
         verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
         verify(syncAccountRepository, never()).joinAccountFromThirdPartyRecoveryCode(any())
-        verify(setupEvent, never()).onStep(SetupStep.PREPARING_SYNC)
+        verify(setupEvent, never()).onUnifiedSyncPreparationStarted()
     }
 
     @Test fun `direct recovery code accepts missing version and all supported major two versions`() = runTest {

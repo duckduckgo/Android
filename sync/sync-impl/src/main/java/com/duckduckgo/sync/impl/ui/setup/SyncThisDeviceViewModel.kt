@@ -33,10 +33,7 @@ import com.duckduckgo.sync.impl.auth.SyncDeviceAuthenticator
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AnotherDevicePromptOption
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -74,13 +71,13 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
     init {
         syncPixels.fireSyncAnotherDevicePromptShown()
         syncSetupWideEvent.onIntroScreenShown()
-        syncSetupWideEvent.onStep(SetupStep.CHOICE_SCREEN)
+        syncSetupWideEvent.onUnifiedChoiceScreenShown()
     }
 
     fun syncThisDevice(launchSource: String) {
         if (syncThisDeviceJob?.isActive == true) return
-        syncSetupWideEvent.onPairingSessionReset()
-        syncSetupWideEvent.onUpdate { it.copy(setupMode = SetupMode.SINGLE_DEVICE) }
+        syncSetupWideEvent.onUnifiedPairingSessionReset()
+        syncSetupWideEvent.onUnifiedSetupModeSelected(SetupMode.SINGLE_DEVICE)
         syncPixels.fireSyncAnotherDevicePromptOptionTapped(AnotherDevicePromptOption.THIS_DEVICE_ONLY)
 
         syncThisDeviceJob = viewModelScope.launch(dispatchers.io()) {
@@ -88,7 +85,7 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
 
             _viewState.update { it.copy(isSyncing = true) }
             syncSetupWideEvent.onSyncEnabled()
-            syncSetupWideEvent.onStep(SetupStep.PREPARING_SYNC)
+            syncSetupWideEvent.onUnifiedSyncPreparationStarted()
 
             suspend fun getDeviceAndFinish() {
                 val device = syncAccountRepository.getThisConnectedDevice()
@@ -96,7 +93,7 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
                     _commands.send(Command.FinishSyncing(device))
                 } else {
                     syncSetupWideEvent.onAccountCreationFailed()
-                    syncSetupWideEvent.onFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
+                    syncSetupWideEvent.onUnifiedAccountCreationFailed()
                     _commands.send(
                         Command.ShowError(R.string.sync_simplified_error_dialog_create_account_body),
                     )
@@ -115,7 +112,7 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
 
                     is Result.Error -> {
                         syncSetupWideEvent.onAccountCreationFailed()
-                        syncSetupWideEvent.onFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
+                        syncSetupWideEvent.onUnifiedAccountCreationFailed()
                         _commands.send(
                             Command.ShowError(
                                 R.string.sync_simplified_error_dialog_create_account_body,
@@ -132,7 +129,7 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
 
     fun onSyncWithAnotherDeviceClicked() {
         if (syncThisDeviceJob?.isActive == true) return
-        syncSetupWideEvent.onUpdate { it.copy(setupMode = SetupMode.MULTI_DEVICE) }
+        syncSetupWideEvent.onUnifiedSetupModeSelected(SetupMode.MULTI_DEVICE)
         syncPixels.fireSyncAnotherDevicePromptOptionTapped(AnotherDevicePromptOption.WITH_ANOTHER_DEVICE)
         viewModelScope.launch {
             if (authenticate()) {
@@ -142,14 +139,14 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
     }
 
     fun onPairingDismissed() {
-        syncSetupWideEvent.onPairingSessionReset()
-        syncSetupWideEvent.onUpdate { it.copy(setupMode = SetupMode.SINGLE_DEVICE) }
-        syncSetupWideEvent.onStep(SetupStep.CHOICE_SCREEN)
+        syncSetupWideEvent.onUnifiedPairingSessionReset()
+        syncSetupWideEvent.onUnifiedSetupModeSelected(SetupMode.SINGLE_DEVICE)
+        syncSetupWideEvent.onUnifiedChoiceScreenShown()
     }
 
     fun onCloseClicked() {
         viewModelScope.launch {
-            syncSetupWideEvent.onCancelled(SetupCancellationReason.USER_CLOSED)
+            syncSetupWideEvent.onUnifiedUserClosed()
             _commands.send(Command.AbortSyncing)
         }
     }

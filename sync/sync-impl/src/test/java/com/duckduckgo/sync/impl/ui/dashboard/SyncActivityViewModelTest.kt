@@ -71,7 +71,6 @@ import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.exchange.v2.AdvertisedExchangeV2Version
 import com.duckduckgo.sync.impl.pixels.SyncPixels
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command
@@ -683,6 +682,7 @@ class SyncActivityViewModelTest {
             testee.onSyncThisDevice(launchSource = "other")
             awaitItem()
             verify(syncSetupWideEvent).onFlowStarted(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+            verify(syncSetupWideEvent).onUnifiedFlowStarted(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -694,6 +694,7 @@ class SyncActivityViewModelTest {
             testee.onSyncThisDevice(launchSource = "promotion_passwords")
             awaitItem()
             verify(syncSetupWideEvent).onFlowStarted(launchSource = "promotion_passwords", setupMode = SetupMode.SINGLE_DEVICE)
+            verify(syncSetupWideEvent).onUnifiedFlowStarted(launchSource = "promotion_passwords", setupMode = SetupMode.SINGLE_DEVICE)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -705,6 +706,8 @@ class SyncActivityViewModelTest {
         testee.onAddAnotherDevice("promotion_passwords")
 
         verify(syncSetupWideEvent).onFlowStarted("promotion_passwords", SetupMode.MULTI_DEVICE)
+
+        verify(syncSetupWideEvent).onUnifiedFlowStarted("promotion_passwords", SetupMode.MULTI_DEVICE)
     }
 
     @Test
@@ -751,7 +754,8 @@ class SyncActivityViewModelTest {
 
         org.mockito.kotlin.inOrder(syncSetupWideEvent) {
             verify(syncSetupWideEvent).onFlowStarted("other", SetupMode.MULTI_DEVICE)
-            verify(syncSetupWideEvent).onCancelled(SetupCancellationReason.USER_CLOSED)
+            verify(syncSetupWideEvent).onUnifiedFlowStarted("other", SetupMode.MULTI_DEVICE)
+            verify(syncSetupWideEvent).onUnifiedUserClosed()
         }
     }
 

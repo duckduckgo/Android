@@ -43,7 +43,6 @@ import com.duckduckgo.sync.impl.pixels.SyncPixelParameters
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.CodeVersion
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType.SYNC_CONNECT
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPath
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
@@ -147,6 +146,31 @@ class ProcessSyncCodeViewModelTest {
             expectNoEvents()
 
             cancel()
+        }
+    }
+
+    @Test
+    fun `login and missing device callbacks preserve their timing for every entry point`() = runTest {
+        givenLegacyCode(recoveryAuthCode)
+        givenProcessCodeSucceeds()
+
+        for (entryPoint in SyncEntryPoint.entries) {
+            org.mockito.kotlin.clearInvocations(setupEvent)
+            val testee = createTestee(codeSource = SyncCodeSource.Scanned("sync-url", entryPoint))
+
+            testee.commands.test {
+                assertIs<RunAcknowledgmentAnimation>(awaitItem())
+                verify(setupEvent).onUnifiedLoginSucceeded(entryPoint)
+                verify(setupEvent, never()).onUnifiedConnectedDeviceMissing(any())
+                expectNoEvents()
+
+                testee.onAnimationComplete()
+                assertEquals(SetPairingResult(SyncPairingResult.Failure), awaitItem())
+                assertIs<Close>(awaitItem())
+                verify(setupEvent).onUnifiedConnectedDeviceMissing(entryPoint)
+
+                cancel()
+            }
         }
     }
 
@@ -1052,7 +1076,7 @@ class ProcessSyncCodeViewModelTest {
             cancel()
         }
         verify(syncPixels).fireUserCancelledSwitchingAccount()
-        verify(setupEvent).onCancelled(SetupCancellationReason.ACCOUNT_SWITCH_DECLINED)
+        verify(setupEvent).onUnifiedAccountSwitchDeclined()
     }
 
     private fun givenProcessCodeSucceeds() {

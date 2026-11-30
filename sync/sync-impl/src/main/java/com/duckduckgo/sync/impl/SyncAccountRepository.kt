@@ -50,7 +50,6 @@ import com.duckduckgo.sync.impl.SyncAuthCode.Unknown
 import com.duckduckgo.sync.impl.crypto.SyncJweCrypto
 import com.duckduckgo.sync.impl.pixels.SyncAccountOperation
 import com.duckduckgo.sync.impl.pixels.SyncPixels
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.pixels.UnifiedDeviceListPixel
 import com.duckduckgo.sync.impl.pixels.toAccountInfoKeyCreateFailureReason
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl
@@ -380,7 +379,7 @@ class AppSyncAccountRepository @Inject constructor(
             val error = Error(code = ALREADY_SIGNED_IN.code, reason = "Already signed in").alsoFireAlreadySignedInErrorPixel()
             val deviceCount = runBlocking { connectedDevicesRepository.latestConnectedDeviceCount() }
             if (deviceCount == 1) {
-                syncSetupWideEvent.onUpdate { it.copy(accountSwitch = true) }
+                syncSetupWideEvent.onUnifiedAccountSwitchStarted()
                 val thisDeviceId = syncStore.deviceId.orEmpty()
                 val result = logout(thisDeviceId)
                 if (result is Error) {
@@ -806,7 +805,7 @@ class AppSyncAccountRepository @Inject constructor(
     override fun cachedIsSignedIn() = syncStore.cachedIsSignedIn()
 
     override fun logoutAndJoinNewAccount(stringCode: String): Result<Boolean> {
-        syncSetupWideEvent.onUpdate { it.copy(accountSwitch = true) }
+        syncSetupWideEvent.onUnifiedAccountSwitchStarted()
         val thisDeviceId = syncStore.deviceId.orEmpty()
         return when (val result = logout(thisDeviceId)) {
             is Error -> {
@@ -906,7 +905,7 @@ class AppSyncAccountRepository @Inject constructor(
                 syncStore.storeCredentials(account.userId, deviceId, deviceName, account.primaryKey, account.secretKey, result.data.token)
                 logcat { "Sync-ScopedToken: setting credentialId=ddg after account creation" }
                 syncStore.credentialId = CREDENTIAL_ID_DDG
-                syncSetupWideEvent.onStep(SetupStep.ACCOUNT_CREATED)
+                syncSetupWideEvent.onUnifiedAccountCreated()
                 unifiedDeviceInfo?.let {
                     syncPixels.fireUnifiedDeviceListPixel(UnifiedDeviceListPixel.AccountInfoKeyCreateSuccess)
                     syncPixels.fireUnifiedDeviceListPixel(UnifiedDeviceListPixel.OwnRowDeviceInfoFirstWriteSuccess)

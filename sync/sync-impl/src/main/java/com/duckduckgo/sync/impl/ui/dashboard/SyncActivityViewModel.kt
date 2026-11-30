@@ -58,9 +58,7 @@ import com.duckduckgo.sync.impl.pixels.SyncAccountOperation
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ConnectMethod
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TurnOffOption
 import com.duckduckgo.sync.impl.promotion.SyncGetOnOtherPlatformsLaunchSource
 import com.duckduckgo.sync.impl.promotion.SyncGetOnOtherPlatformsLaunchSource.SOURCE_PROMOTION_BOOKMARK_ADDED_DIALOG
@@ -381,6 +379,7 @@ class SyncActivityViewModel @Inject constructor(
 
     fun onSyncWithAnotherDevice(launchSource: String) {
         syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
+        syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
         viewModelScope.launch(dispatchers.io()) {
             if (syncAutoRestore.canRestore()) {
                 command.send(ShowPreviousSessionReady(SyncEntryPoint.ADD_DEVICE))
@@ -394,6 +393,7 @@ class SyncActivityViewModel @Inject constructor(
 
     fun onAddAnotherDevice(launchSource: String) {
         syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
+        syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
         viewModelScope.launch {
             withAuthentication(AuthenticationSource.SETTINGS_SYNCED, pairing = true) {
                 command.send(Command.AddAnotherDevice)
@@ -410,6 +410,7 @@ class SyncActivityViewModel @Inject constructor(
         viewState.update { it.setThisDeviceSyncInProgress() }
         viewModelScope.launch(dispatchers.io()) {
             syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.SINGLE_DEVICE)
+            syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.SINGLE_DEVICE)
             if (syncAutoRestore.canRestore()) {
                 command.send(ShowPreviousSessionReady(SyncEntryPoint.SYNC_NEW_ACCOUNT))
             } else {
@@ -420,6 +421,7 @@ class SyncActivityViewModel @Inject constructor(
 
     fun onRecoverYourSyncedData(launchSource: String) {
         syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.RECOVERY)
+        syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.RECOVERY)
         syncPixels.fireRecoverSyncDataTapped()
         viewModelScope.launch(dispatchers.io()) {
             if (syncAutoRestore.canRestore()) {
@@ -495,7 +497,7 @@ class SyncActivityViewModel @Inject constructor(
     }
 
     fun onPairingDismissed() {
-        syncSetupWideEvent.onCancelled(SetupCancellationReason.USER_CLOSED)
+        syncSetupWideEvent.onUnifiedUserClosed()
     }
 
     fun onConnectionCancelled() {
@@ -830,7 +832,7 @@ class SyncActivityViewModel @Inject constructor(
         // We show the settings because the prompt would otherwise appear over a blank screen.
         isContentHidden.value = false
         val response = deviceAuthenticator.authenticate(source, request)
-        if (pairing && response !is Response.Allowed) syncSetupWideEvent.onCancelled(SetupCancellationReason.USER_CLOSED)
+        if (pairing && response !is Response.Allowed) syncSetupWideEvent.onUnifiedUserClosed()
 
         when (response) {
             is Response.Allowed -> action()
@@ -881,16 +883,17 @@ class SyncActivityViewModel @Inject constructor(
                 return@launch
             }
             syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
-            syncSetupWideEvent.onUpdate { it.copy(connectMethod = ConnectMethod.LINK) }
+            syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
+            syncSetupWideEvent.onUnifiedCodeInputStarted(ConnectMethod.LINK)
             when (parsed.protocolVersion) {
                 SyncBarcodeUrl.ProtocolVersion.V1 -> {
                     // V1 URL-based sync setup only accepts exchange codes
                     if (syncAccountRepository.parseSyncAuthCode(setupUrl) !is SyncAuthCode.Exchange) {
-                        syncSetupWideEvent.onCancelled(SetupCancellationReason.CODE_REJECTED)
+                        syncSetupWideEvent.onUnifiedCodeRejected()
                         logcat { "Sync-setup: v1 deep-link URL does not carry an exchange code; ignoring silently" }
                         return@launch
                     }
-                    syncSetupWideEvent.onStep(SetupStep.CONFIRMATION_SCREEN)
+                    syncSetupWideEvent.onUnifiedConfirmationScreenShown()
                     command.send(Command.AskSetupSyncDeepLink(parsed))
                 }
                 SyncBarcodeUrl.ProtocolVersion.V2 -> {
@@ -933,11 +936,11 @@ class SyncActivityViewModel @Inject constructor(
     }
 
     fun onUserDeclinedDeepLinkIntoSync() {
-        syncSetupWideEvent.onCancelled(SetupCancellationReason.SYNC_CONFIRMATION_DENIED)
+        syncSetupWideEvent.onUnifiedConfirmationDeclined()
     }
 
     fun onUserAgreedToDeepLinkIntoSync(barcodeSyncUrl: SyncBarcodeUrl) {
-        syncSetupWideEvent.onStep(SetupStep.SYNC_CONFIRMATION)
+        syncSetupWideEvent.onUnifiedConfirmationAccepted()
         viewModelScope.launch(dispatchers.io()) {
             withAuthentication(AuthenticationSource.DEEP_LINK, DEEP_LINK_AUTH_REQUEST, pairing = true) {
                 command.send(Command.DeepLinkIntoSetup(barcodeSyncUrl, syncAccountRepository.isSignedIn()))

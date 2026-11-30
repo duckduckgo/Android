@@ -30,7 +30,6 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType.SYNC_CONNECT
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType.SYNC_EXCHANGE
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
 import com.duckduckgo.sync.impl.ui.pairing.process.SyncCodeSource
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
@@ -60,7 +59,7 @@ class ReadSyncCodeViewModel @AssistedInject constructor(
         }
 
     fun onCodeEntryShown() {
-        setupEvent.onStep(SetupStep.CODE_ENTRY)
+        setupEvent.onUnifiedCodeEntryShown()
     }
 
     fun onScannerScreenShown() {
@@ -84,8 +83,8 @@ class ReadSyncCodeViewModel @AssistedInject constructor(
         val code = clipboard.pasteFromClipboard()
         viewModelScope.launch {
             if (code.isBlank()) {
-                setupEvent.onPairingSessionReset()
-                setupEvent.onUpdate { it.copy(connectMethod = ConnectMethod.PASTE_CODE) }
+                setupEvent.onUnifiedPairingSessionReset()
+                setupEvent.onUnifiedCodeInputStarted(ConnectMethod.PASTE_CODE)
                 syncPixels.fireSyncSetupCodePastedParseFailure(screenType, SetupFailureReason.UNRECOGNIZED_CODE)
                 _commands.send(Command.ShowMessage(R.string.sync_simplified_scanner_manual_entry_invalid_code_message))
             } else {
