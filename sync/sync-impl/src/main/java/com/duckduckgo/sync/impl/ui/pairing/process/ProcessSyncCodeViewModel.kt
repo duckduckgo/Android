@@ -396,6 +396,7 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
         animationCompletionSignal.await()
         fireLoginSuccessPixels(path, myRole, peerKind)
         val result = pairingResult()
+        // Pairing succeeded despite missing device details; finish before the caller can report cancellation.
         if (result == SyncPairingResult.Failure && codeSource.entryPoint != SyncEntryPoint.ADD_DEVICE) setupEvent.onSucceeded()
         _commands.send(Command.SetPairingResult(result))
         _commands.send(Command.Close)

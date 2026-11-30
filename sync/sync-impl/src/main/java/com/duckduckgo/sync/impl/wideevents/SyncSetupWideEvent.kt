@@ -358,7 +358,7 @@ class SyncSetupWideEventImpl @Inject constructor(
             unified.fields.peerKind?.let { put(KEY_PEER_KIND, it.value) }
         }
         val finalMetadata = sessionMetadata + if (unified.sawCodeEntry) {
-            metadata + ("camera_permission" to if (cameraAccess.isPermissionGranted()) "granted" else "denied")
+            metadata + (KEY_CAMERA_PERMISSION to if (cameraAccess.isPermissionGranted()) CAMERA_PERMISSION_GRANTED else CAMERA_PERMISSION_DENIED)
         } else {
             metadata
         }
@@ -455,6 +455,9 @@ class SyncSetupWideEventImpl @Inject constructor(
         const val KEY_ROLE = "role"
         const val KEY_PEER_KIND = "peer_kind"
         const val KEY_CONNECT_METHOD = "connect_method"
+        const val KEY_CAMERA_PERMISSION = "camera_permission"
+        const val CAMERA_PERMISSION_GRANTED = "granted"
+        const val CAMERA_PERMISSION_DENIED = "denied"
     }
 }
 
