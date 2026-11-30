@@ -16,12 +16,18 @@
 
 package com.duckduckgo.adblocking.impl.segmentskip
 
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.common.utils.sha256
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.stateIn
 import logcat.LogPriority.WARN
 import logcat.logcat
 import javax.inject.Inject
@@ -37,7 +43,7 @@ data class SegmentSkipConfig(
 )
 
 interface SegmentSkip {
-    /** Built from the cached user mode, so it can lag a mode change made just after launch; [getSegments] reads it from storage. */
+    /** Returns the latest cached configuration, initially disabled until preferences and the feature toggle are loaded. */
     fun config(): SegmentSkipConfig
 
     /**
@@ -53,21 +59,24 @@ interface SegmentSkip {
     suspend fun setMode(mode: SegmentSkipMode, userConsent: Boolean = false): Boolean
 }
 
+@SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
 class RealSegmentSkip @Inject constructor(
     private val segmentSkipFeature: SegmentSkipFeature,
     private val segmentsProvider: SegmentSkipSegmentsProvider,
     private val hashPrefixGate: SegmentSkipHashPrefixGate,
     private val userPreferences: SegmentSkipUserPreferences,
+    @AppCoroutineScope private val appScope: CoroutineScope,
 ) : SegmentSkip {
 
-    override fun config(): SegmentSkipConfig {
-        val mode = userPreferences.cachedMode()
-        return SegmentSkipConfig(
-            enabled = isEnabled() && mode != SegmentSkipMode.OFF,
+    private val config = combine(userPreferences.modeFlow(), segmentSkipFeature.mvpEnabled().enabled()) { mode, enabled ->
+        SegmentSkipConfig(
+            enabled = enabled && mode != SegmentSkipMode.OFF,
             skipMode = if (mode == SegmentSkipMode.ALWAYS_SKIP) SegmentSkipSkipMode.AUTO else SegmentSkipSkipMode.MANUAL,
         )
-    }
+    }.stateIn(appScope, SharingStarted.Eagerly, SegmentSkipConfig(enabled = false, skipMode = SegmentSkipSkipMode.MANUAL))
+
+    override fun config(): SegmentSkipConfig = config.value
 
     override suspend fun getSegments(videoId: String): List<SegmentSkipSegment> {
         if (videoId.isBlank() || !isEnabled() || userPreferences.modeFlow().firstOrNull() == SegmentSkipMode.OFF) return emptyList()
