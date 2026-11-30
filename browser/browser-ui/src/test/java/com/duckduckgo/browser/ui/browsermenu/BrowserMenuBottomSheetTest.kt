@@ -143,6 +143,24 @@ class BrowserMenuBottomSheetTest {
     }
 
     @Test
+    fun whenRenderNewTabPageMenuWithFireMenuItemThenFireMenuItemIsVisible() {
+        val viewState = BrowserMenuViewState.NewTabPage(showFireMenuItem = true)
+
+        dialog.render(viewState)
+
+        assertTrue(dialog.fireMenuItem.isVisible)
+    }
+
+    @Test
+    fun whenRenderNewTabPageMenuWithoutFireMenuItemThenFireMenuItemIsHidden() {
+        val viewState = BrowserMenuViewState.NewTabPage(showFireMenuItem = false)
+
+        dialog.render(viewState)
+
+        assertFalse(dialog.fireMenuItem.isVisible)
+    }
+
+    @Test
     fun whenRenderDuckAiMenuThenFireMenuItemIsHidden() {
         val viewState = BrowserMenuViewState.DuckAi(pageContextHeader = PageContextHeaderState.DuckAi(tabId = "tab1", title = null))
 

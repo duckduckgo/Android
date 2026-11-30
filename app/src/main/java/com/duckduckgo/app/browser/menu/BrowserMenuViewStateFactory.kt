@@ -111,6 +111,7 @@ class RealBrowserMenuViewStateFactory @Inject constructor(
             vpnMenuState = browserViewState.vpnMenuState,
             isEmailSignedIn = browserViewState.isEmailSignedIn,
             showAutofill = browserViewState.showAutofill,
+            showFireMenuItem = browserViewState.fireButton is HighlightableButton.Visible,
             showDownloadDot = newDownloadState.hasNewDownload(),
             canGoForward = browserViewState.canGoForward,
             showInternalFeedback = appBuildConfig.isInternalBuild(),

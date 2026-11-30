@@ -73,6 +73,7 @@ sealed class BrowserMenuViewState {
         val isEmailSignedIn: Boolean = false,
         val vpnMenuState: VpnMenuState = VpnMenuState.Hidden,
         val showAutofill: Boolean = false,
+        val showFireMenuItem: Boolean = false,
         val showDownloadDot: Boolean = false,
         val showInternalFeedback: Boolean = false,
     ) : BrowserMenuViewState()
