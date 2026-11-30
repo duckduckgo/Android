@@ -17,8 +17,9 @@
 package com.duckduckgo.pagetranslation.impl.session
 
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.session.TranslationState.Idle
-import com.duckduckgo.pagetranslation.impl.session.TranslationState.Translated
+import com.duckduckgo.pagetranslation.impl.menu.SessionState
+import com.duckduckgo.pagetranslation.impl.menu.SessionState.Idle
+import com.duckduckgo.pagetranslation.impl.menu.SessionState.Translated
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -94,14 +95,14 @@ class RealTabTranslationTest {
         override fun create(
             timeOrigin: Double,
             isVisible: StateFlow<Boolean>,
-            onStateChanged: (TranslationState) -> Unit,
+            onStateChanged: (SessionState) -> Unit,
         ): TranslationSession = FakeTranslationSession(timeOrigin, isVisible, onStateChanged).also { sessions += it }
     }
 
     private class FakeTranslationSession(
         val timeOrigin: Double,
         val isVisible: StateFlow<Boolean>,
-        private val onStateChanged: (TranslationState) -> Unit,
+        private val onStateChanged: (SessionState) -> Unit,
     ) : TranslationSession {
         val translated = mutableListOf<LanguagePair>()
         var isEnded = false

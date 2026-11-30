@@ -18,29 +18,17 @@ package com.duckduckgo.pagetranslation.impl.session
 
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.menu.SessionState
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
-sealed interface TranslationState {
-    /** Nothing has been translated in the current document, or there is no document. */
-    data object Idle : TranslationState
-
-    data object Translating : TranslationState
-
-    /** The viewport is translated. The rest of the page may still be translating. */
-    data object Translated : TranslationState
-
-    /** The viewport couldn't be translated. [hasAppliedUnits] when part of it was. */
-    data class Failed(val hasAppliedUnits: Boolean) : TranslationState
-}
-
 /** The translation of the document a tab shows. Call every method on the main thread. */
 interface TabTranslation {
-    /** The current document's translation, [TranslationState.Idle] without one. */
-    val state: StateFlow<TranslationState>
+    /** The current document's translation, [SessionState.Idle] without one. */
+    val state: StateFlow<SessionState>
 
     /** Starts a session for the document whose `performance.timeOrigin` is [timeOrigin], ending the previous one. */
     fun startSession(timeOrigin: Double)
@@ -61,8 +49,8 @@ class RealTabTranslation @Inject constructor(
     private val sessionFactory: TranslationSessionFactory,
 ) : TabTranslation {
     private val isVisible = MutableStateFlow(false)
-    private val _state = MutableStateFlow<TranslationState>(TranslationState.Idle)
-    override val state: StateFlow<TranslationState> = _state
+    private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
+    override val state: StateFlow<SessionState> = _state
 
     private var session: TranslationSession? = null
 
@@ -74,7 +62,7 @@ class RealTabTranslation @Inject constructor(
     override fun endSession() {
         session?.end()
         session = null
-        _state.value = TranslationState.Idle
+        _state.value = SessionState.Idle
     }
 
     override fun setVisible(isVisible: Boolean) {

@@ -22,14 +22,14 @@ import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.menu.SessionState
+import com.duckduckgo.pagetranslation.impl.menu.SessionState.Idle
+import com.duckduckgo.pagetranslation.impl.menu.SessionState.Translated
+import com.duckduckgo.pagetranslation.impl.menu.SessionState.Translating
 import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.PageUnit
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.offer.Detection
-import com.duckduckgo.pagetranslation.impl.session.TranslationState.Failed
-import com.duckduckgo.pagetranslation.impl.session.TranslationState.Idle
-import com.duckduckgo.pagetranslation.impl.session.TranslationState.Translated
-import com.duckduckgo.pagetranslation.impl.session.TranslationState.Translating
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +50,7 @@ class RealTranslationSessionTest {
     private val messaging = FakePageTranslationMessaging()
     private val engine = FakeTranslationEngine()
     private val isVisible = MutableStateFlow(true)
-    private val state = MutableStateFlow<TranslationState>(Idle)
+    private val state = MutableStateFlow<SessionState>(Idle)
     private val session = RealTranslationSession(
         TIME_ORIGIN,
         messaging,
@@ -129,53 +129,53 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun failWithAppliedUnitsWhenALaterViewportBatchFails() = runSessionTest {
+    fun reportTranslatedAndStopWhenAViewportBatchFailsAfterOthersWereApplied() = runSessionTest {
         messaging.units = listOf(plain(0, "a", vp = true), html(1, FAILING, vp = true), plain(2, "c"))
 
         translate()
 
-        assertEquals(Failed(hasAppliedUnits = true), state.value)
+        assertEquals(Translated, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
     }
 
     @Test
-    fun failWithoutAppliedUnitsWhenTheFirstViewportBatchFails() = runSessionTest {
+    fun goBackToIdleWhenTheFirstViewportBatchFails() = runSessionTest {
         messaging.units = listOf(plain(0, FAILING, vp = true), plain(1, "b"))
 
         translate()
 
-        assertEquals(Failed(hasAppliedUnits = false), state.value)
+        assertEquals(Idle, state.value)
         assertEquals(emptyList<List<Int>>(), messaging.appliedIds)
     }
 
     @Test
-    fun failWithoutAppliedUnitsWhenThePageDoesNotApply() = runSessionTest {
+    fun goBackToIdleWhenThePageDoesNotApply() = runSessionTest {
         messaging.units = listOf(plain(0, "a", vp = true))
         messaging.writtenCount = { null }
 
         translate()
 
-        assertEquals(Failed(hasAppliedUnits = false), state.value)
+        assertEquals(Idle, state.value)
     }
 
     @Test
-    fun failWithoutAppliedUnitsWhenThePageWritesNothingInTheViewport() = runSessionTest {
+    fun goBackToIdleWhenThePageWritesNothingInTheViewport() = runSessionTest {
         messaging.units = listOf(plain(0, "a", vp = true), plain(1, "b"))
         messaging.writtenCount = { 0 }
 
         translate()
 
-        assertEquals(Failed(hasAppliedUnits = false), state.value)
+        assertEquals(Idle, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
     }
 
     @Test
-    fun failWithoutAppliedUnitsWhenThePageDoesNotExtract() = runSessionTest {
+    fun goBackToIdleWhenThePageDoesNotExtract() = runSessionTest {
         messaging.units = null
 
         translate()
 
-        assertEquals(Failed(hasAppliedUnits = false), state.value)
+        assertEquals(Idle, state.value)
     }
 
     @Test
@@ -254,6 +254,18 @@ class RealTranslationSessionTest {
         runCurrent()
 
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
+    }
+
+    @Test
+    fun translateAgainAfterAViewportFailureThatWroteNothing() = runSessionTest {
+        messaging.units = listOf(plain(0, "a", vp = true))
+        messaging.writtenCount = { null }
+        translate()
+
+        messaging.writtenCount = { it.size }
+        translate()
+
+        assertEquals(Translated, state.value)
     }
 
     private fun runSessionTest(block: suspend TestScope.() -> Unit) = coroutineRule.testScope.runTest { block() }

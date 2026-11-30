@@ -23,6 +23,7 @@ import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.menu.SessionState
 import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import dev.zacsweers.metro.ContributesBinding
@@ -36,7 +37,10 @@ import javax.inject.Inject
 
 /** Translates one document, one batch at a time. Call every method on the main thread. */
 interface TranslationSession {
-    /** Translates the document into [pair] if it hasn't been yet. */
+    /**
+     * Translates the document into [pair] while the session is [SessionState.Idle]. A viewport that fails with nothing written
+     * goes back to Idle, so translating again retries it; one that fails after writing some units counts as translated.
+     */
     fun translate(pair: LanguagePair)
 
     /** Stops translating and drops the request in flight. Results that arrive later are ignored. */
@@ -51,7 +55,7 @@ interface TranslationSessionFactory {
     fun create(
         timeOrigin: Double,
         isVisible: StateFlow<Boolean>,
-        onStateChanged: (TranslationState) -> Unit,
+        onStateChanged: (SessionState) -> Unit,
     ): TranslationSession
 }
 
@@ -68,7 +72,7 @@ class RealTranslationSessionFactory @Inject constructor(
     override fun create(
         timeOrigin: Double,
         isVisible: StateFlow<Boolean>,
-        onStateChanged: (TranslationState) -> Unit,
+        onStateChanged: (SessionState) -> Unit,
     ): TranslationSession = RealTranslationSession(timeOrigin, messaging, engine, planner, isVisible, onStateChanged, sessionScope)
 }
 
@@ -79,15 +83,16 @@ class RealTranslationSession(
     private val engine: TranslationEngine,
     private val planner: TranslationBatchPlanner,
     private val isVisible: StateFlow<Boolean>,
-    private val onStateChanged: (TranslationState) -> Unit,
+    private val onStateChanged: (SessionState) -> Unit,
     private val scope: CoroutineScope,
 ) : TranslationSession {
     private var job: Job? = null
+    private var state: SessionState = SessionState.Idle
 
     override fun translate(pair: LanguagePair) {
-        if (job != null) return
+        if (state != SessionState.Idle) return
 
-        onStateChanged(TranslationState.Translating)
+        report(SessionState.Translating)
         job = scope.launch { translatePage(pair) }
     }
 
@@ -104,18 +109,23 @@ class RealTranslationSession(
         for (batch in viewport) {
             val count = translateBatch(pair, batch)
             if (count == null) {
-                onStateChanged(TranslationState.Failed(hasAppliedUnits = written > 0))
+                report(if (written > 0) SessionState.Translated else SessionState.Idle)
                 return
             }
             written += count
         }
         if (written == 0) {
-            onStateChanged(TranslationState.Failed(hasAppliedUnits = false))
+            report(SessionState.Idle)
             return
         }
 
-        onStateChanged(TranslationState.Translated)
+        report(SessionState.Translated)
         for (batch in rest) translateBatch(pair, batch) ?: return
+    }
+
+    private fun report(state: SessionState) {
+        this.state = state
+        onStateChanged(state)
     }
 
     private suspend fun translateBatch(pair: LanguagePair, batch: TranslationBatch): Int? {
