@@ -1,0 +1,86 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.duckduckgo.duckchat.impl.ask
+
+import android.content.Context
+import android.content.Intent
+import com.duckduckgo.app.tabs.BrowserNav
+import com.duckduckgo.app.tabs.DuckChatLaunch
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.duckchat.api.DuckAiAskActions
+import com.duckduckgo.duckchat.api.DuckChatEntryPoint
+import com.duckduckgo.duckchat.impl.DuckChatInternal
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.helper.PendingChatAttachment
+import com.duckduckgo.duckchat.impl.helper.PendingChatAttachmentsStore
+import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
+import com.duckduckgo.duckchat.impl.models.ModelState
+import com.duckduckgo.duckchat.impl.models.capableModel
+import dev.zacsweers.metro.ContributesBinding
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+// ActivityScope, not AppScope: the image is fetched with the cookies of the host activity's browser mode.
+@ContributesBinding(ActivityScope::class)
+class RealDuckAiAskActions @Inject constructor(
+    private val duckChat: DuckChatInternal,
+    private val duckChatFeature: DuckChatFeature,
+    private val modelManager: DuckAiModelManager,
+    private val imageFetcher: AskImageFetcher,
+    private val pendingAttachments: PendingChatAttachmentsStore,
+    private val browserNav: BrowserNav,
+    private val context: Context,
+    private val browserMode: BrowserMode,
+    private val dispatchers: DispatcherProvider,
+) : DuckAiAskActions {
+
+    override fun canAskAboutImage(): Boolean {
+        val models = modelManager.modelState.value
+        return duckChat.isEnabled() &&
+            duckChat.isNativeChatInputEnabled() &&
+            duckChat.isImageUploadEnabled() &&
+            duckChatFeature.askDuckAiLongPress().isEnabled() &&
+            // The models only load once Duck.ai is used, so until then the action is offered and askAboutImage loads them.
+            (models.models.isEmpty() || models.imageModel() != null)
+    }
+
+    override suspend fun askAboutImage(imageUrl: String): Boolean {
+        if (modelManager.modelState.value.models.isEmpty()) modelManager.fetchModels()
+        val models = modelManager.modelState.value
+        val model = models.imageModel() ?: return false
+        val image = imageFetcher.fetch(imageUrl, browserMode) ?: return false
+        var overrideModelId: String? = null
+        if (model.id != models.selectedModelId) {
+            if (duckChatFeature.resetModelForNewChats().isEnabled()) overrideModelId = model.id else modelManager.selectModel(model)
+        }
+        val token = pendingAttachments.put(PendingChatAttachment.Image(image))
+        withContext(dispatchers.main()) {
+            duckChat.reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = true, hasPrompt = false)
+            browserNav
+                .openDuckChat(context, launch = DuckChatLaunch.Attachments(token, overrideModelId))
+                .apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    context.startActivity(this)
+                }
+        }
+        return true
+    }
+
+    private fun ModelState.imageModel() = capableModel { it.supportsImageUpload }
+}
