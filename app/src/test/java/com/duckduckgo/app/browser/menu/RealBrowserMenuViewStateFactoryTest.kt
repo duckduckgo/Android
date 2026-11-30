@@ -22,6 +22,7 @@ import com.duckduckgo.app.browser.SSLErrorType.NONE
 import com.duckduckgo.app.browser.WebViewErrorResponse
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode
 import com.duckduckgo.app.browser.viewstate.BrowserViewState
+import com.duckduckgo.app.browser.viewstate.HighlightableButton
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.appbuildconfig.api.BuildFlavor
 import com.duckduckgo.browser.ui.browsermenu.BrowserMenuViewState
@@ -219,6 +220,15 @@ class RealBrowserMenuViewStateFactoryTest {
         assertTrue(viewState.showDuckChatOption)
         assertTrue(viewState.showAutofill)
         assertTrue(viewState.vpnMenuState == VpnMenuState.Hidden)
+    }
+
+    @Test
+    fun `when creating menu in new tab mode then fire menu item follows the fire button`() = runTest {
+        val visible = testee.create(ViewMode.NewTab, BrowserViewState(fireButton = HighlightableButton.Visible()), false, "", null, null, null)
+        val gone = testee.create(ViewMode.NewTab, BrowserViewState(fireButton = HighlightableButton.Gone), false, "", null, null, null)
+
+        assertTrue((visible as BrowserMenuViewState.NewTabPage).showFireMenuItem)
+        assertFalse((gone as BrowserMenuViewState.NewTabPage).showFireMenuItem)
     }
 
     @Test
