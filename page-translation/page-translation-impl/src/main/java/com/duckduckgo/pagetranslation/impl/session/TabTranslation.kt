@@ -18,7 +18,6 @@ package com.duckduckgo.pagetranslation.impl.session
 
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.menu.SessionState
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow

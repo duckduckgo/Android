@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.pagetranslation.impl.menu
+package com.duckduckgo.pagetranslation.impl.session
 
 /**
  * What the translation session of a tab is doing. A failed translation is [Idle] again.

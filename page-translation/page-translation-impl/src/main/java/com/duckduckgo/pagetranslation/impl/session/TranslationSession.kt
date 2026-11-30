@@ -23,7 +23,6 @@ import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.menu.SessionState
 import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import dev.zacsweers.metro.ContributesBinding

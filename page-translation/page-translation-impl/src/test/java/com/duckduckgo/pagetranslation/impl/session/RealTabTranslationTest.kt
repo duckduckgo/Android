@@ -17,9 +17,8 @@
 package com.duckduckgo.pagetranslation.impl.session
 
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.menu.SessionState
-import com.duckduckgo.pagetranslation.impl.menu.SessionState.Idle
-import com.duckduckgo.pagetranslation.impl.menu.SessionState.Translated
+import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
+import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
