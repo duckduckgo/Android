@@ -92,14 +92,12 @@ abstract class TabsDao {
     }
 
     @Transaction
-    open fun markTabAsDeletable(tab: TabEntity) {
-        // requirement: only one tab can be marked as deletable
-        deleteTabsMarkedAsDeletable()
-        // ensure the tab is in the DB
-        val dbTab = tab(tab.tabId)
-        dbTab?.let {
-            updateTab(dbTab.copy(deletable = true))
-        }
+    open fun markTabAsDeletable(tab: TabEntity): List<String> {
+        val dbTab = tab(tab.tabId) ?: return emptyList()
+        val removedTabIds = getDeletableTabIds().filterNot { it == dbTab.tabId }
+        if (removedTabIds.isNotEmpty()) deleteTabs(removedTabIds)
+        updateTab(dbTab.copy(deletable = true))
+        return removedTabIds
     }
 
     @Transaction

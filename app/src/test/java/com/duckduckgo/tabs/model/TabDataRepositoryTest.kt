@@ -29,6 +29,7 @@ import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.browser.omnibar.StandardizedLeadingIconFeatureToggle
 import com.duckduckgo.app.browser.session.WebViewSessionStorage
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewPersister
+import com.duckduckgo.app.di.TabRepositoryModule
 import com.duckduckgo.app.fire.store.TabVisitedSitesRepository
 import com.duckduckgo.app.global.db.AppDatabase
 import com.duckduckgo.app.global.model.Site
@@ -54,8 +55,12 @@ import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.privacy.config.api.ContentBlocking
+import io.reactivex.plugins.RxJavaPlugins
+import io.reactivex.schedulers.TestScheduler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.consumeAsFlow
@@ -484,6 +489,72 @@ class TabDataRepositoryTest {
     }
 
     @Test
+    fun whenCallerIsCancelledDuringDeleteThenTabStateIsStillCleared() = runTest {
+        val tab = TabEntity(tabId = "deleted", position = 0)
+        val testee = tabDataRepository()
+        val deletion = launch(start = CoroutineStart.LAZY) { testee.delete(tab) }
+        whenever(mockDao.deleteTabAndUpdateSelection(tab)).thenAnswer {
+            deletion.cancel()
+            Unit
+        }
+
+        deletion.join()
+
+        verify(mockDao).deleteTabAndUpdateSelection(tab)
+        verify(mockDuckChatContextualDataStore).clearTabState(listOf(tab.tabId))
+        verify(mockTabVisitedSitesRepository).clearTab(tab.tabId)
+        verify(mockNativeInputStatePublisher).clearTab(tab.tabId)
+        verify(pageContextJSHelper).clearTab(tab.tabId)
+    }
+
+    @Test
+    fun whenCallerCancelsWhilePurgeIsQueuedThenPurgeAndCleanupStillRun() = runTest {
+        val scheduler = TestScheduler()
+        val previousScheduler = RxJavaPlugins.getSingleSchedulerHandler()
+        RxJavaPlugins.setSingleSchedulerHandler { scheduler }
+        try {
+            val tabId = "deletable"
+            val testee = tabDataRepository()
+            whenever(mockDao.getDeletableTabIds()).thenReturn(listOf(tabId))
+
+            val purge = launch(start = CoroutineStart.UNDISPATCHED) { testee.purgeDeletableTabs() }
+            testScheduler.runCurrent()
+            verify(mockDao, never()).purgeDeletableTabsAndUpdateSelection()
+            purge.cancel()
+            scheduler.triggerActions()
+            purge.join()
+
+            verify(mockDao).purgeDeletableTabsAndUpdateSelection()
+            verify(mockDuckChatContextualDataStore).clearTabState(listOf(tabId))
+        } finally {
+            RxJavaPlugins.setSingleSchedulerHandler(previousScheduler)
+        }
+    }
+
+    @Test
+    fun whenTabInsertIsQueuedThenContextualLookupWaitsForIt() = runTest {
+        val db = createDatabase()
+        val scheduler = TestScheduler()
+        val previousScheduler = RxJavaPlugins.getSingleSchedulerHandler()
+        RxJavaPlugins.setSingleSchedulerHandler { scheduler }
+        try {
+            val dao = db.tabsDao()
+            val testee = tabDataRepository(dao)
+            val lookup = TabRepositoryModule.provideContextualTabLookup(dao, lazy { error("Unexpected Fire-mode lookup") })
+            val tabId = testee.add()
+            assertNull(dao.tab(tabId))
+
+            val exists = async(start = CoroutineStart.UNDISPATCHED) { lookup.contains(tabId, BrowserMode.REGULAR) }
+            scheduler.triggerActions()
+
+            assertTrue(exists.await())
+        } finally {
+            RxJavaPlugins.setSingleSchedulerHandler(previousScheduler)
+            db.close()
+        }
+    }
+
+    @Test
     fun whenSelectedBlankTabIsDeletedAndTargetSelectedThenCachedStateIsCleared() = runTest {
         whenever(mockDao.deleteSelectedBlankTabAndSelectTarget("current", "target")).thenReturn(true)
         val testee = tabDataRepository(
@@ -790,6 +861,7 @@ class TabDataRepositoryTest {
         verify(mockAdClickManager, never()).clearTabId(any())
         verify(mockWebViewPreviewPersister, never()).deletePreviewsForTab(any(), anyOrNull())
         verify(mockFaviconManager, never()).deleteOldTempFavicon(any(), anyOrNull())
+        verify(mockDuckChatContextualDataStore, never()).clearTabState(any())
         db.close()
     }
 
@@ -843,12 +915,17 @@ class TabDataRepositoryTest {
 
             testee.markDeletable(firstTab)
             testee.markDeletable(secondTab)
+            testee.markDeletable(secondTab)
             testee.undoDeletable(secondTab)
 
             assertNull(dao.tab(firstTab.tabId))
             assertEquals(false, dao.tab(secondTab.tabId)?.deletable)
             verify(mockDuckChatContextualDataStore).clearTabState(listOf(firstTab.tabId))
             verify(mockDuckChatContextualDataStore, never()).clearTabState(listOf(secondTab.tabId))
+            verify(mockWebViewSessionStorage).deleteSession(firstTab.tabId)
+            verify(mockTabVisitedSitesRepository).clearTab(firstTab.tabId)
+            verify(mockNativeInputStatePublisher).clearTab(firstTab.tabId)
+            verify(pageContextJSHelper).clearTab(firstTab.tabId)
         } finally {
             db.close()
         }
