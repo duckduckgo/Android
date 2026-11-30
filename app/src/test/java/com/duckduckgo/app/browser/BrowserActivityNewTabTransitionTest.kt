@@ -129,6 +129,7 @@ class BrowserActivityNewTabTransitionTest {
         setField("binding\$delegate", bindingDelegate())
         setField("pendingInputModeTargets", mutableMapOf<String, InputMode>())
         setField("pendingNativeInputLaunches", mutableMapOf<String, NativeInputLaunch>())
+        setField("pendingDuckChatAttachmentsLaunches", mutableMapOf<String, DuckChatLaunch.Attachments>())
         setField("externalLaunchTabIds", mutableSetOf<String>())
         setField("newTabTransitionConfig", NewTabTransitionConfig.DEFAULT)
         whenever(adapter.itemCount).thenAnswer { listed.size }
@@ -445,6 +446,30 @@ class BrowserActivityNewTabTransitionTest {
         assertNull(browser.consumeNativeInputLaunchForTab(OTHER))
         assertEquals(NativeInputLaunch.CAMERA_CAPTURE, browser.consumeNativeInputLaunchForTab(ADDED))
         assertNull(browser.consumeNativeInputLaunchForTab(ADDED))
+    }
+
+    @Test
+    fun attachmentsLaunchIsStoredWithItsModelForTheNewTabAndConsumedOnce() {
+        val launch = DuckChatLaunch.Attachments("token", overrideModelId = "model")
+
+        processIntentWhileOnScreen(duckAiIntent(launch = launch))
+
+        assertNull(browser.consumeDuckChatAttachmentsLaunchForTab(OTHER))
+        assertEquals(launch, browser.consumeDuckChatAttachmentsLaunchForTab(ADDED))
+        assertNull(browser.consumeDuckChatAttachmentsLaunchForTab(ADDED))
+        assertNull(browser.consumeDuckChatOverrideModelId())
+    }
+
+    @Test
+    fun attachmentsLaunchIsStoredWithItsModelForTheNewTabWithSwipingOff() {
+        swiping = false
+        val launch = DuckChatLaunch.Attachments("token", overrideModelId = "model")
+
+        processIntentWhileOnScreen(duckAiIntent(launch = launch))
+
+        assertNull(browser.consumeDuckChatAttachmentsLaunchForTab(OTHER))
+        assertEquals(launch, browser.consumeDuckChatAttachmentsLaunchForTab(ADDED))
+        assertNull(browser.consumeDuckChatOverrideModelId())
     }
 
     @Test

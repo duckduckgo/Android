@@ -2634,10 +2634,11 @@ class BrowserTabFragment :
         val pendingLaunch = nativeInputLaunch.also { nativeInputLaunch = null }
         val (textSelection, files) = browserActivity?.consumeDuckChatAttachmentsForTab(tabId) ?: (null to emptyList())
         val overrideModelId = if (nativeInputManager.isNativeInputShown()) null else browserActivity?.consumeDuckChatOverrideModelId()
+        val attachments = browserActivity?.consumeDuckChatAttachmentsLaunchForTab(tabId)
         showNativeInput(
             launch = when {
                 forceImageGeneration -> DuckChatLaunch.ImageGeneration()
-                else -> pendingLaunch?.toDuckChatLaunch() ?: DuckChatLaunch.Open(overrideModelId = overrideModelId)
+                else -> pendingLaunch?.toDuckChatLaunch() ?: attachments ?: DuckChatLaunch.Open(overrideModelId = overrideModelId)
             },
             textSelection = textSelection,
             files = files,

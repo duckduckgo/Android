@@ -37,6 +37,8 @@ import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.helper.PendingChatAttachment
+import com.duckduckgo.duckchat.impl.helper.PendingChatAttachmentsStore
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ImageLimits
 import com.duckduckgo.duckchat.impl.models.ModelState
@@ -99,6 +101,7 @@ class AttachmentViewModel @Inject constructor(
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
     private val duckChatFeature: DuckChatFeature,
     availableTools: AvailableTools,
+    private val pendingChatAttachmentsStore: PendingChatAttachmentsStore,
 ) : ViewModel() {
 
     var textSelectionsTabId: String? = null
@@ -470,6 +473,22 @@ class AttachmentViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Attaches what the app stored under [token] for this chat. The source and model checks in [addAttachments] guard
+     * files that other apps hand over, so they are not applied to it.
+     */
+    fun addPendingAttachments(token: String) {
+        when (val attachment = pendingChatAttachmentsStore.take(token)) {
+            is PendingChatAttachment.Image -> viewModelScope.launch {
+                val image = withContext(dispatchers.io()) {
+                    processImage(Uri.fromFile(attachment.file)).also { attachment.file.delete() }
+                }
+                if (image != null) imageAttachments.update { it + image }
+            }
+            null -> Unit
+        }
+    }
+
     // Excludes attachments from the app's providers (or file://), except Downloads.
     private fun Uri.isAllowedSource(): Boolean {
         if (scheme != ContentResolver.SCHEME_CONTENT) return false
@@ -685,12 +704,19 @@ class AttachmentViewModel @Inject constructor(
     }
 
     private fun resolveFormat(uri: Uri): String {
-        val mimeType = context.contentResolver.getType(uri) ?: return "png"
+        val mimeType = context.contentResolver.getType(uri) ?: uri.headerMimeType() ?: return "png"
         return when {
             mimeType.contains("jpeg") || mimeType.contains("jpg") -> "jpeg"
             mimeType.contains("webp") -> "webp"
             else -> "png"
         }
+    }
+
+    // A file URI has no content type to ask for, and encoding a photo as PNG makes it several times larger.
+    private fun Uri.headerMimeType(): String? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching { context.contentResolver.openInputStream(this)?.use { BitmapFactory.decodeStream(it, null, bounds) } }
+        return bounds.outMimeType
     }
 
     private fun encodeBitmapToBase64(bitmap: Bitmap, format: Bitmap.CompressFormat): String {

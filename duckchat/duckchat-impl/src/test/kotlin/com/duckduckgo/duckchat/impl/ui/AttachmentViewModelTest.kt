@@ -32,6 +32,8 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.helper.PendingChatAttachment
+import com.duckduckgo.duckchat.impl.helper.RealPendingChatAttachmentsStore
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.AttachmentLimits
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
@@ -83,6 +85,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 
@@ -163,6 +166,7 @@ class AttachmentViewModelTest {
     }
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder = mock()
+    private val pendingChatAttachmentsStore = RealPendingChatAttachmentsStore()
 
     @Before
     fun setUp() {
@@ -185,6 +189,7 @@ class AttachmentViewModelTest {
             selectionJourney = selectionJourney,
             duckChatFeature = duckChatFeature,
             availableTools = AvailableTools(nativeInputStateStore, modelManager, effectiveModelProvider),
+            pendingChatAttachmentsStore = pendingChatAttachmentsStore,
         )
 
     private fun enablePastedText() {
@@ -1066,6 +1071,91 @@ class AttachmentViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, viewModel.attachmentState.value.images.size)
+    }
+
+    @Test
+    fun whenPendingImageAddedThenItIsAttachedAndItsFileDeleted() = runTest {
+        val file = givenPendingImageFile()
+        val token = pendingChatAttachmentsStore.put(PendingChatAttachment.Image(file))
+
+        viewModel.addPendingAttachments(token)
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.attachmentState.value.images.size)
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun whenPendingImageAddedWhileSelectedModelRejectsImagesThenItIsStillAttached() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        modelStateFlow.value = ModelState(models = listOf(aModel(id = "m1", supportsImageUpload = false)), selectedModelId = "m1")
+        val token = pendingChatAttachmentsStore.put(PendingChatAttachment.Image(givenPendingImageFile()))
+
+        viewModel.addPendingAttachments(token)
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.attachmentState.value.images.size)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun whenPendingImageIsJpegThenItIsAttachedAsJpeg() = runTest {
+        val jpeg = ByteArrayOutputStream().also {
+            Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }.toByteArray()
+        val file = java.io.File.createTempFile("pending", null).apply { deleteOnExit() }
+        val contentResolver: android.content.ContentResolver = mock()
+        whenever(context.contentResolver).thenReturn(contentResolver)
+        whenever(contentResolver.openInputStream(Uri.fromFile(file))).thenAnswer { java.io.ByteArrayInputStream(jpeg) }
+        val token = pendingChatAttachmentsStore.put(PendingChatAttachment.Image(file))
+
+        viewModel.addPendingAttachments(token)
+        advanceUntilIdle()
+
+        assertEquals("jpeg", viewModel.attachmentState.value.images.single().format)
+    }
+
+    @Test
+    fun whenPendingImageAddedTwiceThenItIsAttachedOnce() = runTest {
+        val token = pendingChatAttachmentsStore.put(PendingChatAttachment.Image(givenPendingImageFile()))
+
+        viewModel.addPendingAttachments(token)
+        viewModel.addPendingAttachments(token)
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.attachmentState.value.images.size)
+    }
+
+    @Test
+    fun whenPendingImageCannotBeDecodedThenNothingIsAttachedAndItsFileDeleted() = runTest {
+        val file = givenPendingImageFile(decodes = false)
+        val token = pendingChatAttachmentsStore.put(PendingChatAttachment.Image(file))
+
+        viewModel.addPendingAttachments(token)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.images.isEmpty())
+        assertFalse(file.exists())
+    }
+
+    @Test
+    fun whenPendingAttachmentsTokenIsUnknownThenNothingIsAttached() = runTest {
+        val file = givenPendingImageFile()
+        pendingChatAttachmentsStore.put(PendingChatAttachment.Image(file))
+
+        viewModel.addPendingAttachments("forged")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.images.isEmpty())
+        assertTrue(file.exists())
+    }
+
+    private fun givenPendingImageFile(decodes: Boolean = true): java.io.File {
+        val file = java.io.File.createTempFile("pending", null).apply { deleteOnExit() }
+        val contentResolver: android.content.ContentResolver = mock()
+        whenever(context.contentResolver).thenReturn(contentResolver)
+        whenever(contentResolver.openInputStream(Uri.fromFile(file))).thenReturn(if (decodes) java.io.ByteArrayInputStream(ByteArray(8)) else null)
+        return file
     }
 
     private val ownPackage = "com.duckduckgo.mobile.android"
