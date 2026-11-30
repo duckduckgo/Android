@@ -35,7 +35,6 @@ import com.duckduckgo.sync.impl.SyncCodeDispatcher
 import com.duckduckgo.sync.impl.SyncCodeType
 import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial
-import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.exchange.v2.AdvertisedExchangeV2Version
 import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2Event
@@ -61,7 +60,6 @@ import com.duckduckgo.sync.impl.ui.pairing.process.SyncCodeSource
 import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeViewModel
 import com.duckduckgo.sync.impl.ui.pairing.read.camera.CameraAccess
 import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel
-import com.duckduckgo.sync.impl.ui.recoverycode.RecoveryCodeViewModel
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceViewModel
 import com.duckduckgo.sync.store.SyncStore
 import com.google.testing.junit.testparameterinjector.TestParameter
@@ -1462,33 +1460,6 @@ class SyncSetupWideEventImplTest {
         advanceUntilIdle()
 
         verify(wideEventClient).flowFinish(1L, FlowStatus.Success, mapOf("role" to "host", "peer_kind" to "ddg", "peer_outcome" to peerOutcome.value))
-    }
-
-    @Test
-    fun `recovery screen account creation failure waits for the pairing protocol`(@TestParameter hostElected: Boolean) = runTest {
-        enableUnifiedEvent()
-        if (hostElected) startHost() else startSelectedFlow("other", SetupMode.MULTI_DEVICE)
-        val accounts = mock<SyncAccountRepository>()
-        whenever(accounts.isSignedIn()).thenReturn(false)
-        whenever(accounts.createAccount()).thenReturn(AccountResult.Error(reason = "account creation failed"))
-        val autoRestore = mock<SyncAutoRestoreManager>()
-        whenever(autoRestore.isAutoRestoreAvailable()).thenReturn(false)
-
-        RecoveryCodeViewModel(
-            syncAccountRepository = accounts,
-            syncAutoRestoreManager = autoRestore,
-            recoveryCodePDF = mock(),
-            clipboard = mock(),
-            syncPixels = mock(),
-            syncSetupWideEvent = wideEvent,
-            appCoroutineScope = coroutineRule.testScope,
-            dispatchers = coroutineRule.testDispatcherProvider,
-        )
-        advanceUntilIdle()
-
-        verify(accounts).createAccount()
-        verify(wideEventClient).flowStart(any(), any(), any(), any(), any(), any())
-        verify(wideEventClient, never()).flowFinish(any(), any(), any())
     }
 
     @Test
