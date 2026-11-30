@@ -20,9 +20,9 @@ import com.duckduckgo.pagetranslation.impl.language.LanguagePacks
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferSource
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
 import com.duckduckgo.pagetranslation.impl.translate.RealTranslateRequest
-import com.duckduckgo.pagetranslation.impl.translate.TranslateAction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -48,9 +48,9 @@ class BannerControllerTest {
     private val offers = MutableStateFlow<ActiveOffer?>(null)
     private val offerSource: TranslationOfferSource = mock { on { offer } doReturn offers }
     private val languagePacks: LanguagePacks = mock()
-    private val translateAction: TranslateAction = mock()
+    private val tabTranslation: TabTranslation = mock()
     private val downloadPrompt: LanguagePackDownloadPrompt = mock()
-    private val testee = BannerController(offerSource, RealTranslateRequest(languagePacks, translateAction, downloadPrompt), TIMEOUT)
+    private val testee = BannerController(offerSource, RealTranslateRequest(languagePacks, tabTranslation, downloadPrompt), TIMEOUT)
 
     private fun TestScope.showFirst() {
         start()
@@ -155,7 +155,7 @@ class BannerControllerTest {
 
     @Test
     fun whenTimeoutIsInfiniteThenNeverDismissed() = runTest {
-        val noAutoDismiss = BannerController(offerSource, RealTranslateRequest(languagePacks, translateAction, downloadPrompt), Long.MAX_VALUE)
+        val noAutoDismiss = BannerController(offerSource, RealTranslateRequest(languagePacks, tabTranslation, downloadPrompt), Long.MAX_VALUE)
         backgroundScope.launch { noAutoDismiss.run() }
         noAutoDismiss.setOnScreen(true)
         offers.value = first
@@ -215,7 +215,7 @@ class BannerControllerTest {
 
         testee.onTranslate()
 
-        verify(translateAction).translate(pair)
+        verify(tabTranslation).translate(pair)
         verifyNoInteractions(downloadPrompt)
     }
 
@@ -229,7 +229,7 @@ class BannerControllerTest {
         testee.onTranslate()
 
         verify(downloadPrompt).requestDownload(pair)
-        verify(translateAction, never()).translate(pair)
+        verify(tabTranslation, never()).translate(pair)
     }
 
     @Test
@@ -249,7 +249,7 @@ class BannerControllerTest {
 
         testee.onTranslate()
 
-        verifyNoInteractions(translateAction, downloadPrompt)
+        verifyNoInteractions(tabTranslation, downloadPrompt)
     }
 
     private companion object {

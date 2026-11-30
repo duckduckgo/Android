@@ -25,6 +25,7 @@ import com.duckduckgo.pagetranslation.impl.menu.TranslationMenuSource
 import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferSource
+import com.duckduckgo.pagetranslation.impl.translate.TranslateAction
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
@@ -33,13 +34,14 @@ import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
 /**
- * Temporary bindings until language detection lands. The detection change deletes this class.
- * Nothing is offered, so the menu row stays hidden.
+ * Temporary bindings until the translation session lands. The session change deletes this class.
+ * Nothing is offered and translating does nothing.
  */
 @ContributesBinding(FragmentScope::class, binding = binding<TranslationOfferSource>())
+@ContributesBinding(FragmentScope::class, binding = binding<TranslateAction>())
 @ContributesBinding(FragmentScope::class, binding = binding<TranslationMenuSource>())
 @SingleIn(FragmentScope::class)
-class TemporarySessionSeams @Inject constructor() : TranslationOfferSource, TranslationMenuSource {
+class TemporarySessionSeams @Inject constructor() : TranslationOfferSource, TranslateAction, TranslationMenuSource {
 
     override val offer: StateFlow<ActiveOffer?> = MutableStateFlow(null)
 
@@ -50,6 +52,8 @@ class TemporarySessionSeams @Inject constructor() : TranslationOfferSource, Tran
     override val state: StateFlow<SessionState> = MutableStateFlow(SessionState.Idle)
 
     override fun showOriginal() = Unit
+
+    override fun translate(pair: LanguagePair) = Unit
 }
 
 /**

@@ -28,7 +28,7 @@ import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.R
 import com.duckduckgo.pagetranslation.impl.language.LanguagePacks
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.translate.TranslateAction
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -54,11 +54,11 @@ class LanguagePackSheetPresenterTest {
 
     private val pair = LanguagePair("es", "en")
     private val languagePacks: LanguagePacks = mock { on { sizeBytes(pair) } doReturn 23_000_000L }
-    private val translateAction: TranslateAction = mock()
+    private val tabTranslation: TabTranslation = mock()
     private val activityController = Robolectric.buildActivity(SheetTestActivity::class.java).setup()
     private val hostFragment = HostFragment()
     private val attachedWebView = AttachedWebView()
-    private val testee = LanguagePackSheetPresenter(attachedWebView, languagePacks, translateAction)
+    private val testee = LanguagePackSheetPresenter(attachedWebView, languagePacks, tabTranslation)
 
     @Before
     fun setup() {
@@ -144,7 +144,7 @@ class LanguagePackSheetPresenterTest {
         sheet()!!.requireView().findViewById<View>(R.id.languagePackSheetButton).performClick()
         hostFragment.childFragmentManager.executePendingTransactions()
 
-        verify(translateAction).translate(pair)
+        verify(tabTranslation).translate(pair)
         assertNull(sheet())
     }
 
@@ -156,7 +156,7 @@ class LanguagePackSheetPresenterTest {
         sheet()!!.requireView().findViewById<View>(R.id.languagePackSheetClose).performClick()
         hostFragment.childFragmentManager.executePendingTransactions()
 
-        verifyNoInteractions(translateAction)
+        verifyNoInteractions(tabTranslation)
         assertNull(sheet())
     }
 }

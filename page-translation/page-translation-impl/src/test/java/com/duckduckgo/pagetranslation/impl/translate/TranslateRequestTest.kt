@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.translate
 
 import com.duckduckgo.pagetranslation.impl.language.LanguagePacks
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import org.junit.Test
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -29,9 +30,9 @@ class TranslateRequestTest {
 
     private val pair = LanguagePair("es", "en")
     private val languagePacks: LanguagePacks = mock()
-    private val translateAction: TranslateAction = mock()
+    private val tabTranslation: TabTranslation = mock()
     private val downloadPrompt: LanguagePackDownloadPrompt = mock()
-    private val testee = RealTranslateRequest(languagePacks, translateAction, downloadPrompt)
+    private val testee = RealTranslateRequest(languagePacks, tabTranslation, downloadPrompt)
 
     @Test
     fun whenPackInstalledThenTranslates() {
@@ -39,7 +40,7 @@ class TranslateRequestTest {
 
         testee.translate(pair)
 
-        verify(translateAction).translate(pair)
+        verify(tabTranslation).translate(pair)
         verifyNoInteractions(downloadPrompt)
     }
 
@@ -50,6 +51,6 @@ class TranslateRequestTest {
         testee.translate(pair)
 
         verify(downloadPrompt).requestDownload(pair)
-        verify(translateAction, never()).translate(pair)
+        verify(tabTranslation, never()).translate(pair)
     }
 }

@@ -19,6 +19,7 @@ package com.duckduckgo.pagetranslation.impl.translate
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.impl.language.LanguagePacks
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.binding
 import javax.inject.Inject
@@ -36,12 +37,12 @@ interface TranslateRequest {
 @ContributesBinding(FragmentScope::class, binding = binding<TranslateRequest>())
 class RealTranslateRequest @Inject constructor(
     private val languagePacks: LanguagePacks,
-    private val translateAction: TranslateAction,
+    private val tabTranslation: TabTranslation,
     private val downloadPrompt: LanguagePackDownloadPrompt,
 ) : TranslateRequest {
     override fun translate(pair: LanguagePair) {
         if (languagePacks.isInstalled(pair)) {
-            translateAction.translate(pair)
+            tabTranslation.translate(pair)
         } else {
             downloadPrompt.requestDownload(pair)
         }

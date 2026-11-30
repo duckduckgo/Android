@@ -23,8 +23,8 @@ import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePacks
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
-import com.duckduckgo.pagetranslation.impl.translate.TranslateAction
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
@@ -32,14 +32,14 @@ import javax.inject.Inject
 
 /**
  * Asks for confirmation in a [LanguagePackSheetFragment] shown in the host's child fragment manager, then hands the
- * confirmed pair to [TranslateAction], which owns the download and the translation.
+ * confirmed pair to [TabTranslation].
  */
 @SingleIn(FragmentScope::class)
 @ContributesBinding(FragmentScope::class, binding = binding<LanguagePackDownloadPrompt>())
 class LanguagePackSheetPresenter @Inject constructor(
     private val attachedWebView: AttachedWebView,
     private val languagePacks: LanguagePacks,
-    private val translateAction: TranslateAction,
+    private val tabTranslation: TabTranslation,
 ) : LanguagePackDownloadPrompt {
 
     /**
@@ -49,7 +49,7 @@ class LanguagePackSheetPresenter @Inject constructor(
     fun listen(webView: WebView) {
         val fragment = hostFragment(webView) ?: return
         fragment.childFragmentManager.setFragmentResultListener(LanguagePackSheetFragment.RESULT_KEY, fragment.viewLifecycleOwner) { _, result ->
-            translateAction.translate(LanguagePackSheetFragment.pairFromResult(result))
+            tabTranslation.translate(LanguagePackSheetFragment.pairFromResult(result))
         }
     }
 
