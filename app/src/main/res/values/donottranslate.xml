@@ -108,4 +108,6 @@
     <string name="youTubeShortcutPromptTitle">Add a shortcut to ad-free YouTube</string>
     <string name="youTubeShortcutPromptDescription">Our Home screen shortcut sends you directly to YouTube to watch ad-free in DuckDuckGo.</string>
     <string name="youTubeShortcutPromptAddButton">Add Home Screen Shortcut</string>
+    <string name="youTubeShortcutNotificationTitle">Tired of YouTube ads?</string>
+    <string name="youTubeShortcutNotificationDescription">Add a Home screen shortcut to watch YouTube ad-free in DuckDuckGo.</string>
 </resources>
