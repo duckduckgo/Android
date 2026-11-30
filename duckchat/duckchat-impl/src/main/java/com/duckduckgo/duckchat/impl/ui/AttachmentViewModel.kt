@@ -563,6 +563,12 @@ class AttachmentViewModel @Inject constructor(
     fun addPendingAttachments(tabId: String, token: String, startsNewChat: Boolean = true) {
         when (val attachment = pendingChatAttachmentsStore.take(token, browserMode)) {
             is PendingChatAttachment.Image -> loadPendingImage(tabId, attachment, startsNewChat)
+            is PendingChatAttachment.Tabs -> viewModelScope.launch {
+                val tabs = withContext(dispatchers.io()) { tabAttachmentResolver.attachable(attachment.tabIds, browserMode) }
+                tabs.forEach {
+                    if (tabAttachmentRepository.add(tabId, it)) duckChatPixels.fireTabAttached(TabAttachmentSource.TAB_MANAGER, surface.value)
+                }
+            }
             null -> Unit
         }
     }

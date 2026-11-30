@@ -1898,6 +1898,78 @@ class AttachmentViewModelTest {
         model: CompletableDeferred<AIChatModel?> = CompletableDeferred(imageModel),
     ): String = pendingChatAttachmentsStore.put(PendingChatAttachment.Image(download, model, BrowserMode.REGULAR))
 
+    @Test
+    fun whenPendingTabsAddedThenTheyAreAttachedInTheGivenOrder() = runTest {
+        givenTabsOnCachedPages("tab-b", "tab-a")
+        val token = pendingChatAttachmentsStore.put(PendingChatAttachment.Tabs(listOf("tab-b", "tab-a"), BrowserMode.REGULAR))
+
+        viewModel.addPendingAttachments(INPUT_TAB, token)
+        viewModel.bindTabAttachments(INPUT_TAB)
+        advanceUntilIdle()
+
+        assertEquals(listOf("tab-b", "tab-a"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+    }
+
+    @Test
+    fun whenPendingTabHasNoUsablePageThenItIsLeftOut() = runTest {
+        givenTabsOnCachedPages("tab-a")
+        givenTab("tab-uncached", "https://example.com/tab-uncached")
+        val token = pendingChatAttachmentsStore.put(PendingChatAttachment.Tabs(listOf("tab-uncached", "tab-a"), BrowserMode.REGULAR))
+
+        viewModel.addPendingAttachments(INPUT_TAB, token)
+        viewModel.bindTabAttachments(INPUT_TAB)
+        advanceUntilIdle()
+
+        assertEquals(listOf("tab-a"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+    }
+
+    @Test
+    fun whenPendingTabsExceedTheLimitThenTheOnesPastItAreNotAttached() = runTest {
+        val limit = tabAttachmentRepository.limit()
+        val tabIds = (0..limit).map { "tab-$it" }
+        givenTabsOnCachedPages(*tabIds.toTypedArray())
+        val token = pendingChatAttachmentsStore.put(PendingChatAttachment.Tabs(tabIds, BrowserMode.REGULAR))
+
+        viewModel.addPendingAttachments(INPUT_TAB, token)
+        viewModel.bindTabAttachments(INPUT_TAB)
+        advanceUntilIdle()
+
+        assertEquals(tabIds.take(limit), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+    }
+
+    @Test
+    fun whenPendingTabsAddedThenAttachedPixelFiresOncePerAttachedTab() = runTest {
+        givenTabsOnCachedPages("tab-a", "tab-b")
+        givenTab("tab-uncached", "https://example.com/tab-uncached")
+        val token = pendingChatAttachmentsStore.put(PendingChatAttachment.Tabs(listOf("tab-a", "tab-uncached", "tab-b"), BrowserMode.REGULAR))
+
+        viewModel.addPendingAttachments(INPUT_TAB, token)
+        advanceUntilIdle()
+
+        verify(duckChatPixels, times(2)).fireTabAttached(TabAttachmentSource.TAB_MANAGER, DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels, times(2)).fireTabAttached(any(), any())
+    }
+
+    @Test
+    fun whenPendingTabsTokenIsUnknownThenNothingIsAttached() = runTest {
+        givenTabsOnCachedPages("tab-a")
+        pendingChatAttachmentsStore.put(PendingChatAttachment.Tabs(listOf("tab-a"), BrowserMode.REGULAR))
+
+        viewModel.addPendingAttachments(INPUT_TAB, "forged")
+        viewModel.bindTabAttachments(INPUT_TAB)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
+        verify(duckChatPixels, never()).fireTabAttached(any(), any())
+    }
+
+    private suspend fun givenTabsOnCachedPages(vararg tabIds: String) {
+        tabIds.forEach {
+            givenTab(it, "https://example.com/$it")
+            givenCachedPage(it, "https://example.com/$it")
+        }
+    }
+
     private val ownPackage = "com.duckduckgo.mobile.android"
 
     private fun givenSharedPdf(rawUri: String, providerPackage: String?): Uri {

@@ -1316,7 +1316,7 @@
                 "key": "source",
                 "type": "string",
                 "description": "Where the user attached the tab from",
-                "enum": ["attach_menu", "mention"]
+                "enum": ["attach_menu", "mention", "tab_manager"]
             }
         ]
     },
