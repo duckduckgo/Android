@@ -121,6 +121,18 @@ enum class PageContextErrorShown(val error: String, val outcome: String?) {
     PDF_TOO_LARGE("pdfTooLarge", null),
 }
 
+enum class TabAttachmentSource(val pixelValue: String) {
+    ATTACH_MENU("attach_menu"),
+}
+
+enum class TabSubmissionOutcome(val pixelValue: String) {
+    /** Some of the attached tabs had no usable page when the prompt was sent. */
+    PARTIAL("partial"),
+
+    /** None of the attached tabs had a usable page when the prompt was sent. */
+    ALL("all"),
+}
+
 enum class DuckChatPixelPageType(val value: String) {
     NTP("ntp"),
     SERP("serp"),
@@ -285,6 +297,12 @@ interface DuckChatPixels {
     fun firePastedTextEdited(surface: DuckChatPixelSurface)
     fun firePastedTextSheetOpened(surface: DuckChatPixelSurface)
     fun fireFileValidationFailed(reason: String, surface: DuckChatPixelSurface, entryPoint: AttachmentEntryPoint)
+    fun fireTabAttached(source: TabAttachmentSource, surface: DuckChatPixelSurface)
+    fun fireTabRemoved(surface: DuckChatPixelSurface)
+
+    /** [count] is the number of tab pages sent with the prompt; only its bucket leaves the device. */
+    fun fireTabsSent(count: Int, surface: DuckChatPixelSurface)
+    fun fireTabSubmissionIncomplete(outcome: TabSubmissionOutcome, surface: DuckChatPixelSurface)
     fun fireVoiceTapped(surface: DuckChatPixelSurface)
     fun fireVoiceSearchTapped(surface: DuckChatPixelSurface)
     fun fireStopGenerationTapped(surface: DuckChatPixelSurface)
@@ -1395,6 +1413,47 @@ class RealDuckChatPixels @Inject constructor(
         ),
     )
 
+    override fun fireTabAttached(source: TabAttachmentSource, surface: DuckChatPixelSurface) = fireCountAndDaily(
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_ATTACHED_COUNT,
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_ATTACHED_DAILY,
+        mapOf(
+            DuckChatPixelParameters.ATTACHMENT_SOURCE to source.pixelValue,
+            DuckChatPixelParameters.SURFACE to surface.value,
+        ),
+    )
+
+    override fun fireTabRemoved(surface: DuckChatPixelSurface) = fireCountAndDaily(
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_REMOVED_COUNT,
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_REMOVED_DAILY,
+        surfaceParams(surface),
+    )
+
+    override fun fireTabsSent(count: Int, surface: DuckChatPixelSurface) {
+        val bucket = when {
+            count <= 0 -> return
+            count == 1 -> "one"
+            count <= 3 -> "some"
+            else -> "many"
+        }
+        fireCountAndDaily(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_COUNT,
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_DAILY,
+            mapOf(
+                DuckChatPixelParameters.TAB_COUNT to bucket,
+                DuckChatPixelParameters.SURFACE to surface.value,
+            ),
+        )
+    }
+
+    override fun fireTabSubmissionIncomplete(outcome: TabSubmissionOutcome, surface: DuckChatPixelSurface) = fireCountAndDaily(
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUBMISSION_INCOMPLETE_COUNT,
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUBMISSION_INCOMPLETE_DAILY,
+        mapOf(
+            DuckChatPixelParameters.OUTCOME to outcome.pixelValue,
+            DuckChatPixelParameters.SURFACE to surface.value,
+        ),
+    )
+
     override fun fireInputOutcome(
         surface: DuckChatPixelSurface,
         outcome: InputOutcome,
@@ -1940,6 +1999,14 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_SHEET_OPENED_DAILY("m_aichat_unified_input_pasted_text_sheet_opened_daily"),
     DUCK_CHAT_UNIFIED_INPUT_FILE_VALIDATION_FAILED_COUNT("m_aichat_unified_input_file_validation_failed_count"),
     DUCK_CHAT_UNIFIED_INPUT_FILE_VALIDATION_FAILED_DAILY("m_aichat_unified_input_file_validation_failed_daily"),
+    DUCK_CHAT_UNIFIED_INPUT_TAB_ATTACHED_COUNT("m_aichat_unified_input_tab_attached_count"),
+    DUCK_CHAT_UNIFIED_INPUT_TAB_ATTACHED_DAILY("m_aichat_unified_input_tab_attached_daily"),
+    DUCK_CHAT_UNIFIED_INPUT_TAB_REMOVED_COUNT("m_aichat_unified_input_tab_removed_count"),
+    DUCK_CHAT_UNIFIED_INPUT_TAB_REMOVED_DAILY("m_aichat_unified_input_tab_removed_daily"),
+    DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_COUNT("m_aichat_unified_input_prompt_submitted_with_tabs_count"),
+    DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_DAILY("m_aichat_unified_input_prompt_submitted_with_tabs_daily"),
+    DUCK_CHAT_UNIFIED_INPUT_TAB_SUBMISSION_INCOMPLETE_COUNT("m_aichat_unified_input_tab_submission_incomplete_count"),
+    DUCK_CHAT_UNIFIED_INPUT_TAB_SUBMISSION_INCOMPLETE_DAILY("m_aichat_unified_input_tab_submission_incomplete_daily"),
     DUCK_CHAT_UNIFIED_INPUT_VOICE_TAPPED_COUNT("m_aichat_unified_input_voice_tapped_count"),
     DUCK_CHAT_UNIFIED_INPUT_VOICE_TAPPED_DAILY("m_aichat_unified_input_voice_tapped_daily"),
     DUCK_CHAT_UNIFIED_INPUT_VOICE_SEARCH_TAPPED_COUNT("m_aichat_unified_input_voice_search_tapped_count"),
@@ -2039,6 +2106,7 @@ object DuckChatPixelParameters {
     const val FILE_VALIDATION_REASON = "reason"
     const val SURFACE = "surface"
     const val ENTRY_POINT = "entry_point"
+    const val TAB_COUNT = "count"
     const val OUTCOME = "outcome"
     const val SUBMIT_METHOD = "submit_method"
     const val TOS_DISCLAIMER_SHOWN = "tos_disclaimer_shown"

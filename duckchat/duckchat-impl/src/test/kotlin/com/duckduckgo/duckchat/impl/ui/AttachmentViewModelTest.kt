@@ -59,6 +59,8 @@ import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
+import com.duckduckgo.duckchat.impl.pixel.TabSubmissionOutcome
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ConversationFileUsage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachmentProcessor
@@ -104,6 +106,7 @@ import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.ByteArrayOutputStream
@@ -607,7 +610,7 @@ class AttachmentViewModelTest {
     @Test
     fun whenOnlyTabsAttachedThenHasNoStandaloneAttachments() = runTest {
         viewModel.bindTabAttachments(INPUT_TAB)
-        viewModel.attachTab(tabAttachment("tab-a"))
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
 
         assertTrue(viewModel.attachmentState.value.hasAttachments)
         assertFalse(viewModel.attachmentState.value.hasStandaloneAttachments)
@@ -617,7 +620,7 @@ class AttachmentViewModelTest {
     fun whenTabAttachedThenItIsInStateForTheBoundInput() = runTest {
         viewModel.bindTabAttachments(INPUT_TAB)
 
-        viewModel.attachTab(tabAttachment("tab-a"))
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
 
         assertEquals(listOf(tabAttachment("tab-a")), viewModel.attachmentState.value.tabAttachments)
         assertEquals(listOf(tabAttachment("tab-a")), tabAttachmentRepository.attachments(INPUT_TAB).value)
@@ -625,7 +628,7 @@ class AttachmentViewModelTest {
 
     @Test
     fun whenTabAttachedBeforeBindingThenNothingIsAttached() = runTest {
-        viewModel.attachTab(tabAttachment("tab-a"))
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
 
         assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
     }
@@ -634,7 +637,7 @@ class AttachmentViewModelTest {
     fun whenBoundToAnotherInputThenThatInputsTabsAreShown() = runTest {
         tabAttachmentRepository.add("other-input", tabAttachment("tab-b"))
         viewModel.bindTabAttachments(INPUT_TAB)
-        viewModel.attachTab(tabAttachment("tab-a"))
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
 
         viewModel.bindTabAttachments("other-input")
 
@@ -644,8 +647,8 @@ class AttachmentViewModelTest {
     @Test
     fun whenTabAttachmentRemovedThenItIsDroppedFromStateAndStore() = runTest {
         viewModel.bindTabAttachments(INPUT_TAB)
-        viewModel.attachTab(tabAttachment("tab-a"))
-        viewModel.attachTab(tabAttachment("tab-b"))
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.ATTACH_MENU)
 
         viewModel.removeTabAttachment("tab-a")
 
@@ -656,8 +659,8 @@ class AttachmentViewModelTest {
     @Test
     fun whenAnAttachedTabIsClosedThenItsChipIsDropped() = runTest {
         viewModel.bindTabAttachments(INPUT_TAB)
-        viewModel.attachTab(tabAttachment("tab-a"))
-        viewModel.attachTab(tabAttachment("tab-b"))
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.ATTACH_MENU)
 
         tabAttachmentRepository.clear("tab-a")
 
@@ -667,7 +670,7 @@ class AttachmentViewModelTest {
     @Test
     fun whenClearAttachmentsCalledThenTabAttachmentsAreEmpty() = runTest {
         viewModel.bindTabAttachments(INPUT_TAB)
-        viewModel.attachTab(tabAttachment("tab-a"))
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
 
         viewModel.clearAttachments()
 
@@ -678,7 +681,7 @@ class AttachmentViewModelTest {
     @Test
     fun whenClearAttachmentsForNewChatCalledThenTabAttachmentsAreEmpty() = runTest {
         viewModel.bindTabAttachments(INPUT_TAB)
-        viewModel.attachTab(tabAttachment("tab-a"))
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
 
         viewModel.clearAttachmentsForNewChat()
 
@@ -728,7 +731,7 @@ class AttachmentViewModelTest {
     @Test
     fun whenInputTabIsAlreadyAttachedThenItCannotBeAttachedAgain() = runTest {
         givenInputOnCachedWebPage()
-        viewModel.attachTab(tabAttachment(INPUT_TAB))
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.ATTACH_MENU)
 
         assertNull(viewModel.attachableInputTab())
     }
@@ -736,7 +739,7 @@ class AttachmentViewModelTest {
     @Test
     fun whenLimitIsReachedThenInputTabCannotBeAttached() = runTest {
         givenInputOnCachedWebPage()
-        listOf("tab-a", "tab-b", "tab-c").forEach { viewModel.attachTab(tabAttachment(it)) }
+        listOf("tab-a", "tab-b", "tab-c").forEach { viewModel.attachTab(tabAttachment(it), TabAttachmentSource.ATTACH_MENU) }
 
         assertNull(viewModel.attachableInputTab())
     }
@@ -763,8 +766,8 @@ class AttachmentViewModelTest {
         givenInputOnCachedWebPage()
         givenTab("tab-b", "https://example.com/b")
         givenCachedPage("tab-b", "https://example.com/b")
-        viewModel.attachTab(tabAttachment("tab-b"))
-        viewModel.attachTab(tabAttachment(INPUT_TAB))
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.ATTACH_MENU)
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.ATTACH_MENU)
         var sent: String? = null
 
         viewModel.withTabAttachments { sent = viewModel.getTabAttachmentsJson().toString() }
@@ -784,10 +787,94 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenTabAttachedThenAttachedPixelFiresWithItsSource() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
+
+        verify(duckChatPixels).fireTabAttached(TabAttachmentSource.ATTACH_MENU, DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenTabIsRefusedThenAttachedPixelDoesNotFire() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
+
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
+
+        verify(duckChatPixels, times(1)).fireTabAttached(any(), any())
+    }
+
+    @Test
+    fun whenTabAttachmentRemovedThenRemovedPixelFires() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"), TabAttachmentSource.ATTACH_MENU)
+
+        viewModel.removeTabAttachment("tab-a")
+
+        verify(duckChatPixels).fireTabRemoved(DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenRemovingATabThatIsNotAttachedThenRemovedPixelDoesNotFire() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+
+        viewModel.removeTabAttachment("tab-a")
+
+        verify(duckChatPixels, never()).fireTabRemoved(any())
+    }
+
+    @Test
+    fun whenEveryAttachedTabHasAUsablePageThenOnlyTheSentPixelFires() = runTest {
+        givenInputOnCachedWebPage()
+        givenTab("tab-b", "https://example.com/b")
+        givenCachedPage("tab-b", "https://example.com/b")
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.ATTACH_MENU)
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.ATTACH_MENU)
+
+        viewModel.withTabAttachments {}
+
+        verify(duckChatPixels).fireTabsSent(2, DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels, never()).fireTabSubmissionIncomplete(any(), any())
+    }
+
+    @Test
+    fun whenSomeAttachedTabsHaveNoUsablePageThenSubmissionIsReportedPartial() = runTest {
+        givenInputOnCachedWebPage()
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.ATTACH_MENU)
+        viewModel.attachTab(tabAttachment("tab-closed"), TabAttachmentSource.ATTACH_MENU)
+
+        viewModel.withTabAttachments {}
+
+        verify(duckChatPixels).fireTabsSent(1, DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels).fireTabSubmissionIncomplete(TabSubmissionOutcome.PARTIAL, DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenNoAttachedTabHasAUsablePageThenSubmissionIsReportedAllMissing() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-closed"), TabAttachmentSource.ATTACH_MENU)
+
+        viewModel.withTabAttachments {}
+
+        verify(duckChatPixels).fireTabSubmissionIncomplete(TabSubmissionOutcome.ALL, DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenPromptSentWithoutAttachedTabsThenNoTabPixelFires() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+
+        viewModel.withTabAttachments {}
+
+        verify(duckChatPixels, never()).fireTabsSent(any(), any())
+        verify(duckChatPixels, never()).fireTabSubmissionIncomplete(any(), any())
+    }
+
+    @Test
     fun whenPromptSubmittedAgainWhileItsPagesAreReadThenItIsSentOnce() = runTest {
         val cacheRead = holdPageCacheRead()
         givenInputOnCachedWebPage()
-        viewModel.attachTab(tabAttachment(INPUT_TAB))
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.ATTACH_MENU)
         var sends = 0
 
         viewModel.withTabAttachments { sends++ }
@@ -800,7 +887,7 @@ class AttachmentViewModelTest {
     @Test
     fun whenNoAttachedTabHasAUsablePageThenPromptIsSentWithoutPages() = runTest {
         givenInputOnCachedWebPage()
-        viewModel.attachTab(tabAttachment(INPUT_TAB))
+        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.ATTACH_MENU)
         givenTab(INPUT_TAB, "https://example.com/navigated")
         var sent = false
         var pages: JSONArray? = JSONArray()

@@ -73,6 +73,7 @@ import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
 import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
+import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
 import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PageContextAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PastedText
@@ -640,7 +641,7 @@ class AttachmentView(
             ) {
                 viewModel?.onAttachMenuItemSelected(AttachMenuItem.PAGE)
                 popup.dismiss()
-                if (attachableTab != null) viewModel?.attachTab(attachableTab) else host?.askAboutPage()
+                if (attachableTab != null) viewModel?.attachTab(attachableTab, TabAttachmentSource.ATTACH_MENU) else host?.askAboutPage()
             }
         }
 

@@ -56,6 +56,8 @@ import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
+import com.duckduckgo.duckchat.impl.pixel.TabSubmissionOutcome
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachmentProcessor
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
@@ -716,12 +718,16 @@ class AttachmentViewModel @Inject constructor(
         return withContext(dispatchers.io()) { tabAttachmentResolver.attachable(listOf(inputTabId), browserMode) }.firstOrNull()
     }
 
-    fun attachTab(attachment: TabAttachment) {
-        tabAttachmentsTabId?.let { tabAttachmentRepository.add(it, attachment) }
+    fun attachTab(attachment: TabAttachment, source: TabAttachmentSource) {
+        val inputTabId = tabAttachmentsTabId ?: return
+        if (tabAttachmentRepository.add(inputTabId, attachment)) duckChatPixels.fireTabAttached(source, surface.value)
     }
 
     fun removeTabAttachment(tabId: String) {
-        tabAttachmentsTabId?.let { tabAttachmentRepository.remove(it, tabId) }
+        val inputTabId = tabAttachmentsTabId ?: return
+        val removed = tabAttachmentRepository.attachments(inputTabId).value.any { it.tabId == tabId }
+        tabAttachmentRepository.remove(inputTabId, tabId)
+        if (removed) duckChatPixels.fireTabRemoved(surface.value)
     }
 
     /**
@@ -736,6 +742,11 @@ class AttachmentViewModel @Inject constructor(
         if (attachments.isEmpty()) return send()
         tabPagesJob = viewModelScope.launch {
             val pages = withContext(dispatchers.io()) { tabAttachmentResolver.resolve(attachments, browserMode) }
+            duckChatPixels.fireTabsSent(pages.size, surface.value)
+            if (pages.size < attachments.size) {
+                val outcome = if (pages.isEmpty()) TabSubmissionOutcome.ALL else TabSubmissionOutcome.PARTIAL
+                duckChatPixels.fireTabSubmissionIncomplete(outcome, surface.value)
+            }
             tabPagesJson = TabAttachmentPayloadBuilder.toJson(pages)
             send()
             tabPagesJson = null

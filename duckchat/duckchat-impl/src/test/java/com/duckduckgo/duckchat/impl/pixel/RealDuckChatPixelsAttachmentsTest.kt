@@ -26,8 +26,10 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 
 class RealDuckChatPixelsAttachmentsTest {
 
@@ -222,6 +224,71 @@ class RealDuckChatPixelsAttachmentsTest {
             parameters = params,
             type = Pixel.PixelType.Daily(),
         )
+    }
+
+    @Test
+    fun whenTabAttachedThenSourceParam() = runTest {
+        testee.fireTabAttached(TabAttachmentSource.ATTACH_MENU, DuckChatPixelSurface.ADDRESS_BAR)
+
+        val params = mapOf("source" to "attach_menu", "surface" to "address_bar")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_ATTACHED_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_ATTACHED_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenTabRemovedThenCountAndDaily() = runTest {
+        testee.fireTabRemoved(DuckChatPixelSurface.DUCK_AI)
+
+        val params = mapOf("surface" to "duck_ai")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_REMOVED_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_REMOVED_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenTabsSentThenCountIsBucketed() = runTest {
+        mapOf(1 to "one", 2 to "some", 3 to "some", 4 to "many", 9 to "many").forEach { (count, bucket) ->
+            clearInvocations(pixel)
+
+            testee.fireTabsSent(count, DuckChatPixelSurface.DUCK_AI)
+
+            val params = mapOf("count" to bucket, "surface" to "duck_ai")
+            verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_COUNT, parameters = params)
+            verify(pixel).fire(
+                DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_WITH_TABS_DAILY,
+                parameters = params,
+                type = Pixel.PixelType.Daily(),
+            )
+        }
+    }
+
+    @Test
+    fun whenNoTabWasSentThenNothingFires() = runTest {
+        testee.fireTabsSent(0, DuckChatPixelSurface.DUCK_AI)
+
+        verifyNoInteractions(pixel)
+    }
+
+    @Test
+    fun whenTabSubmissionIncompleteThenOutcomeParam() = runTest {
+        mapOf(TabSubmissionOutcome.PARTIAL to "partial", TabSubmissionOutcome.ALL to "all").forEach { (outcome, value) ->
+            testee.fireTabSubmissionIncomplete(outcome, DuckChatPixelSurface.DUCK_AI)
+
+            val params = mapOf("outcome" to value, "surface" to "duck_ai")
+            verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUBMISSION_INCOMPLETE_COUNT, parameters = params)
+            verify(pixel).fire(
+                DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUBMISSION_INCOMPLETE_DAILY,
+                parameters = params,
+                type = Pixel.PixelType.Daily(),
+            )
+        }
     }
 
     @Test
