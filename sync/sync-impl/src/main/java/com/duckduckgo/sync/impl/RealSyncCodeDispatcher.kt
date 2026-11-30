@@ -51,6 +51,7 @@ import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.transformWhile
@@ -150,9 +151,15 @@ class RealSyncCodeDispatcher @Inject constructor(
                 RouteDecision.V2InProgress(SyncCodeType.LINKING, driveV2Linking(pastedCode))
             }
             is ExchangeV2CodeParseResult.RecoveryCode -> {
-                val cid = parsed.rawJson.optString("cid", "ddg")
-                logcat { "$TAG: routing → V2 RecoveryCode (cid=$cid)" }
-                RouteDecision.V2InProgress(SyncCodeType.RECOVERY, driveV2Recovery(parsed, cid))
+                logcat { "$TAG: routing → V2 RecoveryCode (cid=${parsed.cid})" }
+                RouteDecision.V2InProgress(SyncCodeType.RECOVERY, driveV2Recovery(parsed))
+            }
+            ExchangeV2CodeParseResult.InvalidRecoveryCode -> {
+                val outcome = DispatchOutcome.Failed(
+                    reason = "Invalid v2 recovery code",
+                    path = SetupPath.RECOVERY,
+                )
+                RouteDecision.V2InProgress(SyncCodeType.RECOVERY, flowOf(outcome))
             }
             ExchangeV2CodeParseResult.LinkingV1,
             ExchangeV2CodeParseResult.Unknown,
@@ -171,16 +178,10 @@ class RealSyncCodeDispatcher @Inject constructor(
      * the existing v1 Recovery login (same fields, just renamed). cid=3party drives the
      * 3party-join upgrade flow on [SyncAccountRepository]. Anything else → error.
      */
-    private fun driveV2Recovery(parsed: ExchangeV2CodeParseResult.RecoveryCode, cid: String): Flow<DispatchOutcome> = flow {
+    private fun driveV2Recovery(parsed: ExchangeV2CodeParseResult.RecoveryCode): Flow<DispatchOutcome> = flow {
+        val (userId, secret, cid, version) = parsed
         when (cid) {
             CID_DDG -> {
-                val userId = parsed.rawJson.optString("user_id").takeIf { it.isNotEmpty() }
-                val secret = parsed.rawJson.optString("secret").takeIf { it.isNotEmpty() }
-                if (userId == null || secret == null) {
-                    logcat { "$TAG: v2 recovery (ddg) missing user_id or secret" }
-                    emit(DispatchOutcome.Failed("v2 recovery code missing required fields"))
-                    return@flow
-                }
                 val primaryKey = v2SecretToV1PrimaryKey(secret)
                 if (primaryKey == null) {
                     logcat { "$TAG: v2 recovery (ddg) secret is not valid base64" }
@@ -204,10 +205,10 @@ class RealSyncCodeDispatcher @Inject constructor(
                 val rewrapped = thirdPartyRecoveryCodeAdapter.toJson(
                     ThirdPartyRecoveryCodeWrapper(
                         recovery = ThirdPartyRecoveryCode(
-                            userId = parsed.rawJson.optString("user_id"),
-                            secret = parsed.rawJson.optString("secret"),
-                            cid = parsed.rawJson.optString("cid", CID_3PARTY),
-                            v = parsed.rawJson.optString("v", RECOVERY_CODE_V2),
+                            userId = userId,
+                            secret = secret,
+                            cid = cid,
+                            v = version.toString(),
                         ),
                     ),
                 )
