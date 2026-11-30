@@ -247,7 +247,9 @@ class Recording:
 
     def _start(self):
         video = f"recording-{len(self.videos) + 1}.mp4"
-        verify("record", "start", video)
+        # A start that fails, such as while the adb transport reconnects, must not end the rotation; the run then
+        # reports this segment as missing.
+        verify("record", "start", video, check=False)
         self.videos.append(video)
 
     def _rotate(self):

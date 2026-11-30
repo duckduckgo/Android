@@ -476,19 +476,22 @@ cmd_shot() {
 }
 
 # record start <name>.mp4 / record stop. screenrecord stops by itself after 170 s.
+# It runs detached on the device: as a child of a host-side `adb shell` it died whenever the adb transport
+# dropped, which emulators do mid-run, and the video ended there.
 cmd_record() {
   local s d; s="$(serial)"; d="$(dstate "$s")"
   case "${1:-}" in
     start)
       local name="${2:?usage: verify.sh record start <name>.mp4}"
       [[ -f "$d/record" ]] && cmd_record stop >/dev/null
-      ( "$ADB" -s "$s" shell screenrecord --time-limit 170 "/sdcard/verify-$name" >/dev/null 2>&1 ) &
-      echo "$! $name" > "$d/record"; echo "recording $name" ;;
+      a shell "nohup screenrecord --time-limit 170 /sdcard/verify-$name >/dev/null 2>&1 &"
+      echo "$name" > "$d/record"; echo "recording $name" ;;
     stop)
       [[ -f "$d/record" ]] || { echo "not recording"; return; }
-      local pid name; read -r pid name < "$d/record"
+      local name; read -r name < "$d/record"
       a shell pkill -INT screenrecord >/dev/null 2>&1 || true
-      for _ in $(seq 1 10); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+      # Waits for the device to say screenrecord has gone, so an adb hiccup is not taken for it finishing the file.
+      for _ in $(seq 1 10); do [[ "$(a shell 'pidof screenrecord >/dev/null || echo stopped' 2>/dev/null)" == stopped* ]] && break; sleep 0.5; done
       sleep 1
       a pull "/sdcard/verify-$name" "$(evidence_dir)/$name" >/dev/null && a shell rm -f "/sdcard/verify-${name:?}"
       rm -f "${d:?}/record"; echo "$(evidence_dir)/$name" ;;

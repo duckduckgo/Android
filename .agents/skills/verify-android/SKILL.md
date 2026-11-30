@@ -298,3 +298,5 @@ did not boot. Run `$V cleanup` after a failed run too, before retrying.
 - `$V web type` escapes spaces only; avoid `&`, quotes and parentheses.
 - An AVD can run once at a time. If the user's chosen AVD is already running, it shows up in `devices` as attached; select it with `use` rather than booting it again.
 - Selection lives in `build/verify/state/devices` per checkout. Two checkouts driving the same device at once will fight over it; finish one run first.
+- `record` runs `screenrecord` detached on the device, so a video outlives the emulator's adb connection dropping mid-run (adbd logs `connection terminated`). `record stop` interrupts every `screenrecord` on the device, including one the user started.
+- `screenrecord` writes a frame only when the screen changes, so a video that ends on a still screen is shorter than the run. Look at its last frames before calling it cut short.
