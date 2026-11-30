@@ -375,4 +375,11 @@ interface DuckChatFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
     fun unifiedToggleInputSimplifiedPromptBox(): Toggle
+
+    /**
+     * @return `true` when "Ask Duck.ai" is offered in the image long-press menu.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun askDuckAiLongPress(): Toggle
 }

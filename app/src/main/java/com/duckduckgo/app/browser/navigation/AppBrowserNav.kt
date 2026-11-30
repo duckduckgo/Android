@@ -75,6 +75,7 @@ class AppBrowserNav @Inject constructor() : BrowserNav {
             is DuckChatLaunch.ContextualChat -> InAppNavigation
             is DuckChatLaunch.TextSelection -> SelectedTextSearch
             is DuckChatLaunch.SharedFiles -> SelectedTextSearch
+            is DuckChatLaunch.Attachments -> InAppNavigation
         }
         return BrowserActivity.intent(
             context = context,

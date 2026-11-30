@@ -81,4 +81,13 @@ sealed interface DuckChatLaunch {
      * @param files content URIs shared from another app.
      */
     data class SharedFiles(val files: List<Uri>) : DuckChatLaunch
+
+    /**
+     * Opens a new full screen Duck.ai tab, in the current browser mode, whose input takes the attachments stored in-app under [token].
+     * The launch carries only the token, never the content, because the browser activity that receives it is exported.
+     *
+     * @param token identifies the attachments Duck.ai holds in memory for this launch.
+     * @param overrideModelId when set, the new tab's native input starts its next new chat on this model.
+     */
+    data class Attachments(val token: String, val overrideModelId: String? = null) : DuckChatLaunch
 }
