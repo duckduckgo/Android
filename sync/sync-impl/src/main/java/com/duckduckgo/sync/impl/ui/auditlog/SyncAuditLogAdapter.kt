@@ -36,6 +36,7 @@ import com.duckduckgo.sync.impl.databinding.ItemSyncAuditLogLoadingBinding
 import com.duckduckgo.sync.impl.databinding.ItemSyncAuditLogMessageBinding
 import com.duckduckgo.sync.impl.databinding.ItemSyncAuditLogUnavailableBinding
 import com.duckduckgo.sync.impl.iconRes
+import com.duckduckgo.sync.impl.removedIconRes
 import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogListItem.Entry
 import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogListItem.Header
 import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogListItem.LoadMoreFailed
@@ -146,6 +147,7 @@ private class EntryViewHolder(private val binding: ItemSyncAuditLogEntryBinding)
         val context = itemView.context
         val deviceIcon = requireNotNull(ContextCompat.getDrawable(context, item.deviceType.iconRes()))
         if (item.action != SyncAuditLogAction.REMOVED) return deviceIcon
+        item.deviceType.removedIconRes()?.let { return requireNotNull(ContextCompat.getDrawable(context, it)) }
 
         val dot = requireNotNull(ContextCompat.getDrawable(context, R.drawable.sync_audit_log_removed_dot))
         return LayerDrawable(arrayOf(deviceIcon, dot)).apply {

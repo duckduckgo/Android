@@ -17,6 +17,7 @@
 package com.duckduckgo.sync.impl
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DeviceTypeIconsTest {
@@ -39,6 +40,26 @@ class DeviceTypeIconsTest {
     @Test
     fun whenUnknownThenListIconIsGeneric() {
         assertEquals(com.duckduckgo.mobile.android.R.drawable.ic_device_all_24, DeviceType("").iconRes())
+    }
+
+    @Test
+    fun whenBrowserThenRemovedIconIsGlobeSoftAlert() {
+        assertEquals(R.drawable.ic_globe_soft_alert_24, DeviceType("Browser").removedIconRes())
+    }
+
+    @Test
+    fun whenPhoneThenRemovedIconIsMobileSoftAlert() {
+        assertEquals(R.drawable.ic_device_mobile_soft_alert_24, DeviceType("phone").removedIconRes())
+    }
+
+    @Test
+    fun whenDesktopThenRemovedIconIsLaptopSoftAlert() {
+        assertEquals(R.drawable.ic_device_laptop_soft_alert_24, DeviceType("desktop").removedIconRes())
+    }
+
+    @Test
+    fun whenUnknownThenNoRemovedIcon() {
+        assertNull(DeviceType("").removedIconRes())
     }
 
     @Test
