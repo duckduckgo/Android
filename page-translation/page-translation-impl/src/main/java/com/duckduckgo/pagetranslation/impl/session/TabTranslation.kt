@@ -16,6 +16,7 @@
 
 package com.duckduckgo.pagetranslation.impl.session
 
+import androidx.annotation.MainThread
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import dev.zacsweers.metro.ContributesBinding
@@ -24,21 +25,25 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
-/** The translation of the document a tab shows. Call every method on the main thread. */
+/** The translation of the document a tab shows. */
 interface TabTranslation {
     /** The current document's translation, [SessionState.Idle] without one. */
     val state: StateFlow<SessionState>
 
     /** Starts a session for the document whose `performance.timeOrigin` is [timeOrigin], ending the previous one. */
+    @MainThread
     fun startSession(timeOrigin: Double)
 
     /** Ends the current session, if any, and drops its results. */
+    @MainThread
     fun endSession()
 
     /** While the tab is hidden, translation waits between batches. */
+    @MainThread
     fun setVisible(isVisible: Boolean)
 
-    /** Translates the current document into [pair]. Does nothing without a session or once its session has started. */
+    /** Translates the current document into [pair]. Does nothing without a session or while its session isn't [SessionState.Idle]. */
+    @MainThread
     fun translate(pair: LanguagePair)
 }
 

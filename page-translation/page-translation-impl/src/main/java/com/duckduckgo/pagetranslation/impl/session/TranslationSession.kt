@@ -16,6 +16,7 @@
 
 package com.duckduckgo.pagetranslation.impl.session
 
+import androidx.annotation.MainThread
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.FragmentScope
@@ -34,16 +35,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import javax.inject.Inject
 
-/** Translates one document, one batch at a time. Call every method on the main thread. */
+/** Translates one document, one batch at a time. */
 interface TranslationSession {
     /**
      * Translates the document into [pair] while the session is [SessionState.Idle], reporting the share of units done as it goes.
      * A viewport that fails with nothing written goes back to Idle, so translating again retries it. Once part of the page is
      * written, a failure ends the session as translated.
      */
+    @MainThread
     fun translate(pair: LanguagePair)
 
     /** Stops translating and drops the request in flight. Results that arrive later are ignored. */
+    @MainThread
     fun end()
 }
 
