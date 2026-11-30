@@ -173,7 +173,7 @@ class RecoveryCodeViewModel @Inject constructor(
                     }
 
                     is Error -> {
-                        syncSetupWideEvent.onUnifiedRecoveryCodeFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
+                        syncSetupWideEvent.onUnifiedAccountCreationFailed()
                         _commands.send(Command.ShowError(R.string.sync_simplified_error_dialog_create_account_body))
                     }
                 }

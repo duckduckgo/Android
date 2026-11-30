@@ -164,7 +164,7 @@ class RecoveryCodeViewModelTest {
         whenever(syncAccountRepository.createAccount()).thenReturn(Result.Error(reason = "boom"))
 
         testee.viewState.test {
-            verify(syncSetupWideEvent).onUnifiedRecoveryCodeFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
+            verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
 
             cancelAndIgnoreRemainingEvents()
         }
