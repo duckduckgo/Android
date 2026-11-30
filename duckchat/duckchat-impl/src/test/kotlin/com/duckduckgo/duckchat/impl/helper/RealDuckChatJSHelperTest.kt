@@ -16,7 +16,6 @@
 
 package com.duckduckgo.duckchat.impl.helper
 
-import android.annotation.SuppressLint
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.browser.DuckDuckGoUrlDetector
 import com.duckduckgo.app.browser.favicon.FaviconManager
@@ -135,7 +134,6 @@ class RealDuckChatJSHelperTest {
     private val mockDuckChat: DuckChatInternal = mock()
     private val mockDataStore: DuckChatDataStore = mock()
     private val mockDuckChatPixels: DuckChatPixels = mock()
-    private val mockPendingTabContextStore: PendingTabContextStore = mock()
     private val mockPendingNativePromptStore: PendingNativePromptStore = mock()
     private val mockFaviconManager: FaviconManager = mock()
     private val mockDuckChatFeature: DuckChatFeature =
@@ -212,7 +210,6 @@ class RealDuckChatJSHelperTest {
         dataStore = mockDataStore,
         appCoroutineScope = coroutineRule.testScope,
         dispatcherProvider = coroutineRule.testDispatcherProvider,
-        pendingTabContextStore = mockPendingTabContextStore,
         pendingNativePromptStore = mockPendingNativePromptStore,
         faviconManager = mockFaviconManager,
         duckChatFeature = mockDuckChatFeature,
@@ -3428,110 +3425,6 @@ class RealDuckChatJSHelperTest {
         val json = JSONObject(result)
         assertFalse(json.has("favicon"))
         verify(mockFaviconManager, never()).loadFromDisk(any(), any())
-    }
-
-    // endregion
-
-    // region storeTabContextPromptEvent
-
-    @SuppressLint("DenyListedApi")
-    @Test
-    fun whenStoreTabContextPromptEventThenDataIsStored() = runTest {
-        mockDuckChatFeature.chatTabAttachments().setRawStoredState(Toggle.State(enable = true))
-        val pageContext = JSONObject("""{"title":"Example","url":"https://example.com"}""")
-
-        testee.storeTabContextPromptEvent("hello", listOf(pageContext))
-
-        verify(mockPendingTabContextStore).store(eq("hello"), any())
-    }
-
-    @Test
-    fun whenStoreTabContextPromptEventWithFeatureDisabledThenNothingStored() {
-        val pageContext = JSONObject("""{"title":"Example","url":"https://example.com"}""")
-
-        testee.storeTabContextPromptEvent("hello", listOf(pageContext))
-
-        verify(mockPendingTabContextStore, never()).store(any(), any())
-    }
-
-    // endregion
-
-    // region consumeTabContextPromptOnHandoff
-
-    @SuppressLint("DenyListedApi")
-    @Test
-    fun whenConsumingTheHandoffPromptThenTheTermsConsentIsCarriedOnTheEvent() {
-        mockDuckChatFeature.chatTabAttachments().setRawStoredState(Toggle.State(enable = true))
-        whenever(mockPendingTabContextStore.consume()).thenReturn(PendingTabContext("prompt", emptyList()))
-
-        val result = testee.consumeTabContextPromptOnHandoff("getAIChatNativeHandoffData", BrowserMode.REGULAR)
-
-        verify(mockTermsConsent).carry(eq(result!!.params), eq(BrowserMode.REGULAR))
-    }
-
-    @SuppressLint("DenyListedApi")
-    @Test
-    fun whenConsumeTabContextPromptOnHandoffWithHandoffMethodAndFeatureEnabledThenReturnsEvent() = runTest {
-        mockDuckChatFeature.chatTabAttachments().setRawStoredState(Toggle.State(enable = true))
-        val pageContext = JSONObject("""{"title":"Example","url":"https://example.com"}""")
-        whenever(mockPendingTabContextStore.consume()).thenReturn(PendingTabContext("hello", listOf(pageContext)))
-
-        val result = testee.consumeTabContextPromptOnHandoff("getAIChatNativeHandoffData", BrowserMode.REGULAR)
-
-        assertNotNull(result)
-        assertEquals(DUCK_CHAT_FEATURE_NAME, result!!.featureName)
-        assertEquals("submitAIChatNativePrompt", result.subscriptionName)
-        assertEquals("hello", result.params.getJSONObject("query").getString("prompt"))
-        assertTrue(result.params.getJSONObject("query").getBoolean("autoSubmit"))
-        assertEquals("Example", result.params.getJSONObject("pageContext").getString("title"))
-    }
-
-    @Test
-    fun whenConsumeTabContextPromptOnHandoffWithOtherMethodThenReturnsNull() {
-        val result = testee.consumeTabContextPromptOnHandoff("getAIChatNativeConfigValues", BrowserMode.REGULAR)
-
-        assertNull(result)
-        verify(mockPendingTabContextStore, never()).consume()
-    }
-
-    @SuppressLint("DenyListedApi")
-    @Test
-    fun whenConsumeTabContextPromptOnHandoffWithNothingStoredThenReturnsNull() = runTest {
-        mockDuckChatFeature.chatTabAttachments().setRawStoredState(Toggle.State(enable = true))
-        whenever(mockPendingTabContextStore.consume()).thenReturn(null)
-
-        val result = testee.consumeTabContextPromptOnHandoff("getAIChatNativeHandoffData", BrowserMode.REGULAR)
-
-        assertNull(result)
-    }
-
-    @Test
-    fun whenConsumeTabContextPromptOnHandoffWithFeatureDisabledThenReturnsNull() {
-        val result = testee.consumeTabContextPromptOnHandoff("getAIChatNativeHandoffData", BrowserMode.REGULAR)
-
-        assertNull(result)
-        verify(mockPendingTabContextStore, never()).consume()
-    }
-
-    // endregion
-
-    // region clearTabContextPromptEvent
-
-    @SuppressLint("DenyListedApi")
-    @Test
-    fun whenClearTabContextPromptEventThenStoreIsCleared() = runTest {
-        mockDuckChatFeature.chatTabAttachments().setRawStoredState(Toggle.State(enable = true))
-
-        testee.clearTabContextPromptEvent()
-
-        verify(mockPendingTabContextStore).clear()
-    }
-
-    @Test
-    fun whenClearTabContextPromptEventWithFeatureDisabledThenNothingCleared() {
-        testee.clearTabContextPromptEvent()
-
-        verify(mockPendingTabContextStore, never()).clear()
     }
 
     // endregion
