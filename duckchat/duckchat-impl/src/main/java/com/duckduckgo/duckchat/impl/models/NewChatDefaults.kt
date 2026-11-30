@@ -17,20 +17,83 @@
 package com.duckduckgo.duckchat.impl.models
 
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
+import com.duckduckgo.duckchat.impl.nativeinput.footer.usagelimits.OverLimitNewChatDefault
 
-/** The model and effort a new chat starts on before checking them against the models endpoint. */
-data class NewChatDefault(val modelId: String, val mode: ReasoningMode)
+/** The preferred model and effort for a new chat, with the outcome of any stored user default. */
+data class NewChatDefault(
+    val modelId: String,
+    val mode: ReasoningMode,
+    val userDefaultOutcome: UserDefaultOutcome = UserDefaultOutcome.NONE,
+)
+
+enum class UserDefaultOutcome {
+    NONE,
+    APPLIED,
+    UNAVAILABLE,
+}
 
 /**
- * Where a new chat starts when `resetModelForNewChats` is on: the models endpoint's `newChatDefault`, with the
- * hardcoded tier default as the fallback when the endpoint sends none or has not loaded.
+ * Where a new chat starts when `resetModelForNewChats` is on.
  */
 internal object NewChatDefaults {
 
     /** The server's default when it names a model, an unknown or missing effort counting as fast; else the tier default on fast. */
     fun preferred(tier: UserTier, remote: RemoteNewChatDefault?): NewChatDefault {
         val modelId = remote?.modelId?.takeUnless { it.isBlank() } ?: return NewChatDefault(tierDefaultModelId(tier), ReasoningMode.FAST)
-        val mode = ReasoningEffort.from(remote.reasoningEffort)?.let { ReasoningMode.forEffort(it) } ?: ReasoningMode.FAST
+        return newChatDefault(modelId, remote.reasoningEffort)
+    }
+
+    /**
+     * An accessible [overLimit] model until its reset, then an accessible [userDefault] model, then the server or tier default.
+     * The reset is checked against the wall clock here rather than timed, since a timer stops while the device sleeps.
+     */
+    fun preferred(
+        tier: UserTier,
+        remote: RemoteNewChatDefault?,
+        overLimit: OverLimitNewChatDefault?,
+        models: List<AIChatModel>,
+        nowMillis: Long,
+        userDefault: UserDefaultModel? = null,
+    ): NewChatDefault {
+        val activeOverLimit = overLimit?.takeIf { nowMillis < it.resetsAtMillis }
+        return overLimitDefault(activeOverLimit, models, userDefault)
+            ?: userOrServerDefault(tier, remote, activeOverLimit, models, userDefault)
+    }
+
+    /** The [overLimit] model while it is usable, marking whether it is also the [userDefault]; null when it is not usable. */
+    private fun overLimitDefault(
+        overLimit: OverLimitNewChatDefault?,
+        models: List<AIChatModel>,
+        userDefault: UserDefaultModel?,
+    ): NewChatDefault? {
+        val modelId = overLimit?.modelId?.takeIf { models.isUsable(it) } ?: return null
+        val default = newChatDefault(modelId, overLimit.reasoningEffort)
+        if (userDefault == null) return default
+        val outcome = if (modelId == userDefault.modelId) UserDefaultOutcome.APPLIED else UserDefaultOutcome.UNAVAILABLE
+        return default.copy(userDefaultOutcome = outcome)
+    }
+
+    /** The [userDefault] model while it is usable and allowed by [overLimit], else the server or tier default. */
+    private fun userOrServerDefault(
+        tier: UserTier,
+        remote: RemoteNewChatDefault?,
+        overLimit: OverLimitNewChatDefault?,
+        models: List<AIChatModel>,
+        userDefault: UserDefaultModel?,
+    ): NewChatDefault {
+        val server = preferred(tier, remote)
+        if (userDefault == null || models.isEmpty()) return server
+        val modelId = userDefault.modelId
+        // Over the limit, web allows only its over-limit model, even when that model is not usable here.
+        val isAllowedByUsageLimit = overLimit == null || overLimit.modelId == modelId
+        if (!isAllowedByUsageLimit || !models.isUsable(modelId)) return server.copy(userDefaultOutcome = UserDefaultOutcome.UNAVAILABLE)
+        return NewChatDefault(modelId, server.modeFor(modelId) ?: ReasoningMode.FAST, UserDefaultOutcome.APPLIED)
+    }
+
+    private fun List<AIChatModel>.isUsable(modelId: String) = any { it.id == modelId && it.isAccessible }
+
+    private fun newChatDefault(modelId: String, reasoningEffort: String?): NewChatDefault {
+        val mode = ReasoningEffort.from(reasoningEffort)?.let { ReasoningMode.forEffort(it) } ?: ReasoningMode.FAST
         return NewChatDefault(modelId, mode)
     }
 
@@ -45,7 +108,9 @@ internal object NewChatDefaults {
         preferred: NewChatDefault,
         selectedModelId: String?,
         available: List<AvailableReasoningMode>,
-    ): ReasoningMode? = reasoningMode(preferred.mode.takeIf { selectedModelId == preferred.modelId }, available)
+    ): ReasoningMode? = reasoningMode(preferred.modeFor(selectedModelId), available)
+
+    private fun NewChatDefault.modeFor(selectedModelId: String?): ReasoningMode? = mode.takeIf { selectedModelId == modelId }
 
     /** [preferred] while [available] offers it, else fast, else the first accessible mode. */
     fun reasoningMode(
