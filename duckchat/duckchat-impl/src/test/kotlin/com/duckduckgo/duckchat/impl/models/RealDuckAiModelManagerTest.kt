@@ -641,7 +641,6 @@ class RealDuckAiModelManagerTest {
         testee = createManager()
 
         testee.selectModel(AIChatModel("id", "model", "Model", "M", listOf("free"), true))
-        testee.selectProvider(ModelProvider.ANTHROPIC)
         testee.selectReasoningMode(ReasoningMode.REASONING)
 
         assertEquals("gpt-6-luna", testee.modelState.value.selectedModelId)
