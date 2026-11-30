@@ -948,6 +948,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Ignorar</string>
 
     <!-- Pre-onboarding: import passwords -->
+    <string name="preOnboardingImportYourPasswordsTitle">Importa as tuas palavras-passe</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Vou importá-las do Google ou de outro gestor de palavras-passe. Podes ter de desbloquear o telemóvel ou iniciar sessão.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Importar palavras-passe</string>
     <string name="preOnboardingImportCompleteTitle">Importação concluída</string>
     <string name="preOnboardingImportCompleteCta">Continuar</string>
     <string name="preOnboardingImportCompleteParsingTitle">A importar palavras-passe</string>
