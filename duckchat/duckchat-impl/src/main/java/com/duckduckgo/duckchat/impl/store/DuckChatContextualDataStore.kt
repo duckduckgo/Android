@@ -23,9 +23,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
-import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
-import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.impl.contextual.ContextualEntryPromptStore
@@ -47,13 +45,18 @@ import logcat.logcat
 import javax.inject.Inject
 
 interface DuckChatContextualDataStore {
-    suspend fun persistTabChatUrl(tabId: String, url: String)
+    suspend fun persistTabChatUrl(tabId: String, url: String, mode: BrowserMode)
     suspend fun getTabChatUrl(tabId: String): String?
-    suspend fun persistTabClosedTimestamp(tabId: String, timestampMs: Long)
+    suspend fun persistTabClosedTimestamp(tabId: String, timestampMs: Long, mode: BrowserMode)
     suspend fun getTabClosedTimestamp(tabId: String): Long?
-    fun clearTabChatUrl(tabId: String)
+    suspend fun resetTabChat(tabId: String)
     suspend fun clearTabState(tabIds: Collection<String>)
     fun clearAll()
+}
+
+interface ContextualTabLookup {
+    suspend fun contains(tabId: String, mode: BrowserMode): Boolean
+    suspend fun missingTabs(tabIds: Set<String>): Set<String>
 }
 
 @ContributesBinding(AppScope::class, binding = binding<DuckChatContextualDataStore>())
@@ -65,7 +68,7 @@ class RealDuckChatContextualDataStore @Inject constructor(
     private val dispatchers: DispatcherProvider,
     moshi: Moshi,
     private val contextualEntryPromptStore: ContextualEntryPromptStore,
-    private val tabRepositoryProvider: Lazy<BrowserModeDataProvider<TabRepository>>,
+    private val tabLookup: ContextualTabLookup,
 ) : DuckChatContextualDataStore, MainProcessLifecycleObserver {
 
     private object Keys {
@@ -91,10 +94,10 @@ class RealDuckChatContextualDataStore @Inject constructor(
             ),
         )
 
-    override suspend fun persistTabChatUrl(tabId: String, url: String) {
+    override suspend fun persistTabChatUrl(tabId: String, url: String, mode: BrowserMode) {
         withContext(dispatchers.io()) {
             store.edit { prefs ->
-                if (!tabExists(tabId)) return@edit
+                if (!tabLookup.contains(tabId, mode)) return@edit
 
                 val updated =
                     load(prefs[Keys.TAB_CHAT_URLS])
@@ -112,10 +115,10 @@ class RealDuckChatContextualDataStore @Inject constructor(
         }
     }
 
-    override suspend fun persistTabClosedTimestamp(tabId: String, timestampMs: Long) {
+    override suspend fun persistTabClosedTimestamp(tabId: String, timestampMs: Long, mode: BrowserMode) {
         withContext(dispatchers.io()) {
             store.edit { prefs ->
-                if (!tabExists(tabId)) return@edit
+                if (!tabLookup.contains(tabId, mode)) return@edit
 
                 val updated =
                     loadTimestamps(prefs[Keys.TAB_CLOSE_TIMESTAMPS])
@@ -133,9 +136,9 @@ class RealDuckChatContextualDataStore @Inject constructor(
         }
     }
 
-    override fun clearTabChatUrl(tabId: String) {
+    override suspend fun resetTabChat(tabId: String) {
         contextualEntryPromptStore.clear(tabId)
-        coroutineScope.launch(dispatchers.io()) {
+        withContext(dispatchers.io()) {
             store.edit { prefs ->
                 val updated =
                     load(prefs[Keys.TAB_CHAT_URLS])
@@ -172,7 +175,7 @@ class RealDuckChatContextualDataStore @Inject constructor(
             try {
                 val prefs = store.data.firstOrNull() ?: return@launch
                 val storedTabIds = load(prefs[Keys.TAB_CHAT_URLS]).keys + loadTimestamps(prefs[Keys.TAB_CLOSE_TIMESTAMPS]).keys
-                clearTabState(storedTabIds.filterNot { tabExists(it) })
+                clearTabState(tabLookup.missingTabs(storedTabIds))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -189,12 +192,6 @@ class RealDuckChatContextualDataStore @Inject constructor(
                 prefs.remove(Keys.TAB_CLOSE_TIMESTAMPS)
             }
         }
-    }
-
-    // Writes check inside the DataStore edit so a delayed callback cannot race past cleanup for a deleted tab.
-    private suspend fun tabExists(tabId: String): Boolean {
-        val repositories = tabRepositoryProvider.value
-        return BrowserMode.entries.any { repositories.forMode(it).getTab(tabId) != null }
     }
 
     private fun load(raw: String?): Map<String, String> {

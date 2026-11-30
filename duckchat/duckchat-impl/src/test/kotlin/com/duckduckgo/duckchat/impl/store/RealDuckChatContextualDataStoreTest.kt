@@ -24,9 +24,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.tabs.model.TabEntity
-import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
-import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.impl.contextual.ContextualEntryPrompt
 import com.duckduckgo.duckchat.impl.contextual.RealContextualEntryPromptStore
@@ -38,8 +36,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.any
-import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import java.util.UUID
 
@@ -64,13 +60,10 @@ class RealDuckChatContextualDataStoreTest {
                 produceFile = { context.preferencesDataStoreFile("duck_chat_context_store_${UUID.randomUUID()}") },
             )
 
-        val repositories = tabs.mapValues { (_, storedTabs) ->
-            mock<TabRepository> {
-                onBlocking { getTab(any()) } doAnswer { storedTabs[it.getArgument<String>(0)] }
-            }
-        }
-        val repositoryProvider = object : BrowserModeDataProvider<TabRepository> {
-            override fun forMode(mode: BrowserMode): TabRepository = repositories.getValue(mode)
+        val tabLookup = object : ContextualTabLookup {
+            override suspend fun contains(tabId: String, mode: BrowserMode) = tabId in tabs.getValue(mode)
+
+            override suspend fun missingTabs(tabIds: Set<String>) = tabIds.filterNot { tabId -> tabs.values.any { tabId in it } }.toSet()
         }
 
         testee =
@@ -80,7 +73,7 @@ class RealDuckChatContextualDataStoreTest {
                 coroutineRule.testDispatcherProvider,
                 Moshi.Builder().build(),
                 entryPromptStore,
-                lazyOf(repositoryProvider),
+                tabLookup,
             )
     }
 
@@ -90,7 +83,7 @@ class RealDuckChatContextualDataStoreTest {
         val url = "https://example.com"
         addTab(tabId)
 
-        testee.persistTabChatUrl(tabId, url)
+        testee.persistTabChatUrl(tabId, url, BrowserMode.REGULAR)
 
         assertEquals(url, testee.getTabChatUrl(tabId))
     }
@@ -104,8 +97,8 @@ class RealDuckChatContextualDataStoreTest {
         addTab(tabOne)
         addTab(tabTwo)
 
-        testee.persistTabChatUrl(tabOne, urlOne)
-        testee.persistTabChatUrl(tabTwo, urlTwo)
+        testee.persistTabChatUrl(tabOne, urlOne, BrowserMode.REGULAR)
+        testee.persistTabChatUrl(tabTwo, urlTwo, BrowserMode.REGULAR)
 
         assertEquals(urlOne, testee.getTabChatUrl(tabOne))
         assertEquals(urlTwo, testee.getTabChatUrl(tabTwo))
@@ -118,11 +111,11 @@ class RealDuckChatContextualDataStoreTest {
         addTab(tabToClear)
         addTab(remainingTab)
 
-        testee.persistTabChatUrl(tabToClear, "https://example.com/clear")
-        testee.persistTabChatUrl(remainingTab, "https://example.com/keep")
-        testee.persistTabClosedTimestamp(tabToClear, 111L)
+        testee.persistTabChatUrl(tabToClear, "https://example.com/clear", BrowserMode.REGULAR)
+        testee.persistTabChatUrl(remainingTab, "https://example.com/keep", BrowserMode.REGULAR)
+        testee.persistTabClosedTimestamp(tabToClear, 111L, BrowserMode.REGULAR)
 
-        testee.clearTabChatUrl(tabToClear)
+        testee.resetTabChat(tabToClear)
         coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
 
         assertNull(testee.getTabChatUrl(tabToClear))
@@ -136,7 +129,7 @@ class RealDuckChatContextualDataStoreTest {
         val timestamp = 123_456L
         addTab(tabId)
 
-        testee.persistTabClosedTimestamp(tabId, timestamp)
+        testee.persistTabClosedTimestamp(tabId, timestamp, BrowserMode.REGULAR)
 
         assertEquals(timestamp, testee.getTabClosedTimestamp(tabId))
     }
@@ -148,10 +141,10 @@ class RealDuckChatContextualDataStoreTest {
         addTab(tabToClear)
         addTab(remainingTab)
 
-        testee.persistTabChatUrl(tabToClear, "https://example.com/clear")
-        testee.persistTabChatUrl(remainingTab, "https://example.com/keep")
-        testee.persistTabClosedTimestamp(tabToClear, 111L)
-        testee.persistTabClosedTimestamp(remainingTab, 222L)
+        testee.persistTabChatUrl(tabToClear, "https://example.com/clear", BrowserMode.REGULAR)
+        testee.persistTabChatUrl(remainingTab, "https://example.com/keep", BrowserMode.REGULAR)
+        testee.persistTabClosedTimestamp(tabToClear, 111L, BrowserMode.REGULAR)
+        testee.persistTabClosedTimestamp(remainingTab, 222L, BrowserMode.REGULAR)
         val prompt = ContextualEntryPrompt(tabToClear, mock(), serializedPageContext = null)
         entryPromptStore.store(prompt)
         entryPromptStore.store(prompt.copy(tabId = remainingTab))
@@ -171,13 +164,13 @@ class RealDuckChatContextualDataStoreTest {
     fun whenCallbacksWriteAfterTabRemovalThenNoContextualStateIsCreated() = runTest {
         val tabId = "removed-tab"
         addTab(tabId)
-        testee.persistTabChatUrl(tabId, "https://example.com/open")
-        testee.persistTabClosedTimestamp(tabId, 111L)
+        testee.persistTabChatUrl(tabId, "https://example.com/open", BrowserMode.REGULAR)
+        testee.persistTabClosedTimestamp(tabId, 111L, BrowserMode.REGULAR)
 
         tabs.getValue(BrowserMode.REGULAR).remove(tabId)
         testee.clearTabState(listOf(tabId))
-        testee.persistTabChatUrl(tabId, "https://example.com/late")
-        testee.persistTabClosedTimestamp(tabId, 222L)
+        testee.persistTabChatUrl(tabId, "https://example.com/late", BrowserMode.REGULAR)
+        testee.persistTabClosedTimestamp(tabId, 222L, BrowserMode.REGULAR)
 
         assertNull(testee.getTabChatUrl(tabId))
         assertNull(testee.getTabClosedTimestamp(tabId))
@@ -189,12 +182,12 @@ class RealDuckChatContextualDataStoreTest {
         addTab("regular")
         addTab("fire", BrowserMode.FIRE)
         addTab("undoable", deletable = true)
-        testee.persistTabChatUrl("orphan", "https://example.com/orphan")
-        testee.persistTabChatUrl("fire", "https://example.com/fire")
-        testee.persistTabClosedTimestamp("orphan", 11L)
-        testee.persistTabClosedTimestamp("regular", 22L)
-        testee.persistTabClosedTimestamp("fire", 33L)
-        testee.persistTabClosedTimestamp("undoable", 44L)
+        testee.persistTabChatUrl("orphan", "https://example.com/orphan", BrowserMode.REGULAR)
+        testee.persistTabChatUrl("fire", "https://example.com/fire", BrowserMode.FIRE)
+        testee.persistTabClosedTimestamp("orphan", 11L, BrowserMode.REGULAR)
+        testee.persistTabClosedTimestamp("regular", 22L, BrowserMode.REGULAR)
+        testee.persistTabClosedTimestamp("fire", 33L, BrowserMode.FIRE)
+        testee.persistTabClosedTimestamp("undoable", 44L, BrowserMode.REGULAR)
         tabs.getValue(BrowserMode.REGULAR).remove("orphan")
 
         testee.onCreate(mock())
@@ -212,10 +205,10 @@ class RealDuckChatContextualDataStoreTest {
     fun whenClearAllThenAllEntriesAreRemoved() = runTest {
         addTab("tab-1")
         addTab("tab-2")
-        testee.persistTabChatUrl("tab-1", "https://example.com/one")
-        testee.persistTabChatUrl("tab-2", "https://example.com/two")
-        testee.persistTabClosedTimestamp("tab-1", 111L)
-        testee.persistTabClosedTimestamp("tab-2", 222L)
+        testee.persistTabChatUrl("tab-1", "https://example.com/one", BrowserMode.REGULAR)
+        testee.persistTabChatUrl("tab-2", "https://example.com/two", BrowserMode.REGULAR)
+        testee.persistTabClosedTimestamp("tab-1", 111L, BrowserMode.REGULAR)
+        testee.persistTabClosedTimestamp("tab-2", 222L, BrowserMode.REGULAR)
 
         testee.clearAll()
         coroutineRule.testDispatcher.scheduler.advanceUntilIdle()

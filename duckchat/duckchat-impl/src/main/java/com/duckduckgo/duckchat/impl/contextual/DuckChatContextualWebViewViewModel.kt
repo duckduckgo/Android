@@ -562,7 +562,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             val tabId = _viewState.value.tabId
             if (tabId.isNotBlank()) {
                 viewModelScope.launch(dispatchers.io()) {
-                    contextualDataStore.persistTabChatUrl(tabId, url)
+                    contextualDataStore.persistTabChatUrl(tabId, url, browserMode)
                 }
             }
         }
@@ -679,7 +679,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         if (tabId.isNotBlank()) {
             val closedAt = timeProvider.currentTimeMillis()
             viewModelScope.launch(dispatchers.io()) {
-                contextualDataStore.persistTabClosedTimestamp(tabId, closedAt)
+                contextualDataStore.persistTabClosedTimestamp(tabId, closedAt, browserMode)
             }
         }
         commandChannel.trySend(Command.ApplyContextualClosed(tabId))
@@ -930,7 +930,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         viewModelScope.launch(dispatchers.io()) {
             val currentTabId = _viewState.value.tabId
             if (currentTabId.isBlank()) return@launch
-            contextualDataStore.clearTabChatUrl(currentTabId)
+            contextualDataStore.resetTabChat(currentTabId)
             textSelectionRepository.consume(currentTabId)
             withContext(dispatchers.main()) {
                 clearSheetUrl()
