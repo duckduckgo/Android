@@ -1582,6 +1582,7 @@ class BrowserTabFragment :
                         ),
                     )
                 },
+                onDefaultModelSettingsRequested = { viewModel.onDefaultModelSettingsRequested() },
                 onCustomizeResponsesClicked = { viewModel.onCustomizeResponsesClicked() },
                 onFireButtonPressed = { onFireButtonPressed() },
                 onTabSwitcherPressed = { onTabsButtonPressed() },

@@ -2932,6 +2932,17 @@ class RealDuckChatJSHelperTest {
 
         assertEquals("submitOpenSettingsAction", result.subscriptionName)
         assertEquals(DUCK_CHAT_FEATURE_NAME, result.featureName)
+        assertEquals("{}", result.params.toString())
+    }
+
+    @Test
+    fun whenNativeActionModelSelectionSettingsRequestedThenSubscriptionDataSent() = runTest {
+        val result = testee.onNativeAction(NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS)
+
+        assertEquals("submitOpenSettingsAction", result.subscriptionName)
+        assertEquals(DUCK_CHAT_FEATURE_NAME, result.featureName)
+        assertEquals("chats", result.params.getString("section"))
+        assertEquals("openDefaultModelPicker", result.params.getString("action"))
     }
 
     @Test

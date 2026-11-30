@@ -143,6 +143,9 @@ interface NativeInputWidget {
     /** Fired when the user asks to start using the weekly allowance (→ submitStartUsingWeeklyLimitAction). */
     var onStartUsingWeeklyLimit: (() -> Unit)?
 
+    /** Fired when a footer asks the page to open the default model setting (→ submitOpenSettingsAction on the Default AI Model picker). */
+    var onDefaultModelSettingsRequested: (() -> Unit)?
+
     var onCustomizeResponsesClicked: (() -> Unit)?
     val isModelMenuVisible: Boolean
 
@@ -357,6 +360,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     override var onInputFocusChanged: ((focused: Boolean) -> Unit)? = null
     override var onChangeModelSubmitted: ((modelId: String) -> Unit)? = null
     override var onStartUsingWeeklyLimit: (() -> Unit)? = null
+    override var onDefaultModelSettingsRequested: (() -> Unit)? = null
     override var onCustomizeResponsesClicked: (() -> Unit)? = null
     override var onImageClick: (() -> Unit)? = null
     override var onVoiceSearchClick: (() -> Unit)? = null
@@ -2057,6 +2061,10 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun startUsingWeeklyLimit() {
         onStartUsingWeeklyLimit?.invoke()
+    }
+
+    override fun openDefaultModelSettings() {
+        onDefaultModelSettingsRequested?.invoke()
     }
 
     override fun openSubscriptionPurchase(origin: String) {

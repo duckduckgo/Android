@@ -19,11 +19,10 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.duckduckgo.app.di.AppCoroutineScope
-import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributesActivePlugin
 import com.duckduckgo.di.scopes.AppScope
-import com.duckduckgo.duckchat.api.DuckChat
+import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.UserDefaultModelRepository
@@ -55,8 +54,6 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
     private val nativeInputStateProvider: NativeInputStateProvider,
     private val userDefaultModelRepository: UserDefaultModelRepository,
     private val store: DefaultModelNudgeStore,
-    private val duckChat: DuckChat,
-    private val browserNav: BrowserNav,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : NativeInputFooterPlugin {
 
@@ -84,7 +81,7 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
         footerView.render(
             onSettingsClick = {
                 dismiss()
-                context.startActivity(browserNav.openInNewTab(context, duckChat.getDuckChatSettingsUrl()))
+                host.openDefaultModelSettings()
             },
             onDismiss = ::dismiss,
         )
@@ -121,7 +118,9 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
                 appCoroutineScope.launch { store.recordNonDefaultPick() }
             }
 
-            val surfaceActive = footerContext.isDuckAiSelected && !footerContext.isEditing && footerContext.isInputFocused
+            // The setting opens in the Duck.ai page, which the browser's own input does not have.
+            val hasDuckAiPage = footerContext.inputContext != NativeInputState.InputContext.BROWSER
+            val surfaceActive = hasDuckAiPage && footerContext.isDuckAiSelected && !footerContext.isEditing && footerContext.isInputFocused
             // A sent chat has no chatId until the page reports it.
             val applies = selection.isNewChat && !awaitingNextChat && isOnNonDefaultModel
             NativeInputFooterState(visible = eligible && surfaceActive && applies && !isDismissed && (shownThisPrompt || nudge.isDue))

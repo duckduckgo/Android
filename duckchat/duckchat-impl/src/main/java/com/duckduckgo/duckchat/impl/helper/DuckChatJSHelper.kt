@@ -139,6 +139,7 @@ enum class NativeAction {
     NEW_CHAT,
     SIDEBAR,
     DUCK_AI_SETTINGS,
+    DUCK_AI_MODEL_SELECTION_SETTINGS,
     END_VOICE_SESSION,
     CUSTOMIZE_RESPONSES,
 }
@@ -451,14 +452,22 @@ class RealDuckChatJSHelper @Inject constructor(
             NativeAction.NEW_CHAT -> SUBSCRIPTION_NEW_CHAT
             NativeAction.SIDEBAR -> SUBSCRIPTION_TOGGLE_SIDEBAR
             NativeAction.DUCK_AI_SETTINGS -> SUBSCRIPTION_DUCK_AI_SETTINGS
+            NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS -> SUBSCRIPTION_DUCK_AI_SETTINGS
             NativeAction.END_VOICE_SESSION -> SUBSCRIPTION_END_VOICE_SESSION
             NativeAction.CUSTOMIZE_RESPONSES -> SUBSCRIPTION_CUSTOMIZE_RESPONSES
+        }
+
+        val params = when (action) {
+            NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS -> JSONObject()
+                .put(SETTINGS_SECTION, SETTINGS_SECTION_CHATS)
+                .put(SETTINGS_ACTION, SETTINGS_ACTION_OPEN_DEFAULT_MODEL_PICKER)
+            else -> JSONObject()
         }
 
         return SubscriptionEventData(
             DUCK_CHAT_FEATURE_NAME,
             subscriptionName,
-            JSONObject(),
+            params,
         )
     }
 
@@ -1003,6 +1012,10 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val SUBSCRIPTION_NEW_CHAT = "submitNewChatAction"
         private const val SUBSCRIPTION_TOGGLE_SIDEBAR = "submitToggleSidebarAction"
         private const val SUBSCRIPTION_DUCK_AI_SETTINGS = "submitOpenSettingsAction"
+        private const val SETTINGS_SECTION = "section"
+        private const val SETTINGS_SECTION_CHATS = "chats"
+        private const val SETTINGS_ACTION = "action"
+        private const val SETTINGS_ACTION_OPEN_DEFAULT_MODEL_PICKER = "openDefaultModelPicker"
         private const val SUBSCRIPTION_SUBMIT_NATIVE_PROMPT = "submitAIChatNativePrompt"
         private const val SUBSCRIPTION_END_VOICE_SESSION = "endVoiceSession"
         private const val SUBSCRIPTION_CUSTOMIZE_RESPONSES = "submitCustomizeResponsesAction"

@@ -16,9 +16,7 @@
 package com.duckduckgo.duckchat.impl.nativeinput.footer.defaultmodel
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.os.Looper
 import android.text.Spanned
 import android.text.style.ClickableSpan
@@ -30,11 +28,9 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
-import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.common.test.CoroutineTestRule
-import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.R
@@ -63,13 +59,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.any
-import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
 import java.util.UUID
@@ -101,8 +92,6 @@ class DefaultModelNudgeFooterPluginTest {
     private val storageProvider: BrowserModeDataProvider<DuckAiBridgeStorage> = mock()
     private val regularStorage: DuckAiBridgeStorage = mock()
     private val regularSettings: DuckAiBridgeSettingsDao = mock()
-    private val duckChat: DuckChat = mock()
-    private val browserNav: BrowserNav = mock()
     private val hostContext = MutableStateFlow(duckAiContext())
     private val host = FakeNativeInputFooterHost()
     private lateinit var store: DefaultModelNudgeStore
@@ -115,7 +104,6 @@ class DefaultModelNudgeFooterPluginTest {
         whenever(storageProvider.forMode(BrowserMode.REGULAR)).thenReturn(regularStorage)
         whenever(regularStorage.settings).thenReturn(regularSettings)
         whenever(regularSettings.observe(USER_DEFAULT_MODEL_KEY)).thenReturn(userDefaultSetting)
-        whenever(duckChat.getDuckChatSettingsUrl()).thenReturn(SETTINGS_URL)
         setFeatureEnabled(true)
         store = DefaultModelNudgeStore(
             PreferenceDataStoreFactory.create(
@@ -128,8 +116,6 @@ class DefaultModelNudgeFooterPluginTest {
             nativeInputStateProvider = nativeInputStateProvider,
             userDefaultModelRepository = UserDefaultModelRepository(lazy { storageProvider }, feature),
             store = store,
-            duckChat = duckChat,
-            browserNav = browserNav,
             appCoroutineScope = coroutineRule.testScope,
         )
     }
@@ -330,12 +316,9 @@ class DefaultModelNudgeFooterPluginTest {
     }
 
     @Test
-    fun whenSettingsTappedThenDuckAiSettingsOpenAndFooterNeverReturns() = runTest {
+    fun whenSettingsTappedThenDefaultModelSettingOpensAndFooterNeverReturns() = runTest {
         givenNudgeDue()
-        val activity = Robolectric.buildActivity(Activity::class.java).create().get()
-        activity.setTheme(com.duckduckgo.mobile.android.R.style.Theme_DuckDuckGo_Light)
-        whenever(browserNav.openInNewTab(any(), any(), anyOrNull())).thenReturn(Intent("open-in-new-tab"))
-        val footer = testee.createFooter(activity, hostContext, host)
+        val footer = testee.createFooter(context, hostContext, host)
 
         footer.state.test {
             assertTrue(awaitItem().visible)
@@ -346,8 +329,7 @@ class DefaultModelNudgeFooterPluginTest {
             assertFalse(awaitItem().visible)
             cancelAndIgnoreRemainingEvents()
         }
-        verify(browserNav).openInNewTab(any(), eq(SETTINGS_URL), anyOrNull())
-        assertEquals("open-in-new-tab", shadowOf(activity).nextStartedActivity.action)
+        assertEquals(1, host.openDefaultModelSettingsCalls)
         assertFalse(testee.createFooter(context, hostContext, host).state.first().visible)
     }
 
@@ -392,6 +374,20 @@ class DefaultModelNudgeFooterPluginTest {
             pick(OPUS)
 
             assertEquals(2, store.state.first().nonDefaultPicks)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenInBrowserInputThenFooterHidden() = runTest {
+        givenNudgeDue()
+        hostContext.value = duckAiContext(inputContext = NativeInputState.InputContext.BROWSER)
+
+        testee.createFooter(context, hostContext, host).state.test {
+            assertFalse(awaitItem().visible)
+
+            hostContext.value = duckAiContext(inputContext = NativeInputState.InputContext.DUCK_AI_CONTEXTUAL)
+            assertTrue(awaitItem().visible)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -442,19 +438,19 @@ class DefaultModelNudgeFooterPluginTest {
         isEditing: Boolean = false,
         isInputFocused: Boolean = true,
         browserMode: BrowserMode = BrowserMode.REGULAR,
+        inputContext: NativeInputState.InputContext = NativeInputState.InputContext.DUCK_AI,
     ) = NativeInputFooterContext(
         isDuckAiSelected = true,
         isEditing = isEditing,
         browserMode = browserMode,
         isInputFocused = isInputFocused,
-        inputContext = NativeInputState.InputContext.DUCK_AI,
+        inputContext = inputContext,
     )
 
     private companion object {
         const val LUNA = "gpt-6-luna"
         const val SONNET = "claude-sonnet-4-6"
         const val OPUS = "claude-opus-4-8"
-        const val SETTINGS_URL = "https://duck.ai?settings=open"
         const val USER_DEFAULT_MODEL_KEY = "defaultDuckaiModel"
     }
 }

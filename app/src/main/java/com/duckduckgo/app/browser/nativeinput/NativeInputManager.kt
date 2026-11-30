@@ -116,6 +116,8 @@ class NativeInputCallbacks(
     val onChangeModelSubmitted: (modelId: String) -> Unit = {},
     /** User tapped "Start using weekly limit" on the usage card (→ submitStartUsingWeeklyLimitAction). */
     val onStartUsingWeeklyLimit: () -> Unit = {},
+    /** A footer asked the page to open the default model setting (→ submitOpenSettingsAction on the Default AI Model picker). */
+    val onDefaultModelSettingsRequested: () -> Unit = {},
     val onCustomizeResponsesClicked: () -> Unit = {},
     val onChatUrlSuggestionClicked: (AutoCompleteSuggestion) -> Unit = {},
     val onChatHistoryShortcutClicked: () -> Unit = {},
@@ -992,6 +994,7 @@ class RealNativeInputManager @Inject constructor(
         )
         widget.onChangeModelSubmitted = { modelId -> callbacks.onChangeModelSubmitted(modelId) }
         widget.onStartUsingWeeklyLimit = { callbacks.onStartUsingWeeklyLimit() }
+        widget.onDefaultModelSettingsRequested = { callbacks.onDefaultModelSettingsRequested() }
         widget.onBack = {
             hideNativeInput()
         }

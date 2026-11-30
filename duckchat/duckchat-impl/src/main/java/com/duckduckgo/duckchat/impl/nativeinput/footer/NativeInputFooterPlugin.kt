@@ -66,6 +66,9 @@ interface NativeInputFooterHost {
     /** Tells the active Duck.ai page the user opted into the weekly allowance. No-op without a page. */
     fun startUsingWeeklyLimit()
 
+    /** Tells the active Duck.ai page to open its default model setting. No-op without a page. */
+    fun openDefaultModelSettings()
+
     fun openSubscriptionPurchase(origin: String)
 }
 
