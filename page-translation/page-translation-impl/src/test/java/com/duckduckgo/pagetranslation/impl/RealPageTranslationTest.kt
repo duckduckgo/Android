@@ -29,7 +29,7 @@ import org.mockito.kotlin.verify
 class RealPageTranslationTest {
     private val attachedWebView = AttachedWebView()
     private val messaging: PageTranslationMessaging = mock()
-    private val pageTranslation = RealPageTranslation(mock(), attachedWebView, mock(), messaging)
+    private val pageTranslation = RealPageTranslation(mock(), attachedWebView, mock(), mock(), messaging)
     private val webView: WebView = mock()
 
     @Test
