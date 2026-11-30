@@ -948,6 +948,7 @@ class DuckChatContextualWebViewFragment :
             subfolder = Environment.DIRECTORY_DOWNLOADS,
             fileName = "duck.ai_${System.currentTimeMillis()}",
             browserMode = browserMode,
+            userAgent = simpleWebview.settings.userAgentString,
         )
 
         if (hasWriteStoragePermission()) {

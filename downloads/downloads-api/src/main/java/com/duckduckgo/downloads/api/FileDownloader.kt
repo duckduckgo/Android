@@ -39,5 +39,7 @@ interface FileDownloader {
         val isUrlCompressed: Boolean = false,
         val fileName: String? = null,
         val browserMode: BrowserMode,
+        /** User agent of the WebView that started the download; null falls back to the app's API user agent. */
+        val userAgent: String? = null,
     ) : Serializable
 }

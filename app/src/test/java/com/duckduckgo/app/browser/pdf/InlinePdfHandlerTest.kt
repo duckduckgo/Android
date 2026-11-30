@@ -25,6 +25,7 @@ import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.cookies.api.CookieManagerProvider
+import com.duckduckgo.user.agent.api.UserAgentProvider
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
@@ -66,6 +67,10 @@ class InlinePdfHandlerTest {
     private lateinit var inlinePdfHandler: RealInlinePdfHandler
     private lateinit var server: MockWebServer
 
+    private val userAgentProvider = object : UserAgentProvider {
+        override fun userAgent(url: String?, isDesktop: Boolean): String = if (isDesktop) DESKTOP_UA else MOBILE_UA
+    }
+
     private val cookieManagerProvider = object : CookieManagerProvider {
         override fun forMode(mode: BrowserMode): CookieManager? = null
     }
@@ -78,6 +83,7 @@ class InlinePdfHandlerTest {
             okHttpClient = OkHttpClient(),
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
+            userAgentProvider = userAgentProvider,
         )
         server = MockWebServer()
         server.start()
@@ -91,6 +97,24 @@ class InlinePdfHandlerTest {
     }
 
     @Test
+    fun whenTabIsInDesktopModeThenPdfRequestCarriesTheTabsDesktopUserAgent() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write("%PDF-1.4 test content".toByteArray())))
+
+        inlinePdfHandler.downloadToCache(server.url("/desktop.pdf").toString(), browserMode = BrowserMode.REGULAR, isDesktop = true)
+
+        assertEquals(listOf(DESKTOP_UA), server.takeRequest().headers.values("User-Agent"))
+    }
+
+    @Test
+    fun whenTabIsInMobileModeThenPdfRequestCarriesTheTabsMobileUserAgent() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write("%PDF-1.4 test content".toByteArray())))
+
+        inlinePdfHandler.downloadToCache(server.url("/mobile.pdf").toString(), browserMode = BrowserMode.REGULAR, isDesktop = false)
+
+        assertEquals(listOf(MOBILE_UA), server.takeRequest().headers.values("User-Agent"))
+    }
+
+    @Test
     fun whenDownloadSuccessfulThenReturnsCachedUri() = runTest {
         val pdfBytes = "%PDF-1.4 test content".toByteArray()
         server.enqueue(
@@ -99,7 +123,7 @@ class InlinePdfHandlerTest {
                 .setBody(Buffer().write(pdfBytes)),
         )
 
-        val result = inlinePdfHandler.downloadToCache(server.url("/test.pdf").toString(), browserMode = BrowserMode.REGULAR)
+        val result = inlinePdfHandler.downloadToCache(server.url("/test.pdf").toString(), browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertTrue(result is PdfDownloadResult.Success)
         val file = File((result as PdfDownloadResult.Success).uri.path!!)
@@ -116,7 +140,7 @@ class InlinePdfHandlerTest {
                 .setBody(Buffer().write(pdfBytes)),
         )
 
-        val result = inlinePdfHandler.downloadToCache(server.url("/test.pdf").toString(), browserMode = BrowserMode.REGULAR)
+        val result = inlinePdfHandler.downloadToCache(server.url("/test.pdf").toString(), browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertTrue(result is PdfDownloadResult.Success)
         assertNull((result as PdfDownloadResult.Success).certificate)
@@ -126,7 +150,7 @@ class InlinePdfHandlerTest {
     fun whenServerReturnsErrorThenReturnsFailureUnknown() = runTest {
         server.enqueue(MockResponse().setResponseCode(404))
 
-        val result = inlinePdfHandler.downloadToCache(server.url("/missing.pdf").toString(), browserMode = BrowserMode.REGULAR)
+        val result = inlinePdfHandler.downloadToCache(server.url("/missing.pdf").toString(), browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertEquals(PdfDownloadResult.Failure(PdfErrorType.UNKNOWN), result)
     }
@@ -140,7 +164,7 @@ class InlinePdfHandlerTest {
                 .setBody(Buffer().write(pdfBytes)),
         )
 
-        val result = inlinePdfHandler.downloadToCache(server.url("/document").toString(), browserMode = BrowserMode.REGULAR)
+        val result = inlinePdfHandler.downloadToCache(server.url("/document").toString(), browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertTrue(result is PdfDownloadResult.Success)
         assertTrue((result as PdfDownloadResult.Success).uri.path!!.endsWith(".pdf"))
@@ -155,7 +179,7 @@ class InlinePdfHandlerTest {
                 .setBody(Buffer().write(htmlBytes)),
         )
 
-        val result = inlinePdfHandler.downloadToCache(server.url("/fake.pdf").toString(), browserMode = BrowserMode.REGULAR)
+        val result = inlinePdfHandler.downloadToCache(server.url("/fake.pdf").toString(), browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertEquals(PdfDownloadResult.Failure(PdfErrorType.UNKNOWN), result)
     }
@@ -259,11 +283,11 @@ class InlinePdfHandlerTest {
         )
         val url = server.url("/cached.pdf").toString()
 
-        val firstResult = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        val firstResult = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(firstResult is PdfDownloadResult.Success)
         assertEquals(1, server.requestCount)
 
-        val secondResult = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        val secondResult = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(secondResult is PdfDownloadResult.Success)
         assertEquals((firstResult as PdfDownloadResult.Success).uri, (secondResult as PdfDownloadResult.Success).uri)
         assertEquals(1, server.requestCount)
@@ -277,11 +301,11 @@ class InlinePdfHandlerTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(secondBytes)))
         val url = server.url("/refreshable.pdf").toString()
 
-        val firstResult = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        val firstResult = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(firstResult is PdfDownloadResult.Success)
         assertEquals(1, server.requestCount)
 
-        val refreshResult = inlinePdfHandler.downloadToCache(url, forceRefresh = true, browserMode = BrowserMode.REGULAR)
+        val refreshResult = inlinePdfHandler.downloadToCache(url, forceRefresh = true, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(refreshResult is PdfDownloadResult.Success)
         assertEquals(2, server.requestCount)
 
@@ -304,11 +328,11 @@ class InlinePdfHandlerTest {
         )
         val url = server.url("/refresh-fails.pdf").toString()
 
-        assertTrue(inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR) is PdfDownloadResult.Success)
-        val refreshResult = inlinePdfHandler.downloadToCache(url, forceRefresh = true, browserMode = BrowserMode.REGULAR)
+        assertTrue(inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false) is PdfDownloadResult.Success)
+        val refreshResult = inlinePdfHandler.downloadToCache(url, forceRefresh = true, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertEquals(PdfDownloadResult.Failure(PdfErrorType.IO_ERROR), refreshResult)
 
-        val recovered = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        val recovered = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(recovered is PdfDownloadResult.Success)
         assertEquals(2, server.requestCount)
         val recoveredFile = File((recovered as PdfDownloadResult.Success).uri.path!!)
@@ -324,8 +348,8 @@ class InlinePdfHandlerTest {
         val urlA = server.url("/site-a/report.pdf").toString()
         val urlB = server.url("/site-b/report.pdf").toString()
 
-        val resultA = inlinePdfHandler.downloadToCache(urlA, browserMode = BrowserMode.REGULAR)
-        val resultB = inlinePdfHandler.downloadToCache(urlB, browserMode = BrowserMode.REGULAR)
+        val resultA = inlinePdfHandler.downloadToCache(urlA, browserMode = BrowserMode.REGULAR, isDesktop = false)
+        val resultB = inlinePdfHandler.downloadToCache(urlB, browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertTrue(resultA is PdfDownloadResult.Success)
         assertTrue(resultB is PdfDownloadResult.Success)
@@ -349,7 +373,7 @@ class InlinePdfHandlerTest {
         val url = server.url("/cancelled.pdf").toString()
 
         val deferred = async {
-            inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+            inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
         }
 
         delay(100)
@@ -381,6 +405,7 @@ class InlinePdfHandlerTest {
             okHttpClient = OkHttpClient(),
             cookieManagerProvider = cookieAwareProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
+            userAgentProvider = userAgentProvider,
         )
 
         val pdfBytes = "%PDF-1.4 test content".toByteArray()
@@ -391,7 +416,7 @@ class InlinePdfHandlerTest {
         )
         val url = server.url("/auth.pdf").toString()
 
-        val result = handlerWithCookies.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        val result = handlerWithCookies.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertTrue(result is PdfDownloadResult.Success)
         val recordedRequest = server.takeRequest()
@@ -422,6 +447,7 @@ class InlinePdfHandlerTest {
             okHttpClient = OkHttpClient(),
             cookieManagerProvider = mainThreadOnlyProvider,
             dispatcherProvider = dispatchers,
+            userAgentProvider = userAgentProvider,
         )
 
         val pdfBytes = "%PDF-1.4 test content".toByteArray()
@@ -433,7 +459,7 @@ class InlinePdfHandlerTest {
         val url = server.url("/auth.pdf").toString()
 
         try {
-            val result = handlerWithCookies.downloadToCache(url, browserMode = BrowserMode.FIRE)
+            val result = handlerWithCookies.downloadToCache(url, browserMode = BrowserMode.FIRE, isDesktop = false)
 
             assertTrue(result is PdfDownloadResult.Success)
             val recordedRequest = server.takeRequest()
@@ -454,7 +480,7 @@ class InlinePdfHandlerTest {
     fun whenServerReturnsEmptyBodyThenReturnsFailureUnknown() = runTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody(""))
 
-        val result = inlinePdfHandler.downloadToCache(server.url("/empty.pdf").toString(), browserMode = BrowserMode.REGULAR)
+        val result = inlinePdfHandler.downloadToCache(server.url("/empty.pdf").toString(), browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertEquals(PdfDownloadResult.Failure(PdfErrorType.UNKNOWN), result)
     }
@@ -468,7 +494,7 @@ class InlinePdfHandlerTest {
         )
         val url = server.url("/short.pdf").toString()
 
-        val result = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        val result = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertEquals(PdfDownloadResult.Failure(PdfErrorType.UNKNOWN), result)
         val cacheDir = File(
@@ -491,9 +517,10 @@ class InlinePdfHandlerTest {
             okHttpClient = throwingClient,
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
+            userAgentProvider = userAgentProvider,
         )
 
-        val result = handlerWithFailingDns.downloadToCache("https://example.com/test.pdf", browserMode = BrowserMode.REGULAR)
+        val result = handlerWithFailingDns.downloadToCache("https://example.com/test.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertEquals(PdfDownloadResult.Failure(PdfErrorType.IO_ERROR), result)
     }
@@ -509,7 +536,7 @@ class InlinePdfHandlerTest {
         )
         val url = server.url("/reset.pdf").toString()
 
-        val result = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        val result = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertEquals(PdfDownloadResult.Failure(PdfErrorType.IO_ERROR), result)
     }
@@ -580,7 +607,7 @@ class InlinePdfHandlerTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(pdfBytes)))
         val url = server.url("/touch.pdf").toString()
 
-        val firstResult = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        val firstResult = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(firstResult is PdfDownloadResult.Success)
         val cachedFile = File((firstResult as PdfDownloadResult.Success).uri.path!!)
 
@@ -589,7 +616,7 @@ class InlinePdfHandlerTest {
         cachedFile.setLastModified(backdated)
 
         val before = cachedFile.lastModified()
-        inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
         val after = cachedFile.lastModified()
 
         assertTrue("Cache hit should bump lastModified to keep LRU semantics accurate", after > before)
@@ -650,7 +677,7 @@ class InlinePdfHandlerTest {
         // Sidecar contains arbitrary bytes that aren't a valid marshaled Bundle.
         File(cacheDir, "${targetFile.name}.cert").writeBytes("not a valid bundle".toByteArray())
 
-        val result = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        val result = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertTrue(result is PdfDownloadResult.Success)
         assertNull((result as PdfDownloadResult.Success).certificate)
@@ -662,11 +689,11 @@ class InlinePdfHandlerTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(pdfBytes)))
         val url = server.url("/no-sidecar.pdf").toString()
 
-        val first = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        val first = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(first is PdfDownloadResult.Success)
         assertNull((first as PdfDownloadResult.Success).certificate)
 
-        val second = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)
+        val second = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(second is PdfDownloadResult.Success)
         assertNull((second as PdfDownloadResult.Success).certificate)
     }
@@ -689,6 +716,7 @@ class InlinePdfHandlerTest {
             okHttpClient = OkHttpClient(),
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
+            userAgentProvider = userAgentProvider,
         )
 
         val result = handler.cacheLocalPdf(source)
@@ -715,6 +743,7 @@ class InlinePdfHandlerTest {
             okHttpClient = OkHttpClient(),
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
+            userAgentProvider = userAgentProvider,
         )
 
         val result = handler.cacheLocalPdf(source)
@@ -739,6 +768,7 @@ class InlinePdfHandlerTest {
             okHttpClient = OkHttpClient(),
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
+            userAgentProvider = userAgentProvider,
         )
 
         val result = handler.cacheLocalPdf(source)
@@ -763,6 +793,7 @@ class InlinePdfHandlerTest {
             okHttpClient = OkHttpClient(),
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
+            userAgentProvider = userAgentProvider,
         )
 
         val result = handler.cacheLocalPdf(sourceUri)
@@ -791,6 +822,7 @@ class InlinePdfHandlerTest {
             okHttpClient = OkHttpClient(),
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
+            userAgentProvider = userAgentProvider,
         )
 
         val result = handler.cacheLocalPdf(source)
@@ -807,12 +839,12 @@ class InlinePdfHandlerTest {
         val cacheDir = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "pdf_cache").apply { mkdirs() }
         val abandoned = File(cacheDir, "abandoned.pdf.part").apply { writeText("%PDF-partial") }
         server.enqueue(MockResponse().setBody("%PDF-first"))
-        val first = inlinePdfHandler.downloadToCache(server.url("/first.pdf").toString(), browserMode = BrowserMode.REGULAR)
+        val first = inlinePdfHandler.downloadToCache(server.url("/first.pdf").toString(), browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(first is PdfDownloadResult.Success)
         assertFalse(abandoned.exists())
         val active = File(cacheDir, "active.pdf.part").apply { writeText("%PDF-active") }
         server.enqueue(MockResponse().setBody("%PDF-second"))
-        val second = inlinePdfHandler.downloadToCache(server.url("/second.pdf").toString(), browserMode = BrowserMode.REGULAR)
+        val second = inlinePdfHandler.downloadToCache(server.url("/second.pdf").toString(), browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(second is PdfDownloadResult.Success)
         inlinePdfHandler.enforceCacheBudget(File((second as PdfDownloadResult.Success).uri.path!!), maxFiles = 1)
         assertTrue(active.exists())
@@ -827,11 +859,17 @@ class InlinePdfHandlerTest {
         whenever(mockContext.contentResolver).thenReturn(resolver)
         whenever(mockContext.cacheDir).thenReturn(realContext.cacheDir)
         whenever(resolver.openInputStream(source)).thenReturn("%PDF-original".byteInputStream(), "%PDF-replacement".byteInputStream())
-        val handler = RealInlinePdfHandler(mockContext, OkHttpClient(), cookieManagerProvider, coroutineTestRule.testDispatcherProvider)
+        val handler =
+            RealInlinePdfHandler(mockContext, OkHttpClient(), cookieManagerProvider, coroutineTestRule.testDispatcherProvider, userAgentProvider)
         val first = handler.cacheLocalPdf(source) as LocalPdfResult.Success
         val second = handler.cacheLocalPdf(source) as LocalPdfResult.Success
         assertNotEquals(first.uri, second.uri)
         assertEquals("%PDF-original", File(first.uri.path!!).readText())
         assertEquals("%PDF-replacement", File(second.uri.path!!).readText())
+    }
+
+    private companion object {
+        const val MOBILE_UA = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/157.0.0.0 Mobile Safari/537.36"
+        const val DESKTOP_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/157.0.0.0 Safari/537.36"
     }
 }

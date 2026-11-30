@@ -90,6 +90,14 @@ class PendingFileDownloadCompressTest {
         assertEquals(smallUrl, pending.url)
     }
 
+    @Test
+    fun whenPendingDownloadHasUserAgentThenItSurvivesTheWorkerInputData() {
+        val browserUserAgent = "Mozilla/5.0 (Linux; Android 10; K) Chrome/157.0.0.0 Mobile Safari/537.36"
+        val data = buildPendingDownload(url = "https://example.com/file.zip").copy(userAgent = browserUserAgent).toInputData()
+
+        assertEquals(browserUserAgent, data.toPendingFileDownload().userAgent)
+    }
+
     private fun buildPendingDownload(url: String): FileDownloader.PendingFileDownload {
         return FileDownloader.PendingFileDownload(
             url = url,
