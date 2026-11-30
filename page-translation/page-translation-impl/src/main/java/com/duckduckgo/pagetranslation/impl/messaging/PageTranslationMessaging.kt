@@ -85,6 +85,8 @@ class RealPageTranslationMessaging @Inject constructor(
     private var injectedDocument: InjectedDocument? = null
 
     override fun register(webView: WebView) {
+        // the documents the bundle was injected into belong to the previous WebView
+        synchronized(lock) { injectedDocument = null }
         if (!feature.translation().isEnabled() || !deviceSupport.isSupported()) return
 
         webView.addJavascriptInterface(jsInterface, script.interfaceName)
@@ -98,13 +100,17 @@ class RealPageTranslationMessaging @Inject constructor(
     }
 
     override suspend fun inject(timeOrigin: Double) {
+        val webView = withContext(dispatchers.main()) { attachedWebView.webView } ?: return
+
         // the bundle runs once per document, so injecting into the same document again must keep its secret
-        val secret = synchronized(lock) {
-            injectedDocument?.takeIf { it.timeOrigin == timeOrigin }?.secret
-                ?: UUID.randomUUID().toString().also { injectedDocument = InjectedDocument(timeOrigin, it) }
-        }
+        val secret = synchronized(lock) { injectedDocument?.takeIf { it.timeOrigin == timeOrigin }?.secret } ?: UUID.randomUUID().toString()
         val source = script.get(timeOrigin, secret)
-        withContext(dispatchers.main()) { attachedWebView.webView?.evaluateJavascript(source, null) }
+        withContext(dispatchers.main()) {
+            if (attachedWebView.webView !== webView) return@withContext
+
+            synchronized(lock) { injectedDocument = InjectedDocument(timeOrigin, secret) }
+            webView.evaluateJavascript(source, null)
+        }
     }
 
     override suspend fun extract(): List<PageUnit>? {
@@ -129,7 +135,7 @@ class RealPageTranslationMessaging @Inject constructor(
             .put(TARGET_LANGUAGE_KEY, pair.target)
             .put(UPDATES_KEY, updates)
 
-        return request(APPLY, params)?.optInt(COUNT_KEY)
+        return request(APPLY, params)?.takeIf { it.has(COUNT_KEY) }?.optInt(COUNT_KEY)
     }
 
     private suspend fun request(subscription: String, params: JSONObject): JSONObject? = withContext(dispatchers.main()) {

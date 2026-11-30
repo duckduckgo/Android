@@ -147,6 +147,36 @@ class RealPageTranslationMessagingTest {
     }
 
     @Test
+    fun injectNothingWhenTheWebViewChangesWhileTheScriptLoads() = runMessagingTest {
+        val otherWebView: WebView = mock()
+        attachedWebView.attach(webView)
+        messaging.register(webView)
+        script.onGet = { attachedWebView.attach(otherWebView) }
+
+        messaging.inject(TIME_ORIGIN)
+        val units = async(start = UNDISPATCHED) { messaging.extract() }
+        runCurrent()
+
+        assertNull(units.await())
+        verify(webView, never()).evaluateJavascript(any(), anyOrNull())
+        verify(otherWebView, never()).evaluateJavascript(any(), anyOrNull())
+    }
+
+    @Test
+    fun forgetTheSecretWhenANewWebViewIsRegistered() = runMessagingTest {
+        val otherWebView: WebView = mock()
+        attach(webView)
+
+        attachedWebView.attach(otherWebView)
+        messaging.register(otherWebView)
+        val units = async(start = UNDISPATCHED) { messaging.extract() }
+        runCurrent()
+
+        assertNull(units.await())
+        verify(otherWebView, never()).evaluateJavascript(any(), anyOrNull())
+    }
+
+    @Test
     fun extractThePagesUnits() = runMessagingTest {
         attach(webView)
 
@@ -186,6 +216,17 @@ class RealPageTranslationMessagingTest {
         assertEquals("en", params.getString("targetLanguage"))
         assertEquals("""[{"id":0,"text":"Hello"},{"id":1,"tree":"{\"tree\":1}"}]""", params.getJSONArray("updates").toString())
         assertEquals(2, count.await())
+    }
+
+    @Test
+    fun returnNullWhenTheApplyReplyHasNoCount() = runMessagingTest {
+        attach(webView)
+
+        val count = async { messaging.apply(LanguagePair("es", "en"), listOf(UnitTranslation(0, "Hello", isHtml = false))) }
+        runCurrent()
+        page.reply(APPLY_RESULT, getLastEvent(webView).requestId, """"written":1""")
+
+        assertNull(count.await())
     }
 
     @Test
@@ -321,7 +362,10 @@ class RealPageTranslationMessagingTest {
         override val callbackName = CALLBACK_NAME
         val secrets = mutableListOf<String>()
 
+        var onGet: () -> Unit = {}
+
         override suspend fun get(timeOrigin: Double, secret: String): String {
+            onGet()
             secrets += secret
             return "script for $timeOrigin with $secret"
         }
