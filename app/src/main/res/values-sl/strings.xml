@@ -984,6 +984,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Preskoči</string>
 
     <!-- Pre-onboarding: import passwords -->
+    <string name="preOnboardingImportYourPasswordsTitle">Uvozite gesla</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Prenesel jih bom iz Googla ali drugega upravitelja gesel. Morda boste morali odkleniti telefon ali se prijaviti.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Uvozi gesla</string>
     <string name="preOnboardingImportCompleteTitle">Uvoz je dokončan</string>
     <string name="preOnboardingImportCompleteCta">Nadaljuj</string>
     <string name="preOnboardingImportCompleteParsingTitle">Uvažanje gesel</string>
