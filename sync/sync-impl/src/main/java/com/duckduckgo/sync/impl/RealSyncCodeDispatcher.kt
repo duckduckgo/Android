@@ -43,8 +43,12 @@ import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2State
 import com.duckduckgo.sync.impl.exchange.v2.LocalTrigger
 import com.duckduckgo.sync.impl.exchange.v2.SessionErrorKind
 import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPath
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
+import com.duckduckgo.sync.impl.wideevents.SyncSetupPairingObserver
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import com.squareup.moshi.Moshi
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -65,6 +69,7 @@ class RealSyncCodeDispatcher @Inject constructor(
     private val syncAccountRepository: SyncAccountRepository,
     private val qrCode: ExchangeV2QrCode,
     private val runner: ExchangeV2Runner,
+    private val setupEvent: SyncSetupWideEvent,
 ) : SyncCodeDispatcher {
 
     override fun confirmJoiner() {
@@ -93,6 +98,7 @@ class RealSyncCodeDispatcher @Inject constructor(
      * this device as either Host or Joiner.
      */
     override fun presentV2(): Flow<DispatchOutcome> = flow {
+        val observer = SyncSetupPairingObserver(setupEvent)
         val sessionStartMs = System.currentTimeMillis()
         logcat { "$TAG: V2 Presenter starting runner.startPresent (scoped to events since $sessionStartMs)" }
         runner.startPresent()
@@ -113,6 +119,7 @@ class RealSyncCodeDispatcher @Inject constructor(
                             return@transformWhile false
                         }
                     }
+                    observer.onEvent(event)
                     runner.peerKind.toPeerKind()?.let { peerKind = it }
                     val outcome = (mapV2PresentEventToOutcome(event, peerKind) ?: return@transformWhile true)
                         .withFailureContext(SetupPath.PAIRING, roleFromTerminalState(event), peerKind)
@@ -157,6 +164,7 @@ class RealSyncCodeDispatcher @Inject constructor(
             ExchangeV2CodeParseResult.InvalidRecoveryCode -> {
                 val outcome = DispatchOutcome.Failed(
                     reason = "Invalid v2 recovery code",
+                    cancellationReason = SetupCancellationReason.CODE_REJECTED,
                     path = SetupPath.RECOVERY,
                 )
                 RouteDecision.V2InProgress(SyncCodeType.RECOVERY, flowOf(outcome))
@@ -185,11 +193,17 @@ class RealSyncCodeDispatcher @Inject constructor(
                 val primaryKey = v2SecretToV1PrimaryKey(secret)
                 if (primaryKey == null) {
                     logcat { "$TAG: v2 recovery (ddg) secret is not valid base64" }
-                    emit(DispatchOutcome.Failed("v2 recovery code has a malformed secret"))
+                    emit(
+                        DispatchOutcome.Failed(
+                            reason = "v2 recovery code has a malformed secret",
+                            cancellationReason = SetupCancellationReason.CODE_REJECTED,
+                        ),
+                    )
                     return@flow
                 }
                 val authCode = SyncAuthCode.Recovery(RecoveryCode(primaryKey = primaryKey, userId = userId))
                 logcat { "$TAG: v2 recovery (ddg) → processCode(Recovery)" }
+                setupEvent.onStep(SetupStep.PREPARING_SYNC)
                 emit(
                     syncAccountRepository.processCode(authCode, existingDeviceId = null).toOutcome(
                         label = "v2 recovery (ddg)",
@@ -217,6 +231,7 @@ class RealSyncCodeDispatcher @Inject constructor(
                     Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
                 )
                 logcat { "$TAG: v2 recovery (3party) → joinAccountFromThirdPartyRecoveryCode" }
+                setupEvent.onStep(SetupStep.PREPARING_SYNC)
                 emit(
                     syncAccountRepository.joinAccountFromThirdPartyRecoveryCode(
                         b64,
@@ -225,7 +240,12 @@ class RealSyncCodeDispatcher @Inject constructor(
             }
             else -> {
                 logcat { "$TAG: v2 recovery: unknown cid='$cid'" }
-                emit(DispatchOutcome.Failed("Unknown v2 credential type: $cid"))
+                emit(
+                    DispatchOutcome.Failed(
+                        reason = "Unknown v2 credential type: $cid",
+                        cancellationReason = SetupCancellationReason.CODE_REJECTED,
+                    ),
+                )
             }
         }
     }.map { it.withFailureContext(SetupPath.RECOVERY, myRole = null, peerKind = null) }
@@ -237,6 +257,7 @@ class RealSyncCodeDispatcher @Inject constructor(
      * terminal outcome that completes the Flow.
      */
     private fun driveV2Linking(pastedCode: String): Flow<DispatchOutcome> = flow {
+        val observer = SyncSetupPairingObserver(setupEvent)
         val sessionStartMs = System.currentTimeMillis()
         logcat { "$TAG: V2 LinkingV2 starting runner.startScan (scoped to events since $sessionStartMs)" }
         runner.startScan(pastedCode)
@@ -257,6 +278,7 @@ class RealSyncCodeDispatcher @Inject constructor(
                             return@transformWhile false
                         }
                     }
+                    observer.onEvent(event)
                     runner.peerKind.toPeerKind()?.let { peerKind = it }
                     val outcome = (mapV2LinkingEventToOutcome(event, peerKind) ?: return@transformWhile true)
                         .withFailureContext(SetupPath.PAIRING, roleFromTerminalState(event), peerKind)
@@ -549,13 +571,18 @@ class RealSyncCodeDispatcher @Inject constructor(
                     }
                 }
             } else {
-                DispatchOutcome.Failed(reason, code)
+                DispatchOutcome.Failed(
+                    reason,
+                    code,
+                    cancellationReason = if (code == ALREADY_SIGNED_IN.code) SetupCancellationReason.ACCOUNT_SWITCH_BLOCKED else null,
+                )
             }
         }
     }
 
     private fun ExchangeV2Message.Bye.toPeerLeftOutcome(): DispatchOutcome.Failed = DispatchOutcome.Failed(
         "peer_left(${reason.value})",
+        cancellationReason = if (reason == ExchangeV2Message.Bye.Reason.Done) null else SetupCancellationReason.PEER_LEFT,
         code = when (reason) {
             is ExchangeV2Message.Bye.Reason.Cancelled -> PAIRING_REJECTED.code
 
