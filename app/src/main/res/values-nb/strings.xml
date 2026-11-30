@@ -948,6 +948,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Hopp over</string>
 
     <!-- Pre-onboarding: import passwords -->
+    <string name="preOnboardingImportYourPasswordsTitle">Importer passordene dine</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Jeg overfører dem fra Google eller en annen passordbehandler. Det kan hende du må låse opp telefonen eller logge på.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Importer passord</string>
     <string name="preOnboardingImportCompleteTitle">Importen er fullført</string>
     <string name="preOnboardingImportCompleteCta">Fortsett</string>
     <string name="preOnboardingImportCompleteParsingTitle">Importerer passord</string>
