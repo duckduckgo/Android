@@ -64,6 +64,12 @@
                 "type": "string",
                 "description": "How the user has configured opening links in native apps",
                 "enum": ["ask_everytime", "always", "never"]
+            },
+            {
+                "key": "sync",
+                "type": "string",
+                "description": "Whether the user is signed in to Sync. Only sent by app versions 5.169.0 to 5.184.0. Later versions do not report Sync state on this pixel",
+                "enum": ["0", "1"]
             }
         ]
     }
