@@ -69,6 +69,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="@dimen/keyline_4"
                 android:layout_marginTop="@dimen/keyline_2"
+                android:breakStrategy="balanced"
                 android:gravity="center"
                 android:text="@string/ad_blocking_settings_header_description_v2"
                 app:textType="secondary"
