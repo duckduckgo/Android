@@ -21,14 +21,18 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.isVisible
 import com.duckduckgo.app.browser.R
+import com.duckduckgo.app.browser.databinding.PopupTabContextMenuBinding
 import com.duckduckgo.app.browser.databinding.PopupTabsMenuBinding
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarView
+import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.TabContextMenu
+import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.TabContextMenuAction
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.BackButtonType.ARROW
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.BackButtonType.CLOSE
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.DynamicInterface
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.LayoutMode.GRID
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.LayoutMode.HIDDEN
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.LayoutMode.LIST
+import com.duckduckgo.common.ui.menu.PopupMenu
 import com.duckduckgo.mobile.android.R as commonR
 
 fun Menu.createDynamicInterface(
@@ -99,4 +103,30 @@ fun Menu.createDynamicInterface(
     findItem(R.id.popupMenuToolbarButton).isVisible = dynamicMenu.isMenuButtonVisible
 
     navigationBar.isVisible = dynamicMenu.isBottomBarVisible
+}
+
+fun PopupMenu.bindTabContextMenu(
+    menu: TabContextMenu,
+    onItemClicked: (TabContextMenuAction) -> Unit,
+) {
+    val binding = PopupTabContextMenuBinding.bind(contentView)
+
+    binding.shareTabMenuItem.apply {
+        isVisible = menu.showShare
+        setPrimaryText(resources.getQuantityString(R.plurals.shareLinksMenuItem, 1, 1))
+    }
+    binding.bookmarkTabMenuItem.apply {
+        isVisible = menu.showBookmark
+        setPrimaryText(resources.getQuantityString(R.plurals.bookmarkTabsMenuItem, 1, 1))
+    }
+    binding.closeTabMenuItem.apply {
+        setPrimaryText(resources.getQuantityString(R.plurals.closeTabsMenuItem, 1, 1))
+    }
+    binding.closeOtherTabsMenuItem.isVisible = menu.showCloseOthers
+
+    onMenuItemClicked(binding.shareTabMenuItem) { onItemClicked(TabContextMenuAction.SHARE) }
+    onMenuItemClicked(binding.bookmarkTabMenuItem) { onItemClicked(TabContextMenuAction.BOOKMARK) }
+    onMenuItemClicked(binding.selectTabsMenuItem) { onItemClicked(TabContextMenuAction.SELECT) }
+    onMenuItemClicked(binding.closeTabMenuItem) { onItemClicked(TabContextMenuAction.CLOSE) }
+    onMenuItemClicked(binding.closeOtherTabsMenuItem) { onItemClicked(TabContextMenuAction.CLOSE_OTHERS) }
 }

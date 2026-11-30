@@ -32,6 +32,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -308,6 +309,7 @@ class TabSwitcherActivity :
     private var switcherOpen: SwitcherOpen? = null
     private val switcherOpenTimeout = Runnable { playSwitcherOpen(timedOut = true) }
     private val switcherOpenHandler = Handler(Looper.getMainLooper())
+    private var tabContextMenu: PopupMenu? = null
 
     private val binding: ActivityTabSwitcherBinding by viewBinding()
     private val popupMenu by lazy {
@@ -535,9 +537,12 @@ class TabSwitcherActivity :
         tabTouchHelper =
             TabTouchHelper(
                 numberGridColumns = numberColumns,
+                touchSlop = ViewConfiguration.get(this).scaledTouchSlop,
                 onTabSwiped = { position -> this.onTabDeleted(position, true) },
                 onTabMoved = this::onTabMoved,
                 onTabDraggingStarted = this::onTabDraggingStarted,
+                onTabLongPressed = this::showTabContextMenu,
+                onTabDragged = this::onTabDragged,
                 onTabDraggingFinished = this::onTabDraggingFinished,
             )
 
@@ -1193,6 +1198,20 @@ class TabSwitcherActivity :
         tabsRecycler.addItemDecoration(tabItemDecorator)
     }
 
+    private fun showTabContextMenu(viewHolder: RecyclerView.ViewHolder) {
+        val tabId = tabsAdapter.getTabSwitcherItem(viewHolder.bindingAdapterPosition)?.id ?: return
+        val menu = viewModel.tabContextMenu(tabId) ?: return
+        tabContextMenu = PopupMenu(layoutInflater, R.layout.popup_tab_context_menu).apply {
+            bindTabContextMenu(menu) { action -> viewModel.onTabContextMenuItemClicked(menu.tabId, action) }
+            showAnchoredToView(binding.root, viewHolder.itemView)
+        }
+    }
+
+    private fun onTabDragged() {
+        tabContextMenu?.dismiss()
+        viewModel.onTabDragged()
+    }
+
     private fun showTabsDeletedSnackbar(tabIds: List<String>) {
         lastSnackbar = DefaultSnackbar(
             parentView = binding.root,
@@ -1386,6 +1405,7 @@ class TabSwitcherActivity :
     override fun onDestroy() {
         super.onDestroy()
         removeObservers()
+        tabContextMenu?.dismiss()
 
         // we don't want to purge during device rotation
         if (isFinishing) {

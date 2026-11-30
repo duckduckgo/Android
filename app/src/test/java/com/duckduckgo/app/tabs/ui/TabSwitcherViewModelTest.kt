@@ -52,7 +52,11 @@ import com.duckduckgo.app.tabs.store.TabSwitcherPrefsDataStore
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.TrackersAnimationInfoPanel
+import com.duckduckgo.app.tabs.ui.TabSwitcherItem.TrackersAnimationInfoPanel.Companion.TRACKER_ANIMATION_PANEL_ID
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.Command
+import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.TabContextMenu
+import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.TabContextMenuAction
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.TabItems
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.BackButtonType
@@ -104,6 +108,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -1077,6 +1082,170 @@ class TabSwitcherViewModelTest {
 
         val params = mapOf("userState" to NEW.name)
         verify(mockPixel).fire(AppPixelName.TAB_MANAGER_REARRANGE_TABS_DAILY, params, emptyMap(), Daily())
+    }
+
+    @Test
+    fun whenTabLongPressMenuDisabledAndTabDraggedThenRearrangePixelSentOnlyWhenDraggingStarted() = runTest {
+        givenTabLongPressMenuEnabled(false)
+
+        testee.onTabDraggingStarted()
+        testee.onTabDragged()
+
+        val params = mapOf("userState" to NEW.name)
+        verify(mockPixel, times(1)).fire(AppPixelName.TAB_MANAGER_REARRANGE_TABS_DAILY, params, emptyMap(), Daily())
+    }
+
+    @Test
+    fun whenTabLongPressMenuEnabledAndTabHeldWithoutMovingThenRearrangePixelNotSent() = runTest {
+        givenTabLongPressMenuEnabled(true)
+
+        testee.onTabDraggingStarted()
+
+        verify(mockPixel, never()).fire(eq(AppPixelName.TAB_MANAGER_REARRANGE_TABS_DAILY), any(), any(), any())
+    }
+
+    @Test
+    fun whenTabLongPressMenuEnabledAndTabDraggedThenRearrangePixelSentOnce() = runTest {
+        givenTabLongPressMenuEnabled(true)
+
+        testee.onTabDraggingStarted()
+        testee.onTabDragged()
+
+        val params = mapOf("userState" to NEW.name)
+        verify(mockPixel, times(1)).fire(AppPixelName.TAB_MANAGER_REARRANGE_TABS_DAILY, params, emptyMap(), Daily())
+    }
+
+    @Test
+    fun whenTabLongPressMenuEnabledThenWebTabMenuOffersShareBookmarkAndCloseOthers() = runTest {
+        givenTabLongPressMenuEnabled(true)
+
+        val menu = testee.tabContextMenu("1")
+
+        assertEquals(TabContextMenu(tabId = "1", showShare = true, showBookmark = true, showCloseOthers = true), menu)
+    }
+
+    @Test
+    fun whenTabLongPressMenuEnabledThenNewTabPageMenuHidesShareAndBookmark() = runTest {
+        givenTabLongPressMenuEnabled(true)
+
+        val menu = testee.tabContextMenu("3")
+
+        assertEquals(TabContextMenu(tabId = "3", showShare = false, showBookmark = false, showCloseOthers = true), menu)
+    }
+
+    @Test
+    fun whenTabLongPressMenuEnabledThenDuckAiTabMenuOffersShareAndBookmark() = runTest {
+        tabList = listOf(
+            TabEntity("web", url = "https://example.com", position = 0),
+            TabEntity(DUCK_AI_TAB_ID, url = DUCK_AI_URL, position = 1),
+        )
+        whenever(duckChatMock.isDuckChatUrl(any())).thenAnswer { it.getArgument<Uri>(0).toString() == DUCK_AI_URL }
+        initializeMockTabEntitesData()
+        givenTabLongPressMenuEnabled(true)
+
+        val menu = testee.tabContextMenu(DUCK_AI_TAB_ID)
+
+        assertTrue(testee.tabs.single { it.id == DUCK_AI_TAB_ID } is DuckAiTab)
+        assertEquals(TabContextMenu(tabId = DUCK_AI_TAB_ID, showShare = true, showBookmark = true, showCloseOthers = true), menu)
+    }
+
+    @Test
+    fun whenTabLongPressMenuEnabledAndOnlyOneTabThenMenuHidesCloseOthers() = runTest {
+        tabList = listOf(TabEntity("1", url = "https://cnn.com", position = 1))
+        initializeMockTabEntitesData()
+        givenTabLongPressMenuEnabled(true)
+
+        val menu = testee.tabContextMenu("1")
+
+        assertEquals(TabContextMenu(tabId = "1", showShare = true, showBookmark = true, showCloseOthers = false), menu)
+    }
+
+    @Test
+    fun whenTabLongPressMenuEnabledInSelectionModeThenNoTabContextMenu() = runTest {
+        givenTabLongPressMenuEnabled(true)
+
+        testee.onSelectionModeRequested()
+
+        assertNull(testee.tabContextMenu("1"))
+    }
+
+    @Test
+    fun whenTabLongPressMenuEnabledThenTrackerAnimationInfoPanelHasNoTabContextMenu() = runTest {
+        givenTabLongPressMenuEnabled(true)
+
+        assertTrue(testee.tabSwitcherItems.first() is TrackersAnimationInfoPanel)
+        assertNull(testee.tabContextMenu(TRACKER_ANIMATION_PANEL_ID))
+    }
+
+    @Test
+    fun whenTabLongPressMenuDisabledThenNoTabContextMenu() = runTest {
+        givenTabLongPressMenuEnabled(false)
+
+        assertNull(testee.tabContextMenu("1"))
+    }
+
+    @Test
+    fun whenShareTappedInTabContextMenuThenShareLinkCommandSentWithoutSelectModePixels() = runTest {
+        givenTabLongPressMenuEnabled(true)
+        val tab = tabList.first()
+
+        testee.onTabContextMenuItemClicked(tab.tabId, TabContextMenuAction.SHARE)
+
+        verify(mockCommandObserver).onChanged(commandCaptor.capture())
+        assertEquals(Command.ShareLink(tab.url.orEmpty(), tab.title.orEmpty()), commandCaptor.lastValue)
+        verify(mockPixel, never()).fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_SHARE_LINKS)
+        verify(mockPixel, never()).fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_SHARE_LINKS_DAILY, type = Daily())
+    }
+
+    @Test
+    fun whenBookmarkTappedInTabContextMenuThenBookmarkTabsRequestCommandSentWithoutSelectModePixels() = runTest {
+        givenTabLongPressMenuEnabled(true)
+        val tab = tabList.first()
+
+        testee.onTabContextMenuItemClicked(tab.tabId, TabContextMenuAction.BOOKMARK)
+
+        verify(mockCommandObserver).onChanged(commandCaptor.capture())
+        assertEquals(Command.BookmarkTabsRequest(listOf(tab.tabId)), commandCaptor.lastValue)
+        verify(mockPixel, never()).fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_BOOKMARK_TABS)
+        verify(mockPixel, never()).fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_BOOKMARK_TABS_DAILY, type = Daily())
+    }
+
+    @Test
+    fun whenSelectTappedInTabContextMenuThenSelectionModeEnteredWithThatTabSelectedWithoutSelectModePixels() = runTest {
+        givenTabLongPressMenuEnabled(true)
+        val tab = tabList.first()
+
+        testee.onTabContextMenuItemClicked(tab.tabId, TabContextMenuAction.SELECT)
+
+        assertEquals(Selection(selectedTabs = listOf(tab.tabId)), testee.viewState.value.mode)
+        verify(mockPixel, never()).fire(AppPixelName.TAB_MANAGER_MENU_SELECT_TABS)
+        verify(mockPixel, never()).fire(AppPixelName.TAB_MANAGER_MENU_SELECT_TABS_DAILY, type = Daily())
+        verify(mockPixel, never()).fire(AppPixelName.TAB_MANAGER_TAB_SELECTED)
+    }
+
+    @Test
+    fun whenCloseTappedInTabContextMenuThenTabMarkedDeletableAndUndoCommandSent() = runTest {
+        givenTabLongPressMenuEnabled(true)
+        val tab = tabList.first()
+
+        testee.onTabContextMenuItemClicked(tab.tabId, TabContextMenuAction.CLOSE)
+
+        verify(mockTabRepository).markDeletable(tab)
+        verify(mockCommandObserver).onChanged(commandCaptor.capture())
+        assertEquals(Command.ShowUndoDeleteTabsMessage(listOf(tab.tabId)), commandCaptor.lastValue)
+    }
+
+    @Test
+    fun whenCloseOthersTappedInTabContextMenuThenCloseTabsRequestCommandSentWithoutSelectModePixels() = runTest {
+        givenTabLongPressMenuEnabled(true)
+        val tab = tabList.first()
+
+        testee.onTabContextMenuItemClicked(tab.tabId, TabContextMenuAction.CLOSE_OTHERS)
+
+        verify(mockCommandObserver).onChanged(commandCaptor.capture())
+        assertEquals(Command.CloseTabsRequest(tabList.drop(1).map { it.tabId }, true), commandCaptor.lastValue)
+        verify(mockPixel, never()).fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS)
+        verify(mockPixel, never()).fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS_DAILY, type = Daily())
     }
 
     @Test
@@ -2959,6 +3128,12 @@ class TabSwitcherViewModelTest {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             testee.viewState.collect()
         }
+    }
+
+    private fun TestScope.givenTabLongPressMenuEnabled(enabled: Boolean) {
+        tabManagerFeatureFlags.tabLongPressMenu().setRawStoredState(State(enable = enabled))
+        initializeViewModel()
+        prepareSelectionMode()
     }
 
     private class FakeUserBrowserProperties : UserBrowserProperties {

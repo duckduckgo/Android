@@ -35,9 +35,12 @@ import kotlin.math.abs
 
 class TabTouchHelper(
     private val numberGridColumns: Int,
+    touchSlop: Int,
     private val onTabSwiped: (Int) -> Unit,
     private val onTabMoved: (Int, Int) -> Unit,
     private val onTabDraggingStarted: () -> Unit,
+    private val onTabLongPressed: (ViewHolder) -> Unit,
+    private val onTabDragged: () -> Unit,
     private val onTabDraggingFinished: () -> Unit,
 ) : ItemTouchHelper.SimpleCallback(
     /* dragDirs = */
@@ -46,6 +49,8 @@ class TabTouchHelper(
     ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
 ) {
     var mode: Mode = Mode.Normal
+
+    private val dragDetector = TabDragDetector(touchSlop)
 
     override fun onSwiped(viewHolder: ViewHolder, direction: Int) {
         onTabSwiped(viewHolder.bindingAdapterPosition)
@@ -64,6 +69,9 @@ class TabTouchHelper(
             val alpha = 1 - (abs(dX) / (recyclerView.width / numberGridColumns))
             viewHolder.itemView.alpha = MathUtils.clamp(alpha, 0f, 1f)
         }
+        if (actionState == ACTION_STATE_DRAG && isCurrentlyActive && dragDetector.onMove(dX, dY)) {
+            onTabDragged()
+        }
         super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
     }
 
@@ -81,6 +89,8 @@ class TabTouchHelper(
         super.onSelectedChanged(viewHolder, actionState)
         if (actionState == ACTION_STATE_DRAG) {
             onTabDraggingStarted()
+            dragDetector.onLongPress()
+            viewHolder?.let(onTabLongPressed)
 
             // Change alpha and scale on drag
             (viewHolder?.itemView as? CardView)?.also {

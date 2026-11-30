@@ -162,6 +162,8 @@ class TabSwitcherViewModel @Inject constructor(
 
     private var tabSwitcherPromoHandled = false
 
+    private var isTabLongPressMenuEnabled = false
+
     init {
         viewModelScope.launch {
             val showPromo = withContext(dispatcherProvider.io()) {
@@ -184,6 +186,11 @@ class TabSwitcherViewModel @Inject constructor(
                 tabManagerFeatureFlags.duckAiChatsMenu().isEnabled()
             }
             _viewState.update { it.copy(isDuckAiChatsMenuEnabled = isDuckAiChatsMenuEnabled) }
+        }
+        viewModelScope.launch {
+            isTabLongPressMenuEnabled = withContext(dispatcherProvider.io()) {
+                tabManagerFeatureFlags.tabLongPressMenu().isEnabled()
+            }
         }
     }
 
@@ -506,6 +513,31 @@ class TabSwitcherViewModel @Inject constructor(
         }
     }
 
+    fun tabContextMenu(tabId: String): TabContextMenu? {
+        if (!isTabLongPressMenuEnabled || viewState.value.mode is Selection) return null
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return null
+        return TabContextMenu(
+            tabId = tabId,
+            showShare = !tab.isNewTabPage,
+            showBookmark = !tab.isNewTabPage,
+            showCloseOthers = tabs.size > 1,
+        )
+    }
+
+    fun onTabContextMenuItemClicked(
+        tabId: String,
+        action: TabContextMenuAction,
+    ) {
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return
+        when (action) {
+            TabContextMenuAction.SHARE -> shareTabs(listOf(tab))
+            TabContextMenuAction.BOOKMARK -> command.value = BookmarkTabsRequest(listOf(tabId))
+            TabContextMenuAction.SELECT -> _viewState.update { it.copy(mode = Selection(selectedTabs = listOf(tabId))) }
+            TabContextMenuAction.CLOSE -> onTabCloseInNormalModeRequested(tab)
+            TabContextMenuAction.CLOSE_OTHERS -> closeOtherTabs(listOf(tabId))
+        }
+    }
+
     // user has confirmed they want to close tabs
     fun onCloseTabsConfirmed(tabIds: List<String>) {
         viewModelScope.launch {
@@ -669,6 +701,19 @@ class TabSwitcherViewModel @Inject constructor(
     }
 
     fun onTabDraggingStarted() {
+        if (!isTabLongPressMenuEnabled) {
+            fireRearrangeTabsPixel()
+        }
+    }
+
+    fun onTabDragged() {
+        // A long-press that only opens the tab menu is not a rearrange, so the pixel waits for the tab to move.
+        if (isTabLongPressMenuEnabled) {
+            fireRearrangeTabsPixel()
+        }
+    }
+
+    private fun fireRearrangeTabsPixel() {
         viewModelScope.launch(dispatcherProvider.io()) {
             val params = mapOf("userState" to tabRepository.tabSwitcherData.first().userState.name)
             pixel.fire(AppPixelName.TAB_MANAGER_REARRANGE_TABS_DAILY, parameters = params, encodedParameters = emptyMap(), Daily())
@@ -841,6 +886,21 @@ class TabSwitcherViewModel @Inject constructor(
     private fun TabEntity.isDuckAi(): Boolean {
         val uri = url?.toUri() ?: return false
         return duckChat.isDuckChatUrl(uri)
+    }
+
+    data class TabContextMenu(
+        val tabId: String,
+        val showShare: Boolean,
+        val showBookmark: Boolean,
+        val showCloseOthers: Boolean,
+    )
+
+    enum class TabContextMenuAction {
+        SHARE,
+        BOOKMARK,
+        SELECT,
+        CLOSE,
+        CLOSE_OTHERS,
     }
 
     sealed class TabItems {
