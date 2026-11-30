@@ -17,8 +17,6 @@
 package com.duckduckgo.sync.impl.ui.auditlog
 
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.LayerDrawable
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -144,15 +142,10 @@ private class EntryViewHolder(private val binding: ItemSyncAuditLogEntryBinding)
     }
 
     private fun icon(item: SyncAuditLogItem): Drawable {
-        val context = itemView.context
-        val deviceIcon = requireNotNull(ContextCompat.getDrawable(context, item.deviceType.iconRes()))
-        if (item.action != SyncAuditLogAction.REMOVED) return deviceIcon
-        item.deviceType.removedIconRes()?.let { return requireNotNull(ContextCompat.getDrawable(context, it)) }
-
-        val dot = requireNotNull(ContextCompat.getDrawable(context, R.drawable.sync_audit_log_removed_dot))
-        return LayerDrawable(arrayOf(deviceIcon, dot)).apply {
-            setLayerGravity(1, Gravity.BOTTOM or Gravity.END)
-            setLayerSize(1, dot.intrinsicWidth, dot.intrinsicHeight)
+        val iconRes = when (item.action) {
+            SyncAuditLogAction.SYNCED -> item.deviceType.iconRes()
+            SyncAuditLogAction.REMOVED -> item.deviceType.removedIconRes()
         }
+        return requireNotNull(ContextCompat.getDrawable(itemView.context, iconRes))
     }
 }

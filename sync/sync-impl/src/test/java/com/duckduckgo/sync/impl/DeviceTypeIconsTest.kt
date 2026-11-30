@@ -17,7 +17,6 @@
 package com.duckduckgo.sync.impl
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class DeviceTypeIconsTest {
@@ -58,8 +57,8 @@ class DeviceTypeIconsTest {
     }
 
     @Test
-    fun whenUnknownThenNoRemovedIcon() {
-        assertNull(DeviceType("").removedIconRes())
+    fun whenUnknownThenRemovedIconIsDeviceAllSoftAlert() {
+        assertEquals(R.drawable.ic_device_all_soft_alert_24, DeviceType("").removedIconRes())
     }
 
     @Test
