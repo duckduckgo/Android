@@ -244,6 +244,7 @@ import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
 import com.duckduckgo.app.tabs.ui.GridViewColumnCalculator
 import com.duckduckgo.app.tabs.ui.TabSwitcherActivity
+import com.duckduckgo.app.youtubeshortcut.ui.YouTubeShortcutBottomSheetDialog
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.autoconsent.api.Autoconsent
 import com.duckduckgo.autoconsent.api.AutoconsentCallback
@@ -2201,6 +2202,11 @@ class BrowserTabFragment :
         fragment?.dismiss()
     }
 
+    private fun showYouTubeShortcutPrompt() {
+        val context = context ?: return
+        YouTubeShortcutBottomSheetDialog(context) { viewModel.onYouTubeShortcutAddClicked() }.show()
+    }
+
     private fun addHomeShortcut(
         homeShortcut: Command.AddHomeShortcut,
         context: Context,
@@ -3051,6 +3057,8 @@ class BrowserTabFragment :
             is Command.ShowImageCamera -> launchCameraCapture(it.filePathCallback, it.fileChooserParams, MediaStore.ACTION_IMAGE_CAPTURE)
             is Command.ShowVideoCamera -> launchCameraCapture(it.filePathCallback, it.fileChooserParams, MediaStore.ACTION_VIDEO_CAPTURE)
             is Command.ShowSoundRecorder -> launchCameraCapture(it.filePathCallback, it.fileChooserParams, MediaStore.Audio.Media.RECORD_SOUND_ACTION)
+
+            is Command.ShowYouTubeShortcutPrompt -> showYouTubeShortcutPrompt()
 
             is Command.AddHomeShortcut -> {
                 context?.let { context ->

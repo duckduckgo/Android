@@ -250,6 +250,8 @@ sealed class Command {
         val extractedUrl: String,
     ) : Command()
 
+    data object ShowYouTubeShortcutPrompt : Command()
+
     class AddHomeShortcut(
         val title: String,
         val url: String,
