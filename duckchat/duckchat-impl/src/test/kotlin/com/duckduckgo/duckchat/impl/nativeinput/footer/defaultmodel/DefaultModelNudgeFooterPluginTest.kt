@@ -19,6 +19,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
 import android.text.Spanned
 import android.text.style.ClickableSpan
 import android.view.ContextThemeWrapper
@@ -70,6 +71,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 import java.util.UUID
 
 @SuppressLint("DenyListedApi")
@@ -220,6 +222,27 @@ class DefaultModelNudgeFooterPluginTest {
     }
 
     @Test
+    fun whenPromptSentBeforeTheChatIsReportedThenHiddenAndNotMarkedShown() = runTest {
+        givenNudgeDue()
+        val footer = testee.createFooter(context, hostContext, host)
+
+        footer.state.test {
+            assertTrue(awaitItem().visible)
+
+            hostContext.value = hostContext.value.copy(promptSubmissions = hostContext.value.promptSubmissions + 1)
+            assertFalse(awaitItem().visible)
+            inputState.value = inputState.value.copy(chatId = "chat-1")
+            expectNoEvents()
+
+            inputState.value = inputState.value.copy(chatId = null, newChatModelId = null)
+            pick(OPUS)
+            assertTrue(awaitItem().visible)
+            assertFalse(store.state.first().shown)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun whenPickingTheDefaultModelThenItDoesNotCount() = runTest {
         inputState.value = inputState.value.copy(newChatModelId = SONNET)
 
@@ -241,6 +264,7 @@ class DefaultModelNudgeFooterPluginTest {
         footer.state.test {
             assertTrue(awaitItem().visible)
             footer.onDisplayed(true)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
             assertTrue(store.state.first().shown)
             expectNoEvents()
 
@@ -254,6 +278,28 @@ class DefaultModelNudgeFooterPluginTest {
         }
 
         assertFalse(testee.createFooter(context, hostContext, host).state.first().visible)
+    }
+
+    @Test
+    fun whenDisplayedOnlyBrieflyDuringASendThenNotMarkedShownAndReturnsInTheNextChat() = runTest {
+        givenNudgeDue()
+        val footer = testee.createFooter(context, hostContext, host)
+
+        footer.state.test {
+            assertTrue(awaitItem().visible)
+            footer.onDisplayed(true)
+            hostContext.value = hostContext.value.copy(promptSubmissions = hostContext.value.promptSubmissions + 1)
+            assertFalse(awaitItem().visible)
+            footer.onDisplayed(false)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            assertFalse(store.state.first().shown)
+
+            inputState.value = inputState.value.copy(chatId = "chat-1")
+            inputState.value = inputState.value.copy(chatId = null, newChatModelId = null)
+            pick(OPUS)
+            assertTrue(awaitItem().visible)
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     @Test

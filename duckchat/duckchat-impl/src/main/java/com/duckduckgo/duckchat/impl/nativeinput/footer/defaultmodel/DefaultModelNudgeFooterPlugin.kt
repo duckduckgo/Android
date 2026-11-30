@@ -16,6 +16,8 @@
 package com.duckduckgo.duckchat.impl.nativeinput.footer.defaultmodel
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -70,6 +72,7 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
         val dismissed = MutableStateFlow(false)
         var promptSubmissions = hostContext.value.promptSubmissions
         var shownThisPrompt = false
+        var awaitingNextChat = false
         var lastSelection: ModelSelection? = null
 
         fun dismiss() {
@@ -106,7 +109,9 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
             if (footerContext.promptSubmissions != promptSubmissions) {
                 promptSubmissions = footerContext.promptSubmissions
                 shownThisPrompt = false
+                awaitingNextChat = true
             }
+            if (!selection.isNewChat) awaitingNextChat = false
             val eligible = isFeatureEligible && footerContext.browserMode == BrowserMode.REGULAR
             val previousSelection = lastSelection
             if (selection.selectedModelId != null) lastSelection = selection
@@ -117,7 +122,8 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
             }
 
             val surfaceActive = footerContext.isDuckAiSelected && !footerContext.isEditing && footerContext.isInputFocused
-            val applies = selection.isNewChat && isOnNonDefaultModel
+            // A sent chat has no chatId until the page reports it.
+            val applies = selection.isNewChat && !awaitingNextChat && isOnNonDefaultModel
             NativeInputFooterState(visible = eligible && surfaceActive && applies && !isDismissed && (shownThisPrompt || nudge.isDue))
         }.distinctUntilChanged()
 
@@ -125,11 +131,22 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
             override val view: DefaultModelNudgeFooterView = footerView
             override val state: Flow<NativeInputFooterState> = state
 
-            override fun onDisplayed(displayed: Boolean) {
-                if (!displayed || shownThisPrompt) return
+            private val handler = Handler(Looper.getMainLooper())
+            private val markSeen = Runnable {
                 shownThisPrompt = true
                 appCoroutineScope.launch { store.markShown() }
             }
+
+            override fun onDisplayed(displayed: Boolean) {
+                handler.removeCallbacks(markSeen)
+                // A send clears the attachment privacy footer a moment before the prompt is counted, which flashes
+                // the nudge into its slot; only a nudge that stays up long enough to be read counts as shown.
+                if (displayed && !shownThisPrompt) handler.postDelayed(markSeen, SEEN_AFTER_MILLIS)
+            }
         }
+    }
+
+    private companion object {
+        const val SEEN_AFTER_MILLIS = 1_000L
     }
 }
