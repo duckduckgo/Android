@@ -948,6 +948,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Überspringen</string>
 
     <!-- Pre-onboarding: import passwords -->
+    <string name="preOnboardingImportYourPasswordsTitle">Importiere deine Passwörter</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Ich übertrage sie von Google oder einem anderen Passwort-Manager. Möglicherweise musst du dein Telefon entsperren oder dich anmelden.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Passwörter importieren</string>
     <string name="preOnboardingImportCompleteTitle">Import abgeschlossen</string>
     <string name="preOnboardingImportCompleteCta">Fortsetzen</string>
     <string name="preOnboardingImportCompleteParsingTitle">Importieren von Passwörtern</string>
