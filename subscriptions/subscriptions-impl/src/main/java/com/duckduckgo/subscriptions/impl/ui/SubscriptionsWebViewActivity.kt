@@ -53,7 +53,7 @@ import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
-import com.duckduckgo.common.ui.view.hide
+import com.duckduckgo.common.ui.view.gone
 import com.duckduckgo.common.ui.view.makeSnackbarWithNoBottomInset
 import com.duckduckgo.common.ui.view.show
 import com.duckduckgo.common.ui.viewbinding.viewBinding
@@ -553,13 +553,11 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
         when (config) {
             is CustomTitle -> {
                 supportActionBar?.setDisplayShowTitleEnabled(true)
-                binding.includeToolbar.logoToolbar.hide()
-                binding.includeToolbar.titleToolbar.hide()
+                binding.includeToolbar.titleToolbar.gone()
                 title = config.title
             }
             DaxSubscription -> {
                 supportActionBar?.setDisplayShowTitleEnabled(false)
-                binding.includeToolbar.logoToolbar.show()
                 binding.includeToolbar.titleToolbar.show()
                 title = null
                 binding.includeToolbar.titleToolbar.text = getString(string.ddg_subscription)

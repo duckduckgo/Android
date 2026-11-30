@@ -30,19 +30,17 @@
         android:theme="@style/Widget.DuckDuckGo.ToolbarTheme"
         app:popupTheme="@style/Widget.DuckDuckGo.PopUpOverflowMenu">
 
-        <androidx.appcompat.widget.AppCompatImageView
-            android:id="@+id/logoToolbar"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            app:srcCompat="@drawable/ic_subs_toolbar_logo" />
-
         <com.duckduckgo.common.ui.view.text.DaxTextView
             android:id="@+id/titleToolbar"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:layout_marginStart="@dimen/keyline_5"
+            android:layout_marginEnd="@dimen/keyline_4"
+            android:drawableStart="@drawable/ic_subs_toolbar_logo"
+            android:drawablePadding="@dimen/keyline_2"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
             app:textType="primary"
             app:typography="h2"
             tools:text="@string/privacyPro" />
