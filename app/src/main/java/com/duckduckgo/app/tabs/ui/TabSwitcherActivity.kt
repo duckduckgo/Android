@@ -1193,6 +1193,7 @@ class TabSwitcherActivity :
     }
 
     private fun onTabDraggingFinished() {
+        viewModel.onTabDraggingFinished()
         tabsAdapter.onDraggingFinished()
 
         tabsRecycler.addItemDecoration(tabItemDecorator)
@@ -1205,6 +1206,7 @@ class TabSwitcherActivity :
             bindTabContextMenu(menu) { action -> viewModel.onTabContextMenuItemClicked(menu.tabId, action) }
             showAnchoredToView(binding.root, viewHolder.itemView)
         }
+        viewModel.onTabContextMenuShown()
     }
 
     private fun onTabDragged() {

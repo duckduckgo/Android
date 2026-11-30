@@ -163,6 +163,8 @@ class TabSwitcherViewModel @Inject constructor(
     private var tabSwitcherPromoHandled = false
 
     private var isTabLongPressMenuEnabled = false
+    private var isTabHeld = false
+    private var isLongPressPixelPending = false
 
     init {
         viewModelScope.launch {
@@ -524,16 +526,33 @@ class TabSwitcherViewModel @Inject constructor(
         )
     }
 
+    fun onTabContextMenuShown() {
+        // The menu opens while the tab is still held, and a drag closes it, so it only counts as used once the tab is let go without one.
+        if (isTabHeld) {
+            isLongPressPixelPending = true
+        } else {
+            fireLongPressPixels()
+        }
+    }
+
+    private fun fireLongPressPixels() {
+        val params = mapOf(Pixel.PixelParameter.BROWSER_MODE to currentMode.value.name.lowercase())
+        pixel.fire(AppPixelName.TAB_MANAGER_LONG_PRESS, params)
+        pixel.fire(AppPixelName.TAB_MANAGER_LONG_PRESS_DAILY, params, type = Daily())
+    }
+
     fun onTabContextMenuItemClicked(
         tabId: String,
         action: TabContextMenuAction,
     ) {
+        pixel.fire(AppPixelName.TAB_MANAGER_LONG_PRESS_MENU_ITEM_CLICKED, mapOf("action" to action.pixelValue))
+
         val tab = tabs.firstOrNull { it.id == tabId } ?: return
         when (action) {
             TabContextMenuAction.SHARE -> shareTabs(listOf(tab))
             TabContextMenuAction.BOOKMARK -> command.value = BookmarkTabsRequest(listOf(tabId))
             TabContextMenuAction.SELECT -> _viewState.update { it.copy(mode = Selection(selectedTabs = listOf(tabId))) }
-            TabContextMenuAction.CLOSE -> onTabCloseInNormalModeRequested(tab)
+            TabContextMenuAction.CLOSE -> onTabCloseInNormalModeRequested(tab, firesClosePixel = false)
             TabContextMenuAction.CLOSE_OTHERS -> closeOtherTabs(listOf(tabId))
         }
     }
@@ -576,15 +595,16 @@ class TabSwitcherViewModel @Inject constructor(
     fun onTabCloseInNormalModeRequested(
         tab: Tab,
         swipeGestureUsed: Boolean = false,
+        firesClosePixel: Boolean = true,
     ) {
         viewModelScope.launch {
             val isLastTab = tabs.size == 1
             if (isLastTab && currentMode.value != BrowserMode.FIRE) {
                 // mark the tab as deletable, the undo snackbar will be shown after tab switcher is closed
-                markTabAsDeletable(tab, swipeGestureUsed)
+                markTabAsDeletable(tab, swipeGestureUsed, firesClosePixel)
                 command.value = Command.CloseAndShowUndoMessage(listOf(tab.id))
             } else {
-                markTabAsDeletable(tab, swipeGestureUsed)
+                markTabAsDeletable(tab, swipeGestureUsed, firesClosePixel)
                 command.value = Command.ShowUndoDeleteTabsMessage(listOf(tab.id))
             }
         }
@@ -593,13 +613,16 @@ class TabSwitcherViewModel @Inject constructor(
     private suspend fun markTabAsDeletable(
         tab: Tab,
         swipeGestureUsed: Boolean,
+        firesClosePixel: Boolean,
     ) {
         tabRepository.markDeletable(tab.tabEntity)
-        val browserModeParams = mapOf(Pixel.PixelParameter.BROWSER_MODE to currentMode.value.name.lowercase())
-        if (swipeGestureUsed) {
-            pixel.fire(AppPixelName.TAB_MANAGER_CLOSE_TAB_SWIPED, browserModeParams)
-        } else {
-            pixel.fire(AppPixelName.TAB_MANAGER_CLOSE_TAB_CLICKED, browserModeParams)
+        if (firesClosePixel) {
+            val browserModeParams = mapOf(Pixel.PixelParameter.BROWSER_MODE to currentMode.value.name.lowercase())
+            if (swipeGestureUsed) {
+                pixel.fire(AppPixelName.TAB_MANAGER_CLOSE_TAB_SWIPED, browserModeParams)
+            } else {
+                pixel.fire(AppPixelName.TAB_MANAGER_CLOSE_TAB_CLICKED, browserModeParams)
+            }
         }
         if (tab is DuckAiTab) {
             pixel.fire(DuckChatPixelName.DUCK_CHAT_TAB_SWITCHER_CLOSE_AI_TAB_COUNT)
@@ -701,15 +724,26 @@ class TabSwitcherViewModel @Inject constructor(
     }
 
     fun onTabDraggingStarted() {
+        isTabHeld = true
+        isLongPressPixelPending = false
         if (!isTabLongPressMenuEnabled) {
             fireRearrangeTabsPixel()
         }
     }
 
     fun onTabDragged() {
+        isLongPressPixelPending = false
         // A long-press that only opens the tab menu is not a rearrange, so the pixel waits for the tab to move.
         if (isTabLongPressMenuEnabled) {
             fireRearrangeTabsPixel()
+        }
+    }
+
+    fun onTabDraggingFinished() {
+        isTabHeld = false
+        if (isLongPressPixelPending) {
+            isLongPressPixelPending = false
+            fireLongPressPixels()
         }
     }
 
@@ -895,12 +929,12 @@ class TabSwitcherViewModel @Inject constructor(
         val showCloseOthers: Boolean,
     )
 
-    enum class TabContextMenuAction {
-        SHARE,
-        BOOKMARK,
-        SELECT,
-        CLOSE,
-        CLOSE_OTHERS,
+    enum class TabContextMenuAction(val pixelValue: String) {
+        SHARE("share"),
+        BOOKMARK("bookmark"),
+        SELECT("select"),
+        CLOSE("close"),
+        CLOSE_OTHERS("close_others"),
     }
 
     sealed class TabItems {

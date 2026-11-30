@@ -1224,7 +1224,7 @@ class TabSwitcherViewModelTest {
     }
 
     @Test
-    fun whenCloseTappedInTabContextMenuThenTabMarkedDeletableAndUndoCommandSent() = runTest {
+    fun whenCloseTappedInTabContextMenuThenTabMarkedDeletableAndUndoCommandSentWithoutClosePixel() = runTest {
         givenTabLongPressMenuEnabled(true)
         val tab = tabList.first()
 
@@ -1233,6 +1233,7 @@ class TabSwitcherViewModelTest {
         verify(mockTabRepository).markDeletable(tab)
         verify(mockCommandObserver).onChanged(commandCaptor.capture())
         assertEquals(Command.ShowUndoDeleteTabsMessage(listOf(tab.tabId)), commandCaptor.lastValue)
+        verify(mockPixel, never()).fire(eq(AppPixelName.TAB_MANAGER_CLOSE_TAB_CLICKED), any(), any(), any())
     }
 
     @Test
@@ -1246,6 +1247,73 @@ class TabSwitcherViewModelTest {
         assertEquals(Command.CloseTabsRequest(tabList.drop(1).map { it.tabId }, true), commandCaptor.lastValue)
         verify(mockPixel, never()).fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS)
         verify(mockPixel, never()).fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS_DAILY, type = Daily())
+    }
+
+    @Test
+    fun whenTabContextMenuShownWhileTabHeldThenLongPressPixelsWaitForTheRelease() = runTest {
+        testee.onTabDraggingStarted()
+        testee.onTabContextMenuShown()
+
+        verify(mockPixel, never()).fire(eq(AppPixelName.TAB_MANAGER_LONG_PRESS), any(), any(), any())
+
+        testee.onTabDraggingFinished()
+
+        val params = mapOf(Pixel.PixelParameter.BROWSER_MODE to "regular")
+        verify(mockPixel).fire(AppPixelName.TAB_MANAGER_LONG_PRESS, params)
+        verify(mockPixel).fire(AppPixelName.TAB_MANAGER_LONG_PRESS_DAILY, params, type = Daily())
+    }
+
+    @Test
+    fun whenTabContextMenuShownAfterTabReleasedThenLongPressPixelsSent() = runTest {
+        testee.onTabDraggingStarted()
+        testee.onTabDraggingFinished()
+        testee.onTabContextMenuShown()
+
+        val params = mapOf(Pixel.PixelParameter.BROWSER_MODE to "regular")
+        verify(mockPixel).fire(AppPixelName.TAB_MANAGER_LONG_PRESS, params)
+        verify(mockPixel).fire(AppPixelName.TAB_MANAGER_LONG_PRESS_DAILY, params, type = Daily())
+    }
+
+    @Test
+    fun whenTabDraggedAfterTabContextMenuShownThenLongPressPixelsNotSent() = runTest {
+        givenTabLongPressMenuEnabled(true)
+
+        testee.onTabDraggingStarted()
+        testee.onTabContextMenuShown()
+        testee.onTabDragged()
+        testee.onTabDraggingFinished()
+
+        verify(mockPixel, never()).fire(eq(AppPixelName.TAB_MANAGER_LONG_PRESS), any(), any(), any())
+        verify(mockPixel, never()).fire(eq(AppPixelName.TAB_MANAGER_LONG_PRESS_DAILY), any(), any(), any())
+    }
+
+    @Test
+    fun whenTabReleasedTwiceThenLongPressPixelsSentOnce() = runTest {
+        testee.onTabDraggingStarted()
+        testee.onTabContextMenuShown()
+        testee.onTabDraggingFinished()
+        testee.onTabDraggingFinished()
+
+        verify(mockPixel, times(1)).fire(eq(AppPixelName.TAB_MANAGER_LONG_PRESS), any(), any(), any())
+    }
+
+    @Test
+    fun whenTabContextMenuItemTappedThenItemClickedPixelSentWithAction() = runTest {
+        prepareSelectionMode()
+        val expectedPixelValues = mapOf(
+            TabContextMenuAction.SHARE to "share",
+            TabContextMenuAction.BOOKMARK to "bookmark",
+            TabContextMenuAction.SELECT to "select",
+            TabContextMenuAction.CLOSE to "close",
+            TabContextMenuAction.CLOSE_OTHERS to "close_others",
+        )
+        assertEquals(TabContextMenuAction.entries.toSet(), expectedPixelValues.keys)
+
+        expectedPixelValues.forEach { (action, pixelValue) ->
+            testee.onTabContextMenuItemClicked(tabList.first().tabId, action)
+
+            verify(mockPixel).fire(AppPixelName.TAB_MANAGER_LONG_PRESS_MENU_ITEM_CLICKED, mapOf("action" to pixelValue))
+        }
     }
 
     @Test
