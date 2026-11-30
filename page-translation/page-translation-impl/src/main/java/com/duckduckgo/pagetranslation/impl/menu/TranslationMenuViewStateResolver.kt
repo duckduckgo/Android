@@ -55,7 +55,7 @@ class RealTranslationMenuViewStateResolver @Inject constructor() : TranslationMe
         return when (snapshot.session) {
             SessionState.Translated -> TranslationMenuViewState.ShowOriginal
             is SessionState.Translating -> TranslationMenuViewState.InProgress
-            SessionState.Downloading -> translate(snapshot, enabled = false)
+            is SessionState.Downloading -> translate(snapshot, enabled = false)
             SessionState.Idle -> translate(snapshot, enabled = true)
         }
     }

@@ -22,13 +22,18 @@ import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDirectories
+import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState
+import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
 import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.PageUnit
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.offer.Detection
+import com.duckduckgo.pagetranslation.impl.session.SessionState.Downloading
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translating
+import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +46,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 class RealTranslationSessionTest {
     @get:Rule
@@ -50,14 +60,23 @@ class RealTranslationSessionTest {
     private val engine = FakeTranslationEngine()
     private val isVisible = MutableStateFlow(true)
     private val state = MutableStateFlow<SessionState>(Idle)
+    private var installedPairs = setOf(PAIR)
+    private val directories: LanguagePackDirectories = mock { on { getInstalledPairs() } doReturn installedPairs }
+    private val downloadStates = MutableStateFlow<LanguagePackDownloadState>(LanguagePackDownloadState.Idle)
+    private val scheduler: LanguagePackScheduler = mock { on { getDownloadStateFlow(PAIR) } doReturn downloadStates }
+    private val downloadPrompt: LanguagePackDownloadPrompt = mock()
     private val session = RealTranslationSession(
-        TIME_ORIGIN,
-        messaging,
-        engine,
-        RealTranslationBatchPlanner(),
-        isVisible,
-        { state.value = it },
-        CoroutineScope(coroutineRule.testDispatcher),
+        timeOrigin = TIME_ORIGIN,
+        messaging = messaging,
+        engine = engine,
+        planner = RealTranslationBatchPlanner(),
+        directories = directories,
+        scheduler = scheduler,
+        downloadPrompt = lazyOf(downloadPrompt),
+        isVisible = isVisible,
+        onStateChanged = { state.value = it },
+        scope = CoroutineScope(coroutineRule.testDispatcher),
+        io = coroutineRule.testDispatcher,
     )
 
     @Test
@@ -268,6 +287,90 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(Translated, state.value)
+    }
+
+    @Test
+    fun askToDownloadThePackWhenItIsNotInstalled() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+
+        translate()
+
+        verify(downloadPrompt).requestDownload(PAIR)
+        assertEquals(Idle, state.value)
+        assertEquals(emptyList<Double>(), messaging.injected)
+    }
+
+    @Test
+    fun downloadThePackIntoTheFirst80PercentThenTranslateTheRest() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        messaging.units = listOf(plain(0, "a", vp = true), html(1, "b"))
+        engine.holdBatchStartingWith("b")
+
+        session.downloadAndTranslate(PAIR)
+        runCurrent()
+        verify(scheduler).download(PAIR)
+        assertEquals(Downloading(progress = 0f), state.value)
+
+        downloadStates.value = LanguagePackDownloadState.InProgress(downloadedBytes = 50, totalBytes = 100)
+        runCurrent()
+        assertProgress(0.4f)
+
+        downloadStates.value = LanguagePackDownloadState.Downloaded
+        runCurrent()
+        assertProgress(0.9f)
+        assertEquals(listOf(listOf(0)), messaging.appliedIds)
+    }
+
+    @Test
+    fun waitForTheNewDownloadWhenAnEarlierOneOfThePairAlreadyEnded() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        messaging.units = listOf(plain(0, "a", vp = true))
+        downloadStates.value = LanguagePackDownloadState.Downloaded
+
+        session.downloadAndTranslate(PAIR)
+        runCurrent()
+        assertEquals(Downloading(progress = 0f), state.value)
+
+        downloadStates.value = LanguagePackDownloadState.InProgress(downloadedBytes = 0, totalBytes = 100)
+        runCurrent()
+        downloadStates.value = LanguagePackDownloadState.Downloaded
+        runCurrent()
+        assertEquals(Translated, state.value)
+    }
+
+    @Test
+    fun goBackToIdleWhenTheDownloadFails() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        session.downloadAndTranslate(PAIR)
+        runCurrent()
+
+        downloadStates.value = LanguagePackDownloadState.InProgress(downloadedBytes = 0, totalBytes = 100)
+        runCurrent()
+        downloadStates.value = LanguagePackDownloadState.Failed(LanguagePackDownloadState.Failed.Reason.DOWNLOAD_ERROR)
+        runCurrent()
+
+        assertEquals(Idle, state.value)
+        assertEquals(emptyList<Double>(), messaging.injected)
+    }
+
+    @Test
+    fun translateWithoutDownloadingWhenThePackIsAlreadyInstalled() = runSessionTest {
+        messaging.units = listOf(plain(0, "a", vp = true))
+
+        session.downloadAndTranslate(PAIR)
+        runCurrent()
+
+        verify(scheduler, never()).download(PAIR)
+        assertEquals(Translated, state.value)
+    }
+
+    private fun assertProgress(expected: Float) {
+        val progress = when (val current = state.value) {
+            is Downloading -> current.progress
+            is Translating -> current.progress
+            else -> throw AssertionError("No progress in ${'$'}current")
+        }
+        assertEquals(expected, progress, 0.001f)
     }
 
     private fun runSessionTest(block: suspend TestScope.() -> Unit) = coroutineRule.testScope.runTest { block() }

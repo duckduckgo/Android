@@ -26,12 +26,14 @@ sealed interface SessionState {
     data object Idle : SessionState
 
     /**
-     * The language pack for the pair is being downloaded, so translating cannot start yet.
+     * The language pack for the pair is being downloaded, so translating cannot start yet. [progress] is how much of the progress
+     * bar is filled: the download fills it up to 0.8.
      */
-    data object Downloading : SessionState
+    data class Downloading(val progress: Float) : SessionState
 
     /**
-     * The page content is being translated. [progress] is how much of the progress bar is filled, from 0 to 1.
+     * The page content is being translated. [progress] is how much of the progress bar is filled, from 0 to 1, with a download
+     * that came first counted in.
      */
     data class Translating(val progress: Float) : SessionState
 

@@ -20,7 +20,7 @@ import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.session.SessionState
-import com.duckduckgo.pagetranslation.impl.translate.TranslateRequest
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -51,9 +51,9 @@ class VisibleTabHolderTest {
         }
     }
 
-    private val translateRequest: TranslateRequest = mock()
+    private val tabTranslation: TabTranslation = mock()
 
-    private fun tab(source: FakeSource = FakeSource()) = TabMenu(source, translateRequest, holder, RealTranslationMenuViewStateResolver())
+    private fun tab(source: FakeSource = FakeSource()) = TabMenu(source, tabTranslation, holder, RealTranslationMenuViewStateResolver())
 
     private val translate = TranslationMenuViewState.Translate("en", enabled = true)
 
@@ -150,16 +150,16 @@ class VisibleTabHolderTest {
 
         holder.onRowTapped()
 
-        verify(translateRequest).translate(pair)
+        verify(tabTranslation).translate(pair)
     }
 
     @Test
     fun whenRowTappedWhileDownloadingThenNothingHappens() {
-        tab(FakeSource(state = SessionState.Downloading)).onTabStateChanged(isVisible = true, TabContent.WebPage)
+        tab(FakeSource(state = SessionState.Downloading(progress = 0f))).onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         holder.onRowTapped()
 
-        verify(translateRequest, never()).translate(pair)
+        verify(tabTranslation, never()).translate(pair)
     }
 
     @Test

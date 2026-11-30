@@ -32,7 +32,7 @@ class RealTranslationMenuViewStateResolverTest {
     private val offersWithRow = listOf(TranslationOffer.BannerAndMenuRow, TranslationOffer.MenuRowOnly)
     private val allStates = listOf(
         SessionState.Idle,
-        SessionState.Downloading,
+        SessionState.Downloading(progress = 0f),
         SessionState.Translating(progress = 0f),
         SessionState.Translated,
     )
@@ -64,9 +64,13 @@ class RealTranslationMenuViewStateResolverTest {
     @Test
     fun whenDownloadingThenTranslateIsDisabled() {
         for (offer in offersWithRow) {
-            assertEquals(offer.toString(), TranslationMenuViewState.Translate("en", enabled = false), viewState(SessionState.Downloading, offer))
+            assertEquals(
+                offer.toString(),
+                TranslationMenuViewState.Translate("en", enabled = false),
+                viewState(SessionState.Downloading(progress = 0f), offer),
+            )
         }
-        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Downloading, TranslationOffer.None))
+        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Downloading(progress = 0f), TranslationOffer.None))
     }
 
     @Test
@@ -86,7 +90,7 @@ class RealTranslationMenuViewStateResolverTest {
     @Test
     fun whenThereIsNoPairThenTranslateIsHidden() {
         assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Idle, pair = null))
-        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Downloading, pair = null))
+        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Downloading(progress = 0f), pair = null))
     }
 
     @Test

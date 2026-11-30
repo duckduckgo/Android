@@ -144,7 +144,7 @@ class LanguagePackSheetPresenterTest {
         sheet()!!.requireView().findViewById<View>(R.id.languagePackSheetButton).performClick()
         hostFragment.childFragmentManager.executePendingTransactions()
 
-        verify(tabTranslation).translate(pair)
+        verify(tabTranslation).downloadAndTranslate(pair)
         assertNull(sheet())
     }
 

@@ -18,7 +18,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.api.TabContent
-import com.duckduckgo.pagetranslation.impl.translate.TranslateRequest
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +32,7 @@ import javax.inject.Inject
 @SingleIn(FragmentScope::class)
 class TabMenu @Inject constructor(
     private val source: TranslationMenuSource,
-    private val translateRequest: TranslateRequest,
+    private val tabTranslation: TabTranslation,
     private val visibleTab: VisibleTabHolder,
     private val resolver: TranslationMenuViewStateResolver,
 ) {
@@ -64,7 +64,7 @@ class TabMenu @Inject constructor(
 
     fun onRowTapped() {
         when (val viewState = current()) {
-            is TranslationMenuViewState.Translate -> if (viewState.enabled) source.pair.value?.let(translateRequest::translate)
+            is TranslationMenuViewState.Translate -> if (viewState.enabled) source.pair.value?.let(tabTranslation::translate)
             TranslationMenuViewState.ShowOriginal -> source.showOriginal()
             TranslationMenuViewState.InProgress, TranslationMenuViewState.Hidden -> Unit
         }

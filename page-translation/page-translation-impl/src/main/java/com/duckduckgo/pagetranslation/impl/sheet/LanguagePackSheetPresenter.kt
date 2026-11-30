@@ -32,7 +32,7 @@ import javax.inject.Inject
 
 /**
  * Asks for confirmation in a [LanguagePackSheetFragment] shown in the host's child fragment manager, then hands the
- * confirmed pair to [TabTranslation].
+ * confirmed pair to [TabTranslation], which downloads its language pack and translates the page.
  */
 @SingleIn(FragmentScope::class)
 @ContributesBinding(FragmentScope::class, binding = binding<LanguagePackDownloadPrompt>())
@@ -49,7 +49,7 @@ class LanguagePackSheetPresenter @Inject constructor(
     fun listen(webView: WebView) {
         val fragment = hostFragment(webView) ?: return
         fragment.childFragmentManager.setFragmentResultListener(LanguagePackSheetFragment.RESULT_KEY, fragment.viewLifecycleOwner) { _, result ->
-            tabTranslation.translate(LanguagePackSheetFragment.pairFromResult(result))
+            tabTranslation.downloadAndTranslate(LanguagePackSheetFragment.pairFromResult(result))
         }
     }
 
