@@ -113,14 +113,15 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
             val previousSelection = lastSelection
             if (selection.selectedModelId != null) lastSelection = selection
 
-            val isOnNonDefaultModel = selection.selectedModelId != null && selection.selectedModelId != defaultModelId
-            if (eligible && !nudge.shown && isOnNonDefaultModel && selection.switchedFrom(previousSelection) != null) {
-                appCoroutineScope.launch { store.recordNonDefaultPick() }
-            }
-
             // The setting opens in the Duck.ai page, which the browser's own input does not have.
             val hasDuckAiPage = footerContext.inputContext != NativeInputState.InputContext.BROWSER
             val surfaceActive = hasDuckAiPage && footerContext.isDuckAiSelected && !footerContext.isEditing && footerContext.isInputFocused
+
+            val isOnNonDefaultModel = selection.selectedModelId != null && selection.selectedModelId != defaultModelId
+            // Every attached input sees the same tab's model, so only the one the user is typing in counts the pick.
+            if (eligible && surfaceActive && !nudge.shown && isOnNonDefaultModel && selection.switchedFrom(previousSelection) != null) {
+                appCoroutineScope.launch { store.recordNonDefaultPick() }
+            }
             // A sent chat has no chatId until the page reports it.
             val applies = selection.isNewChat && !awaitingNextChat && isOnNonDefaultModel
             NativeInputFooterState(visible = eligible && surfaceActive && applies && !isDismissed && (shownThisPrompt || nudge.isDue))

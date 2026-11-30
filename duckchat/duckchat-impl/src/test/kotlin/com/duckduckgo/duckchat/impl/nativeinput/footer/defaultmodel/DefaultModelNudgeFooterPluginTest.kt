@@ -28,6 +28,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import app.cash.turbine.turbineScope
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.common.test.CoroutineTestRule
@@ -225,6 +226,27 @@ class DefaultModelNudgeFooterPluginTest {
             assertTrue(awaitItem().visible)
             assertFalse(store.state.first().shown)
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenAnotherInputSeesThePickThenOnlyTheFocusedDuckAiInputCountsIt() = runTest {
+        val browserInput = MutableStateFlow(duckAiContext().copy(inputContext = NativeInputState.InputContext.BROWSER))
+        val unfocusedChatInput = MutableStateFlow(duckAiContext(isInputFocused = false))
+        val focusedInput = testee.createFooter(context, hostContext, host).state
+        val otherInputs = listOf(
+            testee.createFooter(context, browserInput, host).state,
+            testee.createFooter(context, unfocusedChatInput, host).state,
+        )
+
+        turbineScope {
+            val collectors = (otherInputs + focusedInput).map { it.testIn(backgroundScope) }
+            collectors.forEach { it.awaitItem() }
+
+            pick(SONNET)
+
+            assertEquals(1, store.state.first().nonDefaultPicks)
+            collectors.forEach { it.cancelAndIgnoreRemainingEvents() }
         }
     }
 
