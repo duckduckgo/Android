@@ -63,15 +63,19 @@ interface TranslationSession {
     fun end()
 }
 
+/** The viewport of the page couldn't be translated into [pair]. [hasAppliedUnits] when part of it was written. */
+data class TranslationFailure(val pair: LanguagePair, val hasAppliedUnits: Boolean)
+
 interface TranslationSessionFactory {
     /**
      * Creates a session for the document whose `performance.timeOrigin` is [timeOrigin]. It reports its progress to
-     * [onStateChanged] and, while [isVisible] is false, waits between batches.
+     * [onStateChanged], a failed viewport to [onFailed] and, while [isVisible] is false, waits between batches.
      */
     fun create(
         timeOrigin: Double,
         isVisible: StateFlow<Boolean>,
         onStateChanged: (SessionState) -> Unit,
+        onFailed: (TranslationFailure) -> Unit,
     ): TranslationSession
 }
 
@@ -92,6 +96,7 @@ class RealTranslationSessionFactory @Inject constructor(
         timeOrigin: Double,
         isVisible: StateFlow<Boolean>,
         onStateChanged: (SessionState) -> Unit,
+        onFailed: (TranslationFailure) -> Unit,
     ): TranslationSession = RealTranslationSession(
         timeOrigin = timeOrigin,
         messaging = messaging,
@@ -102,6 +107,7 @@ class RealTranslationSessionFactory @Inject constructor(
         downloadPrompt = downloadPrompt,
         isVisible = isVisible,
         onStateChanged = onStateChanged,
+        onFailed = onFailed,
         scope = sessionScope,
         io = dispatchers.io(),
     )
@@ -118,6 +124,7 @@ class RealTranslationSession(
     private val downloadPrompt: LanguagePackDownloadPrompt,
     private val isVisible: StateFlow<Boolean>,
     private val onStateChanged: (SessionState) -> Unit,
+    private val onFailed: (TranslationFailure) -> Unit,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
 ) : TranslationSession {
@@ -185,7 +192,7 @@ class RealTranslationSession(
         for (batch in viewport) {
             val count = translateBatch(pair, batch)
             if (count == null) {
-                reportState(if (written > 0) SessionState.Translated else SessionState.Idle)
+                fail(pair, hasAppliedUnits = written > 0)
                 return
             }
             written += count
@@ -193,7 +200,7 @@ class RealTranslationSession(
             reportProgress(done, total)
         }
         if (written == 0) {
-            reportState(SessionState.Idle)
+            fail(pair, hasAppliedUnits = false)
             return
         }
 
@@ -203,6 +210,11 @@ class RealTranslationSession(
             reportProgress(done, total)
         }
         reportState(SessionState.Translated)
+    }
+
+    private fun fail(pair: LanguagePair, hasAppliedUnits: Boolean) {
+        onFailed(TranslationFailure(pair, hasAppliedUnits))
+        reportState(if (hasAppliedUnits) SessionState.Translated else SessionState.Idle)
     }
 
     private fun reportState(state: SessionState) {

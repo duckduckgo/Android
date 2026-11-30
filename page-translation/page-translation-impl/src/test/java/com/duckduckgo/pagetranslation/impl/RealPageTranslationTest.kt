@@ -32,7 +32,8 @@ class RealPageTranslationTest {
     private val attachedWebView = AttachedWebView()
     private val messaging: PageTranslationMessaging = mock()
     private val tabTranslation: TabTranslation = mock()
-    private val pageTranslation = RealPageTranslation(mock(), attachedWebView, mock(), mock(), messaging, tabTranslation)
+    private val tabTranslations = RealWebViewTabTranslations()
+    private val pageTranslation = RealPageTranslation(mock(), attachedWebView, mock(), mock(), messaging, tabTranslation, tabTranslations)
     private val webView: WebView = mock()
 
     @Test
@@ -64,6 +65,21 @@ class RealPageTranslationTest {
 
         assertSame(webView, attachedWebView.webView)
         verify(tabTranslation, times(1)).endSession()
+    }
+
+    @Test
+    fun findTheTabsTranslationByItsAttachedWebViewOnly() {
+        val previous: WebView = mock()
+        pageTranslation.attach(previous)
+
+        pageTranslation.attach(webView)
+
+        assertSame(tabTranslation, tabTranslations.get(webView))
+        assertNull(tabTranslations.get(previous))
+
+        pageTranslation.detach(webView)
+
+        assertNull(tabTranslations.get(webView))
     }
 
     @Test

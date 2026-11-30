@@ -44,6 +44,7 @@ class RealPageTranslation @Inject constructor(
     private val tabMenu: TabMenu,
     private val messaging: PageTranslationMessaging,
     private val tabTranslation: TabTranslation,
+    private val tabTranslations: WebViewTabTranslations,
 ) : PageTranslation {
 
     override val progress: StateFlow<TranslationProgress> = MutableStateFlow(TranslationProgress.Idle)
@@ -52,7 +53,9 @@ class RealPageTranslation @Inject constructor(
 
     override fun attach(tabId: String, webView: WebView) {
         tabTranslation.endSession()
+        attachedWebView.webView?.let(tabTranslations::remove)
         attachedWebView.attach(webView)
+        tabTranslations.put(webView, tabTranslation)
         messaging.register(webView)
         sheetPresenter.listen(webView)
         tabMenu.onAttached(tabId)
@@ -62,6 +65,7 @@ class RealPageTranslation @Inject constructor(
         if (attachedWebView.webView !== webView) return
 
         attachedWebView.detach(webView)
+        tabTranslations.remove(webView)
         tabMenu.onDetached()
         tabTranslation.endSession()
     }

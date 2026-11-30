@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.session
 
 import androidx.annotation.MainThread
 import com.duckduckgo.di.scopes.FragmentScope
+import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -30,13 +31,23 @@ interface TabTranslation {
     /** The current document's translation, [SessionState.Idle] without one. */
     val state: StateFlow<SessionState>
 
-    /** Starts a session for the document whose `performance.timeOrigin` is [timeOrigin], ending the previous one. */
+    /**
+     * Starts a session for the document at [url] whose `performance.timeOrigin` is [timeOrigin], ending the previous one. Translates
+     * it straight away when a [retry] reloaded that page.
+     */
     @MainThread
-    fun startSession(timeOrigin: Double)
+    fun startSession(timeOrigin: Double, url: String)
 
     /** Ends the current session, if any, and drops its results. */
     @MainThread
     fun endSession()
+
+    /**
+     * Ends the session when the tab starts loading a page other than [url]. A late start for the session's own document, or a
+     * History API navigation that doesn't start a page, keeps it.
+     */
+    @MainThread
+    fun onPageStarted(url: String?)
 
     /** While the tab is hidden, translation waits between batches. */
     @MainThread
@@ -48,28 +59,58 @@ interface TabTranslation {
      */
     @MainThread
     fun translate(pair: LanguagePair)
+
+    /** Stops translating and reloads the page, because a translated page can't be restored in place. */
+    @MainThread
+    fun showOriginal()
+
+    /**
+     * Translates again after the viewport failed. Translates the page as it is when nothing was written, and otherwise reloads it
+     * and translates the reloaded page once its session starts, because a page that's partly translated can't be extracted again.
+     */
+    @MainThread
+    fun retry()
 }
 
 @SingleIn(FragmentScope::class)
 @ContributesBinding(FragmentScope::class)
 class RealTabTranslation @Inject constructor(
     private val sessionFactory: TranslationSessionFactory,
+    private val attachedWebView: AttachedWebView,
 ) : TabTranslation {
     private val isVisible = MutableStateFlow(false)
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
     override val state: StateFlow<SessionState> = _state
 
     private var session: TranslationSession? = null
+    private var documentUrl: String? = null
+    private var failure: TranslationFailure? = null
+    private var retryAfterReload: PendingRetry? = null
 
-    override fun startSession(timeOrigin: Double) {
+    override fun startSession(timeOrigin: Double, url: String) {
+        val retry = retryAfterReload?.takeIf { it.url == url }
         endSession()
-        session = sessionFactory.create(timeOrigin, isVisible) { _state.value = it }
+        session = sessionFactory.create(
+            timeOrigin = timeOrigin,
+            isVisible = isVisible,
+            onStateChanged = { _state.value = it },
+            onFailed = { failure = it },
+        )
+        documentUrl = url
+        retry?.let { translate(it.pair) }
     }
 
     override fun endSession() {
         session?.end()
         session = null
+        documentUrl = null
+        failure = null
+        retryAfterReload = null
         _state.value = SessionState.Idle
+    }
+
+    override fun onPageStarted(url: String?) {
+        if (session != null && url != documentUrl) endSession()
     }
 
     override fun setVisible(isVisible: Boolean) {
@@ -77,6 +118,27 @@ class RealTabTranslation @Inject constructor(
     }
 
     override fun translate(pair: LanguagePair) {
+        failure = null
         session?.translate(pair)
     }
+
+    override fun showOriginal() {
+        endSession()
+        attachedWebView.webView?.reload()
+    }
+
+    override fun retry() {
+        val failure = failure ?: return
+        if (!failure.hasAppliedUnits) {
+            translate(failure.pair)
+            return
+        }
+
+        val url = documentUrl ?: return
+        endSession()
+        retryAfterReload = PendingRetry(url, failure.pair)
+        attachedWebView.webView?.reload()
+    }
+
+    private class PendingRetry(val url: String, val pair: LanguagePair)
 }

@@ -62,6 +62,7 @@ class RealTranslationSessionTest {
     private val engine = FakeTranslationEngine()
     private val isVisible = MutableStateFlow(true)
     private val state = MutableStateFlow<SessionState>(Idle)
+    private val failures = mutableListOf<TranslationFailure>()
     private var installedPairs = setOf(PAIR)
     private val directories: LanguagePackDirectories = mock { on { getInstalledPairs() } doReturn installedPairs }
     private val downloadStates = MutableStateFlow<LanguagePackDownloadState>(LanguagePackDownloadState.InProgress(0, 0))
@@ -80,6 +81,7 @@ class RealTranslationSessionTest {
         downloadPrompt = downloadPrompt,
         isVisible = isVisible,
         onStateChanged = { state.value = it },
+        onFailed = { failures += it },
         scope = CoroutineScope(coroutineRule.testDispatcher),
         io = coroutineRule.testDispatcher,
     )
@@ -167,6 +169,7 @@ class RealTranslationSessionTest {
 
         assertEquals(Translated, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
     }
 
     @Test
@@ -177,6 +180,7 @@ class RealTranslationSessionTest {
 
         assertEquals(Idle, state.value)
         assertEquals(emptyList<List<Int>>(), messaging.appliedIds)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
     }
 
     @Test
@@ -187,6 +191,7 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(Idle, state.value)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
     }
 
     @Test
@@ -198,6 +203,7 @@ class RealTranslationSessionTest {
 
         assertEquals(Idle, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
     }
 
     @Test
@@ -207,6 +213,7 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(Idle, state.value)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
     }
 
     @Test
@@ -217,6 +224,7 @@ class RealTranslationSessionTest {
 
         assertEquals(Translated, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
+        assertEquals(emptyList<TranslationFailure>(), failures)
     }
 
     @Test
@@ -421,6 +429,7 @@ class RealTranslationSessionTest {
 
         assertEquals(Idle, state.value)
         assertEquals(emptyList<Double>(), messaging.injected)
+        assertEquals(emptyList<TranslationFailure>(), failures)
     }
 
     private fun assertProgress(expected: Float) {
