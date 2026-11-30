@@ -51,6 +51,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -931,37 +932,44 @@ class DataClearingTest {
         verify(mockDataClearingTrigger, never()).clearData(any())
     }
 
-    // --- clearContextualChatDataIfNeeded tests ---
-
     @Test
-    fun whenClearSingleTabDataWithContextualChatAndDuckAiChatsEnabled_thenDeleteContextualChat() = runTest {
+    fun whenReplacingTabRemovesContextualChatUrl_thenDeleteContextualChat() = runTest {
+        val chatUrl = "https://duck.ai/chat?chatID=contextual-123"
+        val clearRequest = setOf(ClearableData.DuckChats.SelectedForMode(setOf(chatUrl), BrowserMode.REGULAR))
+        var storedChatUrl: String? = chatUrl
         whenever(mockTabVisitedSitesRepository.getVisitedSites("tab1")).thenReturn(emptySet())
         whenever(mockTabRepository.getTab("tab1")).thenReturn(null)
         configureManualOptions(setOf(FireClearOption.DUCKAI_CHATS))
-        whenever(mockContextualDataStore.getTabChatUrl("tab1")).thenReturn("https://duck.ai/chat?chatID=contextual-123")
+        whenever(mockContextualDataStore.getTabChatUrl("tab1")).thenAnswer { storedChatUrl }
+        whenever(mockTabOperations.replaceTabWithNewTab(eq("tab1"), anyOrNull())).thenAnswer {
+            storedChatUrl = null
+            Unit
+        }
+        whenever(mockDataClearingTrigger.clearData(clearRequest)).thenAnswer {
+            assertNull(storedChatUrl)
+            Unit
+        }
 
         testee.clearSingleTabData("tab1", browserMode = BrowserMode.REGULAR)
 
-        verify(
-            mockDataClearingTrigger,
-        ).clearData(setOf(ClearableData.DuckChats.SelectedForMode(setOf("https://duck.ai/chat?chatID=contextual-123"), BrowserMode.REGULAR)))
-        verify(mockContextualDataStore).clearTabChatUrl("tab1")
+        verify(mockDataClearingTrigger).clearData(clearRequest)
     }
 
     @Test
     fun whenClearSingleTabDataWithContextualChatAndDuckAiChatsDisabled_thenDoNotDeleteContextualChat() = runTest {
+        val chatUrl = "https://duck.ai/chat?chatID=contextual-123"
         whenever(mockTabVisitedSitesRepository.getVisitedSites("tab1")).thenReturn(emptySet())
         whenever(mockTabRepository.getTab("tab1")).thenReturn(null)
         configureManualOptions(emptySet())
+        whenever(mockContextualDataStore.getTabChatUrl("tab1")).thenReturn(chatUrl)
 
         testee.clearSingleTabData("tab1", browserMode = BrowserMode.REGULAR)
 
-        verify(mockContextualDataStore, never()).getTabChatUrl(any())
-        verify(mockContextualDataStore, never()).clearTabChatUrl(any())
+        verify(mockDataClearingTrigger, never()).clearData(setOf(ClearableData.DuckChats.SelectedForMode(setOf(chatUrl), BrowserMode.REGULAR)))
     }
 
     @Test
-    fun whenClearSingleTabDataWithNoContextualChatUrlAndDuckAiChatsEnabled_thenStillClearStoreEntries() = runTest {
+    fun whenClearSingleTabDataWithNoContextualChatUrlAndDuckAiChatsEnabled_thenDoNotDeleteContextualChat() = runTest {
         whenever(mockTabVisitedSitesRepository.getVisitedSites("tab1")).thenReturn(emptySet())
         whenever(mockTabRepository.getTab("tab1")).thenReturn(null)
         configureManualOptions(setOf(FireClearOption.DUCKAI_CHATS))
@@ -969,7 +977,7 @@ class DataClearingTest {
 
         testee.clearSingleTabData("tab1", browserMode = BrowserMode.REGULAR)
 
-        verify(mockContextualDataStore).clearTabChatUrl("tab1")
+        verify(mockDataClearingTrigger, never()).clearData(any())
     }
 
     @Test
