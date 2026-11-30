@@ -91,21 +91,12 @@ class TabSuggestionsTest {
     }
 
     @Test
-    fun `when there are more tabs than rows then keeps the first five`() {
-        val tabs = (1..8).map { TabAttachment(tabId = "tab$it", title = "Tab $it", url = "https://example.com/$it") }
-
-        val result = suggest(candidates = tabs)
-
-        assertEquals(listOf("tab1", "tab2", "tab3", "tab4", "tab5"), result.ids())
-    }
-
-    @Test
     fun `when the current tab is past the fifth row then it still leads`() {
         val tabs = (1..8).map { TabAttachment(tabId = "tab$it", title = "Tab $it", url = "https://example.com/$it") }
 
         val result = suggest(candidates = tabs, currentTabId = "tab7")
 
-        assertEquals(listOf("tab7", "tab1", "tab2", "tab3", "tab4"), result.ids())
+        assertEquals(listOf("tab7", "tab1", "tab2", "tab3", "tab4", "tab5", "tab6", "tab8"), result.ids())
     }
 
     @Test

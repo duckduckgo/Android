@@ -1,0 +1,102 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.browsermode.api.BrowserModeDataProvider
+import com.duckduckgo.codegen.annotations.ContributesViewModel
+import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.di.scopes.ViewScope
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+/** The tabs to offer while the caret of a native input sits in an `@` mention. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@ContributesViewModel(ViewScope::class)
+class TabSuggestionsViewModel @Inject constructor(
+    private val tabRepositoryProvider: BrowserModeDataProvider<TabRepository>,
+    private val browserMode: BrowserMode,
+    private val tabAttachmentRepository: TabAttachmentRepository,
+    private val tabAttachmentResolver: TabAttachmentResolver,
+    private val duckChatFeature: DuckChatFeature,
+    private val dispatchers: DispatcherProvider,
+) : ViewModel() {
+
+    /** [tag] is the mention [suggestions] answer, so picking a row knows which text to remove. Null when there is no mention. */
+    data class ViewState(
+        val tag: TagQuery? = null,
+        val suggestions: List<TabSuggestion> = emptyList(),
+    )
+
+    private data class Mention(
+        val inputTabId: String,
+        val tag: TagQuery,
+    )
+
+    private val mention = MutableStateFlow<Mention?>(null)
+
+    val viewState: StateFlow<ViewState> = mention
+        .flatMapLatest { mention ->
+            if (mention == null) {
+                flowOf(ViewState())
+            } else {
+                tabAttachmentRepository.attachments(mention.inputTabId).mapLatest { attached ->
+                    ViewState(tag = mention.tag, suggestions = suggestions(mention, attached))
+                }
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ViewState())
+
+    fun onInputChanged(
+        inputTabId: String,
+        text: String,
+        selectionStart: Int,
+        selectionEnd: Int,
+    ) {
+        mention.value = TagDetector.detect(text, selectionStart, selectionEnd)?.let { Mention(inputTabId, it) }
+    }
+
+    private suspend fun suggestions(
+        mention: Mention,
+        attached: List<TabAttachment>,
+    ): List<TabSuggestion> = withContext(dispatchers.io()) {
+        if (!duckChatFeature.chatTabAttachments().isEnabled()) return@withContext emptyList()
+        val recentTabs = tabRepositoryProvider.forMode(browserMode).getTabs().sortedWith(compareByDescending { it.lastAccessTime })
+        // Matched on each tab's own title and URL, so only the pages of the tabs that make the list are read.
+        val rows = tabSuggestions(
+            candidates = recentTabs.map { TabAttachment(tabId = it.tabId, title = it.title.orEmpty(), url = it.url.orEmpty()) },
+            currentTabId = mention.inputTabId,
+            attachedTabIds = attached.mapTo(HashSet()) { it.tabId },
+            query = mention.tag.query,
+            limit = tabAttachmentRepository.limit(),
+        )
+        val pages = tabAttachmentResolver.firstAttachable(rows.map { it.tab.tabId }, MAX_TAB_SUGGESTIONS, browserMode).associateBy { it.tabId }
+        rows.mapNotNull { row -> pages[row.tab.tabId]?.let { row.copy(tab = it) } }
+    }
+}

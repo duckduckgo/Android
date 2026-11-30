@@ -25,7 +25,8 @@ data class TabSuggestion(
 const val MAX_TAB_SUGGESTIONS = 5
 
 /**
- * The tabs to offer for the `@` [query], from [candidates] in most-recently-used order.
+ * The tabs to offer for the `@` [query], from [candidates] in most-recently-used order, best first. The list shows the first
+ * [MAX_TAB_SUGGESTIONS] of them that can be attached.
  *
  * Attached tabs are left out. A tab matches when its title or URL contains [query], title matches first, and the current tab
  * leads whenever it is listed. Once [limit] tabs are attached the rows stay visible but disabled.
@@ -47,6 +48,5 @@ fun tabSuggestions(
     val enabled = attachedTabIds.size < limit
     return matching
         .sortedByDescending { it.tabId == currentTabId }
-        .take(MAX_TAB_SUGGESTIONS)
         .map { TabSuggestion(tab = it, enabled = enabled) }
 }
