@@ -22,9 +22,11 @@ import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserDetector
 import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserSystemSettings
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPrompts.Command
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPrompts.SetAsDefaultActionTrigger.MENU
+import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPrompts.SetAsDefaultActionTrigger.MESSAGE
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPrompts.SetAsDefaultActionTrigger.PROMPT
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPromptsImpl.Companion.FALLBACK_TO_DEFAULT_APPS_SCREEN_THRESHOLD_MILLIS
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPromptsImpl.Companion.PIXEL_PARAM_KEY_STAGE
+import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPromptsImpl.Companion.PIXEL_PARAM_KEY_TRIGGER
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPromptsImpl.FeatureSettingsConfigModel
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.store.DefaultBrowserPromptsAppUsageRepository
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.store.DefaultBrowserPromptsDataStore
@@ -39,6 +41,7 @@ import com.duckduckgo.app.pixels.AppPixelName.SET_AS_DEFAULT_PROMPT_CLICK
 import com.duckduckgo.app.pixels.AppPixelName.SET_AS_DEFAULT_PROMPT_DISMISSED
 import com.duckduckgo.app.pixels.AppPixelName.SET_AS_DEFAULT_PROMPT_DO_NOT_ASK_AGAIN_CLICK
 import com.duckduckgo.app.pixels.AppPixelName.SET_AS_DEFAULT_PROMPT_IMPRESSION
+import com.duckduckgo.app.pixels.AppPixelName.SET_AS_DEFAULT_SYSTEM_DIALOG_CLICK
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.browser.api.UserBrowserProperties
 import com.duckduckgo.common.test.CoroutineTestRule
@@ -73,6 +76,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -509,6 +513,62 @@ class AdditionalDefaultBrowserPromptsImplTest {
         testee.onSystemDefaultBrowserDialogSuccess(trigger = MENU)
 
         verify(nextStepsSetAsDefaultPromptMetricsMock, never()).onPromptDefaultBrowserSet()
+    }
+
+    @Test
+    fun `if system dialog opened by the menu sets the browser as default, then stop the flow and hide the menu item and message`() = runTest {
+        val dataStoreMock = createDataStoreFake(
+            initialStage = Stage.STAGE_3,
+            initialShowPopupMenuItem = true,
+            initialShowSetAsDefaultMessage = true,
+        )
+        val testee = createTestee(defaultBrowserPromptsDataStore = dataStoreMock)
+        whenever(defaultBrowserDetectorMock.isDefaultBrowser()).thenReturn(true)
+        whenever(stageEvaluatorMock.evaluate(Stage.STOPPED)).thenReturn(DefaultBrowserPromptsFlowStageAction.disableAll)
+
+        testee.onSystemDefaultBrowserDialogSuccess(trigger = MENU)
+
+        assertEquals(Stage.STOPPED, dataStoreMock.stage.first())
+        assertFalse(dataStoreMock.showSetAsDefaultPopupMenuItem.first())
+        assertFalse(dataStoreMock.showSetAsDefaultMessage.first())
+        verify(pixelMock).fire(SET_AS_DEFAULT_SYSTEM_DIALOG_CLICK, mapOf(PIXEL_PARAM_KEY_STAGE to "stage_3", PIXEL_PARAM_KEY_TRIGGER to "menu"))
+    }
+
+    @Test
+    fun `if system dialog opened by the message sets the browser as default, then report the message conversion once`() = runTest {
+        val dataStoreMock = createDataStoreFake(
+            initialStage = Stage.STAGE_3,
+            initialShowSetAsDefaultMessage = true,
+        )
+        val testee = createTestee(defaultBrowserPromptsDataStore = dataStoreMock)
+        whenever(userStageStoreMock.getUserAppStage()).thenReturn(AppStage.ESTABLISHED)
+        whenever(defaultBrowserDetectorMock.isDefaultBrowser()).thenReturn(true)
+        whenever(stageEvaluatorMock.evaluate(Stage.STOPPED)).thenReturn(DefaultBrowserPromptsFlowStageAction.disableAll)
+
+        testee.onSystemDefaultBrowserDialogSuccess(trigger = MESSAGE)
+
+        assertEquals(Stage.STOPPED, dataStoreMock.stage.first())
+        assertFalse(dataStoreMock.showSetAsDefaultMessage.first())
+        testee.evaluate()
+        verify(
+            pixelMock,
+            times(1),
+        ).fire(SET_AS_DEFAULT_SYSTEM_DIALOG_CLICK, mapOf(PIXEL_PARAM_KEY_STAGE to "stage_3", PIXEL_PARAM_KEY_TRIGGER to "message"))
+    }
+
+    @Test
+    fun `if system dialog succeeds but the browser is not default, then keep the stage`() = runTest {
+        val dataStoreMock = createDataStoreFake(
+            initialStage = Stage.STAGE_3,
+            initialShowPopupMenuItem = true,
+        )
+        val testee = createTestee(defaultBrowserPromptsDataStore = dataStoreMock)
+        whenever(defaultBrowserDetectorMock.isDefaultBrowser()).thenReturn(false)
+
+        testee.onSystemDefaultBrowserDialogSuccess(trigger = MENU)
+
+        assertEquals(Stage.STAGE_3, dataStoreMock.stage.first())
+        assertTrue(dataStoreMock.showSetAsDefaultPopupMenuItem.first())
     }
 
     @Test
