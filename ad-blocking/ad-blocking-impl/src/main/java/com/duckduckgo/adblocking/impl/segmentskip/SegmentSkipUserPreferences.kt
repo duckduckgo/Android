@@ -36,14 +36,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,12 +56,6 @@ enum class SegmentSkipMode(val pixelValue: String) {
 
 interface SegmentSkipUserPreferences {
     fun modeFlow(): Flow<SegmentSkipMode>
-
-    /**
-     * The last mode read from storage, for callers that can't suspend. It holds the default until the first read completes, so
-     * callers that can suspend should read [modeFlow] instead.
-     */
-    fun cachedMode(): SegmentSkipMode
 
     fun consentFlow(): Flow<Boolean>
 
@@ -82,9 +73,6 @@ class RealSegmentSkipUserPreferences @Inject constructor(
     @AppCoroutineScope private val appScope: CoroutineScope,
     private val feature: SegmentSkipFeature,
 ) : SegmentSkipUserPreferences, MainProcessLifecycleObserver {
-
-    private val mode: StateFlow<SegmentSkipMode> =
-        modeFlow().stateIn(appScope, SharingStarted.Eagerly, defaultMode(feature.mvpEnabled().isEnabled()))
 
     private val setModeMutex = Mutex()
 
@@ -135,8 +123,6 @@ class RealSegmentSkipUserPreferences @Inject constructor(
             emit(SegmentSkipMode.OFF)
         }
         .distinctUntilChanged()
-
-    override fun cachedMode(): SegmentSkipMode = mode.value
 
     override suspend fun setMode(mode: SegmentSkipMode, userConsent: Boolean): Boolean = setModeMutex.withLock {
         val previousConsent = consent.value
