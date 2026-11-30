@@ -98,6 +98,20 @@ class PendingFileDownloadCompressTest {
         assertEquals(browserUserAgent, data.toPendingFileDownload().userAgent)
     }
 
+    @Test
+    fun whenUrlFitsAloneButNotWithTheOtherFieldsThenDownloadStillFitsTheWorkerInputData() {
+        val url = "https://example.com/file.zip?sig=" + "a".repeat(9_150)
+        val browserUserAgent = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Mobile Safari/537.36"
+        val contentDisposition = "attachment; filename=\"" + "b".repeat(800) + ".zip\""
+        val pending = buildPendingDownload(url = url).copy(userAgent = browserUserAgent, contentDisposition = contentDisposition)
+
+        val restored = pending.toInputData().toPendingFileDownload()
+
+        assertEquals(url, restored.url)
+        assertEquals(browserUserAgent, restored.userAgent)
+        assertEquals(contentDisposition, restored.contentDisposition)
+    }
+
     private fun buildPendingDownload(url: String): FileDownloader.PendingFileDownload {
         return FileDownloader.PendingFileDownload(
             url = url,

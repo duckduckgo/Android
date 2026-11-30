@@ -73,11 +73,13 @@ private const val USER_AGENT = "USER_AGENT"
 
 @VisibleForTesting
 internal const val IS_URL_COMPRESSED = "IS_URL_COMPRESSED"
-private const val MAX_URL_DATA_BYTES = MAX_DATA_BYTES * 0.9
+private const val MAX_FIELD_DATA_BYTES = MAX_DATA_BYTES * 0.9
 private const val BYTE_ARRAY_SIZE = 256
 
 fun FileDownloader.PendingFileDownload.toInputData(): Data {
-    val urlTooLarge = url.toByteArray().size > MAX_URL_DATA_BYTES
+    val fieldBytes = listOfNotNull(url, contentDisposition, mimeType, subfolder, directory.absolutePath, browserMode.name, userAgent)
+        .sumOf { it.toByteArray().size }
+    val urlTooLarge = fieldBytes > MAX_FIELD_DATA_BYTES
     return Data.Builder()
         .putString(URL, if (urlTooLarge) compress(url) else url)
         .putString(CONTENT_DISPOSITION, contentDisposition)
