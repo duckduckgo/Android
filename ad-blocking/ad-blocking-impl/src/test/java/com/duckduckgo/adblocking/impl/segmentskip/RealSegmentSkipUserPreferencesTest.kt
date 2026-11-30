@@ -46,6 +46,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.IOException
 
@@ -231,13 +233,53 @@ class RealSegmentSkipUserPreferencesTest {
     }
 
     @Test
-    fun whenMvpEnabledAndSoftLaunchDisabledThenInitialCacheAlwaysAsks() {
-        feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = true))
-        feature.softLaunchEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
+    fun whenConstructedThenCacheStartsOffAndResolvesWithoutSynchronousToggleRead() = runTest {
+        val store: DataStore<Preferences> = mock()
+        val testFeature: SegmentSkipFeature = mock()
+        val toggle: Toggle = mock()
+        val load = CompletableDeferred<Unit>()
+        whenever(testFeature.mvpEnabled()).thenReturn(toggle)
+        whenever(toggle.enabled()).thenReturn(flowOf(true))
+        whenever(store.data).thenReturn(
+            flow {
+                load.await()
+                emit(preferencesOf())
+            },
+        )
 
-        val preferences = RealSegmentSkipUserPreferences(testDataStore, coroutineRule.testScope, feature)
+        val preferences = RealSegmentSkipUserPreferences(store, coroutineRule.testScope, testFeature)
 
+        assertEquals(SegmentSkipMode.OFF, preferences.cachedMode())
+        verify(toggle, never()).isEnabled()
+        load.complete(Unit)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
         assertEquals(SegmentSkipMode.ALWAYS_ASK, preferences.cachedMode())
+    }
+
+    @Test
+    fun whenCacheLoadsThenDisabledDefaultAndStoredModeAreResolved() = runTest {
+        val store: DataStore<Preferences> = mock()
+        val testFeature: SegmentSkipFeature = mock()
+        val toggle: Toggle = mock()
+        whenever(testFeature.mvpEnabled()).thenReturn(toggle)
+        whenever(toggle.enabled()).thenReturn(flowOf(false))
+        whenever(store.data).thenReturn(flowOf(preferencesOf()))
+        val disabled = RealSegmentSkipUserPreferences(store, coroutineRule.testScope, testFeature)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+        assertEquals(SegmentSkipMode.OFF, disabled.cachedMode())
+
+        val load = CompletableDeferred<Unit>()
+        whenever(store.data).thenReturn(
+            flow {
+                load.await()
+                emit(preferencesOf(stringPreferencesKey("segment_skip_mode") to "ALWAYS_SKIP"))
+            },
+        )
+        val stored = RealSegmentSkipUserPreferences(store, coroutineRule.testScope, testFeature)
+        assertEquals(SegmentSkipMode.OFF, stored.cachedMode())
+        load.complete(Unit)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+        assertEquals(SegmentSkipMode.ALWAYS_SKIP, stored.cachedMode())
     }
 
     @Test

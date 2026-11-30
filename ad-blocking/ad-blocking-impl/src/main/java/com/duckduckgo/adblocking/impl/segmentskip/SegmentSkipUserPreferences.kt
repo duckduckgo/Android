@@ -61,7 +61,7 @@ interface SegmentSkipUserPreferences {
     fun modeFlow(): Flow<SegmentSkipMode>
 
     /**
-     * The last mode read from storage, for callers that can't suspend. It holds the default until the first read completes, so
+     * The last mode read from storage, for callers that can't suspend. It holds OFF until the first read completes, so
      * callers that can suspend should read [modeFlow] instead.
      */
     fun cachedMode(): SegmentSkipMode
@@ -84,7 +84,7 @@ class RealSegmentSkipUserPreferences @Inject constructor(
 ) : SegmentSkipUserPreferences, MainProcessLifecycleObserver {
 
     private val mode: StateFlow<SegmentSkipMode> =
-        modeFlow().stateIn(appScope, SharingStarted.Eagerly, defaultMode(feature.mvpEnabled().isEnabled()))
+        modeFlow().stateIn(appScope, SharingStarted.Eagerly, SegmentSkipMode.OFF)
 
     private val setModeMutex = Mutex()
 
