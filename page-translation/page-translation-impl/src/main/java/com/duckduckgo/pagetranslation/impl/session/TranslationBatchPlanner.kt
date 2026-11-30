@@ -45,28 +45,29 @@ class RealTranslationBatchPlanner @Inject constructor() : TranslationBatchPlanne
 
         return viewportBatches + restBatches
     }
-}
 
-private fun pack(units: List<PageUnit>): List<List<PageUnit>> {
-    val batches = mutableListOf<MutableList<PageUnit>>()
-    var characters = 0
-    units.forEach { unit ->
-        val current = batches.lastOrNull()
-        val unitCharacters = unit.countCharacters()
-        if (current == null || current.first().isHtml != unit.isHtml || characters + unitCharacters > MAX_BATCH_CHARACTERS) {
-            batches += mutableListOf(unit)
-            characters = unitCharacters
-        } else {
-            current += unit
-            characters += unitCharacters
+    private fun pack(units: List<PageUnit>): List<List<PageUnit>> {
+        val batches = mutableListOf<MutableList<PageUnit>>()
+        var characters = 0
+        units.forEach { unit ->
+            val current = batches.lastOrNull()
+            val unitCharacters = unit.countCharacters()
+            if (current == null || current.first().isHtml != unit.isHtml || characters + unitCharacters > MAX_BATCH_CHARACTERS) {
+                batches += mutableListOf(unit)
+                characters = unitCharacters
+            } else {
+                current += unit
+                characters += unitCharacters
+            }
         }
+
+        return batches
     }
 
-    return batches
+    private fun PageUnit.countCharacters(): Int = if (isHtml) text.replace(HTML_TAG, "").length else text.length
+
+    private companion object {
+        val HTML_TAG = Regex("<[^>]*>")
+        const val MAX_BATCH_CHARACTERS = 2_000
+    }
 }
-
-private fun PageUnit.countCharacters(): Int = if (isHtml) text.replace(HTML_TAG, "").length else text.length
-
-private val HTML_TAG = Regex("<[^>]*>")
-
-private const val MAX_BATCH_CHARACTERS = 2_000
