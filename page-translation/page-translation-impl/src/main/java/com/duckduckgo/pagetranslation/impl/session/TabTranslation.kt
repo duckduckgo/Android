@@ -43,15 +43,11 @@ interface TabTranslation {
     fun setVisible(isVisible: Boolean)
 
     /**
-     * Translates the current document into [pair], or asks to download its language pack first when it isn't installed. Does
-     * nothing without a session or while its session isn't [SessionState.Idle].
+     * Translates the current document into [pair], downloading its language pack first if the user agrees. Does nothing without
+     * a session or while its session isn't [SessionState.Idle].
      */
     @MainThread
     fun translate(pair: LanguagePair)
-
-    /** Downloads the language pack for [pair], which the user agreed to, then translates the current document. */
-    @MainThread
-    fun downloadAndTranslate(pair: LanguagePair)
 }
 
 @SingleIn(FragmentScope::class)
@@ -82,9 +78,5 @@ class RealTabTranslation @Inject constructor(
 
     override fun translate(pair: LanguagePair) {
         session?.translate(pair)
-    }
-
-    override fun downloadAndTranslate(pair: LanguagePair) {
-        session?.downloadAndTranslate(pair)
     }
 }

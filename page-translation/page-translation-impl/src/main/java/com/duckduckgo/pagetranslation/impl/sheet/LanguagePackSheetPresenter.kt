@@ -17,54 +17,70 @@
 package com.duckduckgo.pagetranslation.impl.sheet
 
 import android.webkit.WebView
+import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePacks
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CompletableDeferred
 import javax.inject.Inject
 
 /**
- * Asks for confirmation in a [LanguagePackSheetFragment] shown in the host's child fragment manager, then hands the
- * confirmed pair to [TabTranslation], which downloads its language pack and translates the page.
+ * Asks for confirmation in a [LanguagePackSheetFragment] shown in the host's child fragment manager.
  */
 @SingleIn(FragmentScope::class)
 @ContributesBinding(FragmentScope::class, binding = binding<LanguagePackDownloadPrompt>())
 class LanguagePackSheetPresenter @Inject constructor(
     private val attachedWebView: AttachedWebView,
     private val languagePacks: LanguagePacks,
-    private val tabTranslation: TabTranslation,
 ) : LanguagePackDownloadPrompt {
+    private var pending: PendingAnswer? = null
 
     /**
-     * Listens for the sheet's confirmation, including one from a sheet restored after a configuration change.
-     * Call it on every attach, because the listener lives as long as the host's view.
+     * Listens for the sheet's answer. Call it on every attach, because the listener lives as long as the host's view.
      */
     fun listen(webView: WebView) {
         val fragment = hostFragment(webView) ?: return
         fragment.childFragmentManager.setFragmentResultListener(LanguagePackSheetFragment.RESULT_KEY, fragment.viewLifecycleOwner) { _, result ->
-            tabTranslation.downloadAndTranslate(LanguagePackSheetFragment.pairFromResult(result))
+            val answer = pending?.takeIf { it.pair == LanguagePackSheetFragment.pairFromResult(result) } ?: return@setFragmentResultListener
+            pending = null
+            answer.confirmed.complete(LanguagePackSheetFragment.isConfirmed(result))
         }
     }
 
-    override fun requestDownload(pair: LanguagePair) {
-        val fragment = attachedWebView.webView?.let(::hostFragment) ?: return
+    override suspend fun confirmDownload(pair: LanguagePair): Boolean {
+        val fragment = attachedWebView.webView?.let(::hostFragment) ?: return false
         val fragmentManager = fragment.childFragmentManager
-        val shown = fragment.isResumed && !fragmentManager.isStateSaved &&
+        val canShow = fragment.isResumed && !fragmentManager.isStateSaved &&
             fragmentManager.findFragmentByTag(LanguagePackSheetFragment.TAG) == null
-        if (!shown) return
+        if (!canShow) return false
+
+        val answer = PendingAnswer(pair).also { pending = it }
         LanguagePackSheetFragment.newInstance(pair, languagePacks.sizeBytes(pair)).show(fragmentManager, LanguagePackSheetFragment.TAG)
+        return try {
+            answer.confirmed.await()
+        } finally {
+            // still pending here only when the caller was canceled before the user answered
+            if (pending === answer) {
+                pending = null
+                (fragmentManager.findFragmentByTag(LanguagePackSheetFragment.TAG) as? DialogFragment)?.dismissAllowingStateLoss()
+            }
+        }
     }
 
     private fun hostFragment(webView: WebView): Fragment? = try {
         FragmentManager.findFragment<Fragment>(webView)
     } catch (e: IllegalStateException) {
         null
+    }
+
+    private class PendingAnswer(val pair: LanguagePair) {
+        val confirmed = CompletableDeferred<Boolean>()
     }
 }

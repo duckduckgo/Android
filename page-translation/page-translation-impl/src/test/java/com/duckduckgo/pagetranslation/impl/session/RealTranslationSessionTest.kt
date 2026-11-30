@@ -64,7 +64,7 @@ class RealTranslationSessionTest {
     private val directories: LanguagePackDirectories = mock { on { getInstalledPairs() } doReturn installedPairs }
     private val downloadStates = MutableStateFlow<LanguagePackDownloadState>(LanguagePackDownloadState.Idle)
     private val scheduler: LanguagePackScheduler = mock { on { getDownloadStateFlow(PAIR) } doReturn downloadStates }
-    private val downloadPrompt: LanguagePackDownloadPrompt = mock()
+    private val downloadPrompt: LanguagePackDownloadPrompt = mock { onBlocking { confirmDownload(PAIR) } doReturn true }
     private val session = RealTranslationSession(
         timeOrigin = TIME_ORIGIN,
         messaging = messaging,
@@ -72,7 +72,7 @@ class RealTranslationSessionTest {
         planner = RealTranslationBatchPlanner(),
         directories = directories,
         scheduler = scheduler,
-        downloadPrompt = lazyOf(downloadPrompt),
+        downloadPrompt = downloadPrompt,
         isVisible = isVisible,
         onStateChanged = { state.value = it },
         scope = CoroutineScope(coroutineRule.testDispatcher),
@@ -290,14 +290,27 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun askToDownloadThePackWhenItIsNotInstalled() = runSessionTest {
+    fun stayIdleWithoutDownloadingWhenTheUserDeclinesTheDownload() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        whenever(downloadPrompt.confirmDownload(PAIR)).thenReturn(false)
 
         translate()
 
-        verify(downloadPrompt).requestDownload(PAIR)
+        verify(downloadPrompt).confirmDownload(PAIR)
+        verify(scheduler, never()).download(PAIR)
         assertEquals(Idle, state.value)
         assertEquals(emptyList<Double>(), messaging.injected)
+    }
+
+    @Test
+    fun translateWithoutAskingWhenThePackIsInstalled() = runSessionTest {
+        messaging.units = listOf(plain(0, "a", vp = true))
+
+        translate()
+
+        verify(downloadPrompt, never()).confirmDownload(PAIR)
+        verify(scheduler, never()).download(PAIR)
+        assertEquals(Translated, state.value)
     }
 
     @Test
@@ -306,8 +319,7 @@ class RealTranslationSessionTest {
         messaging.units = listOf(plain(0, "a", vp = true), html(1, "b"))
         engine.holdBatchStartingWith("b")
 
-        session.downloadAndTranslate(PAIR)
-        runCurrent()
+        translate()
         verify(scheduler).download(PAIR)
         assertEquals(Downloading(progress = 0f), state.value)
 
@@ -327,8 +339,7 @@ class RealTranslationSessionTest {
         messaging.units = listOf(plain(0, "a", vp = true))
         downloadStates.value = LanguagePackDownloadState.Downloaded
 
-        session.downloadAndTranslate(PAIR)
-        runCurrent()
+        translate()
         assertEquals(Downloading(progress = 0f), state.value)
 
         downloadStates.value = LanguagePackDownloadState.InProgress(downloadedBytes = 0, totalBytes = 100)
@@ -341,8 +352,7 @@ class RealTranslationSessionTest {
     @Test
     fun goBackToIdleWhenTheDownloadFails() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
-        session.downloadAndTranslate(PAIR)
-        runCurrent()
+        translate()
 
         downloadStates.value = LanguagePackDownloadState.InProgress(downloadedBytes = 0, totalBytes = 100)
         runCurrent()
@@ -351,17 +361,6 @@ class RealTranslationSessionTest {
 
         assertEquals(Idle, state.value)
         assertEquals(emptyList<Double>(), messaging.injected)
-    }
-
-    @Test
-    fun translateWithoutDownloadingWhenThePackIsAlreadyInstalled() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true))
-
-        session.downloadAndTranslate(PAIR)
-        runCurrent()
-
-        verify(scheduler, never()).download(PAIR)
-        assertEquals(Translated, state.value)
     }
 
     private fun assertProgress(expected: Float) {

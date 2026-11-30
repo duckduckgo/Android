@@ -47,19 +47,13 @@ import javax.inject.Inject
 /** Translates one document, one batch at a time. */
 interface TranslationSession {
     /**
-     * Translates the document into [pair] while the session is [SessionState.Idle], or asks to download its language pack first
-     * when it isn't installed. Reports the share of units done as it goes. A viewport that fails with nothing written goes back
-     * to Idle, so translating again retries it. Once part of the page is written, a failure ends the session as translated.
+     * Translates the document into [pair] while the session is [SessionState.Idle], reporting the share of units done as it goes.
+     * When the language pack isn't installed, asks the user to download it first: the download fills the first 80% of the
+     * progress, and a declined, failed or canceled one leaves the session Idle. A viewport that fails with nothing written goes
+     * back to Idle, so translating again retries it. Once part of the page is written, a failure ends the session as translated.
      */
     @MainThread
     fun translate(pair: LanguagePair)
-
-    /**
-     * Downloads the language pack for [pair], which the user agreed to, then translates as [translate] does. The download fills
-     * the first 80% of the progress, and one that fails or is canceled goes back to [SessionState.Idle].
-     */
-    @MainThread
-    fun downloadAndTranslate(pair: LanguagePair)
 
     /** Stops translating and drops the request in flight. A download keeps running, and results that arrive later are ignored. */
     @MainThread
@@ -85,8 +79,7 @@ class RealTranslationSessionFactory @Inject constructor(
     private val planner: TranslationBatchPlanner,
     private val directories: LanguagePackDirectories,
     private val scheduler: LanguagePackScheduler,
-    // the prompt's sheet hands the confirmed download back to the tab translation, which creates sessions
-    private val downloadPrompt: Lazy<LanguagePackDownloadPrompt>,
+    private val downloadPrompt: LanguagePackDownloadPrompt,
     @AppCoroutineScope appScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
 ) : TranslationSessionFactory {
@@ -119,7 +112,7 @@ class RealTranslationSession(
     private val planner: TranslationBatchPlanner,
     private val directories: LanguagePackDirectories,
     private val scheduler: LanguagePackScheduler,
-    private val downloadPrompt: Lazy<LanguagePackDownloadPrompt>,
+    private val downloadPrompt: LanguagePackDownloadPrompt,
     private val isVisible: StateFlow<Boolean>,
     private val onStateChanged: (SessionState) -> Unit,
     private val scope: CoroutineScope,
@@ -128,27 +121,24 @@ class RealTranslationSession(
     private var job: Job? = null
     private var state: SessionState = SessionState.Idle
 
-    override fun translate(pair: LanguagePair) = start {
-        if (isInstalled(pair)) translatePage(pair, from = 0f) else downloadPrompt.value.requestDownload(pair)
-    }
+    override fun translate(pair: LanguagePair) {
+        if (state != SessionState.Idle || job?.isActive == true) return
 
-    override fun downloadAndTranslate(pair: LanguagePair) = start {
-        when {
-            isInstalled(pair) -> translatePage(pair, from = 0f)
-            download(pair) -> translatePage(pair, from = DOWNLOAD_SHARE)
-            else -> report(SessionState.Idle)
+        job = scope.launch {
+            if (isInstalled(pair)) {
+                translatePage(pair, from = 0f)
+                return@launch
+            }
+            if (!downloadPrompt.confirmDownload(pair)) return@launch
+
+            val downloaded = download(pair)
+            if (downloaded) translatePage(pair, from = DOWNLOAD_SHARE) else report(SessionState.Idle)
         }
     }
 
     override fun end() {
         job?.cancel()
         messaging.cancel()
-    }
-
-    private fun start(block: suspend () -> Unit) {
-        if (state != SessionState.Idle || job?.isActive == true) return
-
-        job = scope.launch { block() }
     }
 
     private suspend fun isInstalled(pair: LanguagePair) = withContext(io) { pair in directories.getInstalledPairs() }

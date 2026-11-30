@@ -79,15 +79,6 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun downloadAndTranslateTheCurrentDocument() {
-        tabTranslation.startSession(TIME_ORIGIN)
-
-        tabTranslation.downloadAndTranslate(PAIR)
-
-        assertEquals(listOf(PAIR), sessionFactory.sessions.single().downloaded)
-    }
-
-    @Test
     fun tellTheSessionWhetherTheTabIsVisible() {
         tabTranslation.setVisible(true)
         tabTranslation.startSession(TIME_ORIGIN)
@@ -113,16 +104,11 @@ class RealTabTranslationTest {
         private val onStateChanged: (SessionState) -> Unit,
     ) : TranslationSession {
         val translated = mutableListOf<LanguagePair>()
-        val downloaded = mutableListOf<LanguagePair>()
         var isEnded = false
 
         override fun translate(pair: LanguagePair) {
             translated += pair
             onStateChanged(Translated)
-        }
-
-        override fun downloadAndTranslate(pair: LanguagePair) {
-            downloaded += pair
         }
 
         override fun end() {
