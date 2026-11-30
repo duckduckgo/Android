@@ -81,6 +81,7 @@ import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.helper.PendingNativeFile
 import com.duckduckgo.duckchat.impl.helper.PendingNativeImage
+import com.duckduckgo.duckchat.impl.models.ReasoningMode
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterCoordinator
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterDockLayout
@@ -109,10 +110,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 import logcat.logcat
 import org.json.JSONArray
@@ -406,6 +407,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // with inputContext=BROWSER and toggleVisible=true/false that would otherwise show the
     // toggle row and reset the parent card's corners.
     private var isContextualWidget: Boolean = false
+    private var isContextualEntry: Boolean = false
 
     // True when this widget instance is hosting the fullscreen edit-message surface, configured
     // via configureForEdit() against a synthetic per-tab state key rather than a real tab.
@@ -786,9 +788,12 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
         chatStateJob?.cancel()
         chatStateJob = viewModel.chatState
-            .drop(1)
-            .onEach { state ->
+            .withIndex()
+            .onEach { (index, state) ->
                 setChatStreaming(state == ChatState.STREAMING || state == ChatState.LOADING)
+                // The state current at (re)subscription can have changed while the widget was off screen, so it
+                // still resyncs streaming. Only later changes hide or show the input.
+                if (index == 0) return@onEach
                 when (state) {
                     ChatState.HIDE -> {
                         isFocussed = hasInputFocus()
@@ -1246,6 +1251,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
             hasFileAttachment = hasFileAttachment,
             addressBarEntryPoint = nextDuckAiEntryPoint,
             submitMethod = submitMethod,
+            isContextualEntry = isContextualEntry,
         )
         // Fires alongside prompt_submitted, but only when the input is in a Duck.ai chat context
         // (a prompt sent from within an active chat) — not omnibar submissions that start a new chat.
@@ -1572,6 +1578,11 @@ class NativeInputModeWidget @JvmOverloads constructor(
             val images = uris?.toList().orEmpty()
             if (images.isNotEmpty()) attachmentViewModel?.onImagesPicked(images, AttachmentViewModel.ImageSource.CAMERA)
         }
+    }
+
+    /** Whether the contextual sheet shows its entry input, where a prompt starts a new chat, rather than a running chat. */
+    fun setContextualEntry(isEntry: Boolean) {
+        isContextualEntry = isEntry
     }
 
     override fun configureContextual(tabId: String) {
@@ -1969,6 +1980,14 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun changeModelSubmitted(modelId: String) {
         onChangeModelSubmitted?.invoke(modelId)
+    }
+
+    override fun pickNewChatModel(modelId: String) {
+        viewModel.pickNewChatModel(modelId)
+    }
+
+    override fun pickNewChatReasoningMode(mode: ReasoningMode) {
+        viewModel.pickNewChatReasoningMode(mode)
     }
 
     override fun requestCameraCapture(callback: ValueCallback<Array<Uri>>) {

@@ -4,7 +4,7 @@
         "owners": ["aitorvs"],
         "meta": {
             "type": "android-vpn-restart",
-            "version": "0.0"
+            "version": "0.1"
         },
         "feature": {
             "name": "vpn-restart",
@@ -21,6 +21,95 @@
                         "description": "Network stack the restart brings up: the running one, or the new one when a VPN feature was toggled on or off",
                         "enum": ["apptp", "netp", "other"]
                     },
+                    "coalesced_requests": {
+                        "type": "string",
+                        "description": "How many later restart requests were merged into this restart while it was queued behind another VPN operation, bucketed",
+                        "enum": ["0", "1", "2-4", "5+"]
+                    },
+                    "trigger": {
+                        "type": "string",
+                        "description": "Why the restart was requested: the reason given by the first request that queued it",
+                        "enum": [
+                            "user_action",
+                            "new_app",
+                            "config_change",
+                            "dns_change",
+                            "connectivity_loss",
+                            "failure_recovery",
+                            "server_migration",
+                            "rekey",
+                            "timezone_change",
+                            "feature_registered",
+                            "feature_unregistered",
+                            "internal",
+                            "unknown"
+                        ]
+                    },
+                    "merged_trigger.user_action": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger user_action was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.new_app": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger new_app was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.config_change": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger config_change was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.dns_change": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger dns_change was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.connectivity_loss": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger connectivity_loss was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.failure_recovery": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger failure_recovery was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.server_migration": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger server_migration was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.rekey": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger rekey was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.timezone_change": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger timezone_change was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.feature_registered": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger feature_registered was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.feature_unregistered": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger feature_unregistered was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.internal": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger internal was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
+                    "merged_trigger.unknown": {
+                        "type": "string",
+                        "description": "Parameter present if a restart request with trigger unknown was merged into this restart while it was queued",
+                        "enum": ["true"]
+                    },
                     "failure_reason": {
                         "type": "string",
                         "description": "Phase that failed. Only present on FAILURE events.",
@@ -28,7 +117,8 @@
                             "null_tunnel_failed",
                             "network_stack_prepare_failed",
                             "tunnel_establish_failed",
-                            "network_stack_start_failed"
+                            "network_stack_start_failed",
+                            "network_stack_stop_failed"
                         ]
                     },
                     "restart_duration_ms_bucketed": {
