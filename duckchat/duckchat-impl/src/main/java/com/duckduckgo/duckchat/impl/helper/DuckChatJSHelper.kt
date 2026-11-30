@@ -824,6 +824,9 @@ class RealDuckChatJSHelper @Inject constructor(
                         }
                     },
                 )
+                if (pending.pageContext != null) {
+                    put(PAGE_CONTEXT, pending.pageContext)
+                }
             }
         }
         return JsCallbackData(jsonPayload, featureName, method, id)

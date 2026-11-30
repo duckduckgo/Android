@@ -70,6 +70,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentProcessor
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachment
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentResolver
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
@@ -131,6 +132,8 @@ class AttachmentViewModel @Inject constructor(
     private var textSelectionsJob: Job? = null
     private var tabAttachmentsTabId: String? = null
     private var tabAttachmentsJob: Job? = null
+    private var tabPagesJob: Job? = null
+    private var tabPagesJson: JSONArray? = null
 
     enum class ImageSource(val pixelValue: String) {
         CAMERA("camera"),
@@ -720,6 +723,26 @@ class AttachmentViewModel @Inject constructor(
     fun removeTabAttachment(tabId: String) {
         tabAttachmentsTabId?.let { tabAttachmentRepository.remove(it, tabId) }
     }
+
+    /**
+     * Runs [send] for a prompt, after reading the pages of the attached tabs when there are any. The read suspends and the
+     * hosts send from a synchronous callback, so it happens before them and [getTabAttachmentsJson] hands them the result
+     * while [send] runs. With no tab attached, [send] runs straight away.
+     */
+    fun withTabAttachments(send: () -> Unit) {
+        // The prompt is still in the input while its pages are read, so a second submit would send it twice.
+        if (tabPagesJob?.isActive == true) return
+        val attachments = tabAttachmentsTabId?.let { tabAttachmentRepository.consume(it) }.orEmpty()
+        if (attachments.isEmpty()) return send()
+        tabPagesJob = viewModelScope.launch {
+            val pages = withContext(dispatchers.io()) { tabAttachmentResolver.resolve(attachments, browserMode) }
+            tabPagesJson = TabAttachmentPayloadBuilder.toJson(pages)
+            send()
+            tabPagesJson = null
+        }
+    }
+
+    fun getTabAttachmentsJson(): JSONArray? = tabPagesJson
 
     fun setPageContext(attachment: PageContextAttachment) {
         _pageContextAttachment.value = attachment

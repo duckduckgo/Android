@@ -88,6 +88,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,7 +100,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
-import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -202,8 +203,12 @@ class AttachmentViewModelTest {
     private val pendingChatAttachmentsStore = RealPendingChatAttachmentsStore()
     private val tabAttachmentRepository = RealTabAttachmentRepository(duckChatFeature)
     private val pageContexts = FakeTabPageContextRepository()
+    private var pagesRead = CompletableDeferred(Unit)
     private val duckChatJSHelper: DuckChatJSHelper = mock {
-        onBlocking { enrichPageContextIfPossible(any(), any()) } doAnswer { it.getArgument<String>(1) }
+        onBlocking { enrichPageContextIfPossible(any(), any()) } doSuspendableAnswer {
+            pagesRead.await()
+            it.getArgument<String>(1)
+        }
     }
     private val tabAttachmentResolver = TabAttachmentResolver(
         CachedTabPages(lazy { tabRepositoryProvider }, pageContexts, duckChatInternal),
@@ -247,6 +252,8 @@ class AttachmentViewModelTest {
         pastedTextEnabled.value = true
         viewModel = buildViewModel()
     }
+
+    private fun holdPageCacheRead(): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { pagesRead = it }
 
     private suspend fun givenInputOnCachedWebPage() {
         givenTab(INPUT_TAB, INPUT_URL)
@@ -748,6 +755,88 @@ class AttachmentViewModelTest {
         givenTab(INPUT_TAB, "https://example.com/navigated")
 
         assertNull(viewModel.attachableInputTab())
+    }
+
+    @Test
+    fun whenPromptSentWithAttachedTabsThenTheirPagesAreReadBeforeItIsSent() = runTest {
+        val cacheRead = holdPageCacheRead()
+        givenInputOnCachedWebPage()
+        givenTab("tab-b", "https://example.com/b")
+        givenCachedPage("tab-b", "https://example.com/b")
+        viewModel.attachTab(tabAttachment("tab-b"))
+        viewModel.attachTab(tabAttachment(INPUT_TAB))
+        var sent: String? = null
+
+        viewModel.withTabAttachments { sent = viewModel.getTabAttachmentsJson().toString() }
+
+        assertNull(sent)
+        assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
+
+        cacheRead.complete(Unit)
+
+        assertEquals(
+            """[{"title":"Page title","favicon":[],"url":"https:\/\/example.com\/b","content":"content","mimeType":"text\/html","tabId":"tab-b"},""" +
+                """{"title":"Page title","favicon":[],"url":"https:\/\/example.com\/page","content":"content","mimeType":"text\/html",""" +
+                """"tabId":"input-tab"}]""",
+            sent,
+        )
+        assertNull(viewModel.getTabAttachmentsJson())
+    }
+
+    @Test
+    fun whenPromptSubmittedAgainWhileItsPagesAreReadThenItIsSentOnce() = runTest {
+        val cacheRead = holdPageCacheRead()
+        givenInputOnCachedWebPage()
+        viewModel.attachTab(tabAttachment(INPUT_TAB))
+        var sends = 0
+
+        viewModel.withTabAttachments { sends++ }
+        viewModel.withTabAttachments { sends++ }
+        cacheRead.complete(Unit)
+
+        assertEquals(1, sends)
+    }
+
+    @Test
+    fun whenNoAttachedTabHasAUsablePageThenPromptIsSentWithoutPages() = runTest {
+        givenInputOnCachedWebPage()
+        viewModel.attachTab(tabAttachment(INPUT_TAB))
+        givenTab(INPUT_TAB, "https://example.com/navigated")
+        var sent = false
+        var pages: JSONArray? = JSONArray()
+
+        viewModel.withTabAttachments {
+            sent = true
+            pages = viewModel.getTabAttachmentsJson()
+        }
+
+        assertTrue(sent)
+        assertNull(pages)
+    }
+
+    @Test
+    fun whenNoTabIsAttachedThenPromptIsSentWithoutWaitingForThePageCache() = runTest {
+        holdPageCacheRead()
+        givenInputOnCachedWebPage()
+        var sent = false
+
+        viewModel.withTabAttachments { sent = true }
+
+        assertTrue(sent)
+        assertNull(viewModel.getTabAttachmentsJson())
+        verify(tabRepository, never()).getTab(any())
+    }
+
+    @Test
+    fun whenSurfaceNeverBoundTabAttachmentsThenPromptIsSentStraightAway() = runTest {
+        holdPageCacheRead()
+        tabAttachmentRepository.add(INPUT_TAB, tabAttachment("tab-a"))
+        var sent = false
+
+        viewModel.withTabAttachments { sent = true }
+
+        assertTrue(sent)
+        assertEquals(listOf("tab-a"), tabAttachmentRepository.attachments(INPUT_TAB).value.map { it.tabId })
     }
 
     @Test

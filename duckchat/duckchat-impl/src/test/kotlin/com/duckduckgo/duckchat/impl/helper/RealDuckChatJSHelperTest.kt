@@ -95,6 +95,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -3607,6 +3608,43 @@ class RealDuckChatJSHelperTest {
 
         val query = result!!.params.getJSONObject("query")
         assertFalse(query.has("reasoningEffort"))
+    }
+
+    @Test
+    fun whenGetAIChatNativePromptWithAttachedTabPagesThenPayloadCarriesThemAsPageContextArray() = runTest {
+        val pages = JSONArray()
+            .put(JSONObject().put("tabId", "tab-a").put("title", "Page A"))
+            .put(JSONObject().put("tabId", "tab-b").put("title", "Page B"))
+        whenever(mockPendingNativePromptStore.consume()).thenReturn(PendingNativePrompt("test prompt", "model", null, pageContext = pages))
+
+        val result = testee.processJsCallbackMessage(
+            "aiChat",
+            "getAIChatNativePrompt",
+            "123",
+            null,
+            pageContext = viewModel.updatedPageContext,
+        )
+
+        val pageContext = result!!.params.getJSONArray("pageContext")
+        assertEquals(2, pageContext.length())
+        assertEquals("tab-a", pageContext.getJSONObject(0).getString("tabId"))
+        assertEquals("Page B", pageContext.getJSONObject(1).getString("title"))
+        assertFalse(result.params.getJSONObject("query").has("pageContext"))
+    }
+
+    @Test
+    fun whenGetAIChatNativePromptWithoutAttachedTabPagesThenPayloadOmitsPageContext() = runTest {
+        whenever(mockPendingNativePromptStore.consume()).thenReturn(PendingNativePrompt("test prompt", "model", null))
+
+        val result = testee.processJsCallbackMessage(
+            "aiChat",
+            "getAIChatNativePrompt",
+            "123",
+            null,
+            pageContext = viewModel.updatedPageContext,
+        )
+
+        assertFalse(result!!.params.has("pageContext"))
     }
 
     @Test

@@ -102,6 +102,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -821,6 +823,16 @@ class NativeInputModeWidgetViewModelTest {
         viewModel.storePendingPrompt("hello", null, null, carriesTermsConsent = false)
 
         verify(pendingNativePromptStore).store("hello", null, null, null, emptyList(), emptyList(), emptyList(), false)
+    }
+
+    @Test
+    fun whenStorePendingPromptWithAttachedTabPagesThenTheStoreReceivesThem() = runTest {
+        val viewModel = createViewModel(plugins = emptyList())
+        val pages = JSONArray().put(JSONObject().put("tabId", "tab-a"))
+
+        viewModel.storePendingPrompt("hello", null, null, pageContext = pages)
+
+        verify(pendingNativePromptStore).store("hello", null, null, null, emptyList(), emptyList(), emptyList(), true, pages)
     }
 
     @Test
