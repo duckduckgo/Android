@@ -43,8 +43,11 @@ import com.duckduckgo.sync.impl.exchange.v2.PairingRole
 import com.duckduckgo.sync.impl.exchange.v2.RealExchangeV2QrCode
 import com.duckduckgo.sync.impl.exchange.v2.SessionErrorKind
 import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPath
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
@@ -85,10 +88,12 @@ class RealSyncCodeDispatcherTest {
         whenever(it.protocolVersion).thenReturn(ExchangeProtocolVersion.V2_0)
     }
 
+    private val setupEvent = mock<SyncSetupWideEvent>()
     private val dispatcher = RealSyncCodeDispatcher(
         syncAccountRepository = syncAccountRepository,
         qrCode = qrCode,
         runner = runner,
+        setupEvent = setupEvent,
     )
 
     @Test fun `v2 parser returns LinkingV1 - falls back to legacy stack`() {
@@ -117,7 +122,7 @@ class RealSyncCodeDispatcherTest {
         val url = "https://duckduckgo.com/sync/pairing/#&code2=$encoded"
         val unknown = SyncAuthCode.Unknown(url)
         whenever(syncAccountRepository.parseSyncAuthCode(url)).thenReturn(unknown)
-        val dispatcher = RealSyncCodeDispatcher(syncAccountRepository, RealExchangeV2QrCode(), runner)
+        val dispatcher = RealSyncCodeDispatcher(syncAccountRepository, RealExchangeV2QrCode(), runner, setupEvent)
 
         assertEquals(RouteDecision.Legacy(unknown), dispatcher.route(url))
         verify(runner, never()).startScan(any())
@@ -217,18 +222,20 @@ class RealSyncCodeDispatcherTest {
     }
 
     @Test fun `direct recovery code with newer major is rejected before login`() = runTest {
-        val dispatcher = RealSyncCodeDispatcher(syncAccountRepository, RealExchangeV2QrCode(), runner)
+        val dispatcher = RealSyncCodeDispatcher(syncAccountRepository, RealExchangeV2QrCode(), runner, setupEvent)
         for (cid in listOf("ddg", "3party")) {
             val payload = """{"recovery":{"user_id":"user","secret":"c2VjcmV0","cid":"$cid","v":"3.0"}}"""
             val encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(payload.toByteArray())
 
             val outcome = (dispatcher.route(encoded) as RouteDecision.V2InProgress).outcomes.toList().single() as DispatchOutcome.Failed
 
+            assertEquals(SetupCancellationReason.CODE_REJECTED, outcome.cancellationReason)
             assertEquals(SetupPath.RECOVERY, outcome.path)
         }
         verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
         verify(syncAccountRepository, never()).joinAccountFromThirdPartyRecoveryCode(any())
         verify(runner, never()).startScan(any())
+        verify(setupEvent, never()).onStep(SetupStep.PREPARING_SYNC)
     }
 
     @Test fun `direct recovery code with missing or blank required fields is rejected before login`() = runTest {
@@ -245,12 +252,37 @@ class RealSyncCodeDispatcherTest {
 
                     val outcome = (dispatcher.route("code") as RouteDecision.V2InProgress).outcomes.toList().single() as DispatchOutcome.Failed
 
-                    assertEquals("Invalid v2 recovery code", outcome.reason)
+                    assertEquals(SetupCancellationReason.CODE_REJECTED, outcome.cancellationReason)
                 }
             }
         }
         verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
         verify(syncAccountRepository, never()).joinAccountFromThirdPartyRecoveryCode(any())
+        verify(setupEvent, never()).onStep(SetupStep.PREPARING_SYNC)
+    }
+
+    @Test fun `valid direct recovery records preparation immediately before login`() = runTest {
+        for (cid in listOf("ddg", "3party")) {
+            val rawJson = JSONObject().apply {
+                put("user_id", "user")
+                put("secret", "c2VjcmV0")
+                put("cid", cid)
+            }
+            whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
+            whenever(syncAccountRepository.processCode(any(), anyOrNull())).thenAnswer {
+                org.mockito.kotlin.verify(setupEvent).onStep(SetupStep.PREPARING_SYNC)
+                Result.Success(true)
+            }
+            whenever(syncAccountRepository.joinAccountFromThirdPartyRecoveryCode(any())).thenAnswer {
+                org.mockito.kotlin.verify(setupEvent).onStep(SetupStep.PREPARING_SYNC)
+                Result.Success(true)
+            }
+
+            val outcome = (dispatcher.route("code") as RouteDecision.V2InProgress).outcomes.toList().single()
+
+            assertEquals(DispatchOutcome.LoggedIn(SetupPath.RECOVERY), outcome)
+            org.mockito.kotlin.clearInvocations(setupEvent)
+        }
     }
 
     @Test fun `direct recovery version and credential type must be strings when present`() = runTest {
@@ -267,15 +299,16 @@ class RealSyncCodeDispatcherTest {
 
                 val outcome = (dispatcher.route("code") as RouteDecision.V2InProgress).outcomes.toList().single() as DispatchOutcome.Failed
 
-                assertEquals("Invalid v2 recovery code", outcome.reason)
+                assertEquals(SetupCancellationReason.CODE_REJECTED, outcome.cancellationReason)
             }
         }
         verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
         verify(syncAccountRepository, never()).joinAccountFromThirdPartyRecoveryCode(any())
+        verify(setupEvent, never()).onStep(SetupStep.PREPARING_SYNC)
     }
 
     @Test fun `direct recovery code accepts missing version and all supported major two versions`() = runTest {
-        val dispatcher = RealSyncCodeDispatcher(syncAccountRepository, RealExchangeV2QrCode(), runner)
+        val dispatcher = RealSyncCodeDispatcher(syncAccountRepository, RealExchangeV2QrCode(), runner, setupEvent)
         whenever(syncAccountRepository.processCode(any(), anyOrNull())).thenReturn(Result.Success(true))
         whenever(syncAccountRepository.joinAccountFromThirdPartyRecoveryCode(any())).thenReturn(Result.Success(true))
         for (cid in listOf("ddg", "3party")) {
@@ -426,6 +459,7 @@ class RealSyncCodeDispatcherTest {
                 "Already signed in",
                 ALREADY_SIGNED_IN.code,
                 path = SetupPath.RECOVERY,
+                cancellationReason = SetupCancellationReason.ACCOUNT_SWITCH_BLOCKED,
             ),
             outcome,
         )
@@ -476,6 +510,7 @@ class RealSyncCodeDispatcherTest {
 
         assertTrue("expected Failed, got $outcome", outcome is DispatchOutcome.Failed)
         assertTrue((outcome as DispatchOutcome.Failed).reason.contains("future-credential"))
+        assertEquals(SetupCancellationReason.CODE_REJECTED, outcome.cancellationReason)
     }
 
     @Test fun `Legacy path - dispatcher never invokes processCode (caller owns that)`() = runTest {
@@ -1146,6 +1181,7 @@ class RealSyncCodeDispatcherTest {
                 DispatchOutcome.Failed(
                     "peer_left(cancelled)",
                     PAIRING_REJECTED.code,
+                    cancellationReason = SetupCancellationReason.PEER_LEFT,
                     path = SetupPath.PAIRING,
                     myRole = SetupRole.JOINER,
                 ),
@@ -1168,6 +1204,7 @@ class RealSyncCodeDispatcherTest {
                 DispatchOutcome.Failed(
                     "peer_left(error)",
                     PAIRING_FAILED.code,
+                    cancellationReason = SetupCancellationReason.PEER_LEFT,
                     path = SetupPath.PAIRING,
                     myRole = SetupRole.HOST,
                 ),
@@ -1190,6 +1227,7 @@ class RealSyncCodeDispatcherTest {
                 DispatchOutcome.Failed(
                     "peer_left(future_reason)",
                     PAIRING_FAILED.code,
+                    cancellationReason = SetupCancellationReason.PEER_LEFT,
                     path = SetupPath.PAIRING,
                     myRole = SetupRole.HOST,
                 ),
@@ -1237,7 +1275,12 @@ class RealSyncCodeDispatcherTest {
                 ),
             )
             assertEquals(
-                DispatchOutcome.Failed("peer_left(cancelled)", PAIRING_REJECTED.code, path = SetupPath.PAIRING),
+                DispatchOutcome.Failed(
+                    "peer_left(cancelled)",
+                    PAIRING_REJECTED.code,
+                    path = SetupPath.PAIRING,
+                    cancellationReason = SetupCancellationReason.PEER_LEFT,
+                ),
                 awaitItem(),
             )
             cancelAndIgnoreRemainingEvents()
