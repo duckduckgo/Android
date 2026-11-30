@@ -37,6 +37,7 @@ import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_TAP_KEYBOARD_RETURN_KE
 import com.duckduckgo.duckchat.impl.helper.DuckChatTermsOfServiceHandler
 import com.duckduckgo.duckchat.impl.helper.TermsAcceptanceResult
 import com.duckduckgo.duckchat.impl.metric.DuckAiMetricCollector
+import com.duckduckgo.duckchat.impl.models.ModelSource
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_ADDRESS_BAR_MENU_ALL_CHATS_SELECTED_COUNT
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_ADDRESS_BAR_MENU_ALL_CHATS_SELECTED_DAILY
@@ -91,6 +92,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -119,6 +121,7 @@ class RealDuckChatPixelsTest {
     private val mockBrowserInteractionsPlugin: BrowserInteractionsPlugin = mock()
     private val mockBrowserInteractionsPlugins: PluginPoint<BrowserInteractionsPlugin> = mock()
     private val mockDuckAiNewChatMetricPixelsPlugin: DuckAiNewChatMetricPixelsPlugin = mock()
+    private val mockSwipeUpNewChatUsage: SwipeUpNewChatUsage = mock()
     private val fakeMetricsPixelExtension = FakeMetricsPixelExtension()
 
     private val newChatMetric = MetricsPixel(
@@ -153,6 +156,7 @@ class RealDuckChatPixelsTest {
             browserInteractionsPlugins = mockBrowserInteractionsPlugins,
             duckAiNewChatMetricPixelsPlugin = mockDuckAiNewChatMetricPixelsPlugin,
             duckAiSessionCallback = mock(),
+            swipeUpNewChatUsage = mockSwipeUpNewChatUsage,
         )
     }
 
@@ -663,6 +667,64 @@ class RealDuckChatPixelsTest {
     }
 
     @Test
+    fun `when swipe up new chat entry then records the swipe and adds was_used_before`() = runTest {
+        whenever(mockSwipeUpNewChatUsage.recordSwipe()).thenReturn(true)
+
+        testee.sendDuckChatEntryPixel(
+            entryPoint = DuckChatEntryPoint.SWIPE_UP_NEW_CHAT,
+            opensNewTab = true,
+            hasPrompt = false,
+            duckAiEnabled = true,
+            inputScreenEnabled = true,
+        )
+        advanceUntilIdle()
+
+        val params = mapOf(
+            "source" to "swipe_up_new_chat",
+            "voice" to "false",
+            "duck_ai_enabled" to "true",
+            "input_screen_enabled" to "true",
+            "opens_new_tab" to "true",
+            "has_prompt" to "false",
+            "was_used_before" to "1",
+        )
+        verify(mockPixel).fire(DUCK_CHAT_ENTRY_POINT_COUNT, params)
+        verify(mockPixel).fire(DUCK_CHAT_ENTRY_POINT_DAILY, params, type = Pixel.PixelType.Daily())
+    }
+
+    @Test
+    fun `when swipe up new chat usage cannot be read then was_used_before is omitted`() = runTest {
+        whenever(mockSwipeUpNewChatUsage.recordSwipe()).thenReturn(null)
+
+        testee.sendDuckChatEntryPixel(
+            DuckChatEntryPoint.SWIPE_UP_NEW_CHAT,
+            opensNewTab = true,
+            hasPrompt = false,
+            duckAiEnabled = true,
+            inputScreenEnabled = true,
+        )
+        advanceUntilIdle()
+
+        val parameters = argumentCaptor<Map<String, String>>()
+        verify(mockPixel).fire(eq(DUCK_CHAT_ENTRY_POINT_COUNT), parameters.capture(), eq(emptyMap()), eq(Pixel.PixelType.Count))
+        assertFalse(parameters.firstValue.containsKey("was_used_before"))
+    }
+
+    @Test
+    fun `when other entry then swipe usage is not recorded`() = runTest {
+        testee.sendDuckChatEntryPixel(
+            DuckChatEntryPoint.DUCK_AI_NEW_CHAT,
+            opensNewTab = true,
+            hasPrompt = false,
+            duckAiEnabled = true,
+            inputScreenEnabled = true,
+        )
+        advanceUntilIdle()
+
+        verifyNoInteractions(mockSwipeUpNewChatUsage)
+    }
+
+    @Test
     fun `every DuckChatEntryPoint maps to its lower snake case wire value`() = runTest {
         DuckChatEntryPoint.entries.forEach { entryPoint ->
             clearInvocations(mockPixel)
@@ -1092,6 +1154,7 @@ class RealDuckChatPixelsTest {
             hasImageAttachment = true,
             hasFileAttachment = false,
             selectedTool = "web_search",
+            modelSource = null,
         )
 
         advanceUntilIdle()
@@ -1109,6 +1172,33 @@ class RealDuckChatPixelsTest {
     }
 
     @Test
+    fun whenFireNewChatFirstPromptSentWithAModelSourceThenParamsIncludeItsPixelValue() = runTest {
+        testee.fireNewChatFirstPromptSent(
+            hasNewChatHints = true,
+            hintsShown = false,
+            hintTapped = null,
+            hasImageAttachment = false,
+            hasFileAttachment = false,
+            selectedTool = "none",
+            modelSource = ModelSource.ONBOARDING,
+        )
+
+        advanceUntilIdle()
+
+        val params = mapOf(
+            DuckChatPixelParameters.NEW_CHAT_HINTS_ENABLED to "true",
+            DuckChatPixelParameters.HINTS_SHOWN to "false",
+            DuckChatPixelParameters.HINT_TAPPED to "none",
+            DuckChatPixelParameters.HAS_IMAGE_ATTACHMENT to "false",
+            DuckChatPixelParameters.HAS_FILE_ATTACHMENT to "false",
+            DuckChatPixelParameters.SELECTED_TOOL to "none",
+            DuckChatPixelParameters.MODEL_SOURCE to "onboarding",
+        )
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_NEW_CHAT_FIRST_PROMPT_SENT_COUNT, params)
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_NEW_CHAT_FIRST_PROMPT_SENT_DAILY, params, type = Pixel.PixelType.Daily())
+    }
+
+    @Test
     fun whenFireNewChatFirstPromptSentAfterATapThenHintTappedIsTheHint() = runTest {
         testee.fireNewChatFirstPromptSent(
             hasNewChatHints = true,
@@ -1117,6 +1207,7 @@ class RealDuckChatPixelsTest {
             hasImageAttachment = false,
             hasFileAttachment = false,
             selectedTool = "image_generation",
+            modelSource = null,
         )
 
         advanceUntilIdle()

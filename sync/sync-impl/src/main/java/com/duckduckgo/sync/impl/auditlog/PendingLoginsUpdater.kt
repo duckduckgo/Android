@@ -27,6 +27,7 @@ import com.duckduckgo.sync.impl.auditlog.AuditLogEntryType.LOGIN
 import com.duckduckgo.sync.impl.auditlog.DecodedAuditLogEntry.Decoded
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import javax.inject.Inject
 
 /** Finds the new logins and the late device names in one check's entries. */
@@ -48,7 +49,8 @@ data class PendingLoginsUpdate(
     /** Device id to name, for pending logins from an earlier check. */
     val lateNames: Map<String, String>,
 ) {
-    data class Applied(val pendingLogins: List<PendingLogin>, val added: Int, val renamed: Int)
+    /** [oldestAddedAt] is the earliest `occurredAt` of the logins this call added, or null if it added none. */
+    data class Applied(val pendingLogins: List<PendingLogin>, val added: Int, val renamed: Int, val oldestAddedAt: Instant? = null)
 
     /**
      * Adds the logins that [current] does not already have, by entry id, and sets the late names.
@@ -61,6 +63,7 @@ data class PendingLoginsUpdate(
         return Applied(
             pendingLogins = renamed + added,
             added = added.size,
+            oldestAddedAt = added.minOfOrNull { it.occurredAt },
             renamed = renamed.zip(current).count { (after, before) -> after != before },
         )
     }
@@ -90,6 +93,7 @@ data class PendingLoginsUpdate(
 class RealPendingLoginsUpdater @Inject constructor(
     private val deviceNameResolver: AuditLogDeviceNameResolver,
     private val deviceInfoDecryptor: DeviceInfoDecryptor,
+    private val auditLogPixels: AuditLogPixels,
     private val dispatchers: DispatcherProvider,
 ) : PendingLoginsUpdater {
 
@@ -122,9 +126,14 @@ class RealPendingLoginsUpdater @Inject constructor(
         if (infoByDevice.isEmpty()) return emptyMap()
 
         val session = (deviceInfoDecryptor.openSession() as? DeviceInfoSessionResult.Available)?.session ?: return emptyMap()
-        return infoByDevice.mapNotNull { (deviceId, infos) ->
-            infos.firstNotNullOfOrNull { (session.decrypt(it) as? Result.Success)?.data?.name }?.let { deviceId to it }
+        var decryptFailed = false
+        val names = infoByDevice.mapNotNull { (deviceId, infos) ->
+            infos.firstNotNullOfOrNull { info ->
+                (session.decrypt(info) as? Result.Success)?.data?.name.also { if (it == null) decryptFailed = true }
+            }?.let { deviceId to it }
         }.toMap()
+        if (decryptFailed) auditLogPixels.fireUndecryptable(AuditLogUndecryptableReason.DEVICE_INFO_DECRYPT_ERROR)
+        return names
     }
 
     /**

@@ -346,6 +346,7 @@ import com.duckduckgo.downloads.api.FileDownloader
 import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiTermsConsent
+import com.duckduckgo.duckchat.api.DuckAiToolPermissionPrompts
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatContextual
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
@@ -619,6 +620,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var sitePermissionsDialogLauncher: SitePermissionsDialogLauncher
+
+    @Inject
+    lateinit var duckAiToolPermissionPrompts: DuckAiToolPermissionPrompts
 
     @Inject
     lateinit var globalActivityStarter: GlobalActivityStarter
@@ -1166,6 +1170,7 @@ class BrowserTabFragment :
             }
         }
         sitePermissionsDialogLauncher.registerPermissionLauncher(this)
+        duckAiToolPermissionPrompts.register(this, tabId)
         externalCameraLauncher.registerForResult(this) {
             when (it) {
                 is MediaCaptured -> pendingUploadTask?.onReceiveValue(arrayOf(Uri.fromFile(it.file)))
@@ -2368,7 +2373,14 @@ class BrowserTabFragment :
     // The platform keeps only the first call, so later tabs and content changes are no-ops.
     private fun reportFullyDrawnIfSelected() {
         if (isFullyDrawnReported()) return
-        if (viewModel.liveSelectedTab.value?.tabId == tabId) activity?.reportFullyDrawn()
+        if (viewModel.liveSelectedTab.value?.tabId != tabId) return
+        try {
+            activity?.reportFullyDrawn()
+        } catch (e: SecurityException) {
+            // Some Android 9 OEM builds broadcast to all users from inside reportFullyDrawn without the
+            // required permission and throw back into the app. The report is diagnostic only, so drop it.
+            logcat(WARN) { "reportFullyDrawn rejected by the platform: ${e.asLog()}" }
+        }
     }
 
     private fun isFullyDrawnReported(): Boolean = (activity as? ComponentActivity)?.fullyDrawnReporter?.isFullyDrawnReported == true
@@ -2547,8 +2559,12 @@ class BrowserTabFragment :
             (browserActivity?.consumeDuckChatForceImageGeneration() ?: false)
         val pendingLaunch = nativeInputLaunch.also { nativeInputLaunch = null }
         val (textSelection, files) = browserActivity?.consumeDuckChatAttachmentsForTab(tabId) ?: (null to emptyList())
+        val overrideModelId = if (nativeInputManager.isNativeInputShown()) null else browserActivity?.consumeDuckChatOverrideModelId()
         showNativeInput(
-            launch = if (forceImageGeneration) DuckChatLaunch.ImageGeneration() else pendingLaunch?.toDuckChatLaunch() ?: DuckChatLaunch.Open(),
+            launch = when {
+                forceImageGeneration -> DuckChatLaunch.ImageGeneration()
+                else -> pendingLaunch?.toDuckChatLaunch() ?: DuckChatLaunch.Open(overrideModelId = overrideModelId)
+            },
             textSelection = textSelection,
             files = files,
         )

@@ -57,6 +57,7 @@ import com.duckduckgo.sync.impl.ui.pairing.process.ProcessSyncCodeViewModel.Comm
 import com.duckduckgo.sync.impl.ui.pairing.process.ProcessSyncCodeViewModel.Command.ShowV1Error
 import com.duckduckgo.sync.impl.ui.pairing.process.ProcessSyncCodeViewModel.Command.ShowV2Error
 import com.duckduckgo.sync.impl.ui.pairing.process.ProcessSyncCodeViewModel.DialogType
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
@@ -92,6 +93,7 @@ class ProcessSyncCodeViewModelTest {
     private val thisParcelableDevice = ParcelableDevice.fromConnectedDevice(thisDevice)
 
     private val accountRepository = mock<SyncAccountRepository>()
+    private val setupEvent = mock<SyncSetupWideEvent>()
     private val codeDispatcher = mock<SyncCodeDispatcher>()
     private val syncPixels = mock<SyncPixels>()
     private val syncAutoRestoreManager = mock<SyncAutoRestoreManager>()
@@ -105,6 +107,7 @@ class ProcessSyncCodeViewModelTest {
     ): ProcessSyncCodeViewModel {
         whenever(accountRepository.getAccountInfo()).thenReturn(accountInfo)
         return ProcessSyncCodeViewModel(
+            setupEvent = setupEvent,
             codeSource = codeSource,
             launchSource = launchSource,
             accountRepository = accountRepository,
@@ -143,6 +146,31 @@ class ProcessSyncCodeViewModelTest {
             expectNoEvents()
 
             cancel()
+        }
+    }
+
+    @Test
+    fun `login and missing device callbacks preserve their timing for every entry point`() = runTest {
+        givenLegacyCode(recoveryAuthCode)
+        givenProcessCodeSucceeds()
+
+        for (entryPoint in SyncEntryPoint.entries) {
+            org.mockito.kotlin.clearInvocations(setupEvent)
+            val testee = createTestee(codeSource = SyncCodeSource.Scanned("sync-url", entryPoint))
+
+            testee.commands.test {
+                assertIs<RunAcknowledgmentAnimation>(awaitItem())
+                verify(setupEvent).onUnifiedLoginSucceeded(entryPoint)
+                verify(setupEvent, never()).onUnifiedConnectedDeviceMissing(any())
+                expectNoEvents()
+
+                testee.onAnimationComplete()
+                assertEquals(SetPairingResult(SyncPairingResult.Failure), awaitItem())
+                assertIs<Close>(awaitItem())
+                verify(setupEvent).onUnifiedConnectedDeviceMissing(entryPoint)
+
+                cancel()
+            }
         }
     }
 
@@ -1048,6 +1076,7 @@ class ProcessSyncCodeViewModelTest {
             cancel()
         }
         verify(syncPixels).fireUserCancelledSwitchingAccount()
+        verify(setupEvent).onUnifiedAccountSwitchDeclined()
     }
 
     private fun givenProcessCodeSucceeds() {

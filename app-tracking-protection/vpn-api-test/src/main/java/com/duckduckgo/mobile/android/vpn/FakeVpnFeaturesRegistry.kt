@@ -43,7 +43,7 @@ class FakeVpnFeaturesRegistry : VpnFeaturesRegistry {
         return isAnyFeatureRunning()
     }
 
-    override suspend fun refreshFeature(feature: VpnFeature) {
+    override suspend fun requestReconfiguration(trigger: VpnRestartTrigger) {
         // no-op
     }
 

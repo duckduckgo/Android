@@ -21,9 +21,11 @@ import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.mobile.android.vpn.AppTpVpnFeature
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.feature.AppTpRemoteFeatures
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -41,7 +43,17 @@ import kotlin.time.Duration.Companion.seconds
  * legacy tear-down-and-rebuild path.
  */
 interface VpnRestartWideEvent {
-    fun onRestartStarted(networkStackName: String, inPlace: Boolean)
+    /**
+     * [coalescedRequests] is how many later restart requests were merged into this one while it was queued,
+     * [trigger] is why the request that queued it was made, and [mergedTriggers] are why the merged ones were made.
+     */
+    fun onRestartStarted(
+        networkStackName: String,
+        inPlace: Boolean,
+        coalescedRequests: Int,
+        trigger: VpnRestartTrigger,
+        mergedTriggers: Set<VpnRestartTrigger> = emptySet(),
+    )
     fun onPhaseStarted(phase: Phase)
     fun onPhaseCompleted(phase: Phase)
     fun onRestartSucceeded()
@@ -63,6 +75,7 @@ interface VpnRestartWideEvent {
         NETWORK_STACK_PREPARE_FAILED("network_stack_prepare_failed"),
         TUNNEL_ESTABLISH_FAILED("tunnel_establish_failed"),
         NETWORK_STACK_START_FAILED("network_stack_start_failed"),
+        NETWORK_STACK_STOP_FAILED("network_stack_stop_failed"),
     }
 }
 
@@ -86,7 +99,13 @@ class VpnRestartWideEventImpl @Inject constructor(
     private var wideEventId: Long? = null
     private var activePhase: VpnRestartWideEvent.Phase? = null
 
-    override fun onRestartStarted(networkStackName: String, inPlace: Boolean) {
+    override fun onRestartStarted(
+        networkStackName: String,
+        inPlace: Boolean,
+        coalescedRequests: Int,
+        trigger: VpnRestartTrigger,
+        mergedTriggers: Set<VpnRestartTrigger>,
+    ) {
         coroutineScope.launch {
             mutex.withLock {
                 if (!appTpRemoteFeatures.restartWideEvent().isEnabled()) return@launch
@@ -103,9 +122,12 @@ class VpnRestartWideEventImpl @Inject constructor(
                     metadata = mapOf(
                         KEY_RESTART_MODE to if (inPlace) RESTART_MODE_IN_PLACE else RESTART_MODE_LEGACY,
                         KEY_NETWORK_STACK to networkStackName.toNetworkStackValue(),
-                    ),
+                        KEY_COALESCED_REQUESTS to bucketCoalescedRequests(coalescedRequests),
+                        KEY_TRIGGER to trigger.value,
+                    ) + mergedTriggers.associate { "$KEY_MERGED_TRIGGER_PREFIX${it.value}" to "true" },
                     cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
                     samplingProbability = SAMPLING_PROBABILITY,
+                    definition = WideEventDefinition(version = DEFINITION_VERSION),
                 ).getOrNull() ?: return@launch
 
                 wideEventId = id
@@ -166,6 +188,9 @@ class VpnRestartWideEventImpl @Inject constructor(
         const val VPN_RESTART_FEATURE_NAME = "vpn-restart"
         const val SAMPLING_PROBABILITY = 0.1f
 
+        // Bump with vpn-restart.json5's meta.version: PATCH for an added optional field, MINOR for a renamed, removed or retyped one
+        val DEFINITION_VERSION = WideEventDefinition.Version(minor = 0, patch = 1)
+
         const val KEY_RESTART_MODE = "restart_mode"
         const val RESTART_MODE_IN_PLACE = "in_place"
         const val RESTART_MODE_LEGACY = "legacy"
@@ -180,6 +205,10 @@ class VpnRestartWideEventImpl @Inject constructor(
         // NetPVpnFeature.NETP_VPN.featureName lives in network-protection-impl, which this module cannot depend on
         const val NETP_STACK_NAME = "NETP_VPN"
 
+        const val KEY_COALESCED_REQUESTS = "coalesced_requests"
+        const val KEY_TRIGGER = "trigger"
+        const val KEY_MERGED_TRIGGER_PREFIX = "merged_trigger."
+
         const val KEY_RESTART_DURATION = "restart_duration_ms_bucketed"
 
         val RESTART_BUCKETS: Set<Duration> = setOf(
@@ -193,4 +222,12 @@ class VpnRestartWideEventImpl @Inject constructor(
             30.seconds,
         )
     }
+}
+
+/** Buckets the number of merged restart requests into "0", "1", "2-4" or "5+" to keep the wide event's cardinality low. */
+internal fun bucketCoalescedRequests(count: Int): String = when {
+    count <= 0 -> "0"
+    count == 1 -> "1"
+    count <= 4 -> "2-4"
+    else -> "5+"
 }

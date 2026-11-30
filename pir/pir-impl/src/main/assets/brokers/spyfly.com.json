@@ -1,7 +1,8 @@
 {
   "name": "SpyFly",
   "url": "spyfly.com",
-  "version": "0.8.3",
+  "version": "0.9.0",
+  "parent": "kidslivesafe.com",
   "addedDatetime": 1775214750818,
   "optOutUrl": "https://www.spyfly.com/help-center/privacy-requests",
   "steps": [

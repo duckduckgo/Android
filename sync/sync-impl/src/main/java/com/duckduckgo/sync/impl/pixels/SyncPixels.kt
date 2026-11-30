@@ -305,6 +305,7 @@ interface SyncPixels {
         ALREADY_UPGRADED("already_upgraded"),
         ALREADY_PAIRED("already_paired"),
         RECOVERY_CODE_PREPARATION_FAILED("recovery_code_preparation_failed"),
+        RECOVERY_CODE_GENERATION_FAILED("recovery_code_generation_failed"),
         MISSING_3PARTY_CREDENTIAL("missing_3party_credential"),
         UNDECRYPTABLE_3PARTY_CREDENTIAL("undecryptable_3party_credential"),
         ACCOUNT_EXTEND_FAILED("account_extend_failed"),
@@ -317,6 +318,7 @@ interface SyncPixels {
         RELAY_CHANNEL_UNAVAILABLE("relay_channel_unavailable"),
         PROTOCOL_ERROR("protocol_error"),
         UNEXPECTED_FAILURE("unexpected_failure"),
+        DEVICE_AUTH_ERROR("device_auth_error"),
     }
 
     enum class AuthenticationResult(val value: String) {
@@ -1248,6 +1250,15 @@ enum class SyncPixelName(override val pixelName: String) : PixelName {
     SYNC_SETUP_JOINER_RECOVERY_CODE_DONE_FAILED("sync_setup_joiner_recovery_code_done_failed_count"),
     SYNC_SETUP_JOINER_RECOVERY_CODE_DONE_FAILED_DAILY("sync_setup_joiner_recovery_code_done_failed_daily"),
     SYNC_AI_CHAT_ACTIVE("sync_ai_chat_active"),
+
+    SYNC_DEVICE_ACTIVITY_SCREEN_SHOWN("sync_device_activity_screen_shown"),
+    SYNC_AUDIT_LOG_FETCH_ERROR("sync_audit_log_fetch_error"),
+    SYNC_AUDIT_LOG_UNKNOWN_VERSION("sync_audit_log_unknown_version"),
+    SYNC_AUDIT_LOG_UNDECRYPTABLE("sync_audit_log_undecryptable"),
+    SYNC_DEVICE_LOGIN_NOTIFICATION_SHOWN("sync_device_login_notification_shown"),
+    SYNC_DEVICE_LOGIN_NOTIFICATION_DISABLED("sync_device_login_notification_disabled"),
+    SYNC_DEVICE_LOGIN_NOTIFICATION_TAPPED("sync_device_login_notification_tapped"),
+    SYNC_DEVICE_LOGIN_NOTIFICATION_PERMISSION("sync_device_login_notification_permission"),
 
     SYNC_UNIFIED_DEVICES_OWN_ROW_RESOLVED_DEVICE_INFO("sync_unified_devices_own_row_resolved_device_info"),
     SYNC_UNIFIED_DEVICES_OWN_ROW_RESOLVED_LEGACY("sync_unified_devices_own_row_resolved_legacy"),

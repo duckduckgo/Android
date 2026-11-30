@@ -97,6 +97,12 @@
         "description": "What the user was looking at when the prompt was submitted.",
         "enum": ["ntp", "serp", "website", "duck_ai", "contextual"]
     },
+    "duckAiModelSource": {
+        "key": "model_source",
+        "type": "string",
+        "description": "Where the model and effort for the first prompt came from. Android sends this on the first prompt of a New Chat on the Duck.ai page or from the contextual sheet's entry input when resetModelForNewChats is on. The effort is sent in reasoning_effort. default means the loaded model list's effective default, which can be the server default, the hardcoded tier default, or the over-limit default. user_default means the chat used the user's default model, including when that model matched the over-limit default. user_default_unavailable means the user set a default that could not be used because the setting was invalid, the model was missing or locked, or a different model was required because the user was over the usage limit. picked means the user sent a different model or effort than the one the chat started with. onboarding means the model the onboarding flow opened the chat on. fallback means the model list had not loaded or the effective default model or effort was unavailable.",
+        "enum": ["default", "user_default", "picked", "onboarding", "fallback", "user_default_unavailable"]
+    },
     "duckAiAddressBarMenuPageType": {
         "key": "page_type",
         "type": "string",
@@ -143,7 +149,8 @@
             "recent_chat_tab_switcher",
             "recent_chat_contextual",
             "chat_suggestion_input",
-            "share_sheet"
+            "share_sheet",
+            "swipe_up_new_chat"
         ]
     },
     "osVersion": {
@@ -340,6 +347,12 @@
         "key": "free_scan",
         "type": "boolean",
         "description": "Whether the user is a free (freemium) PIR user."
+    },
+    "pirScanWebViewSizeState": {
+        "key": "scan_webview_size_state",
+        "type": "string",
+        "description": "Whether the scanWebViewSize remote flag was on, laying out PIR scan WebViews at a desktop-width viewport instead of 0x0.",
+        "enum": ["enabled", "disabled"]
     },
     "pirNotificationPromptType": {
         "key": "prompt_type",
