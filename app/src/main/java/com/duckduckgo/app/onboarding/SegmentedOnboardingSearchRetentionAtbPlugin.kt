@@ -35,15 +35,6 @@ class SegmentedOnboardingSearchRetentionAtbPlugin @Inject constructor(
 ) : AtbLifecyclePlugin {
 
     override fun onSearchRetentionAtbRefreshed(oldAtb: String, newAtb: String) {
-        fireForStoredDownloadReason()
-    }
-
-    // Duck.ai prompts also count towards search retention
-    override fun onDuckAiRetentionAtbRefreshed(oldAtb: String, newAtb: String, metadata: Map<String, String?>) {
-        fireForStoredDownloadReason()
-    }
-
-    private fun fireForStoredDownloadReason() {
         appCoroutineScope.launch(dispatcherProvider.io()) {
             val reason = onboardingStore.getDownloadReason() ?: return@launch
             segmentedOnboardingExperimentMetrics.fireDownloadReasonSearchRetentionMetrics(reason)
