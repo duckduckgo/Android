@@ -47,10 +47,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.UUID
 
 class RealTranslationSessionTest {
     @get:Rule
@@ -62,8 +64,11 @@ class RealTranslationSessionTest {
     private val state = MutableStateFlow<SessionState>(Idle)
     private var installedPairs = setOf(PAIR)
     private val directories: LanguagePackDirectories = mock { on { getInstalledPairs() } doReturn installedPairs }
-    private val downloadStates = MutableStateFlow<LanguagePackDownloadState>(LanguagePackDownloadState.Idle)
-    private val scheduler: LanguagePackScheduler = mock { on { getDownloadStateFlow(PAIR) } doReturn downloadStates }
+    private val downloadStates = MutableStateFlow<LanguagePackDownloadState>(LanguagePackDownloadState.InProgress(0, 0))
+    private val scheduler: LanguagePackScheduler = mock {
+        onBlocking { download(PAIR) } doReturn DOWNLOAD_ID
+        on { getDownloadStateFlow(DOWNLOAD_ID) } doReturn downloadStates
+    }
     private val downloadPrompt: LanguagePackDownloadPrompt = mock { onBlocking { confirmDownload(PAIR) } doReturn true }
     private val session = RealTranslationSession(
         timeOrigin = TIME_ORIGIN,
@@ -334,19 +339,43 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun waitForTheNewDownloadWhenAnEarlierOneOfThePairAlreadyEnded() = runSessionTest {
+    fun goBackToIdleWhenThePackCannotBeDownloaded() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
-        messaging.units = listOf(plain(0, "a", vp = true))
-        downloadStates.value = LanguagePackDownloadState.Downloaded
+        whenever(scheduler.download(PAIR)).thenReturn(null)
 
         translate()
-        assertEquals(Downloading(progress = 0f), state.value)
 
-        downloadStates.value = LanguagePackDownloadState.InProgress(downloadedBytes = 0, totalBytes = 100)
+        assertEquals(Idle, state.value)
+    }
+
+    @Test
+    fun goBackToIdleWhenTheDownloadIsCanceled() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        translate()
+
+        downloadStates.value = LanguagePackDownloadState.Idle
         runCurrent()
-        downloadStates.value = LanguagePackDownloadState.Downloaded
+
+        assertEquals(Idle, state.value)
+    }
+
+    @Test
+    fun queueTheDownloadEvenWhenTheSessionEndsWhileItIsBeingQueued() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        val queuing = CompletableDeferred<Unit>()
+        var queued = false
+        whenever(scheduler.download(PAIR)).doSuspendableAnswer {
+            queuing.await()
+            queued = true
+            DOWNLOAD_ID
+        }
+        translate()
+
+        session.end()
+        queuing.complete(Unit)
         runCurrent()
-        assertEquals(Translated, state.value)
+
+        assertTrue(queued)
     }
 
     @Test
@@ -354,8 +383,6 @@ class RealTranslationSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
         translate()
 
-        downloadStates.value = LanguagePackDownloadState.InProgress(downloadedBytes = 0, totalBytes = 100)
-        runCurrent()
         downloadStates.value = LanguagePackDownloadState.Failed(LanguagePackDownloadState.Failed.Reason.DOWNLOAD_ERROR)
         runCurrent()
 
@@ -433,6 +460,7 @@ class RealTranslationSessionTest {
     private companion object {
         val PAIR = LanguagePair("es", "en")
         const val TIME_ORIGIN = 1732634400123.456
+        val DOWNLOAD_ID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
         const val FAILING = "failing"
         const val UNTRANSLATABLE = "untranslatable"
     }

@@ -34,8 +34,8 @@ import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.onEach
@@ -145,11 +145,10 @@ class RealTranslationSession(
 
     private suspend fun download(pair: LanguagePair): Boolean {
         report(SessionState.Downloading(progress = 0f))
-        scheduler.download(pair)
+        // the download outlives the session, so ending the session must not stop it from being queued
+        val downloadId = withContext(NonCancellable) { scheduler.download(pair) } ?: return false
 
-        // the flow can start with how an earlier download of the pair ended, before the new one shows up
-        val end = scheduler.getDownloadStateFlow(pair)
-            .dropWhile { it !is LanguagePackDownloadState.InProgress && it !is LanguagePackDownloadState.Interrupted }
+        val end = scheduler.getDownloadStateFlow(downloadId)
             .onEach {
                 if (it is LanguagePackDownloadState.InProgress && it.totalBytes > 0) {
                     report(SessionState.Downloading(progress = DOWNLOAD_SHARE * it.downloadedBytes / it.totalBytes))
