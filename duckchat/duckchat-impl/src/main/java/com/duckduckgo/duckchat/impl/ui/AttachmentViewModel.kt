@@ -69,6 +69,9 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentProcessor
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachment
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentRepository
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentResolver
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.AvailableTools
@@ -111,12 +114,14 @@ class AttachmentViewModel @Inject constructor(
     private val textSelectionRepository: TextSelectionRepository,
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder,
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
-    private val duckChatFeature: DuckChatFeature,
     availableTools: AvailableTools,
     effectiveModelProvider: EffectiveModelProvider,
     private val errorStore: NativeInputErrorStore,
     private val pendingChatAttachmentsStore: PendingChatAttachmentsStore,
     private val imageAttachmentProcessor: ImageAttachmentProcessor,
+    private val tabAttachmentRepository: TabAttachmentRepository,
+    private val tabAttachmentResolver: TabAttachmentResolver,
+    private val duckChatFeature: DuckChatFeature,
     private val browserMode: BrowserMode,
     private val imageAttachmentFailures: ImageAttachmentFailures,
 ) : ViewModel() {
@@ -124,6 +129,8 @@ class AttachmentViewModel @Inject constructor(
     var textSelectionsTabId: String? = null
         private set
     private var textSelectionsJob: Job? = null
+    private var tabAttachmentsTabId: String? = null
+    private var tabAttachmentsJob: Job? = null
 
     enum class ImageSource(val pixelValue: String) {
         CAMERA("camera"),
@@ -140,6 +147,7 @@ class AttachmentViewModel @Inject constructor(
         val pastedTexts: List<PastedText> = emptyList(),
         val promptLength: PromptLength? = null,
         val promptLengthError: String? = null,
+        val tabAttachments: List<TabAttachment> = emptyList(),
         val textSelectionLimitError: String? = null,
         val imageLimitError: String? = null,
         val fileLimitError: String? = null,
@@ -152,7 +160,9 @@ class AttachmentViewModel @Inject constructor(
         val supportsImageUpload: Boolean = false,
         val supportedFileTypes: List<String> = emptyList(),
     ) {
-        val hasAttachments: Boolean get() = hasStandaloneAttachments || pendingImage != null || pageContext != null || textSelections.isNotEmpty()
+        val hasAttachments: Boolean
+            get() = hasStandaloneAttachments || pendingImage != null || pageContext != null || textSelections.isNotEmpty() ||
+                tabAttachments.isNotEmpty()
         val hasStandaloneAttachments: Boolean get() = images.isNotEmpty() || isImageLoading || files.isNotEmpty() || pastedTexts.isNotEmpty()
 
         /** A loading image blocks sending. */
@@ -186,6 +196,7 @@ class AttachmentViewModel @Inject constructor(
     private val typedLength = MutableStateFlow(0)
     private val pastedTextEnabled: StateFlow<Boolean> = duckChatFeature.nativeInputPastedText().enabled()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val _tabAttachments = MutableStateFlow<List<TabAttachment>>(emptyList())
 
     private val isDuckAiModeFlow: StateFlow<Boolean> = nativeInputStateProvider.state
         .map { it.inputContext != NativeInputState.InputContext.BROWSER }
@@ -287,7 +298,8 @@ class AttachmentViewModel @Inject constructor(
             supportsImageUpload = supportsImageUpload,
             supportedFileTypes = supportedFileTypes,
         )
-    }.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = AttachmentState())
+    }.combine(_tabAttachments) { state, tabAttachments -> state.copy(tabAttachments = tabAttachments) }
+        .stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = AttachmentState())
 
     /**
      * The merged menu shows no selection and its rows only turn a tool on; the chip turns it off. Returns
@@ -678,6 +690,37 @@ class AttachmentViewModel @Inject constructor(
         }
     }
 
+    fun bindTabAttachments(tabId: String) {
+        tabAttachmentsTabId = tabId
+        tabAttachmentsJob?.cancel()
+        tabAttachmentsJob = viewModelScope.launch {
+            tabAttachmentRepository.attachments(tabId).collect { _tabAttachments.value = it }
+        }
+    }
+
+    /** Whether [attachableInputTab] can find a tab at all; when it cannot, the attach menu opens without reading the page cache. */
+    fun mayOfferInputTab(): Boolean = tabAttachmentsTabId != null && duckChatFeature.chatTabAttachments().isEnabled()
+
+    /**
+     * The tab the input sits on, when the attach menu can offer its page: tab attachments are on, there is room for another
+     * tab, and this one is not attached yet and has a usable cached page. Null on a surface that never binds tab attachments.
+     */
+    suspend fun attachableInputTab(): TabAttachment? {
+        if (!mayOfferInputTab()) return null
+        val inputTabId = tabAttachmentsTabId ?: return null
+        val attached = tabAttachmentRepository.attachments(inputTabId).value
+        if (attached.size >= tabAttachmentRepository.limit() || attached.any { it.tabId == inputTabId }) return null
+        return withContext(dispatchers.io()) { tabAttachmentResolver.attachable(listOf(inputTabId), browserMode) }.firstOrNull()
+    }
+
+    fun attachTab(attachment: TabAttachment) {
+        tabAttachmentsTabId?.let { tabAttachmentRepository.add(it, attachment) }
+    }
+
+    fun removeTabAttachment(tabId: String) {
+        tabAttachmentsTabId?.let { tabAttachmentRepository.remove(it, tabId) }
+    }
+
     fun setPageContext(attachment: PageContextAttachment) {
         _pageContextAttachment.value = attachment
     }
@@ -695,6 +738,7 @@ class AttachmentViewModel @Inject constructor(
         _pageContextAttachment.value = null
         _textSelections.value = emptyList()
         _pastedTexts.value = emptyList()
+        tabAttachmentsTabId?.let { tabAttachmentRepository.consume(it) }
         viewModelScope.launch { toRecycle.forEach { it.bitmap.recycle() } }
     }
 

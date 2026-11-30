@@ -33,7 +33,10 @@ import com.duckduckgo.browsermode.api.BrowserModeStateHolder
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.impl.DuckChatInternal
+import com.duckduckgo.duckchat.impl.clienttools.CachedTabPages
+import com.duckduckgo.duckchat.impl.clienttools.FakeTabPageContextRepository
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.helper.DuckChatJSHelper
 import com.duckduckgo.duckchat.impl.helper.PendingChatAttachment
 import com.duckduckgo.duckchat.impl.helper.RealPendingChatAttachmentsStore
 import com.duckduckgo.duckchat.impl.models.AIChatModel
@@ -66,6 +69,9 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentProcessor
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.RealTabAttachmentRepository
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachment
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentResolver
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
@@ -82,6 +88,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -92,6 +99,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -169,8 +177,12 @@ class AttachmentViewModelTest {
     private val resetModelForNewChats = FakeFeatureToggleFactory.create(DuckChatFeature::class.java).resetModelForNewChats().apply {
         setRawStoredState(Toggle.State(enable = true))
     }
+    private val tabAttachmentsFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java).apply {
+        chatTabAttachments().setRawStoredState(Toggle.State(enable = true))
+    }
     private val duckChatFeature: DuckChatFeature = mock<DuckChatFeature>().also { feature ->
         whenever(feature.resetModelForNewChats()).thenReturn(resetModelForNewChats)
+        whenever(feature.chatTabAttachments()).thenReturn(tabAttachmentsFeature.chatTabAttachments())
         val toggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(simplifiedPromptBox) }
         whenever(feature.unifiedToggleInputSimplifiedPromptBox()).thenReturn(toggle)
         val errorFooterToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(errorFooterEnabled) }
@@ -188,6 +200,15 @@ class AttachmentViewModelTest {
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder = mock()
     private val pendingChatAttachmentsStore = RealPendingChatAttachmentsStore()
+    private val tabAttachmentRepository = RealTabAttachmentRepository(duckChatFeature)
+    private val pageContexts = FakeTabPageContextRepository()
+    private val duckChatJSHelper: DuckChatJSHelper = mock {
+        onBlocking { enrichPageContextIfPossible(any(), any()) } doAnswer { it.getArgument<String>(1) }
+    }
+    private val tabAttachmentResolver = TabAttachmentResolver(
+        CachedTabPages(lazy { tabRepositoryProvider }, pageContexts, duckChatInternal),
+        duckChatJSHelper,
+    )
 
     private val imageAttachmentFailures = ImageAttachmentFailures()
 
@@ -216,6 +237,8 @@ class AttachmentViewModelTest {
             effectiveModelProvider = effectiveModelProvider,
             errorStore = errorStore,
             pendingChatAttachmentsStore = pendingChatAttachmentsStore,
+            tabAttachmentRepository = tabAttachmentRepository,
+            tabAttachmentResolver = tabAttachmentResolver,
             browserMode = BrowserMode.REGULAR,
             imageAttachmentFailures = imageAttachmentFailures,
         )
@@ -224,6 +247,28 @@ class AttachmentViewModelTest {
         pastedTextEnabled.value = true
         viewModel = buildViewModel()
     }
+
+    private suspend fun givenInputOnCachedWebPage() {
+        givenTab(INPUT_TAB, INPUT_URL)
+        givenCachedPage(INPUT_TAB, INPUT_URL)
+        viewModel.bindTabAttachments(INPUT_TAB)
+    }
+
+    private suspend fun givenTab(
+        tabId: String,
+        url: String?,
+    ) {
+        whenever(tabRepository.getTab(tabId)).thenReturn(TabEntity(tabId = tabId, url = url, position = 0))
+    }
+
+    private suspend fun givenCachedPage(
+        tabId: String,
+        url: String,
+    ) {
+        pageContexts.storePageContext(tabId, url, JSONObject().put("title", "Page title").put("url", url).put("content", "content").toString())
+    }
+
+    private fun tabAttachment(tabId: String) = TabAttachment(tabId = tabId, title = "Title $tabId", url = "https://example.com/$tabId")
 
     private fun selectDuckAiTab(tabId: String = "tab-duckai") {
         nativeInputStateStore.publish(
@@ -550,6 +595,159 @@ class AttachmentViewModelTest {
 
         assertTrue(viewModel.attachmentState.value.hasAttachments)
         assertFalse(viewModel.attachmentState.value.hasStandaloneAttachments)
+    }
+
+    @Test
+    fun whenOnlyTabsAttachedThenHasNoStandaloneAttachments() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"))
+
+        assertTrue(viewModel.attachmentState.value.hasAttachments)
+        assertFalse(viewModel.attachmentState.value.hasStandaloneAttachments)
+    }
+
+    @Test
+    fun whenTabAttachedThenItIsInStateForTheBoundInput() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+
+        viewModel.attachTab(tabAttachment("tab-a"))
+
+        assertEquals(listOf(tabAttachment("tab-a")), viewModel.attachmentState.value.tabAttachments)
+        assertEquals(listOf(tabAttachment("tab-a")), tabAttachmentRepository.attachments(INPUT_TAB).value)
+    }
+
+    @Test
+    fun whenTabAttachedBeforeBindingThenNothingIsAttached() = runTest {
+        viewModel.attachTab(tabAttachment("tab-a"))
+
+        assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
+    }
+
+    @Test
+    fun whenBoundToAnotherInputThenThatInputsTabsAreShown() = runTest {
+        tabAttachmentRepository.add("other-input", tabAttachment("tab-b"))
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"))
+
+        viewModel.bindTabAttachments("other-input")
+
+        assertEquals(listOf("tab-b"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+    }
+
+    @Test
+    fun whenTabAttachmentRemovedThenItIsDroppedFromStateAndStore() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"))
+        viewModel.attachTab(tabAttachment("tab-b"))
+
+        viewModel.removeTabAttachment("tab-a")
+
+        assertEquals(listOf("tab-b"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+        assertEquals(listOf("tab-b"), tabAttachmentRepository.attachments(INPUT_TAB).value.map { it.tabId })
+    }
+
+    @Test
+    fun whenAnAttachedTabIsClosedThenItsChipIsDropped() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"))
+        viewModel.attachTab(tabAttachment("tab-b"))
+
+        tabAttachmentRepository.clear("tab-a")
+
+        assertEquals(listOf("tab-b"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+    }
+
+    @Test
+    fun whenClearAttachmentsCalledThenTabAttachmentsAreEmpty() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"))
+
+        viewModel.clearAttachments()
+
+        assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
+        assertTrue(tabAttachmentRepository.attachments(INPUT_TAB).value.isEmpty())
+    }
+
+    @Test
+    fun whenClearAttachmentsForNewChatCalledThenTabAttachmentsAreEmpty() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-a"))
+
+        viewModel.clearAttachmentsForNewChat()
+
+        assertTrue(viewModel.attachmentState.value.tabAttachments.isEmpty())
+        assertTrue(tabAttachmentRepository.attachments(INPUT_TAB).value.isEmpty())
+    }
+
+    @Test
+    fun whenInputSitsOnAWebPageWithAUsableCachedPageThenItsTabCanBeAttached() = runTest {
+        givenInputOnCachedWebPage()
+
+        assertEquals(TabAttachment(INPUT_TAB, "Page title", INPUT_URL), viewModel.attachableInputTab())
+    }
+
+    @Test
+    fun whenTabAttachmentsDisabledThenInputTabCannotBeAttached() = runTest {
+        givenInputOnCachedWebPage()
+        duckChatFeature.chatTabAttachments().setRawStoredState(Toggle.State(enable = false))
+
+        assertNull(viewModel.attachableInputTab())
+    }
+
+    @Test
+    fun whenSurfaceNeverBoundTabAttachmentsThenInputTabCannotBeAttached() = runTest {
+        givenTab(INPUT_TAB, INPUT_URL)
+        givenCachedPage(INPUT_TAB, INPUT_URL)
+
+        assertNull(viewModel.attachableInputTab())
+    }
+
+    @Test
+    fun whenInputSitsOnANewTabPageThenInputTabCannotBeAttached() = runTest {
+        givenInputOnCachedWebPage()
+        givenTab(INPUT_TAB, url = null)
+
+        assertNull(viewModel.attachableInputTab())
+    }
+
+    @Test
+    fun whenInputSitsOnADuckAiChatThenInputTabCannotBeAttached() = runTest {
+        givenInputOnCachedWebPage()
+        whenever(duckChatInternal.isDuckChatUrl(any())).thenReturn(true)
+
+        assertNull(viewModel.attachableInputTab())
+    }
+
+    @Test
+    fun whenInputTabIsAlreadyAttachedThenItCannotBeAttachedAgain() = runTest {
+        givenInputOnCachedWebPage()
+        viewModel.attachTab(tabAttachment(INPUT_TAB))
+
+        assertNull(viewModel.attachableInputTab())
+    }
+
+    @Test
+    fun whenLimitIsReachedThenInputTabCannotBeAttached() = runTest {
+        givenInputOnCachedWebPage()
+        listOf("tab-a", "tab-b", "tab-c").forEach { viewModel.attachTab(tabAttachment(it)) }
+
+        assertNull(viewModel.attachableInputTab())
+    }
+
+    @Test
+    fun whenInputTabHasNoCachedPageThenItCannotBeAttached() = runTest {
+        givenTab(INPUT_TAB, INPUT_URL)
+        viewModel.bindTabAttachments(INPUT_TAB)
+
+        assertNull(viewModel.attachableInputTab())
+    }
+
+    @Test
+    fun whenCachedPageIsForAnotherAddressThenInputTabCannotBeAttached() = runTest {
+        givenInputOnCachedWebPage()
+        givenTab(INPUT_TAB, "https://example.com/navigated")
+
+        assertNull(viewModel.attachableInputTab())
     }
 
     @Test
@@ -2304,5 +2502,6 @@ class AttachmentViewModelTest {
     private val errorScope = NativeInputErrorScope(tabId = "tab", contextual = false)
     private companion object {
         const val INPUT_TAB = "input-tab"
+        const val INPUT_URL = "https://example.com/page"
     }
 }
