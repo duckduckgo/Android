@@ -107,7 +107,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -118,6 +120,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doNothing
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.isNull
@@ -416,6 +419,51 @@ class BrowserWebViewClientTest {
         webView.webViewUrl = EXAMPLE_URL
         testee.onReceivedHttpAuthRequest(webView, mockHandler, "example.com", EXAMPLE_URL)
         verify(listener).requiresAuthentication(authenticationRequest)
+    }
+
+    @Test
+    fun whenMainFrameRequestIsChallengedThenAuthenticationRequestCarriesItsOrigin() {
+        testee.shouldInterceptRequest(webView, mainFrameRequest("https://example.com/private"))
+
+        testee.onReceivedHttpAuthRequest(webView, mock(), "example.com", "files")
+
+        val request = argumentCaptor<BasicAuthenticationRequest>()
+        verify(listener).requiresAuthentication(request.capture())
+        assertEquals("https://example.com/".toHttpUrl(), request.firstValue.origin)
+    }
+
+    @Test
+    fun whenChallengeArrivesAfterTheMainFrameCommittedThenAuthenticationRequestHasNoOrigin() {
+        testee.shouldInterceptRequest(webView, mainFrameRequest("https://example.com/private"))
+        testee.onPageStarted(webView, "https://example.com/private", null)
+
+        testee.onReceivedHttpAuthRequest(webView, mock(), "example.com", "files")
+
+        val request = argumentCaptor<BasicAuthenticationRequest>()
+        verify(listener).requiresAuthentication(request.capture())
+        assertNull(request.firstValue.origin)
+    }
+
+    @Test
+    fun whenMainFrameRedirectsBeforeTheChallengeThenAuthenticationRequestCarriesTheRedirectOrigin() {
+        testee.shouldInterceptRequest(webView, mainFrameRequest("http://example.com/"))
+        val redirect = mainFrameRequest("https://example.com:8443/private")
+        whenever(redirect.isRedirect).thenReturn(true)
+        whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
+            .thenReturn(SpecialUrlDetector.UrlType.Web("https://example.com:8443/private"))
+        testee.shouldOverrideUrlLoading(webView, redirect)
+
+        testee.onReceivedHttpAuthRequest(webView, mock(), "example.com", "files")
+
+        val request = argumentCaptor<BasicAuthenticationRequest>()
+        verify(listener).requiresAuthentication(request.capture())
+        assertEquals("https://example.com:8443/".toHttpUrl(), request.firstValue.origin)
+    }
+
+    private fun mainFrameRequest(url: String): WebResourceRequest = mock {
+        on { this.url } doReturn url.toUri()
+        on { isForMainFrame } doReturn true
+        on { method } doReturn "GET"
     }
 
     @Test

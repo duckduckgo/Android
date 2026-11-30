@@ -4010,6 +4010,7 @@ class BrowserTabFragment :
                 realm = request.realm,
                 username = credentials.username,
                 password = credentials.password,
+                typedOn = request.origin,
             )
         }
     }

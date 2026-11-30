@@ -54,6 +54,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
 import java.io.File
+import java.net.InetAddress
 import java.net.UnknownHostException
 import java.util.concurrent.Executors
 
@@ -482,6 +483,41 @@ class InlinePdfHandlerTest {
         } finally {
             mainExecutor.shutdown()
             ioExecutor.shutdown()
+        }
+    }
+
+    @Test
+    fun whenPdfRedirectsToAnotherHostThenThatRequestCarriesThatHostsCookiesOnly() = runTest {
+        val mockCookieManager: CookieManager = mock()
+        whenever(mockCookieManager.getCookie(any())).thenAnswer {
+            if (it.getArgument<String>(0).contains("//localhost:")) "session=abc123" else "edge=1"
+        }
+        val handlerWithCookies = RealInlinePdfHandler(
+            context = InstrumentationRegistry.getInstrumentation().targetContext,
+            okHttpClient = OkHttpClient(),
+            cookieManagerProvider = object : CookieManagerProvider {
+                override fun forMode(mode: BrowserMode): CookieManager = mockCookieManager
+            },
+            dispatcherProvider = coroutineTestRule.testDispatcherProvider,
+            userAgentProvider = userAgentProvider,
+        )
+        val loopback = MockWebServer().apply { start(InetAddress.getByName("127.0.0.1"), 0) }
+        val cdnUrl = loopback.url("/cdn/doc.pdf").newBuilder().host("127.0.0.1").build()
+        loopback.enqueue(MockResponse().setResponseCode(302).setHeader("Location", cdnUrl.toString()))
+        loopback.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write("%PDF-1.4 test content".toByteArray())))
+
+        try {
+            val result = handlerWithCookies.downloadToCache(
+                loopback.url("/doc.pdf").newBuilder().host("localhost").build().toString(),
+                browserMode = BrowserMode.REGULAR,
+                isDesktop = false,
+            )
+
+            assertTrue(result is PdfDownloadResult.Success)
+            assertEquals("session=abc123", loopback.takeRequest().getHeader("Cookie"))
+            assertEquals("edge=1", loopback.takeRequest().getHeader("Cookie"))
+        } finally {
+            loopback.shutdown()
         }
     }
 

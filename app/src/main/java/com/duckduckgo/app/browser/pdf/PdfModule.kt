@@ -16,6 +16,7 @@
 
 package com.duckduckgo.app.browser.pdf
 
+import com.duckduckgo.common.utils.network.SavedBasicAuthAuthenticator
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -35,7 +36,9 @@ object PdfModule {
     @Provides
     @SingleIn(AppScope::class)
     @PdfOkHttpClient
-    fun providePdfOkHttpClient(): OkHttpClient {
-        return OkHttpClient.Builder().build()
+    fun providePdfOkHttpClient(savedBasicAuthAuthenticator: SavedBasicAuthAuthenticator): OkHttpClient {
+        return OkHttpClient.Builder()
+            .authenticator(savedBasicAuthAuthenticator)
+            .build()
     }
 }

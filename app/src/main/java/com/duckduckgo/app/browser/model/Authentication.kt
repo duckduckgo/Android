@@ -17,12 +17,15 @@
 package com.duckduckgo.app.browser.model
 
 import android.webkit.HttpAuthHandler
+import okhttp3.HttpUrl
 
 data class BasicAuthenticationRequest(
     val handler: HttpAuthHandler,
     val host: String,
     val realm: String,
     val site: String,
+    /** The origin that asked for the credentials, or null when the app can't tell which of the host's origins did. */
+    val origin: HttpUrl? = null,
 )
 
 data class BasicAuthenticationCredentials(

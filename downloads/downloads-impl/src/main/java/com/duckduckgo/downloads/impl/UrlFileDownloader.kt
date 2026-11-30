@@ -19,6 +19,7 @@ package com.duckduckgo.downloads.impl
 import androidx.annotation.WorkerThread
 import com.duckduckgo.common.utils.extensions.takeIfValidHeaderValue
 import com.duckduckgo.common.utils.formatters.time.DatabaseDateFormatter
+import com.duckduckgo.common.utils.network.SavedBasicAuthAuthenticator
 import com.duckduckgo.downloads.api.DownloadFailReason.ConnectionRefused
 import com.duckduckgo.downloads.api.DownloadFailReason.Other
 import com.duckduckgo.downloads.api.FileDownloader
@@ -30,6 +31,7 @@ import logcat.logcat
 import okhttp3.ResponseBody
 import okio.Buffer
 import okio.sink
+import retrofit2.Call
 import java.io.File
 import javax.inject.Inject
 import kotlin.math.exp
@@ -41,6 +43,7 @@ class UrlFileDownloader @Inject constructor(
     private val urlFileDownloadCallManager: UrlFileDownloadCallManager,
     private val cookieManagerWrapper: CookieManagerWrapper,
     private val fileDownloadFeature: FileDownloadFeature,
+    private val savedBasicAuthAuthenticator: SavedBasicAuthAuthenticator,
 ) {
 
     @WorkerThread
@@ -51,11 +54,7 @@ class UrlFileDownloader @Inject constructor(
     ) {
         val url = pendingFileDownload.url
         val directory = pendingFileDownload.directory
-        val call = downloadFileService.downloadFile(
-            urlString = url,
-            cookie = cookieManagerWrapper.getCookie(url, pendingFileDownload.browserMode).handleNull(),
-            userAgent = pendingFileDownload.userAgent?.takeIfValidHeaderValue(),
-        )
+        var call = newDownloadCall(url, pendingFileDownload, authorization = null)
         val downloadId = Random.nextLong()
         urlFileDownloadCallManager.add(downloadId, call)
 
@@ -73,7 +72,17 @@ class UrlFileDownloader @Inject constructor(
         )
 
         runCatching {
-            val response = call.execute()
+            var response = call.execute()
+            savedBasicAuthAuthenticator.authorization(response.raw())?.let { authorization ->
+                val challengedCall = call
+                // Retry the URL that issued the challenge, so credentials saved for that host never go to another one.
+                call = newDownloadCall(response.raw().request.url.toString(), pendingFileDownload, authorization)
+                urlFileDownloadCallManager.add(downloadId, call)
+                // A cancel that arrived after the 401 only reached the finished call: stop the retry and drop it from the manager,
+                // because an in-app cancel has already deleted the download and nothing else would remove it.
+                if (challengedCall.isCanceled) urlFileDownloadCallManager.remove(downloadId)
+                response = call.execute()
+            }
 
             if (response.isSuccessful) {
                 response.body()?.let {
@@ -108,6 +117,19 @@ class UrlFileDownloader @Inject constructor(
             // clean up
             directory.getOrCreate(fileName).delete()
         }
+    }
+
+    private fun newDownloadCall(
+        url: String,
+        pendingFileDownload: FileDownloader.PendingFileDownload,
+        authorization: String?,
+    ): Call<ResponseBody> {
+        return downloadFileService.downloadFile(
+            urlString = url,
+            cookies = { requestUrl -> cookieManagerWrapper.getCookie(requestUrl, pendingFileDownload.browserMode).handleNull() },
+            authorization = authorization,
+            userAgent = pendingFileDownload.userAgent?.takeIfValidHeaderValue(),
+        )
     }
 
     private fun writeStreamingResponseBodyToDisk(

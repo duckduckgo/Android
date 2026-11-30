@@ -28,6 +28,8 @@ import androidx.core.net.toUri
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.extensions.takeIfValidHeaderValue
+import com.duckduckgo.common.utils.network.CookieSource
+import com.duckduckgo.common.utils.network.CookieSourceInterceptor
 import com.duckduckgo.cookies.api.CookieManagerProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.user.agent.api.UserAgentProvider
@@ -142,11 +144,13 @@ enum class PdfErrorType(val paramValue: String) {
 @ContributesBinding(AppScope::class)
 class RealInlinePdfHandler @Inject constructor(
     private val context: Context,
-    @PdfOkHttpClient private val okHttpClient: OkHttpClient,
+    @PdfOkHttpClient okHttpClient: OkHttpClient,
     private val cookieManagerProvider: CookieManagerProvider,
     private val dispatcherProvider: DispatcherProvider,
     private val userAgentProvider: UserAgentProvider,
 ) : InlinePdfHandler {
+
+    private val client by lazy { okHttpClient.newBuilder().addNetworkInterceptor(CookieSourceInterceptor()).build() }
 
     override fun classifyPdfRequest(url: String, contentDisposition: String?, mimeType: String): PdfRenderDecision {
         // downloadToCache fetches via OkHttp, which rejects any scheme other than http/https.
@@ -196,13 +200,10 @@ class RealInlinePdfHandler @Inject constructor(
             // so fall back to the main thread only in that cold case; getCookie itself is thread-safe.
             val cookieManager = cookieManagerProvider.forMode(browserMode)
                 ?: withContext(dispatcherProvider.main()) { cookieManagerProvider.forMode(browserMode) }
-            val cookie = cookieManager?.getCookie(url)
-            if (cookie != null) {
-                requestBuilder.addHeader("Cookie", cookie)
-            }
+            requestBuilder.tag(CookieSource::class.java, CookieSource { requestUrl -> cookieManager?.getCookie(requestUrl) })
 
             var certificate: SslCertificate? = null
-            executeRequestCancellably(okHttpClient.newCall(requestBuilder.build())).use { response ->
+            executeRequestCancellably(client.newCall(requestBuilder.build())).use { response ->
                 if (!response.isSuccessful) {
                     logcat { "PDF download failed: HTTP ${response.code}" }
                     return@withContext PdfDownloadResult.Failure(PdfErrorType.UNKNOWN)

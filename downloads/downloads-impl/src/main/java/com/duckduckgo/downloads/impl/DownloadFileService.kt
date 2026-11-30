@@ -16,8 +16,7 @@
 
 package com.duckduckgo.downloads.impl
 
-import com.duckduckgo.codegen.annotations.ContributesServiceApi
-import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.common.utils.network.CookieSource
 import okhttp3.ResponseBody
 import retrofit2.Call
 import retrofit2.http.GET
@@ -25,9 +24,10 @@ import retrofit2.http.HEAD
 import retrofit2.http.Header
 import retrofit2.http.Headers
 import retrofit2.http.Streaming
+import retrofit2.http.Tag
 import retrofit2.http.Url
 
-@ContributesServiceApi(AppScope::class)
+// Not a @ContributesServiceApi: DownloadsModule builds it on its own client, without the API disk cache and with cookies set per request.
 interface DownloadFileService {
 
     @HEAD
@@ -41,7 +41,8 @@ interface DownloadFileService {
     @GET
     @Headers("Accept: */*")
     fun downloadFile(
-        @Header("Cookie") cookie: String?,
+        @Tag cookies: CookieSource,
+        @Header("Authorization") authorization: String?,
         @Header("User-Agent") userAgent: String?,
         @Url urlString: String,
     ): Call<ResponseBody>

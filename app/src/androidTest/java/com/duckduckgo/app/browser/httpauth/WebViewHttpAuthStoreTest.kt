@@ -26,12 +26,16 @@ import com.duckduckgo.app.fire.AuthDatabaseLocator
 import com.duckduckgo.app.fire.DatabaseCleaner
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.test.api.InMemorySharedPreferences
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -60,6 +64,7 @@ class WebViewHttpAuthStoreTest {
             coroutineRule.testDispatcherProvider,
             TestScope(),
             appBuildConfig,
+            mock<SharedPreferencesProvider> { on { getSharedPreferences(any(), any(), any()) } doReturn InMemorySharedPreferences() },
         )
 
     @Before
@@ -78,6 +83,7 @@ class WebViewHttpAuthStoreTest {
                 realm = "realm",
                 username = "name",
                 password = "pass",
+                typedOn = null,
             )
         }
         val times = (android.os.Build.VERSION_CODES.P..android.os.Build.VERSION_CODES.S).toList().size

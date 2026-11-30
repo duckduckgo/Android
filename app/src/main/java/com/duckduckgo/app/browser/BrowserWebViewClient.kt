@@ -59,6 +59,7 @@ import com.duckduckgo.app.browser.applinks.AppSchemeInterceptionFeature
 import com.duckduckgo.app.browser.certificates.rootstore.CertificateValidationState
 import com.duckduckgo.app.browser.certificates.rootstore.TrustedCertificateStore
 import com.duckduckgo.app.browser.cookies.ThirdPartyCookieManager
+import com.duckduckgo.app.browser.httpauth.HttpAuthOriginTracker
 import com.duckduckgo.app.browser.httpauth.WebViewHttpAuthStore
 import com.duckduckgo.app.browser.logindetection.DOMLoginDetector
 import com.duckduckgo.app.browser.logindetection.WebNavigationEvent
@@ -160,6 +161,7 @@ class BrowserWebViewClient @Inject constructor(
     var webViewClientListener: WebViewClientListener? = null
     var clientProvider: ClientBrandHintProvider? = null
     private var lastPageStarted: String? = null
+    private val httpAuthOriginTracker = HttpAuthOriginTracker()
 
     // WebView clears hasGesture() on redirect hops, but the App Link rules assume Chromium's per-navigation gesture flag.
     private var mainFrameGestureOriginUrl: String? = null
@@ -293,6 +295,9 @@ class BrowserWebViewClient @Inject constructor(
         if (isMainFrameRedirect && overridden) {
             pageLoadTimeoutWatchdog.onNavigationCancelled(url.toString())
         }
+        if (isMainFrameRedirect) {
+            if (overridden) httpAuthOriginTracker.onMainFrameLoadEnded() else httpAuthOriginTracker.onMainFrameRequest(url.toString())
+        }
         return overridden
     }
 
@@ -302,7 +307,10 @@ class BrowserWebViewClient @Inject constructor(
 
     fun onTabForegrounded() = pageLoadTimeoutWatchdog.onForegrounded()
 
-    fun onDownloadStarted() = pageLoadTimeoutWatchdog.onDownloadStarted()
+    fun onDownloadStarted() {
+        httpAuthOriginTracker.onMainFrameLoadEnded()
+        pageLoadTimeoutWatchdog.onDownloadStarted()
+    }
 
     fun destroy() {
         pageLoadTimeoutWatchdog.onNavigatedAway()
@@ -657,6 +665,7 @@ class BrowserWebViewClient @Inject constructor(
         favicon: Bitmap?,
     ) {
         logcat { "onPageStarted webViewUrl: ${webView.url} URL: $url lastPageStarted $lastPageStarted" }
+        httpAuthOriginTracker.onMainFrameCommitted()
 
         gesturedPost = gesturedPost?.takeIf { url != null && it.url.withoutFragment() == url.withoutFragment() }?.copy(responseStarted = true)
 
@@ -949,7 +958,13 @@ class BrowserWebViewClient @Inject constructor(
                     if (request.hasGesture()) pageLoadTimeoutWatchdog.onUserInitiatedLoad()
                     pageLoadTimeoutWatchdog.onMainFrameRequest(request.url.toString())
                 }
-                if (request.isForMainFrame && !request.isSpeculativeLoad()) updateGesturedPost(request, webView.url)
+                val requestUrl = request.url?.toString().orEmpty()
+                if (request.isForMainFrame && !request.isSpeculativeLoad()) {
+                    updateGesturedPost(request, webView.url)
+                    httpAuthOriginTracker.onMainFrameRequest(requestUrl)
+                } else {
+                    httpAuthOriginTracker.onSubresourceRequest(requestUrl)
+                }
                 webView.url
             }
             logcat(VERBOSE) { "Intercepting resource ${request.url} type:${request.method} on page $documentUrl" }
@@ -1101,6 +1116,7 @@ class BrowserWebViewClient @Inject constructor(
                     host = host.orEmpty(),
                     realm = realm.orEmpty(),
                     site = siteURL,
+                    origin = httpAuthOriginTracker.challengedOrigin(host.orEmpty()),
                 )
 
             it.requiresAuthentication(request)
@@ -1128,6 +1144,7 @@ class BrowserWebViewClient @Inject constructor(
 
             val parsedError = parseErrorResponse(webResourceError)
             if (request?.isForMainFrame == true) {
+                httpAuthOriginTracker.onMainFrameLoadEnded()
                 // Reported for every main-frame error, not just ones shown to the user. Otherwise, other failures
                 // never close properly and later get marked Unknown, making failed loads look like abandoned ones.
                 reportMeasuredLoadFailed(
