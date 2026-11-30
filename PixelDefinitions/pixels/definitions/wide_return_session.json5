@@ -148,7 +148,8 @@
                     "recent_chat_tab_switcher",
                     "recent_chat_contextual",
                     "chat_suggestion_input",
-                    "share_sheet"
+                    "share_sheet",
+                    "swipe_up_new_chat"
                 ]
             }
         ]
