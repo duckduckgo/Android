@@ -31,12 +31,13 @@ sealed interface SessionState {
     data object Downloading : SessionState
 
     /**
-     * The page content is being translated.
+     * The page content is being translated. [progress] is how much of the progress bar is filled, from 0 to 1.
      */
-    data object Translating : SessionState
+    data class Translating(val progress: Float) : SessionState
 
     /**
-     * The page is shown translated.
+     * The page is shown translated. Translating has finished, or stopped after part of the page was written, so some of it
+     * can still be in its original language.
      */
     data object Translated : SessionState
 }

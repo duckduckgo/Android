@@ -33,7 +33,7 @@ class RealTranslationMenuViewStateResolverTest {
     private val allStates = listOf(
         SessionState.Idle,
         SessionState.Downloading,
-        SessionState.Translating,
+        SessionState.Translating(progress = 0f),
         SessionState.Translated,
     )
 
@@ -72,7 +72,7 @@ class RealTranslationMenuViewStateResolverTest {
     @Test
     fun whenTranslatingThenTranslatingForEveryOffer() {
         for (offer in allOffers) {
-            assertEquals(offer.toString(), TranslationMenuViewState.InProgress, viewState(SessionState.Translating, offer))
+            assertEquals(offer.toString(), TranslationMenuViewState.InProgress, viewState(SessionState.Translating(progress = 0f), offer))
         }
     }
 

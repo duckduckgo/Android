@@ -54,7 +54,7 @@ class RealTranslationMenuViewStateResolver @Inject constructor() : TranslationMe
         if (content != TabContent.WebPage) return TranslationMenuViewState.Hidden
         return when (snapshot.session) {
             SessionState.Translated -> TranslationMenuViewState.ShowOriginal
-            SessionState.Translating -> TranslationMenuViewState.InProgress
+            is SessionState.Translating -> TranslationMenuViewState.InProgress
             SessionState.Downloading -> translate(snapshot, enabled = false)
             SessionState.Idle -> translate(snapshot, enabled = true)
         }

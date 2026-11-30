@@ -87,20 +87,23 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun reportTranslatedOnceTheViewportIsAppliedWhileTheRestStillTranslates() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true), plain(1, "b"))
-        engine.holdBatchStartingWith("b")
+    fun reportTheShareOfUnitsDoneUntilTheWholePageIsTranslated() = runSessionTest {
+        messaging.units = listOf(plain(0, "a", vp = true), html(1, "b"), plain(2, "c"), plain(3, "d"))
+        val held = engine.holdBatchStartingWith("b")
 
         translate()
 
+        assertEquals(Translating(progress = 0.25f), state.value)
+
+        held.complete(Unit)
+        runCurrent()
+
         assertEquals(Translated, state.value)
-        assertEquals(listOf(listOf(0)), messaging.appliedIds)
     }
 
     @Test
     fun countTheFirstBatchAsTheViewportWhenNoUnitIsInIt() = runSessionTest {
-        messaging.units = listOf(plain(0, "a"), html(1, "b"))
-        engine.holdBatchStartingWith("b")
+        messaging.units = listOf(plain(0, "a"), html(1, FAILING))
 
         translate()
 
@@ -178,7 +181,7 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun stopSilentlyAndStayTranslatedWhenABatchFailsAfterTheViewport() = runSessionTest {
+    fun stopAndReportTranslatedWhenABatchFailsAfterTheViewport() = runSessionTest {
         messaging.units = listOf(plain(0, "a", vp = true), html(1, FAILING), plain(2, "c"))
 
         translate()
@@ -214,7 +217,7 @@ class RealTranslationSessionTest {
         session.translate(PAIR)
         runCurrent()
 
-        assertEquals(Translating, state.value)
+        assertEquals(Translating(progress = 0f), state.value)
         assertEquals(emptyList<String>(), engine.translatedTexts)
     }
 
@@ -239,7 +242,7 @@ class RealTranslationSessionTest {
         held.complete(Unit)
         runCurrent()
 
-        assertEquals(Translating, state.value)
+        assertEquals(Translating(progress = 0f), state.value)
         assertEquals(emptyList<List<Int>>(), messaging.appliedIds)
         assertEquals(1, messaging.cancelCount)
     }

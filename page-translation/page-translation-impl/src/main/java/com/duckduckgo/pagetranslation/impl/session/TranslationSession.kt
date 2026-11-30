@@ -37,8 +37,9 @@ import javax.inject.Inject
 /** Translates one document, one batch at a time. Call every method on the main thread. */
 interface TranslationSession {
     /**
-     * Translates the document into [pair] while the session is [SessionState.Idle]. A viewport that fails with nothing written
-     * goes back to Idle, so translating again retries it; one that fails after writing some units counts as translated.
+     * Translates the document into [pair] while the session is [SessionState.Idle], reporting the share of units done as it goes.
+     * A viewport that fails with nothing written goes back to Idle, so translating again retries it. Once part of the page is
+     * written, a failure ends the session as translated.
      */
     fun translate(pair: LanguagePair)
 
@@ -91,7 +92,7 @@ class RealTranslationSession(
     override fun translate(pair: LanguagePair) {
         if (state != SessionState.Idle) return
 
-        report(SessionState.Translating)
+        report(SessionState.Translating(progress = 0f))
         job = scope.launch { translatePage(pair) }
     }
 
@@ -102,8 +103,11 @@ class RealTranslationSession(
 
     private suspend fun translatePage(pair: LanguagePair) {
         messaging.inject(timeOrigin)
-        val (viewport, rest) = planner.plan(messaging.extract().orEmpty()).partition { it.isViewport }
+        val batches = planner.plan(messaging.extract().orEmpty())
+        val total = batches.sumOf { it.units.size }
+        val (viewport, rest) = batches.partition { it.isViewport }
 
+        var done = 0
         var written = 0
         for (batch in viewport) {
             val count = translateBatch(pair, batch)
@@ -112,14 +116,20 @@ class RealTranslationSession(
                 return
             }
             written += count
+            done += batch.units.size
+            report(SessionState.Translating(progress = done.toFloat() / total))
         }
         if (written == 0) {
             report(SessionState.Idle)
             return
         }
 
+        for (batch in rest) {
+            translateBatch(pair, batch) ?: break
+            done += batch.units.size
+            report(SessionState.Translating(progress = done.toFloat() / total))
+        }
         report(SessionState.Translated)
-        for (batch in rest) translateBatch(pair, batch) ?: return
     }
 
     private fun report(state: SessionState) {
