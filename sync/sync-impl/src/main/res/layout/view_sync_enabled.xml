@@ -31,6 +31,14 @@
         android:layout_height="match_parent"
         android:orientation="vertical" />
 
+    <include
+        android:id="@+id/includeNewLoginNotificationsCard"
+        layout="@layout/view_sync_new_login_notifications_card" />
+
+    <include
+        android:id="@+id/includeNewDeviceBanner"
+        layout="@layout/view_sync_new_device_banner" />
+
     <com.duckduckgo.common.ui.view.listitem.SectionHeaderListItem
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
