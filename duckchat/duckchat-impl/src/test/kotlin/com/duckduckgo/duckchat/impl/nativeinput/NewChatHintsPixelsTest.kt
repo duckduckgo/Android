@@ -76,7 +76,7 @@ class NewChatHintsPixelsTest {
         on { currentMode } doReturn MutableStateFlow(BrowserMode.REGULAR)
     }
     private val chatStateStore = ChatStateStore()
-    private val stateStore = RealNativeInputStateStore(lazy { repositories }, mode, mock(), chatStateStore)
+    private val stateStore = RealNativeInputStateStore(lazy { repositories }, mode, mock(), mock(), chatStateStore)
     private val duckChat: DuckChatInternal = mock {
         on { isDuckChatUrl(any()) } doReturn true
     }

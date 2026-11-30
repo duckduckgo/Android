@@ -27,7 +27,12 @@ import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState.InputContext
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState.InputMode
 import com.duckduckgo.duckchat.impl.ChatState
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.RealTabAttachmentRepository
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
+import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -66,12 +71,18 @@ class RealNativeInputStateStoreTest {
     }
 
     private val textSelectionRepository = RealTextSelectionRepository(lazy { mock() }, mock())
+    private val tabAttachmentRepository = RealTabAttachmentRepository(
+        FakeFeatureToggleFactory.create(DuckChatFeature::class.java).apply {
+            chatTabAttachments().setRawStoredState(Toggle.State(enable = true))
+        },
+    )
     private val chatStateStore = ChatStateStore()
 
     private val testee = RealNativeInputStateStore(
         lazy { tabRepositoryProvider },
         browserModeStateHolder,
         textSelectionRepository,
+        tabAttachmentRepository,
         chatStateStore,
     )
 
@@ -185,6 +196,27 @@ class RealNativeInputStateStoreTest {
 
         assertTrue(textSelectionRepository.selections("tab-a").value.isEmpty())
         assertEquals(1, textSelectionRepository.selections("tab-b").value.size)
+    }
+
+    @Test
+    fun whenClearTabCalledThenThatTabsAttachmentsAreClearedAndItIsNoLongerAttachedElsewhere() {
+        tabAttachmentRepository.add("tab-a", TabAttachment("tab-b", "Other", "https://example.com/b"))
+        tabAttachmentRepository.add("tab-b", TabAttachment("tab-a", "Closed", "https://example.com/a"))
+        tabAttachmentRepository.add("tab-b", TabAttachment("tab-c", "Kept", "https://example.com/c"))
+
+        testee.clearTab("tab-a")
+
+        assertTrue(tabAttachmentRepository.attachments("tab-a").value.isEmpty())
+        assertEquals(listOf("tab-c"), tabAttachmentRepository.attachments("tab-b").value.map { it.tabId })
+    }
+
+    @Test
+    fun whenClearAllCalledThenAllTabAttachmentsAreCleared() {
+        tabAttachmentRepository.add("tab-a", TabAttachment("tab-b", "Other", "https://example.com/b"))
+
+        testee.clearAll()
+
+        assertTrue(tabAttachmentRepository.attachments("tab-a").value.isEmpty())
     }
 
     @Test

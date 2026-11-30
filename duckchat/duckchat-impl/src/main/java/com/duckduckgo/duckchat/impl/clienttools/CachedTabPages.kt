@@ -16,8 +16,11 @@
 
 package com.duckduckgo.duckchat.impl.clienttools
 
+import com.duckduckgo.app.tabs.model.CachedPageContext
+import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabPageContextRepository
 import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.duckchat.api.DuckChat
 import org.json.JSONObject
@@ -47,13 +50,7 @@ class CachedTabPages @Inject constructor(
     ): Lookup {
         val tab = tabRepositoryProvider.value.forMode(context.browserMode).getTab(tabId ?: context.chatTabId)
             ?: return Lookup.Failure(ClientToolErrorCode.NOT_FOUND)
-        if (!duckChat.isToolVisible(tab)) return Lookup.Failure(ClientToolErrorCode.UNAVAILABLE)
-
-        val url = ClientToolOutput.url(tab.url.orEmpty())
-        val pageContext = pageContextRepository.getPageContexts(listOf(tab.tabId))[tab.tabId]
-            ?.takeIf { ClientToolOutput.url(it.url) == url }
-            ?.let { runCatching { JSONObject(it.serializedPageContext) }.getOrNull() }
-            ?.takeIf { it.optBoolean(ATTACHABLE, true) }
+        val pageContext = usablePageContext(tab, pageContextRepository.getPageContexts(listOf(tab.tabId))[tab.tabId], ClientToolOutput::url)
             ?: return Lookup.Failure(ClientToolErrorCode.UNAVAILABLE)
 
         val content = pageContext.optString(CONTENT)
@@ -61,13 +58,45 @@ class CachedTabPages @Inject constructor(
             CachedTabPage(
                 tabId = tab.tabId,
                 title = ClientToolOutput.title(pageContext.optString(TITLE).ifBlank { tab.title }),
-                url = url,
+                url = ClientToolOutput.url(tab.url.orEmpty()),
                 content = content,
                 extractionTruncated = pageContext.optBoolean(TRUNCATED, false),
                 fullContentLength = maxOf(pageContext.optInt(FULL_CONTENT_LENGTH, 0), content.length),
             ),
         )
     }
+
+    /** The cached page context of each tab in [tabIds] that is open in [browserMode] and usable now, by tab id in the order given. */
+    suspend fun pageContexts(
+        tabIds: List<String>,
+        browserMode: BrowserMode,
+    ): Map<String, JSONObject> {
+        val tabs = tabRepositoryProvider.value.forMode(browserMode)
+        val cached = pageContextRepository.getPageContexts(tabIds)
+        return tabIds.mapNotNull { tabId ->
+            // The page is sent as collected, so only a fragment can differ: another query can be another page.
+            tabs.getTab(tabId)?.let { tab -> usablePageContext(tab, cached[tabId], ::withoutFragment) }?.let { tabId to it }
+        }.toMap()
+    }
+
+    /**
+     * Usable means [tab] shows a web page, [cached] was collected for the address it shows now, as [address] compares them, and the
+     * page allows attaching.
+     */
+    private fun usablePageContext(
+        tab: TabEntity,
+        cached: CachedPageContext?,
+        address: (String) -> String,
+    ): JSONObject? {
+        if (!duckChat.isToolVisible(tab)) return null
+        val url = address(tab.url.orEmpty())
+        return cached
+            ?.takeIf { address(it.url) == url }
+            ?.let { runCatching { JSONObject(it.serializedPageContext) }.getOrNull() }
+            ?.takeIf { it.optBoolean(ATTACHABLE, true) }
+    }
+
+    private fun withoutFragment(url: String): String = url.substringBefore('#')
 
     private companion object {
         const val TITLE = "title"

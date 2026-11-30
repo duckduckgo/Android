@@ -176,6 +176,7 @@ class NativeInputModeWidgetViewModelTest {
         lazy { tabRepositoryProvider },
         browserModeStateHolder,
         RealTextSelectionRepository(lazy { mock() }, mock()),
+        mock(),
         chatStateStore,
     )
     private val nativeInputStatePublisher: NativeInputStatePublisher = realNativeInputStateStore

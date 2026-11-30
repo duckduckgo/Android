@@ -23,6 +23,7 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStatePublisher
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -51,6 +52,7 @@ class RealNativeInputStateStore @Inject constructor(
     private val tabRepositoryProvider: Lazy<BrowserModeDataProvider<TabRepository>>,
     private val browserModeStateHolder: BrowserModeStateHolder,
     private val textSelectionRepository: TextSelectionRepository,
+    private val tabAttachmentRepository: TabAttachmentRepository,
     private val chatStateStore: ChatStateStore,
 ) :
     NativeInputStateProvider,
@@ -82,12 +84,14 @@ class RealNativeInputStateStore @Inject constructor(
     override fun clearTab(tabId: String) {
         flows.remove(tabId)
         textSelectionRepository.clear(tabId)
+        tabAttachmentRepository.clear(tabId)
         chatStateStore.clear(tabId)
     }
 
     override fun clearAll() {
         flows.clear()
         textSelectionRepository.clearAll()
+        tabAttachmentRepository.clearAll()
         chatStateStore.clearAll()
     }
 

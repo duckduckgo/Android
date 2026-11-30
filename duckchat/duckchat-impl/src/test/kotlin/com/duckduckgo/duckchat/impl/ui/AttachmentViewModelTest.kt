@@ -156,6 +156,7 @@ class AttachmentViewModelTest {
         lazy { tabRepositoryProvider },
         browserModeStateHolder,
         RealTextSelectionRepository(lazy { mock() }, mock()),
+        mock(),
         ChatStateStore(),
     )
 
