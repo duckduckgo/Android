@@ -1,0 +1,135 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.duckduckgo.duckchat.impl.nativeinput.footer.defaultmodel
+
+import android.content.Context
+import com.duckduckgo.app.di.AppCoroutineScope
+import com.duckduckgo.app.tabs.BrowserNav
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.codegen.annotations.ContributesActivePlugin
+import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.duckchat.api.DuckChat
+import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
+import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
+import com.duckduckgo.duckchat.impl.models.UserDefaultModelRepository
+import com.duckduckgo.duckchat.impl.models.forTab
+import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterCategory
+import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooter
+import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterContext
+import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterHost
+import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterPlugin
+import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterState
+import com.duckduckgo.duckchat.impl.nativeinput.footer.usagewarnings.ModelSelection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@ContributesActivePlugin(
+    scope = AppScope::class,
+    boundType = NativeInputFooterPlugin::class,
+    featureName = "pluginDefaultModelNudgeNativeInputFooter",
+    parentFeatureName = "pluginPointNativeInputFooter",
+)
+class DefaultModelNudgeFooterPlugin @Inject constructor(
+    private val modelManager: DuckAiModelManager,
+    private val nativeInputStateProvider: NativeInputStateProvider,
+    private val userDefaultModelRepository: UserDefaultModelRepository,
+    private val store: DefaultModelNudgeStore,
+    private val duckChat: DuckChat,
+    private val browserNav: BrowserNav,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
+) : NativeInputFooterPlugin {
+
+    override val priority: Int = 110
+    override val category: FooterCategory = FooterCategory.USAGE_NOTICE
+
+    override fun createFooter(
+        context: Context,
+        hostContext: StateFlow<NativeInputFooterContext>,
+        host: NativeInputFooterHost,
+    ): NativeInputFooter {
+        val footerView = DefaultModelNudgeFooterView(context)
+        val dismissed = MutableStateFlow(false)
+        var promptSubmissions = hostContext.value.promptSubmissions
+        var shownThisPrompt = false
+        var lastSelection: ModelSelection? = null
+
+        fun dismiss() {
+            if (dismissed.value) return
+            dismissed.value = true
+            appCoroutineScope.launch { store.markShown() }
+        }
+
+        footerView.render(
+            onSettingsClick = {
+                dismiss()
+                context.startActivity(browserNav.openInNewTab(context, duckChat.getDuckChatSettingsUrl()))
+            },
+            onDismiss = ::dismiss,
+        )
+
+        val featureEligible = combine(
+            userDefaultModelRepository.enabled(),
+            userDefaultModelRepository.observe(),
+        ) { enabled, userDefault -> enabled && userDefault == null }.distinctUntilChanged()
+
+        val selections = combine(modelManager.modelState, nativeInputStateProvider.state) { modelState, inputState ->
+            val tabModelState = modelState.forTab(inputState)
+            ModelSelection.of(tabModelState, inputState) to tabModelState.newChatDefault?.modelId
+        }
+
+        val state = combine(
+            selections,
+            hostContext,
+            featureEligible,
+            store.state,
+            dismissed,
+        ) { (selection, defaultModelId), footerContext, isFeatureEligible, nudge, isDismissed ->
+            if (footerContext.promptSubmissions != promptSubmissions) {
+                promptSubmissions = footerContext.promptSubmissions
+                shownThisPrompt = false
+            }
+            val eligible = isFeatureEligible && footerContext.browserMode == BrowserMode.REGULAR
+            val previousSelection = lastSelection
+            if (selection.selectedModelId != null) lastSelection = selection
+
+            val isOnNonDefaultModel = selection.selectedModelId != null && selection.selectedModelId != defaultModelId
+            if (eligible && !nudge.shown && isOnNonDefaultModel && selection.switchedFrom(previousSelection) != null) {
+                appCoroutineScope.launch { store.recordNonDefaultPick() }
+            }
+
+            val surfaceActive = footerContext.isDuckAiSelected && !footerContext.isEditing && footerContext.isInputFocused
+            val applies = selection.isNewChat && isOnNonDefaultModel
+            NativeInputFooterState(visible = eligible && surfaceActive && applies && !isDismissed && (shownThisPrompt || nudge.isDue))
+        }.distinctUntilChanged()
+
+        return object : NativeInputFooter {
+            override val view: DefaultModelNudgeFooterView = footerView
+            override val state: Flow<NativeInputFooterState> = state
+
+            override fun onDisplayed(displayed: Boolean) {
+                if (!displayed || shownThisPrompt) return
+                shownThisPrompt = true
+                appCoroutineScope.launch { store.markShown() }
+            }
+        }
+    }
+}

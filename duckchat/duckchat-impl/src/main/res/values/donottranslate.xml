@@ -100,4 +100,7 @@
     <!-- Merged attach menu rows; the button takes several images or files at once -->
     <string name="attachmentAddImages">Add Images</string>
     <string name="attachmentAddFiles">Add Files</string>
+
+    <!-- Default model nudge footer -->
+    <string name="duckChatDefaultModelNudgeFooterMessage">You can change your default model for all new chats in <annotation type="settings_link">Settings</annotation>.</string>
 </resources>
