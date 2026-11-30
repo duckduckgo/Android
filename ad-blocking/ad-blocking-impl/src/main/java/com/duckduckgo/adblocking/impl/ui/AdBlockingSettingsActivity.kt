@@ -99,7 +99,7 @@ class AdBlockingSettingsActivity : DuckDuckGoActivity() {
                 },
             ),
         )
-        binding.segmentSkipDescription.addClickableSpan(
+        binding.segmentSkipDisclaimer.addClickableSpan(
             textSequence = getText(R.string.segment_skip_settings_disclaimer),
             spans = listOf(
                 "learn_more_link" to object : DuckDuckGoClickableSpan() {
@@ -143,7 +143,8 @@ class AdBlockingSettingsActivity : DuckDuckGoActivity() {
             },
         )
         binding.segmentSkipModeEntry.isVisible = state.segmentSkipMode != null
-        binding.segmentSkipDescription.isVisible = state.segmentSkipMode != null && state.showSegmentSkipConsent
+        binding.segmentSkipDescription.isVisible = state.segmentSkipMode != null
+        binding.segmentSkipDisclaimer.isVisible = state.segmentSkipMode != null && state.showSegmentSkipConsent
         state.segmentSkipMode?.let { binding.segmentSkipModeEntry.setSecondaryText(getString(it.labelRes())) }
         if (state.isContingencyMode) {
             binding.contingencyModeItem.show()
@@ -191,7 +192,7 @@ class AdBlockingSettingsActivity : DuckDuckGoActivity() {
                     override fun onPositiveButtonClicked(selectedItem: Int) {
                         viewModel.onSegmentSkipModeDialogSaved(
                             modes[selectedItem - 1],
-                            userConsent = binding.segmentSkipDescription.isShown && viewModel.viewState.value.showSegmentSkipConsent,
+                            userConsent = binding.segmentSkipDisclaimer.isShown && viewModel.viewState.value.showSegmentSkipConsent,
                         )
                     }
                 },

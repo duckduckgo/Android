@@ -139,6 +139,18 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="@dimen/keyline_4"
                 android:layout_marginTop="@dimen/keyline_2"
+                android:text="@string/segment_skip_settings_description"
+                android:visibility="gone"
+                app:textType="secondary"
+                app:typography="body2"
+                tools:visibility="visible" />
+
+            <com.duckduckgo.common.ui.view.text.DaxTextView
+                android:id="@+id/segmentSkipDisclaimer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/keyline_4"
+                android:layout_marginTop="@dimen/keyline_2"
                 android:text="@string/segment_skip_settings_disclaimer"
                 android:visibility="gone"
                 app:textType="secondary"
