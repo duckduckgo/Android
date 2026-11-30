@@ -24,6 +24,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.Deferred
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 
@@ -53,7 +54,10 @@ interface PendingChatAttachmentsStore {
      */
     fun take(token: String, mode: BrowserMode): PendingChatAttachment?
 
-    /** Drops the attachment waiting to be taken when it came from one of [modes]. */
+    /**
+     * Drops the attachment waiting to be taken when it came from one of [modes], and cancels the image downloads from those modes
+     * that are still running, taken or not.
+     */
     fun clear(modes: Set<BrowserMode>)
 }
 
@@ -63,7 +67,14 @@ class RealPendingChatAttachmentsStore @Inject constructor() : PendingChatAttachm
 
     private val pending = AtomicReference<Pair<String, PendingChatAttachment>?>(null)
 
+    // A download carries its mode's cookies, so clearing that mode stops it even after a chat took it.
+    private val downloads: MutableSet<PendingChatAttachment.Image> = ConcurrentHashMap.newKeySet()
+
     override fun put(attachment: PendingChatAttachment): String {
+        if (attachment is PendingChatAttachment.Image) {
+            downloads += attachment
+            attachment.image.invokeOnCompletion { downloads -= attachment }
+        }
         val token = UUID.randomUUID().toString()
         pending.getAndSet(token to attachment)?.second?.drop()
         return token
@@ -78,6 +89,7 @@ class RealPendingChatAttachmentsStore @Inject constructor() : PendingChatAttachm
 
     override fun clear(modes: Set<BrowserMode>) {
         pending.getAndUpdate { if (it?.second?.mode in modes) null else it }?.second?.takeIf { it.mode in modes }?.drop()
+        downloads.filter { it.mode in modes }.forEach { it.image.cancel() }
     }
 
     private fun PendingChatAttachment.drop() {

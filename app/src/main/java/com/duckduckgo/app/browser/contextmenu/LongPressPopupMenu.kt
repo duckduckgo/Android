@@ -36,6 +36,7 @@ class LongPressPopupMenu(
     private val layoutInflater: LayoutInflater,
     private val target: LongPressTarget,
     private val isFireMode: Boolean,
+    private val canAskAboutImage: Boolean,
     private val listener: Listener,
 ) {
     interface Listener {
@@ -47,6 +48,7 @@ class LongPressPopupMenu(
         fun onShareLink(url: String)
         fun onDownloadImage(imageUrl: String)
         fun onOpenImageInNewTab(imageUrl: String)
+        fun onAskDuckAi(imageUrl: String, target: AskDuckAiTarget)
     }
 
     fun show(
@@ -54,7 +56,7 @@ class LongPressPopupMenu(
         screenX: Int,
         screenY: Int,
     ): Boolean {
-        val config = longPressMenuConfigFor(target.type, isFireMode) ?: return false
+        val config = longPressMenuConfigFor(target.type, isFireMode, canAskAboutImage) ?: return false
         val layoutRes = when (config.shape) {
             LongPressMenuShape.LINK -> R.layout.popup_long_press_link_menu
             LongPressMenuShape.IMAGE -> R.layout.popup_long_press_image_menu
@@ -105,6 +107,13 @@ class LongPressPopupMenu(
         }
         content.findViewById<PopupMenuItemView>(R.id.longPressOpenImageInNewTab)?.let { row ->
             popup.onMenuItemClicked(row) { imageUrl?.let(listener::onOpenImageInNewTab) }
+        }
+        content.findViewById<PopupMenuItemView>(R.id.longPressAskDuckAi)?.let { row ->
+            val askDuckAiTarget = config.askDuckAiTarget
+            row.isVisible = askDuckAiTarget != null
+            popup.onMenuItemClicked(row) {
+                if (imageUrl != null && askDuckAiTarget != null) listener.onAskDuckAi(imageUrl, askDuckAiTarget)
+            }
         }
 
         // Clear the rounded ripple the shared PopupMenu init applied to the first/last LABELS, so

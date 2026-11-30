@@ -69,7 +69,10 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRe
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.AvailableTools
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.fireToolSelected
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -519,7 +522,13 @@ class AttachmentViewModel @Inject constructor(
                 return@launch
             }
             startNewChatOn(tabId, model)
-            val image = attachment.image.await()
+            val image = try {
+                attachment.image.await()
+            } catch (e: CancellationException) {
+                // Clearing the browser mode's data cancels the download too; unless it also ended this input, the image failed.
+                currentCoroutineContext().ensureActive()
+                null
+            }
             pendingImage.value = null
             if (image == null) {
                 imageAttachmentFailures.report(tabId)

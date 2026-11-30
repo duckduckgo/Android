@@ -1122,6 +1122,21 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenPendingImageDownloadIsCancelledElsewhereThenItIsGoneAndTheFailureIsReportedForTheTab() = runTest {
+        val download = CompletableDeferred<ImageAttachment?>()
+        viewModel.addPendingAttachments(INPUT_TAB, pendingImageToken(download))
+        advanceUntilIdle()
+
+        download.cancel()
+        advanceUntilIdle()
+
+        val state = viewModel.attachmentState.value
+        assertNull(state.pendingImage)
+        assertFalse(state.isImageLoading)
+        assertEquals(setOf(INPUT_TAB), imageAttachmentFailures.tabIds.value)
+    }
+
+    @Test
     fun whenPendingImageRemovedThenItIsGoneSendingIsUnblockedAndItsDownloadIsCancelled() = runTest {
         val download = CompletableDeferred<ImageAttachment?>()
         viewModel.addPendingAttachments(INPUT_TAB, pendingImageToken(download))
