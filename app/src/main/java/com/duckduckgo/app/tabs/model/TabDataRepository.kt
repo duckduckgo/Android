@@ -34,7 +34,6 @@ import com.duckduckgo.app.tabs.db.TabsDao
 import com.duckduckgo.app.tabs.model.TabSwitcherData.LayoutType
 import com.duckduckgo.app.tabs.model.TabSwitcherData.UserState
 import com.duckduckgo.app.tabs.store.TabSwitcherDataStore
-import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.toStringDropScheme
@@ -107,8 +106,6 @@ class TabDataRepository(
     // Seeded only by update(), never by insertion, or a background tab's first update could match its
     // inserted title and never get viewed=true.
     private val lastUpdatedTabState = ConcurrentHashMap<String, TabUpdateState>()
-
-    private var purgeDeletableTabsJob = ConflatedJob()
 
     private var tabInsertionFixesFlag: Boolean? = null
 
@@ -369,12 +366,13 @@ class TabDataRepository(
     }
 
     override suspend fun delete(tab: TabEntity) {
-        databaseExecutor().scheduleDirect {
+        awaitDatabaseOperation {
             deleteOldPreviewImages(tab.tabId)
             deleteOldFavicon(tab.tabId)
             tabsDao.deleteTabAndUpdateSelection(tab)
             lastUpdatedTabState.remove(tab.tabId)
         }
+        duckChatContextualDataStore.clearTabState(listOf(tab.tabId))
         siteData.remove(tab.tabId)
         tabVisitedSitesRepository.clearTab(tab.tabId)
         nativeInputStatePublisher.clearTab(tab.tabId)
@@ -382,10 +380,11 @@ class TabDataRepository(
     }
 
     override suspend fun deleteTabs(tabIds: List<String>) {
-        databaseExecutor().scheduleDirect {
+        awaitDatabaseOperation {
             tabsDao.deleteTabsAndUpdateSelection(tabIds)
             clearAllSiteData(tabIds)
         }
+        duckChatContextualDataStore.clearTabState(tabIds)
         tabIds.forEach {
             tabVisitedSitesRepository.clearTab(it)
             nativeInputStatePublisher.clearTab(it)
@@ -394,11 +393,12 @@ class TabDataRepository(
     }
 
     override suspend fun replaceTabWithNewTab(tabId: String, url: String?) {
-        databaseExecutor().scheduleDirect {
+        awaitDatabaseOperation {
             val newTab = TabEntity(url = url, tabId = generateTabId())
             tabsDao.replaceTab(tabId, newTab)
             clearAllSiteData(listOf(tabId))
         }
+        duckChatContextualDataStore.clearTabState(listOf(tabId))
         tabVisitedSitesRepository.clearTab(tabId)
         nativeInputStatePublisher.clearTab(tabId)
         pageContextJSHelper.clearTab(tabId)
@@ -415,6 +415,7 @@ class TabDataRepository(
         }
         if (!didDelete) return@withContext false
         clearAllSiteData(listOf(currentTabId))
+        duckChatContextualDataStore.clearTabState(listOf(currentTabId))
         tabVisitedSitesRepository.clearTab(currentTabId)
         nativeInputStatePublisher.clearTab(currentTabId)
         pageContextJSHelper.clearTab(currentTabId)
@@ -429,14 +430,16 @@ class TabDataRepository(
             deleteOldFavicon(tabId)
             siteData.remove(tabId)
             lastUpdatedTabState.remove(tabId)
-            duckChatContextualDataStore.clearTabChatUrl(tabId)
         }
     }
 
     override suspend fun markDeletable(tab: TabEntity) {
-        databaseExecutor().scheduleDirect {
+        val removedTabIds = awaitDatabaseOperation {
+            val previousDeletableTabIds = tabsDao.getDeletableTabIds()
             tabsDao.markTabAsDeletable(tab)
+            previousDeletableTabIds
         }
+        duckChatContextualDataStore.clearTabState(removedTabIds)
     }
 
     override suspend fun markDeletable(tabIds: List<String>) {
@@ -461,18 +464,18 @@ class TabDataRepository(
     }
 
     override suspend fun purgeDeletableTabs() = withContext(dispatchers.io()) {
-        val deletableTabIds = getDeletableTabIds()
-        clearAllSiteData(deletableTabIds)
+        val deletableTabIds = awaitDatabaseOperation {
+            val tabIds = tabsDao.getDeletableTabIds()
+            tabsDao.purgeDeletableTabsAndUpdateSelection()
+            clearAllSiteData(tabIds)
+            tabIds
+        }
+        duckChatContextualDataStore.clearTabState(deletableTabIds)
         deletableTabIds.forEach {
             tabVisitedSitesRepository.clearTab(it)
             nativeInputStatePublisher.clearTab(it)
             pageContextJSHelper.clearTab(it)
         }
-
-        purgeDeletableTabsJob += appCoroutineScope.launch(dispatchers.io()) {
-            tabsDao.purgeDeletableTabsAndUpdateSelection()
-        }
-        purgeDeletableTabsJob.join()
     }
 
     override suspend fun getDeletableTabIds(): List<String> = withContext(dispatchers.io()) {
@@ -480,8 +483,8 @@ class TabDataRepository(
     }
 
     override suspend fun deleteTabAndSelectSource(tabId: String) {
-        databaseExecutor().scheduleDirect {
-            val tabToDelete = tabsDao.tab(tabId) ?: return@scheduleDirect
+        awaitDatabaseOperation {
+            val tabToDelete = tabsDao.tab(tabId) ?: return@awaitDatabaseOperation
 
             deleteOldPreviewImages(tabToDelete.tabId)
             val tabToSelect = tabToDelete.sourceTabId
@@ -499,6 +502,7 @@ class TabDataRepository(
                 }
             }
         }
+        duckChatContextualDataStore.clearTabState(listOf(tabId))
         tabVisitedSitesRepository.clearTab(tabId)
         nativeInputStatePublisher.clearTab(tabId)
         pageContextJSHelper.clearTab(tabId)
