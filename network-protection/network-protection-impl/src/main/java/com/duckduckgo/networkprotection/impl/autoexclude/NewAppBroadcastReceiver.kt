@@ -25,6 +25,8 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.extensions.registerExportedReceiver
 import com.duckduckgo.di.scopes.VpnScope
 import com.duckduckgo.mobile.android.app.tracking.AppTrackingProtection
+import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.service.VpnServiceCallbacks
 import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor.VpnStopReason
 import com.duckduckgo.networkprotection.api.NetworkProtectionState
@@ -47,6 +49,7 @@ class NewAppBroadcastReceiver @Inject constructor(
     private val dispatcherProvider: DispatcherProvider,
     private val networkProtectionState: NetworkProtectionState,
     private val appTrackingProtection: AppTrackingProtection,
+    private val vpnFeaturesRegistry: VpnFeaturesRegistry,
 ) : BroadcastReceiver(), VpnServiceCallbacks {
     override fun onReceive(
         context: Context?,
@@ -64,10 +67,10 @@ class NewAppBroadcastReceiver @Inject constructor(
     private suspend fun restartVpn(packageName: String) {
         if (networkProtectionState.isEnabled() && networkProtectionState.getExcludedApps().contains(packageName)) {
             logcat { "Newly installed package $packageName is in NetP exclusion list, disabling/re-enabling vpn" }
-            networkProtectionState.restart()
+            vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.NEW_APP)
         } else if (appTrackingProtection.isEnabled() && appTrackingProtection.getExcludedApps().contains(packageName)) {
             logcat { "Newly installed package $packageName is in AppTP exclusion list, disabling/re-enabling vpn" }
-            appTrackingProtection.restart()
+            vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.NEW_APP)
         } else {
             logcat { "Newly installed package $packageName not in any exclusion list" }
         }

@@ -194,6 +194,7 @@ class WideEventClientTest {
         listOf(
             "flowStart" to { wideEventClient.flowStart(name = "flow") },
             "flowStep" to { wideEventClient.flowStep(wideEventId = 1L, stepName = "step") },
+            "flowAppendToPath" to { wideEventClient.flowAppendToPath(wideEventId = 1L, step = "step") },
             "flowFinish" to { wideEventClient.flowFinish(wideEventId = 1L, status = FlowStatus.Success) },
             "flowAbort" to { wideEventClient.flowAbort(wideEventId = 1L) },
             "getFlowIds" to { wideEventClient.getFlowIds(name = "flow") },
@@ -486,6 +487,40 @@ class WideEventClientTest {
                 name = key,
                 timeout = Duration.ofSeconds(5),
                 buckets = WideEventClient.DEFAULT_INTERVAL_BUCKETS.map { it.toJavaDuration() },
+                rounding = WideEventRepository.BucketRounding.ROUND_DOWN,
+            )
+        }
+
+    @Test
+    fun `when intervalStart called without rounding then forwards round down`() =
+        runTest {
+            wideEventClient.intervalStart(wideEventId = 1L, key = "k")
+
+            verify(wideEventRepository).startInterval(
+                eventId = 1L,
+                name = "k",
+                timeout = null,
+                buckets = WideEventClient.DEFAULT_INTERVAL_BUCKETS.map { it.toJavaDuration() },
+                rounding = WideEventRepository.BucketRounding.ROUND_DOWN,
+            )
+        }
+
+    @Test
+    fun `when intervalStart called with round up then forwards round up`() =
+        runTest {
+            val result = wideEventClient.intervalStart(
+                wideEventId = 1L,
+                key = "k",
+                rounding = BucketRounding.RoundUp,
+            )
+
+            assertTrue(result.isSuccess)
+            verify(wideEventRepository).startInterval(
+                eventId = 1L,
+                name = "k",
+                timeout = null,
+                buckets = WideEventClient.DEFAULT_INTERVAL_BUCKETS.map { it.toJavaDuration() },
+                rounding = WideEventRepository.BucketRounding.ROUND_UP,
             )
         }
 
@@ -505,6 +540,7 @@ class WideEventClientTest {
                 name = "k",
                 timeout = null,
                 buckets = listOf(Duration.ofMillis(100), Duration.ofSeconds(1)),
+                rounding = WideEventRepository.BucketRounding.ROUND_DOWN,
             )
         }
 
@@ -524,6 +560,7 @@ class WideEventClientTest {
                 name = "k",
                 timeout = null,
                 buckets = null,
+                rounding = WideEventRepository.BucketRounding.ROUND_DOWN,
             )
         }
 
@@ -548,7 +585,7 @@ class WideEventClientTest {
             val wideEventId = 303L
             val key = "network_call"
             val exception = RuntimeException("Database error")
-            whenever(wideEventRepository.startInterval(any(), any(), anyOrNull(), anyOrNull())).thenThrow(exception)
+            whenever(wideEventRepository.startInterval(any(), any(), anyOrNull(), anyOrNull(), any())).thenThrow(exception)
 
             val result = wideEventClient.intervalStart(wideEventId, key, 5.seconds)
 
@@ -678,6 +715,39 @@ class WideEventClientTest {
     fun `when flowStep called with SAMPLED_OUT_ID then returns success without repository interaction`() =
         runTest {
             val result = wideEventClient.flowStep(SAMPLED_OUT_FLOW_ID, "step1")
+
+            assertTrue(result.isSuccess)
+            verifyNoInteractions(wideEventRepository)
+        }
+
+    @Test
+    fun `when flowAppendToPath called then appends step to path in repository`() =
+        runTest {
+            val result = wideEventClient.flowAppendToPath(123L, "code_screen", mapOf("method" to "qr"))
+
+            assertTrue(result.isSuccess)
+            verify(wideEventRepository).appendToWideEventPath(
+                eventId = 123L,
+                step = "code_screen",
+                metadata = mapOf("method" to "qr"),
+            )
+        }
+
+    @Test
+    fun `when flowAppendToPath encounters repository exception then returns failure`() =
+        runTest {
+            val exception = RuntimeException("Database connection failed")
+            whenever(wideEventRepository.appendToWideEventPath(any(), any(), any())).thenThrow(exception)
+
+            val result = wideEventClient.flowAppendToPath(123L, "code_screen")
+
+            assertEquals(exception, result.exceptionOrNull())
+        }
+
+    @Test
+    fun `when flowAppendToPath called with SAMPLED_OUT_ID then returns success without repository interaction`() =
+        runTest {
+            val result = wideEventClient.flowAppendToPath(SAMPLED_OUT_FLOW_ID, "code_screen")
 
             assertTrue(result.isSuccess)
             verifyNoInteractions(wideEventRepository)

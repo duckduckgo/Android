@@ -64,6 +64,8 @@ import com.duckduckgo.app.ValueCaptorObserver
 import com.duckduckgo.app.accessibility.data.AccessibilitySettingsDataStore
 import com.duckduckgo.app.accessibility.data.AccessibilitySettingsSharedPreferences
 import com.duckduckgo.app.autocomplete.AutocompleteSpeedFeature
+import com.duckduckgo.app.autocomplete.SuggestQueryTiming
+import com.duckduckgo.app.autocomplete.SuggestQueryTimingProvider
 import com.duckduckgo.app.autocomplete.api.AutoCompleteApi
 import com.duckduckgo.app.autocomplete.api.AutoCompleteScorer
 import com.duckduckgo.app.autocomplete.api.AutoCompleteService
@@ -145,6 +147,7 @@ import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode
 import com.duckduckgo.app.browser.omnibar.OmnibarEntryConverter
 import com.duckduckgo.app.browser.omnibar.OmnibarType
+import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromAutocomplete
 import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromBookmark
 import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromUser
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
@@ -245,7 +248,9 @@ import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_SEARCH_RESULTS
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_TRACKERS_BLOCKED
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_VISIT_SITE
 import com.duckduckgo.app.privacy.db.NetworkLeaderboardDao
+import com.duckduckgo.app.privacy.db.TrackerStatsWriter
 import com.duckduckgo.app.privacy.db.UserAllowListRepository
+import com.duckduckgo.app.privacy.model.TestingEntity
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.api.StatisticsUpdater
 import com.duckduckgo.app.statistics.pixels.Pixel
@@ -265,8 +270,6 @@ import com.duckduckgo.app.tabs.model.TabPageContextRepository
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.store.TabStatsBucketing
 import com.duckduckgo.app.trackerdetection.EntityLookup
-import com.duckduckgo.app.trackerdetection.TestEntity
-import com.duckduckgo.app.trackerdetection.api.TrackerStatsWriter
 import com.duckduckgo.app.trackerdetection.model.TrackerStatus
 import com.duckduckgo.app.trackerdetection.model.TrackerType
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
@@ -386,6 +389,7 @@ import com.duckduckgo.subscriptions.api.SubscriptionStatus
 import com.duckduckgo.subscriptions.api.Subscriptions
 import com.duckduckgo.subscriptions.api.SubscriptionsJSHelper
 import com.duckduckgo.sync.api.favicons.FaviconsFetchingPrompt
+import com.duckduckgo.sync.api.setup.SyncUrlIdentifier
 import com.duckduckgo.voice.api.VoiceSearchAvailabilityPixelLogger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -543,6 +547,8 @@ class BrowserTabViewModelTest {
     private val mockEmailManager: EmailManager = mock()
 
     private val mockSpecialUrlDetector: SpecialUrlDetector = mock()
+
+    private val mockSyncUrlIdentifier: SyncUrlIdentifier = mock()
 
     private val mockAppLinksHandler: AppLinksHandler = mock()
 
@@ -770,6 +776,7 @@ class BrowserTabViewModelTest {
     private var fakeProgressBarUpgradeFeature = FakeFeatureToggleFactory.create(ProgressBarUpgradeFeature::class.java)
     private val fakeAutocompleteHistoryDeleteFeature = FakeFeatureToggleFactory.create(AutocompleteHistoryDeleteFeature::class.java)
     private val fakeAutocompleteSpeedFeature = FakeFeatureToggleFactory.create(AutocompleteSpeedFeature::class.java)
+    private var suggestQueryTiming: SuggestQueryTiming? = null
     private val fakeCurrentTimeProvider = object : CurrentTimeProvider {
         override fun elapsedRealtime(): Long = coroutineRule.testDispatcher.scheduler.currentTime
         override fun currentTimeMillis(): Long = coroutineRule.testDispatcher.scheduler.currentTime
@@ -1062,6 +1069,7 @@ class BrowserTabViewModelTest {
                 duckPlayer = mockDuckPlayer,
                 duckChat = mockDuckChat,
                 duckAiHostProvider = mockDuckAiHostProvider,
+                syncUrlIdentifier = mockSyncUrlIdentifier,
                 duckAiFeatureState = mockDuckAiFeatureState,
                 duckChatInputModeState = mockDuckChatInputModeState,
                 duckPlayerJSHelper =
@@ -1132,9 +1140,11 @@ class BrowserTabViewModelTest {
                 duckAiSessionCallback = mockDuckAiSessionCallback,
                 duckAiEntryCallback = lazy { mockDuckAiEntryCallback },
                 browserMenuAcknowledgement = mockBrowserMenuAcknowledgement,
-                autocompleteSpeedFeature = fakeAutocompleteSpeedFeature,
                 currentTimeProvider = fakeCurrentTimeProvider,
                 trackerStatsWriter = mockTrackerStatsWriter,
+                suggestQueryTimingProvider = object : SuggestQueryTimingProvider {
+                    override fun timing(): SuggestQueryTiming? = suggestQueryTiming
+                },
             )
 
         if (loadData) {
@@ -1763,7 +1773,7 @@ class BrowserTabViewModelTest {
 
     @Test
     fun whenTrackerDetectedThenNetworkLeaderboardUpdated() {
-        val networkEntity = TestEntity("Network1", "Network1", 10.0)
+        val networkEntity = TestingEntity("Network1", "Network1", 10.0)
         val event =
             TrackingEvent(
                 documentUrl = "http://www.example.com",
@@ -2144,6 +2154,13 @@ class BrowserTabViewModelTest {
         // Progress events should now be accepted
         testee.progressChanged(10, WebViewNavigationState(mockStack, 10))
         assertEquals(true, loadingViewState().isLoading)
+    }
+
+    @Test
+    fun whenPageStartedThenTabsWaitingClientToolCallsAreCancelled() {
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        verify(mockDuckChatJSHelper).cancelPendingClientToolCalls("abc", contextual = false)
     }
 
     @Test
@@ -3638,7 +3655,7 @@ class BrowserTabViewModelTest {
     fun whentrackersDetectedThenPrivacyGradeIsUpdated() {
         val grade = privacyShieldState().privacyShield
         loadUrl("https://example.com")
-        val entity = TestEntity("Network1", "Network1", 10.0)
+        val entity = TestingEntity("Network1", "Network1", 10.0)
         for (i in 1..10) {
             testee.trackerDetected(
                 TrackingEvent(
@@ -3661,7 +3678,7 @@ class BrowserTabViewModelTest {
             whenever(it.privacyProtection()).thenReturn(PROTECTED)
         }
         loadUrl("https://example.com")
-        val entity = TestEntity("Network1", "Network1", 10.0)
+        val entity = TestingEntity("Network1", "Network1", 10.0)
         for (i in 1..10) {
             testee.trackerDetected(
                 TrackingEvent(
@@ -3969,7 +3986,7 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenSuggestQueriesNotThrottledThenQueryWaitsForTypingPause() = runTest {
+    fun whenNoSuggestQueryTimingThenQueryWaitsForTypingPause() = runTest {
         stubAutoCompleteSourcesForQuery()
 
         testee.triggerAutocomplete("query", hasFocus = true, hasQueryChanged = true)
@@ -3981,44 +3998,124 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenSuggestQueriesThrottledThenFirstQuerySentImmediately() = runTest {
-        fakeAutocompleteSpeedFeature.throttleSuggestQueries().setRawStoredState(State(enable = true))
-        stubAutoCompleteSourcesForQuery()
-
-        testee.triggerAutocomplete("query", hasFocus = true, hasQueryChanged = true)
-
-        assertEquals("query", autoCompleteViewState().searchResults.query)
-    }
-
-    @Test
-    fun whenSuggestQueriesThrottledAndUserKeepsTypingThenQueriesSentEveryThrottlePeriod() = runTest {
-        fakeAutocompleteSpeedFeature.throttleSuggestQueries().setRawStoredState(State(enable = true))
-        stubAutoCompleteSourcesForQuery()
-        whenever(mockAutoCompleteService.autoComplete(any(), any(), any())).thenReturn(emptyList())
+    fun whenTwoPhaseTimingThenQueriesSentAtPhase1MarksWhateverTheTypingSpeed() = runTest {
+        useTwoPhaseTiming()
 
         testee.triggerAutocomplete("q", hasFocus = true, hasQueryChanged = true)
         advanceTimeBy(100)
         testee.triggerAutocomplete("qu", hasFocus = true, hasQueryChanged = true)
-        advanceTimeBy(50)
-        testee.triggerAutocomplete("que", hasFocus = true, hasQueryChanged = true)
-        advanceTimeBy(40)
-        assertEquals("q", autoCompleteViewState().searchResults.query)
+        advanceTimeBy(99)
+        assertEquals("", autoCompleteViewState().searchResults.query)
+        advanceTimeBy(2)
+        assertEquals("qu", autoCompleteViewState().searchResults.query)
 
-        advanceTimeBy(20)
-        assertEquals("que", autoCompleteViewState().searchResults.query)
+        testee.triggerAutocomplete("que", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(100)
+        testee.triggerAutocomplete("quer", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(98)
+        assertEquals("qu", autoCompleteViewState().searchResults.query)
+        advanceTimeBy(2)
+        assertEquals("quer", autoCompleteViewState().searchResults.query)
     }
 
     @Test
-    fun whenSuggestQueriesThrottledAndUserPausesThenNextQuerySentImmediately() = runTest {
-        fakeAutocompleteSpeedFeature.throttleSuggestQueries().setRawStoredState(State(enable = true))
-        stubAutoCompleteSourcesForQuery()
-        whenever(mockAutoCompleteService.autoComplete(any(), any(), any())).thenReturn(emptyList())
+    fun whenTwoPhaseTimingAndPhase1OverThenQueriesDebounced() = runTest {
+        useTwoPhaseTiming()
 
         testee.triggerAutocomplete("q", hasFocus = true, hasQueryChanged = true)
-        advanceTimeBy(300)
+        advanceTimeBy(500)
         testee.triggerAutocomplete("qu", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(299)
+        assertEquals("q", autoCompleteViewState().searchResults.query)
+        advanceTimeBy(2)
+        assertEquals("qu", autoCompleteViewState().searchResults.query)
+    }
+
+    @Test
+    fun whenTwoPhaseTimingAndQueryClearedThenPhase1StartsAgain() = runTest {
+        useTwoPhaseTiming()
+
+        testee.triggerAutocomplete("q", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(1000)
+        testee.triggerAutocomplete("", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(1000)
+        testee.triggerAutocomplete("x", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(199)
+        assertEquals("", autoCompleteViewState().searchResults.query)
+        advanceTimeBy(2)
+        assertEquals("x", autoCompleteViewState().searchResults.query)
+    }
+
+    @Test
+    fun whenTwoPhaseTimingAndOmnibarRefocusedThenPhase1StartsAgain() = runTest {
+        useTwoPhaseTiming()
+
+        testee.triggerAutocomplete("q", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(1000)
+        testee.triggerAutocomplete("q", hasFocus = false, hasQueryChanged = false)
+        testee.triggerAutocomplete("q", hasFocus = true, hasQueryChanged = false)
+        advanceTimeBy(1000)
+        testee.triggerAutocomplete("qu", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(199)
+        assertEquals("q", autoCompleteViewState().searchResults.query)
+        advanceTimeBy(2)
+        assertEquals("qu", autoCompleteViewState().searchResults.query)
+    }
+
+    @Test
+    fun whenTwoPhaseTimingAndUserKeepsTypingThenPhase1ResultsShownWhenTheyArrive() = runTest {
+        useTwoPhaseTiming()
+        whenever(mockAutoCompleteService.autoComplete(any(), any(), any())).doSuspendableAnswer {
+            delay(100)
+            emptyList()
+        }
+
+        testee.triggerAutocomplete("q", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(150)
+        testee.triggerAutocomplete("qu", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(100)
+        testee.triggerAutocomplete("que", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(100)
+        testee.triggerAutocomplete("quer", hasFocus = true, hasQueryChanged = true)
 
         assertEquals("qu", autoCompleteViewState().searchResults.query)
+    }
+
+    @Test
+    fun whenTwoPhaseTimingAndInputOpensWithPrefilledTextThenPhase1StartsAtFirstKeystroke() = runTest {
+        useTwoPhaseTiming()
+
+        testee.onSearchInputOpened(prefill = "query")
+        testee.triggerAutocomplete("query", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(1000)
+        testee.triggerAutocomplete("query x", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(199)
+        assertEquals("query", autoCompleteViewState().searchResults.query)
+        advanceTimeBy(2)
+        assertEquals("query x", autoCompleteViewState().searchResults.query)
+    }
+
+    @Test
+    fun whenTwoPhaseTimingAndInputReopenedThenPhase1StartsAgain() = runTest {
+        useTwoPhaseTiming()
+
+        testee.onSearchInputOpened(prefill = "")
+        testee.triggerAutocomplete("q", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(1000)
+        testee.onSearchInputOpened(prefill = "q")
+        testee.triggerAutocomplete("q", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(1000)
+        testee.triggerAutocomplete("qu", hasFocus = true, hasQueryChanged = true)
+        advanceTimeBy(199)
+        assertEquals("q", autoCompleteViewState().searchResults.query)
+        advanceTimeBy(2)
+        assertEquals("qu", autoCompleteViewState().searchResults.query)
+    }
+
+    private suspend fun useTwoPhaseTiming() {
+        suggestQueryTiming = SuggestQueryTiming(phase1MarksMillis = listOf(200L, 400L), debounceMillis = 300L)
+        stubAutoCompleteSourcesForQuery()
+        whenever(mockAutoCompleteService.autoComplete(any(), any(), any())).thenReturn(emptyList())
     }
 
     /** Stubs every autocomplete source so the AutoCompleteApi produces a non-empty result for "query". */
@@ -7107,6 +7204,27 @@ class BrowserTabViewModelTest {
 
         val command = commandCaptor.lastValue as Navigate
         assertEquals("TEST_VALUE", command.headers[X_DUCKDUCKGO_ANDROID_HEADER])
+    }
+
+    @Test
+    fun whenUserSubmittedQueryInRegularModeThenHeadersRequestedForRegularMode() {
+        whenever(mockOmnibarConverter.convertQueryToUrl("foo", null)).thenReturn("foo.com")
+
+        testee.onUserSubmittedQuery("foo")
+
+        assertEquals(BrowserMode.REGULAR, fakeCustomHeadersPlugin.lastBrowserMode)
+    }
+
+    @Test
+    fun whenUserSubmittedQueryInFireModeThenHeadersRequestedForFireMode() = runTest {
+        browserMode = BrowserMode.FIRE
+        resetChannels()
+        initialiseViewModel()
+        whenever(mockOmnibarConverter.convertQueryToUrl("foo", null)).thenReturn("foo.com")
+
+        testee.onUserSubmittedQuery("foo")
+
+        assertEquals(BrowserMode.FIRE, fakeCustomHeadersPlugin.lastBrowserMode)
     }
 
     @Test
@@ -11157,6 +11275,51 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenTypedDuckComPairingUrlThenSyncPairingLaunchesInsteadOfNavigating() {
+        whenever(mockOmnibarConverter.convertQueryToUrl("duck.com/pair", null, FromUser)).thenReturn("https://duck.com/pair")
+        whenever(mockSyncUrlIdentifier.shouldOpenSyncPairing("https://duck.com/pair")).thenReturn(true)
+
+        testee.onUserSubmittedQuery("duck.com/pair", queryOrigin = FromUser)
+
+        assertCommandIssued<Command.LaunchSyncPairing> { assertEquals("typed_url_duck_com", launchSource) }
+        assertCommandNotIssued<Navigate>()
+    }
+
+    @Test
+    fun whenTypedDuckAiPairingUrlThenSyncPairingLaunchesInsteadOfDuckAi() {
+        whenever(mockOmnibarConverter.convertQueryToUrl("duck.ai/pair", null, FromUser)).thenReturn("https://duck.ai/pair")
+        whenever(mockSyncUrlIdentifier.shouldOpenSyncPairing("https://duck.ai/pair")).thenReturn(true)
+        whenever(mockSpecialUrlDetector.determineType(anyString())).thenReturn(SpecialUrlDetector.UrlType.ShouldLaunchDuckChatLink)
+
+        testee.onUserSubmittedQuery("duck.ai/pair", queryOrigin = FromUser)
+
+        assertCommandIssued<Command.LaunchSyncPairing> { assertEquals("typed_url_duck_ai", launchSource) }
+        verify(mockDuckChat, never()).openDuckChat(any())
+        verify(mockPixel, never()).fire(eq(AppPixelName.AI_CHAT_DUCK_AI_DIRECT_NAVIGATION_COUNT), any(), any(), any())
+    }
+
+    @Test
+    fun whenUrlSubmittedFromBookmarkThenSyncPairingIsNotChecked() {
+        whenever(mockOmnibarConverter.convertQueryToUrl("duck.com/pair", null, FromBookmark)).thenReturn("https://duck.com/pair")
+
+        testee.onUserSubmittedQuery("duck.com/pair", queryOrigin = FromBookmark)
+
+        verify(mockSyncUrlIdentifier, never()).shouldOpenSyncPairing(any())
+        assertCommandNotIssued<Command.LaunchSyncPairing>()
+    }
+
+    @Test
+    fun whenUrlSubmittedFromAutocompleteThenSyncPairingIsNotChecked() {
+        val autocomplete = FromAutocomplete(isNav = true)
+        whenever(mockOmnibarConverter.convertQueryToUrl("duck.com/pair", null, autocomplete)).thenReturn("https://duck.com/pair")
+
+        testee.onUserSubmittedQuery("duck.com/pair", queryOrigin = autocomplete)
+
+        verify(mockSyncUrlIdentifier, never()).shouldOpenSyncPairing(any())
+        assertCommandNotIssued<Command.LaunchSyncPairing>()
+    }
+
+    @Test
     fun givenSuggestedSearchesDialogShownWhenUserSubmittedQueryThenCustomSearchPixelIsSent() {
         whenever(mockOmnibarConverter.convertQueryToUrl("foo", null)).thenReturn("foo.com")
         val cta = DaxTryASearchBubbleCta(mockOnboardingStore, mockAppInstallStore, isLightTheme = true, deviceInfo = mockDeviceInfo)
@@ -14587,7 +14750,12 @@ class BrowserTabViewModelTest {
     class FakeCustomHeadersProvider(
         var headers: Map<String, String>,
     ) : CustomHeadersProvider {
-        override fun getCustomHeaders(url: String): Map<String, String> = headers
+        var lastBrowserMode: BrowserMode? = null
+
+        override fun getCustomHeaders(url: String, browserMode: BrowserMode): Map<String, String> {
+            lastBrowserMode = browserMode
+            return headers
+        }
     }
 
     class FakeContentScopeScriptsSubscriptionEventPlugin(
@@ -14659,7 +14827,7 @@ class BrowserTabViewModelTest {
             vpnMenuState = VpnMenuState.NotSubscribed,
         )
 
-        testee.onVpnMenuClicked()
+        testee.onVpnMenuClicked(ViewMode.Browser(null))
 
         verify(mockPixel).fire(
             AppPixelName.MENU_ACTION_VPN_PRESSED,
@@ -14673,7 +14841,7 @@ class BrowserTabViewModelTest {
             vpnMenuState = VpnMenuState.NotSubscribedNoPill,
         )
 
-        testee.onVpnMenuClicked()
+        testee.onVpnMenuClicked(ViewMode.Browser(null))
 
         verify(mockPixel).fire(
             AppPixelName.MENU_ACTION_VPN_PRESSED,
@@ -14687,7 +14855,7 @@ class BrowserTabViewModelTest {
             vpnMenuState = VpnMenuState.Subscribed(isVpnEnabled = true),
         )
 
-        testee.onVpnMenuClicked()
+        testee.onVpnMenuClicked(ViewMode.Browser(null))
 
         verify(mockPixel).fire(
             AppPixelName.MENU_ACTION_VPN_PRESSED,
@@ -14701,10 +14869,23 @@ class BrowserTabViewModelTest {
             vpnMenuState = VpnMenuState.NotSubscribed,
         )
 
-        testee.onVpnMenuClicked()
+        testee.onVpnMenuClicked(ViewMode.Browser(null))
 
         assertCommandIssued<LaunchSubscription> {
             assertEquals("funnel_appmenu_android", uri.getQueryParameter("origin"))
+        }
+    }
+
+    @Test
+    fun whenVpnMenuClickedWithNotSubscribedStateInDuckAiModeThenLaunchSubscriptionWithAppMenuChatOrigin() {
+        testee.browserViewState.value = browserViewState().copy(
+            vpnMenuState = VpnMenuState.NotSubscribed,
+        )
+
+        testee.onVpnMenuClicked(ViewMode.DuckAI)
+
+        assertCommandIssued<LaunchSubscription> {
+            assertEquals("funnel_appmenu_android__chat", uri.getQueryParameter("origin"))
         }
     }
 
@@ -14715,7 +14896,7 @@ class BrowserTabViewModelTest {
 
         testee.openNewDuckChatFromChatMenu()
 
-        assertCommandIssued<Command.SwitchToTab> { assertEquals("empty", tabId) }
+        assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("empty", tabId) }
         verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
         verify(mockDuckAiSessionCallback, never()).onNewChatCreated(any())
         verify(mockDuckAiSessionCallback, never()).onExitIntent(any(), any())
@@ -14729,11 +14910,11 @@ class BrowserTabViewModelTest {
 
         testee.openNewDuckChat(ViewMode.Browser("https://example.com"))
 
-        assertCommandIssued<Command.SwitchToTab> { assertEquals("empty", tabId) }
+        assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("empty", tabId) }
     }
 
     @Test
-    fun whenCurrentChatIsEmptyThenPreferItToAnotherEmptyChat() = runTest {
+    fun whenCurrentChatIsEmptyThenFocusItInsteadOfAnotherEmptyChat() = runTest {
         whenever(mockTabRepository.getTabs()).thenReturn(
             listOf(TabEntity("other", url = "https://duck.ai/"), TabEntity("abc", url = "https://duck.ai/")),
         )
@@ -14744,7 +14925,7 @@ class BrowserTabViewModelTest {
         verify(mockDuckAiSessionCallback, never()).onNewChatCreated(any())
         verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
         assertCommandNotIssued<Command.OpenInNewTab>()
-        assertCommandNotIssued<Command.SwitchToTab>()
+        assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("abc", tabId) }
     }
 
     @Test
@@ -14768,7 +14949,7 @@ class BrowserTabViewModelTest {
 
         testee.openNewDuckChatFromChatMenu()
 
-        assertCommandNotIssued<Command.SwitchToTab>()
+        assertCommandNotIssued<Command.FocusEmptyDuckAiChat>()
         assertCommandIssued<Command.OpenInNewTab> { assertEquals(duckChatURL, query) }
     }
 
@@ -14785,14 +14966,14 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenNewChatRequestedBySwipingUpAndCurrentChatIsEmptyThenNothingHappens() = runTest {
+    fun whenNewChatRequestedBySwipingUpAndCurrentChatIsEmptyThenItIsFocused() = runTest {
         whenever(mockTabRepository.getTabs()).thenReturn(listOf(TabEntity("abc", url = "https://duck.ai/")))
         whenever(mockDuckChat.isDuckChatUrl("https://duck.ai/".toUri())).thenReturn(true)
 
         testee.openNewDuckChatFromSwipeUp()
 
         assertCommandNotIssued<Command.OpenInNewTab>()
-        assertCommandNotIssued<Command.SwitchToTab>()
+        assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("abc", tabId) }
     }
 
     @Test

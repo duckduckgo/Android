@@ -96,6 +96,7 @@
                                         "contextual_chat",
                                         "widget_quick_actions",
                                         "widget_favorite",
+                                        "widget_duck_ai",
                                         "system_search",
                                         "digital_assistant",
                                         "deep_link_other",
@@ -105,7 +106,7 @@
                                         "recent_chat_tab_switcher",
                                         "recent_chat_contextual",
                                         "chat_suggestion_input",
-                                        "swipe_up_new_chat",
+                                        "share_sheet",
                                         "tab_swipe",
                                         "app_open"
                                     ]

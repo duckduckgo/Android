@@ -52,7 +52,8 @@ import com.duckduckgo.adblocking.api.duckplayer.DuckPlayer
 import com.duckduckgo.adblocking.api.duckplayer.DuckPlayer.DuckPlayerState.ENABLED
 import com.duckduckgo.adclick.api.AdClickManager
 import com.duckduckgo.app.accessibility.data.AccessibilitySettingsDataStore
-import com.duckduckgo.app.autocomplete.AutocompleteSpeedFeature
+import com.duckduckgo.app.autocomplete.SuggestQueryTiming
+import com.duckduckgo.app.autocomplete.SuggestQueryTimingProvider
 import com.duckduckgo.app.browser.LongPressHandler.RequiredAction
 import com.duckduckgo.app.browser.SSLErrorType.EXPIRED
 import com.duckduckgo.app.browser.SSLErrorType.GENERIC
@@ -122,6 +123,7 @@ import com.duckduckgo.app.browser.commands.Command.LaunchFireDialogFromOnboardin
 import com.duckduckgo.app.browser.commands.Command.LaunchNewTab
 import com.duckduckgo.app.browser.commands.Command.LaunchPopupMenu
 import com.duckduckgo.app.browser.commands.Command.LaunchSubscription
+import com.duckduckgo.app.browser.commands.Command.LaunchSyncPairing
 import com.duckduckgo.app.browser.commands.Command.LaunchSyncSetup
 import com.duckduckgo.app.browser.commands.Command.LaunchTabSwitcher
 import com.duckduckgo.app.browser.commands.Command.LaunchVpnManagement
@@ -184,6 +186,7 @@ import com.duckduckgo.app.browser.commands.NavigationCommand
 import com.duckduckgo.app.browser.customtabs.CustomTabPixelNames
 import com.duckduckgo.app.browser.customtabs.CustomTabsFeature
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPrompts
+import com.duckduckgo.app.browser.duckchat.isEmptyDuckAiChat
 import com.duckduckgo.app.browser.duckplayer.DUCK_PLAYER_FEATURE_NAME
 import com.duckduckgo.app.browser.duckplayer.DUCK_PLAYER_PAGE_FEATURE_NAME
 import com.duckduckgo.app.browser.duckplayer.DuckPlayerJSHelper
@@ -310,6 +313,7 @@ import com.duckduckgo.app.pixels.AppPixelName.ONBOARDING_VISIT_SITE_CUSTOM
 import com.duckduckgo.app.pixels.AppPixelName.TAB_MANAGER_CLICKED_DAILY
 import com.duckduckgo.app.pixels.duckchat.createWasUsedBeforePixelParams
 import com.duckduckgo.app.privacy.db.NetworkLeaderboardDao
+import com.duckduckgo.app.privacy.db.TrackerStatsWriter
 import com.duckduckgo.app.privacy.db.UserAllowListRepository
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.api.StatisticsUpdater
@@ -325,7 +329,6 @@ import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabPageContextRepository
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.store.TabStatsBucketing
-import com.duckduckgo.app.trackerdetection.api.TrackerStatsWriter
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.app.usage.search.SearchCountDao
 import com.duckduckgo.autoconsent.api.AutoconsentResult
@@ -404,7 +407,6 @@ import com.duckduckgo.duckchat.api.DuckChatHistorySource
 import com.duckduckgo.duckchat.api.DuckChatInputModeState
 import com.duckduckgo.duckchat.api.InputMode
 import com.duckduckgo.duckchat.api.PromoRecordObserver
-import com.duckduckgo.duckchat.api.isDuckAiConversation
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.impl.contextual.PageContextJSHelper
 import com.duckduckgo.duckchat.impl.contextual.RealPageContextJSHelper.Companion.PAGE_CONTEXT_FEATURE_NAME
@@ -452,6 +454,7 @@ import com.duckduckgo.subscriptions.api.SUBSCRIPTIONS_FEATURE_NAME
 import com.duckduckgo.subscriptions.api.Subscriptions
 import com.duckduckgo.subscriptions.api.SubscriptionsJSHelper
 import com.duckduckgo.sync.api.favicons.FaviconsFetchingPrompt
+import com.duckduckgo.sync.api.setup.SyncUrlIdentifier
 import io.reactivex.schedulers.Schedulers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -569,6 +572,7 @@ class BrowserTabViewModel @Inject constructor(
     private val duckPlayer: DuckPlayer,
     private val duckChat: DuckChat,
     private val duckAiHostProvider: DuckAiHostProvider,
+    private val syncUrlIdentifier: SyncUrlIdentifier,
     private val duckAiFeatureState: DuckAiFeatureState,
     private val duckChatInputModeState: DuckChatInputModeState,
     private val duckPlayerJSHelper: DuckPlayerJSHelper,
@@ -634,9 +638,9 @@ class BrowserTabViewModel @Inject constructor(
     private val duckAiSessionCallback: DuckAiSessionCallback,
     private val duckAiEntryCallback: Lazy<DuckAiEntryCallback>,
     private val browserMenuAcknowledgement: BrowserMenuAcknowledgement,
-    private val autocompleteSpeedFeature: AutocompleteSpeedFeature,
     private val currentTimeProvider: CurrentTimeProvider,
     private val trackerStatsWriter: TrackerStatsWriter,
+    private val suggestQueryTimingProvider: SuggestQueryTimingProvider,
 ) : ViewModel(),
     WebViewClientListener,
     EditSavedSiteListener,
@@ -786,10 +790,14 @@ class BrowserTabViewModel @Inject constructor(
 
     private var autoCompleteJob = ConflatedJob()
 
-    // Kept outside the pipeline because triggerAutocomplete restarts it on every keystroke.
+    private val suggestQueryTiming: SuggestQueryTiming? by lazy { suggestQueryTimingProvider.timing() }
+
+    // Set by the first keystroke after the search input opens or is cleared; phase 1 of [suggestQueryTiming] counts from it.
     @Volatile
-    private var lastAutoCompleteQueryAtMillis: Long? = null
-    private val throttleAutoCompleteQueries: Boolean by lazy { autocompleteSpeedFeature.throttleSuggestQueries().isEnabled() }
+    private var autoCompleteSessionStartedAtMillis: Long? = null
+
+    // Text the search input opened with: setting it is not the user typing, so it doesn't start a session.
+    private var autoCompleteSessionPrefill: String = ""
 
     private var serpLogoJob = ConflatedJob()
     private var favouriteSerpLogoUrl: String? = null
@@ -1301,9 +1309,6 @@ class BrowserTabViewModel @Inject constructor(
             autoCompleteStateFlow
                 .debounce { autoCompleteQueryDelayMillis() }
                 .distinctUntilChanged()
-                .onEach { query ->
-                    if (query.isNotBlank()) lastAutoCompleteQueryAtMillis = currentTimeProvider.elapsedRealtime()
-                }
                 .flatMapLatest { autoComplete.autoComplete(it) }
                 .flowOn(dispatchers.io())
                 .onEach { result -> onAutoCompleteResultReceived(result) }
@@ -1312,16 +1317,9 @@ class BrowserTabViewModel @Inject constructor(
                 .launchIn(viewModelScope)
     }
 
-    /**
-     * When throttling, a query goes out as soon as [AUTOCOMPLETE_THROTTLE_MILLIS] have passed since the previous one, so
-     * suggestions keep updating while the user types instead of waiting for a pause.
-     */
-    private fun autoCompleteQueryDelayMillis(): Long {
-        if (!throttleAutoCompleteQueries) return AUTOCOMPLETE_DEBOUNCE_MILLIS
-        val lastQueryAt = lastAutoCompleteQueryAtMillis ?: return 0
-        val sinceLastQuery = currentTimeProvider.elapsedRealtime() - lastQueryAt
-        return (AUTOCOMPLETE_THROTTLE_MILLIS - sinceLastQuery).coerceAtLeast(0)
-    }
+    private fun autoCompleteQueryDelayMillis(): Long =
+        suggestQueryTiming?.delayMillis(autoCompleteSessionStartedAtMillis, currentTimeProvider.elapsedRealtime())
+            ?: AUTOCOMPLETE_DEBOUNCE_MILLIS
 
     private fun onAutoCompleteResultReceived(result: AutoCompleteResult) {
         logcat { "Autocomplete: ${result.suggestions}" }
@@ -1630,8 +1628,14 @@ class BrowserTabViewModel @Inject constructor(
         val verticalParameter = extractVerticalParameter(url)
         var urlToNavigate = queryUrlConverter.convertQueryToUrl(trimmedInput, verticalParameter, queryOrigin)
 
-        val isDuckAiDirectNavigation =
-            submissionSource == QuerySubmissionSource.USER && queryOrigin is QueryOrigin.FromUser && isTypedDuckAiUrl(urlToNavigate)
+        val isTyped = submissionSource == QuerySubmissionSource.USER && queryOrigin is QueryOrigin.FromUser
+        // We check before determineType(), which would otherwise route a typed duck.ai/pair into Duck.ai.
+        if (isTyped && syncUrlIdentifier.shouldOpenSyncPairing(urlToNavigate)) {
+            command.value = LaunchSyncPairing(syncPairingLaunchSource(urlToNavigate))
+            return
+        }
+
+        val isDuckAiDirectNavigation = isTyped && isTypedDuckAiUrl(urlToNavigate)
         if (isDuckAiDirectNavigation) {
             fireDuckAiDirectNavigationPixel()
         }
@@ -1764,6 +1768,14 @@ class BrowserTabViewModel @Inject constructor(
         return host == duckAiHost || host == "www.$duckAiHost"
     }
 
+    private fun syncPairingLaunchSource(pairingUrl: String): String? {
+        return when (pairingUrl.toUri().host?.lowercase()?.removePrefix("www.")) {
+            "duck.com" -> "typed_url_duck_com"
+            "duck.ai" -> "typed_url_duck_ai"
+            else -> null
+        }
+    }
+
     private fun hasAutoSubmittedPrompt(url: String): Boolean = runCatching {
         val uri = url.toUri()
         uri.getQueryParameter("prompt") == "1" && !uri.getQueryParameter(QUERY).isNullOrBlank()
@@ -1779,7 +1791,7 @@ class BrowserTabViewModel @Inject constructor(
         pixel.fire(AppPixelName.AI_CHAT_DUCK_AI_DIRECT_NAVIGATION_DAILY, parameters = params, type = Daily())
     }
 
-    private fun getUrlHeaders(url: String?): Map<String, String> = url?.let { customHeadersProvider.getCustomHeaders(it) } ?: emptyMap()
+    private fun getUrlHeaders(url: String?): Map<String, String> = url?.let { customHeadersProvider.getCustomHeaders(it, browserMode) } ?: emptyMap()
 
     private fun extractVerticalParameter(currentUrl: String?): String? {
         val url = currentUrl ?: return null
@@ -3009,6 +3021,8 @@ class BrowserTabViewModel @Inject constructor(
         webViewNavigationState: WebViewNavigationState,
         activeExperiments: List<Toggle>,
     ) {
+        // A reload or a new page ends a Duck.ai chat in this tab, so its waiting tool calls must not run.
+        duckChatJSHelper.cancelPendingClientToolCalls(tabId, contextual = false)
         if (!currentBrowserViewState().browserShowing) return
 
         this.activeExperiments = activeExperiments
@@ -3321,7 +3335,16 @@ class BrowserTabViewModel @Inject constructor(
         hasFocus: Boolean,
         hasQueryChanged: Boolean,
     ) {
-        autoCompleteJob.cancel()
+        val autoCompleteSuggestionsEnabled = autoCompleteSettings.autoCompleteSuggestionsEnabled
+
+        // With two-phase timing the pipeline keeps running while the user types, so a query sent at a phase 1 mark still
+        // delivers its suggestions after the next keystroke. Otherwise every keystroke restarts it.
+        val keepAutoCompleteRunning = suggestQueryTiming != null &&
+            hasFocus &&
+            query.isNotBlank() &&
+            autoCompleteSuggestionsEnabled &&
+            autoCompleteJob.isActive
+        if (!keepAutoCompleteRunning) autoCompleteJob.cancel()
 
         // When the omnibar gains focus on a non-SERP page, it programmatically expands the shortened URL
         // to the full URL. That isn't a user-initiated change, so treat the text as unchanged when it
@@ -3343,7 +3366,6 @@ class BrowserTabViewModel @Inject constructor(
                 currentAutoCompleteViewState().searchResults
             }
 
-        val autoCompleteSuggestionsEnabled = autoCompleteSettings.autoCompleteSuggestionsEnabled
         // On SERP, autocomplete should appear immediately on focus — the user almost always wants to
         // refine the pre-filled query, so suggestions are useful even before any text change.
         val showAutoCompleteSuggestions =
@@ -3367,13 +3389,24 @@ class BrowserTabViewModel @Inject constructor(
                     searchResults = autoCompleteSearchResults,
                 )
 
+        if (!hasFocus || query.isBlank()) {
+            autoCompleteSessionStartedAtMillis = null
+        } else if (autoCompleteSessionStartedAtMillis == null && effectiveHasQueryChanged && query.trim() != autoCompleteSessionPrefill) {
+            autoCompleteSessionStartedAtMillis = currentTimeProvider.elapsedRealtime()
+        }
+
         if (hasFocus && autoCompleteSuggestionsEnabled) {
             autoCompleteStateFlow.value = query.trim()
         }
 
         // Started after the query update so the new pipeline's first value is this query, not the previous one: with
         // throttling, that first value is the one sent without delay.
-        configureAutoComplete()
+        if (!keepAutoCompleteRunning) configureAutoComplete()
+    }
+
+    fun onSearchInputOpened(prefill: String) {
+        autoCompleteSessionStartedAtMillis = null
+        autoCompleteSessionPrefill = prefill.trim()
     }
 
     /**
@@ -6161,12 +6194,10 @@ class BrowserTabViewModel @Inject constructor(
         fromDuckAiChat: Boolean,
     ) {
         viewModelScope.launch {
-            val emptyChats = tabRepository.getTabs().filter { tab ->
-                tab.url?.toUri()?.let { duckChat.isDuckChatUrl(it) && !it.isDuckAiConversation(duckChat) } == true
-            }
+            val emptyChats = tabRepository.getTabs().filter { duckChat.isEmptyDuckAiChat(it.url) }
             val emptyChat = emptyChats.firstOrNull { it.tabId == tabId } ?: emptyChats.firstOrNull()
             if (emptyChat != null) {
-                if (emptyChat.tabId != tabId) command.value = Command.SwitchToTab(emptyChat.tabId)
+                command.value = Command.FocusEmptyDuckAiChat(emptyChat.tabId)
                 return@launch
             }
             if (fromDuckAiChat) {
@@ -6310,11 +6341,13 @@ class BrowserTabViewModel @Inject constructor(
         submitQuery(duckChat.getDuckChatUrl(query ?: "", false), QueryOrigin.FromUser, QuerySubmissionSource.INTERNAL_NAVIGATION)
     }
 
-    fun onVpnMenuClicked() {
+    fun onVpnMenuClicked(omnibarViewMode: ViewMode) {
         val state = currentBrowserViewState().vpnMenuState
         when (state) {
-            VpnMenuState.NotSubscribed, VpnMenuState.NotSubscribedNoPill ->
-                command.value = LaunchSubscription("https://duckduckgo.com/pro?origin=funnel_appmenu_android".toUri())
+            VpnMenuState.NotSubscribed, VpnMenuState.NotSubscribedNoPill -> {
+                val origin = if (omnibarViewMode is ViewMode.DuckAI) "funnel_appmenu_android__chat" else "funnel_appmenu_android"
+                command.value = LaunchSubscription("https://duckduckgo.com/pro?origin=$origin".toUri())
+            }
             is VpnMenuState.Subscribed -> command.value = LaunchVpnManagement
             VpnMenuState.Hidden -> {} // Menu item not visible
         }
@@ -6430,7 +6463,6 @@ class BrowserTabViewModel @Inject constructor(
 
         private const val REFRESH_TRIGGER_DEBOUNCE_MILLIS = 200L
         private const val AUTOCOMPLETE_DEBOUNCE_MILLIS = 300L
-        private const val AUTOCOMPLETE_THROTTLE_MILLIS = 200L
 
         // Minimum progress to show web content again after decided to hide web content (possible spoofing attack).
         // We think that progress is enough to assume next site has already loaded new content.

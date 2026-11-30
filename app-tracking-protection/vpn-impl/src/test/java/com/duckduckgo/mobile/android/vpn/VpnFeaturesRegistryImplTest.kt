@@ -130,23 +130,26 @@ class VpnFeaturesRegistryImplTest {
         vpnFeaturesRegistry.registerFeature(TestVpnFeatures.BAR) // restart
         vpnFeaturesRegistry.unregisterFeature(TestVpnFeatures.FOO) // restart
 
-        assertEquals(2, vpnServiceWrapper.restartCount)
+        assertEquals(
+            listOf(VpnRestartTrigger.FEATURE_REGISTERED, VpnRestartTrigger.FEATURE_UNREGISTERED),
+            vpnServiceWrapper.restartTriggers,
+        )
     }
 
     @Test
-    fun whenRefreshUnregisteredFeatureThenDoNotRestartVpn() = runTest {
-        vpnFeaturesRegistry.refreshFeature(TestVpnFeatures.FOO)
+    fun whenRequestReconfigurationAndVpnNotRunningThenDoNotRestartVpn() = runTest {
+        vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.NEW_APP)
 
         assertEquals(0, vpnServiceWrapper.restartCount)
     }
 
     @Test
-    fun whenRefreshRegisteredFeatureThenRestartVpn() = runTest {
+    fun whenRequestReconfigurationAndVpnRunningThenRestartVpnWithTrigger() = runTest {
         vpnFeaturesRegistry.registerFeature(TestVpnFeatures.FOO)
-        vpnFeaturesRegistry.refreshFeature(TestVpnFeatures.FOO)
+        vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.NEW_APP)
 
         assertTrue(vpnServiceWrapper.isServiceRunning())
-        assertEquals(1, vpnServiceWrapper.restartCount)
+        assertEquals(listOf(VpnRestartTrigger.NEW_APP), vpnServiceWrapper.restartTriggers)
     }
 
     @Test
@@ -164,11 +167,12 @@ class VpnFeaturesRegistryImplTest {
 
     private class TestVpnServiceWrapper constructor() : VpnServiceWrapper(InstrumentationRegistry.getInstrumentation().context) {
         private var isRunning = false
-        var restartCount = 0
+        val restartTriggers = mutableListOf<VpnRestartTrigger>()
+        val restartCount: Int get() = restartTriggers.size
 
-        override fun restartVpnService(forceRestart: Boolean) {
+        override fun restartVpnService(trigger: VpnRestartTrigger, forceRestart: Boolean) {
             if (isServiceRunning()) {
-                restartCount++
+                restartTriggers += trigger
             } else if (forceRestart) {
                 startService()
             }

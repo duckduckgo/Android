@@ -65,6 +65,10 @@ class FakeDuckChatInternal(
         openDuckChatCalls += 1
     }
 
+    override fun openDuckChat(entryPoint: DuckChatEntryPoint, overrideModelId: String?) {
+        openDuckChatCalls += 1
+    }
+
     override fun openDuckChatWithAutoPrompt(query: String, entryPoint: DuckChatEntryPoint, voice: Boolean) { }
 
     override fun openDuckChatWithPrefill(query: String, entryPoint: DuckChatEntryPoint) { }
@@ -141,6 +145,8 @@ class FakeDuckChatInternal(
 
     override fun openDuckChatSettings() { }
 
+    override fun openBrowserAccessSettings() { }
+
     override fun closeDuckChat() { }
 
     override fun openNewDuckChatSession(entryPoint: DuckChatEntryPoint) { }
@@ -168,6 +174,8 @@ class FakeDuckChatInternal(
     }
 
     override val editPromptRequests: Flow<EditPromptRequest> = _editPromptRequests.asSharedFlow()
+
+    override val showShareSheetAction: StateFlow<Boolean> = MutableStateFlow(false)
 
     override fun isImageUploadEnabled(): Boolean = false
 
@@ -220,6 +228,10 @@ class FakeDuckChatInternal(
     override fun openDuckChatImageGeneration(entryPoint: DuckChatEntryPoint) { }
 
     override fun buildChatUrl(chatId: String): String = "https://duck.ai?chatID=$chatId"
+
+    override fun buildChatUrlWithoutAttribution(chatId: String): String = "https://duck.ai?chatID=$chatId"
+
+    override fun getVoiceDuckChatUrl(): String = "https://duck.ai?mode=voice-mode"
 
     private val _defaultTogglePosition = MutableStateFlow<String?>(null)
 
