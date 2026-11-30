@@ -244,6 +244,16 @@ class UrlFileDownloaderTest {
         verify(downloadFileService).downloadFile(cookie = anyOrNull(), userAgent = eq(browserUserAgent), urlString = any())
     }
 
+    @Test
+    fun whenPendingDownloadUserAgentHasNonAsciiCharactersThenDownloadRequestKeepsTheDefaultUserAgent() = runTest {
+        val nonAsciiUserAgent = "Mozilla/5.0 (Linux; Android 12; 小米 Build/S1; wv) AppleWebKit/537.36 Chrome/157.0.0.0 Mobile Safari/537.36"
+
+        val pendingFileDownload = buildPendingDownload("https://example.com/file.txt", userAgent = nonAsciiUserAgent)
+        urlFileDownloader.downloadFile(pendingFileDownload, "file.txt", mock<DownloadCallback>())
+
+        verify(downloadFileService).downloadFile(cookie = anyOrNull(), userAgent = eq(null), urlString = any())
+    }
+
     private fun buildPendingDownload(
         url: String,
         contentDisposition: String? = null,

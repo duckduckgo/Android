@@ -27,6 +27,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.net.toUri
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.common.utils.extensions.takeIfValidHeaderValue
 import com.duckduckgo.cookies.api.CookieManagerProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.user.agent.api.UserAgentProvider
@@ -188,7 +189,8 @@ class RealInlinePdfHandler @Inject constructor(
                 cached.setLastModified(System.currentTimeMillis())
                 return@withContext PdfDownloadResult.Success(Uri.fromFile(cached), readCertSidecar(cached))
             }
-            val requestBuilder = Request.Builder().url(url).header("User-Agent", userAgentProvider.userAgent(url, isDesktop))
+            val requestBuilder = Request.Builder().url(url)
+            userAgentProvider.userAgent(url, isDesktop).takeIfValidHeaderValue()?.let { requestBuilder.header("User-Agent", it) }
 
             // The Fire manager (ProfileStore-backed, @UiThread) resolves to null off-main until warmed,
             // so fall back to the main thread only in that cold case; getCookie itself is thread-safe.

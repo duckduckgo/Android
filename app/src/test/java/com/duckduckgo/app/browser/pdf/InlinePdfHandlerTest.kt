@@ -67,8 +67,10 @@ class InlinePdfHandlerTest {
     private lateinit var inlinePdfHandler: RealInlinePdfHandler
     private lateinit var server: MockWebServer
 
+    private var mobileUserAgent = MOBILE_UA
+
     private val userAgentProvider = object : UserAgentProvider {
-        override fun userAgent(url: String?, isDesktop: Boolean): String = if (isDesktop) DESKTOP_UA else MOBILE_UA
+        override fun userAgent(url: String?, isDesktop: Boolean): String = if (isDesktop) DESKTOP_UA else mobileUserAgent
     }
 
     private val cookieManagerProvider = object : CookieManagerProvider {
@@ -112,6 +114,17 @@ class InlinePdfHandlerTest {
         inlinePdfHandler.downloadToCache(server.url("/mobile.pdf").toString(), browserMode = BrowserMode.REGULAR, isDesktop = false)
 
         assertEquals(listOf(MOBILE_UA), server.takeRequest().headers.values("User-Agent"))
+    }
+
+    @Test
+    fun whenTabUserAgentHasNonAsciiCharactersThenPdfStillLoadsWithoutIt() = runTest {
+        mobileUserAgent = "Mozilla/5.0 (Linux; Android 12; 小米 Build/S1; wv) AppleWebKit/537.36 Chrome/157.0.0.0 Mobile Safari/537.36"
+        server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write("%PDF-1.4 test content".toByteArray())))
+
+        val result = inlinePdfHandler.downloadToCache(server.url("/non-ascii.pdf").toString(), browserMode = BrowserMode.REGULAR, isDesktop = false)
+
+        assertTrue(result is PdfDownloadResult.Success)
+        assertTrue(server.takeRequest().getHeader("User-Agent")!!.startsWith("okhttp/"))
     }
 
     @Test
