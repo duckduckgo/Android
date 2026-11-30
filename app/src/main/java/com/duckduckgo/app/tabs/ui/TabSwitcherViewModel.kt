@@ -402,14 +402,18 @@ class TabSwitcherViewModel @Inject constructor(
             .filterIsInstance<SelectableTab>()
             .filter { it.isSelected && !it.isNewTabPage }
 
-        if (selectedTabs.size == 1) {
-            val entity = selectedTabs.first().tabEntity
+        shareTabs(selectedTabs)
+    }
+
+    private fun shareTabs(tabs: List<Tab>) {
+        if (tabs.size == 1) {
+            val entity = tabs.first().tabEntity
             command.value = ShareLink(
                 link = entity.url.orEmpty(),
                 title = entity.title.orEmpty(),
             )
         } else {
-            val links = selectedTabs.mapNotNull { it.tabEntity.url }
+            val links = tabs.mapNotNull { it.tabEntity.url }
             command.value = ShareLinks(links)
         }
     }
@@ -492,8 +496,11 @@ class TabSwitcherViewModel @Inject constructor(
         pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS)
         pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS_DAILY, type = Daily())
 
-        val selectedTabs = selectionMode.selectedTabs
-        val otherTabsIds = (tabs.map { it.id }) - selectedTabs.toSet()
+        closeOtherTabs(selectionMode.selectedTabs)
+    }
+
+    private fun closeOtherTabs(keptTabIds: List<String>) {
+        val otherTabsIds = (tabs.map { it.id }) - keptTabIds.toSet()
         if (otherTabsIds.isNotEmpty()) {
             command.value = Command.CloseTabsRequest(otherTabsIds, isClosingOtherTabs = true)
         }
