@@ -46,7 +46,6 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPath
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.wideevents.SyncSetupPairingObserver
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import com.squareup.moshi.Moshi
@@ -203,7 +202,7 @@ class RealSyncCodeDispatcher @Inject constructor(
                 }
                 val authCode = SyncAuthCode.Recovery(RecoveryCode(primaryKey = primaryKey, userId = userId))
                 logcat { "$TAG: v2 recovery (ddg) → processCode(Recovery)" }
-                setupEvent.onStep(SetupStep.PREPARING_SYNC)
+                setupEvent.onUnifiedSyncPreparationStarted()
                 emit(
                     syncAccountRepository.processCode(authCode, existingDeviceId = null).toOutcome(
                         label = "v2 recovery (ddg)",
@@ -231,7 +230,7 @@ class RealSyncCodeDispatcher @Inject constructor(
                     Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP,
                 )
                 logcat { "$TAG: v2 recovery (3party) → joinAccountFromThirdPartyRecoveryCode" }
-                setupEvent.onStep(SetupStep.PREPARING_SYNC)
+                setupEvent.onUnifiedSyncPreparationStarted()
                 emit(
                     syncAccountRepository.joinAccountFromThirdPartyRecoveryCode(
                         b64,

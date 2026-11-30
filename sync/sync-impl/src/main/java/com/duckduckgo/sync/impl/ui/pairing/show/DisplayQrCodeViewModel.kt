@@ -34,8 +34,6 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType.SYNC_CONNECT
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType.SYNC_EXCHANGE
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.pixels.fireSetupCancelledIfDenied
 import com.duckduckgo.sync.impl.pixels.fireSetupFailed
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
@@ -47,7 +45,6 @@ import com.duckduckgo.sync.impl.ui.pairing.exchangeV2UpgradeRequiredError
 import com.duckduckgo.sync.impl.ui.pairing.toExchangeV2PairingError
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
-import com.duckduckgo.sync.impl.wideevents.onPairingOutcome
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -117,12 +114,12 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
     }
 
     fun onConnectingCancelled() {
-        setupEvent.onCancelled(SetupCancellationReason.USER_CLOSED)
+        setupEvent.onUnifiedUserClosed()
         closeWithoutPairing()
     }
 
     fun onCheckOtherDeviceCancelled() {
-        setupEvent.onCancelled(SetupCancellationReason.USER_CLOSED)
+        setupEvent.onUnifiedUserClosed()
         closeWithoutPairing()
     }
 
@@ -153,15 +150,16 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
     }
 
     private suspend fun startV2Presentation() {
+        setupEvent.onUnifiedCodePreparationStarted()
         codeDispatcher.presentV2().collect { outcome ->
-            setupEvent.onPairingOutcome(outcome)
+            setupEvent.onUnifiedPairingOutcome(outcome)
             pixels.fireSetupFailed(syncType, launchSource, outcome)
             pixels.fireSetupCancelledIfDenied(syncType, launchSource, outcome)
 
             when (outcome) {
                 is DispatchOutcome.LinkingCodeReady -> {
                     showQrCode(outcome.linkingCode)
-                    setupEvent.onStep(SetupStep.CODE_SCREEN)
+                    setupEvent.onUnifiedCodeScreenShown()
                 }
 
                 is DispatchOutcome.HostConfirmationRequested -> {
@@ -178,7 +176,8 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
                     switchedAccountDetector.onPaired()
                     pixels.fireSyncSetupFinishedSuccessfully(syncType, launchSource, outcome.path, outcome.myRole, outcome.peerKind)
                     val result = pairingResult()
-                    if (syncEntryPoint == SyncEntryPoint.ADD_DEVICE || result == SyncPairingResult.Failure) setupEvent.onSucceeded()
+                    setupEvent.onUnifiedLoginSucceeded(syncEntryPoint)
+                    if (result == SyncPairingResult.Failure) setupEvent.onUnifiedConnectedDeviceMissing(syncEntryPoint)
                     _commands.send(Command.SetPairingResult(result))
                     _commands.send(Command.Close)
                 }

@@ -69,7 +69,6 @@ import com.duckduckgo.sync.impl.crypto.RealSyncJweCrypto
 import com.duckduckgo.sync.impl.crypto.SyncJweCrypto
 import com.duckduckgo.sync.impl.pixels.SyncAccountOperation
 import com.duckduckgo.sync.impl.pixels.SyncPixels
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.pixels.UnifiedDeviceListPixel
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
@@ -184,7 +183,7 @@ class AppSyncAccountRepositoryTest {
 
         syncRepo.createAccount()
 
-        verify(syncSetupWideEvent).onStep(SetupStep.ACCOUNT_CREATED)
+        verify(syncSetupWideEvent).onUnifiedAccountCreated()
     }
 
     @Test
@@ -197,7 +196,7 @@ class AppSyncAccountRepositoryTest {
 
         syncRepo.createAccount()
 
-        verify(syncSetupWideEvent, never()).onStep(SetupStep.ACCOUNT_CREATED)
+        verify(syncSetupWideEvent, never()).onUnifiedAccountCreated()
     }
 
     @Test

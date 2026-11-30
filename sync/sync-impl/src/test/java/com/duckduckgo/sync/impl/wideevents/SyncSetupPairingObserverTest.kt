@@ -25,46 +25,29 @@ import com.duckduckgo.sync.impl.exchange.v2.PairingRole
 import com.duckduckgo.sync.impl.exchange.v2.PeerVersionSource
 import com.duckduckgo.sync.impl.exchange.v2.Role
 import com.duckduckgo.sync.impl.exchange.v2.SessionErrorKind
-import com.duckduckgo.sync.impl.pixels.SyncPixels.ConnectMethod
 import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TimeoutStage
-import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.mockito.kotlin.any
 import org.mockito.kotlin.clearInvocations
-import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
-import org.mockito.kotlin.whenever
 
 class SyncSetupPairingObserverTest {
     private val setupEvent = mock<SyncSetupWideEvent>()
-    private var fields = SetupFields(
-        setupMode = SetupMode.MULTI_DEVICE,
-        flowVersion = ExchangeProtocolVersion.V2_1,
-        connectMethod = ConnectMethod.PASTE_CODE,
-    )
-    private val observer = SyncSetupPairingObserver(setupEvent).also {
-        doAnswer { invocation ->
-            fields = invocation.getArgument<(SetupFields) -> SetupFields>(0)(fields)
-        }.whenever(setupEvent).onUpdate(any())
-    }
+    private val observer = SyncSetupPairingObserver(setupEvent)
 
     @Test fun `new collection clears previous session metadata`() {
-        verify(setupEvent).onPairingSessionReset()
+        verify(setupEvent).onUnifiedPairingSessionReset()
     }
 
     @Test fun `negotiation and election record bounded version role peer and method`() {
         for (role in listOf(Role.Host, Role.Joiner)) {
             for (pairingRole in listOf(PairingRole.Presenter, PairingRole.Scanner)) {
                 for ((kind, expected) in listOf("ddg" to PeerKind.DDG, "3party" to PeerKind.THIRD_PARTY, "unknown" to null)) {
-                    fields = fields.copy(connectMethod = ConnectMethod.PASTE_CODE)
+                    clearInvocations(setupEvent)
                     observer.onEvent(
                         ExchangeV2Event.VersionNegotiated(
                             1,
@@ -75,19 +58,18 @@ class SyncSetupPairingObserverTest {
                         ),
                     )
                     observer.onEvent(election(role, pairingRole, kind))
-                    assertEquals(ExchangeProtocolVersion.V2_0, fields.flowVersion)
-                    assertEquals(if (role == Role.Host) SetupRole.HOST else SetupRole.JOINER, fields.role)
-                    assertEquals(expected, fields.peerKind)
-                    assertEquals(
-                        if (pairingRole == PairingRole.Presenter) ConnectMethod.SHOW_CODE else ConnectMethod.PASTE_CODE,
-                        fields.connectMethod,
+                    verify(setupEvent).onUnifiedVersionNegotiated(ExchangeProtocolVersion.V2_0)
+                    verify(setupEvent).onUnifiedRoleElected(
+                        if (role == Role.Host) SetupRole.HOST else SetupRole.JOINER,
+                        expected,
+                        pairingRole,
                     )
                 }
             }
         }
     }
 
-    @Test fun `same account records known peer and preserves scanner method without electing role`() {
+    @Test fun `same account reports the known peer`() {
         observer.onEvent(
             transition(
                 ExchangeV2State.Negotiating,
@@ -95,9 +77,7 @@ class SyncSetupPairingObserverTest {
                 ExchangeV2Message.RecoveryCodeAvailable.create("code", "Peer", "ddg"),
             ),
         )
-        assertEquals(PeerKind.DDG, fields.peerKind)
-        assertEquals(null, fields.role)
-        assertEquals(ConnectMethod.PASTE_CODE, fields.connectMethod)
+        verify(setupEvent).onUnifiedSameAccountDetected(PeerKind.DDG)
     }
 
     @Test fun `presenter hello records displayed code before same account abort`() {
@@ -109,10 +89,10 @@ class SyncSetupPairingObserverTest {
                 ExchangeV2Message.RecoveryCodeAvailable.create("code", "Peer", "3party"),
             ),
         )
-        assertEquals(PeerKind.THIRD_PARTY, fields.peerKind)
-        assertEquals(null, fields.role)
-        assertEquals(ConnectMethod.SHOW_CODE, fields.connectMethod)
-        verify(setupEvent).onStep(SetupStep.CODE_ACCEPTED_BY_OTHER_DEVICE)
+        inOrder(setupEvent) {
+            verify(setupEvent).onUnifiedDisplayedCodeAccepted()
+            verify(setupEvent).onUnifiedSameAccountDetected(PeerKind.THIRD_PARTY)
+        }
     }
 
     @Test fun `confirmation and accepted host confirmation record preparation steps in order`() {
@@ -120,10 +100,10 @@ class SyncSetupPairingObserverTest {
         observer.onEvent(transition(ExchangeV2State.Joiner.Confirming, ExchangeV2State.Joiner.Waiting, local = LocalTrigger.UserConfirmedJoiner))
         observer.onEvent(acceptedConfirmation())
         inOrder(setupEvent) {
-            verify(setupEvent).onStep(SetupStep.CONFIRMATION_SCREEN)
-            verify(setupEvent).onStep(SetupStep.SYNC_CONFIRMATION)
-            verify(setupEvent).onStep(SetupStep.WAITING_FOR_CONFIRMATION)
-            verify(setupEvent).onStep(SetupStep.PREPARING_SYNC)
+            verify(setupEvent).onUnifiedConfirmationScreenShown()
+            verify(setupEvent).onUnifiedConfirmationAccepted()
+            verify(setupEvent).onUnifiedWaitingForConfirmation()
+            verify(setupEvent).onUnifiedSyncPreparationStarted()
         }
     }
 
@@ -131,38 +111,38 @@ class SyncSetupPairingObserverTest {
         observer.onEvent(transition(ExchangeV2State.Negotiating, ExchangeV2State.Host.Confirming))
         observer.onEvent(transition(ExchangeV2State.Host.Confirming, ExchangeV2State.Host.Sending, local = LocalTrigger.UserConfirmedHost))
         inOrder(setupEvent) {
-            verify(setupEvent).onStep(SetupStep.CONFIRMATION_SCREEN)
-            verify(setupEvent).onStep(SetupStep.SYNC_CONFIRMATION)
-            verify(setupEvent).onStep(SetupStep.PREPARING_SYNC)
+            verify(setupEvent).onUnifiedConfirmationScreenShown()
+            verify(setupEvent).onUnifiedConfirmationAccepted()
+            verify(setupEvent).onUnifiedSyncPreparationStarted()
         }
     }
 
     @Test fun `joiner recovery timeout before host confirmation is a human wait`() {
         observer.onEvent(election(Role.Joiner))
         observer.onEvent(timeout(TimeoutStage.WAITING_FOR_RECOVERY_CODE))
-        verify(setupEvent).onFailed(SetupFailureReason.SESSION_TIMEOUT, TimeoutStage.WAITING_FOR_CONFIRMATION)
+        verify(setupEvent).onUnifiedSessionTimedOut(TimeoutStage.WAITING_FOR_CONFIRMATION)
     }
 
     @Test fun `received but unaccepted host confirmation does not change human wait`() {
         observer.onEvent(election(Role.Joiner))
         observer.onEvent(ExchangeV2Event.MessageReceived(1, ExchangeV2Message.RecoveryCodeConfirmed.create()))
         observer.onEvent(timeout(TimeoutStage.WAITING_FOR_RECOVERY_CODE))
-        verify(setupEvent).onFailed(SetupFailureReason.SESSION_TIMEOUT, TimeoutStage.WAITING_FOR_CONFIRMATION)
+        verify(setupEvent).onUnifiedSessionTimedOut(TimeoutStage.WAITING_FOR_CONFIRMATION)
     }
 
     @Test fun `joiner recovery timeout after accepted host confirmation is a software wait`() {
         observer.onEvent(election(Role.Joiner))
         observer.onEvent(acceptedConfirmation())
         observer.onEvent(timeout(TimeoutStage.WAITING_FOR_RECOVERY_CODE))
-        verify(setupEvent).onFailed(SetupFailureReason.SESSION_TIMEOUT, TimeoutStage.WAITING_FOR_RECOVERY_CODE)
+        verify(setupEvent).onUnifiedSessionTimedOut(TimeoutStage.WAITING_FOR_RECOVERY_CODE)
     }
 
     @Test fun `joining starts preparation and retains login timeout`() {
         observer.onEvent(election(Role.Joiner))
         observer.onEvent(transition(ExchangeV2State.Joiner.Waiting, ExchangeV2State.Joiner.Joining))
         observer.onEvent(timeout(TimeoutStage.LOGGING_IN))
-        verify(setupEvent).onStep(SetupStep.PREPARING_SYNC)
-        verify(setupEvent).onFailed(SetupFailureReason.SESSION_TIMEOUT, TimeoutStage.LOGGING_IN)
+        verify(setupEvent).onUnifiedSyncPreparationStarted()
+        verify(setupEvent).onUnifiedSessionTimedOut(TimeoutStage.LOGGING_IN)
     }
 
     @Test fun `other timeout stages pass through unchanged`() {
@@ -170,19 +150,19 @@ class SyncSetupPairingObserverTest {
             if (stage == TimeoutStage.WAITING_FOR_RECOVERY_CODE) continue
             observer.onEvent(election(Role.Joiner))
             observer.onEvent(timeout(stage))
-            verify(setupEvent).onFailed(SetupFailureReason.SESSION_TIMEOUT, stage)
+            verify(setupEvent).onUnifiedSessionTimedOut(stage)
         }
     }
 
     @Test fun `host recovery timeout remains a software wait`() {
         observer.onEvent(election(Role.Host))
         observer.onEvent(timeout(TimeoutStage.WAITING_FOR_RECOVERY_CODE))
-        verify(setupEvent).onFailed(SetupFailureReason.SESSION_TIMEOUT, TimeoutStage.WAITING_FOR_RECOVERY_CODE)
+        verify(setupEvent).onUnifiedSessionTimedOut(TimeoutStage.WAITING_FOR_RECOVERY_CODE)
     }
 
     @Test fun `structured too new protocol reports upgrade without inspecting error text`() {
         observer.onEvent(ExchangeV2Event.SessionError(1, "opaque", SessionErrorKind.PeerProtocolTooNew))
-        verify(setupEvent).onFailed(SetupFailureReason.NEEDS_UPGRADE)
+        verify(setupEvent).onUnifiedPeerProtocolUnsupported()
     }
 
     @Test fun `irrelevant events have no telemetry effect`() {
