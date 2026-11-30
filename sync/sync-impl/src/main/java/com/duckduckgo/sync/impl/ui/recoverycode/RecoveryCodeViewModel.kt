@@ -173,7 +173,8 @@ class RecoveryCodeViewModel @Inject constructor(
                     }
 
                     is Error -> {
-                        syncSetupWideEvent.onUnifiedAccountCreationFailed()
+                        // Recovery-screen failures must not end an active host pairing; the protocol determines its outcome.
+                        syncSetupWideEvent.onUnifiedRecoveryCodeFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
                         _commands.send(Command.ShowError(R.string.sync_simplified_error_dialog_create_account_body))
                     }
                 }
