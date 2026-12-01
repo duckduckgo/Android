@@ -172,7 +172,7 @@ class TabTranslationEventOrderTest {
         override fun create(
             timeOrigin: Double,
             isVisible: StateFlow<Boolean>,
-            onOffer: (DocumentOffer?) -> Unit,
+            onOffer: (DocumentOffer) -> Unit,
             onStateChanged: (SessionState) -> Unit,
             onFailed: (TranslationFailure) -> Unit,
         ): TranslationSession = RecordingSession(timeOrigin, onStateChanged, onFailed).also { sessions += it }

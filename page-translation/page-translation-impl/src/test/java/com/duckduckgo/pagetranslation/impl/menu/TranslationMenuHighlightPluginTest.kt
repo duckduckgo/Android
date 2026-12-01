@@ -20,7 +20,6 @@ import com.duckduckgo.app.browser.menu.BrowserViewMode
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
-import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.session.SessionState
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +46,7 @@ class TranslationMenuHighlightPluginTest {
     private fun attachedTab(tabId: String, states: MutableStateFlow<SessionState>): TabMenu {
         val tabTranslation: TabTranslation = mock {
             on { state } doReturn states
-            on { offer } doReturn MutableStateFlow(DocumentOffer(LanguagePair("es", "en"), TranslationOffer.BannerAndMenuRow))
+            on { offer } doReturn MutableStateFlow(DocumentOffer.Translate(LanguagePair("es", "en"), withBanner = true))
         }
         val tab = TabMenu(tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())
         tab.onTabStateChanged(isVisible = false, TabContent.WebPage)

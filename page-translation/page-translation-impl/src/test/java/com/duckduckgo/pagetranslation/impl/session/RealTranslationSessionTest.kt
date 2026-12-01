@@ -32,7 +32,6 @@ import com.duckduckgo.pagetranslation.impl.messaging.PageUnit
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.offer.Detection
 import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
-import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferRules
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Downloading
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
@@ -77,7 +76,7 @@ class RealTranslationSessionTest {
     }
     private val downloadPrompt: LanguagePackDownloadPrompt = mock { onBlocking { confirmDownload(PAIR) } doReturn true }
     private val offerRules: TranslationOfferRules = mock()
-    private val offers = mutableListOf<DocumentOffer?>()
+    private val offers = mutableListOf<DocumentOffer>()
     private val session = RealTranslationSession(
         timeOrigin = TIME_ORIGIN,
         messaging = messaging,
@@ -98,7 +97,7 @@ class RealTranslationSessionTest {
     @Test
     fun reportTheOfferForTheDetectedLanguage() = runSessionTest {
         val detection = Detection("es", isReliable = true)
-        val offer = DocumentOffer(PAIR, TranslationOffer.MenuRowOnly)
+        val offer = DocumentOffer.Translate(PAIR, withBanner = false)
         whenever(offerRules.decide(TabContent.WebPage, detection, bannerSuppressed = true)).thenReturn(offer)
 
         session.detect(SAMPLE, TabContent.WebPage, isBannerSuppressed = true)

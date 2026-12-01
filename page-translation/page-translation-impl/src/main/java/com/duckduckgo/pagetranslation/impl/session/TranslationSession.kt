@@ -92,7 +92,7 @@ interface TranslationSessionFactory {
     fun create(
         timeOrigin: Double,
         isVisible: StateFlow<Boolean>,
-        onOffer: (DocumentOffer?) -> Unit,
+        onOffer: (DocumentOffer) -> Unit,
         onStateChanged: (SessionState) -> Unit,
         onFailed: (TranslationFailure) -> Unit,
     ): TranslationSession
@@ -115,7 +115,7 @@ class RealTranslationSessionFactory @Inject constructor(
     override fun create(
         timeOrigin: Double,
         isVisible: StateFlow<Boolean>,
-        onOffer: (DocumentOffer?) -> Unit,
+        onOffer: (DocumentOffer) -> Unit,
         onStateChanged: (SessionState) -> Unit,
         onFailed: (TranslationFailure) -> Unit,
     ): TranslationSession = RealTranslationSession(
@@ -147,7 +147,7 @@ class RealTranslationSession(
     private val downloadPrompt: LanguagePackDownloadPrompt,
     private val offerRules: TranslationOfferRules,
     private val isVisible: StateFlow<Boolean>,
-    private val onOffer: (DocumentOffer?) -> Unit,
+    private val onOffer: (DocumentOffer) -> Unit,
     private val onStateChanged: (SessionState) -> Unit,
     private val onFailed: (TranslationFailure) -> Unit,
     private val scope: CoroutineScope,

@@ -18,8 +18,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pagetranslation.api.TabContent
-import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
 import com.duckduckgo.pagetranslation.impl.session.SessionState
 import dev.zacsweers.metro.ContributesBinding
 import javax.inject.Inject
@@ -28,12 +27,10 @@ import javax.inject.Inject
  * What a tab's translation session offers the menu.
  *
  * @param offer what the session offers for the page.
- * @param pair the languages to translate between, also when only the menu row is offered. Null when there is none.
  * @param session what the session is doing.
  */
 data class TabTranslationSnapshot(
-    val offer: TranslationOffer,
-    val pair: LanguagePair?,
+    val offer: DocumentOffer,
     val session: SessionState,
 )
 
@@ -42,7 +39,7 @@ interface TranslationMenuViewStateResolver {
      * Decides the translation row of the menu for one tab.
      *
      * @param content what the tab shows. Anything but a web page is [TranslationMenuViewState.Hidden].
-     * @param snapshot the tab's translation session. Offering [TranslationOffer.None], or having no pair, hides the translate row;
+     * @param snapshot the tab's translation session. Only [DocumentOffer.Translate] shows the translate row;
      * a running or finished translation is shown whatever was offered.
      */
     fun resolve(content: TabContent, snapshot: TabTranslationSnapshot): TranslationMenuViewState
@@ -61,11 +58,7 @@ class RealTranslationMenuViewStateResolver @Inject constructor() : TranslationMe
     }
 
     private fun translate(snapshot: TabTranslationSnapshot, enabled: Boolean): TranslationMenuViewState {
-        val pair = snapshot.pair
-        return if (snapshot.offer == TranslationOffer.None || pair == null) {
-            TranslationMenuViewState.Hidden
-        } else {
-            TranslationMenuViewState.Translate(pair.target, enabled)
-        }
+        val offer = snapshot.offer as? DocumentOffer.Translate ?: return TranslationMenuViewState.Hidden
+        return TranslationMenuViewState.Translate(offer.pair.target, enabled)
     }
 }

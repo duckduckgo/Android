@@ -22,7 +22,6 @@ import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
-import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
 import kotlinx.coroutines.flow.StateFlow
@@ -422,7 +421,7 @@ class RealTabTranslationTest {
 
         tabTranslation.onTabStateChanged(isVisible = true, TabContent.Pdf)
 
-        assertNull(tabTranslation.offer.value)
+        assertEquals(DocumentOffer.Undecided, tabTranslation.offer.value)
         assertNull(tabTranslation.bannerOffer.value)
     }
 
@@ -442,7 +441,7 @@ class RealTabTranslationTest {
         tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
 
-        session.offer(DocumentOffer(PAIR, TranslationOffer.MenuRowOnly))
+        session.offer(DocumentOffer.Translate(PAIR, withBanner = false))
 
         assertEquals(null, tabTranslation.bannerOffer.value)
     }
@@ -467,7 +466,7 @@ class RealTabTranslationTest {
 
         tabTranslation.onNavigationStarted()
 
-        assertEquals(null, tabTranslation.offer.value)
+        assertEquals(DocumentOffer.Undecided, tabTranslation.offer.value)
         assertEquals(null, tabTranslation.bannerOffer.value)
     }
 
@@ -493,7 +492,7 @@ class RealTabTranslationTest {
 
         first.offer(BANNER_OFFER)
 
-        assertEquals(null, tabTranslation.offer.value)
+        assertEquals(DocumentOffer.Undecided, tabTranslation.offer.value)
     }
 
     @Test
@@ -543,7 +542,7 @@ class RealTabTranslationTest {
         override fun create(
             timeOrigin: Double,
             isVisible: StateFlow<Boolean>,
-            onOffer: (DocumentOffer?) -> Unit,
+            onOffer: (DocumentOffer) -> Unit,
             onStateChanged: (SessionState) -> Unit,
             onFailed: (TranslationFailure) -> Unit,
         ): TranslationSession = FakeTranslationSession(timeOrigin, isVisible, onOffer, onStateChanged, onFailed).also { sessions += it }
@@ -552,7 +551,7 @@ class RealTabTranslationTest {
     private class FakeTranslationSession(
         val timeOrigin: Double,
         val isVisible: StateFlow<Boolean>,
-        private val onOffer: (DocumentOffer?) -> Unit,
+        private val onOffer: (DocumentOffer) -> Unit,
         private val onStateChanged: (SessionState) -> Unit,
         private val onFailed: (TranslationFailure) -> Unit,
     ) : TranslationSession {
@@ -567,7 +566,7 @@ class RealTabTranslationTest {
             detected = text to isBannerSuppressed
         }
 
-        fun offer(offer: DocumentOffer?) = onOffer(offer)
+        fun offer(offer: DocumentOffer) = onOffer(offer)
 
         override fun translate(pair: LanguagePair) {
             translated += pair
@@ -590,7 +589,7 @@ class RealTabTranslationTest {
         const val SECOND = 1732634460123.456
         const val URL = "https://example.es/"
         const val SAMPLE = "Hola, mundo"
-        val BANNER_OFFER = DocumentOffer(PAIR, TranslationOffer.BannerAndMenuRow)
+        val BANNER_OFFER = DocumentOffer.Translate(PAIR, withBanner = true)
         const val OTHER_URL = "https://example.es/other"
     }
 }
