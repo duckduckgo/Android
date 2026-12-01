@@ -88,10 +88,10 @@ class AgeSignalsDevSettingsActivity : DuckDuckGoActivity() {
         binding.runNow.isEnabled = false
         val fake = scenario.fake
         if (fake == null) {
-            checker.check(this)
+            checker.check { this }
             render()
         } else {
-            val outcome = AgeSignalsFlow.run(fake.toFakeManager(), this)
+            val outcome = AgeSignalsFlow.run(fake.toFakeManager()) { this }
             binding.simulatedResult.setSecondaryText("$outcome")
         }
         binding.runNow.isEnabled = true

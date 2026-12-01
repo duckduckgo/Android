@@ -75,7 +75,7 @@ class AgeSignalsScenarioTest {
         assertEquals((AgeSignalsScenario.entries - AgeSignalsScenario.REAL_PLAY).toSet(), expected.keys)
 
         expected.forEach { (scenario, outcome) ->
-            assertEquals("$scenario", outcome, AgeSignalsFlow.run(scenario.fake!!.toFakeManager(), activity))
+            assertEquals("$scenario", outcome, AgeSignalsFlow.run(scenario.fake!!.toFakeManager()) { activity })
         }
     }
 }

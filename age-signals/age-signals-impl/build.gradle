@@ -17,6 +17,7 @@
 plugins {
     id 'com.android.library'
     id 'dev.zacsweers.metro'
+    id 'com.google.devtools.ksp'
 }
 
 apply from: "$rootProject.projectDir/gradle/android-library.gradle"
@@ -26,8 +27,15 @@ android {
 }
 
 dependencies {
+    ksp project(':codegen-ksp')
+    implementation project(path: ':codegen-annotations')
     implementation project(path: ':di')
     implementation project(path: ':common-utils')
+    implementation project(path: ':browser-api')
+    implementation project(path: ':feature-toggles-api')
+    implementation project(path: ':privacy-config-api')
+    implementation project(path: ':experiments-api')
+    implementation Square.moshi
     implementation "com.squareup.logcat:logcat:_"
 
     implementation KotlinX.coroutines.core
@@ -39,6 +47,7 @@ dependencies {
     testImplementation Testing.junit4
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation project(path: ':common-test')
+    testImplementation project(path: ':feature-toggles-test')
     testImplementation (KotlinX.coroutines.test) {
         exclude group: "org.jetbrains.kotlinx", module: "kotlinx-coroutines-debug"
     }
