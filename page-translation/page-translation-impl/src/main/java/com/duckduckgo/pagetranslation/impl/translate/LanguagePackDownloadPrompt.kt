@@ -18,13 +18,6 @@ package com.duckduckgo.pagetranslation.impl.translate
 
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 
-interface TranslateAction {
-    /**
-     * Translates the current page. When the language pack for [pair] is missing, downloads it first.
-     */
-    fun translate(pair: LanguagePair)
-}
-
 /**
  * Asks the user whether to download a missing language pack.
  */

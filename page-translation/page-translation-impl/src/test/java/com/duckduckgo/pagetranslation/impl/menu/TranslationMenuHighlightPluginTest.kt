@@ -19,6 +19,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 import com.duckduckgo.app.browser.menu.BrowserViewMode
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.session.SessionState
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
@@ -38,21 +39,17 @@ import org.mockito.kotlin.mock
 
 class TranslationMenuHighlightPluginTest {
 
-    private class FakeSource : TranslationMenuSource {
-        override val menuOffer = MutableStateFlow(TranslationOffer.BannerAndMenuRow)
-        override val pair = MutableStateFlow<LanguagePair?>(LanguagePair("es", "en"))
-        override val state = MutableStateFlow<SessionState>(SessionState.Idle)
-        override fun showOriginal() = Unit
-    }
-
     private val tabMenus = RealTabMenus(TestScope(UnconfinedTestDispatcher()))
     private val testee = TranslationMenuHighlightPlugin(tabMenus)
 
     private fun attachedTab(tabId: String, state: SessionState = SessionState.Idle) = attachedTab(tabId, MutableStateFlow(state))
 
     private fun attachedTab(tabId: String, states: MutableStateFlow<SessionState>): TabMenu {
-        val tabTranslation: TabTranslation = mock { on { state } doReturn states }
-        val tab = TabMenu(FakeSource(), tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())
+        val tabTranslation: TabTranslation = mock {
+            on { state } doReturn states
+            on { offer } doReturn MutableStateFlow(DocumentOffer(LanguagePair("es", "en"), TranslationOffer.BannerAndMenuRow))
+        }
+        val tab = TabMenu(tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())
         tab.onTabStateChanged(isVisible = false, TabContent.WebPage)
         tab.onAttached(tabId)
         return tab

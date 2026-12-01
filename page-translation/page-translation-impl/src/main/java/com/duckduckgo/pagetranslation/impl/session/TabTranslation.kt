@@ -20,6 +20,8 @@ import androidx.annotation.MainThread
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
+import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +32,15 @@ import javax.inject.Inject
 interface TabTranslation {
     /** The current document's translation, [SessionState.Idle] without one. */
     val state: StateFlow<SessionState>
+
+    /** What the current document is offered, null until its language is detected and when nothing is. */
+    val offer: StateFlow<DocumentOffer?>
+
+    /**
+     * The banner offer for the current document, null when the document isn't offered the banner or once translating it was
+     * requested.
+     */
+    val bannerOffer: StateFlow<ActiveOffer?>
 
     /**
      * The tab's main frame finished loading the document whose `performance.timeOrigin` is [timeOrigin]. Report every document,
@@ -91,6 +102,10 @@ class RealTabTranslation @Inject constructor(
     private val isVisible = MutableStateFlow(false)
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
     override val state: StateFlow<SessionState> = _state
+    private val _offer = MutableStateFlow<DocumentOffer?>(null)
+    override val offer: StateFlow<DocumentOffer?> = _offer
+    private val _bannerOffer = MutableStateFlow<ActiveOffer?>(null)
+    override val bannerOffer: StateFlow<ActiveOffer?> = _bannerOffer
 
     private var tabState: TabState = TabState.NoDocument
 

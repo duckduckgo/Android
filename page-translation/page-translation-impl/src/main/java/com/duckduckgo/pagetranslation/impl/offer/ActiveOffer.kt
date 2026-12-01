@@ -17,7 +17,6 @@
 package com.duckduckgo.pagetranslation.impl.offer
 
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import kotlinx.coroutines.flow.StateFlow
 
 /**
  * A banner offer for one page load.
@@ -28,11 +27,3 @@ data class ActiveOffer(
     val pair: LanguagePair,
     val document: Long,
 )
-
-interface TranslationOfferSource {
-    /**
-     * Non-null only while the banner may be shown: the offer is [TranslationOffer.BannerAndMenuRow] and nothing suppresses it,
-     * for example Show Original or a failed translation.
-     */
-    val offer: StateFlow<ActiveOffer?>
-}

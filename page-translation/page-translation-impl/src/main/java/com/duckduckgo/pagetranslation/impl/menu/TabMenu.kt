@@ -18,6 +18,9 @@ package com.duckduckgo.pagetranslation.impl.menu
 
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.api.TabContent
+import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.session.SessionState
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
@@ -31,7 +34,6 @@ import javax.inject.Inject
  */
 @SingleIn(FragmentScope::class)
 class TabMenu @Inject constructor(
-    private val source: TranslationMenuSource,
     private val tabTranslation: TabTranslation,
     private val tabMenus: TabMenus,
     private val resolver: TranslationMenuViewStateResolver,
@@ -40,14 +42,17 @@ class TabMenu @Inject constructor(
     private var visible = false
     private var tabId: String? = null
 
-    private val snapshot: Flow<TabTranslationSnapshot> = combine(source.menuOffer, source.pair, tabTranslation.state, ::TabTranslationSnapshot)
+    private val snapshot: Flow<TabTranslationSnapshot> = combine(tabTranslation.offer, tabTranslation.state, ::snapshotOf)
 
     val viewState: Flow<TranslationMenuViewState> = combine(content, snapshot, resolver::resolve).distinctUntilChanged()
 
     private fun current(): TranslationMenuViewState = resolver.resolve(
         content.value,
-        TabTranslationSnapshot(source.menuOffer.value, source.pair.value, tabTranslation.state.value),
+        snapshotOf(tabTranslation.offer.value, tabTranslation.state.value),
     )
+
+    private fun snapshotOf(offer: DocumentOffer?, state: SessionState) =
+        TabTranslationSnapshot(offer?.offer ?: TranslationOffer.None, offer?.pair, state)
 
     fun onTabStateChanged(isVisible: Boolean, content: TabContent) {
         this.content.value = content
@@ -67,7 +72,7 @@ class TabMenu @Inject constructor(
 
     fun onRowTapped() {
         when (val viewState = current()) {
-            is TranslationMenuViewState.Translate -> if (viewState.enabled) source.pair.value?.let(tabTranslation::translate)
+            is TranslationMenuViewState.Translate -> if (viewState.enabled) tabTranslation.offer.value?.pair?.let(tabTranslation::translate)
             TranslationMenuViewState.ShowOriginal -> tabTranslation.showOriginal()
             TranslationMenuViewState.InProgress, TranslationMenuViewState.Hidden -> Unit
         }

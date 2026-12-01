@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.session.SessionState
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
@@ -40,20 +41,16 @@ class TabMenusTest {
     private val pair = LanguagePair("es", "en")
     private val tabMenus = RealTabMenus(TestScope(UnconfinedTestDispatcher()))
 
-    private class FakeSource : TranslationMenuSource {
-        override val menuOffer = MutableStateFlow(TranslationOffer.BannerAndMenuRow)
-        override val pair = MutableStateFlow<LanguagePair?>(LanguagePair("es", "en"))
-        override val state = MutableStateFlow<SessionState>(SessionState.Idle)
-        override fun showOriginal() = Unit
-    }
-
     private lateinit var tabTranslation: TabTranslation
 
     private fun createTab(state: SessionState = SessionState.Idle) = createTab(MutableStateFlow(state))
 
     private fun createTab(states: MutableStateFlow<SessionState>): TabMenu {
-        tabTranslation = mock { on { state } doReturn states }
-        return TabMenu(FakeSource(), tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())
+        tabTranslation = mock {
+            on { state } doReturn states
+            on { offer } doReturn MutableStateFlow(DocumentOffer(LanguagePair("es", "en"), TranslationOffer.BannerAndMenuRow))
+        }
+        return TabMenu(tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())
     }
 
     private fun attached(tabId: String, state: SessionState = SessionState.Idle): TabMenu = createTab(state).also {

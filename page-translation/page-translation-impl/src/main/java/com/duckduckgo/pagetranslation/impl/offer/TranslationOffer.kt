@@ -16,10 +16,15 @@
 
 package com.duckduckgo.pagetranslation.impl.offer
 
+import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+
 enum class TranslationOffer {
     BannerAndMenuRow,
     MenuRowOnly,
     None,
 }
+
+/** What a document is offered: translating it into [pair], through the banner and the menu row or the menu row only. */
+data class DocumentOffer(val pair: LanguagePair, val offer: TranslationOffer)
 
 data class Detection(val language: String, val isReliable: Boolean)
