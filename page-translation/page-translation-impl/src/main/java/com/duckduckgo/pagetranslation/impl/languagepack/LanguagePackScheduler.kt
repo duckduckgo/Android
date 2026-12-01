@@ -128,6 +128,7 @@ class RealLanguagePackScheduler @Inject constructor(
             if (newestDownload != null && !newestDownload.state.isFinished && !infos.hasUninstallAfter(newestDownload)) return newestDownload.id
 
             val request = createDownloadRequest(pair)
+
             // the id has no work behind it until the enqueue is written, and its state would read as canceled
             enqueue(pair, request).await()
             request.id

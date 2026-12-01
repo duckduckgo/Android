@@ -130,6 +130,7 @@ class RealTranslationSession(
                 translatePage(pair, from = 0f)
                 return@launch
             }
+
             // a hidden tab's fragment is still resumed, so its sheet would open over the tab the user switched to
             if (!isVisible.value || !downloadPrompt.confirmDownload(pair)) return@launch
 
@@ -147,6 +148,7 @@ class RealTranslationSession(
 
     private suspend fun download(pair: LanguagePair): Boolean {
         reportState(SessionState.Downloading(progress = 0f))
+
         // the download outlives the session, so ending the session must not stop it from being queued
         val downloadId = withContext(NonCancellable) { scheduler.download(pair) } ?: return false
 
