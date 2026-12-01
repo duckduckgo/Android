@@ -20,6 +20,7 @@ import com.duckduckgo.autofill.api.AutofillFeature
 import com.duckduckgo.autofill.impl.importing.capability.PasswordImportAvailability
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
 import com.duckduckgo.autofill.impl.store.NeverSavedSiteRepository
+import com.duckduckgo.autofill.impl.time.TimeProvider
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -27,6 +28,7 @@ import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import logcat.logcat
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 interface InBrowserImportPromo {
@@ -47,6 +49,7 @@ class RealInBrowserImportPromo @Inject constructor(
     private val autofillFeature: AutofillFeature,
     private val passwordImportAvailability: PasswordImportAvailability,
     private val inBrowserPromoPreviousPromptsStore: InBrowserPromoPreviousPromptsStore,
+    private val timeProvider: TimeProvider,
 ) : InBrowserImportPromo {
 
     override suspend fun canShowPromo(
@@ -100,6 +103,11 @@ class RealInBrowserImportPromo @Inject constructor(
                 return@withContext false
             }
 
+            val lastShown = autofillStore.inBrowserImportPromoLastShownTimestamp
+            if (lastShown != null && timeProvider.currentTimeMillis() - lastShown < PROMO_COOLDOWN_MS) {
+                return@withContext false
+            }
+
             if (neverSavedSiteRepository.isInNeverSaveList(url)) {
                 return@withContext false
             }
@@ -123,7 +131,8 @@ class RealInBrowserImportPromo @Inject constructor(
     }
 
     companion object {
-        const val MAX_PROMO_SHOWN_COUNT = 5
+        const val MAX_PROMO_SHOWN_COUNT = 4
+        val PROMO_COOLDOWN_MS = TimeUnit.DAYS.toMillis(2)
         const val MAX_CREDENTIALS_FOR_PROMO = 25
         private const val EMAIL_PROTECTION_SETTINGS_URL_PREFIX = "https://duckduckgo.com/email/"
     }

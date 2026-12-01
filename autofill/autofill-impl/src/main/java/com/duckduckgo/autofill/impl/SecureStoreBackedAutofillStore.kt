@@ -121,6 +121,12 @@ class SecureStoreBackedAutofillStore @Inject constructor(
             autofillPrefsStore.inBrowserImportPromoShownCount = value
         }
 
+    override var inBrowserImportPromoLastShownTimestamp: Long?
+        get() = autofillPrefsStore.inBrowserImportPromoLastShownTimestamp
+        set(value) {
+            autofillPrefsStore.inBrowserImportPromoLastShownTimestamp = value
+        }
+
     override var autofillDeclineCount: Int
         get() = autofillPrefsStore.autofillDeclineCount
         set(value) {

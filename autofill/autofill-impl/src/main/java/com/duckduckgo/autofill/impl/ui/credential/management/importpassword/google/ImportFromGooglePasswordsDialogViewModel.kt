@@ -31,6 +31,7 @@ import com.duckduckgo.autofill.impl.importing.credentialtransfer.CredentialExcha
 import com.duckduckgo.autofill.impl.importing.gpm.webflow.ImportGooglePasswordsWebFlowViewModel.UserCannotImportReason
 import com.duckduckgo.autofill.impl.importing.wideevents.CredentialImportWideEvent
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
+import com.duckduckgo.autofill.impl.time.TimeProvider
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.ImportPasswordsPixelSender
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialogViewModel.Command.StartCredentialExchange
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialogViewModel.Command.StartWebFlow
@@ -73,6 +74,7 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
     private val importRedesignFeature: AutofillImportRedesignFeature,
     private val appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles,
     private val importScreenPromotionPlugins: PluginPoint<PasswordsImportScreenPromotionPlugin>,
+    private val timeProvider: TimeProvider,
 ) : ViewModel() {
 
     fun determineInitialUi(launchSource: AutofillImportLaunchSource, canShowPreImportDialog: Boolean) {
@@ -213,13 +215,14 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
             PreImport
         }
 
-        viewModelScope.launch(dispatchers.io()) {
-            autofillStore.inBrowserImportPromoShownCount += 1
-        }
         importPasswordsPixelSender.onImportPasswordsDialogDisplayed(importSource)
         // Only the password-field promo is app-originated; the other sources are opened by the user.
         if (importSource == AutofillImportLaunchSource.InBrowserPromo) {
             promptExposureReporter.reportPromptShown(IMPORT_PASSWORDS_GOOGLE_PROMPT_ID)
+            viewModelScope.launch(dispatchers.io()) {
+                autofillStore.inBrowserImportPromoShownCount += 1
+                autofillStore.inBrowserImportPromoLastShownTimestamp = timeProvider.currentTimeMillis()
+            }
         }
 
         viewModelScope.launch {

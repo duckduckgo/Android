@@ -48,6 +48,7 @@ interface InternalAutofillStore : AutofillStore {
     fun hasEverImportedPasswordsFlow(): Flow<Boolean>
 
     var inBrowserImportPromoShownCount: Int
+    var inBrowserImportPromoLastShownTimestamp: Long?
     var hasDismissedMainAppSettingsPromo: Boolean
 
     /**

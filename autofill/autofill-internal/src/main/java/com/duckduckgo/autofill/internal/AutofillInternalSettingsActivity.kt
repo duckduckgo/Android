@@ -351,6 +351,7 @@ class AutofillInternalSettingsActivity : DuckDuckGoActivity() {
                 autofillStore.hasDeclinedPasswordManagementImportPromo = false
                 autofillStore.hasDeclinedInBrowserPasswordImportPromo = false
                 autofillStore.inBrowserImportPromoShownCount = 0
+                autofillStore.inBrowserImportPromoLastShownTimestamp = null
                 inBrowserImportPromoPreviousPromptsStore.clear()
             }
             Toast
