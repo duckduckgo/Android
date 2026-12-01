@@ -45,6 +45,7 @@ import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SUBMIT_FIRST_PROMPT
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SUBMIT_PROMPT
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_TAP_KEYBOARD_RETURN_KEY
 import com.duckduckgo.duckchat.impl.attention.DuckAiResponseAttentionTracker
+import com.duckduckgo.duckchat.impl.clienttools.AiChatBrowserToolsFeature
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionDecision
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionGate
 import com.duckduckgo.duckchat.impl.clienttools.FakeClientTool
@@ -56,6 +57,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckAiChatHistoryFeature
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.DUCK_CHAT_FEATURE_NAME
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.METHOD_GET_PAGE_CONTEXT
+import com.duckduckgo.duckchat.impl.models.UserDefaultModelRepository
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
@@ -163,12 +165,13 @@ class RealDuckChatJSHelperTest {
 
     private val fakeClientTool = FakeClientTool(name = "listOpenTabs", enabled = false)
     private val allowingPermissionGate: ClientToolPermissionGate = mock {
-        onBlocking { decide(any(), any()) } doReturn ClientToolPermissionDecision.ALLOWED
+        onBlocking { decide(any(), any(), anyOrNull()) } doReturn ClientToolPermissionDecision.ALLOWED
     }
     private val clientToolsExecutor = RealClientToolsExecutor(
         tools = FakeClientToolPluginPoint(fakeClientTool),
         permissionGate = allowingPermissionGate,
         duckAiHostProvider = FakeDuckAiHostProvider(),
+        browserToolsFeature = FakeFeatureToggleFactory.create(AiChatBrowserToolsFeature::class.java),
     )
 
     private val testee = RealDuckChatJSHelper(
@@ -204,6 +207,7 @@ class RealDuckChatJSHelperTest {
         tabSessions = tabSessions,
         newChatHintsUsage = newChatHintsUsage,
         clientToolsExecutor = clientToolsExecutor,
+        userDefaultModelSetting = UserDefaultModelRepository(lazy { mock() }, mockDuckChatFeature),
     )
 
     init {
@@ -242,6 +246,34 @@ class RealDuckChatJSHelperTest {
         )
 
         assertNull(result)
+    }
+
+    @Test
+    fun whenOpenAIChatSettingsWithBrowserPermissionsSectionThenOpenBrowserAccess() = runTest {
+        openAIChatSettings(JSONObject().put("section", "browserPermissions"))
+
+        verify(mockDuckChat).openBrowserAccessSettings()
+        verify(mockDuckChat, never()).openDuckChatSettings()
+    }
+
+    @Test
+    fun whenOpenAIChatSettingsWithoutSectionThenOpenSettings() = runTest {
+        openAIChatSettings(null)
+
+        verify(mockDuckChat).openDuckChatSettings()
+        verify(mockDuckChat, never()).openBrowserAccessSettings()
+    }
+
+    @Test
+    fun whenOpenAIChatSettingsWithUnknownSectionThenOpenSettings() = runTest {
+        openAIChatSettings(JSONObject().put("section", "somethingNew"))
+
+        verify(mockDuckChat).openDuckChatSettings()
+        verify(mockDuckChat, never()).openBrowserAccessSettings()
+    }
+
+    private suspend fun openAIChatSettings(data: JSONObject?) {
+        testee.processJsCallbackMessage("aiChat", "openAIChatSettings", null, data, pageContext = viewModel.updatedPageContext)
     }
 
     @Test
@@ -507,6 +539,32 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
+    fun whenExecuteClientToolFromContextualSheetThenTheCallIsMarkedContextual() = runTest {
+        fakeClientTool.enabled = true
+        val params = JSONObject("""{"callId":"c1","capability":{"name":"listOpenTabs","version":1},"input":{}}""")
+
+        testee.processJsCallbackMessage(
+            "aiChat",
+            "executeClientTool",
+            "1",
+            params,
+            mode = Mode.CONTEXTUAL,
+            tabId = "tab-1",
+            pageUrl = "https://duck.ai/chat",
+        )
+        testee.processJsCallbackMessage("aiChat", "executeClientTool", "2", params, tabId = "tab-1", pageUrl = "https://duck.ai/chat")
+
+        assertEquals(listOf(true, false), fakeClientTool.calls.map { it.second.contextual })
+    }
+
+    @Test
+    fun whenCancelPendingClientToolCallsThenTheTabsWaitingCallsAreCancelled() {
+        testee.cancelPendingClientToolCalls("tab-1", contextual = false)
+
+        verify(allowingPermissionGate).cancelPending("tab-1", false)
+    }
+
+    @Test
     fun whenGetAIChatNativeConfigValuesAndPromoCampaignsDisabledThenSupportsBonusOfferIsFalse() = runTest {
         mockDuckChatFeature.duckAiPromoCampaigns().setRawStoredState(Toggle.State(enable = false))
 
@@ -618,6 +676,50 @@ class RealDuckChatJSHelperTest {
         )
 
         assertFalse(result!!.params.getBoolean("supportsNativeUsageWarnings"))
+    }
+
+    @Test
+    fun whenUserDefaultIsEnabledInRegularModeThenSendDefaultModelSettingCapability() = runTest {
+        assertTrue(defaultModelSettingConfig().getBoolean("supportsDefaultModelSetting"))
+    }
+
+    @Test
+    fun whenUserDefaultToggleIsOffThenOmitDefaultModelSettingCapability() = runTest {
+        assertFalse(defaultModelSettingConfig(userDefaultEnabled = false).has("supportsDefaultModelSetting"))
+    }
+
+    @Test
+    fun whenResetModelForNewChatsToggleIsOffThenOmitDefaultModelSettingCapability() = runTest {
+        assertFalse(defaultModelSettingConfig(resetEnabled = false).has("supportsDefaultModelSetting"))
+    }
+
+    @Test
+    fun whenNativeStorageIsOffThenOmitDefaultModelSettingCapability() = runTest {
+        assertFalse(defaultModelSettingConfig(nativeStorageEnabled = false).has("supportsDefaultModelSetting"))
+    }
+
+    @Test
+    fun whenInFireModeThenOmitDefaultModelSettingCapability() = runTest {
+        assertFalse(defaultModelSettingConfig(browserMode = BrowserMode.FIRE).has("supportsDefaultModelSetting"))
+    }
+
+    private suspend fun defaultModelSettingConfig(
+        userDefaultEnabled: Boolean = true,
+        resetEnabled: Boolean = true,
+        nativeStorageEnabled: Boolean = true,
+        browserMode: BrowserMode = BrowserMode.REGULAR,
+    ): JSONObject {
+        mockDuckChatFeature.userDefaultModel().setRawStoredState(Toggle.State(enable = userDefaultEnabled))
+        mockDuckChatFeature.resetModelForNewChats().setRawStoredState(Toggle.State(enable = resetEnabled))
+        mockDuckChatFeature.duckAiNativeStorage().setRawStoredState(Toggle.State(enable = nativeStorageEnabled))
+
+        return testee.processJsCallbackMessage(
+            "aiChat",
+            "getAIChatNativeConfigValues",
+            "123",
+            null,
+            browserMode = browserMode,
+        )!!.params
     }
 
     @Test
@@ -1814,6 +1916,24 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
+    fun whenContextualResponseStateReceivedThenOnlyContextualChatStateUpdated() = runTest {
+        assertNull(
+            testee.processJsCallbackMessage(
+                "aiChat",
+                "responseState",
+                "123",
+                JSONObject(mapOf("status" to "streaming")),
+                mode = Mode.CONTEXTUAL,
+                pageContext = viewModel.updatedPageContext,
+                tabId = "tab-1",
+            ),
+        )
+
+        assertEquals(ChatState.STREAMING, chatStateStore.stateFor(ChatStateStore.contextualKey("tab-1")).value)
+        assertEquals(ChatState.HIDE, chatStateStore.stateFor("tab-1").value)
+    }
+
+    @Test
     fun whenErrorResponseStateReceivedThenUpdateChatStateWithError() = runTest {
         val featureName = "aiChat"
         val method = "responseState"
@@ -1915,6 +2035,45 @@ class RealDuckChatJSHelperTest {
         )
 
         assertEquals(ChatState.SHOW, chatStateStore.stateFor("tab-1").value)
+    }
+
+    @Test
+    fun whenContextualHideChatInputThenOnlyContextualChatStateHidden() = runTest {
+        chatStateStore.update("tab-1", ChatState.SHOW)
+        chatStateStore.update(ChatStateStore.contextualKey("tab-1"), ChatState.SHOW)
+
+        assertNull(
+            testee.processJsCallbackMessage(
+                "aiChat",
+                "hideChatInput",
+                "123",
+                null,
+                mode = Mode.CONTEXTUAL,
+                pageContext = viewModel.updatedPageContext,
+                tabId = "tab-1",
+            ),
+        )
+
+        assertEquals(ChatState.HIDE, chatStateStore.stateFor(ChatStateStore.contextualKey("tab-1")).value)
+        assertEquals(ChatState.SHOW, chatStateStore.stateFor("tab-1").value)
+    }
+
+    @Test
+    fun whenContextualShowChatInputThenOnlyContextualChatStateShown() = runTest {
+        assertNull(
+            testee.processJsCallbackMessage(
+                "aiChat",
+                "showChatInput",
+                "123",
+                null,
+                mode = Mode.CONTEXTUAL,
+                pageContext = viewModel.updatedPageContext,
+                tabId = "tab-1",
+            ),
+        )
+
+        assertEquals(ChatState.SHOW, chatStateStore.stateFor(ChatStateStore.contextualKey("tab-1")).value)
+        assertEquals(ChatState.HIDE, chatStateStore.stateFor("tab-1").value)
     }
 
     @Test

@@ -206,6 +206,8 @@ import com.duckduckgo.app.browser.logindetection.LoginDetected
 import com.duckduckgo.app.browser.logindetection.NavigationAwareLoginDetector
 import com.duckduckgo.app.browser.logindetection.NavigationEvent
 import com.duckduckgo.app.browser.menu.BrowserMenuAcknowledgement
+import com.duckduckgo.app.browser.menu.BrowserMenuHighlight
+import com.duckduckgo.app.browser.menu.BrowserViewMode
 import com.duckduckgo.app.browser.menu.VpnMenuStateProvider
 import com.duckduckgo.app.browser.modals.NewTabPageModalPresenter
 import com.duckduckgo.app.browser.modals.NewTabPageModalPresenterRegistry
@@ -313,6 +315,7 @@ import com.duckduckgo.app.pixels.AppPixelName.ONBOARDING_VISIT_SITE_CUSTOM
 import com.duckduckgo.app.pixels.AppPixelName.TAB_MANAGER_CLICKED_DAILY
 import com.duckduckgo.app.pixels.duckchat.createWasUsedBeforePixelParams
 import com.duckduckgo.app.privacy.db.NetworkLeaderboardDao
+import com.duckduckgo.app.privacy.db.TrackerStatsWriter
 import com.duckduckgo.app.privacy.db.UserAllowListRepository
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.api.StatisticsUpdater
@@ -328,7 +331,6 @@ import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabPageContextRepository
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.store.TabStatsBucketing
-import com.duckduckgo.app.trackerdetection.api.TrackerStatsWriter
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.app.usage.search.SearchCountDao
 import com.duckduckgo.autoconsent.api.AutoconsentResult
@@ -638,6 +640,7 @@ class BrowserTabViewModel @Inject constructor(
     private val duckAiSessionCallback: DuckAiSessionCallback,
     private val duckAiEntryCallback: Lazy<DuckAiEntryCallback>,
     private val browserMenuAcknowledgement: BrowserMenuAcknowledgement,
+    private val browserMenuHighlight: BrowserMenuHighlight,
     private val currentTimeProvider: CurrentTimeProvider,
     private val trackerStatsWriter: TrackerStatsWriter,
     private val suggestQueryTimingProvider: SuggestQueryTimingProvider,
@@ -650,6 +653,8 @@ class BrowserTabViewModel @Inject constructor(
     NewTabPageModalPresenter {
     private var buildingSiteFactoryJob: Job? = null
     private var pendingVoiceSessionEndJob: Job? = null
+    private var browserMenuHighlightJob: Job? = null
+    private val browserMenuViewMode = MutableStateFlow(BrowserViewMode.Browser)
     private var lastAutoCompleteState: AutoCompleteViewState? = null
 
     // Map<String, Map<String, JavaScriptReplyProxy>>() = Map<Origin, Map<location.href, JavaScriptReplyProxy>>()
@@ -1059,6 +1064,7 @@ class BrowserTabViewModel @Inject constructor(
         site = siteLiveData.value
 
         observePendingVoiceSessionEnd(tabId)
+        observeBrowserMenuHighlight(tabId)
 
         initialUrl?.let {
             // initialUrl is the previousUrl from previous session unless it's launched from an external app
@@ -1081,6 +1087,21 @@ class BrowserTabViewModel @Inject constructor(
         // Fallback timer is armed from pageFinished once duck.ai actually loads.
         suppressDuckAiOnboardingCta = true
         browserViewState.value = currentBrowserViewState().copy(isOmnibarLockedForOnboarding = true)
+    }
+
+    fun onBrowserMenuViewModeChanged(mode: BrowserViewMode) {
+        browserMenuViewMode.value = mode
+    }
+
+    private fun observeBrowserMenuHighlight(tabId: String) {
+        browserMenuHighlightJob?.cancel()
+        browserMenuHighlightJob = browserMenuViewMode
+            .flatMapLatest { mode -> browserMenuHighlight.shouldShowHighlight(tabId, mode) }
+            .distinctUntilChanged()
+            .onEach { highlight ->
+                browserViewState.value = currentBrowserViewState().copy(showBrowserMenuHighlight = highlight)
+            }
+            .launchIn(viewModelScope)
     }
 
     private fun observePendingVoiceSessionEnd(tabId: String) {
@@ -3021,6 +3042,8 @@ class BrowserTabViewModel @Inject constructor(
         webViewNavigationState: WebViewNavigationState,
         activeExperiments: List<Toggle>,
     ) {
+        // A reload or a new page ends a Duck.ai chat in this tab, so its waiting tool calls must not run.
+        duckChatJSHelper.cancelPendingClientToolCalls(tabId, contextual = false)
         if (!currentBrowserViewState().browserShowing) return
 
         this.activeExperiments = activeExperiments
@@ -4048,13 +4071,6 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     fun onBrowserMenuClicked(isCustomTab: Boolean) {
-        val menuHighlighted = currentBrowserViewState().showMenuButton.isHighlighted()
-        if (menuHighlighted) {
-            browserViewState.value =
-                currentBrowserViewState().copy(
-                    showMenuButton = HighlightableButton.Visible(highlighted = false),
-                )
-        }
         command.value = LaunchPopupMenu(anchorToNavigationBar = !isCustomTab && omnibarRepository.omnibarType == OmnibarType.SPLIT)
     }
 
@@ -6171,7 +6187,7 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     fun openNewDuckChatFromSwipeUp() {
-        openNewDuckChatTab(DuckChatEntryPoint.DUCK_AI_NEW_CHAT, fromDuckAiChat = true)
+        openNewDuckChatTab(DuckChatEntryPoint.SWIPE_UP_NEW_CHAT, fromDuckAiChat = true)
     }
 
     /** New Chat from the browsing menu, which is reachable from any view mode. */

@@ -23,6 +23,7 @@ import com.duckduckgo.sync.impl.DeviceType
 import com.duckduckgo.sync.impl.Result
 import com.duckduckgo.sync.impl.SyncAccountRepository
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Event
+import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.FailureReason
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
 import com.duckduckgo.sync.impl.auth.FakeSyncDeviceAuthenticator
 import com.duckduckgo.sync.impl.pixels.SyncPixels
@@ -293,6 +294,107 @@ class SyncThisDeviceViewModelTest {
     }
 
     @Test
+    fun `when the user closes the screen then the unified event is cancelled as user closed`() = runTest {
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.onCloseClicked()
+            skipItems(1)
+
+            verify(syncSetupWideEvent).onUnifiedUserClosed()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when the user dismisses the error then the unified event is not cancelled`() = runTest {
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.onErrorDismissed()
+            skipItems(1)
+
+            verify(syncSetupWideEvent, never()).onUnifiedUserClosed()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when the view model is created then the choice screen step is recorded`() = runTest {
+        createTestee()
+
+        verify(syncSetupWideEvent).onUnifiedChoiceScreenShown()
+    }
+
+    @Test
+    fun `when syncing this device then the preparing sync step is recorded`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+            skipItems(1)
+
+            verify(syncSetupWideEvent).onUnifiedSyncPreparationStarted()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when the user dismisses verification while syncing this device then the preparing sync step is not recorded`() = runTest {
+        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+            expectNoEvents()
+
+            verify(syncSetupWideEvent, never()).onUnifiedSyncPreparationStarted()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when account creation fails then the unified event fails with account creation failed`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
+        whenever(syncAccountRepository.createAccount()).thenReturn(Result.Error(1, ""))
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+            skipItems(1)
+
+            verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when the connected device cannot be retrieved then the unified event fails with account creation failed`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
+        whenever(syncAccountRepository.getThisConnectedDevice()).thenReturn(null)
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+            skipItems(1)
+
+            verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
+
+            cancel()
+        }
+    }
+
+    @Test
     fun `when the view model is created then the another device prompt shown pixel is fired`() = runTest {
         createTestee()
 
@@ -495,7 +597,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when authentication fails while syncing this device then an auth error is shown`() = runTest {
-        deviceAuthenticator.response = Response.Failed("reason")
+        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
 
         val testee = createTestee()
 
@@ -553,7 +655,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when authentication fails while choosing to sync with another device then an auth error is shown`() = runTest {
-        deviceAuthenticator.response = Response.Failed("reason")
+        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
 
         val testee = createTestee()
 
@@ -611,7 +713,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when authentication fails then no auth outcome event is tracked`() = runTest {
-        deviceAuthenticator.response = Response.Failed("reason")
+        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
 
         val testee = createTestee()
 

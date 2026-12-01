@@ -379,6 +379,7 @@ class AppSyncAccountRepository @Inject constructor(
             val error = Error(code = ALREADY_SIGNED_IN.code, reason = "Already signed in").alsoFireAlreadySignedInErrorPixel()
             val deviceCount = runBlocking { connectedDevicesRepository.latestConnectedDeviceCount() }
             if (deviceCount == 1) {
+                syncSetupWideEvent.onUnifiedAccountSwitchStarted()
                 val thisDeviceId = syncStore.deviceId.orEmpty()
                 val result = logout(thisDeviceId)
                 if (result is Error) {
@@ -804,6 +805,7 @@ class AppSyncAccountRepository @Inject constructor(
     override fun cachedIsSignedIn() = syncStore.cachedIsSignedIn()
 
     override fun logoutAndJoinNewAccount(stringCode: String): Result<Boolean> {
+        syncSetupWideEvent.onUnifiedAccountSwitchStarted()
         val thisDeviceId = syncStore.deviceId.orEmpty()
         return when (val result = logout(thisDeviceId)) {
             is Error -> {
@@ -817,7 +819,7 @@ class AppSyncAccountRepository @Inject constructor(
                 if (loginResult is Error) {
                     syncPixels.fireUserSwitchedLoginError()
                 }
-                Success(true)
+                loginResult
             }
         }
     }
@@ -873,7 +875,7 @@ class AppSyncAccountRepository @Inject constructor(
         val unifiedDeviceInfo = signupAccountInfoBuilder.build(account.secretKey, deviceName, deviceType.deviceFactor)
 
         val result = try {
-            runBlocking { syncSetupWideEvent.onAccountCreationApiStarted() }
+            syncSetupWideEvent.onAccountCreationApiStarted()
             syncApi.createAccount(
                 account.userId,
                 account.passwordHash,
@@ -886,7 +888,7 @@ class AppSyncAccountRepository @Inject constructor(
                 keys = unifiedDeviceInfo?.keys,
             )
         } finally {
-            runBlocking { syncSetupWideEvent.onAccountCreationApiFinished() }
+            syncSetupWideEvent.onAccountCreationApiFinished()
         }
 
         return when (result) {
@@ -903,6 +905,7 @@ class AppSyncAccountRepository @Inject constructor(
                 syncStore.storeCredentials(account.userId, deviceId, deviceName, account.primaryKey, account.secretKey, result.data.token)
                 logcat { "Sync-ScopedToken: setting credentialId=ddg after account creation" }
                 syncStore.credentialId = CREDENTIAL_ID_DDG
+                syncSetupWideEvent.onUnifiedAccountCreated()
                 unifiedDeviceInfo?.let {
                     syncPixels.fireUnifiedDeviceListPixel(UnifiedDeviceListPixel.AccountInfoKeyCreateSuccess)
                     syncPixels.fireUnifiedDeviceListPixel(UnifiedDeviceListPixel.OwnRowDeviceInfoFirstWriteSuccess)
@@ -912,10 +915,10 @@ class AppSyncAccountRepository @Inject constructor(
                     logcat { "Sync-UnifiedDevices: signup wrote device_info + account_info key (kid=${it.publicKey.keyId})" }
                 }
                 try {
-                    runBlocking { syncSetupWideEvent.onInitialSyncStarted() }
+                    syncSetupWideEvent.onInitialSyncStarted()
                     syncEngine.triggerSync(ACCOUNT_CREATION)
                 } finally {
-                    runBlocking { syncSetupWideEvent.onInitialSyncFinished() }
+                    syncSetupWideEvent.onInitialSyncFinished()
                 }
                 logcat { "Sync-Account: recovery code is ${getRecoveryCode()}" }
                 Success(true)

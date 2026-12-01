@@ -214,6 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Scan de QR code om te synchroniseren</string>
     <string name="sync_simplified_scanner_camera_header_body">Open <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo voor desktop</annotation></b>\n<annotation type="gap">\n</annotation>en ga naar <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchroniseren met een ander apparaat</annotation></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Open <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo voor desktop</annotation></b>\n<annotation type="gap">\n</annotation>ga naar <b><annotation type="url">%1$s</annotation></b></string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Ik snap het</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo heeft toegang tot je camera nodig.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Cameratoestemming is vereist om de QR-code te scannen.</string>
@@ -223,6 +224,7 @@
     <!-- Scanner screen: manual entry tab -->
     <string name="sync_simplified_scanner_manual_entry_header_headline">Voer de synchronisatiecode in</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Open je andere <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-app</annotation></b>\n<annotation type="gap">\n</annotation>Ga naar <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchroniseren met een ander apparaat</annotation> › <annotation type="highlight">Tekstcode kopiëren</annotation></string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Open een andere <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-app</annotation></b>\n<annotation type="gap">\n</annotation>ga naar <b><annotation type="url">%1$s</annotation></b> en kopieer de tekstcode.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Voorbeeldcode:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Synchronisatiecode plakken</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Sorry, de geplakte code is ongeldig.</string>
@@ -231,6 +233,7 @@
     <string name="sync_simplified_qr_code_screen_title">QR-code</string>
     <string name="sync_simplified_qr_code_header_headline">Scan vanaf een ander apparaat</string>
     <string name="sync_simplified_qr_code_header_body">Open <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b> op een ander apparaat\n<annotation type="gap">\n</annotation>en ga naar <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchroniseren met een ander apparaat</annotation> en scan deze code:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Open een andere <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>ga naar <b><annotation type="url">%1$s</annotation></b> en scan deze code:</string>
     <string name="sync_simplified_qr_code_copy_button">Tekstcode kopiëren</string>
     <string name="sync_simplified_qr_code_share_button">Delen</string>
     <string name="sync_simplified_qr_code_copied_message">Herstelcode gekopieerd</string>
@@ -355,4 +358,60 @@
     <string name="sync_passwords_multi_device_promo_message">Sync &amp; Backup is ingeschakeld op dit apparaat.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Verbinden</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Download de app</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Apparaatactiviteit</string>
+    <string name="syncAuditLogListLabel">Apparaten die het meest recent zijn gesynchroniseerd of verwijderd:</string>
+    <string name="syncAuditLogError">Apparaatactiviteit is tijdelijk niet beschikbaar</string>
+    <string name="syncAuditLogLoadMoreError">Oudere activiteit is tijdelijk niet beschikbaar. Tik om opnieuw te proberen.</string>
+    <string name="syncAuditLogEmpty">Je hebt geen recente activiteit</string>
+    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Alleen dit apparaat is gesynchroniseerd</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Gesynchroniseerd</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Verwijderd</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Nieuw gesynchroniseerd apparaat</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Nieuw gesynchroniseerde apparaten</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">Deze telefoon is gesynchroniseerd met %1$s.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s en %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s, en %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s en nog %2$d andere</item>
+        <item quantity="other">%1$s en nog %2$d andere</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Activiteit bekijken</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nieuw gesynchroniseerde apparaten</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Nieuw gesynchroniseerd apparaat</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nieuw gesynchroniseerde apparaten</string>
+    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Deze telefoon is gesynchroniseerd met een ander apparaat</string>
+    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Deze telefoon is gesynchroniseerd met %1$d apparaat</item>
+        <item quantity="other">Deze telefoon is gesynchroniseerd met %1$d apparaten</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Zojuist</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">%1$d minuut geleden</item>
+        <item quantity="other">%1$d minuten geleden</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">%1$d uur geleden</item>
+        <item quantity="other">%1$d uur geleden</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">%1$d dag geleden</item>
+        <item quantity="other">%1$d dagen geleden</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">%1$d maand geleden</item>
+        <item quantity="other">%1$d maanden geleden</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">%1$d jaar geleden</item>
+        <item quantity="other">%1$d jaar geleden</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Melding bij nieuwe verbindingen</string>
+    <string name="syncNewLoginNotificationsDescription">Ontvang een melding telkens wanneer een nieuw apparaat wordt toegevoegd aan Sync &amp; Backup.</string>
+    <string name="syncNewLoginNotificationsEnable">Meldingen inschakelen</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">Toestemmingen voor meldingen voor DuckDuckGo vereist</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Schakel meldingen voor DuckDuckGo in via Systeeminstellingen om Meldingen voor nieuwe apparaten in te schakelen.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Ga naar Instellingen…</string>
 </resources>

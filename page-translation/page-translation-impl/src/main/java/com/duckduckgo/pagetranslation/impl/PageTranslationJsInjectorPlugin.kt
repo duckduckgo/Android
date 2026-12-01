@@ -21,24 +21,22 @@ import com.duckduckgo.app.global.model.Site
 import com.duckduckgo.browser.api.JsInjectorPlugin
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.feature.toggles.api.Toggle
-import com.duckduckgo.pagetranslation.impl.translatekit.TranslateKitLoader
 import dev.zacsweers.metro.ContributesIntoSet
 import javax.inject.Inject
 
-@Suppress("unused")
+/** Passes a tab's page starts to its translation, which ends its session on a navigation. */
 @ContributesIntoSet(AppScope::class)
 class PageTranslationJsInjectorPlugin @Inject constructor(
-    private val translateKitLoader: TranslateKitLoader,
+    private val tabTranslations: WebViewTabTranslations,
 ) : JsInjectorPlugin {
-
     override fun onPageStarted(
         webView: WebView,
         url: String?,
         isDesktopMode: Boolean?,
         activeExperiments: List<Toggle>,
-    ) = Unit
-
-    override fun onPageFinished(webView: WebView, url: String?, site: Site?) {
-        translateKitLoader.loadIfNeeded()
+    ) {
+        tabTranslations.get(webView)?.onNavigationStarted()
     }
+
+    override fun onPageFinished(webView: WebView, url: String?, site: Site?) = Unit
 }

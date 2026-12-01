@@ -26,6 +26,7 @@ import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
@@ -38,6 +39,8 @@ import com.duckduckgo.common.utils.extensions.isDdgApp
 import com.duckduckgo.common.utils.extensions.safeGetInstalledApplications
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.mobile.android.app.tracking.AppTrackingProtection
+import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.apps.isSystemApp
 import com.duckduckgo.mobile.android.vpn.blocklist.AppTrackerListUpdateWorker
 import com.duckduckgo.mobile.android.vpn.trackers.AppTrackerRepository
@@ -49,6 +52,7 @@ import com.duckduckgo.vpn.internal.feature.logs.LoggingExtensions
 import com.duckduckgo.vpn.internal.feature.rules.ExceptionRulesDebugActivity
 import com.duckduckgo.vpn.internal.feature.trackers.DeleteTrackersDebugReceiver
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
@@ -71,6 +75,12 @@ class VpnInternalSettingsActivity : DuckDuckGoActivity() {
     lateinit var appTrackerRepository: AppTrackerRepository
 
     @Inject lateinit var appTrackingProtection: AppTrackingProtection
+
+    @Inject lateinit var vpnFeaturesRegistry: VpnFeaturesRegistry
+
+    @Inject
+    @AppCoroutineScope
+    lateinit var appCoroutineScope: CoroutineScope
 
     @Inject lateinit var workManager: WorkManager
 
@@ -154,7 +164,7 @@ class VpnInternalSettingsActivity : DuckDuckGoActivity() {
                 for (excludedPackage in appTrackerRepository.getAppExclusionList()) {
                     appTrackerRepository.manuallyEnabledApp(excludedPackage.packageId)
                 }
-                appTrackingProtection.restart()
+                reconfigureVpn()
             }
         }
 
@@ -162,15 +172,22 @@ class VpnInternalSettingsActivity : DuckDuckGoActivity() {
             lifecycleScope.launch(dispatchers.io()) {
                 appTrackerRepository.restoreDefaultProtectedList()
                 appTrackerRepository.manuallyExcludedApps(installedApps.asIterable().map { it.packageName })
-                appTrackingProtection.restart()
+                reconfigureVpn()
             }
         }
 
         binding.restoreDefaultAppProtections.setOnClickListener {
             lifecycleScope.launch(dispatchers.io()) {
                 appTrackerRepository.restoreDefaultProtectedList()
-                appTrackingProtection.restart()
+                reconfigureVpn()
             }
+        }
+    }
+
+    // Not lifecycleScope: leaving the screen must not drop a restart for protections already changed
+    private fun reconfigureVpn() {
+        appCoroutineScope.launch(dispatchers.io()) {
+            vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.INTERNAL)
         }
     }
 
