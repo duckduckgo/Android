@@ -19,6 +19,8 @@ package com.duckduckgo.pagetranslation.impl.session
 import android.webkit.WebView
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
+import com.duckduckgo.pagetranslation.impl.error.TranslationError
+import com.duckduckgo.pagetranslation.impl.error.TranslationErrorPresenter
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
@@ -30,7 +32,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -41,7 +48,8 @@ class RealTabTranslationTest {
     private val sessionFactory = FakeTranslationSessionFactory()
     private val webView: WebView = mock { on { url } doReturn URL }
     private val attachedWebView = AttachedWebView().also { it.attach(webView) }
-    private val tabTranslation = RealTabTranslation(sessionFactory, attachedWebView)
+    private val errors: TranslationErrorPresenter = mock()
+    private val tabTranslation = RealTabTranslation(sessionFactory, attachedWebView, errors)
 
     private val session: FakeTranslationSession
         get() = sessionFactory.sessions.last()
@@ -536,6 +544,98 @@ class RealTabTranslationTest {
         assertEquals(SAMPLE to false, session.detected)
     }
 
+    @Test
+    fun showADownloadFailureWithARetryThatTranslatesAgain() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        tabTranslation.translate(PAIR)
+        session.translated.clear()
+
+        session.raise(TranslationError.DOWNLOAD_FAILED)
+
+        retryShownFor(TranslationError.DOWNLOAD_FAILED).invoke()
+        assertEquals(listOf(PAIR), session.translated)
+    }
+
+    @Test
+    fun showOtherErrorsWithoutARetry() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        tabTranslation.translate(PAIR)
+
+        session.raise(TranslationError.OFFLINE)
+        session.raise(TranslationError.NOT_ENOUGH_STORAGE)
+
+        verify(errors).show(TranslationError.OFFLINE, null)
+        verify(errors).show(TranslationError.NOT_ENOUGH_STORAGE, null)
+    }
+
+    @Test
+    fun retryOnlyTheDocumentThatRaisedTheError() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        tabTranslation.translate(PAIR)
+        val firstDocument = session
+        firstDocument.raise(TranslationError.DOWNLOAD_FAILED)
+        val retry = retryShownFor(TranslationError.DOWNLOAD_FAILED)
+        firstDocument.translated.clear()
+
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        retry()
+
+        assertEquals(emptyList<LanguagePair>(), firstDocument.translated)
+        assertEquals(emptyList<LanguagePair>(), session.translated)
+    }
+
+    @Test
+    fun doNotRetryOnceTheSessionEnded() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        tabTranslation.translate(PAIR)
+        session.raise(TranslationError.DOWNLOAD_FAILED)
+        val retry = retryShownFor(TranslationError.DOWNLOAD_FAILED)
+        session.translated.clear()
+
+        tabTranslation.endSession()
+        retry()
+
+        assertEquals(emptyList<LanguagePair>(), session.translated)
+    }
+
+    @Test
+    fun ignoreAnErrorOfASessionThatEnded() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        val first = session
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+
+        first.raise(TranslationError.OFFLINE)
+
+        verify(errors, never()).show(any(), any())
+    }
+
+    @Test
+    fun dropTheErrorWhenTheDocumentChanges() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        clearInvocations(errors)
+
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+
+        verify(errors).dismiss()
+    }
+
+    @Test
+    fun passTheTabsVisibilityToTheErrorPresenter() {
+        tabTranslation.onTabStateChanged(isVisible = false, TabContent.WebPage)
+        tabTranslation.onTabStateChanged(isVisible = true, TabContent.WebPage)
+
+        inOrder(errors) {
+            verify(errors).onTabStateChanged(false)
+            verify(errors).onTabStateChanged(true)
+        }
+    }
+
+    private fun retryShownFor(error: TranslationError): () -> Unit {
+        val retry = argumentCaptor<() -> Unit>()
+        verify(errors).show(eq(error), retry.capture())
+        return retry.lastValue
+    }
+
     private class FakeTranslationSessionFactory : TranslationSessionFactory {
         val sessions = mutableListOf<FakeTranslationSession>()
 
@@ -545,7 +645,9 @@ class RealTabTranslationTest {
             onOffer: (TranslationOffer) -> Unit,
             onStateChanged: (SessionState) -> Unit,
             onFailed: (TranslationFailure) -> Unit,
-        ): TranslationSession = FakeTranslationSession(timeOrigin, isVisible, onOffer, onStateChanged, onFailed).also { sessions += it }
+            onError: (TranslationError, LanguagePair) -> Unit,
+        ): TranslationSession =
+            FakeTranslationSession(timeOrigin, isVisible, onOffer, onStateChanged, onFailed, onError).also { sessions += it }
     }
 
     private class FakeTranslationSession(
@@ -554,6 +656,7 @@ class RealTabTranslationTest {
         private val onOffer: (TranslationOffer) -> Unit,
         private val onStateChanged: (SessionState) -> Unit,
         private val onFailed: (TranslationFailure) -> Unit,
+        private val onError: (TranslationError, LanguagePair) -> Unit,
     ) : TranslationSession {
         val translated = mutableListOf<LanguagePair>()
         var isEnded = false
@@ -576,6 +679,8 @@ class RealTabTranslationTest {
         override fun end() {
             isEnded = true
         }
+
+        fun raise(error: TranslationError) = onError(error, PAIR)
 
         fun fail(pair: LanguagePair, hasAppliedUnits: Boolean) {
             onFailed(TranslationFailure(pair, hasAppliedUnits))

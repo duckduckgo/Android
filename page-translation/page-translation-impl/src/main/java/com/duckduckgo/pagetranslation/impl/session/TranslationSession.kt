@@ -24,6 +24,9 @@ import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
+import com.duckduckgo.pagetranslation.impl.error.Connectivity
+import com.duckduckgo.pagetranslation.impl.error.TranslationError
+import com.duckduckgo.pagetranslation.impl.error.toTranslationError
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDirectories
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState
@@ -62,7 +65,8 @@ interface TranslationSession {
     /**
      * Translates the document into [pair] while the session is [SessionState.Idle], reporting the share of units done as it goes.
      * When the language pack isn't installed, asks the user to download it first, unless the tab is hidden: the download fills
-     * the first 80% of the progress, and a declined, failed or canceled one leaves the session Idle. A viewport that fails with
+     * the first 80% of the progress, and a declined, failed or canceled one leaves the session Idle. Offline, or a download that
+     * fails, is reported to the `onError` of [TranslationSessionFactory.create] instead of asking. A viewport that fails with
      * nothing written goes back to Idle, so translating again retries it. Once part of the page is written, a failure ends the
      * session as translated.
      */
@@ -87,7 +91,8 @@ interface TranslationSessionFactory {
     /**
      * Creates a session for the document whose `performance.timeOrigin` is [timeOrigin]. It reports what the document is offered
      * to [onOffer], its progress to [onStateChanged], a failed translation to [onFailed] and, while [isVisible] is false, waits
-     * between batches.
+     * between batches. A translation into a pair that can't start because of the network or the device's storage is reported to
+     * [onError] with that pair, on the main thread.
      */
     fun create(
         timeOrigin: Double,
@@ -95,6 +100,7 @@ interface TranslationSessionFactory {
         onOffer: (TranslationOffer) -> Unit,
         onStateChanged: (SessionState) -> Unit,
         onFailed: (TranslationFailure) -> Unit,
+        onError: (TranslationError, LanguagePair) -> Unit,
     ): TranslationSession
 }
 
@@ -107,6 +113,7 @@ class RealTranslationSessionFactory @Inject constructor(
     private val scheduler: LanguagePackScheduler,
     private val downloadPrompt: LanguagePackDownloadPrompt,
     private val offerRules: TranslationOfferRules,
+    private val connectivity: Connectivity,
     @AppCoroutineScope appScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
 ) : TranslationSessionFactory {
@@ -118,6 +125,7 @@ class RealTranslationSessionFactory @Inject constructor(
         onOffer: (TranslationOffer) -> Unit,
         onStateChanged: (SessionState) -> Unit,
         onFailed: (TranslationFailure) -> Unit,
+        onError: (TranslationError, LanguagePair) -> Unit,
     ): TranslationSession = RealTranslationSession(
         timeOrigin = timeOrigin,
         messaging = messaging,
@@ -127,10 +135,12 @@ class RealTranslationSessionFactory @Inject constructor(
         scheduler = scheduler,
         downloadPrompt = downloadPrompt,
         offerRules = offerRules,
+        connectivity = connectivity,
         isVisible = isVisible,
         onOffer = onOffer,
         onStateChanged = onStateChanged,
         onFailed = onFailed,
+        onError = onError,
         scope = sessionScope,
         io = dispatchers.io(),
     )
@@ -146,10 +156,12 @@ class RealTranslationSession(
     private val scheduler: LanguagePackScheduler,
     private val downloadPrompt: LanguagePackDownloadPrompt,
     private val offerRules: TranslationOfferRules,
+    private val connectivity: Connectivity,
     private val isVisible: StateFlow<Boolean>,
     private val onOffer: (TranslationOffer) -> Unit,
     private val onStateChanged: (SessionState) -> Unit,
     private val onFailed: (TranslationFailure) -> Unit,
+    private val onError: (TranslationError, LanguagePair) -> Unit,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
 ) : TranslationSession {
@@ -175,7 +187,12 @@ class RealTranslationSession(
             }
 
             // a hidden tab's fragment is still resumed, so its sheet would open over the tab the user switched to
-            if (!isVisible.value || !downloadPrompt.confirmDownload(pair)) return@launch
+            if (!isVisible.value) return@launch
+            if (!connectivity.isOnline()) {
+                onError(TranslationError.OFFLINE, pair)
+                return@launch
+            }
+            if (!downloadPrompt.confirmDownload(pair)) return@launch
 
             val downloaded = download(pair)
             if (downloaded) translatePage(pair, from = DOWNLOAD_SHARE) else reportState(SessionState.Idle)
@@ -196,7 +213,10 @@ class RealTranslationSession(
         // the download outlives the session, so ending the session must not stop it from being queued
         val downloadId = withContext(NonCancellable) { scheduler.download(pair) }
         currentCoroutineContext().ensureActive()
-        if (downloadId == null) return false
+        if (downloadId == null) {
+            onError(TranslationError.DOWNLOAD_FAILED, pair)
+            return false
+        }
 
         val end = scheduler.getDownloadStateFlow(downloadId)
             .onEach {
@@ -205,6 +225,7 @@ class RealTranslationSession(
                 }
             }
             .firstOrNull { it.hasEnded() }
+        if (end is LanguagePackDownloadState.Failed) onError(end.toTranslationError(), pair)
         return end is LanguagePackDownloadState.Downloaded
     }
 

@@ -20,6 +20,8 @@ import androidx.annotation.MainThread
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
+import com.duckduckgo.pagetranslation.impl.error.TranslationError
+import com.duckduckgo.pagetranslation.impl.error.TranslationErrorPresenter
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
@@ -104,6 +106,7 @@ interface TabTranslation {
 class RealTabTranslation @Inject constructor(
     private val sessionFactory: TranslationSessionFactory,
     private val attachedWebView: AttachedWebView,
+    private val errors: TranslationErrorPresenter,
 ) : TabTranslation {
     private val isVisible = MutableStateFlow(false)
     private var content = TabContent.WebPage
@@ -167,6 +170,7 @@ class RealTabTranslation @Inject constructor(
     override fun onTabStateChanged(isVisible: Boolean, content: TabContent) {
         this.isVisible.value = isVisible
         this.content = content
+        errors.onTabStateChanged(isVisible)
         if (content != TabContent.WebPage) endSession()
     }
 
@@ -212,13 +216,23 @@ class RealTabTranslation @Inject constructor(
             },
             onStateChanged = { if (tabState === active && !active.isStopped) _state.value = it },
             onFailed = { if (tabState === active && !active.isStopped) active.failure = it },
+            onError = { error, pair -> if (tabState === active && !active.isStopped) showError(error, pair, active) },
         )
         active = TabState.Active(session, document = ++documentCount)
         return active
     }
 
+    // a retry acts on the document that raised the error, never on whichever one the tab shows by the time it's tapped
+    private fun showError(error: TranslationError, pair: LanguagePair, raisedBy: TabState.Active) {
+        val retry = {
+            if (tabState === raisedBy && !raisedBy.isStopped) translate(pair)
+        }
+        errors.show(error, retry.takeIf { error == TranslationError.DOWNLOAD_FAILED })
+    }
+
     private fun moveTo(next: TabState) {
         (tabState as? TabState.Active)?.session?.end()
+        errors.dismiss()
         tabState = next
         _state.value = SessionState.Idle
         publishOffer()
