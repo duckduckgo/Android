@@ -58,6 +58,12 @@ interface NativeInputHost {
     /** Clear the input field text (clear-text control). */
     fun clearInput()
 
+    /**
+     * Calls [listener] with the input text and its selection: once now, then after each text change, tap inside the field
+     * and focus change. Both selection values are -1 while the field has no focus. The host keeps one listener; null clears it.
+     */
+    fun setInputChangedListener(listener: ((text: String, selectionStart: Int, selectionEnd: Int) -> Unit)?)
+
     /** The send button was tapped. */
     fun onSubmitClicked()
 

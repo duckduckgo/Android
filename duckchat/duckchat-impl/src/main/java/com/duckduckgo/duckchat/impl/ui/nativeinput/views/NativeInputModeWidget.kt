@@ -407,6 +407,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private var filePickerCallback: ((ValueCallback<Array<Uri>>, List<String>) -> Unit)? = null
     private var askAboutPageAction: (() -> Unit)? = null
     private var pageContextRemovedAction: (() -> Unit)? = null
+    private var inputChangedListener: ((text: String, selectionStart: Int, selectionEnd: Int) -> Unit)? = null
     private var pendingPageContext: PageContextAttachment? = null
     private var pendingAttachmentsTabId: String? = null
     private var pendingTextSelection: String? = null
@@ -545,7 +546,10 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
                 val isNullOrEmpty = text.isNullOrEmpty()
                 onInputTextEmptyChanged?.invoke(isNullOrEmpty)
+                notifyInputChanged()
             }
+            // A tap moves the caret without changing the text.
+            setOnClickListener { notifyInputChanged() }
 
             doAfterTextChanged { text ->
                 text?.let { removeFormatting(text) }
@@ -901,6 +905,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
         applyVerticalPaddingForFocus()
         inputField.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
             viewModel.setFooterInputFocused(hasFocus)
+            // A tap that takes focus places the caret after this callback, so the gain is reported once it has settled.
+            // The loss is reported first because the host can remove the input in response to it.
+            if (hasFocus) inputField.post(::notifyInputChanged) else notifyInputChanged()
             onInputFocusChanged?.invoke(hasFocus)
             // Toggle visibility is intentionally NOT updated here: it's owned by applyState
             // (state-driven) and by NativeInputManager.setToggleVisible (keyboard-visibility
@@ -1634,6 +1641,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun configure(tabId: String, isDuckAiMode: Boolean, isBottom: Boolean, launch: DuckChatLaunch) {
         activeTabId = tabId
+        // A listener that registered before the tab was known could not key what it was told.
+        notifyInputChanged()
         setOmnibarPosition(isBottom)
         doOnAttach {
             viewModel.configure(tabId, isDuckAiMode, isBottom, launch)
@@ -2023,6 +2032,21 @@ class NativeInputModeWidget @JvmOverloads constructor(
         viewModel.fireClearPressed(isSearchMode())
     }
 
+    override fun setInputChangedListener(listener: ((text: String, selectionStart: Int, selectionEnd: Int) -> Unit)?) {
+        inputChangedListener = listener
+        notifyInputChanged()
+    }
+
+    private fun notifyInputChanged() {
+        val listener = inputChangedListener ?: return
+        val focused = inputField.hasFocus()
+        listener(
+            inputField.text.toString(),
+            if (focused) inputField.selectionStart else NO_SELECTION,
+            if (focused) inputField.selectionEnd else NO_SELECTION,
+        )
+    }
+
     override fun onSubmitClicked() {
         submitMessage(message = null, submitMethod = InputSubmitMethod.BUTTON)
         viewModel.fireFloatingSubmitPressed(isSearchMode())
@@ -2196,6 +2220,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         private const val FOCUS_TRANSITION_DURATION_MS = 100L
         private const val LOCKED_ALPHA = 0.4f
         private const val LOCKED_FIRE_ALPHA = 0.4f
+        private const val NO_SELECTION = -1
     }
 }
 

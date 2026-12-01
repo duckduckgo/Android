@@ -24,13 +24,17 @@ import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ViewScope
+import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.shouldShowPluginControls
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -46,6 +50,7 @@ class TabSuggestionsViewModel @Inject constructor(
     private val tabAttachmentResolver: TabAttachmentResolver,
     private val duckChatFeature: DuckChatFeature,
     private val dispatchers: DispatcherProvider,
+    nativeInputStateProvider: NativeInputStateProvider,
 ) : ViewModel() {
 
     /** [tag] is the mention [suggestions] answer, so picking a row knows which text to remove. Null when there is no mention. */
@@ -61,7 +66,12 @@ class TabSuggestionsViewModel @Inject constructor(
 
     private val mention = MutableStateFlow<Mention?>(null)
 
-    val viewState: StateFlow<ViewState> = mention
+    // The Search toggle shares the input field and a streaming chat takes no prompt, so a mention only counts where the
+    // other Duck.ai controls show.
+    val viewState: StateFlow<ViewState> = nativeInputStateProvider.state
+        .map { it.shouldShowPluginControls() }
+        .distinctUntilChanged()
+        .flatMapLatest { showsControls -> if (showsControls) mention else flowOf(null) }
         .flatMapLatest { mention ->
             if (mention == null) {
                 flowOf(ViewState())

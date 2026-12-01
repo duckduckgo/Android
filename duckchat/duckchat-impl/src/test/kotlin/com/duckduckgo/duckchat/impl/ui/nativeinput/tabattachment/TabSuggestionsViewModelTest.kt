@@ -24,12 +24,16 @@ import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.DuckChat
+import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
+import com.duckduckgo.duckchat.api.nativeinput.NativeInputState.ToggleSelection
+import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.clienttools.CachedTabPages
 import com.duckduckgo.duckchat.impl.clienttools.FakeTabPageContextRepository
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabSuggestionsViewModel.ViewState
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
@@ -40,6 +44,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
@@ -64,6 +69,8 @@ class TabSuggestionsViewModelTest {
     }
     private val attachments = RealTabAttachmentRepository(feature)
     private val openTabs = mutableListOf<TabEntity>()
+    private val inputState = MutableStateFlow(NativeInputState.zero().copy(toggleSelection = ToggleSelection.DUCK_AI))
+    private val nativeInputStateProvider: NativeInputStateProvider = mock { on { state } doReturn inputState }
 
     private val testee = TabSuggestionsViewModel(
         tabRepositoryProvider = tabRepositoryProvider,
@@ -72,6 +79,7 @@ class TabSuggestionsViewModelTest {
         tabAttachmentResolver = TabAttachmentResolver(CachedTabPages(lazy { tabRepositoryProvider }, pageContexts, duckChat), mock()),
         duckChatFeature = feature,
         dispatchers = coroutineRule.testDispatcherProvider,
+        nativeInputStateProvider = nativeInputStateProvider,
     )
 
     @Test
@@ -181,6 +189,38 @@ class TabSuggestionsViewModelTest {
         assertEquals(listOf("page"), stateFor("@").ids())
 
         testee.onInputChanged(INPUT, "@ ", selectionStart = 2, selectionEnd = 2)
+
+        assertEquals(ViewState(), testee.viewState.first { it.tag == null })
+    }
+
+    @Test
+    fun whenTheInputLosesFocusThenNothingIsOffered() = runTest {
+        givenTab("page", "Page", accessedMinutesAgo = 1)
+        assertEquals(listOf("page"), stateFor("@").ids())
+
+        testee.onInputChanged(INPUT, "@", selectionStart = -1, selectionEnd = -1)
+
+        assertEquals(ViewState(), testee.viewState.first { it.tag == null })
+    }
+
+    @Test
+    fun whenTheSearchToggleIsSelectedThenNothingIsOfferedUntilDuckAiIsSelectedAgain() = runTest {
+        givenTab("page", "Page", accessedMinutesAgo = 1)
+        assertEquals(listOf("page"), stateFor("@").ids())
+
+        inputState.value = inputState.value.copy(toggleSelection = ToggleSelection.SEARCH)
+        assertEquals(ViewState(), testee.viewState.first { it.tag == null })
+
+        inputState.value = inputState.value.copy(toggleSelection = ToggleSelection.DUCK_AI)
+        assertEquals(listOf("page"), testee.viewState.first { it.tag != null }.ids())
+    }
+
+    @Test
+    fun whenTheChatStartsStreamingThenNothingIsOffered() = runTest {
+        givenTab("page", "Page", accessedMinutesAgo = 1)
+        assertEquals(listOf("page"), stateFor("@").ids())
+
+        inputState.value = inputState.value.copy(isChatStreaming = true)
 
         assertEquals(ViewState(), testee.viewState.first { it.tag == null })
     }
