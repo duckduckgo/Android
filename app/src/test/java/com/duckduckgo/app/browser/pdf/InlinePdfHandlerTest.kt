@@ -317,10 +317,12 @@ class InlinePdfHandlerTest {
         val firstResult = inlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(firstResult is PdfDownloadResult.Success)
         assertEquals(1, server.requestCount)
+        assertEquals(listOf("*/*"), server.takeRequest().headers.values("Accept"))
 
         val refreshResult = inlinePdfHandler.downloadToCache(url, forceRefresh = true, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertTrue(refreshResult is PdfDownloadResult.Success)
         assertEquals(2, server.requestCount)
+        assertEquals(listOf("*/*"), server.takeRequest().headers.values("Accept"))
 
         val refreshedFile = File((refreshResult as PdfDownloadResult.Success).uri.path!!)
         assertTrue(refreshedFile.readBytes().contentEquals(secondBytes))
