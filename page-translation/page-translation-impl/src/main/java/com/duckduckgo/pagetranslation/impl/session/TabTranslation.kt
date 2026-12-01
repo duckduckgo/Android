@@ -66,7 +66,10 @@ interface TabTranslation {
     @MainThread
     fun translate(pair: LanguagePair)
 
-    /** Stops translating and reloads the page, because a translated page can't be restored in place. */
+    /**
+     * Stops translating and reloads the page, because a translated page can't be restored in place. The session stays until the
+     * reload's navigation starts, so a canceled reload leaves the page as it was.
+     */
     @MainThread
     fun showOriginal()
 
@@ -103,7 +106,11 @@ class RealTabTranslation @Inject constructor(
         if (!reportedTimeOrigins.add(timeOrigin)) return
 
         if (startsAwaitingDocument > 0) startsAwaitingDocument = 0 else expectedLateStarts++
-        val retry = tabState as? TabState.ReloadingForRetry
+        val retry = when (val current = tabState) {
+            is TabState.Active -> current.retryAfterReload
+            is TabState.ReloadingForRetry -> current.retry
+            TabState.NoDocument -> null
+        }
         moveTo(createSession(timeOrigin))
         if (retry != null && retry.url != null && retry.url == attachedWebView.webView?.url) translate(retry.pair)
     }
@@ -115,8 +122,8 @@ class RealTabTranslation @Inject constructor(
         }
 
         startsAwaitingDocument++
-        val reloading = tabState as? TabState.ReloadingForRetry
-        if (reloading != null && !reloading.sawReloadStart) reloading.sawReloadStart = true else moveTo(TabState.NoDocument)
+        val retry = (tabState as? TabState.Active)?.retryAfterReload
+        moveTo(if (retry != null) TabState.ReloadingForRetry(retry) else TabState.NoDocument)
     }
 
     override fun onWebViewAttached() {
@@ -141,7 +148,11 @@ class RealTabTranslation @Inject constructor(
     }
 
     override fun showOriginal() {
-        endSession()
+        // a reload can be canceled, such as by the page's beforeunload prompt, so the session stays until a navigation starts
+        (tabState as? TabState.Active)?.let {
+            it.stop()
+            it.retryAfterReload = null
+        }
         attachedWebView.webView?.reload()
     }
 
@@ -151,7 +162,8 @@ class RealTabTranslation @Inject constructor(
         if (!failure.hasAppliedUnits) return translate(failure.pair)
 
         val webView = attachedWebView.webView
-        moveTo(TabState.ReloadingForRetry(failure.pair, webView?.url))
+        active.stop()
+        active.retryAfterReload = PendingRetry(failure.pair, webView?.url)
         webView?.reload()
     }
 
@@ -160,8 +172,8 @@ class RealTabTranslation @Inject constructor(
         val session = sessionFactory.create(
             timeOrigin = timeOrigin,
             isVisible = isVisible,
-            onStateChanged = { if (tabState === active) _state.value = it },
-            onFailed = { if (tabState === active) active.failure = it },
+            onStateChanged = { if (tabState === active && !active.isStopped) _state.value = it },
+            onFailed = { if (tabState === active && !active.isStopped) active.failure = it },
         )
         active = TabState.Active(session)
         return active
@@ -176,13 +188,25 @@ class RealTabTranslation @Inject constructor(
     private sealed interface TabState {
         data object NoDocument : TabState
 
+        /** [retryAfterReload] is set once [retry] reloaded the page, until the reload's navigation starts. */
         class Active(val session: TranslationSession) : TabState {
             var failure: TranslationFailure? = null
+            var retryAfterReload: PendingRetry? = null
+
+            /** The session stopped translating for a reload but stays the tab's until the reload's navigation starts. */
+            var isStopped = false
+                private set
+
+            fun stop() {
+                session.end()
+                isStopped = true
+            }
         }
 
-        /** [retry] reloaded the page at [url] and translates the reloaded document into [pair] once it's loaded. */
-        class ReloadingForRetry(val pair: LanguagePair, val url: String?) : TabState {
-            var sawReloadStart = false
-        }
+        /** The reload of [retry] started, and the reloaded document is translated once it's loaded. */
+        class ReloadingForRetry(val retry: PendingRetry) : TabState
     }
+
+    /** Translates the document reloaded at [url] into [pair]. */
+    private class PendingRetry(val pair: LanguagePair, val url: String?)
 }

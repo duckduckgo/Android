@@ -29,6 +29,7 @@ import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -166,15 +167,57 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun endTheSessionAndReloadOnShowOriginal() {
+    fun stopTranslatingAndReloadOnShowOriginalThenGoIdleWhenTheReloadStarts() {
+        tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(FIRST)
         tabTranslation.translate(PAIR)
 
         tabTranslation.showOriginal()
 
         assertTrue(session.isEnded)
-        assertEquals(Idle, tabTranslation.state.value)
         verify(webView).reload()
+
+        tabTranslation.onNavigationStarted()
+
+        assertEquals(Idle, tabTranslation.state.value)
+    }
+
+    @Test
+    fun keepTheTranslatedStateWhenTheShowOriginalReloadIsCanceled() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.showOriginal()
+
+        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
+    fun dropACanceledRetryOnShowOriginal() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        tabTranslation.showOriginal()
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        assertEquals(emptyList<LanguagePair>(), session.translated)
+    }
+
+    @Test
+    fun retryAgainWhenTheRetryReloadIsCanceled() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+
+        tabTranslation.retry()
+        tabTranslation.retry()
+
+        assertEquals(Translated, tabTranslation.state.value)
+        verify(webView, times(2)).reload()
     }
 
     @Test
