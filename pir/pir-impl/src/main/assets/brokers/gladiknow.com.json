@@ -1,7 +1,7 @@
 {
   "name": "Glad I Know",
   "url": "gladiknow.com",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "addedDatetime": 1789516800000,
   "optOutUrl": "https://gladiknow.com/opt-out",
   "steps": [
@@ -168,10 +168,10 @@
           "id": "ae4bd160-1cb5-47dc-b9df-2cced7f7cb11"
         },
         {
-          "_comment": "Mark the row this job's extracted profile came from. A profileMatch on the user profile scores every namesake in the city the same and always picks the first row.",
+          "_comment": "Mark the row this job's extracted profile came from. A profileMatch on the user profile scores every namesake in the city the same and always picks the first row. Without a profileUrl, as on Android, the script marks the first row.",
           "actionType": "executeScript",
           "dataSource": "extractedProfile",
-          "script": "// Marks the gladiknow.com result row this opt-out job is for, so the next\n// click removes that record and not the first namesake on the page.\n//\n// Called as function (userProfile, root) with dataSource: extractedProfile,\n// so userProfile is the matched profile. The page shows only name and\n// \"street, city, ST\" per row, so the scan stores the location text as the\n// profileUrl to give every row its own identifier. Newer C-S-S builds resolve\n// that text against the page URL; older builds keep it as raw text. Accept\n// both.\n\nconst MARK = \"data-pir-target\";\n\nfunction normalize(text) {\n  return (text || \"\").replace(/\\s+/g, \" \").trim().toLowerCase();\n}\n\n// The two forms the scan can have stored for a row's location text. The scan\n// reads innerText, which collapses the double spaces the page renders, so\n// collapse them here before resolving.\nfunction storedForms(locationText) {\n  const raw = locationText.replace(/\\s+/g, \" \").trim();\n  const forms = [normalize(raw)];\n  try {\n    forms.push(normalize(new URL(raw, root.location.href).href));\n  } catch (e) {\n    // Text that is not resolvable as a URL can only have been stored raw.\n  }\n  return forms;\n}\n\nconst target = normalize(userProfile && userProfile.profileUrl);\nif (!target) throw new Error(\"extracted profile has no profileUrl\");\n\nconst rows = [...root.querySelectorAll(\".optout-record-item\")];\nconst matches = rows.filter((row) => {\n  const location = row.querySelector(\".optout-record-location\");\n  return location && storedForms(location.textContent).includes(target);\n});\n\n// Clicking a guess would remove someone else's record, so fail instead.\nif (matches.length === 0) throw new Error(\"no result row matches the extracted profile\");\n\nmatches[0].setAttribute(MARK, \"true\");\n",
+          "script": "// Marks the gladiknow.com result row this opt-out job is for, so the next\n// click removes that record and not the first namesake on the page.\n//\n// Called as function (userProfile, root) with dataSource: extractedProfile,\n// so userProfile is the matched profile. The page shows only name and\n// \"street, city, ST\" per row, so the scan stores the location text as the\n// profileUrl to give every row its own identifier. Newer C-S-S builds resolve\n// that text against the page URL; older builds keep it as raw text. Accept\n// both.\n\nconst MARK = \"data-pir-target\";\n\nfunction normalize(text) {\n  return (text || \"\").replace(/\\s+/g, \" \").trim().toLowerCase();\n}\n\n// The two forms the scan can have stored for a row's location text. The scan\n// reads innerText, which collapses the double spaces the page renders, so\n// collapse them here before resolving.\nfunction storedForms(locationText) {\n  const raw = locationText.replace(/\\s+/g, \" \").trim();\n  const forms = [normalize(raw)];\n  try {\n    forms.push(normalize(new URL(raw, root.location.href).href));\n  } catch (e) {\n    // Text that is not resolvable as a URL can only have been stored raw.\n  }\n  return forms;\n}\n\nconst target = normalize(userProfile && userProfile.profileUrl);\nconst rows = [...root.querySelectorAll(\".optout-record-item\")];\n\n// The Android client does not pass profileUrl to executeScript, and jobs\n// created from v0.1.0 profiles have none. Fall back to the first row, which\n// is what the v0.1.0 profileMatch click did, so those opt-outs still submit.\nif (!target) {\n  if (rows.length === 0) throw new Error(\"no result rows\");\n  rows[0].setAttribute(MARK, \"true\");\n  return;\n}\n\nconst matches = rows.filter((row) => {\n  const location = row.querySelector(\".optout-record-location\");\n  return location && storedForms(location.textContent).includes(target);\n});\n\n// Clicking a guess would remove someone else's record, so fail instead.\nif (matches.length === 0) throw new Error(\"no result row matches the extracted profile\");\n\nmatches[0].setAttribute(MARK, \"true\");\n",
           "id": "e9f83494-c266-482d-969c-2bf24ecd33b1"
         },
         {
@@ -195,28 +195,34 @@
           "id": "c06df382-3de7-49fe-dbf1-4eef019f9d33"
         },
         {
-          "_comment": "Wait for the widget iframe, not the empty container it mounts into.",
+          "_comment": "Turnstile replaced reCAPTCHA v2 on 2026-11-19. Wait for the widget to render its response input inside the container.",
           "actionType": "expectation",
           "expectations": [
             {
               "type": "element",
-              "selector": "//iframe[contains(@src, 'recaptcha/api2/anchor')]"
+              "selector": "//form[.//input[@id='email']]//div[@id='cf-turnstile']//input[@name='cf-turnstile-response']"
             }
           ],
-          "id": "3d7ea493-4ef8-4a0f-e02a-5ff02a1aed44"
+          "id": "4c6d3757-d72a-4527-88e8-c23639545292"
+        },
+        {
+          "_comment": "The widget is rendered from React with no data-sitekey or data-callback, and the submit reads turnstile.getResponse(). Expose both and route getResponse to the solved token.",
+          "actionType": "executeScript",
+          "script": "// Prepares gladiknow.com's Turnstile widget for getCaptchaInfo and solveCaptcha.\n//\n// Called as function (userProfile, root). The site renders Turnstile explicitly\n// from React, so the #cf-turnstile container carries neither the data-sitekey\n// that getCaptchaInfo reads nor the data-callback that solveCaptcha calls. The\n// submit handler also reads the token from turnstile.getResponse() and never\n// from the hidden input, so an injected token alone is ignored and the site\n// answers \"Please complete the verification.\"\n//\n// The sitekey is the one the site's own bundle passes to its Turnstile\n// component. If the site rotates it, getCaptchaInfo still succeeds but the\n// solved token is rejected, so check it here first.\n\nconst SITEKEY = \"0x4AAAAAAGImVPNQdTdpTc2P\";\nconst CALLBACK = \"pirGladiknowTurnstileCallback\";\n\nconst container = root.querySelector(\"form #cf-turnstile\");\nif (!container) throw new Error(\"turnstile container not found\");\n\ncontainer.setAttribute(\"data-sitekey\", SITEKEY);\ncontainer.setAttribute(\"data-callback\", CALLBACK);\n\n// executeScript runs in an isolated world on macOS and iOS, so the page's\n// turnstile global is only reachable from a script element.\nconst script = root.createElement(\"script\");\nscript.textContent = `(() => {\n  window.${CALLBACK} = function (token) { window.__pirTurnstileToken = token; };\n  var t = window.turnstile;\n  if (!t || t.__pirPatched) return;\n  var original = t.getResponse;\n  t.getResponse = function () {\n    if (window.__pirTurnstileToken) return window.__pirTurnstileToken;\n    var input = document.querySelector(\"#cf-turnstile input[name='cf-turnstile-response']\");\n    if (input && input.value) return input.value;\n    return original.apply(this, arguments);\n  };\n  t.__pirPatched = true;\n})();`;\n(root.head || root.documentElement).appendChild(script);\nscript.remove();\n",
+          "id": "7e752d89-10a2-4473-9762-f5eab3617e27"
         },
         {
           "_comment": "The email field is optional so there is no generateEmail. The captcha is not optional.",
           "actionType": "getCaptchaInfo",
-          "captchaType": "recaptcha2",
-          "selector": ".g-recaptcha",
-          "id": "f39ac6b5-60a2-4b21-a24c-711214a3cf66"
+          "captchaType": "cloudFlareTurnstile",
+          "selector": "#cf-turnstile",
+          "id": "0b073424-ece3-4056-984e-06c876e751a7"
         },
         {
           "actionType": "solveCaptcha",
-          "captchaType": "recaptcha2",
-          "selector": ".g-recaptcha",
-          "id": "0a4bd7c6-71b3-4c32-b35d-822325b4da77"
+          "captchaType": "cloudFlareTurnstile",
+          "selector": "#cf-turnstile",
+          "id": "67eb4aec-e079-419b-b38c-9825bc9d21a0"
         },
         {
           "actionType": "click",

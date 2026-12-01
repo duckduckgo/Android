@@ -26,8 +26,12 @@ interface TranslateAction {
 }
 
 /**
- * Asks the user to download the missing language pack for [pair], then translates.
+ * Asks the user whether to download a missing language pack.
  */
 interface LanguagePackDownloadPrompt {
-    fun requestDownload(pair: LanguagePair)
+    /**
+     * Shows the download sheet for [pair] and returns whether the user agreed, or false when the sheet can't be shown. Canceling
+     * the caller closes the sheet. Call it on the main thread.
+     */
+    suspend fun confirmDownload(pair: LanguagePair): Boolean
 }

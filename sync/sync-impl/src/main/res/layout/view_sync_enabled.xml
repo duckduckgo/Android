@@ -31,6 +31,14 @@
         android:layout_height="match_parent"
         android:orientation="vertical" />
 
+    <include
+        android:id="@+id/includeNewLoginNotificationsCard"
+        layout="@layout/view_sync_new_login_notifications_card" />
+
+    <include
+        android:id="@+id/includeNewDeviceBanner"
+        layout="@layout/view_sync_new_device_banner" />
+
     <com.duckduckgo.common.ui.view.listitem.SectionHeaderListItem
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -74,7 +82,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:visibility="gone"
-            app:leadingIcon="@drawable/bell_24"
+            app:leadingIcon="@drawable/bell_24_notification"
             app:leadingIconBackground="circular"
             app:primaryText="@string/syncNewLoginNotificationsTitle"
             app:secondaryText="@string/syncNewLoginNotificationsDescription"

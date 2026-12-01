@@ -200,7 +200,7 @@
     <string name="subscriptionSettingWithdraw" instruction="Subscription settings option to use the legal right of withdrawal: cancel the subscription within 14 days of purchase and get a full refund">Elállás a szerződéstől</string>
     <string name="subscriptionSettingWithdrawDeadline" instruction="Placeholder is the last date the user can withdraw, e.g. October 15, 2026">%1$s dátumig elállhatsz az előfizetéstől, és teljes visszatérítést kaphatsz</string>
     <string name="subscriptionWithdrawDialogTitle">Elállsz az előfizetéstől?</string>
-    <string name="subscriptionWithdrawDialogMessage" instruction="First placeholder is the subscription tier name, e.g. Plus or Pro. Second placeholder is the refund amount with currency, e.g. €9.99">%1$s-előfizetésed azonnal megszűnik, és 14 napon belül visszatérítünk %2$s összeget az eredeti fizetési módodra.A VPN, a Personal Information Removal és a fejlett Duck.ai-modellek a megerősítés után nem működnek tovább.</string>
+    <string name="subscriptionWithdrawDialogMessage" instruction="First placeholder is the subscription tier name, e.g. Plus or Pro. Second placeholder is the refund amount with currency, e.g. €9.99">%1$s-előfizetésed azonnal megszűnik, és 14 napon belül visszatérítünk %2$s összeget az eredeti fizetési módodra.A megerősítés után elveszíted a VPN-hez, a személyazonosság helyreállításához használható Identity Theft Restoration funkcióhoz és a Duck.ai fejlett modelljeihez való hozzáférést.</string>
     <string name="subscriptionWithdrawDialogConfirm">Elállás megerősítése</string>
     <string name="subscriptionWithdrawDialogKeep">Előfizetés megtartása</string>
     <string name="subscriptionStatusNotSubscribed">Nincs előfizetve</string>

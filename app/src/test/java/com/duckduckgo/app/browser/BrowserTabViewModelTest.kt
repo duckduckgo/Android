@@ -136,7 +136,9 @@ import com.duckduckgo.app.browser.logindetection.NavigationAwareLoginDetector
 import com.duckduckgo.app.browser.logindetection.NavigationEvent
 import com.duckduckgo.app.browser.logindetection.NavigationEvent.LoginAttempt
 import com.duckduckgo.app.browser.menu.BrowserMenuAcknowledgement
+import com.duckduckgo.app.browser.menu.BrowserMenuHighlightPlugin
 import com.duckduckgo.app.browser.menu.BrowserViewMode
+import com.duckduckgo.app.browser.menu.RealBrowserMenuHighlight
 import com.duckduckgo.app.browser.menu.VpnMenuStateProvider
 import com.duckduckgo.app.browser.modals.NewTabPageModalPresenterRegistry
 import com.duckduckgo.app.browser.model.BasicAuthenticationCredentials
@@ -248,7 +250,9 @@ import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_SEARCH_RESULTS
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_TRACKERS_BLOCKED
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_VISIT_SITE
 import com.duckduckgo.app.privacy.db.NetworkLeaderboardDao
+import com.duckduckgo.app.privacy.db.TrackerStatsWriter
 import com.duckduckgo.app.privacy.db.UserAllowListRepository
+import com.duckduckgo.app.privacy.model.TestingEntity
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.api.StatisticsUpdater
 import com.duckduckgo.app.statistics.pixels.Pixel
@@ -268,8 +272,6 @@ import com.duckduckgo.app.tabs.model.TabPageContextRepository
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.store.TabStatsBucketing
 import com.duckduckgo.app.trackerdetection.EntityLookup
-import com.duckduckgo.app.trackerdetection.TestEntity
-import com.duckduckgo.app.trackerdetection.api.TrackerStatsWriter
 import com.duckduckgo.app.trackerdetection.model.TrackerStatus
 import com.duckduckgo.app.trackerdetection.model.TrackerType
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
@@ -396,6 +398,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -790,6 +793,16 @@ class BrowserTabViewModelTest {
     private val mockDuckAiEntryCallback: DuckAiEntryCallback = mock()
     private val mockDuckAiSessionCallback: DuckAiSessionCallback = mock()
     private val mockBrowserMenuAcknowledgement: BrowserMenuAcknowledgement = mock()
+    private val appMenuHighlight = MutableStateFlow(false)
+    private val tabMenuHighlights = mapOf("abc" to MutableStateFlow(false), "other" to MutableStateFlow(false))
+    private val appMenuHighlightPlugin = object : BrowserMenuHighlightPlugin {
+        override fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean> =
+            if (mode == BrowserViewMode.Browser) appMenuHighlight else flowOf(false)
+    }
+    private val tabMenuHighlightPlugin = object : BrowserMenuHighlightPlugin {
+        override fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean> =
+            if (mode == BrowserViewMode.CustomTab) flowOf(false) else tabMenuHighlights[tabId] ?: flowOf(false)
+    }
     private val mockInlinePdfHandler: InlinePdfHandler = mock()
     private val mockPdfDownloadTooltipDataStore: PdfDownloadTooltipDataStore = mock()
     private val mockCachedFileDownloader: CachedFileDownloader = mock()
@@ -1140,6 +1153,11 @@ class BrowserTabViewModelTest {
                 duckAiSessionCallback = mockDuckAiSessionCallback,
                 duckAiEntryCallback = lazy { mockDuckAiEntryCallback },
                 browserMenuAcknowledgement = mockBrowserMenuAcknowledgement,
+                browserMenuHighlight = RealBrowserMenuHighlight(
+                    object : PluginPoint<BrowserMenuHighlightPlugin> {
+                        override fun getPlugins() = listOf(appMenuHighlightPlugin, tabMenuHighlightPlugin)
+                    },
+                ),
                 currentTimeProvider = fakeCurrentTimeProvider,
                 trackerStatsWriter = mockTrackerStatsWriter,
                 suggestQueryTimingProvider = object : SuggestQueryTimingProvider {
@@ -1773,7 +1791,7 @@ class BrowserTabViewModelTest {
 
     @Test
     fun whenTrackerDetectedThenNetworkLeaderboardUpdated() {
-        val networkEntity = TestEntity("Network1", "Network1", 10.0)
+        val networkEntity = TestingEntity("Network1", "Network1", 10.0)
         val event =
             TrackingEvent(
                 documentUrl = "http://www.example.com",
@@ -3655,7 +3673,7 @@ class BrowserTabViewModelTest {
     fun whentrackersDetectedThenPrivacyGradeIsUpdated() {
         val grade = privacyShieldState().privacyShield
         loadUrl("https://example.com")
-        val entity = TestEntity("Network1", "Network1", 10.0)
+        val entity = TestingEntity("Network1", "Network1", 10.0)
         for (i in 1..10) {
             testee.trackerDetected(
                 TrackingEvent(
@@ -3678,7 +3696,7 @@ class BrowserTabViewModelTest {
             whenever(it.privacyProtection()).thenReturn(PROTECTED)
         }
         loadUrl("https://example.com")
-        val entity = TestEntity("Network1", "Network1", 10.0)
+        val entity = TestingEntity("Network1", "Network1", 10.0)
         for (i in 1..10) {
             testee.trackerDetected(
                 TrackingEvent(
@@ -3721,8 +3739,57 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenInitialisedThenMenuButtonIsShown() {
-        assertTrue(browserViewState().showMenuButton.isEnabled())
+    fun whenInitialisedThenMenuHighlightIsHidden() {
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenOwnTabHighlightIsOnThenMenuHighlightIsShown() {
+        tabMenuHighlights.getValue("abc").value = true
+
+        assertTrue(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenAnotherTabHighlightIsOnThenMenuHighlightIsHidden() {
+        tabMenuHighlights.getValue("other").value = true
+
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenOwnTabHighlightFlipsThenMenuHighlightFollows() {
+        tabMenuHighlights.getValue("abc").value = true
+        assertTrue(browserViewState().showBrowserMenuHighlight)
+
+        tabMenuHighlights.getValue("abc").value = false
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenAppHighlightIsOnThenMenuHighlightIsShown() {
+        appMenuHighlight.value = true
+
+        assertTrue(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenViewModeExcludesAppHighlightThenMenuHighlightIsHidden() {
+        appMenuHighlight.value = true
+
+        testee.onBrowserMenuViewModeChanged(BrowserViewMode.NewTab)
+
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenViewModeIsCustomTabThenNoHighlightIsShown() {
+        appMenuHighlight.value = true
+        tabMenuHighlights.getValue("abc").value = true
+
+        testee.onBrowserMenuViewModeChanged(BrowserViewMode.CustomTab)
+
+        assertFalse(browserViewState().showBrowserMenuHighlight)
     }
 
     @Test
@@ -14962,7 +15029,7 @@ class BrowserTabViewModelTest {
             assertEquals("abc", sourceTabId)
         }
         verify(mockDuckAiSessionCallback).onNewChatCreated("abc")
-        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.DUCK_AI_NEW_CHAT, opensNewTab = true, hasPrompt = false)
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.SWIPE_UP_NEW_CHAT, opensNewTab = true, hasPrompt = false)
     }
 
     @Test

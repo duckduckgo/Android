@@ -156,6 +156,7 @@ import com.duckduckgo.app.browser.history.NavigationHistorySheet.NavigationHisto
 import com.duckduckgo.app.browser.httpauth.WebViewHttpAuthStore
 import com.duckduckgo.app.browser.logindetection.DOMLoginDetector
 import com.duckduckgo.app.browser.menu.BrowserMenuViewStateFactory
+import com.duckduckgo.app.browser.menu.BrowserViewMode
 import com.duckduckgo.app.browser.menu.TopInContextSection
 import com.duckduckgo.app.browser.menu.VpnMenuStore
 import com.duckduckgo.app.browser.model.BasicAuthenticationCredentials
@@ -167,7 +168,6 @@ import com.duckduckgo.app.browser.nativeinput.NativeInputManager
 import com.duckduckgo.app.browser.navigation.bar.BrowserNavigationBarViewIntegration
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarObserver
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarView
-import com.duckduckgo.app.browser.newaddressbaroption.NewAddressBarPickerManager
 import com.duckduckgo.app.browser.newtab.TabNextStepsState
 import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.Omnibar.FindInPageListener
@@ -178,6 +178,7 @@ import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode.*
 import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.browser.omnibar.QueryOrigin
+import com.duckduckgo.app.browser.omnibar.toBrowserViewMode
 import com.duckduckgo.app.browser.pdf.BubbleTooltipDrawable
 import com.duckduckgo.app.browser.pdf.DdgPdfViewerFragment
 import com.duckduckgo.app.browser.pdf.PdfDownloadTooltipPopup
@@ -370,6 +371,7 @@ import com.duckduckgo.networkprotection.api.NetworkProtectionScreens.NetworkProt
 import com.duckduckgo.newtabpage.api.NewTabPageProvider
 import com.duckduckgo.newtabpage.api.NtpAfterIdleManager
 import com.duckduckgo.pagetranslation.api.PageTranslation
+import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.privacy.dashboard.api.ui.DashboardOpener
 import com.duckduckgo.privacy.dashboard.api.ui.PrivacyDashboardHybridScreenParams.BrokenSiteForm
 import com.duckduckgo.privacy.dashboard.api.ui.PrivacyDashboardHybridScreenParams.BrokenSiteForm.BrokenSiteFormReportFlow
@@ -685,9 +687,6 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var duckAiFeatureState: DuckAiFeatureState
-
-    @Inject
-    lateinit var newAddressBarPickerManager: NewAddressBarPickerManager
 
     @Inject
     lateinit var fireModeAvailability: FireModeAvailability
@@ -1264,6 +1263,12 @@ class BrowserTabFragment :
             omnibarType = omnibarType,
             binding = binding,
         )
+        omnibar.viewModeFlow
+            .onEach {
+                viewModel.onBrowserMenuViewModeChanged(if (tabDisplayedInCustomTabScreen) BrowserViewMode.CustomTab else it.toBrowserViewMode())
+                reportTranslationTabState(isTabVisible())
+            }
+            .launchIn(viewLifecycleOwner.lifecycleScope)
 
         nativeInputManager.init(omnibar, binding.rootView, viewLifecycleOwner)
 
@@ -2161,6 +2166,7 @@ class BrowserTabFragment :
         removeContextualSheetIfWaitingForHide()
         if (view != null) binding.swipeUpNewChatIndicator.reset()
         nativeInputManager.onTabVisibilityChanged(false)
+        reportTranslationTabState(false)
         pdfDownloadTooltipPopup?.dismiss()
         pdfDownloadTooltipPopup = null
         dismissDownloadFragment()
@@ -2410,9 +2416,6 @@ class BrowserTabFragment :
         hidePdf()
 
         browserNavigationBarIntegration.configureNewTabViewMode()
-        viewLifecycleOwner.lifecycleScope.launch {
-            newAddressBarPickerManager.showChoiceScreen(requireActivity() as DuckDuckGoActivity)
-        }
     }
 
     private fun showBrowser() {
@@ -3266,7 +3269,7 @@ class BrowserTabFragment :
                 if (omnibar.viewMode == DuckAI) {
                     nativeInputManager.hideNativeInput()
                 }
-                omnibar.setViewMode(Browser(it.url))
+                omnibar.setViewMode(omnibar.viewMode.afterDuckAiFullScreenDisabled(it.url))
                 sharedContextualViewModel.onMainBrowserPageFinished(it.url, androidBrowserConfigFeature.storePageContext().isEnabled())
             }
 
@@ -4404,7 +4407,7 @@ class BrowserTabFragment :
                 }
             }
 
-            pageTranslation.attach(it)
+            pageTranslation.attach(tabId, it)
 
             it.webViewClient = webViewClient
             it.webChromeClient = webChromeClient
@@ -5373,14 +5376,21 @@ class BrowserTabFragment :
     }
 
     private fun updateNativeInputTabVisibility() {
-        nativeInputManager.onTabVisibilityChanged(
-            isNativeInputTabVisible(
-                isResumed = isResumed,
-                isHidden = isHidden,
-                isSelected = viewModel.liveSelectedTab.value?.tabId == tabId,
-                isCustomTab = isActiveCustomTab(),
-            ),
-        )
+        val isVisible = isTabVisible()
+        nativeInputManager.onTabVisibilityChanged(isVisible)
+        reportTranslationTabState(isVisible)
+    }
+
+    private fun isTabVisible() = isNativeInputTabVisible(
+        isResumed = isResumed,
+        isHidden = isHidden,
+        isSelected = viewModel.liveSelectedTab.value?.tabId == tabId,
+        isCustomTab = isActiveCustomTab(),
+    )
+
+    private fun reportTranslationTabState(isVisible: Boolean) {
+        val content = if (::omnibar.isInitialized) omnibar.viewMode.toTabContent() else TabContent.Other
+        pageTranslation.onTabStateChanged(isVisible, content)
     }
 
     fun requestNativeInputFocus() {
@@ -5392,6 +5402,7 @@ class BrowserTabFragment :
         removeContextualSheetIfWaitingForHide()
         if (view != null) binding.swipeUpNewChatIndicator.reset()
         nativeInputManager.onTabVisibilityChanged(false)
+        reportTranslationTabState(false)
         viewModel.onViewHidden()
         webViewClient.onTabBackgrounded()
         downloadMessagesJob.cancel()
@@ -6419,6 +6430,8 @@ class BrowserTabFragment :
                 }
 
                 browserNavigationBarIntegration.configureFireButtonHighlight(highlighted = viewState.fireButton.isHighlighted())
+                browserNavigationBarIntegration.configureMenuHighlight(highlighted = viewState.showBrowserMenuHighlight)
+                omnibar.setMenuHighlighted(viewState.showBrowserMenuHighlight)
                 browserNavigationBarIntegration.configureLockForOnboarding(locked = viewState.isOmnibarLockedForOnboarding)
                 nativeInputManager.setInteractionLock(
                     when {
@@ -7053,3 +7066,18 @@ private class JsOrientationHandler {
 
 internal fun isNativeInputTabVisible(isResumed: Boolean, isHidden: Boolean, isSelected: Boolean, isCustomTab: Boolean): Boolean =
     isResumed && !isHidden && (isSelected || isCustomTab)
+
+internal fun ViewMode.toTabContent(): TabContent = when (this) {
+    is Pdf -> TabContent.Pdf
+    ViewMode.NewTab, ViewMode.DuckAI, ViewMode.Error, ViewMode.SSLWarning, ViewMode.MaliciousSiteWarning -> TabContent.Other
+    is Browser, is CustomTab -> TabContent.WebPage
+}
+
+/**
+ * The mode after the tab navigated to a non Duck.ai url. This runs on every such navigation, so it must not turn
+ * a mode that is not a web page (error, warning, new tab, PDF) into [Browser].
+ */
+internal fun ViewMode.afterDuckAiFullScreenDisabled(url: String): ViewMode = when (this) {
+    ViewMode.Error, ViewMode.SSLWarning, ViewMode.MaliciousSiteWarning, ViewMode.NewTab, is Pdf -> this
+    is Browser, is CustomTab, ViewMode.DuckAI -> Browser(url)
+}

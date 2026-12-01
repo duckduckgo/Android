@@ -26,7 +26,6 @@ import com.duckduckgo.app.browser.AddressDisplayFormatter
 import com.duckduckgo.app.browser.DuckDuckGoUrlDetector
 import com.duckduckgo.app.browser.animations.AddressBarTrackersAnimationManager
 import com.duckduckgo.app.browser.customtabs.CustomTabPixelNames
-import com.duckduckgo.app.browser.menu.BrowserMenuHighlight
 import com.duckduckgo.app.browser.menu.BrowserViewMode
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode.Browser
@@ -85,10 +84,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -108,7 +105,6 @@ class OmnibarLayoutViewModel @Inject constructor(
     private val pixel: Pixel,
     private val userBrowserProperties: UserBrowserProperties,
     private val dispatcherProvider: DispatcherProvider,
-    private val browserMenuHighlight: BrowserMenuHighlight,
     private val duckChat: DuckChat,
     private val duckAiFeatureState: DuckAiFeatureState,
     private val duckChatInputModeState: DuckChatInputModeState,
@@ -144,22 +140,18 @@ class OmnibarLayoutViewModel @Inject constructor(
         ),
     )
 
-    val viewState = _viewState.map { it.viewMode.toBrowserViewMode() }.distinctUntilChanged().flatMapLatest { mode ->
-        combine(
-            _viewState,
-            tabRepository.flowTabs,
-            addressBarTrackersAnimationManager.softwareRenderingModeEnabled,
-            browserMenuHighlight.shouldShowHighlightForMode(mode),
-        ) { state, tabs, useSoftwareRenderingMode, showHighlight ->
-            state.copy(
-                shouldUpdateTabsCount = tabs.size != state.tabCount && tabs.isNotEmpty(),
-                tabCount = tabs.size,
-                hasUnreadTabs = tabs.firstOrNull { !it.viewed } != null,
-                showBrowserMenuHighlight = showHighlight,
-                viewMode = getViewMode(state),
-                useSoftwareRenderingMode = useSoftwareRenderingMode,
-            )
-        }
+    val viewState = combine(
+        _viewState,
+        tabRepository.flowTabs,
+        addressBarTrackersAnimationManager.softwareRenderingModeEnabled,
+    ) { state, tabs, useSoftwareRenderingMode ->
+        state.copy(
+            shouldUpdateTabsCount = tabs.size != state.tabCount && tabs.isNotEmpty(),
+            tabCount = tabs.size,
+            hasUnreadTabs = tabs.firstOrNull { !it.viewed } != null,
+            viewMode = getViewMode(state),
+            useSoftwareRenderingMode = useSoftwareRenderingMode,
+        )
     }.flowOn(dispatcherProvider.io()).stateIn(viewModelScope, SharingStarted.Eagerly, _viewState.value)
 
     private fun getViewMode(state: ViewState): ViewMode {
@@ -384,6 +376,10 @@ class OmnibarLayoutViewModel @Inject constructor(
         _viewState.update {
             it.copy(showFindInPage = false)
         }
+    }
+
+    fun onMenuHighlightChanged(highlighted: Boolean) {
+        _viewState.update { it.copy(showBrowserMenuHighlight = highlighted) }
     }
 
     fun onOmnibarScrollingEnabledChanged(isEnabled: Boolean) {

@@ -19,6 +19,8 @@ package com.duckduckgo.networkprotection.impl.failure
 import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.VpnScope
+import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.service.VpnServiceCallbacks
 import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor.VpnStopReason
 import com.duckduckgo.networkprotection.api.NetworkProtectionState
@@ -41,6 +43,7 @@ class ServerMigrationMonitor @Inject constructor(
     private val wgVpnControllerService: WgVpnControllerService,
     private val wgTunnelConfig: WgTunnelConfig,
     private val networkProtectionState: NetworkProtectionState,
+    private val vpnFeaturesRegistry: VpnFeaturesRegistry,
     private val dispatcherProvider: DispatcherProvider,
     private val networkProtectionPixels: NetworkProtectionPixels,
 ) : VpnServiceCallbacks {
@@ -109,11 +112,11 @@ class ServerMigrationMonitor @Inject constructor(
         }
     }
 
-    private fun attemptServerMigration() {
+    private suspend fun attemptServerMigration() {
         migrating = true
         wgTunnelConfig.clearWgConfig()
         // This should cause for the VPN to be reconfigured
-        networkProtectionState.restart()
+        vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.SERVER_MIGRATION)
     }
 
     private fun stopMonitor() {

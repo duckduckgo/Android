@@ -75,7 +75,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/keyline_2"
             android:text="@string/syncNewLoginNotificationsEnable"
-            app:icon="@drawable/ic_bell"
+            app:icon="@drawable/bell_notification_16"
+            app:iconGravity="textStart"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/newLoginNotificationsCardBody" />

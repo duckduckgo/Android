@@ -24,6 +24,9 @@ import com.duckduckgo.pagetranslation.api.PageTranslation
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.api.TranslationProgress
 import com.duckduckgo.pagetranslation.impl.banner.TranslationBannerFactory
+import com.duckduckgo.pagetranslation.impl.menu.TabMenu
+import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import com.duckduckgo.pagetranslation.impl.sheet.LanguagePackSheetPresenter
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -38,20 +41,33 @@ class RealPageTranslation @Inject constructor(
     private val bannerFactory: TranslationBannerFactory,
     private val attachedWebView: AttachedWebView,
     private val sheetPresenter: LanguagePackSheetPresenter,
+    private val tabMenu: TabMenu,
+    private val messaging: PageTranslationMessaging,
+    private val tabTranslation: TabTranslation,
 ) : PageTranslation {
 
     override val progress: StateFlow<TranslationProgress> = MutableStateFlow(TranslationProgress.Idle)
 
     override fun getBannerView(context: Context): View = bannerFactory.create(context)
 
-    override fun attach(webView: WebView) {
+    override fun attach(tabId: String, webView: WebView) {
+        tabTranslation.endSession()
         attachedWebView.attach(webView)
+        messaging.register(webView)
         sheetPresenter.listen(webView)
+        tabMenu.onAttached(tabId)
     }
 
     override fun detach(webView: WebView) {
+        if (attachedWebView.webView !== webView) return
+
         attachedWebView.detach(webView)
+        tabMenu.onDetached()
+        tabTranslation.endSession()
     }
 
-    override fun onTabStateChanged(isVisible: Boolean, content: TabContent) = Unit
+    override fun onTabStateChanged(isVisible: Boolean, content: TabContent) {
+        tabTranslation.setVisible(isVisible)
+        tabMenu.onTabStateChanged(isVisible, content)
+    }
 }
