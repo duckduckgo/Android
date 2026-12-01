@@ -113,7 +113,6 @@ class RealTabTranslationTest {
     @Test
     fun keepTheSessionWhenItsPageStartsWithoutTheFragmentItWasDetectedWith() {
         tabTranslation.startSession(TIME_ORIGIN, "$URL#section")
-        tabTranslation.translate(PAIR)
 
         tabTranslation.onPageStarted(URL)
 
@@ -134,12 +133,21 @@ class RealTabTranslationTest {
     @Test
     fun keepTheSessionWhenItsOwnPageStartsLate() {
         tabTranslation.startSession(TIME_ORIGIN, URL)
-        tabTranslation.translate(PAIR)
 
         tabTranslation.onPageStarted(URL)
 
         assertFalse(session.isEnded)
-        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
+    fun endTheSessionWhenItsPageLoadsAgainAfterTranslatingStarted() {
+        tabTranslation.startSession(TIME_ORIGIN, URL)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.onPageStarted(URL)
+
+        assertTrue(session.isEnded)
+        assertEquals(Idle, tabTranslation.state.value)
     }
 
     @Test

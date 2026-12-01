@@ -25,6 +25,7 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 
@@ -80,6 +81,16 @@ class RealPageTranslationTest {
         pageTranslation.detach(webView)
 
         assertNull(tabTranslations.get(webView))
+    }
+
+    @Test
+    fun endTheSessionWhenTheTabStopsShowingAWebPage() {
+        pageTranslation.onTabStateChanged(isVisible = true, TabContent.WebPage)
+        verify(tabTranslation, never()).endSession()
+
+        pageTranslation.onTabStateChanged(isVisible = true, TabContent.Pdf)
+
+        verify(tabTranslation).endSession()
     }
 
     @Test

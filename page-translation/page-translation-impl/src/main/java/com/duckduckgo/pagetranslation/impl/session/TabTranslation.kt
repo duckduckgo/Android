@@ -44,8 +44,9 @@ interface TabTranslation {
     fun endSession()
 
     /**
-     * Ends the session when the tab starts loading a page other than [url]. A late start for the session's own document, or a
-     * History API navigation that doesn't start a page, keeps it.
+     * Ends the session when the tab starts loading a page other than [url], or loads its page again once translating started,
+     * such as on a reload. A late start for the session's own document, before anything was translated, or a History API
+     * navigation that doesn't start a page, keeps it.
      */
     @MainThread
     fun onPageStarted(url: String?)
@@ -115,7 +116,10 @@ class RealTabTranslation @Inject constructor(
     override fun onPageStarted(url: String?) {
         val page = url?.removeFragment()
         if (retryAfterReload?.url?.removeFragment() != page) retryAfterReload = null
-        if (session != null && document?.url?.removeFragment() != page) endSession()
+
+        // a late start comes right after its document is detected, so it can't follow a tap on Translate
+        val isNewDocument = document?.url?.removeFragment() != page || _state.value != SessionState.Idle
+        if (session != null && isNewDocument) endSession()
     }
 
     override fun setVisible(isVisible: Boolean) {
