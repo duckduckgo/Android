@@ -39,6 +39,11 @@ class RealDocumentSamplerTest {
     }
 
     @Test
+    fun capATextThePageReturnedLongerThanAsked() {
+        assertEquals(4_096, RealDocumentSampler.parse("""{"timeOrigin":1,"text":"${"a".repeat(5_000)}"}""")?.text?.length)
+    }
+
+    @Test
     fun ignoreAPageThatReturnedNothing() {
         assertNull(RealDocumentSampler.parse("null"))
         assertNull(RealDocumentSampler.parse(null))

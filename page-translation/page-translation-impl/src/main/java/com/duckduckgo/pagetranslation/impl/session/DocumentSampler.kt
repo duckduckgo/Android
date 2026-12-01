@@ -55,10 +55,13 @@ class RealDocumentSampler @Inject constructor(
         internal const val SCRIPT =
             "(() => ({ timeOrigin: performance.timeOrigin, text: document.body ? document.body.innerText.slice(0, $MAX_TEXT_LENGTH) : '' }))()"
 
-        /** Parses the script's result, which evaluateJavascript returns as JSON, or "null" when the page returned nothing. */
+        /**
+         * Parses the script's result, which evaluateJavascript returns as JSON, or "null" when the page returned nothing. The script
+         * runs in the page's context, where the page can replace what it calls, so the text is capped again here.
+         */
         internal fun parse(result: String?): DocumentSample? = try {
             val sample = JSONObject(result ?: return null)
-            DocumentSample(sample.getDouble("timeOrigin"), sample.optString("text"))
+            DocumentSample(sample.getDouble("timeOrigin"), sample.optString("text").take(MAX_TEXT_LENGTH))
         } catch (_: JSONException) {
             null
         }
