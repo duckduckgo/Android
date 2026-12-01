@@ -6,9 +6,9 @@ appId: com.duckduckgo.mobile.android
     text: ".*Ready for a faster browser that puts you in.control.*"
 - tapOn:
     text: "let's get started!"
-# Cohorts of the segmented onboarding experiment see a "Set things up your way" download-reason screen
-# instead of the classic path (see NewUserOnboardingPlanProvider). The check is optional so this flow
-# stays deterministic regardless of which cohort a run gets enrolled into.
+# New users see the segmented onboarding's "Set things up your way" download-reason screen instead of the
+# classic path (see NewUserOnboardingPlanProvider). The check is optional so this flow still handles the
+# classic path when segmented onboarding is turned off.
 - extendedWaitUntil:
     visible:
       id: "downloadReasonTitle"

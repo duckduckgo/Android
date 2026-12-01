@@ -1,6 +1,6 @@
 appId: com.duckduckgo.mobile.android
 ---
-# Segmented onboarding experiment, "Block ads" path (see NewUserOnboardingPlanProvider.segmentedBlockAdsPlan).
+# Segmented onboarding, "Block ads" path with every default kept (see NewUserOnboardingPlanProvider.segmentedBlockAdsPlan).
 # Entered from pre_onboarding.yaml once the "Set things up your way" download-reason screen is visible;
 # inherits SET_AS_DEFAULT from the caller.
 - evalScript: ${output.segmentedOnboardingShown = true}
@@ -8,42 +8,12 @@ appId: com.duckduckgo.mobile.android
 - tapOn:
     id: "downloadReasonOptionBlockAds"
 - tapOn: "next"
-- assertVisible:
-    id: "comparisonChartTitle"
-- tapOn: "choose your browser"
-- runFlow:
-    when:
-      true: ${SET_AS_DEFAULT == 'true'}
-    commands:
-      - runFlow:
-          when:
-            visible: "set as default"
-          commands:
-            - tapOn: "duckduckgo"
-            - tapOn: "set as default"
-- runFlow:
-    when:
-      true: ${SET_AS_DEFAULT != 'true'}
-    commands:
-      - tapOn: "cancel"
+- runFlow: ../onboarding/steps/default_browser_prompt.yaml
 - assertVisible:
     id: "preferenceSelectorTitle"
 - tapOn: "next"
-- assertVisible:
-    id: "widgetPromptTitle"
-- tapOn: "Not Now"
-- extendedWaitUntil:
-    visible:
-      id: "importPasswordsTitle"
-    timeout: 3000
-    optional: true
-- runFlow:
-    when:
-      visible:
-        id: "importPasswordsTitle"
-    commands:
-      - tapOn:
-          id: "secondaryCta"
+- runFlow: ../onboarding/steps/widget_not_now.yaml
+- runFlow: ../onboarding/steps/skip_password_import.yaml
 - assertVisible:
     id: "inputScreenTitle"
 - tapOn: "next"

@@ -1,0 +1,43 @@
+appId: com.duckduckgo.mobile.android
+name: "Onboarding: segmented Search path, changed choices applied"
+tags:
+  - onboardingTest
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow:
+          file: steps/start_segmented.yaml
+          env:
+            OPTION: Search
+      - runFlow: steps/default_browser_prompt.yaml
+      - runFlow: steps/widget_not_now.yaml
+      - runFlow: steps/skip_password_import.yaml
+      - assertVisible:
+          id: "inputScreenTitle"
+      - tapOn:
+          id: "inputScreenSearchOnlyContainer"
+      - tapOn: "next"
+      - runFlow:
+          file: steps/address_bar.yaml
+          env:
+            POSITION: bottom
+      - assertVisible:
+          id: "inputScreenPreviewTitle"
+      - assertNotVisible:
+          id: "inputModeToggle"
+      - tapOn:
+          id: "suggestion1"
+      - assertVisible:
+          text: ".*That's DuckDuckGo Search!.*"
+      - tapOn: "Got it!"
+      - runFlow:
+          file: steps/assert_address_bar_position.yaml
+          env:
+            POSITION: bottom
+      - runFlow:
+          file: steps/assert_input_mode_toggle.yaml
+          env:
+            VISIBLE: false
