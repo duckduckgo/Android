@@ -308,6 +308,17 @@ class RealTranslationSessionTest {
     }
 
     @Test
+    fun askNothingWhenTheTabIsHiddenOnceThePackTurnsOutMissing() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        isVisible.value = false
+
+        translate()
+
+        verify(downloadPrompt, never()).confirmDownload(PAIR)
+        assertEquals(Idle, state.value)
+    }
+
+    @Test
     fun translateWithoutAskingWhenThePackIsInstalled() = runSessionTest {
         messaging.units = listOf(plain(0, "a", vp = true))
 

@@ -47,9 +47,13 @@ import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFileOperatio
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFileOperation.UNDO_DELETE
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFileWorker.Companion.OPERATION_KEY
 import dev.zacsweers.metro.ContributesBinding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import logcat.LogPriority.ERROR
+import logcat.asLog
+import logcat.logcat
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -73,7 +77,7 @@ interface LanguagePackScheduler {
     /**
      * Joins a running or pending download of the same pair, unless a delete or removal is queued after it.
      * Otherwise downloads after the pair's pending operations. Returns the id of the download it joined or queued, or null when
-     * page translation is off or the device isn't supported.
+     * page translation is off, the device isn't supported or WorkManager can't queue it.
      */
     suspend fun download(pair: LanguagePair): UUID?
 
@@ -118,14 +122,21 @@ class RealLanguagePackScheduler @Inject constructor(
     override suspend fun download(pair: LanguagePair): UUID? {
         if (!canDownload()) return null
 
-        val infos = getWorkInfos(pair)
-        val newestDownload = infos.getNewestDownload()
-        if (newestDownload != null && !newestDownload.state.isFinished && !infos.hasUninstallAfter(newestDownload)) return newestDownload.id
+        return try {
+            val infos = getWorkInfos(pair)
+            val newestDownload = infos.getNewestDownload()
+            if (newestDownload != null && !newestDownload.state.isFinished && !infos.hasUninstallAfter(newestDownload)) return newestDownload.id
 
-        val request = createDownloadRequest(pair)
-        // the id has no work behind it until the enqueue is written, and its state would read as canceled
-        enqueue(pair, request).await()
-        return request.id
+            val request = createDownloadRequest(pair)
+            // the id has no work behind it until the enqueue is written, and its state would read as canceled
+            enqueue(pair, request).await()
+            request.id
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            logcat(ERROR) { "Page translation language pack download couldn't be queued: ${e.asLog()}" }
+            null
+        }
     }
 
     override suspend fun retry(pair: LanguagePair) {

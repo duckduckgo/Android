@@ -68,6 +68,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -127,6 +128,14 @@ class LanguagePackSchedulerTest {
     @Test
     fun returnNoIdWhenItCannotDownload() = runTest {
         feature.translation().setRawStoredState(State(enable = false))
+
+        assertNull(scheduler.download(PAIR))
+    }
+
+    @Test
+    fun returnNoIdWhenWorkManagerCannotQueueTheDownload() = runTest {
+        doThrow(IllegalStateException("database is locked")).whenever(workManager)
+            .enqueueUniqueWork(any<String>(), any<ExistingWorkPolicy>(), any<OneTimeWorkRequest>())
 
         assertNull(scheduler.download(PAIR))
     }

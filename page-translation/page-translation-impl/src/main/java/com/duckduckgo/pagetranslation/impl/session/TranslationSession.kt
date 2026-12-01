@@ -48,9 +48,10 @@ import javax.inject.Inject
 interface TranslationSession {
     /**
      * Translates the document into [pair] while the session is [SessionState.Idle], reporting the share of units done as it goes.
-     * When the language pack isn't installed, asks the user to download it first: the download fills the first 80% of the
-     * progress, and a declined, failed or canceled one leaves the session Idle. A viewport that fails with nothing written goes
-     * back to Idle, so translating again retries it. Once part of the page is written, a failure ends the session as translated.
+     * When the language pack isn't installed, asks the user to download it first, unless the tab is hidden: the download fills
+     * the first 80% of the progress, and a declined, failed or canceled one leaves the session Idle. A viewport that fails with
+     * nothing written goes back to Idle, so translating again retries it. Once part of the page is written, a failure ends the
+     * session as translated.
      */
     @MainThread
     fun translate(pair: LanguagePair)
@@ -129,7 +130,8 @@ class RealTranslationSession(
                 translatePage(pair, from = 0f)
                 return@launch
             }
-            if (!downloadPrompt.confirmDownload(pair)) return@launch
+            // a hidden tab's fragment is still resumed, so its sheet would open over the tab the user switched to
+            if (!isVisible.value || !downloadPrompt.confirmDownload(pair)) return@launch
 
             val downloaded = download(pair)
             if (downloaded) translatePage(pair, from = DOWNLOAD_SHARE) else report(SessionState.Idle)
