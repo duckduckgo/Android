@@ -26,13 +26,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 class RealTabTranslationTest {
     private val sessionFactory = FakeTranslationSessionFactory()
-    private val webView: WebView = mock()
+    private val webView: WebView = mock { on { url } doReturn URL }
     private val attachedWebView = AttachedWebView().also { it.attach(webView) }
     private val tabTranslation = RealTabTranslation(sessionFactory, attachedWebView)
 
@@ -228,11 +230,96 @@ class RealTabTranslationTest {
 
     @Test
     fun dropTheRetryWhenAnotherNavigationStartsBeforeTheReloadedDocumentsSession() {
+        tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(FIRST)
         session.fail(PAIR, hasAppliedUnits = true)
         tabTranslation.retry()
 
         repeat(2) { tabTranslation.onNavigationStarted() }
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        assertEquals(emptyList<LanguagePair>(), session.translated)
+    }
+
+    @Test
+    fun ignoreAnEndedDocumentReportedAgainBeforeTheNextNavigation() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+        tabTranslation.endSession()
+
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+
+        assertEquals(1, sessionFactory.sessions.size)
+    }
+
+    @Test
+    fun ignoreTheOriginalDocumentReportedAgainAfterShowOriginal() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+        tabTranslation.showOriginal()
+
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+        tabTranslation.onNavigationStarted()
+
+        assertEquals(listOf(FIRST, SECOND), sessionFactory.sessions.map { it.timeOrigin })
+        assertTrue(session.isEnded)
+    }
+
+    @Test
+    fun keepTheReloadedDocumentsSessionWhenShowOriginalCameBeforeTheOriginalsStart() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+        tabTranslation.showOriginal()
+
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+        tabTranslation.onNavigationStarted()
+
+        assertFalse(session.isEnded)
+    }
+
+    @Test
+    fun translateTheReloadedDocumentWhenRetryCameBeforeTheFailedDocumentsStart() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        assertEquals(listOf(PAIR), session.translated)
+        assertFalse(session.isEnded)
+    }
+
+    @Test
+    fun keepTheRetriedSessionWhenRetryCameBeforeTheFailedDocumentsStartAndTheReloadsStartIsLate() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+        tabTranslation.onNavigationStarted()
+
+        assertEquals(listOf(PAIR), session.translated)
+        assertFalse(session.isEnded)
+    }
+
+    @Test
+    fun dropTheRetryWhenTheReloadLeadsToAnotherUrl() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(SECOND)
 
         assertEquals(emptyList<LanguagePair>(), session.translated)
@@ -300,5 +387,7 @@ class RealTabTranslationTest {
         val PAIR = LanguagePair("es", "en")
         const val FIRST = 1732634400123.456
         const val SECOND = 1732634460123.456
+        const val URL = "https://example.es/"
+        const val OTHER_URL = "https://example.es/other"
     }
 }

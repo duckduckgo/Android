@@ -26,7 +26,6 @@ import org.junit.Test
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 
 class RealPageTranslationTest {
@@ -38,12 +37,12 @@ class RealPageTranslationTest {
     private val webView: WebView = mock()
 
     @Test
-    fun endThePreviousWebViewsSessionThenRegisterTheInterfaceOnAttach() {
+    fun tellTheTranslationAboutTheNewWebViewThenRegisterTheInterfaceOnAttach() {
         pageTranslation.attach("tab", webView)
 
         assertSame(webView, attachedWebView.webView)
         inOrder(tabTranslation, messaging) {
-            verify(tabTranslation).endSession()
+            verify(tabTranslation).onWebViewAttached()
             verify(messaging).register(webView)
         }
     }
@@ -55,7 +54,7 @@ class RealPageTranslationTest {
         pageTranslation.detach(webView)
 
         assertNull(attachedWebView.webView)
-        verify(tabTranslation, times(2)).endSession()
+        verify(tabTranslation).endSession()
     }
 
     @Test
@@ -65,15 +64,15 @@ class RealPageTranslationTest {
         pageTranslation.detach(mock())
 
         assertSame(webView, attachedWebView.webView)
-        verify(tabTranslation, times(1)).endSession()
+        verify(tabTranslation, never()).endSession()
     }
 
     @Test
     fun findTheTabsTranslationByItsAttachedWebViewOnly() {
         val previous: WebView = mock()
-        pageTranslation.attach(previous)
+        pageTranslation.attach("tab", previous)
 
-        pageTranslation.attach(webView)
+        pageTranslation.attach("tab", webView)
 
         assertSame(tabTranslation, tabTranslations.get(webView))
         assertNull(tabTranslations.get(previous))

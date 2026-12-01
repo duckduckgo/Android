@@ -34,22 +34,26 @@ interface TabTranslation {
     /**
      * The tab's main frame finished loading the document whose `performance.timeOrigin` is [timeOrigin]. Report every document,
      * whether or not translation is offered for it, because each one is paired with its navigation's [onNavigationStarted]. Starts
-     * a session for it, ending the previous one, and translates it straight away when a [retry] reloaded the page. A document that's
-     * reported again keeps its session.
+     * a session for it, ending the previous one, and translates it straight away when a [retry] reloaded the page. A document that
+     * was already reported is ignored, even after its session ended, so a page that may be translated is never extracted again.
      */
     @MainThread
     fun onDocumentLoaded(timeOrigin: Double)
 
-    /** Ends the current session, if any, and drops its results. */
-    @MainThread
-    fun endSession()
-
     /**
-     * The tab started a navigation. Each navigation reports exactly one, but it can arrive after its document's session started,
-     * so the first one owed to the current document's session keeps it and any other one ends it. History API navigations aren't reported.
+     * The tab started a navigation. Each navigation reports exactly one, but it can arrive after its document was loaded, so one
+     * still owed to a loaded document keeps the session and any other one ends it. History API navigations aren't reported.
      */
     @MainThread
     fun onNavigationStarted()
+
+    /** The tab attached a new WebView, whose navigations owe nothing to the previous one's. Ends the current session. */
+    @MainThread
+    fun onWebViewAttached()
+
+    /** Ends the current session, if any, and drops its results. */
+    @MainThread
+    fun endSession()
 
     /** While the tab is hidden, translation waits between batches. */
     @MainThread
@@ -68,8 +72,8 @@ interface TabTranslation {
 
     /**
      * Translates again after a failure. Translates the page as it is when nothing was written, and otherwise reloads it and
-     * translates the reloaded document once its session starts, because a page that's partly translated can't be extracted again.
-     * Another navigation before then drops it.
+     * translates the reloaded document once it's loaded at the same URL, because a page that's partly translated can't be
+     * extracted again. Another navigation before then drops it.
      */
     @MainThread
     fun retry()
@@ -85,31 +89,44 @@ class RealTabTranslation @Inject constructor(
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
     override val state: StateFlow<SessionState> = _state
 
-    private var tabState: TabState = TabState.NoDocument(sawNavigationStart = false)
+    private var tabState: TabState = TabState.NoDocument
+
+    // a navigation start carries no document, so starts and loaded documents are paired by counting them
+    private var startsOwed = 0
+    private var unclaimedStarts = 0
+
+    // a timeOrigin is unique to its document, so reporting one again can only be a repeated or late report
+    private val reportedTimeOrigins = mutableSetOf<Double>()
 
     override fun onDocumentLoaded(timeOrigin: Double) {
-        val startsOwed = when (val current = tabState) {
-            is TabState.Active -> if (current.timeOrigin == timeOrigin) return else current.startsOwed + 1
-            is TabState.NoDocument -> if (current.sawNavigationStart) 0 else 1
-            is TabState.ReloadingForRetry -> if (current.failedTimeOrigin == timeOrigin) return else if (current.sawReloadStart) 0 else 1
-        }
-        val retry = tabState as? TabState.ReloadingForRetry
-        val active = createSession(timeOrigin, startsOwed)
-        moveTo(active)
-        retry?.let { translate(it.pair) }
-    }
+        if (!reportedTimeOrigins.add(timeOrigin)) return
 
-    override fun endSession() {
-        moveTo(TabState.NoDocument(sawNavigationStart = false))
+        if (unclaimedStarts > 0) unclaimedStarts = 0 else startsOwed++
+        val retry = tabState as? TabState.ReloadingForRetry
+        moveTo(createSession(timeOrigin))
+        if (retry != null && retry.url != null && retry.url == attachedWebView.webView?.url) translate(retry.pair)
     }
 
     override fun onNavigationStarted() {
-        when (val current = tabState) {
-            is TabState.Active -> if (current.startsOwed > 0) current.startsOwed-- else moveTo(TabState.NoDocument(sawNavigationStart = true))
-            is TabState.NoDocument -> current.sawNavigationStart = true
-            is TabState.ReloadingForRetry ->
-                if (current.sawReloadStart) moveTo(TabState.NoDocument(sawNavigationStart = true)) else current.sawReloadStart = true
+        if (startsOwed > 0) {
+            startsOwed--
+            return
         }
+
+        unclaimedStarts++
+        val reloading = tabState as? TabState.ReloadingForRetry
+        if (reloading != null && !reloading.sawReloadStart) reloading.sawReloadStart = true else moveTo(TabState.NoDocument)
+    }
+
+    override fun onWebViewAttached() {
+        moveTo(TabState.NoDocument)
+        startsOwed = 0
+        unclaimedStarts = 0
+        reportedTimeOrigins.clear()
+    }
+
+    override fun endSession() {
+        moveTo(TabState.NoDocument)
     }
 
     override fun setVisible(isVisible: Boolean) {
@@ -132,11 +149,12 @@ class RealTabTranslation @Inject constructor(
         val failure = active.failure ?: return
         if (!failure.hasAppliedUnits) return translate(failure.pair)
 
-        moveTo(TabState.ReloadingForRetry(failure.pair, active.timeOrigin, sawReloadStart = false))
-        attachedWebView.webView?.reload()
+        val webView = attachedWebView.webView
+        moveTo(TabState.ReloadingForRetry(failure.pair, webView?.url))
+        webView?.reload()
     }
 
-    private fun createSession(timeOrigin: Double, startsOwed: Int): TabState.Active {
+    private fun createSession(timeOrigin: Double): TabState.Active {
         lateinit var active: TabState.Active
         val session = sessionFactory.create(
             timeOrigin = timeOrigin,
@@ -144,7 +162,7 @@ class RealTabTranslation @Inject constructor(
             onStateChanged = { if (tabState === active) _state.value = it },
             onFailed = { if (tabState === active) active.failure = it },
         )
-        active = TabState.Active(session, timeOrigin, startsOwed)
+        active = TabState.Active(session)
         return active
     }
 
@@ -155,15 +173,15 @@ class RealTabTranslation @Inject constructor(
     }
 
     private sealed interface TabState {
-        /** No session. [sawNavigationStart] when the next document's navigation start already arrived. */
-        class NoDocument(var sawNavigationStart: Boolean) : TabState
+        data object NoDocument : TabState
 
-        /** The session of the document whose `performance.timeOrigin` is [timeOrigin], still owed [startsOwed] navigation starts. */
-        class Active(val session: TranslationSession, val timeOrigin: Double, var startsOwed: Int) : TabState {
+        class Active(val session: TranslationSession) : TabState {
             var failure: TranslationFailure? = null
         }
 
-        /** [retry] reloaded the page and translates the reloaded document into [pair] once its session starts. */
-        class ReloadingForRetry(val pair: LanguagePair, val failedTimeOrigin: Double, var sawReloadStart: Boolean) : TabState
+        /** [retry] reloaded the page at [url] and translates the reloaded document into [pair] once it's loaded. */
+        class ReloadingForRetry(val pair: LanguagePair, val url: String?) : TabState {
+            var sawReloadStart = false
+        }
     }
 }
