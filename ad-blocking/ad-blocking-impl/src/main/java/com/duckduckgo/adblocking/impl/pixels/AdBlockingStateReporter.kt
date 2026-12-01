@@ -23,6 +23,7 @@ import com.duckduckgo.adblocking.impl.domain.AdBlockingStatusChecker
 import com.duckduckgo.adblocking.impl.segmentskip.SegmentSkip
 import com.duckduckgo.adblocking.impl.segmentskip.SegmentSkipFeature
 import com.duckduckgo.adblocking.impl.segmentskip.SegmentSkipMode
+import com.duckduckgo.adblocking.impl.segmentskip.availableFlow
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.app.statistics.pixels.Pixel
@@ -55,14 +56,14 @@ class AdBlockingStateReporter @Inject constructor(
             val (isActive, userState, mode) = combine(
                 statusChecker.observeCanInject(),
                 statusChecker.observeState(),
-                combine(segmentSkip.modeFlow(), segmentSkipFeature.mvpEnabled().enabled()) { mode, enabled ->
+                combine(segmentSkip.modeFlow(), segmentSkipFeature.availableFlow()) { mode, enabled ->
                     if (enabled) mode else SegmentSkipMode.OFF
                 },
             ) { isActive, userState, mode -> Triple(isActive, userState, mode) }.firstOrNull() ?: return@launch
             pixel.fire(
                 AD_BLOCKING_STATE_DAILY,
                 parameters = mapOf(
-                    "segment_skip_status" to mode.pixelValue,
+                    PARAM_SEGMENT_SKIP_STATUS to mode.pixelValue,
                     PARAM_IS_ENABLED to isActive.toString(),
                     PARAM_USER_OPTED_IN to (userState is AdBlockingState.Enabled.WithPixelConsent).toString(),
                 ),
@@ -74,5 +75,6 @@ class AdBlockingStateReporter @Inject constructor(
     private companion object {
         private const val PARAM_IS_ENABLED = "is_enabled"
         private const val PARAM_USER_OPTED_IN = "user_opted_in"
+        private const val PARAM_SEGMENT_SKIP_STATUS = "segment_skip_status"
     }
 }
