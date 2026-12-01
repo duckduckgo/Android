@@ -475,7 +475,6 @@ class RealPirJobsRunnerTest {
             isPowerSavingEnabled = any(),
             isVpnConnected = any(),
             batteryOptimizationsEnabled = any(),
-            notificationsPermissionGranted = any(),
             isTrackerBlockingEnabled = any(),
             isFreeScan = any(),
         )
@@ -488,7 +487,6 @@ class RealPirJobsRunnerTest {
             isPowerSavingEnabled = any(),
             isVpnConnected = any(),
             batteryOptimizationsEnabled = any(),
-            notificationsPermissionGranted = any(),
             isTrackerBlockingEnabled = any(),
             isFreeScan = any(),
         )
@@ -1426,7 +1424,6 @@ class RealPirJobsRunnerTest {
             isPowerSavingEnabled = false,
             isVpnConnected = false,
             batteryOptimizationsEnabled = false,
-            notificationsPermissionGranted = false,
             isTrackerBlockingEnabled = false,
             isFreeScan = false,
         )
@@ -1467,7 +1464,6 @@ class RealPirJobsRunnerTest {
             isPowerSavingEnabled = false,
             isVpnConnected = false,
             batteryOptimizationsEnabled = false,
-            notificationsPermissionGranted = false,
             isTrackerBlockingEnabled = false,
             isFreeScan = false,
         )
@@ -1517,7 +1513,6 @@ class RealPirJobsRunnerTest {
             isPowerSavingEnabled = false,
             isVpnConnected = false,
             batteryOptimizationsEnabled = false,
-            notificationsPermissionGranted = false,
             isTrackerBlockingEnabled = false,
             isFreeScan = false,
         )
@@ -1548,7 +1543,6 @@ class RealPirJobsRunnerTest {
             isPowerSavingEnabled = false,
             isVpnConnected = false,
             batteryOptimizationsEnabled = false,
-            notificationsPermissionGranted = false,
             isTrackerBlockingEnabled = false,
             isFreeScan = false,
         )
@@ -1599,7 +1593,6 @@ class RealPirJobsRunnerTest {
             isPowerSavingEnabled = false,
             isVpnConnected = false,
             batteryOptimizationsEnabled = false,
-            notificationsPermissionGranted = false,
             isTrackerBlockingEnabled = false,
             isFreeScan = false,
         )
@@ -1649,7 +1642,6 @@ class RealPirJobsRunnerTest {
             isPowerSavingEnabled = false,
             isVpnConnected = false,
             batteryOptimizationsEnabled = false,
-            notificationsPermissionGranted = false,
             isTrackerBlockingEnabled = false,
             isFreeScan = false,
         )
@@ -2137,7 +2129,6 @@ class RealPirJobsRunnerTest {
             isPowerSavingEnabled = any(),
             isVpnConnected = any(),
             batteryOptimizationsEnabled = any(),
-            notificationsPermissionGranted = any(),
             isTrackerBlockingEnabled = any(),
             isFreeScan = eq(true),
         )
@@ -2173,7 +2164,6 @@ class RealPirJobsRunnerTest {
             isPowerSavingEnabled = any(),
             isVpnConnected = any(),
             batteryOptimizationsEnabled = any(),
-            notificationsPermissionGranted = any(),
             isTrackerBlockingEnabled = any(),
             isFreeScan = eq(true),
         )
@@ -2279,7 +2269,6 @@ class RealPirJobsRunnerTest {
             isPowerSavingEnabled = any(),
             isVpnConnected = any(),
             batteryOptimizationsEnabled = any(),
-            notificationsPermissionGranted = any(),
             isTrackerBlockingEnabled = any(),
             isFreeScan = any(),
         )

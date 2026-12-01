@@ -1091,7 +1091,6 @@ class PirEndToEndTest {
             isPowerSavingEnabled: Boolean,
             isVpnConnected: Boolean,
             batteryOptimizationsEnabled: Boolean,
-            notificationsPermissionGranted: Boolean,
             isTrackerBlockingEnabled: Boolean,
             isFreeScan: Boolean,
         ) = Unit
@@ -1119,7 +1118,6 @@ class PirEndToEndTest {
             isPowerSavingEnabled: Boolean,
             isVpnConnected: Boolean,
             batteryOptimizationsEnabled: Boolean,
-            notificationsPermissionGranted: Boolean,
             isTrackerBlockingEnabled: Boolean,
             isFreeScan: Boolean,
         ) = Unit

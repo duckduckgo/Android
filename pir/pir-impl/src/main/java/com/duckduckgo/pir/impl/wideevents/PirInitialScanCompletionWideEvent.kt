@@ -16,6 +16,7 @@
 
 package com.duckduckgo.pir.impl.wideevents
 
+import androidx.core.app.NotificationManagerCompat
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
@@ -63,7 +64,6 @@ interface PirInitialScanCompletionWideEvent {
         isPowerSavingEnabled: Boolean,
         isVpnConnected: Boolean,
         batteryOptimizationsEnabled: Boolean,
-        notificationsPermissionGranted: Boolean,
         isTrackerBlockingEnabled: Boolean,
         isFreeScan: Boolean,
     )
@@ -94,6 +94,7 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
     private val pirRepository: PirRepository,
     private val brokerStepsParser: BrokerStepsParser,
     private val dispatchers: DispatcherProvider,
+    private val notificationManagerCompat: NotificationManagerCompat,
 ) : PirInitialScanCompletionWideEvent {
 
     private val mutex = Mutex()
@@ -107,7 +108,6 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
         isPowerSavingEnabled: Boolean,
         isVpnConnected: Boolean,
         batteryOptimizationsEnabled: Boolean,
-        notificationsPermissionGranted: Boolean,
         isTrackerBlockingEnabled: Boolean,
         isFreeScan: Boolean,
     ) {
@@ -132,7 +132,7 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
                             KEY_POWER_SAVING to isPowerSavingEnabled.toString(),
                             KEY_BATTERY_OPTIMIZATIONS to batteryOptimizationsEnabled.toString(),
                             KEY_VPN_CONNECTION_STATE to isVpnConnected.toVpnConnectionState(),
-                            KEY_NOTIFICATIONS_PERMISSION_GRANTED to notificationsPermissionGranted.toString(),
+                            KEY_NOTIFICATIONS_PERMISSION_GRANTED to areNotificationsEnabled().toString(),
                             KEY_TRACKER_BLOCKING_STATE to isTrackerBlockingEnabled.toTrackerBlockingState(),
                             KEY_FREE_SCAN to isFreeScan.toString(),
                             KEY_SCAN_WEBVIEW_SIZE_STATE to scanWebViewSizeState(),
@@ -189,6 +189,8 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
                     wideEventId = flowId,
                     status = FlowStatus.Success,
                     metadata = mapOf(
+                        // the permission prompt is shown after the scan starts, so the start value is stale for users who grant it
+                        KEY_NOTIFICATIONS_PERMISSION_GRANTED to areNotificationsEnabled().toString(),
                         KEY_TOTAL_SCAN_JOBS_AT_FINISH to scanJobs.size.toString(),
                         KEY_FOREGROUND_RUN_COUNT to pirDataStore.initialScanCompletionForegroundRunCount.toString(),
                         KEY_SCHEDULED_RUN_COUNT to pirDataStore.initialScanCompletionScheduledRunCount.toString(),
@@ -222,6 +224,8 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
     private suspend fun isFeatureEnabled(): Boolean = withContext(dispatchers.io()) {
         pirRemoteFeatures.sendScanWideEvent().isEnabled()
     }
+
+    private fun areNotificationsEnabled(): Boolean = runCatching { notificationManagerCompat.areNotificationsEnabled() }.getOrDefault(false)
 
     private fun Boolean.toVpnConnectionState(): String = if (this) "connected" else "disconnected"
 
