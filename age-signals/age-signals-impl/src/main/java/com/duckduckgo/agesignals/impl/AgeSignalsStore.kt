@@ -56,6 +56,9 @@ interface AgeSignalsStore {
     suspend fun lastOutcome(): LastOutcome?
     suspend fun lastFailure(): LastFailure?
     suspend fun lastPromptShownAt(): Long?
+
+    /** Removes the recorded outcome, failure and prompt time. */
+    suspend fun clear()
 }
 
 @ContributesBinding(AppScope::class)
@@ -109,6 +112,12 @@ class RealAgeSignalsStore @Inject constructor(
     }
 
     override suspend fun lastPromptShownAt(): Long? = read()[PROMPT_SHOWN_AT]
+
+    override suspend fun clear() {
+        withContext(dispatchers.io()) {
+            store.edit { it.clear() }
+        }
+    }
 
     private suspend fun read(): Preferences = withContext(dispatchers.io()) { store.data.firstOrNull() ?: emptyPreferences() }
 

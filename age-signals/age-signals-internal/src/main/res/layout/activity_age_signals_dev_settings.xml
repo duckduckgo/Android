@@ -78,6 +78,17 @@
                 android:layout_height="wrap_content"
                 app:primaryText="@string/ageSignalsDevSimulatedResult" />
 
+            <com.duckduckgo.common.ui.view.divider.HorizontalDivider
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <com.duckduckgo.common.ui.view.button.DaxButtonSecondary
+                android:id="@+id/clearStored"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/keyline_4"
+                android:text="@string/ageSignalsDevClearStored" />
+
         </LinearLayout>
 
     </ScrollView>

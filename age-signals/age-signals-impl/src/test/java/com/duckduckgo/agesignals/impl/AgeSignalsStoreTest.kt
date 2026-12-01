@@ -102,6 +102,19 @@ class AgeSignalsStoreTest {
     }
 
     @Test
+    fun whenClearedThenAllSlotsAreEmpty() = runTest {
+        store.record(Shared)
+        store.record(Failed(Step.CHECK_SIGNALS, AgeSignalsError.INTERNAL_ERROR))
+        store.recordPromptShown()
+
+        store.clear()
+
+        assertNull(store.lastOutcome())
+        assertNull(store.lastFailure())
+        assertNull(store.lastPromptShownAt())
+    }
+
+    @Test
     fun whenStoredOutcomeNameIsUnknownThenItReadsAsUnknownStatus() = runTest {
         store.record(Shared)
         dataStore.edit { it[stringPreferencesKey("outcome")] = "SOMETHING_NEW" }

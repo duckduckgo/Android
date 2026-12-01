@@ -70,6 +70,12 @@ class AgeSignalsDevSettingsActivity : DuckDuckGoActivity() {
 
         binding.scenario.setClickListener { showScenarioPicker() }
         binding.runNow.setOnClickListener { lifecycleScope.launch { runNow() } }
+        binding.clearStored.setOnClickListener {
+            lifecycleScope.launch {
+                store.clear()
+                render()
+            }
+        }
         lifecycleScope.launch { render() }
     }
 
