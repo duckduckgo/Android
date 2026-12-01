@@ -18,4 +18,13 @@
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <application>
+
+        <activity
+            android:name="com.duckduckgo.pagetranslation.impl.settings.TranslationsSettingsActivity"
+            android:label="@string/pageTranslationSettingsTitle"
+            android:exported="false" />
+
+    </application>
+
 </manifest>
