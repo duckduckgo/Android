@@ -65,6 +65,7 @@ fun Menu.createDynamicInterface(
     popupMenu.selectionActionsDivider.isVisible = dynamicMenu.isSelectionActionsDividerVisible
     popupMenu.shareSelectedLinksMenuItem.isVisible = dynamicMenu.isShareSelectedLinksVisible
     popupMenu.bookmarkSelectedTabsMenuItem.isVisible = dynamicMenu.isBookmarkSelectedTabsVisible
+    popupMenu.askAboutSelectedTabsMenuItem.isVisible = dynamicMenu.isAskAboutSelectedTabsVisible
     popupMenu.selectTabsDivider.isVisible = dynamicMenu.isSelectTabsDividerVisible
     popupMenu.selectTabsMenuItem.isVisible = dynamicMenu.isSelectTabsVisible
     popupMenu.closeSelectedTabsMenuItem.isVisible = dynamicMenu.isCloseSelectedTabsVisible

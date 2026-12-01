@@ -58,5 +58,12 @@
                 "enum": ["share", "bookmark", "ask_about_page", "select", "close", "close_others"]
             }
         ]
+    },
+    "m_tab_manager_select_mode_menu_ask_duck_ai": {
+        "description": "User taps the row that asks Duck.ai about the selected tabs, in the menu the tab switcher shows while tabs are being selected",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": [["form_factor"], ["first_daily_count", "form_factor"]],
+        "parameters": ["appVersion"]
     }
 }

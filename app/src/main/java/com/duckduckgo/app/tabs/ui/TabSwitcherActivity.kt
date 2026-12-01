@@ -1003,6 +1003,9 @@ class TabSwitcherActivity :
             }
             Command.ShowDuckAiChatsMenu -> showDuckAiChatsMenu()
             Command.ShowTabsNotAttachableMessage -> showMessageSnackbar(getString(R.string.askAboutPagesNotAttachableMessage))
+            is Command.ShowAskAboutTabsLimitMessage -> showMessageSnackbar(
+                resources.getQuantityString(R.plurals.askAboutPagesLimitMessage, command.limit, command.limit),
+            )
             is Command.CloseToNewTab -> newTabTransition.closeToNewTab(command.requestId, command.tabId, command.motion) { animated ->
                 if (animated) finishWithoutAnimation() else finishAfterTransition()
             }
@@ -1103,6 +1106,7 @@ class TabSwitcherActivity :
         popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.deselectAllMenuItem)) { viewModel.onDeselectAllTabs() }
         popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.shareSelectedLinksMenuItem)) { viewModel.onShareSelectedTabs() }
         popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.bookmarkSelectedTabsMenuItem)) { viewModel.onBookmarkSelectedTabs() }
+        popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.askAboutSelectedTabsMenuItem)) { viewModel.onAskAboutSelectedTabs() }
         popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.selectTabsMenuItem)) { viewModel.onSelectionModeRequested() }
         popupMenu.onMenuItemClicked(popupMenu.contentView.findViewById(R.id.closeSelectedTabsMenuItem)) {
             viewModel.onCloseSelectedTabsRequested(

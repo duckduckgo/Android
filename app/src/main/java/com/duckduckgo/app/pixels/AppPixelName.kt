@@ -427,6 +427,8 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS_DAILY("m_tab_manager_select_mode_menu_close_other_tabs_daily"),
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_TABS("m_tab_manager_select_mode_menu_close_tabs"),
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_TABS_DAILY("m_tab_manager_select_mode_menu_close_tabs_daily"),
+    TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI("m_tab_manager_select_mode_menu_ask_duck_ai"),
+    TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI_DAILY("m_tab_manager_select_mode_menu_ask_duck_ai_daily"),
     TAB_MANAGER_LONG_PRESS("m_tab_manager_long_press"),
     TAB_MANAGER_LONG_PRESS_DAILY("m_tab_manager_long_press_daily"),
     TAB_MANAGER_LONG_PRESS_MENU_ITEM_CLICKED("m_tab_manager_long_press_menu_item_clicked"),

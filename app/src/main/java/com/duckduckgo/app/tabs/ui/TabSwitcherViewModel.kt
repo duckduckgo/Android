@@ -206,8 +206,10 @@ class TabSwitcherViewModel @Inject constructor(
         }
         viewModelScope.launch {
             duckAiAskActions.filterNotNull().collectLatest { askActions ->
+                val canAskAboutTabs = askActions.canAskAboutTabs()
                 askableTabIds = emptySet()
-                if (!askActions.canAskAboutTabs()) return@collectLatest
+                _viewState.update { it.copy(isAskAboutTabsEnabled = canAskAboutTabs) }
+                if (!canAskAboutTabs) return@collectLatest
                 tabRepositoryFlow.flatMapLatest { it.flowTabs.debounce(100.milliseconds) }.collectLatest { tabs ->
                     askableTabIds = askActions.askableTabs(tabs.map { it.tabId }).toSet()
                 }
@@ -294,6 +296,7 @@ class TabSwitcherViewModel @Inject constructor(
         data object SwitchToRegularModeAndClose : Command()
         data object ShowDuckAiChatsMenu : Command()
         data object ShowTabsNotAttachableMessage : Command()
+        data class ShowAskAboutTabsLimitMessage(val limit: Int) : Command()
 
         /**
          * Closes the tab manager and shows [tabId], growing it in with [motion].
@@ -453,6 +456,23 @@ class TabSwitcherViewModel @Inject constructor(
 
         (viewState.value.mode as? Selection)?.let { mode ->
             command.value = BookmarkTabsRequest(mode.selectedTabs)
+        }
+    }
+
+    fun onAskAboutSelectedTabs() {
+        pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI)
+        pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI_DAILY, type = Daily())
+
+        val limit = duckAiAskActions.value?.maxTabsPerChat() ?: return
+        val selectedTabIds = tabs
+            .filterIsInstance<SelectableTab>()
+            .filter { it.isSelected && !it.isNewTabPage }
+            .map { it.id }
+
+        if (selectedTabIds.size > limit) {
+            command.value = Command.ShowAskAboutTabsLimitMessage(limit)
+        } else {
+            askAboutTabs(selectedTabIds, DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE)
         }
     }
 
@@ -997,6 +1017,7 @@ class TabSwitcherViewModel @Inject constructor(
         val isBrowserModeToggleVisible: Boolean = false,
         val isFireTabsPromoVisible: Boolean = false,
         val isDuckAiChatsMenuEnabled: Boolean = false,
+        val isAskAboutTabsEnabled: Boolean = false,
     ) {
         val tabSwitcherItems: List<TabSwitcherItem> = tabItems.itemsOrEmpty
         val tabs: List<Tab> = tabSwitcherItems.filterIsInstance<Tab>()
@@ -1057,6 +1078,8 @@ class TabSwitcherViewModel @Inject constructor(
                     backButtonType = BackButtonType.CLOSE,
                     layoutMenuMode = LayoutMode.HIDDEN,
                     isBottomBarVisible = false,
+                    isAskAboutSelectedTabsVisible = isAskAboutTabsEnabled &&
+                        tabs.any { it is SelectableTab && it.isSelected && !it.isNewTabPage },
                 )
             }
         }
@@ -1080,6 +1103,7 @@ class TabSwitcherViewModel @Inject constructor(
             val backButtonType: BackButtonType,
             val layoutMenuMode: LayoutMode,
             val isBottomBarVisible: Boolean,
+            val isAskAboutSelectedTabsVisible: Boolean = false,
         )
 
         enum class BackButtonType {
