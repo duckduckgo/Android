@@ -189,7 +189,7 @@ class RealInlinePdfHandler @Inject constructor(
                 cached.setLastModified(System.currentTimeMillis())
                 return@withContext PdfDownloadResult.Success(Uri.fromFile(cached), readCertSidecar(cached))
             }
-            val requestBuilder = Request.Builder().url(url)
+            val requestBuilder = Request.Builder().url(url).header("Accept", "*/*")
             userAgentProvider.userAgent(url, isDesktop).takeIfValidHeaderValue()?.let { requestBuilder.header("User-Agent", it) }
 
             // The Fire manager (ProfileStore-backed, @UiThread) resolves to null off-main until warmed,
