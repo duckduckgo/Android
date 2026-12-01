@@ -44,20 +44,16 @@ class TabMenusTest {
         override val menuOffer = MutableStateFlow(TranslationOffer.BannerAndMenuRow)
         override val pair = MutableStateFlow<LanguagePair?>(LanguagePair("es", "en"))
         override val state = MutableStateFlow<SessionState>(SessionState.Idle)
-        var showOriginalCalls = 0
-        override fun showOriginal() {
-            showOriginalCalls++
-        }
+        override fun showOriginal() = Unit
     }
 
-    private val source = FakeSource()
     private lateinit var tabTranslation: TabTranslation
 
     private fun createTab(state: SessionState = SessionState.Idle) = createTab(MutableStateFlow(state))
 
     private fun createTab(states: MutableStateFlow<SessionState>): TabMenu {
         tabTranslation = mock { on { state } doReturn states }
-        return TabMenu(source, tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())
+        return TabMenu(FakeSource(), tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())
     }
 
     private fun attached(tabId: String, state: SessionState = SessionState.Idle): TabMenu = createTab(state).also {
@@ -178,7 +174,7 @@ class TabMenusTest {
 
         tabMenus.onRowTapped()
 
-        assertEquals(1, source.showOriginalCalls)
+        verify(tabTranslation).showOriginal()
     }
 
     @Test
