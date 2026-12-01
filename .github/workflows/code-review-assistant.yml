@@ -1,6 +1,6 @@
 name: Code review assistant
 
-# Runs android-factory:code-review-assistant without a reviewer: on a sample of
+# Runs android:code-review-assistant without a reviewer: on a sample of
 # new PRs, when the code-review label is added, on demand, and once a day to
 # reconcile earlier reviews with the comments on merged PRs. PRs from the auto
 # harness carry the `auto` label and are reviewed even when a bot opened them.
@@ -29,7 +29,7 @@ on:
         required: false
         type: number
       plugin_ref:
-        description: Branch, tag or SHA of duckduckgo/claude-skills-factory-android
+        description: Branch, tag or SHA of duckduckgo/claude-skills-android
         required: false
         default: main
         type: string
@@ -142,9 +142,9 @@ jobs:
       - name: Check out the review plugin
         uses: actions/checkout@v4
         with:
-          repository: duckduckgo/claude-skills-factory-android
+          repository: duckduckgo/claude-skills-android
           ref: ${{ inputs.plugin_ref || 'main' }}
-          ssh-key: ${{ secrets.CODE_REVIEW_RECORDS_KEY }}
+          ssh-key: ${{ secrets.CODE_REVIEW_PLUGIN_KEY }}
           path: .review-plugin
           persist-credentials: false
 
@@ -192,7 +192,7 @@ jobs:
           # Background subagents and wakeups can keep claude running long after the review
           # is done, so a review ends once its records are committed, and every run gets a
           # deadline. Records written before either still get pushed.
-          timeout --kill-after=30s 30m claude -p "/android-factory:code-review-assistant ${request}" \
+          timeout --kill-after=30s 30m claude -p "/android:code-review-assistant ${request}" \
             --plugin-dir "$RUNNER_TEMP/review-plugin" \
             --model "$MODEL" \
             --max-turns 100 \
