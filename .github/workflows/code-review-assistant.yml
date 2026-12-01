@@ -139,23 +139,12 @@ jobs:
           ref: ${{ needs.select.outputs.mode == 'review' && format('refs/pull/{0}/head', needs.select.outputs.pr) || '' }}
           persist-credentials: false
 
-      - name: Get an App token to read the factory repo
-        id: factory-read
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
-        with:
-          app-id: ${{ vars.CODE_REVIEW_APP_ID }}
-          private-key: ${{ secrets.CODE_REVIEW_APP_PRIVATE_KEY }}
-          owner: duckduckgo
-          repositories: claude-skills-factory-android
-          permission-contents: read
-          skip-token-revoke: true
-
       - name: Check out the review plugin
         uses: actions/checkout@v4
         with:
           repository: duckduckgo/claude-skills-factory-android
           ref: ${{ inputs.plugin_ref || 'main' }}
-          token: ${{ steps.factory-read.outputs.token }}
+          ssh-key: ${{ secrets.CODE_REVIEW_RECORDS_KEY }}
           path: .review-plugin
           persist-credentials: false
 
@@ -164,15 +153,9 @@ jobs:
         with:
           repository: duckduckgo/claude-skills-factory-android
           ref: records
-          token: ${{ steps.factory-read.outputs.token }}
+          ssh-key: ${{ secrets.CODE_REVIEW_RECORDS_KEY }}
           path: .review-records
           persist-credentials: false
-
-      - name: Revoke the factory read token
-        env:
-          TOKEN: ${{ steps.factory-read.outputs.token }}
-        run: |
-          curl -fsS -X DELETE -H "Authorization: Bearer $TOKEN" https://api.github.com/installation/token
 
       - name: Move the plugin and records out of the Android checkout
         run: |
@@ -255,7 +238,7 @@ jobs:
           python3 - "$WORK/findings.json" >> "$GITHUB_OUTPUT" <<'PY'
           import hashlib, json, re, sys
           RANK = {"blocker": 0, "q": 1, "suggestion": 2, "fast-follow": 3, "nit": 4}
-          INTERNAL = re.compile(r"asana|claude-skills|learnings|records/|references/|SKILL\.md", re.I)
+          INTERNAL = re.compile(r"app\.asana\.com|claude-skills|learnings|records/|references/|SKILL\.md", re.I)
           def publishable(text):
               links = re.findall(r"https?://\S+", text)
               return text and not INTERNAL.search(text) and all(l.startswith("https://github.com/duckduckgo/Android/") for l in links)
@@ -289,21 +272,10 @@ jobs:
           git add records/dashboard/index.html
           git commit -q -m "Rebuild the records dashboard" || echo "Dashboard unchanged"
 
-      - name: Get an App token to push the records
-        id: factory-write
-        if: always()
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
-        with:
-          app-id: ${{ vars.CODE_REVIEW_APP_ID }}
-          private-key: ${{ secrets.CODE_REVIEW_APP_PRIVATE_KEY }}
-          owner: duckduckgo
-          repositories: claude-skills-factory-android
-          permission-contents: write
-
       - name: Push the records
         if: always()
         env:
-          RECORDS_TOKEN: ${{ steps.factory-write.outputs.token }}
+          KEY: ${{ secrets.CODE_REVIEW_RECORDS_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ ! -d "$WORK/records/.git" ]; then
@@ -327,11 +299,11 @@ jobs:
             echo "Nothing to push"
             exit 0
           fi
-          export GIT_CONFIG_COUNT=1
-          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
-          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$RECORDS_TOKEN" | base64 -w0)"
-          export GIT_CONFIG_VALUE_0
-          git remote set-url origin https://github.com/duckduckgo/claude-skills-factory-android.git
+          key_file="$RUNNER_TEMP/review-records-key"
+          trap 'rm -f "$key_file"' EXIT
+          (umask 077 && printf '%s\n' "$KEY" > "$key_file")
+          export GIT_SSH_COMMAND="ssh -i $key_file -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git remote set-url origin git@github.com:duckduckgo/claude-skills-factory-android.git
           # Parallel runs race for the branch, so a failed attempt is undone and
           # retried after a random wait rather than in lockstep.
           for attempt in 1 2 3 4 5; do
@@ -395,13 +367,13 @@ jobs:
             const findings = JSON.parse(process.env.FINDINGS);
             const maxComments = Number(process.env.MAX_COMMENTS);
             const rank = { blocker: 0, q: 1, suggestion: 2, 'fast-follow': 3, nit: 4 };
-            const internal = /asana|claude-skills|learnings|records\/|references\/|SKILL\.md/i;
+            const internal = /app\.asana\.com|claude-skills|learnings|records\/|references\/|SKILL\.md/i;
             const publicLink = 'https://github.com/duckduckgo/Android/';
             const markerOf = (key) => `<!-- code-review-assistant:${key} -->`;
 
             const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number });
             if (pull.head.sha !== process.env.REVIEWED_SHA) {
-              core.notice('The PR changed during the review, so nothing was posted. Add the code-review label again.');
+              core.notice('The PR changed during the review, so nothing was posted.');
               return;
             }
 
@@ -422,7 +394,7 @@ jobs:
             const existing = await github.paginate(github.rest.pulls.listReviewComments, { owner, repo, pull_number, per_page: 100 });
             const ours = existing.filter((c) => c.user?.type === 'Bot' && c.body?.includes('<!-- code-review-assistant:'));
             const postedKeys = new Set(ours.map((c) => c.body.match(/code-review-assistant:([0-9a-f]+)/)?.[1]));
-            const postedLines = new Set(ours.map((c) => `${c.path}:${c.line ?? c.original_line}`));
+            const postedLines = new Set(ours.filter((c) => c.line != null).map((c) => `${c.path}:${c.line}`));
 
             const comments = [];
             const skipped = {};
