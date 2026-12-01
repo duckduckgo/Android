@@ -1185,7 +1185,7 @@
             "features": {
                 "nextStepsItemsExperiment": {
                     "state": "enabled",
-                    "minSupportedVersion": 53020000,
+                    "minSupportedVersion": 53070000,
                     "cohorts": [
                         {
                             "name": "control",
