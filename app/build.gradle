@@ -501,6 +501,7 @@ dependencies {
 
     internalImplementation project(':age-signals-impl')
     playImplementation project(':age-signals-impl')
+    internalImplementation project(':age-signals-internal')
 
     implementation project(':subscriptions-api')
 
