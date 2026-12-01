@@ -29,6 +29,10 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.impl.contextual.ContextualEntryPrompt
 import com.duckduckgo.duckchat.impl.contextual.RealContextualEntryPromptStore
 import com.squareup.moshi.Moshi
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -49,16 +53,17 @@ class RealDuckChatContextualDataStoreTest {
     private val tabs = BrowserMode.entries.associateWith { mutableMapOf<String, TabEntity>() }
     private val entryPromptStore = RealContextualEntryPromptStore()
 
-    private lateinit var testDataStore: DataStore<Preferences>
+    private lateinit var testDataStore: GatedDataStore
     private lateinit var testee: RealDuckChatContextualDataStore
 
     @Before
     fun setup() {
-        testDataStore =
+        testDataStore = GatedDataStore(
             PreferenceDataStoreFactory.create(
                 scope = coroutineRule.testScope,
                 produceFile = { context.preferencesDataStoreFile("duck_chat_context_store_${UUID.randomUUID()}") },
-            )
+            ),
+        )
 
         val tabLookup = object : ContextualTabLookup {
             override suspend fun contains(tabId: String, mode: BrowserMode) = tabId in tabs.getValue(mode)
@@ -121,6 +126,22 @@ class RealDuckChatContextualDataStoreTest {
         assertNull(testee.getTabChatUrl(tabToClear))
         assertEquals("https://example.com/keep", testee.getTabChatUrl(remainingTab))
         assertEquals(111L, testee.getTabClosedTimestamp(tabToClear))
+    }
+
+    @Test
+    fun whenCallerIsCancelledDuringResetTabChatThenChatUrlIsStillCleared() = runTest {
+        val tabId = "tab-id"
+        addTab(tabId)
+        testee.persistTabChatUrl(tabId, "https://example.com/old", BrowserMode.REGULAR)
+
+        val writeGate = CompletableDeferred<Unit>()
+        testDataStore.gate = writeGate
+        val caller = launch(start = CoroutineStart.UNDISPATCHED) { testee.resetTabChat(tabId) }
+        caller.cancel()
+        writeGate.complete(Unit)
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(testee.getTabChatUrl(tabId))
     }
 
     @Test
@@ -221,5 +242,16 @@ class RealDuckChatContextualDataStoreTest {
 
     private fun addTab(tabId: String, mode: BrowserMode = BrowserMode.REGULAR, deletable: Boolean = false) {
         tabs.getValue(mode)[tabId] = TabEntity(tabId = tabId, deletable = deletable)
+    }
+
+    class GatedDataStore(private val delegate: DataStore<Preferences>) : DataStore<Preferences> {
+        var gate: CompletableDeferred<Unit>? = null
+
+        override val data: Flow<Preferences> = delegate.data
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+            gate?.await()
+            return delegate.updateData(transform)
+        }
     }
 }
