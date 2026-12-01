@@ -65,7 +65,7 @@ interface TabTranslation {
     fun showOriginal()
 
     /**
-     * Translates again after the viewport failed. Translates the page as it is when nothing was written, and otherwise reloads it
+     * Translates again after a batch failed. Translates the page as it is when nothing was written, and otherwise reloads it
      * and translates the reloaded page once its session starts, because a page that's partly translated can't be extracted again.
      */
     @MainThread

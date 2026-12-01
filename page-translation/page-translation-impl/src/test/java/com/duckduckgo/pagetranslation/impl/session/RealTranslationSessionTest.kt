@@ -217,14 +217,14 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun stopAndReportTranslatedWhenABatchFailsAfterTheViewport() = runSessionTest {
+    fun reportAFailureWithAppliedUnitsAndStopWhenABatchFailsAfterTheViewport() = runSessionTest {
         messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, FAILING), createPlainUnit(2, "c"))
 
         translate()
 
         assertEquals(Translated, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
-        assertEquals(emptyList<TranslationFailure>(), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
     }
 
     @Test

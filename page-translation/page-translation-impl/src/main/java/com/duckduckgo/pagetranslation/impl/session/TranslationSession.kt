@@ -63,13 +63,13 @@ interface TranslationSession {
     fun end()
 }
 
-/** The viewport of the page couldn't be translated into [pair]. [hasAppliedUnits] when part of it was written. */
+/** A batch of the page couldn't be translated into [pair]. [hasAppliedUnits] when part of the page was written before it. */
 data class TranslationFailure(val pair: LanguagePair, val hasAppliedUnits: Boolean)
 
 interface TranslationSessionFactory {
     /**
      * Creates a session for the document whose `performance.timeOrigin` is [timeOrigin]. It reports its progress to
-     * [onStateChanged], a failed viewport to [onFailed] and, while [isVisible] is false, waits between batches.
+     * [onStateChanged], a failed batch to [onFailed] and, while [isVisible] is false, waits between batches.
      */
     fun create(
         timeOrigin: Double,
@@ -205,7 +205,10 @@ class RealTranslationSession(
         }
 
         for (batch in rest) {
-            translateBatch(pair, batch) ?: break
+            if (translateBatch(pair, batch) == null) {
+                fail(pair, hasAppliedUnits = true)
+                return
+            }
             done += batch.units.size
             reportProgress(done, total)
         }
