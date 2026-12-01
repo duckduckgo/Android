@@ -1053,6 +1053,21 @@ open class BrowserActivity : DuckDuckGoActivity() {
             return
         }
 
+        // A mode switch made in the tab switcher only recreates this activity once it resumes (see
+        // [observeBrowserModeChanges]), and an attachments launch sent from there arrives first.
+        // Processed here, the chat would open in the old mode and lose its attachments, so it is
+        // stashed for the recreated instance instead.
+        val activeBrowserMode = intent.getStringExtra(DUCK_CHAT_ATTACHMENTS_TOKEN)?.let { viewModel.currentMode.value }
+        if (activeBrowserMode != null && activeBrowserMode != currentBrowserMode) {
+            logcat(INFO) { "Attachments launch arrived before the mode-switch recreate — deferring until the recreate" }
+            pendingModeSwitch = PendingModeSwitch(
+                activeBrowserMode,
+                PendingAction.ProcessIntent(intent),
+                BrowserModeSwitchSource.TAB_SWITCHER_TOGGLE,
+            )
+            return
+        }
+
         processIntent(intent)
     }
 
