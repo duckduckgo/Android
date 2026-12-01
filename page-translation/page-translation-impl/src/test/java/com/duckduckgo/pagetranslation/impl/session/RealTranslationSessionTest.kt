@@ -25,6 +25,7 @@ import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDirectories
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
+import com.duckduckgo.pagetranslation.impl.messaging.PageReply
 import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.PageUnit
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
@@ -145,7 +146,7 @@ class RealTranslationSessionTest {
     @Test
     fun reportTranslatedWhenThePageWritesFewerUnitsThanTheBatch() = runSessionTest {
         messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, "b", vp = true))
-        messaging.writtenCount = { 1 }
+        messaging.applyReply = { PageReply.Replied(1) }
 
         translate()
 
@@ -184,9 +185,9 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun goBackToIdleWhenThePageDoesNotApply() = runSessionTest {
+    fun goBackToIdleWhenTheResultCannotBeSentToThePage() = runSessionTest {
         messaging.units = listOf(createPlainUnit(0, "a", vp = true))
-        messaging.writtenCount = { null }
+        messaging.applyReply = { PageReply.NotSent }
 
         translate()
 
@@ -195,9 +196,20 @@ class RealTranslationSessionTest {
     }
 
     @Test
+    fun countUnitsAsAppliedWhenThePageDoesNotAnswerAnApply() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+        messaging.applyReply = { PageReply.Unanswered }
+
+        translate()
+
+        assertEquals(Translated, state.value)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
+    }
+
+    @Test
     fun goBackToIdleWhenThePageWritesNothingInTheViewport() = runSessionTest {
         messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, "b"))
-        messaging.writtenCount = { 0 }
+        messaging.applyReply = { PageReply.Replied(0) }
 
         translate()
 
@@ -298,10 +310,10 @@ class RealTranslationSessionTest {
     @Test
     fun translateAgainAfterAViewportFailureThatWroteNothing() = runSessionTest {
         messaging.units = listOf(createPlainUnit(0, "a", vp = true))
-        messaging.writtenCount = { null }
+        messaging.applyReply = { PageReply.NotSent }
         translate()
 
-        messaging.writtenCount = { it.size }
+        messaging.applyReply = { PageReply.Replied(it.size) }
         translate()
 
         assertEquals(Translated, state.value)
@@ -454,7 +466,7 @@ class RealTranslationSessionTest {
 
     private class FakePageTranslationMessaging : PageTranslationMessaging {
         var units: List<PageUnit>? = emptyList()
-        var writtenCount: (List<UnitTranslation>) -> Int? = { it.size }
+        var applyReply: (List<UnitTranslation>) -> PageReply<Int> = { PageReply.Replied(it.size) }
         val injected = mutableListOf<Double>()
         val applied = mutableListOf<List<UnitTranslation>>()
         val appliedIds: List<List<Int>>
@@ -471,11 +483,11 @@ class RealTranslationSessionTest {
             injected += timeOrigin
         }
 
-        override suspend fun extract(): List<PageUnit>? = units
+        override suspend fun extract(): PageReply<List<PageUnit>> = units?.let { PageReply.Replied(it) } ?: PageReply.Unanswered
 
-        override suspend fun apply(pair: LanguagePair, translations: List<UnitTranslation>): Int? {
+        override suspend fun apply(pair: LanguagePair, translations: List<UnitTranslation>): PageReply<Int> {
             applied += translations
-            return writtenCount(translations)
+            return applyReply(translations)
         }
     }
 
