@@ -75,6 +75,10 @@ class NewAppBroadcastReceiver @Inject constructor(
                     restartVpn(it)
                 }
             }
+            // An archived or uninstalled app may not be excluded by the next tunnel, so its later replacing add must restart
+            Intent.ACTION_PACKAGE_REMOVED -> intent.data?.schemeSpecificPart?.let {
+                if (!intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) excludedAppsInTunnel = excludedAppsInTunnel - it
+            }
         }
     }
 
@@ -120,6 +124,7 @@ class NewAppBroadcastReceiver @Inject constructor(
 
         IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
             addDataScheme("package")
         }.run {
             applicationContext.registerExportedReceiver(this@NewAppBroadcastReceiver, this)

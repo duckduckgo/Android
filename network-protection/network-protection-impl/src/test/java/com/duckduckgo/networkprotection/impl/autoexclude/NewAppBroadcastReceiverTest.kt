@@ -166,6 +166,30 @@ class NewAppBroadcastReceiverTest {
     }
 
     @Test
+    fun whenExcludedAppIsRemovedThenReplacedAddRestartsVpn() = runTest {
+        givenNetPEnabledExcluding(EXCLUDED_APP)
+        installedApps += EXCLUDED_APP
+        receiver.onVpnStarted(coroutineRule.testScope)
+
+        receiver.onReceive(null, packageRemoved(EXCLUDED_APP, replacing = false))
+        receiver.onReceive(null, packageAdded(EXCLUDED_APP, replacing = true))
+
+        verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.NEW_APP)
+    }
+
+    @Test
+    fun whenExcludedAppUpdateSendsReplacingRemoveThenAddThenDoNotRestartVpn() = runTest {
+        givenNetPEnabledExcluding(EXCLUDED_APP)
+        installedApps += EXCLUDED_APP
+        receiver.onVpnStarted(coroutineRule.testScope)
+
+        receiver.onReceive(null, packageRemoved(EXCLUDED_APP, replacing = true))
+        receiver.onReceive(null, packageAdded(EXCLUDED_APP, replacing = true))
+
+        verify(vpnFeaturesRegistry, never()).requestReconfiguration(any())
+    }
+
+    @Test
     fun whenNonExcludedAppIsInstalledThenDoNotRestartVpn() = runTest {
         givenNetPEnabledExcluding(EXCLUDED_APP)
         whenever(appTrackingProtection.isEnabled()).thenReturn(true)
@@ -186,6 +210,12 @@ class NewAppBroadcastReceiverTest {
         packageName: String,
         replacing: Boolean,
     ): Intent = Intent(Intent.ACTION_PACKAGE_ADDED, Uri.parse("package:$packageName"))
+        .putExtra(Intent.EXTRA_REPLACING, replacing)
+
+    private fun packageRemoved(
+        packageName: String,
+        replacing: Boolean,
+    ): Intent = Intent(Intent.ACTION_PACKAGE_REMOVED, Uri.parse("package:$packageName"))
         .putExtra(Intent.EXTRA_REPLACING, replacing)
 
     private companion object {
