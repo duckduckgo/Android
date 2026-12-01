@@ -63,13 +63,16 @@ interface TranslationSession {
     fun end()
 }
 
-/** A batch of the page couldn't be translated into [pair]. [hasAppliedUnits] when part of the page was written before it. */
+/**
+ * The page couldn't be translated into [pair]: a batch failed, or nothing in the viewport was written. [hasAppliedUnits] when part
+ * of the page was written before it.
+ */
 data class TranslationFailure(val pair: LanguagePair, val hasAppliedUnits: Boolean)
 
 interface TranslationSessionFactory {
     /**
      * Creates a session for the document whose `performance.timeOrigin` is [timeOrigin]. It reports its progress to
-     * [onStateChanged], a failed batch to [onFailed] and, while [isVisible] is false, waits between batches.
+     * [onStateChanged], a failed translation to [onFailed] and, while [isVisible] is false, waits between batches.
      */
     fun create(
         timeOrigin: Double,
