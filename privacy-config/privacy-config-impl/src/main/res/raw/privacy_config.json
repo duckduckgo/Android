@@ -1185,7 +1185,7 @@
             "features": {
                 "passwordImportExperimentAug25": {
                     "state": "enabled",
-                    "minSupportedVersion": 53060000,
+                    "minSupportedVersion": 53070000,
                     "cohorts": [
                         {
                             "name": "control",
