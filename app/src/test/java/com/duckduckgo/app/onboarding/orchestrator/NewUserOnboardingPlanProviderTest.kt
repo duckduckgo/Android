@@ -25,6 +25,7 @@ import com.duckduckgo.app.onboarding.CustomAiOnboardingPixelName
 import com.duckduckgo.app.onboarding.CustomAiOnboardingResolver
 import com.duckduckgo.app.onboarding.DuckAiOnboardingAvailability
 import com.duckduckgo.app.onboarding.DuckAiOnboardingDemo
+import com.duckduckgo.app.onboarding.FakeOnboardingDuckAiModelChoice
 import com.duckduckgo.app.onboarding.FakeOnboardingSingleChoiceDataPlugin
 import com.duckduckgo.app.onboarding.OnboardingInputScreenLaunchTarget
 import com.duckduckgo.app.onboarding.OnboardingPasswordImportExperimentManager
@@ -33,7 +34,6 @@ import com.duckduckgo.app.onboarding.OnboardingPreference
 import com.duckduckgo.app.onboarding.OnboardingPreferenceCatalog
 import com.duckduckgo.app.onboarding.OnboardingPrivacyConfigPersistedGate
 import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentManager
-import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentManager.SegmentedOnboardingExperimentVariant
 import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentMetrics
 import com.duckduckgo.app.onboarding.TestOption
 import com.duckduckgo.app.onboarding.store.OnboardingStore
@@ -41,6 +41,7 @@ import com.duckduckgo.app.onboarding.ui.page.ComparisonChartConfig
 import com.duckduckgo.app.onboarding.ui.page.OnboardingPixelAction
 import com.duckduckgo.app.onboarding.ui.page.OnboardingPixelSender
 import com.duckduckgo.app.onboarding.ui.page.PasswordImportErrorAction
+import com.duckduckgo.app.onboarding.ui.page.extendedonboarding.ExtendedOnboardingFeatureToggles
 import com.duckduckgo.app.onboarding.ui.page.welcome.ContentConfig
 import com.duckduckgo.app.onboarding.ui.page.welcome.DownloadReasonSelection
 import com.duckduckgo.app.onboarding.ui.page.welcome.TextConfig
@@ -62,7 +63,6 @@ import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_AI_M
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_AI_SEARCH
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_AI_TOGGLE_MODE
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_DUCK_AI
-import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_SERP
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_QUICK_SETUP
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_SEARCH_CHAT_TOGGLE
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_SEARCH_EXPERIENCE
@@ -80,7 +80,9 @@ import com.duckduckgo.common.utils.plugins.ActivePluginPoint
 import com.duckduckgo.devicemigration.api.DeviceMigration
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.impl.wideevents.InputScreenOnboardingWideEvent
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
+import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.nextsteps.api.NextSteps
 import com.duckduckgo.onboarding.api.LinearOnboardingState
 import com.duckduckgo.onboarding.api.LinearOnboardingState.Completed
@@ -139,8 +141,9 @@ class NewUserOnboardingPlanProviderTest {
     private val onboardingPreferenceCatalog: OnboardingPreferenceCatalog = mock {
         onBlocking { offer(any()) } doReturn emptyList()
     }
-    private val providerOptions = listOf(TestOption("openai"), TestOption("anthropic"), TestOption("mistral"))
-    private val modelProviderPlugin = FakeOnboardingSingleChoiceDataPlugin(options = providerOptions)
+    private val providerOptions = listOf(TestOption("openai"), TestOption("anthropic"), TestOption("gemma"))
+    private val duckAiModelChoice = FakeOnboardingDuckAiModelChoice(options = providerOptions)
+    private val extendedOnboardingFeatureToggles = FakeFeatureToggleFactory.create(ExtendedOnboardingFeatureToggles::class.java)
     private val togglePositionOptions = listOf(TestOption("duckAI"), TestOption("lastUsed"))
     private val togglePositionPlugin = FakeOnboardingSingleChoiceDataPlugin(
         id = OnboardingSingleChoiceDataPlugin.Id.DuckAiNewTabTogglePosition,
@@ -152,7 +155,7 @@ class NewUserOnboardingPlanProviderTest {
         options = duckAiStateOptions,
     )
     private var singleChoicePlugins: List<OnboardingSingleChoiceDataPlugin> =
-        listOf(modelProviderPlugin, togglePositionPlugin, duckAiStatePlugin)
+        listOf(togglePositionPlugin, duckAiStatePlugin)
     private val singleChoiceDataPlugins = object : ActivePluginPoint<OnboardingSingleChoiceDataPlugin> {
         override suspend fun getPlugins(): Collection<OnboardingSingleChoiceDataPlugin> = singleChoicePlugins
     }
@@ -180,7 +183,7 @@ class NewUserOnboardingPlanProviderTest {
             whenever(appBuildConfig.isAppReinstall()).thenReturn(false)
             whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(false)
             whenever(customAiOnboardingResolver.resolve()).thenReturn(false)
-            whenever(segmentedOnboardingExperiment.enroll()).thenReturn(null)
+            whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(false)
             whenever(passwordImportExperiment.enroll()).thenReturn(null)
             whenever(privacyConfigPersistedGate.awaitPersisted()).thenReturn(true)
         }
@@ -210,6 +213,8 @@ class NewUserOnboardingPlanProviderTest {
             onboardingPasswordImportExperimentManager = passwordImportExperiment,
             onboardingPreferenceCatalog = onboardingPreferenceCatalog,
             singleChoiceDataPlugins = singleChoiceDataPlugins,
+            duckAiModelChoice = duckAiModelChoice,
+            extendedOnboardingFeatureToggles = extendedOnboardingFeatureToggles,
             deviceMigration = deviceMigration,
             appCoroutineScope = coroutineRule.testScope,
         )
@@ -344,7 +349,7 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when enrolled in the segmented treatment then reaches the download reason step`() = runTest {
-        whenever(segmentedOnboardingExperiment.enroll()).thenReturn(SegmentedOnboardingExperimentVariant.TREATMENT)
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
         start()
         assertStep(NewUserOnboardingStepIds.INTRO_ANIMATION)
         orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
@@ -403,7 +408,7 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     private suspend fun startSegmentedAtDownloadReason() {
-        whenever(segmentedOnboardingExperiment.enroll()).thenReturn(SegmentedOnboardingExperimentVariant.TREATMENT)
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
         start()
         orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
         orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
@@ -495,7 +500,7 @@ class NewUserOnboardingPlanProviderTest {
         assertEquals(
             Completed(
                 rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID,
-                result = NewUserOnboardingResult.LaunchChat(prompt = "why is privacy hard"),
+                result = NewUserOnboardingResult.LaunchChat(prompt = "why is privacy hard", model = providerOptions.first()),
             ),
             orchestrator.state.value,
         )
@@ -504,16 +509,16 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when the segmented plan is built then the single choice options are prefetched`() = runTest {
-        whenever(segmentedOnboardingExperiment.enroll()).thenReturn(SegmentedOnboardingExperimentVariant.TREATMENT)
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
 
         start()
 
-        assertEquals(1, modelProviderPlugin.prefetchCount)
+        assertEquals(1, duckAiModelChoice.prefetchCount)
         assertEquals(1, togglePositionPlugin.prefetchCount)
     }
 
     @Test
-    fun `when the provider step is reached then it offers the plugin options`() = runTest {
+    fun `when the provider step is reached then it offers the model choice options`() = runTest {
         startSegmentedAtAiProviderChoice()
 
         val step = (orchestrator.state.value as InProgress).currentStep as NewUserOnboardingActivityStep
@@ -528,30 +533,55 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when a provider is confirmed then it is applied to the plugin that offered it`() = runTest {
+    fun `when a model is confirmed then the chat the run finishes on carries it`() = runTest {
         startSegmentedAtAiProviderChoice()
 
-        orchestrator.onEvent(NewUserOnboardingEvent.SingleChoiceConfirmed(providerOptions[1]))
-
-        assertEquals(listOf(providerOptions[1]), modelProviderPlugin.applied)
+        orchestrator.onEvent(NewUserOnboardingEvent.SingleChoiceConfirmed(providerOptions[2]))
         assertStep(NewUserOnboardingStepIds.TOGGLE_POSITION)
-    }
+        orchestrator.onEvent(NewUserOnboardingEvent.SingleChoiceConfirmed(togglePositionOptions.first()))
+        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
+        orchestrator.onEvent(NewUserOnboardingEvent.InputDemoQuerySubmitted(query = "hi", isChat = true, fromSuggestion = false))
 
-    @Test
-    fun `when no plugin offers the provider choice then the step is skipped`() = runTest {
-        singleChoicePlugins = listOf(togglePositionPlugin)
-
-        startSegmentedAtAiProviderChoice()
-
-        assertStep(NewUserOnboardingStepIds.TOGGLE_POSITION)
-    }
-
-    @Test
-    fun `when only one provider is offered then the step is skipped`() = runTest {
-        singleChoicePlugins = listOf(
-            FakeOnboardingSingleChoiceDataPlugin(options = listOf(TestOption("openai"))),
-            togglePositionPlugin,
+        assertEquals(
+            Completed(
+                rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID,
+                result = NewUserOnboardingResult.LaunchChat(prompt = "hi", model = providerOptions[2]),
+            ),
+            orchestrator.state.value,
         )
+    }
+
+    @Test
+    fun `when the model choice is turned off remotely then the step is skipped`() = runTest {
+        extendedOnboardingFeatureToggles.duckAiModelChoice().setRawStoredState(State(enable = false))
+
+        startSegmentedAtAiProviderChoice()
+
+        assertStep(NewUserOnboardingStepIds.TOGGLE_POSITION)
+    }
+
+    @Test
+    fun `when the model choice is turned off remotely then its options are not prefetched`() = runTest {
+        extendedOnboardingFeatureToggles.duckAiModelChoice().setRawStoredState(State(enable = false))
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
+
+        start()
+
+        assertEquals(0, duckAiModelChoice.prefetchCount)
+    }
+
+    @Test
+    fun `when no model choice is offered then the step is skipped`() = runTest {
+        duckAiModelChoice.options = emptyList()
+
+        startSegmentedAtAiProviderChoice()
+
+        assertStep(NewUserOnboardingStepIds.TOGGLE_POSITION)
+    }
+
+    @Test
+    fun `when only one model is offered then the step is skipped`() = runTest {
+        duckAiModelChoice.options = listOf(TestOption("openai"))
 
         startSegmentedAtAiProviderChoice()
 
@@ -581,7 +611,7 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when no plugin offers the toggle position choice then the step is skipped`() = runTest {
-        singleChoicePlugins = listOf(modelProviderPlugin)
+        singleChoicePlugins = emptyList()
 
         startSegmentedAtAiProviderChoice()
         orchestrator.onEvent(NewUserOnboardingEvent.SingleChoiceConfirmed(providerOptions.first()))
@@ -768,7 +798,7 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when no plugin offers the duck ai state choice then the step is skipped`() = runTest {
-        singleChoicePlugins = listOf(modelProviderPlugin, togglePositionPlugin)
+        singleChoicePlugins = listOf(togglePositionPlugin)
 
         startSegmentedAtDuckAiState()
 
@@ -794,7 +824,7 @@ class NewUserOnboardingPlanProviderTest {
         assertEquals(
             Completed(
                 rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID,
-                result = NewUserOnboardingResult.LaunchChat(prompt = "why is privacy hard"),
+                result = NewUserOnboardingResult.LaunchChat(prompt = "why is privacy hard", model = providerOptions.first()),
             ),
             orchestrator.state.value,
         )
@@ -813,11 +843,9 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when on the segmented search path then walks the full plan to completed`() = runTest {
         whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(true)
-        val offeredRows = listOf(
-            preferenceRow(OnboardingPreference.SEARCH_HISTORY, initiallyEnabled = false),
-            preferenceRow(OnboardingPreference.SAFE_SEARCH, initiallyEnabled = true),
+        whenever(onboardingPreferenceCatalog.offer(any())).thenReturn(
+            listOf(preferenceRow(OnboardingPreference.SEARCH_ASSIST, initiallyEnabled = false)),
         )
-        whenever(onboardingPreferenceCatalog.offer(any())).thenReturn(offeredRows)
         startSegmentedAtDownloadReason()
 
         orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
@@ -825,24 +853,6 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
         assertStep(NewUserOnboardingStepIds.DEFAULT_BROWSER_PROMPT)
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        assertStep(NewUserOnboardingStepIds.PREFERENCE_SELECTOR)
-        val selectorStep = (orchestrator.state.value as InProgress).currentStep as NewUserOnboardingActivityStep
-        assertEquals(
-            NewUserOnboardingActivityDialog.PreferenceSelector(
-                titleRes = R.string.searchPathPreferenceSelectorTitle,
-                rows = offeredRows,
-            ),
-            selectorStep.resolveDialog(),
-        )
-        orchestrator.onEvent(
-            NewUserOnboardingEvent.PreferenceSelectorConfirmed(
-                mapOf(
-                    OnboardingPreference.SEARCH_HISTORY to true,
-                    OnboardingPreference.SAFE_SEARCH to true,
-                ),
-            ),
-        )
-        verify(onboardingPreferenceCatalog, never()).apply(any())
         assertStep(NewUserOnboardingStepIds.INPUT_SCREEN)
         orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = false))
         verify(onboardingStore).setDownloadReason(DownloadReasonSelection.SEARCH)
@@ -863,26 +873,7 @@ class NewUserOnboardingPlanProviderTest {
             Completed(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID, result = NewUserOnboardingResult.LaunchSearch(query = "weather")),
             orchestrator.state.value,
         )
-        verify(onboardingPreferenceCatalog).apply(
-            mapOf(
-                OnboardingPreference.SEARCH_HISTORY to true,
-                OnboardingPreference.SAFE_SEARCH to true,
-            ),
-        )
-    }
-
-    @Test
-    fun `when no preference is available then the selector is skipped and the search path is persisted`() = runTest {
-        startSegmentedAtDownloadReason()
-
-        orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
-        orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        assertStep(NewUserOnboardingStepIds.INPUT_SCREEN)
-        orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = true))
-
-        verify(onboardingStore).setDownloadReason(DownloadReasonSelection.SEARCH)
-        assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
+        verify(onboardingPreferenceCatalog, never()).apply(any())
     }
 
     @Test
@@ -960,8 +951,8 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when the segmented control variant then builds the default plan`() = runTest {
-        whenever(segmentedOnboardingExperiment.enroll()).thenReturn(SegmentedOnboardingExperimentVariant.CONTROL)
+    fun `when segmented onboarding is disabled then builds the default plan`() = runTest {
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(false)
         start()
         orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
         orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
@@ -970,11 +961,54 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when custom ai path wins then the segmented experiment is never enrolled`() = runTest {
+    fun `when custom ai path wins then segmented onboarding is never checked`() = runTest {
         whenever(customAiOnboardingResolver.resolve()).thenReturn(true)
         start()
 
-        verify(segmentedOnboardingExperiment, never()).enroll()
+        verify(segmentedOnboardingExperiment, never()).isEnabled()
+    }
+
+    @Test
+    fun `when segmented onboarding and can restore then restoring advances to the download reason step`() = runTest {
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
+        whenever(syncAutoRestore.canRestore()).thenReturn(true)
+        start()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.SYNC_RESTORE)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.RestoreRequested)
+
+        verify(syncAutoRestore).restoreSyncAccount()
+        assertStep(NewUserOnboardingStepIds.DOWNLOAD_REASON)
+    }
+
+    @Test
+    fun `when segmented onboarding and sync restore is skipped then switches to quick setup`() = runTest {
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
+        whenever(syncAutoRestore.canRestore()).thenReturn(true)
+        start()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.SYNC_RESTORE)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.SkipRequested)
+
+        assertStep(NewUserOnboardingStepIds.QUICK_SETUP)
+    }
+
+    @Test
+    fun `when segmented onboarding and reinstall user then continuing advances to the download reason step`() = runTest {
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
+        whenever(appBuildConfig.isAppReinstall()).thenReturn(true)
+        start()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.INITIAL_REINSTALL_USER)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+
+        assertStep(NewUserOnboardingStepIds.DOWNLOAD_REASON)
     }
 
     @Test
@@ -1823,9 +1857,9 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun whenSegmentedSearchPlanAndNoWidgetThenWidgetStepsBetweenPreferencesAndInputScreen() = runTest {
+    fun whenSegmentedSearchPlanAndNoWidgetThenWidgetStepsBetweenDefaultBrowserAndInputScreen() = runTest {
         val ids = segmentedPlanStepIds(DownloadReasonSelection.SEARCH)
-        assertWidgetStepsBetween(ids, NewUserOnboardingStepIds.PREFERENCE_SELECTOR, NewUserOnboardingStepIds.INPUT_SCREEN)
+        assertWidgetStepsBetween(ids, NewUserOnboardingStepIds.DEFAULT_BROWSER_PROMPT, NewUserOnboardingStepIds.INPUT_SCREEN)
     }
 
     @Test
@@ -2217,31 +2251,6 @@ class NewUserOnboardingPlanProviderTest {
                 OnboardingPixelAction.DownloadReasonClicked(DownloadReasonSelection.BLOCK_ADS),
             )
         }
-    }
-
-    @Test
-    fun `when the search path preferences are confirmed then fires the serp preferences pixel`() = runTest {
-        val selections = mapOf(
-            OnboardingPreference.SEARCH_HISTORY to true,
-            OnboardingPreference.SAFE_SEARCH to false,
-        )
-        whenever(onboardingPreferenceCatalog.offer(any())).thenReturn(
-            listOf(
-                preferenceRow(OnboardingPreference.SEARCH_HISTORY, initiallyEnabled = true),
-                preferenceRow(OnboardingPreference.SAFE_SEARCH, initiallyEnabled = true),
-            ),
-        )
-        startSegmentedAtDownloadReason()
-        orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
-        orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        assertStep(NewUserOnboardingStepIds.PREFERENCE_SELECTOR)
-        orchestrator.onEvent(NewUserOnboardingEvent.Presented)
-
-        orchestrator.onEvent(NewUserOnboardingEvent.PreferenceSelectorConfirmed(selections))
-
-        verify(onboardingPixelSender).fire(ONBOARDING_PREFERENCES_SERP, OnboardingPixelAction.Shown)
-        verify(onboardingPixelSender).fire(ONBOARDING_PREFERENCES_SERP, OnboardingPixelAction.PreferencesClicked(selections))
     }
 
     @Test

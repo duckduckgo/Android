@@ -115,6 +115,12 @@ class BrowserNavigationBarView @JvmOverloads constructor(
         }
     }
 
+    fun setMenuHighlighted(highlighted: Boolean) {
+        doOnAttach {
+            viewModel.setMenuHighlighted(highlighted)
+        }
+    }
+
     fun setFireButtonHighlight(highlighted: Boolean) {
         doOnAttach {
             viewModel.setFireButtonHighlight(highlighted)

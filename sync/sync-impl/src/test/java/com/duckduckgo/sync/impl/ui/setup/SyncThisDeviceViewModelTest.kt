@@ -28,9 +28,6 @@ import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
 import com.duckduckgo.sync.impl.auth.FakeSyncDeviceAuthenticator
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AnotherDevicePromptOption
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceViewModel.Command.AbortSyncing
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceViewModel.Command.FinishSyncing
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceViewModel.Command.ShowAuthError
@@ -44,7 +41,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -305,7 +301,7 @@ class SyncThisDeviceViewModelTest {
             testee.onCloseClicked()
             skipItems(1)
 
-            verify(syncSetupWideEvent).onCancelled(SetupCancellationReason.USER_CLOSED)
+            verify(syncSetupWideEvent).onUnifiedUserClosed()
 
             cancel()
         }
@@ -319,7 +315,7 @@ class SyncThisDeviceViewModelTest {
             testee.onErrorDismissed()
             skipItems(1)
 
-            verify(syncSetupWideEvent, never()).onCancelled(any())
+            verify(syncSetupWideEvent, never()).onUnifiedUserClosed()
 
             cancel()
         }
@@ -329,7 +325,7 @@ class SyncThisDeviceViewModelTest {
     fun `when the view model is created then the choice screen step is recorded`() = runTest {
         createTestee()
 
-        verify(syncSetupWideEvent).onStep(SetupStep.CHOICE_SCREEN)
+        verify(syncSetupWideEvent).onUnifiedChoiceScreenShown()
     }
 
     @Test
@@ -342,7 +338,7 @@ class SyncThisDeviceViewModelTest {
             testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
-            verify(syncSetupWideEvent).onStep(SetupStep.PREPARING_SYNC)
+            verify(syncSetupWideEvent).onUnifiedSyncPreparationStarted()
 
             cancel()
         }
@@ -358,7 +354,7 @@ class SyncThisDeviceViewModelTest {
             testee.syncThisDevice(launchSource = "other")
             expectNoEvents()
 
-            verify(syncSetupWideEvent, never()).onStep(SetupStep.PREPARING_SYNC)
+            verify(syncSetupWideEvent, never()).onUnifiedSyncPreparationStarted()
 
             cancel()
         }
@@ -375,7 +371,7 @@ class SyncThisDeviceViewModelTest {
             testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
-            verify(syncSetupWideEvent).onFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
+            verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
 
             cancel()
         }
@@ -392,7 +388,7 @@ class SyncThisDeviceViewModelTest {
             testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
-            verify(syncSetupWideEvent).onFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
+            verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
 
             cancel()
         }

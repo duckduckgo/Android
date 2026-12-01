@@ -17,6 +17,7 @@ import com.duckduckgo.autofill.impl.importing.credentialtransfer.CredentialExcha
 import com.duckduckgo.autofill.impl.importing.gpm.webflow.ImportGooglePasswordsWebFlowViewModel.UserCannotImportReason.ErrorParsingCsv
 import com.duckduckgo.autofill.impl.importing.wideevents.CredentialImportWideEvent
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
+import com.duckduckgo.autofill.impl.time.TimeProvider
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.ImportPasswordsPixelSender
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialogViewModel.Command
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialogViewModel.ViewMode
@@ -49,7 +50,9 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -87,6 +90,9 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         importScreenPromotionPlugins = object : PluginPoint<PasswordsImportScreenPromotionPlugin> {
             override fun getPlugins() = promotionPlugins
         },
+        timeProvider = object : TimeProvider {
+            override fun currentTimeMillis(): Long = NOW
+        },
     )
 
     @Before
@@ -109,6 +115,28 @@ class ImportFromGooglePasswordsDialogViewModelTest {
             .forEach { testee.shouldShowInitialInstructionalPrompt(importSource = it) }
 
         verifyNoInteractions(promptExposureReporter)
+    }
+
+    @Test
+    fun whenInBrowserPromoShownThenShownCountIncrementedAndLastShownTimeRecorded() = runTest {
+        whenever(autofillStore.inBrowserImportPromoShownCount).thenReturn(2)
+
+        testee.shouldShowInitialInstructionalPrompt(importSource = InBrowserPromo)
+        advanceUntilIdle()
+
+        verify(autofillStore).inBrowserImportPromoShownCount = 3
+        verify(autofillStore).inBrowserImportPromoLastShownTimestamp = NOW
+    }
+
+    @Test
+    fun whenImportDialogOpenedFromAnyOtherSourceThenPromoShownCountAndLastShownTimeUnchanged() = runTest {
+        AutofillImportLaunchSource.entries
+            .filter { it != InBrowserPromo }
+            .forEach { testee.shouldShowInitialInstructionalPrompt(importSource = it) }
+        advanceUntilIdle()
+
+        verify(autofillStore, never()).inBrowserImportPromoShownCount = any()
+        verify(autofillStore, never()).inBrowserImportPromoLastShownTimestamp = anyOrNull()
     }
 
     @Test
@@ -657,5 +685,6 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         private val TEST_SOURCE = AutofillImportLaunchSource.PasswordManagementEmptyState
         private val EXCHANGE_SUCCESS = CredentialExchangeResult.Success(emptyList(), exporterPackageName = null)
         private val EXCHANGE_FAILURE = CredentialExchangeResult.Failure(CredentialExchangeFailure.NO_EXPORTER_AVAILABLE)
+        private const val NOW = 1_700_000_000_000L
     }
 }

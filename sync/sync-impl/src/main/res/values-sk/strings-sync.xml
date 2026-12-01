@@ -358,4 +358,74 @@
     <string name="sync_passwords_multi_device_promo_message">Sync &amp; Backup je povolené na tomto zariadení.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Pripojiť</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Ziskaj aplikáciu</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Aktivita zariadení</string>
+    <string name="syncAuditLogListLabel">Nedávno synchronizované alebo odstránené zariadenia:</string>
+    <string name="syncAuditLogError">Aktivita zariadení je dočasne nedostupná</string>
+    <string name="syncAuditLogLoadMoreError">Staršia aktivita je dočasne nedostupná. Ťukni a skús to znova.</string>
+    <string name="syncAuditLogEmpty">Nemáš žiadnu nedávnu aktivitu</string>
+    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Synchronizované je iba toto zariadenie</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Synchronizované</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Odstránené</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Nové synchronizované zariadenie</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Nové synchronizované zariadenia</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">Tento telefón sa synchronizoval s %1$s.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s a %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s a %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s a %2$d ďalšie</item>
+        <item quantity="few">%1$s a %2$d ďalšie</item>
+        <item quantity="many">%1$s a %2$d ďalšieho</item>
+        <item quantity="other">%1$s a %2$d ďalších</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Pozrieť aktivitu</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nové synchronizované zariadenia</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Nové synchronizované zariadenie</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nové synchronizované zariadenia</string>
+    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Tento telefón sa synchronizoval s iným zariadením</string>
+    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Tento telefón sa synchronizoval s %1$d zariadením</item>
+        <item quantity="few">Tento telefón sa synchronizoval s %1$d zariadeniami</item>
+        <item quantity="many">Tento telefón sa synchronizoval s %1$d zariadeniami</item>
+        <item quantity="other">Tento telefón sa synchronizoval s %1$d zariadeniami</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Práve teraz</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">pred %1$d minútou</item>
+        <item quantity="few">pred %1$d minútami</item>
+        <item quantity="many">pred %1$d minútami</item>
+        <item quantity="other">pred %1$d minútami</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">pred %1$d hodinou</item>
+        <item quantity="few">pred %1$d hodinami</item>
+        <item quantity="many">pred %1$d hodinami</item>
+        <item quantity="other">pred %1$d hodinami</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">pred %1$d dňom</item>
+        <item quantity="few">pred %1$d dňami</item>
+        <item quantity="many">pred %1$d dňami</item>
+        <item quantity="other">pred %1$d dňami</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">pred %1$d mesiacom</item>
+        <item quantity="few">pred %1$d mesiacmi</item>
+        <item quantity="many">pred %1$d mesiacmi</item>
+        <item quantity="other">pred %1$d mesiacmi</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">pred %1$d rokom</item>
+        <item quantity="few">pred %1$d rokmi</item>
+        <item quantity="many">pred %1$d rokmi</item>
+        <item quantity="other">pred %1$d rokmi</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Upozorňovať na nové pripojenia</string>
+    <string name="syncNewLoginNotificationsDescription">Dostávaj upozornenia vždy, keď sa do služby Sync &amp; Backup pridá nové zariadenie.</string>
+    <string name="syncNewLoginNotificationsEnable">Povoliť oznámenia</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">Vyžaduje povolenie na zobrazovanie upozornení pre DuckDuckGo</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Ak chceš zapnúť upozornenia na nové zariadenia, povoľ upozornenia pre DuckDuckGo v systémových nastaveniach.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Prejdi do Nastavení…</string>
 </resources>

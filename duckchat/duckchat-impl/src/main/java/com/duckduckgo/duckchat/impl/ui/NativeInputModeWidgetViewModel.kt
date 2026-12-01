@@ -587,9 +587,10 @@ class NativeInputModeWidgetViewModel @Inject constructor(
         .distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val chatState: Flow<ChatState> = combine(activeTabId.filterNotNull(), widgetConfig) { tabId, config ->
-        if (config.inputContext == NativeInputState.InputContext.DUCK_AI_CONTEXTUAL) ChatStateStore.contextualKey(tabId) else tabId
-    }
+    val chatState: Flow<ChatState> = activeTabId.filterNotNull()
+        // Read the context when the tab id arrives: combining it as a flow can lag a frame on Main.immediate, which briefly
+        // subscribes the contextual sheet to the tab's key. configureContextual sets the context before the tab id.
+        .map { tabId -> if (isContextualSurface()) ChatStateStore.contextualKey(tabId) else tabId }
         .distinctUntilChanged()
         .flatMapLatest { key -> chatStateStore.stateFor(key) }
 

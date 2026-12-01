@@ -238,13 +238,13 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
         val currentStage = defaultBrowserPromptsDataStore.stage.firstOrNull()
         logcat { "evaluate: current stage = $currentStage" }
 
-        val newStage = if (isDefaultBrowser) {
-            if (currentStage == STAGE_3) {
-                fireConversionPixel(MESSAGE)
-            }
+        if (isDefaultBrowser) {
             logcat { "evaluate: DuckDuckGo is default browser. Set the stage to STOPPED." }
-            STOPPED
-        } else if (currentStage == NOT_STARTED) {
+            stopFlow(currentStage)
+            return@withLock ModalEvaluator.EvaluationResult.Skipped
+        }
+
+        val newStage = if (currentStage == NOT_STARTED) {
             logcat { "evaluate: new stage is STARTED" }
             STARTED
         } else {
@@ -288,25 +288,44 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
         }
 
         if (newStage != null) {
-            defaultBrowserPromptsDataStore.storeStage(newStage)
-
-            val action = stageEvaluator.evaluate(newStage)
-            logcat { "evaluate: action = $action show message dialog = ${action.showMessageDialog}" }
-
-            if (action.showMessageDialog) {
-                _commands.send(OpenMessageDialog)
-            }
-            defaultBrowserPromptsDataStore.storeShowSetAsDefaultPopupMenuItemState(action.showSetAsDefaultPopupMenuItem)
-            defaultBrowserPromptsDataStore.storeHighlightPopupMenuState(action.highlightPopupMenu)
-            defaultBrowserPromptsDataStore.storeShowSetAsDefaultMessageState(action.showMessage)
-
-            return@withLock if (action.showMessageDialog) {
+            return@withLock if (applyStage(newStage)) {
                 ModalEvaluator.EvaluationResult.ModalShown
             } else {
                 ModalEvaluator.EvaluationResult.Skipped
             }
         }
         return@withLock ModalEvaluator.EvaluationResult.Skipped
+    }
+
+    /** Stores [stage] with the menu, highlight and message state it implies, and returns whether it opened the message dialog. */
+    private suspend fun applyStage(stage: Stage): Boolean {
+        defaultBrowserPromptsDataStore.storeStage(stage)
+
+        val action = stageEvaluator.evaluate(stage)
+        logcat { "evaluate: action = $action show message dialog = ${action.showMessageDialog}" }
+
+        if (action.showMessageDialog) {
+            _commands.send(OpenMessageDialog)
+        }
+        defaultBrowserPromptsDataStore.storeShowSetAsDefaultPopupMenuItemState(action.showSetAsDefaultPopupMenuItem)
+        defaultBrowserPromptsDataStore.storeHighlightPopupMenuState(action.highlightPopupMenu)
+        defaultBrowserPromptsDataStore.storeShowSetAsDefaultMessageState(action.showMessage)
+        return action.showMessageDialog
+    }
+
+    /** Callers hold [evaluationMutex]. */
+    private suspend fun stopFlow(currentStage: Stage?) {
+        if (currentStage == STAGE_3) {
+            fireConversionPixel(MESSAGE)
+        }
+        applyStage(STOPPED)
+    }
+
+    private suspend fun stopFlowIfDefaultBrowser() = evaluationMutex.withLock {
+        val currentStage = defaultBrowserPromptsDataStore.stage.firstOrNull()
+        if (currentStage != STOPPED && defaultBrowserDetector.isDefaultBrowser()) {
+            stopFlow(currentStage)
+        }
     }
 
     override fun onBrowserMenuLaunched() {
@@ -360,12 +379,14 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
                 MENU -> fireConversionPixel(trigger)
                 MESSAGE -> {
                     // no-op
-                    // the user selected the default browser from the message dialog and this is handled in evaluate()
+                    // the message conversion is reported by stopFlow()
                 }
                 UNKNOWN -> {
                     logcat(ERROR) { "Trigger for default browser dialog result wasn't provided." }
                 }
             }
+            // The dialog only pauses the app, so no APP_RESUME evaluation follows it to stop the flow.
+            stopFlowIfDefaultBrowser()
         }
     }
 
@@ -539,7 +560,7 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
         }
     }
 
-    private fun fireConversionPixel(trigger: SetAsDefaultActionTrigger) = appCoroutineScope.launch {
+    private suspend fun fireConversionPixel(trigger: SetAsDefaultActionTrigger) {
         val stage = defaultBrowserPromptsDataStore.stage.firstOrNull().toString().lowercase()
         val triggerValue = trigger.toString().lowercase()
         logcat { "fireConversionPixel: pixelName = ${AppPixelName.SET_AS_DEFAULT_SYSTEM_DIALOG_CLICK} - stage = $stage - trigger = $triggerValue" }

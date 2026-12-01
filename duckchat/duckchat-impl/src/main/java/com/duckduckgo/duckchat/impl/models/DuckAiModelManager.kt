@@ -18,11 +18,14 @@ package com.duckduckgo.duckchat.impl.models
 
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.cookies.api.CookieManagerProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.nativeinput.footer.usagelimits.DuckAiUsageLimitsRepository
+import com.duckduckgo.duckchat.impl.nativeinput.footer.usagelimits.OverLimitNewChatDefault
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.store.SelectedModel
@@ -39,6 +42,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -89,12 +93,6 @@ interface DuckAiModelManager {
      */
     suspend fun ensureImageCapableModelSelected(): Boolean
 
-    /**
-     * Pins the user to a provider rather than to one of its models, so they keep following the
-     * server-side default within it. Replaces any earlier [selectModel] pick.
-     */
-    suspend fun selectProvider(provider: ModelProvider)
-
     /** Ignored while `resetModelForNewChats` is on, like [selectModel]. */
     suspend fun selectReasoningMode(mode: ReasoningMode)
 
@@ -115,6 +113,9 @@ class RealDuckAiModelManager @Inject constructor(
     private val duckChatFeature: Lazy<DuckChatFeature>,
     private val duckChatPixels: Lazy<DuckChatPixels>,
     private val cookiesManager: CookieManagerProvider,
+    private val usageLimitsRepository: DuckAiUsageLimitsRepository,
+    private val userDefaultModelRepository: UserDefaultModelRepository,
+    private val currentTimeProvider: CurrentTimeProvider,
     private val dispatcherProvider: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : DuckAiModelManager {
@@ -129,6 +130,13 @@ class RealDuckAiModelManager @Inject constructor(
     // consistent view of the previous state.
     private val stateMutex = Mutex()
     private var selectionRevision = 0L
+
+    // The new-chat default's inputs, kept so a usage-limits or setting change can re-derive it without a fetch.
+    // The models stay in endpoint order so the first-accessible fallback matches a fetch. Guarded by stateMutex.
+    private var endpointModels: List<AIChatModel> = emptyList()
+    private var remoteNewChatDefault: RemoteNewChatDefault? = null
+    private var overLimitDefault: OverLimitNewChatDefault? = null
+    private var userDefaultModel: UserDefaultModel? = null
 
     init {
         appCoroutineScope.launch(dispatcherProvider.io()) {
@@ -159,6 +167,20 @@ class RealDuckAiModelManager @Inject constructor(
                 logcat { "Duck.ai Model Manager: subscription state changed, re-fetching models" }
                 fetchModels()
             }
+    }
+
+    // Started by fetchModels, since the over-limit default is ignored until models load. The usage snapshot is
+    // only rewritten when the page runs, so the reset is checked whenever the default is derived, including on each fetch.
+    private val overLimitDefaultObserver = appCoroutineScope.launch(dispatcherProvider.io(), start = CoroutineStart.LAZY) {
+        if (!resetsModelForNewChats()) return@launch
+        usageLimitsRepository.usageLimits(BrowserMode.REGULAR)
+            .map { it?.newChatDefault }
+            .distinctUntilChanged()
+            .collect { overLimit -> applyOverLimitDefault(overLimit) }
+    }
+
+    private val userDefaultObserver = appCoroutineScope.launch(dispatcherProvider.io(), start = CoroutineStart.LAZY) {
+        userDefaultModelRepository.observe().collect { userDefault -> applyUserDefault(userDefault) }
     }
 
     /**
@@ -202,8 +224,10 @@ class RealDuckAiModelManager @Inject constructor(
 
     override suspend fun fetchModels() {
         subscriptionChangeObserver.start()
+        overLimitDefaultObserver.start()
         withContext(dispatcherProvider.io()) {
             try {
+                if (userDefaultModelRepository.isUserDefaultEnabled()) userDefaultObserver.start()
                 val userTier = resolveUserTier()
                 val response = fetchModelsResponse()
                 val isSubscriptionEligible = runCatching {
@@ -228,46 +252,96 @@ class RealDuckAiModelManager @Inject constructor(
                 val attachmentLimits = resolveAttachmentLimits(response.attachmentLimits, userTier)
                 val resetForNewChats = resetsModelForNewChats()
                 stateMutex.withLock {
-                    // Selection is resolved before sorting so the derived default keeps following
-                    // endpoint order, and only the picker's display order changes.
-                    val newChatDefault = if (resetForNewChats) NewChatDefaults.preferred(userTier, response.newChatDefault) else null
-                    val selectedModelId = if (newChatDefault != null) {
-                        NewChatDefaults.modelId(userTier, newChatDefault, models)
-                    } else {
-                        resolveSelection(models)
-                    }
-                    val displayModels = models.sortLabelledFirst()
-                    val selectedModel = models.find { it.id == selectedModelId }
-                    val available = ReasoningResolver.availableModes(
-                        supported = selectedModel?.supportedReasoningEfforts.orEmpty(),
-                        effortAccess = selectedModel?.reasoningEffortAccess.orEmpty(),
-                        isEligible = isSubscriptionEligible,
-                    )
-                    val nextReasoningMode = if (newChatDefault != null) {
-                        NewChatDefaults.reasoningMode(newChatDefault, selectedModelId, available)
-                    } else {
-                        validateAndPersistReasoningMode(_modelState.value.selectedReasoningMode, available)
-                    }
-
-                    _modelState.value = _modelState.value.copy(
-                        models = displayModels,
-                        selectedModelId = selectedModelId,
-                        selectedModelShortName = selectedModel?.shortName,
+                    val fetched = _modelState.value.copy(
+                        models = models.sortLabelledFirst(),
                         userTier = userTier,
                         isSubscriptionEligible = isSubscriptionEligible,
                         isFreeTrialEligible = isFreeTrialEligible,
                         attachmentLimits = attachmentLimits,
-                        selectedReasoningMode = nextReasoningMode,
-                        availableReasoningModes = available,
-                        newChatDefault = newChatDefault,
                     )
-                    logcat { "Duck.ai Model Manager: fetched ${displayModels.size} models, tier=$userTier, selected=$selectedModelId" }
+                    _modelState.value = if (resetForNewChats) {
+                        endpointModels = models
+                        remoteNewChatDefault = response.newChatDefault
+                        fetched.withNewChatDefault()
+                    } else {
+                        // Selection is resolved on the endpoint order so the derived default keeps following
+                        // it, and only the picker's display order changes.
+                        val selectedModelId = resolveSelection(models)
+                        val selectedModel = models.find { it.id == selectedModelId }
+                        val available = ReasoningResolver.availableModes(
+                            supported = selectedModel?.supportedReasoningEfforts.orEmpty(),
+                            effortAccess = selectedModel?.reasoningEffortAccess.orEmpty(),
+                            isEligible = isSubscriptionEligible,
+                        )
+                        fetched.copy(
+                            selectedModelId = selectedModelId,
+                            selectedModelShortName = selectedModel?.shortName,
+                            selectedReasoningMode = validateAndPersistReasoningMode(fetched.selectedReasoningMode, available),
+                            availableReasoningModes = available,
+                            newChatDefault = null,
+                        )
+                    }
+                    logcat {
+                        "Duck.ai Model Manager: fetched ${models.size} models, tier=$userTier, selected=${_modelState.value.selectedModelId}"
+                    }
                 }
             } catch (e: Exception) {
                 logcat { "Duck.ai Model Manager: failed to fetch models: ${e.message}" }
                 if (resetsModelForNewChats()) stateMutex.withLock { selectHardcodedDefaultWhileModelsMissing() }
             }
         }
+    }
+
+    /**
+     * Applies the latest defaults to the cached models. Callers hold [stateMutex].
+     */
+    private fun ModelState.withNewChatDefault(): ModelState {
+        if (userDefaultModel != null && !userDefaultModelRepository.isUserDefaultEnabled()) userDefaultModel = null
+        val newChatDefault = NewChatDefaults.preferred(
+            userTier,
+            remoteNewChatDefault,
+            overLimitDefault,
+            endpointModels,
+            nowMillis = currentTimeProvider.currentTimeMillis(),
+            userDefault = userDefaultModel,
+        )
+        val selectedModelId = NewChatDefaults.modelId(userTier, newChatDefault, endpointModels)
+        val selectedModel = endpointModels.find { it.id == selectedModelId }
+        val available = ReasoningResolver.availableModes(
+            supported = selectedModel?.supportedReasoningEfforts.orEmpty(),
+            effortAccess = selectedModel?.reasoningEffortAccess.orEmpty(),
+            isEligible = isSubscriptionEligible,
+        )
+        return copy(
+            selectedModelId = selectedModelId,
+            selectedModelShortName = selectedModel?.shortName,
+            selectedReasoningMode = NewChatDefaults.reasoningMode(newChatDefault, selectedModelId, available),
+            availableReasoningModes = available,
+            newChatDefault = newChatDefault,
+        )
+    }
+
+    /** Before a fetch the hardcoded default stands, and with the flag off there is no new-chat default to move. */
+    private suspend fun applyOverLimitDefault(overLimit: OverLimitNewChatDefault?) = stateMutex.withLock {
+        overLimitDefault = overLimit
+        if (endpointModels.isEmpty() || _modelState.value.newChatDefault == null) return@withLock
+        _modelState.value = _modelState.value.withNewChatDefault()
+        logcat { "Duck.ai Model Manager: over-limit default ${overLimit?.modelId}, selected=${_modelState.value.selectedModelId}" }
+    }
+
+    private suspend fun applyUserDefault(userDefault: UserDefaultModel?) = stateMutex.withLock {
+        val state = _modelState.value
+        if (!userDefaultModelRepository.isUserDefaultEnabled()) {
+            userDefaultModel = null
+            val current = state.newChatDefault
+            if (current != null && current.userDefaultOutcome != UserDefaultOutcome.NONE) {
+                _modelState.value = state.copy(newChatDefault = current.copy(userDefaultOutcome = UserDefaultOutcome.NONE))
+            }
+            return@withLock
+        }
+        userDefaultModel = userDefault
+        if (endpointModels.isEmpty() || state.newChatDefault == null) return@withLock
+        _modelState.value = state.withNewChatDefault()
     }
 
     /**
@@ -308,7 +382,7 @@ class RealDuckAiModelManager @Inject constructor(
     }
 
     /**
-     * Only an explicit pick in [selectModel] or [selectProvider] is persisted. The default is
+     * Only an explicit pick in [selectModel], or a provider an earlier onboarding stored, is persisted. The default is
      * re-derived from every response so that reordering the list, or promoting a new default,
      * reaches users who never picked a model. A persisted model pick that is gone from the response,
      * or no longer accessible, is dropped rather than replaced, so we don't turn our fallback into a
@@ -378,22 +452,6 @@ class RealDuckAiModelManager @Inject constructor(
             } ?: return@withLock false
             persistModelSelection(imageCapableModel)
             true
-        }
-    }
-
-    override suspend fun selectProvider(provider: ModelProvider) {
-        if (resetsModelForNewChats()) return
-        withContext(dispatcherProvider.io()) {
-            stateMutex.withLock {
-                selectionRevision++
-                dataStore.setSelectedModel(null)
-                dataStore.setSelectedProvider(provider.name)
-
-                val models = _modelState.value.models
-                val selectedModelId = resolveSelection(models)
-                publishSelection(modelId = selectedModelId, model = models.find { it.id == selectedModelId })
-                logcat { "Duck.ai Model Manager: selected provider ${provider.name}, resolved model $selectedModelId" }
-            }
         }
     }
 
