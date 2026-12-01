@@ -394,7 +394,7 @@ class SyncActivity : DuckDuckGoActivity() {
     }
 
     private fun renderNewDeviceBanner(banner: NewDeviceBanner?) {
-        binding.includeNewDeviceBanner.apply {
+        binding.includeEnabledView.includeNewDeviceBanner.apply {
             root.isVisible = banner != null
             if (banner == null) return
             newDeviceBannerTitle.text = banner.title(resources)
@@ -403,7 +403,7 @@ class SyncActivity : DuckDuckGoActivity() {
     }
 
     private fun renderNewLoginNotifications(state: NewLoginNotificationsViewState?) {
-        binding.includeNewLoginNotificationsCard.root.isVisible = state?.showCard == true
+        binding.includeEnabledView.includeNewLoginNotificationsCard.root.isVisible = state?.showCard == true
         binding.includeEnabledView.newLoginNotificationsItem.apply {
             isVisible = state != null
             if (state != null) quietlySetIsChecked(state.switchOn, newLoginNotificationsListener)
@@ -713,7 +713,7 @@ class SyncActivity : DuckDuckGoActivity() {
     }
 
     private fun configureNewLoginNotificationsCard() {
-        binding.includeNewLoginNotificationsCard.apply {
+        binding.includeEnabledView.includeNewLoginNotificationsCard.apply {
             newLoginNotificationsCardEnable.setOnClickListener {
                 viewModel.onEnableNotificationsClicked(shouldShowNotificationPermissionRationale())
             }
@@ -725,7 +725,7 @@ class SyncActivity : DuckDuckGoActivity() {
         Build.VERSION.SDK_INT >= 33 && ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.POST_NOTIFICATIONS)
 
     private fun configureNewDeviceBanner() {
-        binding.includeNewDeviceBanner.apply {
+        binding.includeEnabledView.includeNewDeviceBanner.apply {
             newDeviceBannerReview.setOnClickListener { viewModel.onNewDeviceBannerReviewClicked() }
             newDeviceBannerClose.setOnClickListener { viewModel.onNewDeviceBannerCloseClicked() }
         }
