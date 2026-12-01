@@ -25,6 +25,8 @@
     <string name="ageSignalsDevSelect">Select</string>
     <string name="ageSignalsDevCancel">Cancel</string>
     <string name="ageSignalsDevRunNow">Run now</string>
+    <string name="ageSignalsDevSimulatedResult">Simulated result (not recorded)</string>
+    <string name="ageSignalsDevNotRun">Not run</string>
 
     <string name="ageSignalsScenarioRealPlay">Real Play</string>
     <string name="ageSignalsScenarioNotApplicable">Not applicable</string>

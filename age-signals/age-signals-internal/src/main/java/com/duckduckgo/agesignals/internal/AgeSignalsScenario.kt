@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.agesignals.impl
+package com.duckduckgo.agesignals.internal
 
 import androidx.annotation.StringRes
+import com.duckduckgo.agesignals.impl.AgeSignalsError
 import com.duckduckgo.agesignals.impl.AgeSignalsError.APP_NOT_OWNED
 import com.duckduckgo.agesignals.impl.AgeSignalsError.INTERNAL_ERROR
 import com.duckduckgo.agesignals.impl.AgeSignalsError.NETWORK_ERROR
+import com.duckduckgo.agesignals.impl.Step
 import com.duckduckgo.agesignals.impl.Step.APPLICABLE_FEATURES
 import com.duckduckgo.agesignals.impl.Step.CHECK_SIGNALS
 import com.duckduckgo.agesignals.impl.Step.REQUEST_ACCESS
@@ -37,7 +39,7 @@ internal data class FakeResponses(
     val failure: Pair<Step, AgeSignalsError>? = null,
 )
 
-enum class AgeSignalsScenario(@StringRes val title: Int, internal val fake: FakeResponses?) {
+internal enum class AgeSignalsScenario(@StringRes val title: Int, val fake: FakeResponses?) {
     REAL_PLAY(R.string.ageSignalsScenarioRealPlay, null),
     NOT_APPLICABLE(R.string.ageSignalsScenarioNotApplicable, FakeResponses(mandatorySharing = false)),
     NOT_SHARED(R.string.ageSignalsScenarioNotShared, FakeResponses(accessStatus = AgeSignalsStatus.NOT_SHARED)),

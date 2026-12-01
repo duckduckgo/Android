@@ -17,7 +17,6 @@
 plugins {
     id 'com.android.library'
     id 'dev.zacsweers.metro'
-    id 'com.google.devtools.ksp'
 }
 
 apply from: "$rootProject.projectDir/gradle/android-library.gradle"
@@ -27,18 +26,8 @@ android {
 }
 
 dependencies {
-    ksp project(':codegen-ksp')
-    implementation project(path: ':codegen-annotations')
     implementation project(path: ':di')
     implementation project(path: ':common-utils')
-    implementation project(path: ':design-system')
-    implementation project(path: ':app-build-config-api')
-    implementation project(path: ':internal-features-api')
-    implementation project(path: ':navigation-api')
-
-    implementation AndroidX.appCompat
-    implementation AndroidX.constraintLayout
-    implementation Google.android.material
     implementation "com.squareup.logcat:logcat:_"
 
     implementation KotlinX.coroutines.core

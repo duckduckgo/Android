@@ -72,6 +72,12 @@
                 android:layout_marginHorizontal="@dimen/keyline_4"
                 android:text="@string/ageSignalsDevRunNow" />
 
+            <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+                android:id="@+id/simulatedResult"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:primaryText="@string/ageSignalsDevSimulatedResult" />
+
         </LinearLayout>
 
     </ScrollView>
