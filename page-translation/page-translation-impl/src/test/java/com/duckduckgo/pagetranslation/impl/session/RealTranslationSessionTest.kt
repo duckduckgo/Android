@@ -365,6 +365,23 @@ class RealTranslationSessionTest {
     }
 
     @Test
+    fun reportNothingOnceTheSessionEndedWhileTheDownloadWasBeingQueued() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        val queuing = CompletableDeferred<Unit>()
+        whenever(scheduler.download(PAIR)).doSuspendableAnswer {
+            queuing.await()
+            null
+        }
+        translate()
+
+        session.end()
+        queuing.complete(Unit)
+        runCurrent()
+
+        assertEquals(Downloading(progress = 0f), state.value)
+    }
+
+    @Test
     fun goBackToIdleWhenTheDownloadIsCanceled() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
         translate()

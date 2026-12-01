@@ -35,6 +35,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
@@ -150,7 +152,9 @@ class RealTranslationSession(
         reportState(SessionState.Downloading(progress = 0f))
 
         // the download outlives the session, so ending the session must not stop it from being queued
-        val downloadId = withContext(NonCancellable) { scheduler.download(pair) } ?: return false
+        val downloadId = withContext(NonCancellable) { scheduler.download(pair) }
+        currentCoroutineContext().ensureActive()
+        if (downloadId == null) return false
 
         val end = scheduler.getDownloadStateFlow(downloadId)
             .onEach {
