@@ -39,13 +39,13 @@ class TabMenu @Inject constructor(
     private val content = MutableStateFlow(TabContent.Other)
     private var visible = false
 
-    private val snapshot: Flow<TabTranslationSnapshot> = combine(source.menuOffer, source.pair, source.state, ::TabTranslationSnapshot)
+    private val snapshot: Flow<TabTranslationSnapshot> = combine(source.menuOffer, source.pair, tabTranslation.state, ::TabTranslationSnapshot)
 
     val viewState: Flow<TranslationMenuViewState> = combine(content, snapshot, resolver::resolve).distinctUntilChanged()
 
     private fun current(): TranslationMenuViewState = resolver.resolve(
         content.value,
-        TabTranslationSnapshot(source.menuOffer.value, source.pair.value, source.state.value),
+        TabTranslationSnapshot(source.menuOffer.value, source.pair.value, tabTranslation.state.value),
     )
 
     fun onTabStateChanged(isVisible: Boolean, content: TabContent) {

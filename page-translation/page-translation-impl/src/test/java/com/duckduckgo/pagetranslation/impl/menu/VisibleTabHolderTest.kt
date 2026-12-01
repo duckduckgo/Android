@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -37,23 +38,25 @@ class VisibleTabHolderTest {
     private val pair = LanguagePair("es", "en")
     private val holder = RealVisibleTabHolder(TestScope(UnconfinedTestDispatcher()))
 
-    private class FakeSource(
-        offer: TranslationOffer = TranslationOffer.BannerAndMenuRow,
-        pair: LanguagePair? = LanguagePair("es", "en"),
-        state: SessionState = SessionState.Idle,
-    ) : TranslationMenuSource {
-        override val menuOffer = MutableStateFlow(offer)
-        override val pair = MutableStateFlow(pair)
-        override val state = MutableStateFlow(state)
+    private class FakeSource : TranslationMenuSource {
+        override val menuOffer = MutableStateFlow(TranslationOffer.BannerAndMenuRow)
+        override val pair = MutableStateFlow<LanguagePair?>(LanguagePair("es", "en"))
+        override val state = MutableStateFlow<SessionState>(SessionState.Idle)
         var showOriginalCalls = 0
         override fun showOriginal() {
             showOriginalCalls++
         }
     }
 
-    private val tabTranslation: TabTranslation = mock()
+    private val source = FakeSource()
+    private lateinit var tabTranslation: TabTranslation
 
-    private fun tab(source: FakeSource = FakeSource()) = TabMenu(source, tabTranslation, holder, RealTranslationMenuViewStateResolver())
+    private fun tab(state: SessionState = SessionState.Idle) = tab(MutableStateFlow(state))
+
+    private fun tab(states: MutableStateFlow<SessionState>): TabMenu {
+        tabTranslation = mock { on { state } doReturn states }
+        return TabMenu(source, tabTranslation, holder, RealTranslationMenuViewStateResolver())
+    }
 
     private val translate = TranslationMenuViewState.Translate("en", enabled = true)
 
@@ -71,10 +74,10 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenVisibleTabsSessionChangesThenRowFollows() {
-        val source = FakeSource()
-        tab(source).onTabStateChanged(isVisible = true, TabContent.WebPage)
+        val states = MutableStateFlow<SessionState>(SessionState.Idle)
+        tab(states).onTabStateChanged(isVisible = true, TabContent.WebPage)
 
-        source.state.value = SessionState.Translated
+        states.value = SessionState.Translated
 
         assertEquals(TranslationMenuViewState.ShowOriginal, holder.viewState.value)
     }
@@ -90,7 +93,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenNewTabShowsBeforeOldTabHidesThenOldHideDoesNotClearIt() {
-        val old = tab(FakeSource(state = SessionState.Translated))
+        val old = tab(SessionState.Translated)
         val new = tab()
         old.onTabStateChanged(isVisible = true, TabContent.WebPage)
 
@@ -102,7 +105,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenOldTabHidesBeforeNewTabShowsThenNewTabIsExposed() {
-        val old = tab(FakeSource(state = SessionState.Translated))
+        val old = tab(SessionState.Translated)
         val new = tab()
         old.onTabStateChanged(isVisible = true, TabContent.WebPage)
 
@@ -155,7 +158,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenRowTappedWhileDownloadingThenNothingHappens() {
-        tab(FakeSource(state = SessionState.Downloading(progress = 0f))).onTabStateChanged(isVisible = true, TabContent.WebPage)
+        tab(SessionState.Downloading(progress = 0f)).onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         holder.onRowTapped()
 
@@ -164,8 +167,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenRowTappedOnShowOriginalThenShowsOriginal() {
-        val source = FakeSource(state = SessionState.Translated)
-        tab(source).onTabStateChanged(isVisible = true, TabContent.WebPage)
+        tab(SessionState.Translated).onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         holder.onRowTapped()
 
