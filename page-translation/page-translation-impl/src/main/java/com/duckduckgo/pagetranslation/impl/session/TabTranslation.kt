@@ -32,12 +32,13 @@ interface TabTranslation {
     val state: StateFlow<SessionState>
 
     /**
-     * Starts a session for the document whose `performance.timeOrigin` is [timeOrigin], ending the previous one. Translates it
-     * straight away when a [retry] reloaded the page. Does nothing for the document the current session already belongs to,
-     * because the page can report it more than once.
+     * The tab's main frame finished loading the document whose `performance.timeOrigin` is [timeOrigin]. Report every document,
+     * whether or not translation is offered for it, because each one is paired with its navigation's [onNavigationStarted]. Starts
+     * a session for it, ending the previous one, and translates it straight away when a [retry] reloaded the page. A document that's
+     * reported again keeps its session.
      */
     @MainThread
-    fun startSession(timeOrigin: Double)
+    fun onDocumentLoaded(timeOrigin: Double)
 
     /** Ends the current session, if any, and drops its results. */
     @MainThread
@@ -45,7 +46,7 @@ interface TabTranslation {
 
     /**
      * The tab started a navigation. Each navigation reports exactly one, but it can arrive after its document's session started,
-     * so the first one owed to the current session keeps it and any other one ends it. History API navigations aren't reported.
+     * so the first one owed to the current document's session keeps it and any other one ends it. History API navigations aren't reported.
      */
     @MainThread
     fun onNavigationStarted()
@@ -86,7 +87,7 @@ class RealTabTranslation @Inject constructor(
 
     private var tabState: TabState = TabState.NoDocument(sawNavigationStart = false)
 
-    override fun startSession(timeOrigin: Double) {
+    override fun onDocumentLoaded(timeOrigin: Double) {
         val startsOwed = when (val current = tabState) {
             is TabState.Active -> if (current.timeOrigin == timeOrigin) return else current.startsOwed + 1
             is TabState.NoDocument -> if (current.sawNavigationStart) 0 else 1

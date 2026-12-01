@@ -32,7 +32,7 @@ import kotlin.random.Random
 class TabTranslationEventOrderTest {
 
     @Test
-    fun keepOnlyTheLastDetectedDocumentsSession() {
+    fun keepOnlyTheLastLoadedDocumentsSession() {
         repeat(SEEDS) { seed -> Scenario(seed).run(withRetry = false) }
     }
 
@@ -50,18 +50,18 @@ class TabTranslationEventOrderTest {
         private var document = 0
 
         fun run(withRetry: Boolean) {
-            var isDetected = loadDocuments(count = 1 + random.nextInt(4), previousIsDetected = true)
+            var isLoaded = loadDocuments(count = 1 + random.nextInt(4), previousIsLoaded = true)
             var retry: Retry? = null
-            if (withRetry && isDetected) {
+            if (withRetry && isLoaded) {
                 retry = failAndRetry()
-                isDetected = loadDocument(isRetryReload = true, previousIsDetected = true, failed = retry.failed)
-                retry.isReloadDetected = isDetected
-                if (random.nextBoolean()) isDetected = loadDocuments(count = 1, previousIsDetected = isDetected)
+                isLoaded = loadDocument(isRetryReload = true, previousIsLoaded = true, failed = retry.failed)
+                retry.isReloadLoaded = isLoaded
+                if (random.nextBoolean()) isLoaded = loadDocuments(count = 1, previousIsLoaded = isLoaded)
             }
             while (undeliveredStarts.isNotEmpty()) deliverStart()
 
             val live = factory.sessions.filterNot { it.isEnded }
-            if (isDetected) {
+            if (isLoaded) {
                 check(live.map { it.timeOrigin } == listOf(timeOrigin(document))) { "the last document's session isn't the only one alive" }
             } else {
                 check(live.isEmpty()) { "a session outlived the last navigation" }
@@ -70,21 +70,21 @@ class TabTranslationEventOrderTest {
             checkEndedSessionsAreIgnored()
         }
 
-        private fun loadDocuments(count: Int, previousIsDetected: Boolean): Boolean {
-            var isDetected = previousIsDetected
-            repeat(count) { isDetected = loadDocument(isRetryReload = false, previousIsDetected = isDetected, failed = null) }
-            return isDetected
+        private fun loadDocuments(count: Int, previousIsLoaded: Boolean): Boolean {
+            var isLoaded = previousIsLoaded
+            repeat(count) { isLoaded = loadDocument(isRetryReload = false, previousIsLoaded = isLoaded, failed = null) }
+            return isLoaded
         }
 
-        private fun loadDocument(isRetryReload: Boolean, previousIsDetected: Boolean, failed: Int?): Boolean {
+        private fun loadDocument(isRetryReload: Boolean, previousIsLoaded: Boolean, failed: Int?): Boolean {
             document++
             if (!isRetryReload) navigate(document) else undeliveredStarts.addLast(document).also { log += "reload($document)" }
-            if (failed != null && random.nextBoolean()) detect(failed)
-            // a start that no detection follows can't be told apart from the next document's, so it must arrive first
-            if (!previousIsDetected) while (undeliveredStarts.isNotEmpty()) deliverStart()
-            val detections = if (random.nextInt(4) == 0) 0 else 1 + random.nextInt(2)
-            repeat(detections) { detect(document) }
-            return detections > 0
+            if (failed != null && random.nextBoolean()) reportLoaded(failed)
+            // a navigation that never finishes loading, like a download, can't be told apart from the next document's late start
+            if (!previousIsLoaded) while (undeliveredStarts.isNotEmpty()) deliverStart()
+            val loads = if (random.nextInt(4) == 0) 0 else 1 + random.nextInt(2)
+            repeat(loads) { reportLoaded(document) }
+            return loads > 0
         }
 
         private fun failAndRetry(): Retry {
@@ -103,10 +103,10 @@ class TabTranslationEventOrderTest {
             undeliveredStarts.addLast(document)
         }
 
-        private fun detect(document: Int) {
+        private fun reportLoaded(document: Int) {
             deliverSomeStarts()
-            log += "detect($document)"
-            tabTranslation.startSession(timeOrigin(document))
+            log += "reportLoaded($document)"
+            tabTranslation.onDocumentLoaded(timeOrigin(document))
             check(factory.sessions.count { !it.isEnded } <= 1) { "two sessions are alive" }
         }
 
@@ -123,7 +123,7 @@ class TabTranslationEventOrderTest {
             val retried = factory.sessions.drop(retry.sessionsBefore)
             check(retried.none { it.timeOrigin == timeOrigin(retry.failed) }) { "the failed document got a session again" }
             val translations = retried.filter { PAIR in it.translated }.map { it.timeOrigin }
-            val expected = if (retry.isReloadDetected) listOf(timeOrigin(retry.failed + 1)) else emptyList()
+            val expected = if (retry.isReloadLoaded) listOf(timeOrigin(retry.failed + 1)) else emptyList()
             check(translations == expected) { "the retry translated $translations instead of $expected" }
         }
 
@@ -139,7 +139,7 @@ class TabTranslationEventOrderTest {
     }
 
     private class Retry(val failed: Int, val failedSession: RecordingSession, val sessionsBefore: Int) {
-        var isReloadDetected = false
+        var isReloadLoaded = false
     }
 
     private class RecordingSessionFactory : TranslationSessionFactory {
