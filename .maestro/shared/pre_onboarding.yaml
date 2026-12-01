@@ -19,7 +19,7 @@ appId: com.duckduckgo.mobile.android
       visible:
         id: "downloadReasonTitle"
     commands:
-      - runFlow: pre_onboarding_segmented_block_ads.yaml
+      - runFlow: pre_onboarding_segmented_search.yaml
 - runFlow:
     when:
       true: ${output.segmentedOnboardingShown == false}

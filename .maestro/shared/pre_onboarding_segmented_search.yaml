@@ -1,17 +1,13 @@
 appId: com.duckduckgo.mobile.android
 ---
-# Segmented onboarding, "Block ads" path with every default kept (see NewUserOnboardingPlanProvider.segmentedBlockAdsPlan).
+# Segmented onboarding, "Search" path with every default kept (see NewUserOnboardingPlanProvider.segmentedSearchPlan).
 # Entered from pre_onboarding.yaml once the "Set things up your way" download-reason screen is visible;
 # inherits SET_AS_DEFAULT from the caller.
 - evalScript: ${output.segmentedOnboardingShown = true}
-# "Block ads and pop-ups" option; matched by id because the label wraps onto two lines.
 - tapOn:
-    id: "downloadReasonOptionBlockAds"
+    id: "downloadReasonOptionSearch"
 - tapOn: "next"
 - runFlow: ../onboarding/steps/default_browser_prompt.yaml
-- assertVisible:
-    id: "preferenceSelectorTitle"
-- tapOn: "next"
 - runFlow: ../onboarding/steps/widget_not_now.yaml
 - runFlow: ../onboarding/steps/skip_password_import.yaml
 - assertVisible:
