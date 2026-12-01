@@ -14,16 +14,14 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.agesignals.impl.dev
+package com.duckduckgo.agesignals.internal
 
 import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.agesignals.impl.AgeSignalsChecker
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario
-import com.duckduckgo.agesignals.impl.AgeSignalsScenarioStore
+import com.duckduckgo.agesignals.impl.AgeSignalsFlow
 import com.duckduckgo.agesignals.impl.AgeSignalsStore
-import com.duckduckgo.agesignals.impl.R
-import com.duckduckgo.agesignals.impl.databinding.ActivityAgeSignalsDevSettingsBinding
+import com.duckduckgo.agesignals.internal.databinding.ActivityAgeSignalsDevSettingsBinding
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
@@ -49,12 +47,11 @@ class AgeSignalsDevSettingsActivity : DuckDuckGoActivity() {
     lateinit var store: AgeSignalsStore
 
     @Inject
-    lateinit var scenarioStore: AgeSignalsScenarioStore
-
-    @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
 
     private val binding: ActivityAgeSignalsDevSettingsBinding by viewBinding()
+
+    private var scenario = AgeSignalsScenario.REAL_PLAY
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,16 +62,39 @@ class AgeSignalsDevSettingsActivity : DuckDuckGoActivity() {
         edgeToEdgeHandler.applyScrollableNavigationBarInsets(binding.contentScrollView)
         setupToolbar(binding.includeToolbar.toolbar)
 
-        binding.scenario.setClickListener { lifecycleScope.launch { showScenarioPicker() } }
-        binding.runNow.setOnClickListener {
+        savedInstanceState?.getString(KEY_SCENARIO)?.let { name ->
+            scenario = AgeSignalsScenario.entries.firstOrNull { it.name == name } ?: AgeSignalsScenario.REAL_PLAY
+        }
+        binding.scenario.setSecondaryText(getString(scenario.title))
+        binding.simulatedResult.setSecondaryText(getString(R.string.ageSignalsDevNotRun))
+
+        binding.scenario.setClickListener { showScenarioPicker() }
+        binding.runNow.setOnClickListener { lifecycleScope.launch { runNow() } }
+        binding.clearStored.setOnClickListener {
             lifecycleScope.launch {
-                binding.runNow.isEnabled = false
-                checker.check { this@AgeSignalsDevSettingsActivity }
+                store.clear()
                 render()
-                binding.runNow.isEnabled = true
             }
         }
         lifecycleScope.launch { render() }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_SCENARIO, scenario.name)
+    }
+
+    private suspend fun runNow() {
+        binding.runNow.isEnabled = false
+        val fake = scenario.fake
+        if (fake == null) {
+            checker.check { this }
+            render()
+        } else {
+            val outcome = AgeSignalsFlow.run(fake.toFakeManager()) { this }
+            binding.simulatedResult.setSecondaryText("$outcome")
+        }
+        binding.runNow.isEnabled = true
     }
 
     private suspend fun render() {
@@ -84,23 +104,19 @@ class AgeSignalsDevSettingsActivity : DuckDuckGoActivity() {
             store.lastFailure()?.let { "${it.step} / ${it.error} at ${formatTime(it.failureAt)}" } ?: never,
         )
         binding.lastPrompt.setSecondaryText(store.lastPromptShownAt()?.let { formatTime(it) } ?: never)
-        binding.scenario.setSecondaryText(getString(scenarioStore.scenario().title))
     }
 
-    private suspend fun showScenarioPicker() {
-        val current = scenarioStore.scenario()
+    private fun showScenarioPicker() {
         RadioListAlertDialogBuilder(this)
             .setTitle(R.string.ageSignalsDevScenario)
-            .setOptions(AgeSignalsScenario.entries.map { RadioListOption(it.title, isSelected = it == current) })
+            .setOptions(AgeSignalsScenario.entries.map { RadioListOption(it.title, isSelected = it == scenario) })
             .setPositiveButton(R.string.ageSignalsDevSelect)
             .setNegativeButton(R.string.ageSignalsDevCancel)
             .addEventListener(
                 object : RadioListAlertDialogBuilder.EventListener() {
                     override fun onPositiveButtonClicked(selectedItem: Int) {
-                        lifecycleScope.launch {
-                            scenarioStore.setScenario(AgeSignalsScenario.entries[selectedItem - 1])
-                            render()
-                        }
+                        scenario = AgeSignalsScenario.entries[selectedItem - 1]
+                        binding.scenario.setSecondaryText(getString(scenario.title))
                     }
                 },
             )
@@ -109,6 +125,10 @@ class AgeSignalsDevSettingsActivity : DuckDuckGoActivity() {
 
     private fun formatTime(millis: Long): String =
         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM).format(Date(millis))
+
+    private companion object {
+        const val KEY_SCENARIO = "scenario"
+    }
 }
 
 data object AgeSignalsDevSettingsScreen : GlobalActivityStarter.ActivityParams {

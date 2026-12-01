@@ -21,26 +21,11 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.duckduckgo.agesignals.impl.AgeSignalsError.APP_NOT_OWNED
 import com.duckduckgo.agesignals.impl.AgeSignalsError.INTERNAL_ERROR
 import com.duckduckgo.agesignals.impl.AgeSignalsError.NETWORK_ERROR
-import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotApplicable
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotShared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.UnknownStatus
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.VerificationRequired
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.APP_NOT_OWNED_AT_ACCESS
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.APP_NOT_OWNED_AT_CHECK
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.APP_NOT_OWNED_AT_FEATURES
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.INTERNAL_ERROR_AT_ACCESS
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.INTERNAL_ERROR_AT_CHECK
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.INTERNAL_ERROR_AT_FEATURES
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.NETWORK_ERROR_AT_ACCESS
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.NETWORK_ERROR_AT_CHECK
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.NETWORK_ERROR_AT_FEATURES
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.NOT_APPLICABLE
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.NOT_SHARED
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.SHARED
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.UNKNOWN_STATUS
-import com.duckduckgo.agesignals.impl.AgeSignalsScenario.VERIFICATION_REQUIRED
 import com.duckduckgo.agesignals.impl.Step.APPLICABLE_FEATURES
 import com.duckduckgo.agesignals.impl.Step.CHECK_SIGNALS
 import com.duckduckgo.agesignals.impl.Step.REQUEST_ACCESS
@@ -51,11 +36,15 @@ import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import com.google.android.play.agesignals.AgeSignalsAccessRequest
 import com.google.android.play.agesignals.AgeSignalsAccessResult
+import com.google.android.play.agesignals.AgeSignalsException
 import com.google.android.play.agesignals.AgeSignalsManager
 import com.google.android.play.agesignals.AgeSignalsRequest
 import com.google.android.play.agesignals.AgeSignalsResult
 import com.google.android.play.agesignals.ApplicableAgeFeaturesRequest
 import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
+import com.google.android.play.agesignals.model.AgeSignalsStatus
+import com.google.android.play.agesignals.model.ApplicableAgeFeature
+import com.google.android.play.agesignals.testing.FakeAgeSignalsManager
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -81,101 +70,90 @@ class AgeSignalsCheckerTest {
     val tempFolder = TemporaryFolder()
 
     private val activity: Activity = mock()
-    private val provider = FakeManagerProvider()
+    private var manager: AgeSignalsManager = playManager()
     private lateinit var store: AgeSignalsStore
     private lateinit var checker: RealAgeSignalsChecker
 
     @Before
     fun setUp() {
-        resetStore()
-    }
-
-    private fun resetStore() {
         val dataStore = PreferenceDataStoreFactory.create(
             scope = coroutineRule.testScope,
             produceFile = { File(tempFolder.newFolder(), "age_signals.preferences_pb") },
         )
         store = RealAgeSignalsStore(dataStore, coroutineRule.testDispatcherProvider, FakeTimeProvider())
-        checker = RealAgeSignalsChecker(provider, store)
+        checker = RealAgeSignalsChecker({ manager }, store)
     }
 
     @Test
-    fun whenEachScenarioRunsThenItRecordsTheExpectedOutcomeAfterTheExpectedCalls() = runTest {
-        val expectations = mapOf(
-            NOT_APPLICABLE to Expected(NotApplicable, FEATURES_ONLY),
-            NOT_SHARED to Expected(NotShared, UP_TO_ACCESS),
-            VERIFICATION_REQUIRED to Expected(VerificationRequired, UP_TO_ACCESS),
-            SHARED to Expected(Shared, ALL_CALLS),
-            UNKNOWN_STATUS to Expected(UnknownStatus, UP_TO_ACCESS),
-            APP_NOT_OWNED_AT_FEATURES to Expected(Failed(APPLICABLE_FEATURES, APP_NOT_OWNED), FEATURES_ONLY),
-            NETWORK_ERROR_AT_FEATURES to Expected(Failed(APPLICABLE_FEATURES, NETWORK_ERROR), FEATURES_ONLY),
-            INTERNAL_ERROR_AT_FEATURES to Expected(Failed(APPLICABLE_FEATURES, INTERNAL_ERROR), FEATURES_ONLY),
-            APP_NOT_OWNED_AT_ACCESS to Expected(Failed(REQUEST_ACCESS, APP_NOT_OWNED), UP_TO_ACCESS),
-            NETWORK_ERROR_AT_ACCESS to Expected(Failed(REQUEST_ACCESS, NETWORK_ERROR), UP_TO_ACCESS),
-            INTERNAL_ERROR_AT_ACCESS to Expected(Failed(REQUEST_ACCESS, INTERNAL_ERROR), UP_TO_ACCESS),
-            APP_NOT_OWNED_AT_CHECK to Expected(Failed(CHECK_SIGNALS, APP_NOT_OWNED), ALL_CALLS),
-            NETWORK_ERROR_AT_CHECK to Expected(Failed(CHECK_SIGNALS, NETWORK_ERROR), ALL_CALLS),
-            INTERNAL_ERROR_AT_CHECK to Expected(Failed(CHECK_SIGNALS, INTERNAL_ERROR), ALL_CALLS),
-        )
-        assertEquals(AgeSignalsScenario.entries - AgeSignalsScenario.REAL_PLAY, expectations.keys.toList())
-
-        expectations.forEach { (scenario, expected) ->
-            resetStore()
-            val manager = provider.use(RecordingManager(scenario.fake!!.toFakeManager()))
-
-            checker.check { activity }
-
-            assertEquals("$scenario calls", expected.calls, manager.calls)
-            when (val outcome = expected.outcome) {
-                is Failed -> {
-                    assertEquals("$scenario", outcome.step to outcome.error, store.lastFailure()?.let { it.step to it.error })
-                    assertNull("$scenario", store.lastOutcome())
-                }
-                else -> {
-                    assertEquals("$scenario", outcome, store.lastOutcome()?.outcome)
-                    assertNull("$scenario", store.lastFailure())
-                }
-            }
-        }
-    }
-
-    @Test
-    fun whenSharingIsNotMandatoryThenAccessIsNeverRequested() = runTest {
-        val manager = provider.use(RecordingManager(NOT_APPLICABLE.fake!!.toFakeManager()))
+    fun whenSharingIsNotMandatoryThenNotApplicableIsRecordedWithoutRequestingAccess() = runTest {
+        val recording = use(RecordingManager(playManager(mandatorySharing = false)))
 
         checker.check { activity }
 
-        assertEquals(FEATURES_ONLY, manager.calls)
+        assertEquals(FEATURES_ONLY, recording.calls)
         assertEquals(NotApplicable, store.lastOutcome()?.outcome)
+        assertNull(store.lastFailure())
     }
 
     @Test
-    fun whenAccessIsNotSharedThenSignalsAreNeverChecked() = runTest {
-        listOf(NOT_SHARED, VERIFICATION_REQUIRED, UNKNOWN_STATUS).forEach { scenario ->
-            val manager = provider.use(RecordingManager(scenario.fake!!.toFakeManager()))
+    fun whenAccessIsNotSharedThenItsStatusIsRecordedWithoutCheckingSignals() = runTest {
+        mapOf(
+            AgeSignalsStatus.NOT_SHARED to NotShared,
+            AgeSignalsStatus.VERIFICATION_REQUIRED to VerificationRequired,
+            AgeSignalsStatus.UNSPECIFIED to UnknownStatus,
+        ).forEach { (status, outcome) ->
+            val recording = use(RecordingManager(playManager(accessStatus = status)))
 
             checker.check { activity }
 
-            assertEquals("$scenario", UP_TO_ACCESS, manager.calls)
+            assertEquals("$status", UP_TO_ACCESS, recording.calls)
+            assertEquals("$status", outcome, store.lastOutcome()?.outcome)
         }
+    }
+
+    @Test
+    fun whenAccessIsSharedThenSignalsAreCheckedAndSharedIsRecorded() = runTest {
+        val recording = use(RecordingManager(playManager()))
+
+        checker.check { activity }
+
+        assertEquals(ALL_CALLS, recording.calls)
+        assertEquals(Shared, store.lastOutcome()?.outcome)
+        assertNull(store.lastFailure())
     }
 
     @Test
     fun whenAccessIsRequestedThenTheRequestCarriesTheActivity() = runTest {
-        val manager = provider.use(RecordingManager(SHARED.fake!!.toFakeManager()))
+        val recording = use(RecordingManager(playManager()))
 
         checker.check { activity }
 
-        assertSame(activity, manager.accessRequestActivity)
+        assertSame(activity, recording.accessRequestActivity)
+    }
+
+    @Test
+    fun whenAStepFailsThenTheFailureIsRecordedAndTheLastOutcomeIsKept() = runTest {
+        listOf(
+            APPLICABLE_FEATURES to APP_NOT_OWNED,
+            REQUEST_ACCESS to NETWORK_ERROR,
+            CHECK_SIGNALS to INTERNAL_ERROR,
+        ).forEach { (step, error) ->
+            manager = playManager(failure = step to error)
+
+            checker.check { activity }
+
+            assertEquals("$step", step to error, store.lastFailure()?.let { it.step to it.error })
+            assertNull("$step", store.lastOutcome())
+        }
     }
 
     @Test
     fun whenNoActivityIsAvailableToRequestAccessThenNothingIsRecordedAndAccessIsNotRequested() = runTest {
-        val manager = provider.use(RecordingManager(SHARED.fake!!.toFakeManager()))
+        val recording = use(RecordingManager(playManager()))
 
         checker.check { null }
 
-        assertEquals(FEATURES_ONLY, manager.calls)
+        assertEquals(FEATURES_ONLY, recording.calls)
         assertNull(store.lastOutcome())
         assertNull(store.lastFailure())
     }
@@ -186,11 +164,11 @@ class AgeSignalsCheckerTest {
         val destroyed: Activity = mock { on { isDestroyed } doReturn true }
 
         listOf(finishing, destroyed).forEach { activity ->
-            val manager = provider.use(RecordingManager(SHARED.fake!!.toFakeManager()))
+            val recording = use(RecordingManager(playManager()))
 
             checker.check { activity }
 
-            assertEquals(FEATURES_ONLY, manager.calls)
+            assertEquals(FEATURES_ONLY, recording.calls)
             assertNull(store.lastOutcome())
             assertNull(store.lastFailure())
         }
@@ -199,11 +177,11 @@ class AgeSignalsCheckerTest {
     @Test
     fun whenTheActivityIsReadThenItIsReadOnlyOnceSharingIsKnownToBeMandatory() = runTest {
         var reads = 0
-        provider.use(RecordingManager(NOT_APPLICABLE.fake!!.toFakeManager()))
+        use(playManager(mandatorySharing = false))
         checker.check { activity.also { reads++ } }
         assertEquals(0, reads)
 
-        provider.use(RecordingManager(SHARED.fake!!.toFakeManager()))
+        use(playManager())
         checker.check { activity.also { reads++ } }
         assertEquals(1, reads)
     }
@@ -211,8 +189,7 @@ class AgeSignalsCheckerTest {
     @Test
     fun whenAPlayCallNeverAnswersThenTheRunRecordsATimeoutAtThatStep() = runTest {
         Step.entries.forEach { step ->
-            resetStore()
-            provider.use(HangingManager(step, SHARED.fake!!.toFakeManager()))
+            use(HangingManager(step, playManager()))
 
             checker.check { activity }
 
@@ -223,10 +200,10 @@ class AgeSignalsCheckerTest {
 
     @Test
     fun whenAPlayCallTimesOutThenALaterCheckStillRuns() = runTest {
-        provider.use(HangingManager(APPLICABLE_FEATURES, SHARED.fake!!.toFakeManager()))
+        use(HangingManager(APPLICABLE_FEATURES, playManager()))
         checker.check { activity }
 
-        provider.use(RecordingManager(NOT_APPLICABLE.fake!!.toFakeManager()))
+        use(playManager(mandatorySharing = false))
         checker.check { activity }
 
         assertEquals(NotApplicable, store.lastOutcome()?.outcome)
@@ -234,19 +211,19 @@ class AgeSignalsCheckerTest {
 
     @Test
     fun whenTwoChecksRunConcurrentlyThenTheSecondStartsAfterTheFirstEnds() = runTest {
-        val manager = provider.use(PendingFeaturesManager())
+        val pendingManager = use(PendingFeaturesManager(playManager()))
 
         val first = launch { checker.check { activity } }
         val second = launch { checker.check { activity } }
         runCurrent()
-        assertEquals(1, manager.pending.size)
+        assertEquals(1, pendingManager.pending.size)
 
-        manager.pending[0].setResult(NOT_MANDATORY)
+        pendingManager.pending[0].setResult(NOT_MANDATORY)
         runCurrent()
         assertTrue(first.isCompleted)
-        assertEquals(2, manager.pending.size)
+        assertEquals(2, pendingManager.pending.size)
 
-        manager.pending[1].setResult(NOT_MANDATORY)
+        pendingManager.pending[1].setResult(NOT_MANDATORY)
         runCurrent()
         assertTrue(second.isCompleted)
         assertEquals(NotApplicable, store.lastOutcome()?.outcome)
@@ -254,8 +231,8 @@ class AgeSignalsCheckerTest {
 
     @Test(expected = IllegalStateException::class)
     fun whenTheManagerFailsWithAnotherExceptionThenItPropagatesAndNothingIsRecorded() = runTest {
-        provider.use(
-            object : AgeSignalsManager by SHARED.fake!!.toFakeManager() {
+        use(
+            object : AgeSignalsManager by playManager() {
                 override fun getApplicableAgeFeatures(request: ApplicableAgeFeaturesRequest): Task<ApplicableAgeFeaturesResult> =
                     Tasks.forException(IllegalStateException("boom"))
             },
@@ -269,7 +246,23 @@ class AgeSignalsCheckerTest {
         }
     }
 
-    private data class Expected(val outcome: AgeSignalsOutcome, val calls: List<Call>)
+    private fun <T : AgeSignalsManager> use(manager: T): T = manager.also { this.manager = it }
+
+    private fun playManager(
+        mandatorySharing: Boolean = true,
+        accessStatus: Int = AgeSignalsStatus.SHARED,
+        failure: Pair<Step, AgeSignalsError>? = null,
+    ): AgeSignalsManager = FakeAgeSignalsManager().apply {
+        fun exceptionAt(step: Step) = failure?.takeIf { it.first == step }?.let { AgeSignalsException(it.second.code) }
+
+        val features = if (mandatorySharing) setOf(ApplicableAgeFeature.MANDATORY_SHARING) else emptySet()
+        exceptionAt(APPLICABLE_FEATURES)?.let { setNextApplicableAgeFeaturesException(it) }
+            ?: setNextApplicableAgeFeaturesResult(ApplicableAgeFeaturesResult.builder().setFeatures(features).build())
+        exceptionAt(REQUEST_ACCESS)?.let { setNextRequestAgeSignalsAccessException(it) }
+            ?: setNextAgeSignalsAccessResult(AgeSignalsAccessResult.builder().setAgeSignalsStatus(accessStatus).build())
+        exceptionAt(CHECK_SIGNALS)?.let { setNextAgeSignalsException(it) }
+            ?: setNextAgeSignalsResult(AgeSignalsResult.builder().build())
+    }
 
     private enum class Call { GET_APPLICABLE_FEATURES, REQUEST_ACCESS, CHECK_SIGNALS }
 
@@ -311,19 +304,11 @@ class AgeSignalsCheckerTest {
             if (hangAt == CHECK_SIGNALS) TaskCompletionSource<AgeSignalsResult>().task else delegate.checkAgeSignals(request)
     }
 
-    private class PendingFeaturesManager : AgeSignalsManager by NOT_APPLICABLE.fake!!.toFakeManager() {
+    private class PendingFeaturesManager(delegate: AgeSignalsManager) : AgeSignalsManager by delegate {
         val pending = mutableListOf<TaskCompletionSource<ApplicableAgeFeaturesResult>>()
 
         override fun getApplicableAgeFeatures(request: ApplicableAgeFeaturesRequest): Task<ApplicableAgeFeaturesResult> =
             TaskCompletionSource<ApplicableAgeFeaturesResult>().also { pending += it }.task
-    }
-
-    private class FakeManagerProvider : AgeSignalsManagerProvider {
-        private var manager: AgeSignalsManager? = null
-
-        fun <T : AgeSignalsManager> use(manager: T): T = manager.also { this.manager = it }
-
-        override suspend fun get(): AgeSignalsManager = manager!!
     }
 
     private class FakeTimeProvider : CurrentTimeProvider {

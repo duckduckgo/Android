@@ -19,6 +19,12 @@ package com.duckduckgo.agesignals.impl
 import android.annotation.SuppressLint
 import android.app.Activity
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotApplicable
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotShared
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.UnknownStatus
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.VerificationRequired
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -57,8 +63,11 @@ class AgeSignalsLaunchTriggerTest {
             produceFile = { tempFolder.newFile("age_signals.preferences_pb") },
         )
         store = RealAgeSignalsStore(dataStore, coroutineRule.testDispatcherProvider, FixedTimeProvider())
-        trigger = AgeSignalsLaunchTrigger(feature, checker, store, coroutineRule.testScope, coroutineRule.testDispatcherProvider)
+        trigger = newTrigger(checker)
     }
+
+    private fun newTrigger(checker: AgeSignalsChecker) =
+        AgeSignalsLaunchTrigger(feature, checker, store, coroutineRule.testScope, coroutineRule.testDispatcherProvider)
 
     @Test
     fun whenTwoActivitiesResumeThenTheCheckRunsOnce() {
@@ -75,6 +84,46 @@ class AgeSignalsLaunchTriggerTest {
         trigger.onActivityResumed(mock<Activity>())
 
         assertEquals(0, checker.runs)
+    }
+
+    @Test
+    fun whenAFinalOutcomeIsStoredThenTheCheckDoesNotRun() = runTest {
+        listOf(Shared, NotShared).forEach { outcome ->
+            val checker = FakeChecker()
+            store.record(outcome)
+
+            newTrigger(checker).onActivityResumed(mock<Activity>())
+
+            assertEquals("$outcome", 0, checker.runs)
+        }
+    }
+
+    @Test
+    fun whenANonFinalOutcomeIsStoredThenTheCheckRuns() = runTest {
+        listOf(VerificationRequired, NotApplicable, UnknownStatus).forEach { outcome ->
+            val checker = FakeChecker()
+            store.record(outcome)
+
+            newTrigger(checker).onActivityResumed(mock<Activity>())
+
+            assertEquals("$outcome", 1, checker.runs)
+        }
+    }
+
+    @Test
+    fun whenOnlyAFailureIsStoredThenTheCheckRuns() = runTest {
+        store.record(Failed(Step.REQUEST_ACCESS, AgeSignalsError.NETWORK_ERROR))
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(1, checker.runs)
+    }
+
+    @Test
+    fun whenNothingIsStoredThenTheCheckRuns() {
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(1, checker.runs)
     }
 
     @Test

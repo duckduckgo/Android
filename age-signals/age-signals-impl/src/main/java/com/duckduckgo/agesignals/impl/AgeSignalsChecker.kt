@@ -17,6 +17,7 @@
 package com.duckduckgo.agesignals.impl
 
 import android.app.Activity
+import android.content.Context
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotApplicable
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
@@ -25,6 +26,7 @@ import com.google.android.gms.tasks.Task
 import com.google.android.play.agesignals.AgeSignalsAccessRequest
 import com.google.android.play.agesignals.AgeSignalsException
 import com.google.android.play.agesignals.AgeSignalsManager
+import com.google.android.play.agesignals.AgeSignalsManagerFactory
 import com.google.android.play.agesignals.AgeSignalsRequest
 import com.google.android.play.agesignals.ApplicableAgeFeaturesRequest
 import dev.zacsweers.metro.ContributesBinding
@@ -51,16 +53,22 @@ interface AgeSignalsChecker {
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class RealAgeSignalsChecker @Inject constructor(
-    private val managerProvider: AgeSignalsManagerProvider,
+class RealAgeSignalsChecker internal constructor(
+    private val createManager: () -> AgeSignalsManager,
     private val store: AgeSignalsStore,
 ) : AgeSignalsChecker {
+
+    @Inject
+    constructor(
+        context: Context,
+        store: AgeSignalsStore,
+    ) : this({ AgeSignalsManagerFactory.create(context) }, store)
 
     private val mutex = Mutex()
 
     override suspend fun check(currentActivity: () -> Activity?) {
         mutex.withLock {
-            val outcome = runFlow(managerProvider.get(), currentActivity)
+            val outcome = AgeSignalsFlow.run(createManager(), currentActivity)
             if (outcome == null) {
                 logcat(VERBOSE) { "Age signals: no live Activity to request access, nothing recorded" }
                 return
@@ -69,8 +77,14 @@ class RealAgeSignalsChecker @Inject constructor(
             store.record(outcome)
         }
     }
+}
 
-    private suspend fun runFlow(manager: AgeSignalsManager, currentActivity: () -> Activity?): AgeSignalsOutcome? {
+object AgeSignalsFlow {
+    /**
+     * Runs the gated Play Age Signals flow against [manager] and returns its outcome without recording it, or null when
+     * [currentActivity] gives no live Activity to request access with. Each Play call fails with a timeout after 60 seconds.
+     */
+    suspend fun run(manager: AgeSignalsManager, currentActivity: () -> Activity?): AgeSignalsOutcome? {
         var step = Step.APPLICABLE_FEATURES
         return try {
             val features = manager.getApplicableAgeFeatures(ApplicableAgeFeaturesRequest.builder().build()).awaitOrTimeout()
@@ -94,7 +108,5 @@ class RealAgeSignalsChecker @Inject constructor(
 
     private suspend fun <T> Task<T>.awaitOrTimeout(): T = withTimeout(PLAY_CALL_TIMEOUT) { await() }
 
-    companion object {
-        val PLAY_CALL_TIMEOUT = 60.seconds
-    }
+    private val PLAY_CALL_TIMEOUT = 60.seconds
 }
