@@ -136,7 +136,9 @@ import com.duckduckgo.app.browser.logindetection.NavigationAwareLoginDetector
 import com.duckduckgo.app.browser.logindetection.NavigationEvent
 import com.duckduckgo.app.browser.logindetection.NavigationEvent.LoginAttempt
 import com.duckduckgo.app.browser.menu.BrowserMenuAcknowledgement
+import com.duckduckgo.app.browser.menu.BrowserMenuHighlightPlugin
 import com.duckduckgo.app.browser.menu.BrowserViewMode
+import com.duckduckgo.app.browser.menu.RealBrowserMenuHighlight
 import com.duckduckgo.app.browser.menu.VpnMenuStateProvider
 import com.duckduckgo.app.browser.modals.NewTabPageModalPresenterRegistry
 import com.duckduckgo.app.browser.model.BasicAuthenticationCredentials
@@ -147,6 +149,7 @@ import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode
 import com.duckduckgo.app.browser.omnibar.OmnibarEntryConverter
 import com.duckduckgo.app.browser.omnibar.OmnibarType
+import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromAutocomplete
 import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromBookmark
 import com.duckduckgo.app.browser.omnibar.QueryOrigin.FromUser
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
@@ -247,7 +250,9 @@ import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_SEARCH_RESULTS
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_TRACKERS_BLOCKED
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_VISIT_SITE
 import com.duckduckgo.app.privacy.db.NetworkLeaderboardDao
+import com.duckduckgo.app.privacy.db.TrackerStatsWriter
 import com.duckduckgo.app.privacy.db.UserAllowListRepository
+import com.duckduckgo.app.privacy.model.TestingEntity
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.api.StatisticsUpdater
 import com.duckduckgo.app.statistics.pixels.Pixel
@@ -267,8 +272,6 @@ import com.duckduckgo.app.tabs.model.TabPageContextRepository
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.store.TabStatsBucketing
 import com.duckduckgo.app.trackerdetection.EntityLookup
-import com.duckduckgo.app.trackerdetection.TestEntity
-import com.duckduckgo.app.trackerdetection.api.TrackerStatsWriter
 import com.duckduckgo.app.trackerdetection.model.TrackerStatus
 import com.duckduckgo.app.trackerdetection.model.TrackerType
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
@@ -388,12 +391,14 @@ import com.duckduckgo.subscriptions.api.SubscriptionStatus
 import com.duckduckgo.subscriptions.api.Subscriptions
 import com.duckduckgo.subscriptions.api.SubscriptionsJSHelper
 import com.duckduckgo.sync.api.favicons.FaviconsFetchingPrompt
+import com.duckduckgo.sync.api.setup.SyncUrlIdentifier
 import com.duckduckgo.voice.api.VoiceSearchAvailabilityPixelLogger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -545,6 +550,8 @@ class BrowserTabViewModelTest {
     private val mockEmailManager: EmailManager = mock()
 
     private val mockSpecialUrlDetector: SpecialUrlDetector = mock()
+
+    private val mockSyncUrlIdentifier: SyncUrlIdentifier = mock()
 
     private val mockAppLinksHandler: AppLinksHandler = mock()
 
@@ -786,6 +793,16 @@ class BrowserTabViewModelTest {
     private val mockDuckAiEntryCallback: DuckAiEntryCallback = mock()
     private val mockDuckAiSessionCallback: DuckAiSessionCallback = mock()
     private val mockBrowserMenuAcknowledgement: BrowserMenuAcknowledgement = mock()
+    private val appMenuHighlight = MutableStateFlow(false)
+    private val tabMenuHighlights = mapOf("abc" to MutableStateFlow(false), "other" to MutableStateFlow(false))
+    private val appMenuHighlightPlugin = object : BrowserMenuHighlightPlugin {
+        override fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean> =
+            if (mode == BrowserViewMode.Browser) appMenuHighlight else flowOf(false)
+    }
+    private val tabMenuHighlightPlugin = object : BrowserMenuHighlightPlugin {
+        override fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean> =
+            if (mode == BrowserViewMode.CustomTab) flowOf(false) else tabMenuHighlights[tabId] ?: flowOf(false)
+    }
     private val mockInlinePdfHandler: InlinePdfHandler = mock()
     private val mockPdfDownloadTooltipDataStore: PdfDownloadTooltipDataStore = mock()
     private val mockCachedFileDownloader: CachedFileDownloader = mock()
@@ -1065,6 +1082,7 @@ class BrowserTabViewModelTest {
                 duckPlayer = mockDuckPlayer,
                 duckChat = mockDuckChat,
                 duckAiHostProvider = mockDuckAiHostProvider,
+                syncUrlIdentifier = mockSyncUrlIdentifier,
                 duckAiFeatureState = mockDuckAiFeatureState,
                 duckChatInputModeState = mockDuckChatInputModeState,
                 duckPlayerJSHelper =
@@ -1135,6 +1153,11 @@ class BrowserTabViewModelTest {
                 duckAiSessionCallback = mockDuckAiSessionCallback,
                 duckAiEntryCallback = lazy { mockDuckAiEntryCallback },
                 browserMenuAcknowledgement = mockBrowserMenuAcknowledgement,
+                browserMenuHighlight = RealBrowserMenuHighlight(
+                    object : PluginPoint<BrowserMenuHighlightPlugin> {
+                        override fun getPlugins() = listOf(appMenuHighlightPlugin, tabMenuHighlightPlugin)
+                    },
+                ),
                 currentTimeProvider = fakeCurrentTimeProvider,
                 trackerStatsWriter = mockTrackerStatsWriter,
                 suggestQueryTimingProvider = object : SuggestQueryTimingProvider {
@@ -1768,7 +1791,7 @@ class BrowserTabViewModelTest {
 
     @Test
     fun whenTrackerDetectedThenNetworkLeaderboardUpdated() {
-        val networkEntity = TestEntity("Network1", "Network1", 10.0)
+        val networkEntity = TestingEntity("Network1", "Network1", 10.0)
         val event =
             TrackingEvent(
                 documentUrl = "http://www.example.com",
@@ -2149,6 +2172,13 @@ class BrowserTabViewModelTest {
         // Progress events should now be accepted
         testee.progressChanged(10, WebViewNavigationState(mockStack, 10))
         assertEquals(true, loadingViewState().isLoading)
+    }
+
+    @Test
+    fun whenPageStartedThenTabsWaitingClientToolCallsAreCancelled() {
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        verify(mockDuckChatJSHelper).cancelPendingClientToolCalls("abc", contextual = false)
     }
 
     @Test
@@ -3643,7 +3673,7 @@ class BrowserTabViewModelTest {
     fun whentrackersDetectedThenPrivacyGradeIsUpdated() {
         val grade = privacyShieldState().privacyShield
         loadUrl("https://example.com")
-        val entity = TestEntity("Network1", "Network1", 10.0)
+        val entity = TestingEntity("Network1", "Network1", 10.0)
         for (i in 1..10) {
             testee.trackerDetected(
                 TrackingEvent(
@@ -3666,7 +3696,7 @@ class BrowserTabViewModelTest {
             whenever(it.privacyProtection()).thenReturn(PROTECTED)
         }
         loadUrl("https://example.com")
-        val entity = TestEntity("Network1", "Network1", 10.0)
+        val entity = TestingEntity("Network1", "Network1", 10.0)
         for (i in 1..10) {
             testee.trackerDetected(
                 TrackingEvent(
@@ -3709,8 +3739,57 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenInitialisedThenMenuButtonIsShown() {
-        assertTrue(browserViewState().showMenuButton.isEnabled())
+    fun whenInitialisedThenMenuHighlightIsHidden() {
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenOwnTabHighlightIsOnThenMenuHighlightIsShown() {
+        tabMenuHighlights.getValue("abc").value = true
+
+        assertTrue(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenAnotherTabHighlightIsOnThenMenuHighlightIsHidden() {
+        tabMenuHighlights.getValue("other").value = true
+
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenOwnTabHighlightFlipsThenMenuHighlightFollows() {
+        tabMenuHighlights.getValue("abc").value = true
+        assertTrue(browserViewState().showBrowserMenuHighlight)
+
+        tabMenuHighlights.getValue("abc").value = false
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenAppHighlightIsOnThenMenuHighlightIsShown() {
+        appMenuHighlight.value = true
+
+        assertTrue(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenViewModeExcludesAppHighlightThenMenuHighlightIsHidden() {
+        appMenuHighlight.value = true
+
+        testee.onBrowserMenuViewModeChanged(BrowserViewMode.NewTab)
+
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenViewModeIsCustomTabThenNoHighlightIsShown() {
+        appMenuHighlight.value = true
+        tabMenuHighlights.getValue("abc").value = true
+
+        testee.onBrowserMenuViewModeChanged(BrowserViewMode.CustomTab)
+
+        assertFalse(browserViewState().showBrowserMenuHighlight)
     }
 
     @Test
@@ -7192,6 +7271,27 @@ class BrowserTabViewModelTest {
 
         val command = commandCaptor.lastValue as Navigate
         assertEquals("TEST_VALUE", command.headers[X_DUCKDUCKGO_ANDROID_HEADER])
+    }
+
+    @Test
+    fun whenUserSubmittedQueryInRegularModeThenHeadersRequestedForRegularMode() {
+        whenever(mockOmnibarConverter.convertQueryToUrl("foo", null)).thenReturn("foo.com")
+
+        testee.onUserSubmittedQuery("foo")
+
+        assertEquals(BrowserMode.REGULAR, fakeCustomHeadersPlugin.lastBrowserMode)
+    }
+
+    @Test
+    fun whenUserSubmittedQueryInFireModeThenHeadersRequestedForFireMode() = runTest {
+        browserMode = BrowserMode.FIRE
+        resetChannels()
+        initialiseViewModel()
+        whenever(mockOmnibarConverter.convertQueryToUrl("foo", null)).thenReturn("foo.com")
+
+        testee.onUserSubmittedQuery("foo")
+
+        assertEquals(BrowserMode.FIRE, fakeCustomHeadersPlugin.lastBrowserMode)
     }
 
     @Test
@@ -11242,6 +11342,51 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenTypedDuckComPairingUrlThenSyncPairingLaunchesInsteadOfNavigating() {
+        whenever(mockOmnibarConverter.convertQueryToUrl("duck.com/pair", null, FromUser)).thenReturn("https://duck.com/pair")
+        whenever(mockSyncUrlIdentifier.shouldOpenSyncPairing("https://duck.com/pair")).thenReturn(true)
+
+        testee.onUserSubmittedQuery("duck.com/pair", queryOrigin = FromUser)
+
+        assertCommandIssued<Command.LaunchSyncPairing> { assertEquals("typed_url_duck_com", launchSource) }
+        assertCommandNotIssued<Navigate>()
+    }
+
+    @Test
+    fun whenTypedDuckAiPairingUrlThenSyncPairingLaunchesInsteadOfDuckAi() {
+        whenever(mockOmnibarConverter.convertQueryToUrl("duck.ai/pair", null, FromUser)).thenReturn("https://duck.ai/pair")
+        whenever(mockSyncUrlIdentifier.shouldOpenSyncPairing("https://duck.ai/pair")).thenReturn(true)
+        whenever(mockSpecialUrlDetector.determineType(anyString())).thenReturn(SpecialUrlDetector.UrlType.ShouldLaunchDuckChatLink)
+
+        testee.onUserSubmittedQuery("duck.ai/pair", queryOrigin = FromUser)
+
+        assertCommandIssued<Command.LaunchSyncPairing> { assertEquals("typed_url_duck_ai", launchSource) }
+        verify(mockDuckChat, never()).openDuckChat(any())
+        verify(mockPixel, never()).fire(eq(AppPixelName.AI_CHAT_DUCK_AI_DIRECT_NAVIGATION_COUNT), any(), any(), any())
+    }
+
+    @Test
+    fun whenUrlSubmittedFromBookmarkThenSyncPairingIsNotChecked() {
+        whenever(mockOmnibarConverter.convertQueryToUrl("duck.com/pair", null, FromBookmark)).thenReturn("https://duck.com/pair")
+
+        testee.onUserSubmittedQuery("duck.com/pair", queryOrigin = FromBookmark)
+
+        verify(mockSyncUrlIdentifier, never()).shouldOpenSyncPairing(any())
+        assertCommandNotIssued<Command.LaunchSyncPairing>()
+    }
+
+    @Test
+    fun whenUrlSubmittedFromAutocompleteThenSyncPairingIsNotChecked() {
+        val autocomplete = FromAutocomplete(isNav = true)
+        whenever(mockOmnibarConverter.convertQueryToUrl("duck.com/pair", null, autocomplete)).thenReturn("https://duck.com/pair")
+
+        testee.onUserSubmittedQuery("duck.com/pair", queryOrigin = autocomplete)
+
+        verify(mockSyncUrlIdentifier, never()).shouldOpenSyncPairing(any())
+        assertCommandNotIssued<Command.LaunchSyncPairing>()
+    }
+
+    @Test
     fun givenSuggestedSearchesDialogShownWhenUserSubmittedQueryThenCustomSearchPixelIsSent() {
         whenever(mockOmnibarConverter.convertQueryToUrl("foo", null)).thenReturn("foo.com")
         val cta = DaxTryASearchBubbleCta(mockOnboardingStore, mockAppInstallStore, isLightTheme = true, deviceInfo = mockDeviceInfo)
@@ -14672,7 +14817,12 @@ class BrowserTabViewModelTest {
     class FakeCustomHeadersProvider(
         var headers: Map<String, String>,
     ) : CustomHeadersProvider {
-        override fun getCustomHeaders(url: String): Map<String, String> = headers
+        var lastBrowserMode: BrowserMode? = null
+
+        override fun getCustomHeaders(url: String, browserMode: BrowserMode): Map<String, String> {
+            lastBrowserMode = browserMode
+            return headers
+        }
     }
 
     class FakeContentScopeScriptsSubscriptionEventPlugin(
@@ -14744,7 +14894,7 @@ class BrowserTabViewModelTest {
             vpnMenuState = VpnMenuState.NotSubscribed,
         )
 
-        testee.onVpnMenuClicked()
+        testee.onVpnMenuClicked(ViewMode.Browser(null))
 
         verify(mockPixel).fire(
             AppPixelName.MENU_ACTION_VPN_PRESSED,
@@ -14758,7 +14908,7 @@ class BrowserTabViewModelTest {
             vpnMenuState = VpnMenuState.NotSubscribedNoPill,
         )
 
-        testee.onVpnMenuClicked()
+        testee.onVpnMenuClicked(ViewMode.Browser(null))
 
         verify(mockPixel).fire(
             AppPixelName.MENU_ACTION_VPN_PRESSED,
@@ -14772,7 +14922,7 @@ class BrowserTabViewModelTest {
             vpnMenuState = VpnMenuState.Subscribed(isVpnEnabled = true),
         )
 
-        testee.onVpnMenuClicked()
+        testee.onVpnMenuClicked(ViewMode.Browser(null))
 
         verify(mockPixel).fire(
             AppPixelName.MENU_ACTION_VPN_PRESSED,
@@ -14786,10 +14936,23 @@ class BrowserTabViewModelTest {
             vpnMenuState = VpnMenuState.NotSubscribed,
         )
 
-        testee.onVpnMenuClicked()
+        testee.onVpnMenuClicked(ViewMode.Browser(null))
 
         assertCommandIssued<LaunchSubscription> {
             assertEquals("funnel_appmenu_android", uri.getQueryParameter("origin"))
+        }
+    }
+
+    @Test
+    fun whenVpnMenuClickedWithNotSubscribedStateInDuckAiModeThenLaunchSubscriptionWithAppMenuChatOrigin() {
+        testee.browserViewState.value = browserViewState().copy(
+            vpnMenuState = VpnMenuState.NotSubscribed,
+        )
+
+        testee.onVpnMenuClicked(ViewMode.DuckAI)
+
+        assertCommandIssued<LaunchSubscription> {
+            assertEquals("funnel_appmenu_android__chat", uri.getQueryParameter("origin"))
         }
     }
 
@@ -14800,7 +14963,7 @@ class BrowserTabViewModelTest {
 
         testee.openNewDuckChatFromChatMenu()
 
-        assertCommandIssued<Command.SwitchToTab> { assertEquals("empty", tabId) }
+        assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("empty", tabId) }
         verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
         verify(mockDuckAiSessionCallback, never()).onNewChatCreated(any())
         verify(mockDuckAiSessionCallback, never()).onExitIntent(any(), any())
@@ -14814,11 +14977,11 @@ class BrowserTabViewModelTest {
 
         testee.openNewDuckChat(ViewMode.Browser("https://example.com"))
 
-        assertCommandIssued<Command.SwitchToTab> { assertEquals("empty", tabId) }
+        assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("empty", tabId) }
     }
 
     @Test
-    fun whenCurrentChatIsEmptyThenPreferItToAnotherEmptyChat() = runTest {
+    fun whenCurrentChatIsEmptyThenFocusItInsteadOfAnotherEmptyChat() = runTest {
         whenever(mockTabRepository.getTabs()).thenReturn(
             listOf(TabEntity("other", url = "https://duck.ai/"), TabEntity("abc", url = "https://duck.ai/")),
         )
@@ -14829,7 +14992,7 @@ class BrowserTabViewModelTest {
         verify(mockDuckAiSessionCallback, never()).onNewChatCreated(any())
         verify(mockDuckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
         assertCommandNotIssued<Command.OpenInNewTab>()
-        assertCommandNotIssued<Command.SwitchToTab>()
+        assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("abc", tabId) }
     }
 
     @Test
@@ -14853,7 +15016,7 @@ class BrowserTabViewModelTest {
 
         testee.openNewDuckChatFromChatMenu()
 
-        assertCommandNotIssued<Command.SwitchToTab>()
+        assertCommandNotIssued<Command.FocusEmptyDuckAiChat>()
         assertCommandIssued<Command.OpenInNewTab> { assertEquals(duckChatURL, query) }
     }
 
@@ -14866,18 +15029,18 @@ class BrowserTabViewModelTest {
             assertEquals("abc", sourceTabId)
         }
         verify(mockDuckAiSessionCallback).onNewChatCreated("abc")
-        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.DUCK_AI_NEW_CHAT, opensNewTab = true, hasPrompt = false)
+        verify(mockDuckChat).reportDuckChatEntry(DuckChatEntryPoint.SWIPE_UP_NEW_CHAT, opensNewTab = true, hasPrompt = false)
     }
 
     @Test
-    fun whenNewChatRequestedBySwipingUpAndCurrentChatIsEmptyThenNothingHappens() = runTest {
+    fun whenNewChatRequestedBySwipingUpAndCurrentChatIsEmptyThenItIsFocused() = runTest {
         whenever(mockTabRepository.getTabs()).thenReturn(listOf(TabEntity("abc", url = "https://duck.ai/")))
         whenever(mockDuckChat.isDuckChatUrl("https://duck.ai/".toUri())).thenReturn(true)
 
         testee.openNewDuckChatFromSwipeUp()
 
         assertCommandNotIssued<Command.OpenInNewTab>()
-        assertCommandNotIssued<Command.SwitchToTab>()
+        assertCommandIssued<Command.FocusEmptyDuckAiChat> { assertEquals("abc", tabId) }
     }
 
     @Test

@@ -18,19 +18,25 @@ package com.duckduckgo.sync.impl.ui.auditlog
 
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
+import com.duckduckgo.sync.impl.ConnectedDevicesRepository
 import com.duckduckgo.sync.impl.DeviceType
 import com.duckduckgo.sync.impl.auditlog.AuditLogCheckState
 import com.duckduckgo.sync.impl.auditlog.AuditLogCheckStateStore
 import com.duckduckgo.sync.impl.auditlog.AuditLogEntrySkipReason
+import com.duckduckgo.sync.impl.auditlog.AuditLogPixels
 import com.duckduckgo.sync.impl.auditlog.DecodedAuditLogEntry
+import com.duckduckgo.sync.impl.auditlog.LoginAuditLogFeature
+import com.duckduckgo.sync.impl.auditlog.NewLoginNotifier
 import com.duckduckgo.sync.impl.auditlog.PendingLogin
 import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogAction.SYNCED
+import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogViewModel.Command
 import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogViewModel.Content
 import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogViewModel.Footer
 import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogViewModel.Status
 import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogViewModel.ViewState
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -38,6 +44,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Duration
 import java.time.Instant
@@ -49,8 +58,79 @@ class SyncAuditLogViewModelTest {
 
     private val loader = FakeLoader()
     private val stateStore = FakeStateStore()
+    private val newLoginNotifier: NewLoginNotifier = mock()
+    private val loginAuditLogFeature = FakeLoginAuditLogFeature()
+    private val auditLogPixels: AuditLogPixels = mock()
+    private val connectedDevicesRepository = FakeConnectedDevicesRepository()
     private val timeProvider: CurrentTimeProvider = mock<CurrentTimeProvider>().also {
         whenever(it.currentTimeMillis()).thenReturn(NOW.toEpochMilli())
+    }
+
+    @Test
+    fun whenOpenedFromNotificationAndAuditLogIsOffThenScreenClosesWithoutLoading() = runTest {
+        loginAuditLogFeature.auditLogEnabled = false
+
+        val testee = viewModel(openedFromNotification = true)
+
+        assertEquals(Command.Close, testee.commands.first())
+        assertEquals(0, loader.calls)
+        verify(newLoginNotifier, never()).cancel()
+        verify(auditLogPixels, never()).fireDeviceActivityScreenShown()
+    }
+
+    @Test
+    fun whenOpenedFromNotificationThenTappedPixelFired() = runTest {
+        viewModel(openedFromNotification = true)
+
+        verify(auditLogPixels).fireNotificationTapped()
+    }
+
+    @Test
+    fun whenOpenedFromNotificationAndAuditLogIsOffThenTappedPixelStillFired() = runTest {
+        loginAuditLogFeature.auditLogEnabled = false
+
+        viewModel(openedFromNotification = true)
+
+        verify(auditLogPixels).fireNotificationTapped()
+    }
+
+    @Test
+    fun whenNotOpenedFromNotificationThenTappedPixelNotFired() = runTest {
+        viewModel()
+
+        verify(auditLogPixels, never()).fireNotificationTapped()
+    }
+
+    @Test
+    fun whenOpenedThenScreenShownPixelFiredOnce() = runTest {
+        val testee = viewModel()
+        loader.result.complete(loaded(ITEM_1, before = "b1"))
+        testee.onNearListEnd()
+
+        verify(auditLogPixels, times(1)).fireDeviceActivityScreenShown()
+    }
+
+    @Test
+    fun whenOpenedFromNotificationAndAuditLogIsOnThenScreenShownPixelFired() = runTest {
+        viewModel(openedFromNotification = true)
+
+        verify(auditLogPixels).fireDeviceActivityScreenShown()
+    }
+
+    @Test
+    fun whenOpenedFromNotificationAndAuditLogIsOnThenLoads() = runTest {
+        viewModel(openedFromNotification = true)
+
+        assertEquals(1, loader.calls)
+    }
+
+    @Test
+    fun whenNotOpenedFromNotificationThenLoadsWhateverTheFlag() = runTest {
+        loginAuditLogFeature.auditLogEnabled = false
+
+        viewModel()
+
+        assertEquals(1, loader.calls)
     }
 
     @Test
@@ -76,6 +156,67 @@ class SyncAuditLogViewModelTest {
         loader.result.complete(loaded())
 
         assertEquals(Content.EMPTY, testee.viewState.value.content)
+    }
+
+    @Test
+    fun whenLogIsEmptyAndOnlyThisDeviceIsSyncedThenOnlyThisDevice() = runTest {
+        connectedDevicesRepository.count = 1
+        val testee = viewModel()
+
+        loader.result.complete(loaded())
+
+        assertEquals(Content.ONLY_THIS_DEVICE, testee.viewState.value.content)
+    }
+
+    @Test
+    fun whenLogIsEmptyAndOtherDevicesAreSyncedThenEmpty() = runTest {
+        connectedDevicesRepository.count = 2
+        val testee = viewModel()
+
+        loader.result.complete(loaded())
+
+        assertEquals(Content.EMPTY, testee.viewState.value.content)
+    }
+
+    @Test
+    fun whenLogIsEmptyAndDeviceListWasNeverReadThenEmpty() = runTest {
+        connectedDevicesRepository.count = 0
+        val testee = viewModel()
+
+        loader.result.complete(loaded())
+
+        assertEquals(Content.EMPTY, testee.viewState.value.content)
+    }
+
+    @Test
+    fun whenLogHasRowsAndOnlyThisDeviceIsSyncedThenList() = runTest {
+        connectedDevicesRepository.count = 1
+        val testee = viewModel()
+
+        loader.result.complete(loaded(ITEM_1))
+
+        assertEquals(Content.LIST, testee.viewState.value.content)
+    }
+
+    @Test
+    fun whenLoadFailsAndOnlyThisDeviceIsSyncedThenError() = runTest {
+        connectedDevicesRepository.count = 1
+        val testee = viewModel()
+
+        loader.result.complete(SyncAuditLogLoadResult.Failed)
+
+        assertEquals(Content.ERROR, testee.viewState.value.content)
+    }
+
+    @Test
+    fun whenOlderLoadReachesStartOfLogWithNoRowsAndOnlyThisDeviceIsSyncedThenOnlyThisDevice() = runTest {
+        connectedDevicesRepository.count = 1
+        val testee = loadedViewModel(loaded(before = "b1"))
+
+        testee.onNearListEnd()
+        loader.older.complete(loaded(before = null))
+
+        assertEquals(Content.ONLY_THIS_DEVICE, testee.viewState.value.content)
     }
 
     @Test
@@ -306,6 +447,22 @@ class SyncAuditLogViewModelTest {
     }
 
     @Test
+    fun whenLoadedThenNotificationIsCancelled() = runTest {
+        loadedViewModel(loaded(ITEM_1))
+
+        verify(newLoginNotifier).cancel()
+    }
+
+    @Test
+    fun whenLoadFailsThenNotificationIsKept() = runTest {
+        viewModel()
+
+        loader.result.complete(SyncAuditLogLoadResult.Failed)
+
+        verify(newLoginNotifier, never()).cancel()
+    }
+
+    @Test
     fun whenPendingLoginIsLoadedThenItsRowIsHighlighted() = runTest {
         stateStore.state = AuditLogCheckState(pendingLogins = listOf(pending("e2")))
         val testee = viewModel()
@@ -399,8 +556,17 @@ class SyncAuditLogViewModelTest {
         assertEquals(listOf(row(ITEM_1, highlighted = true), row(ITEM_2, highlighted = true)), testee.viewState.value.rows)
     }
 
-    private fun viewModel(entriesPerPage: Int? = null) =
-        SyncAuditLogViewModel(SyncAuditLogScreenParams(entriesPerPage), loader, timeProvider, stateStore)
+    private fun viewModel(entriesPerPage: Int? = null, openedFromNotification: Boolean = false) =
+        SyncAuditLogViewModel(
+            SyncAuditLogScreenParams(entriesPerPage, openedFromNotification),
+            loader,
+            timeProvider,
+            stateStore,
+            newLoginNotifier,
+            loginAuditLogFeature,
+            auditLogPixels,
+            connectedDevicesRepository,
+        )
 
     private fun loadedViewModel(first: SyncAuditLogLoadResult.Loaded, entriesPerPage: Int? = null) =
         viewModel(entriesPerPage).also { loader.result.complete(first) }
@@ -430,6 +596,24 @@ class SyncAuditLogViewModelTest {
         }
 
         override fun pendingLogins(): Flow<List<PendingLogin>> = flowOf(state.pendingLogins)
+    }
+
+    private class FakeLoginAuditLogFeature : LoginAuditLogFeature {
+        var auditLogEnabled = true
+
+        override suspend fun isAuditLogEnabled(): Boolean = auditLogEnabled
+
+        override suspend fun isNotificationEnabled(): Boolean = auditLogEnabled
+    }
+
+    private class FakeConnectedDevicesRepository : ConnectedDevicesRepository {
+        var count = 2
+
+        override fun getConnectedDevices(reportAccountErrorPixel: Boolean) = error("Device Activity must not fetch the device list")
+
+        override fun latestConnectedDeviceCountFlow(): Flow<Int> = emptyFlow()
+
+        override suspend fun latestConnectedDeviceCount(): Int = count
     }
 
     private class FakeLoader : SyncAuditLogLoader {

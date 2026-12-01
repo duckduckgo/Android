@@ -1,6 +1,7 @@
 """Common paths from features/README.md, shared by the proofs. Each raises Error when it can't get there."""
 import re
 import time
+from ipaddress import ip_address
 
 from prove import Error, verify
 
@@ -171,6 +172,8 @@ def apptp(android):
 
 APP = "com.duckduckgo.mobile.android.debug"
 PROBE_PACKAGE = "dev.verifyandroid.probe"
+VPN_MANAGEMENT = "NetworkProtectionManagementActivity"
+VPN_SWITCH = "id:trailingSwitch"
 
 
 def uid(android, package):
@@ -182,13 +185,18 @@ def uid(android, package):
     return found.group(1)
 
 
+def vpn_agents(android):
+    """API 30 prints `ni{[type: VPN`; newer releases print `ni{VPN`."""
+    return [line for line in android._adb("shell", "dumpsys", "connectivity").splitlines()
+            if re.search(r"ni\{(?:VPN\b|\[type: VPN\b)", line)]
+
+
 def vpn_up(android):
     """Whether this app's VPN is up: AppTP's, or NetP's, which the app also runs (require_netp_off rules NetP's out).
     Another app's VPN doesn't count."""
     # ConnectivityService prints one network agent per line; a VPN's names the app that established it.
     owner = re.compile(rf"OwnerUid: {uid(android, APP)}\b")
-    return any("ni{VPN" in line and owner.search(line)
-               for line in android._adb("shell", "dumpsys", "connectivity").splitlines())
+    return any(owner.search(line) for line in vpn_agents(android))
 
 
 def netp_row(android):
@@ -198,6 +206,67 @@ def netp_row(android):
         if line[:2] == ["primaryText", "VPN"]:
             return next((l[1] for l in lines[i + 1:i + 3] if l[0] == "label"), None)
     return None
+
+
+def vpn_settings(android):
+    if android.where() == VPN_MANAGEMENT:
+        android.key("back")
+        android.poll(android.where, lambda where: where == "SettingsActivity", 5)
+    if android.where() != "SettingsActivity":
+        settings(android)
+    if netp_row(android) in {"On", "Off"}:
+        return
+    android.scroll("down", 4)
+    for _ in range(5):
+        if netp_row(android) in {"On", "Off"}:
+            return
+        android.scroll("up")
+    raise Error("Settings has no On/Off VPN row. Sign into a test subscription that includes VPN before recording.")
+
+
+def open_vpn(android):
+    if android.where() != VPN_MANAGEMENT:
+        vpn_settings(android)
+        android.tap("text:VPN")
+        if android.poll(android.where, lambda where: where == VPN_MANAGEMENT, 10) != VPN_MANAGEMENT:
+            raise Error("Settings did not open the VPN screen")
+    if android.wait("id:autoExcludePromptCancelAction", 3):
+        android.tap("id:autoExcludePromptCancelAction")
+    if not android.wait(VPN_SWITCH, 5):
+        android.scroll("down", 2)
+        if not android.wait(VPN_SWITCH, 10):
+            raise Error("the VPN switch was not accessible")
+
+
+def connect_vpn(android):
+    android.tap(VPN_SWITCH)
+    if android.wait("text:Connection request", 4):
+        android.tap("id:button1")
+    return android.poll(lambda: vpn_up(android), bool, 40)
+
+
+def disconnect_vpn(android):
+    open_vpn(android)
+    android.tap(VPN_SWITCH)
+    if android.wait("text:Turn off VPN", 4):
+        android.tap("text:Turn off VPN")
+    return android.poll(lambda: vpn_up(android), lambda up: not up, 25) is False
+
+
+def probe_vpn_egress():
+    """Return the separate app's public egress address and country, or (None, None) if unreachable."""
+    result = verify("probe", "one.one.one.one", "ip", 8000, check=False)
+    if result.returncode == 0:
+        for line in result.stdout.splitlines():
+            if not line.startswith("RESULT "):
+                continue
+            fields = dict(field.split("=", 1) for field in line.split()[1:] if "=" in field)
+            if fields.get("mode") == "ip" and fields.get("outcome") == "ALLOWED":
+                try:
+                    return ip_address(fields.get("ip", "")), fields.get("country") or None
+                except ValueError:
+                    break
+    return None, None
 
 
 def require_netp_off(android):

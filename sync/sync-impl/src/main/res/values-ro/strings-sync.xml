@@ -214,6 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Scanează codul QR pentru sincronizare</string>
     <string name="sync_simplified_scanner_camera_header_body">Deschide <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pentru desktop</annotation></b>\n<annotation type="gap">\n</annotation>și accesează <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sincronizează cu un alt dispozitiv</annotation></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Deschide <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pentru desktop</annotation></b>\n<annotation type="gap">\n</annotation>accesează <b><annotation type="url">%1$s</annotation></b></string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Am înțeles</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo are nevoie de acces la cameră.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Sunt necesare permisiuni pentru cameră pentru a scana codul QR.</string>
@@ -223,6 +224,7 @@
     <!-- Scanner screen: manual entry tab -->
     <string name="sync_simplified_scanner_manual_entry_header_headline">Completează codul de sincronizare</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Deschide celălalt <annotation type="icon">￼</annotation> <b><annotation type="highlight">browser DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>Accesează <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sincronizează cu un alt dispozitiv</annotation> › <annotation type="highlight">Copiază codul text</annotation></string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Deschide o altă <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplicație DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>accesează <b><annotation type="url">%1$s</annotation></b> și copiază codul text.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Exemplu de cod:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Lipește codul de sincronizare</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Ne pare rău, codul lipit este incorect.</string>
@@ -231,6 +233,7 @@
     <string name="sync_simplified_qr_code_screen_title">Cod QR</string>
     <string name="sync_simplified_qr_code_header_headline">Scanează de pe un alt dispozitiv</string>
     <string name="sync_simplified_qr_code_header_body">Pe un alt dispozitiv, deschide <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>și accesează <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sincronizează cu un alt dispozitiv</annotation> și scanează acest cod:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Deschide o altă <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>accesează <b><annotation type="url">%1$s</annotation></b> și scanează acest cod:</string>
     <string name="sync_simplified_qr_code_copy_button">Copiază codul text</string>
     <string name="sync_simplified_qr_code_share_button">Distribuie</string>
     <string name="sync_simplified_qr_code_copied_message">Codul de recuperare a fost copiat</string>
@@ -355,4 +358,67 @@
     <string name="sync_passwords_multi_device_promo_message">Sync &amp; Backup este activat pe acest dispozitiv.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Conectează</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Obține aplicația</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Activitatea dispozitivului</string>
+    <string name="syncAuditLogListLabel">Dispozitive sincronizate sau eliminate cel mai recent:</string>
+    <string name="syncAuditLogError">Activitatea dispozitivului este temporar indisponibilă</string>
+    <string name="syncAuditLogLoadMoreError">Activitatea mai veche este temporar indisponibilă. Atinge pentru a încerca din nou.</string>
+    <string name="syncAuditLogEmpty">Nu ai nicio activitate recentă</string>
+    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Doar acest dispozitiv este sincronizat</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Sincronizat</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Eliminat</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Dispozitiv nou sincronizat</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Dispozitive noi sincronizate</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">Acest telefon s-a sincronizat cu %1$s.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s și %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s și %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s și încă %2$d dispozitiv</item>
+        <item quantity="few">%1$s și încă %2$d dispozitive</item>
+        <item quantity="other">%1$s și încă %2$d de dispozitive</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Vezi activitatea</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Dispozitive noi sincronizate</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Dispozitiv nou sincronizat</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Dispozitive noi sincronizate</string>
+    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Acest telefon s-a sincronizat cu un alt dispozitiv</string>
+    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Telefonul acesta s-a sincronizat cu %1$d dispozitiv</item>
+        <item quantity="few">Telefonul acesta s-a sincronizat cu %1$d dispozitive</item>
+        <item quantity="other">Telefonul acesta s-a sincronizat cu %1$d de dispozitive</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Chiar acum</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">Acum %1$d minut</item>
+        <item quantity="few">Acum %1$d minute</item>
+        <item quantity="other">Acum %1$d de minute</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">Acum %1$d oră</item>
+        <item quantity="few">Acum %1$d ore</item>
+        <item quantity="other">Acum %1$d de ore</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">Acum %1$d zi</item>
+        <item quantity="few">Acum %1$d zile</item>
+        <item quantity="other">Acum %1$d de zile</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">Acum %1$d lună</item>
+        <item quantity="few">Acum %1$d luni</item>
+        <item quantity="other">Acum %1$d de luni</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">Acum %1$d an</item>
+        <item quantity="few">Acum %1$d ani</item>
+        <item quantity="other">Acum %1$d de ani</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Notificări la conexiuni noi</string>
+    <string name="syncNewLoginNotificationsDescription">Primește o notificare de fiecare dată când se adaugă un dispozitiv nou la Sync &amp; Backup.</string>
+    <string name="syncNewLoginNotificationsEnable">Activează notificările</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">Necesită permisiunea de notificare pentru DuckDuckGo</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Activează notificările pentru DuckDuckGo în Setările de sistem pentru a activa notificările pentru dispozitive noi.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Accesează setările…</string>
 </resources>

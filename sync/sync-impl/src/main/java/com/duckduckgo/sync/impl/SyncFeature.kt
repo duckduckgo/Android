@@ -46,6 +46,18 @@ interface SyncFeature {
     fun aiChatSync(): Toggle
 
     /**
+     * Kill switch for the `sync-setup` wide event. Disabled sends no `sync-setup` event from either writer.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun sendSyncSetupWideEvent(): Toggle
+
+    /**
+     * Gates the unified Sync setup wide event. No effect unless [sendSyncSetupWideEvent] is also enabled.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun sendUnifiedSyncSetupWideEvent(): Toggle
+
+    /**
      * Gates writing `device_info`
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
@@ -67,12 +79,18 @@ interface SyncFeature {
     /**
      * Kill switch for everything that reads the account audit log.
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun loginAuditLog(): Toggle
 
     /**
      * Gates the new-login banner and system notification. No effect unless [loginAuditLog] is also enabled.
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun loginNotification(): Toggle
+
+    /**
+     * Gates the typeable pairing URL: opening Sync pairing when the user types duck.com/pair or duck.ai/pair in the address bar.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun syncPairingUrl(): Toggle
 }

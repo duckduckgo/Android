@@ -214,6 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Naskenuj QR kód.</string>
     <string name="sync_simplified_scanner_camera_header_body">Otevři <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pro počítač</annotation></b>\n<annotation type="gap">\n</annotation>a přejdi do <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchronizace s jiným zařízením</annotation></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Otevři <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pro počítač</annotation></b>\n<annotation type="gap">\n</annotation>přejdi na <b><annotation type="url">%1$s</annotation></b></string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Rozumím</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo potřebuje přístup k fotoaparátu.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">K naskenování QR kódu je potřeba přístup k fotoaparátu.</string>
@@ -223,6 +224,7 @@
     <!-- Scanner screen: manual entry tab -->
     <string name="sync_simplified_scanner_manual_entry_header_headline">Zadej kód Sync</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Otevři druhou <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikaci DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>Přejdi do <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchronizace s jiným zařízením</annotation> › <annotation type="highlight">Zkopírovat textový kód</annotation></string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Otevři další <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikaci DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>přejdi na <b><annotation type="url">%1$s</annotation></b> a zkopíruj textový kód.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Příklad kódu:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Vložit kód Sync</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Vložený kód je bohužel neplatný.</string>
@@ -231,6 +233,7 @@
     <string name="sync_simplified_qr_code_screen_title">QR kód</string>
     <string name="sync_simplified_qr_code_header_headline">Naskenuj z jiného zařízení</string>
     <string name="sync_simplified_qr_code_header_body">Na jiném zařízení otevři <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>a přejdi do <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchronizace s jiným zařízením</annotation> a naskenuj tenhle kód:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Otevři další <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>přejdi na <b><annotation type="url">%1$s</annotation></b> a naskenuj tenhle kód:</string>
     <string name="sync_simplified_qr_code_copy_button">Zkopírovat textový kód</string>
     <string name="sync_simplified_qr_code_share_button">Sdílet</string>
     <string name="sync_simplified_qr_code_copied_message">Kód pro obnovení byl zkopírován</string>
@@ -355,4 +358,74 @@
     <string name="sync_passwords_multi_device_promo_message">Funkce Sync &amp; Backup je na tomto zařízení zapnutá.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Připojit</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Stáhnout aplikaci</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Aktivita zařízení</string>
+    <string name="syncAuditLogListLabel">Nedávno synchronizovaná nebo odebraná zařízení:</string>
+    <string name="syncAuditLogError">Aktivita zařízení je dočasně nedostupná</string>
+    <string name="syncAuditLogLoadMoreError">Starší aktivita je dočasně nedostupná. Klepnutím to zkusíš znovu.</string>
+    <string name="syncAuditLogEmpty">Nemáš žádnou nedávnou aktivitu</string>
+    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Synchronizováno je jen toto zařízení</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Synchronizováno</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Odebráno</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Nové synchronizované zařízení</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Nová synchronizovaná zařízení</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">Tento telefon se synchronizoval se zařízením %1$s.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s a %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s a %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s a %2$d další</item>
+        <item quantity="few">%1$s a %2$d další</item>
+        <item quantity="many">%1$s a %2$d dalších</item>
+        <item quantity="other">%1$s a %2$d dalších</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Zobrazit aktivitu</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nová synchronizovaná zařízení</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Nové synchronizované zařízení</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nová synchronizovaná zařízení</string>
+    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Tento telefon se synchronizoval s jiným zařízením</string>
+    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Tento telefon se synchronizoval s %1$d zařízením</item>
+        <item quantity="few">Tento telefon se synchronizoval s %1$d zařízeními</item>
+        <item quantity="many">Tento telefon se synchronizoval s %1$d zařízeními</item>
+        <item quantity="other">Tento telefon se synchronizoval s %1$d zařízeními</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Právě teď</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">Před %1$d minutou</item>
+        <item quantity="few">Před %1$d minutami</item>
+        <item quantity="many">Před %1$d minutami</item>
+        <item quantity="other">Před %1$d minutami</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">Před %1$d hodinou</item>
+        <item quantity="few">Před %1$d hodinami</item>
+        <item quantity="many">Před %1$d hodinami</item>
+        <item quantity="other">Před %1$d hodinami</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">Před %1$d dnem</item>
+        <item quantity="few">Před %1$d dny</item>
+        <item quantity="many">Před %1$d dny</item>
+        <item quantity="other">Před %1$d dny</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">Před %1$d měsícem</item>
+        <item quantity="few">Před %1$d měsíci</item>
+        <item quantity="many">Před %1$d měsíci</item>
+        <item quantity="other">Před %1$d měsíci</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">Před %1$d rokem</item>
+        <item quantity="few">Před %1$d lety</item>
+        <item quantity="many">Před %1$d lety</item>
+        <item quantity="other">Před %1$d lety</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Upozorňovat na nová připojení</string>
+    <string name="syncNewLoginNotificationsDescription">Dostávej oznámení vždy, když se do Sync &amp; Backup přidá nové zařízení.</string>
+    <string name="syncNewLoginNotificationsEnable">Povolit oznámení</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">Vyžaduje oprávnění k zasílání oznámení pro DuckDuckGo</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Pokud chceš zapnout oznámení o nových zařízeních, povol oznámení pro DuckDuckGo v systémovém Nastavení.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Přejdi do Nastavení…</string>
 </resources>

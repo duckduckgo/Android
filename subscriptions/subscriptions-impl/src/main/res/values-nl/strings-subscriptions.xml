@@ -200,7 +200,7 @@
     <string name="subscriptionSettingWithdraw" instruction="Subscription settings option to use the legal right of withdrawal: cancel the subscription within 14 days of purchase and get a full refund">Overeenkomst herroepen</string>
     <string name="subscriptionSettingWithdrawDeadline" instruction="Placeholder is the last date the user can withdraw, e.g. October 15, 2026">Je kunt je tot en met %1$s terugtrekken en krijgt het volledige bedrag terug</string>
     <string name="subscriptionWithdrawDialogTitle">Je abonnement opzeggen?</string>
-    <string name="subscriptionWithdrawDialogMessage" instruction="First placeholder is the subscription tier name, e.g. Plus or Pro. Second placeholder is the refund amount with currency, e.g. €9.99">Je %1$s-abonnement eindigt direct en je krijgt %2$s binnen 14 dagen teruggestort via je oorspronkelijke betaalmethode.\n\nVPN, Personal Information Removal en geavanceerde Duck.ai-modellen werken niet meer zodra je bevestigt.</string>
+    <string name="subscriptionWithdrawDialogMessage" instruction="First placeholder is the subscription tier name, e.g. Plus or Pro. Second placeholder is the refund amount with currency, e.g. €9.99">Je %1$s-abonnement eindigt direct en je krijgt %2$s binnen 14 dagen teruggestort via je oorspronkelijke betaalmethode.\n\nZodra je bevestigt, verlies je toegang tot de VPN, Identity Theft Restoration en de geavanceerde modellen van Duck.ai.</string>
     <string name="subscriptionWithdrawDialogConfirm">Opname bevestigen</string>
     <string name="subscriptionWithdrawDialogKeep">Abonnement behouden</string>
     <string name="subscriptionStatusNotSubscribed">Niet geabonneerd</string>
