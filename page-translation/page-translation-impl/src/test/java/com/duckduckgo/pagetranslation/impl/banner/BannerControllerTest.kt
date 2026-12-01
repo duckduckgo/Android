@@ -17,7 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.banner
 
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
+import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,9 +38,9 @@ import org.mockito.kotlin.verify
 class BannerControllerTest {
 
     private val pair = LanguagePair("es", "en")
-    private val first = ActiveOffer(pair, document = 1)
-    private val second = ActiveOffer(pair, document = 2)
-    private val offers = MutableStateFlow<ActiveOffer?>(null)
+    private val first = BannerOffer(pair, document = 1)
+    private val second = BannerOffer(pair, document = 2)
+    private val offers = MutableStateFlow<BannerOffer?>(null)
     private val tabTranslation: TabTranslation = mock { on { bannerOffer } doReturn offers }
     private val testee = BannerController(tabTranslation, TIMEOUT)
 

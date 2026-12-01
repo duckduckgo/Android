@@ -23,7 +23,7 @@ import com.duckduckgo.pagetranslation.impl.language.LanguagePair
  *
  * @param document changes with every page load, so a dismissal only applies to the page it was made on.
  */
-data class ActiveOffer(
+data class BannerOffer(
     val pair: LanguagePair,
     val document: Long,
 )

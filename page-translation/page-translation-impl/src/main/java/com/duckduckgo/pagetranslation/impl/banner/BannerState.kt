@@ -16,10 +16,10 @@
 
 package com.duckduckgo.pagetranslation.impl.banner
 
-import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
+import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 
 sealed interface BannerState {
-    data class Showing(val offer: ActiveOffer) : BannerState
+    data class Showing(val offer: BannerOffer) : BannerState
 
     data class Hidden(val reason: HiddenReason) : BannerState
 }
@@ -44,7 +44,7 @@ enum class Dismissal {
 }
 
 sealed interface BannerEvent {
-    data class OfferChanged(val offer: ActiveOffer?) : BannerEvent
+    data class OfferChanged(val offer: BannerOffer?) : BannerEvent
 
     data class Dismiss(val by: Dismissal) : BannerEvent
 }
@@ -61,7 +61,7 @@ object BannerStateMachine {
 
     private fun onOfferChanged(
         state: BannerState,
-        offer: ActiveOffer?,
+        offer: BannerOffer?,
     ): BannerState = when {
         offer == null -> if (state is BannerState.Showing) BannerState.Hidden(HiddenReason.NoOffer(state.offer.document)) else state
         state is BannerState.Hidden && state.reason.isAlreadyHandled(offer) -> state
@@ -77,7 +77,7 @@ object BannerStateMachine {
         is BannerState.Hidden -> state
     }
 
-    private fun HiddenReason.isAlreadyHandled(offer: ActiveOffer) = when (this) {
+    private fun HiddenReason.isAlreadyHandled(offer: BannerOffer) = when (this) {
         is HiddenReason.Dismissed -> document == offer.document
         is HiddenReason.NoOffer -> lastShown == offer.document
     }

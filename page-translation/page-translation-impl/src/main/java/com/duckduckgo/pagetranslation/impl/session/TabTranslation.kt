@@ -20,7 +20,7 @@ import androidx.annotation.MainThread
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
+import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import dev.zacsweers.metro.ContributesBinding
@@ -41,7 +41,7 @@ interface TabTranslation {
      * The banner offer for the current document, null when the document isn't offered the banner or once translating it was
      * requested.
      */
-    val bannerOffer: StateFlow<ActiveOffer?>
+    val bannerOffer: StateFlow<BannerOffer?>
 
     /**
      * The tab's main frame finished loading the document whose `performance.timeOrigin` is [timeOrigin], and [text] is a sample of
@@ -107,8 +107,8 @@ class RealTabTranslation @Inject constructor(
     override val state: StateFlow<SessionState> = _state
     private val _offer = MutableStateFlow<DocumentOffer?>(null)
     override val offer: StateFlow<DocumentOffer?> = _offer
-    private val _bannerOffer = MutableStateFlow<ActiveOffer?>(null)
-    override val bannerOffer: StateFlow<ActiveOffer?> = _bannerOffer
+    private val _bannerOffer = MutableStateFlow<BannerOffer?>(null)
+    override val bannerOffer: StateFlow<BannerOffer?> = _bannerOffer
 
     private var tabState: TabState = TabState.NoDocument
 
@@ -237,9 +237,9 @@ class RealTabTranslation @Inject constructor(
             var failure: TranslationFailure? = null
             var pendingReload: PendingReload? = null
 
-            fun bannerOffer(): ActiveOffer? = offer
+            fun bannerOffer(): BannerOffer? = offer
                 ?.takeIf { it.offer == TranslationOffer.BannerAndMenuRow && !isTranslationRequested }
-                ?.let { ActiveOffer(it.pair, document) }
+                ?.let { BannerOffer(it.pair, document) }
 
             /** The session stopped translating for a reload but stays the tab's until the reload's navigation starts. */
             var isStopped = false

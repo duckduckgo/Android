@@ -19,7 +19,7 @@ package com.duckduckgo.pagetranslation.impl.session
 import android.webkit.WebView
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
+import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
@@ -410,7 +410,7 @@ class RealTabTranslationTest {
         session.offer(BANNER_OFFER)
 
         assertEquals(BANNER_OFFER, tabTranslation.offer.value)
-        assertEquals(ActiveOffer(PAIR, document = 1), tabTranslation.bannerOffer.value)
+        assertEquals(BannerOffer(PAIR, document = 1), tabTranslation.bannerOffer.value)
     }
 
     @Test
@@ -456,7 +456,7 @@ class RealTabTranslationTest {
 
         session.offer(BANNER_OFFER)
 
-        assertEquals(ActiveOffer(PAIR, document = 2), tabTranslation.bannerOffer.value)
+        assertEquals(BannerOffer(PAIR, document = 2), tabTranslation.bannerOffer.value)
     }
 
     @Test
