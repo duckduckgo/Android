@@ -1070,7 +1070,7 @@ class RealNativeInputManager @Inject constructor(
     /**
      * One layout serves both positions; the per-position placement that used to live in the two wrapper
      * XMLs is set here from [isBottom]: the row's side paddings, the card's resting margins, the inline nav
-     * buttons' gravity and margins, and the footer's bottom margin. The card's surface is set before attachment,
+     * buttons' gravity and margins. The card's surface is set before attachment,
      * since attaching starts state collection before configure runs. Its shape and horizontal insets stay
      * state-driven (the card's applyOmnibarShape); the leading fire is gated on bottom by the widget itself.
      */
@@ -1080,11 +1080,9 @@ class RealNativeInputManager @Inject constructor(
         // The card sits in the row LinearLayout, nested inside the footer dock, so reach it via the card
         // rather than the root's first child (which is the dock).
         val row = card.parent as View
-        val footer = view.findViewById<View>(R.id.nativeInputFooter)
         val res = view.resources
         val keyline1 = res.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_1)
         val keyline2 = res.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_2)
-        footer?.updateLayoutParams<MarginLayoutParams> { bottomMargin = if (isBottom) keyline2 else 0 }
         if (isBottom) {
             row.setPaddingRelative(keyline2, 0, keyline1, 0)
             card.updateLayoutParams<MarginLayoutParams> {

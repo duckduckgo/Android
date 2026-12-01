@@ -20,6 +20,7 @@ import android.animation.LayoutTransition
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewGroup.MarginLayoutParams
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -354,7 +355,8 @@ class NativeInputLayoutCoordinator(
         fun visibleFooterExtent(anchorBottomInWindow: Int): Int {
             val visibleFooter = footer?.takeIf { it.isVisible } ?: return 0
             val footerLocation = IntArray(2).also { visibleFooter.getLocationInWindow(it) }
-            return maxOf(0, footerLocation[1] + visibleFooter.height - anchorBottomInWindow)
+            val footerGapBelow = (visibleFooter.layoutParams as? MarginLayoutParams)?.bottomMargin ?: 0
+            return maxOf(0, footerLocation[1] + visibleFooter.height + footerGapBelow - anchorBottomInWindow)
         }
 
         fun applyOffset() {
