@@ -39,27 +39,40 @@ class RealTabTranslationTest {
     private val session: FakeTranslationSession
         get() = sessionFactory.sessions.last()
 
+    private fun FakeTranslationSessionFactory.translatedPairs() = sessions.map { it.translated }
+
     @Test
     fun startASessionForTheDocument() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+        tabTranslation.startSession(FIRST)
 
-        assertEquals(listOf(TIME_ORIGIN), sessionFactory.sessions.map { it.timeOrigin })
+        assertEquals(listOf(FIRST), sessionFactory.sessions.map { it.timeOrigin })
     }
 
     @Test
-    fun endThePreviousSessionWhenANewOneStarts() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+    fun endThePreviousSessionWhenAnotherDocumentsSessionStarts() {
+        tabTranslation.startSession(FIRST)
         tabTranslation.translate(PAIR)
 
-        tabTranslation.startSession(TIME_ORIGIN + 1, URL)
+        tabTranslation.startSession(SECOND)
 
         assertEquals(listOf(true, false), sessionFactory.sessions.map { it.isEnded })
         assertEquals(Idle, tabTranslation.state.value)
     }
 
     @Test
+    fun keepTheSessionWhenItsDocumentIsReportedAgain() {
+        tabTranslation.startSession(FIRST)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.startSession(FIRST)
+
+        assertEquals(1, sessionFactory.sessions.size)
+        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
     fun endTheSessionAndResetTheStateToIdle() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+        tabTranslation.startSession(FIRST)
         tabTranslation.translate(PAIR)
 
         tabTranslation.endSession()
@@ -70,19 +83,19 @@ class RealTabTranslationTest {
 
     @Test
     fun translateTheCurrentDocument() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
-        tabTranslation.startSession(TIME_ORIGIN + 1, URL)
+        tabTranslation.startSession(FIRST)
+        tabTranslation.startSession(SECOND)
 
         tabTranslation.translate(PAIR)
 
-        assertEquals(listOf(emptyList(), listOf(PAIR)), sessionFactory.sessions.map { it.translated })
+        assertEquals(listOf(emptyList(), listOf(PAIR)), sessionFactory.translatedPairs())
         assertEquals(Translated, tabTranslation.state.value)
     }
 
     @Test
     fun doNothingWithoutASession() {
         tabTranslation.translate(PAIR)
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+        tabTranslation.startSession(FIRST)
 
         assertEquals(emptyList<LanguagePair>(), session.translated)
         assertEquals(Idle, tabTranslation.state.value)
@@ -91,7 +104,7 @@ class RealTabTranslationTest {
     @Test
     fun tellTheSessionWhetherTheTabIsVisible() {
         tabTranslation.setVisible(true)
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+        tabTranslation.startSession(FIRST)
 
         assertTrue(session.isVisible.value)
         tabTranslation.setVisible(false)
@@ -99,60 +112,60 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun keepTheSessionWhenItsDocumentIsReportedAgain() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+    fun endTheSessionOnTheNavigationAfterItsOwn() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.startSession(FIRST)
         tabTranslation.translate(PAIR)
 
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+        tabTranslation.onNavigationStarted()
 
-        assertEquals(1, sessionFactory.sessions.size)
+        assertTrue(session.isEnded)
+        assertEquals(Idle, tabTranslation.state.value)
+    }
+
+    @Test
+    fun keepTheSessionWhenItsOwnNavigationStartArrivesLateEvenAfterTranslating() {
+        tabTranslation.startSession(FIRST)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.onNavigationStarted()
+
         assertFalse(session.isEnded)
         assertEquals(Translated, tabTranslation.state.value)
-    }
 
-    @Test
-    fun keepTheSessionWhenItsPageStartsWithoutTheFragmentItWasDetectedWith() {
-        tabTranslation.startSession(TIME_ORIGIN, "$URL#section")
-
-        tabTranslation.onNavigationStarted(URL)
-
-        assertFalse(session.isEnded)
-    }
-
-    @Test
-    fun endTheSessionWhenAnotherPageStarts() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
-        tabTranslation.translate(PAIR)
-
-        tabTranslation.onNavigationStarted(OTHER_URL)
+        tabTranslation.onNavigationStarted()
 
         assertTrue(session.isEnded)
-        assertEquals(Idle, tabTranslation.state.value)
     }
 
     @Test
-    fun keepTheSessionWhenItsOwnPageStartsLate() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+    fun keepTheNewestSessionWhenTwoDocumentsStartBeforeEitherNavigationStartArrives() {
+        tabTranslation.startSession(FIRST)
+        tabTranslation.startSession(SECOND)
 
-        tabTranslation.onNavigationStarted(URL)
+        repeat(2) { tabTranslation.onNavigationStarted() }
 
         assertFalse(session.isEnded)
+
+        tabTranslation.onNavigationStarted()
+
+        assertTrue(session.isEnded)
     }
 
     @Test
-    fun endTheSessionWhenItsPageLoadsAgainAfterTranslatingStarted() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
-        tabTranslation.translate(PAIR)
+    fun endTheSessionOnAReloadAfterAFailureThatWroteNothing() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.startSession(FIRST)
+        session.fail(PAIR, hasAppliedUnits = false)
 
-        tabTranslation.onNavigationStarted(URL)
+        tabTranslation.onNavigationStarted()
 
         assertTrue(session.isEnded)
-        assertEquals(Idle, tabTranslation.state.value)
     }
 
     @Test
     fun endTheSessionAndReloadOnShowOriginal() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+        tabTranslation.startSession(FIRST)
         tabTranslation.translate(PAIR)
 
         tabTranslation.showOriginal()
@@ -163,8 +176,8 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun retryOnThePageAsItIsWhenTheViewportFailedWithNothingWritten() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+    fun retryOnThePageAsItIsWhenNothingWasWritten() {
+        tabTranslation.startSession(FIRST)
         session.fail(PAIR, hasAppliedUnits = false)
 
         tabTranslation.retry()
@@ -174,51 +187,77 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun reloadAndTranslateTheReloadedPageWhenTheViewportFailedAfterWritingSomeUnits() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+    fun reloadAndTranslateTheReloadedDocumentWhenUnitsWereWritten() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.startSession(FIRST)
         session.fail(PAIR, hasAppliedUnits = true)
 
         tabTranslation.retry()
         verify(webView).reload()
-        tabTranslation.onNavigationStarted(URL)
-        tabTranslation.startSession(TIME_ORIGIN + 1, URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.startSession(SECOND)
 
-        assertEquals(listOf(emptyList(), listOf(PAIR)), sessionFactory.sessions.map { it.translated })
+        assertEquals(listOf(emptyList(), listOf(PAIR)), sessionFactory.translatedPairs())
     }
 
     @Test
-    fun dropTheRetryWhenAnotherPageLoadsBeforeTheReloadedOne() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+    fun keepTheRetriedSessionWhenTheReloadsNavigationStartArrivesLate() {
+        tabTranslation.startSession(FIRST)
         session.fail(PAIR, hasAppliedUnits = true)
         tabTranslation.retry()
 
-        tabTranslation.onNavigationStarted(OTHER_URL)
-        tabTranslation.startSession(TIME_ORIGIN + 1, OTHER_URL)
-        tabTranslation.startSession(TIME_ORIGIN + 2, URL)
+        tabTranslation.startSession(SECOND)
+        tabTranslation.onNavigationStarted()
 
-        assertEquals(listOf(emptyList<LanguagePair>(), emptyList(), emptyList()), sessionFactory.sessions.map { it.translated })
+        assertEquals(listOf(PAIR), session.translated)
+        assertFalse(session.isEnded)
     }
 
     @Test
-    fun dropTheRetryWhenAnotherPageStartsWithoutASession() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+    fun keepTheRetryForTheReloadedDocumentWhenTheFailedOneIsReportedAgain() {
+        tabTranslation.startSession(FIRST)
         session.fail(PAIR, hasAppliedUnits = true)
         tabTranslation.retry()
 
-        tabTranslation.onNavigationStarted(OTHER_URL)
-        tabTranslation.onNavigationStarted(URL)
-        tabTranslation.startSession(TIME_ORIGIN + 1, URL)
+        tabTranslation.startSession(FIRST)
+        tabTranslation.startSession(SECOND)
+
+        assertEquals(listOf(FIRST, SECOND), sessionFactory.sessions.map { it.timeOrigin })
+        assertEquals(listOf(PAIR), session.translated)
+    }
+
+    @Test
+    fun dropTheRetryWhenAnotherNavigationStartsBeforeTheReloadedDocumentsSession() {
+        tabTranslation.startSession(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        repeat(2) { tabTranslation.onNavigationStarted() }
+        tabTranslation.startSession(SECOND)
 
         assertEquals(emptyList<LanguagePair>(), session.translated)
     }
 
     @Test
     fun doNothingOnRetryWithoutAFailure() {
-        tabTranslation.startSession(TIME_ORIGIN, URL)
+        tabTranslation.startSession(FIRST)
 
         tabTranslation.retry()
 
         assertEquals(emptyList<LanguagePair>(), session.translated)
+        verify(webView, never()).reload()
+    }
+
+    @Test
+    fun ignoreWhatAnEndedSessionReports() {
+        tabTranslation.startSession(FIRST)
+        val ended = session
+        tabTranslation.startSession(SECOND)
+
+        ended.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        assertEquals(Idle, tabTranslation.state.value)
         verify(webView, never()).reload()
     }
 
@@ -259,8 +298,7 @@ class RealTabTranslationTest {
 
     private companion object {
         val PAIR = LanguagePair("es", "en")
-        const val TIME_ORIGIN = 1732634400123.456
-        const val URL = "https://example.es/"
-        const val OTHER_URL = "https://example.es/other"
+        const val FIRST = 1732634400123.456
+        const val SECOND = 1732634460123.456
     }
 }
