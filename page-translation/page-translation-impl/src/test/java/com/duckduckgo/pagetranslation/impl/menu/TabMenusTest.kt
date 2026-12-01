@@ -18,7 +18,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.session.SessionState
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,7 +47,7 @@ class TabMenusTest {
     private fun createTab(states: MutableStateFlow<SessionState>): TabMenu {
         tabTranslation = mock {
             on { state } doReturn states
-            on { offer } doReturn MutableStateFlow(DocumentOffer.Translate(LanguagePair("es", "en"), withBanner = true))
+            on { offer } doReturn MutableStateFlow(TranslationOffer.Translate(LanguagePair("es", "en"), withBanner = true))
         }
         return TabMenu(tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())
     }

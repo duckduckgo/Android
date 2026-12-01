@@ -29,7 +29,7 @@ import javax.inject.Inject
 
 interface TranslationOfferRules {
     /**
-     * Decides what to offer for the page described by the parameters: [DocumentOffer.Translate] or [DocumentOffer.None].
+     * Decides what to offer for the page described by the parameters: [TranslationOffer.Translate] or [TranslationOffer.None].
      *
      * @param content What the tab currently shows.
      * @param detection Null while detection isn't available yet, e.g. the main frame hasn't finished loading.
@@ -39,7 +39,7 @@ interface TranslationOfferRules {
         content: TabContent,
         detection: Detection?,
         bannerSuppressed: Boolean,
-    ): DocumentOffer
+    ): TranslationOffer
 }
 
 @ContributesBinding(AppScope::class, binding = binding<TranslationOfferRules>())
@@ -53,21 +53,21 @@ class RealTranslationOfferRules @Inject constructor(
         content: TabContent,
         detection: Detection?,
         bannerSuppressed: Boolean,
-    ): DocumentOffer {
-        if (content != TabContent.WebPage) return DocumentOffer.None
+    ): TranslationOffer {
+        if (content != TabContent.WebPage) return TranslationOffer.None
 
-        val reliableDetection = detection?.takeIf { it.isReliable } ?: return DocumentOffer.None
+        val reliableDetection = detection?.takeIf { it.isReliable } ?: return TranslationOffer.None
         val detected = reliableDetection.language
         val languages = deviceLanguages.get().map { it.baseLanguage() }
-        val preferred = languages.firstOrNull() ?: return DocumentOffer.None
+        val preferred = languages.firstOrNull() ?: return TranslationOffer.None
 
-        if (detected == preferred) return DocumentOffer.None
+        if (detected == preferred) return TranslationOffer.None
         val pair = LanguagePair(detected, preferred)
         // a pair listed in the manifest is offered even if its language pack isn't installed yet, the download sheet installs it
-        if (manifestStore.readManifest()?.getModel(pair) == null) return DocumentOffer.None
+        if (manifestStore.readManifest()?.getModel(pair) == null) return TranslationOffer.None
 
         val bannerAllowed = detected !in languages && !bannerSuppressed && (preferencesStore.askToTranslatePages.firstOrNull() ?: true)
-        return DocumentOffer.Translate(pair, withBanner = bannerAllowed)
+        return TranslationOffer.Translate(pair, withBanner = bannerAllowed)
     }
 
     private fun String.baseLanguage(): String = substringBefore('-').substringBefore('_').lowercase()

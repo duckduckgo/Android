@@ -18,7 +18,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.session.SessionState
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -28,8 +28,8 @@ class RealTranslationMenuViewStateResolverTest {
     private val resolver = RealTranslationMenuViewStateResolver()
 
     private val pair = LanguagePair("es", "en")
-    private val offersWithRow = listOf(DocumentOffer.Translate(pair, withBanner = true), DocumentOffer.Translate(pair, withBanner = false))
-    private val offersWithoutRow = listOf(DocumentOffer.Undecided, DocumentOffer.None)
+    private val offersWithRow = listOf(TranslationOffer.Translate(pair, withBanner = true), TranslationOffer.Translate(pair, withBanner = false))
+    private val offersWithoutRow = listOf(TranslationOffer.Undecided, TranslationOffer.None)
     private val allOffers = offersWithRow + offersWithoutRow
     private val allStates = listOf(
         SessionState.Idle,
@@ -40,7 +40,7 @@ class RealTranslationMenuViewStateResolverTest {
 
     private fun viewState(
         state: SessionState,
-        offer: DocumentOffer = DocumentOffer.Translate(pair, withBanner = true),
+        offer: TranslationOffer = TranslationOffer.Translate(pair, withBanner = true),
         content: TabContent = TabContent.WebPage,
     ) = resolver.resolve(content, TabTranslationSnapshot(offer, state))
 
@@ -95,7 +95,7 @@ class RealTranslationMenuViewStateResolverTest {
     fun whenTheTargetIsNotTheSourceThenTheRowNamesTheTarget() {
         assertEquals(
             TranslationMenuViewState.Translate("fr", enabled = true),
-            viewState(SessionState.Idle, DocumentOffer.Translate(LanguagePair("de", "fr"), withBanner = false)),
+            viewState(SessionState.Idle, TranslationOffer.Translate(LanguagePair("de", "fr"), withBanner = false)),
         )
     }
 }

@@ -20,7 +20,7 @@ import android.webkit.WebView
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -172,7 +172,7 @@ class TabTranslationEventOrderTest {
         override fun create(
             timeOrigin: Double,
             isVisible: StateFlow<Boolean>,
-            onOffer: (DocumentOffer) -> Unit,
+            onOffer: (TranslationOffer) -> Unit,
             onStateChanged: (SessionState) -> Unit,
             onFailed: (TranslationFailure) -> Unit,
         ): TranslationSession = RecordingSession(timeOrigin, onStateChanged, onFailed).also { sessions += it }

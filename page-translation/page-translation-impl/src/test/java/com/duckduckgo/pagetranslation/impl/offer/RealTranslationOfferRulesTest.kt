@@ -50,12 +50,12 @@ class RealTranslationOfferRulesTest {
         detection: Detection? = Detection("es", isReliable = true),
         bannerSuppressed: Boolean = false,
         availablePairs: Set<String>? = pairs,
-    ): DocumentOffer {
+    ): TranslationOffer {
         whenever(manifestStore.readManifest()).thenReturn(availablePairs?.let(::manifestOf))
         return testee.decide(content, detection, bannerSuppressed)
     }
 
-    private fun DocumentOffer.withBanner(): Boolean? = (this as? DocumentOffer.Translate)?.withBanner
+    private fun TranslationOffer.withBanner(): Boolean? = (this as? TranslationOffer.Translate)?.withBanner
 
     private fun manifestOf(pairs: Set<String>) = ModelsManifest(
         schemaVersion = 1,
@@ -75,50 +75,50 @@ class RealTranslationOfferRulesTest {
     @Test
     fun whenContentIsNotABrowserOrCustomTabWebPageThenNone() = runTest {
         TabContent.entries.filter { it != TabContent.WebPage }.forEach {
-            assertEquals(DocumentOffer.None, decide(content = it))
+            assertEquals(TranslationOffer.None, decide(content = it))
         }
     }
 
     @Test
     fun whenMainFrameHasNotFinishedLoadingThenNone() = runTest {
-        assertEquals(DocumentOffer.None, decide(detection = null))
+        assertEquals(TranslationOffer.None, decide(detection = null))
     }
 
     @Test
     fun whenDetectionIsNotReliableThenNone() = runTest {
-        assertEquals(DocumentOffer.None, decide(detection = Detection("es", isReliable = false)))
+        assertEquals(TranslationOffer.None, decide(detection = Detection("es", isReliable = false)))
     }
 
     @Test
     fun whenNoPairFromDetectedToPreferredLanguageThenNone() = runTest {
-        assertEquals(DocumentOffer.None, decide(detection = Detection("ja", isReliable = true)))
+        assertEquals(TranslationOffer.None, decide(detection = Detection("ja", isReliable = true)))
     }
 
     @Test
     fun whenManifestIsNotAvailableThenNone() = runTest {
-        assertEquals(DocumentOffer.None, decide(availablePairs = null))
+        assertEquals(TranslationOffer.None, decide(availablePairs = null))
     }
 
     @Test
     fun whenManifestHasNoModelsThenNone() = runTest {
-        assertEquals(DocumentOffer.None, decide(availablePairs = emptySet()))
+        assertEquals(TranslationOffer.None, decide(availablePairs = emptySet()))
     }
 
     @Test
     fun whenPairIsInTheOppositeDirectionOnlyThenNone() = runTest {
-        assertEquals(DocumentOffer.None, decide(availablePairs = setOf("en-es")))
+        assertEquals(TranslationOffer.None, decide(availablePairs = setOf("en-es")))
     }
 
     @Test
     fun whenDetectedLanguageIsSecondaryDeviceLanguageWithNoPairThenNone() = runTest {
         whenever(deviceLanguages.get()).thenReturn(listOf("en", "ja"))
-        assertEquals(DocumentOffer.None, decide(detection = Detection("ja", isReliable = true)))
+        assertEquals(TranslationOffer.None, decide(detection = Detection("ja", isReliable = true)))
     }
 
     @Test
     fun whenPairExistsOnlyToASecondaryDeviceLanguageThenNone() = runTest {
         whenever(deviceLanguages.get()).thenReturn(listOf("de", "fr"))
-        assertEquals(DocumentOffer.None, decide(detection = Detection("es", isReliable = true), availablePairs = setOf("es-fr")))
+        assertEquals(TranslationOffer.None, decide(detection = Detection("es", isReliable = true), availablePairs = setOf("es-fr")))
     }
 
     @Test
@@ -127,7 +127,7 @@ class RealTranslationOfferRulesTest {
 
         val offer = testee.decide(TabContent.WebPage, Detection("es", isReliable = true), bannerSuppressed = false)
 
-        assertEquals(DocumentOffer.Translate(LanguagePair("es", "en"), withBanner = true), offer)
+        assertEquals(TranslationOffer.Translate(LanguagePair("es", "en"), withBanner = true), offer)
     }
 
     @Test
@@ -144,26 +144,26 @@ class RealTranslationOfferRulesTest {
     @Test
     fun whenDetectedLanguageIsThePreferredDeviceLanguageThenNone() = runTest {
         whenever(deviceLanguages.get()).thenReturn(listOf("en", "fr"))
-        assertEquals(DocumentOffer.None, decide(detection = Detection("en", isReliable = true)))
+        assertEquals(TranslationOffer.None, decide(detection = Detection("en", isReliable = true)))
     }
 
     @Test
     fun whenFirstDeviceLanguageIsPreferredThenItIsTheTranslationTarget() = runTest {
         whenever(deviceLanguages.get()).thenReturn(listOf("fr-FR", "en-US"))
-        assertEquals(DocumentOffer.None, decide(detection = Detection("fr", isReliable = true)))
+        assertEquals(TranslationOffer.None, decide(detection = Detection("fr", isReliable = true)))
         assertEquals(false, decide(detection = Detection("en", isReliable = true)).withBanner())
     }
 
     @Test
     fun whenThereAreNoDeviceLanguagesThenNone() = runTest {
         whenever(deviceLanguages.get()).thenReturn(emptyList())
-        assertEquals(DocumentOffer.None, decide())
+        assertEquals(TranslationOffer.None, decide())
     }
 
     @Test
     fun whenDeviceLanguagesAreRegionalThenOnlyTheBaseLanguageIsCompared() = runTest {
         whenever(deviceLanguages.get()).thenReturn(listOf("en_US"))
-        assertEquals(DocumentOffer.None, decide(detection = Detection("en", isReliable = true)))
+        assertEquals(TranslationOffer.None, decide(detection = Detection("en", isReliable = true)))
         whenever(deviceLanguages.get()).thenReturn(listOf("pt-BR", "FR-ca"))
         assertEquals(false, decide(detection = Detection("fr", isReliable = true), availablePairs = setOf("fr-pt")).withBanner())
     }
@@ -199,8 +199,8 @@ class RealTranslationOfferRulesTest {
 
     @Test
     fun whenDetectionIsReliableButNoPairIsSupportedThenNeitherBannerNorMenuRow() = runTest {
-        assertEquals(DocumentOffer.None, decide(detection = Detection("ja", isReliable = true)))
+        assertEquals(TranslationOffer.None, decide(detection = Detection("ja", isReliable = true)))
         whenever(preferencesStore.askToTranslatePages).thenReturn(flowOf(false))
-        assertEquals(DocumentOffer.None, decide(detection = Detection("ja", isReliable = true)))
+        assertEquals(TranslationOffer.None, decide(detection = Detection("ja", isReliable = true)))
     }
 }

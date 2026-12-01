@@ -18,7 +18,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.api.TabContent
-import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
@@ -69,7 +69,7 @@ class TabMenu @Inject constructor(
         when (val viewState = current()) {
             is TranslationMenuViewState.Translate -> {
                 val offer = tabTranslation.offer.value
-                if (viewState.enabled && offer is DocumentOffer.Translate) tabTranslation.translate(offer.pair)
+                if (viewState.enabled && offer is TranslationOffer.Translate) tabTranslation.translate(offer.pair)
             }
             TranslationMenuViewState.ShowOriginal -> tabTranslation.showOriginal()
             TranslationMenuViewState.InProgress, TranslationMenuViewState.Hidden -> Unit

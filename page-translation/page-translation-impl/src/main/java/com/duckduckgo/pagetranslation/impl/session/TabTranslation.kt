@@ -22,7 +22,7 @@ import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
-import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,8 +34,8 @@ interface TabTranslation {
     /** The current document's translation, [SessionState.Idle] without one. */
     val state: StateFlow<SessionState>
 
-    /** What the current document is offered, [DocumentOffer.Undecided] until its language is detected. */
-    val offer: StateFlow<DocumentOffer>
+    /** What the current document is offered, [TranslationOffer.Undecided] until its language is detected. */
+    val offer: StateFlow<TranslationOffer>
 
     /**
      * The banner offer for the current document, null when the document isn't offered the banner or once translating it was
@@ -109,8 +109,8 @@ class RealTabTranslation @Inject constructor(
     private var content = TabContent.WebPage
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
     override val state: StateFlow<SessionState> = _state
-    private val _offer = MutableStateFlow<DocumentOffer>(DocumentOffer.Undecided)
-    override val offer: StateFlow<DocumentOffer> = _offer
+    private val _offer = MutableStateFlow<TranslationOffer>(TranslationOffer.Undecided)
+    override val offer: StateFlow<TranslationOffer> = _offer
     private val _bannerOffer = MutableStateFlow<BannerOffer?>(null)
     override val bannerOffer: StateFlow<BannerOffer?> = _bannerOffer
 
@@ -226,7 +226,7 @@ class RealTabTranslation @Inject constructor(
 
     private fun publishOffer() {
         val active = tabState as? TabState.Active
-        _offer.value = active?.offer ?: DocumentOffer.Undecided
+        _offer.value = active?.offer ?: TranslationOffer.Undecided
         _bannerOffer.value = active?.bannerOffer()
     }
 
@@ -238,12 +238,12 @@ class RealTabTranslation @Inject constructor(
          * page, until the reload's navigation starts.
          */
         class Active(val session: TranslationSession, val document: Long) : TabState {
-            var offer: DocumentOffer = DocumentOffer.Undecided
+            var offer: TranslationOffer = TranslationOffer.Undecided
             var isTranslationRequested = false
             var failure: TranslationFailure? = null
             var pendingReload: PendingReload? = null
 
-            fun bannerOffer(): BannerOffer? = (offer as? DocumentOffer.Translate)
+            fun bannerOffer(): BannerOffer? = (offer as? TranslationOffer.Translate)
                 ?.takeIf { it.withBanner && !isTranslationRequested }
                 ?.let { BannerOffer(it.pair, document) }
 

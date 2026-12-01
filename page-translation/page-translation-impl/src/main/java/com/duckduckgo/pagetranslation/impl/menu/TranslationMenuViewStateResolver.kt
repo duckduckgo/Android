@@ -18,7 +18,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pagetranslation.api.TabContent
-import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.session.SessionState
 import dev.zacsweers.metro.ContributesBinding
 import javax.inject.Inject
@@ -30,7 +30,7 @@ import javax.inject.Inject
  * @param session what the session is doing.
  */
 data class TabTranslationSnapshot(
-    val offer: DocumentOffer,
+    val offer: TranslationOffer,
     val session: SessionState,
 )
 
@@ -39,7 +39,7 @@ interface TranslationMenuViewStateResolver {
      * Decides the translation row of the menu for one tab.
      *
      * @param content what the tab shows. Anything but a web page is [TranslationMenuViewState.Hidden].
-     * @param snapshot the tab's translation session. Only [DocumentOffer.Translate] shows the translate row;
+     * @param snapshot the tab's translation session. Only [TranslationOffer.Translate] shows the translate row;
      * a running or finished translation is shown whatever was offered.
      */
     fun resolve(content: TabContent, snapshot: TabTranslationSnapshot): TranslationMenuViewState
@@ -58,7 +58,7 @@ class RealTranslationMenuViewStateResolver @Inject constructor() : TranslationMe
     }
 
     private fun translate(snapshot: TabTranslationSnapshot, enabled: Boolean): TranslationMenuViewState {
-        val offer = snapshot.offer as? DocumentOffer.Translate ?: return TranslationMenuViewState.Hidden
+        val offer = snapshot.offer as? TranslationOffer.Translate ?: return TranslationMenuViewState.Hidden
         return TranslationMenuViewState.Translate(offer.pair.target, enabled)
     }
 }
