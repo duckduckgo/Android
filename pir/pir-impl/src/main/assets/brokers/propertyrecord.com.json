@@ -1,7 +1,11 @@
 {
   "name": "PropertyRecord",
   "url": "propertyrecord.com",
-  "version": "0.8.0",
+  "version": "0.9.2",
+  "userAgent": {
+    "macOS": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+    "iOS": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36"
+  },
   "addedDatetime": 1775736000000,
   "optOutUrl": "https://dashboard.propertyrecord.com/opt-out",
   "steps": [

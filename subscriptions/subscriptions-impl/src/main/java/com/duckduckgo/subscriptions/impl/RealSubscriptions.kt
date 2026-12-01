@@ -365,6 +365,12 @@ interface SubscriptionsFeature {
     fun notificationsPermissionMessaging(): Toggle
 
     /**
+     * Kill switch for the notifications denied dialog JS messaging
+     */
+    @Toggle.DefaultValue(defaultValue = DefaultFeatureValue.TRUE)
+    fun notificationsDeniedDialogMessaging(): Toggle
+
+    /**
      * When enabled, the Partnerships Hub entry point is shown in Settings.
      * The flag settings carry the hub URL to open.
      */
@@ -442,6 +448,13 @@ interface SubscriptionsFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
     fun backupRefreshToken(): Toggle
+
+    /**
+     * When enabled, the main process connects the Play Billing client before querying purchases for a store login
+     * (token refresh recovery and restore from the Play Store), instead of giving up when the client is not connected yet.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun connectBillingBeforeQueryingPurchases(): Toggle
 
     enum class PerformanceOptimizedPaywallsCohorts(override val cohortName: String) : CohortName {
         CONTROL("control"),

@@ -1,0 +1,436 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.duckduckgo.pagetranslation.impl.session
+
+import android.webkit.WebView
+import com.duckduckgo.pagetranslation.impl.AttachedWebView
+import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
+import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
+import kotlinx.coroutines.flow.StateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+
+class RealTabTranslationTest {
+    private val sessionFactory = FakeTranslationSessionFactory()
+    private val webView: WebView = mock { on { url } doReturn URL }
+    private val attachedWebView = AttachedWebView().also { it.attach(webView) }
+    private val tabTranslation = RealTabTranslation(sessionFactory, attachedWebView)
+
+    private val session: FakeTranslationSession
+        get() = sessionFactory.sessions.last()
+
+    private fun FakeTranslationSessionFactory.translatedPairs() = sessions.map { it.translated }
+
+    @Test
+    fun startASessionForTheDocument() {
+        tabTranslation.onDocumentLoaded(FIRST)
+
+        assertEquals(listOf(FIRST), sessionFactory.sessions.map { it.timeOrigin })
+    }
+
+    @Test
+    fun endThePreviousSessionWhenAnotherDocumentsSessionStarts() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        assertEquals(listOf(true, false), sessionFactory.sessions.map { it.isEnded })
+        assertEquals(Idle, tabTranslation.state.value)
+    }
+
+    @Test
+    fun keepTheSessionWhenItsDocumentIsReportedAgain() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.onDocumentLoaded(FIRST)
+
+        assertEquals(1, sessionFactory.sessions.size)
+        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
+    fun endTheSessionAndResetTheStateToIdle() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.endSession()
+
+        assertTrue(session.isEnded)
+        assertEquals(Idle, tabTranslation.state.value)
+    }
+
+    @Test
+    fun translateTheCurrentDocument() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        tabTranslation.translate(PAIR)
+
+        assertEquals(listOf(emptyList(), listOf(PAIR)), sessionFactory.translatedPairs())
+        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
+    fun doNothingWithoutASession() {
+        tabTranslation.translate(PAIR)
+        tabTranslation.onDocumentLoaded(FIRST)
+
+        assertEquals(emptyList<LanguagePair>(), session.translated)
+        assertEquals(Idle, tabTranslation.state.value)
+    }
+
+    @Test
+    fun tellTheSessionWhetherTheTabIsVisible() {
+        tabTranslation.setVisible(true)
+        tabTranslation.onDocumentLoaded(FIRST)
+
+        assertTrue(session.isVisible.value)
+        tabTranslation.setVisible(false)
+        assertFalse(session.isVisible.value)
+    }
+
+    @Test
+    fun endTheSessionOnTheNavigationAfterItsOwn() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.onNavigationStarted()
+
+        assertTrue(session.isEnded)
+        assertEquals(Idle, tabTranslation.state.value)
+    }
+
+    @Test
+    fun keepTheSessionWhenItsOwnNavigationStartArrivesLateEvenAfterTranslating() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.onNavigationStarted()
+
+        assertFalse(session.isEnded)
+        assertEquals(Translated, tabTranslation.state.value)
+
+        tabTranslation.onNavigationStarted()
+
+        assertTrue(session.isEnded)
+    }
+
+    @Test
+    fun keepTheNewestSessionWhenTwoDocumentsStartBeforeEitherNavigationStartArrives() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        repeat(2) { tabTranslation.onNavigationStarted() }
+
+        assertFalse(session.isEnded)
+
+        tabTranslation.onNavigationStarted()
+
+        assertTrue(session.isEnded)
+    }
+
+    @Test
+    fun endTheSessionOnAReloadAfterAFailureThatWroteNothing() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = false)
+
+        tabTranslation.onNavigationStarted()
+
+        assertTrue(session.isEnded)
+    }
+
+    @Test
+    fun stopTranslatingAndReloadOnShowOriginalThenGoIdleWhenTheReloadStarts() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.showOriginal()
+
+        assertTrue(session.isEnded)
+        verify(webView).reload()
+
+        tabTranslation.onNavigationStarted()
+
+        assertEquals(Idle, tabTranslation.state.value)
+    }
+
+    @Test
+    fun keepTheTranslatedStateWhenTheShowOriginalReloadIsCanceled() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.showOriginal()
+
+        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
+    fun dropACanceledRetryOnShowOriginal() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        tabTranslation.showOriginal()
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        assertEquals(emptyList<LanguagePair>(), session.translated)
+    }
+
+    @Test
+    fun retryAgainWhenTheRetryReloadIsCanceled() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+
+        tabTranslation.retry()
+        tabTranslation.retry()
+
+        assertEquals(Translated, tabTranslation.state.value)
+        verify(webView, times(2)).reload()
+    }
+
+    @Test
+    fun retryOnThePageAsItIsWhenNothingWasWritten() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = false)
+
+        tabTranslation.retry()
+
+        assertEquals(listOf(PAIR), session.translated)
+        verify(webView, never()).reload()
+    }
+
+    @Test
+    fun reloadAndTranslateTheReloadedDocumentWhenUnitsWereWritten() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+
+        tabTranslation.retry()
+        verify(webView).reload()
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        assertEquals(listOf(emptyList(), listOf(PAIR)), sessionFactory.translatedPairs())
+    }
+
+    @Test
+    fun keepTheRetriedSessionWhenTheReloadsNavigationStartArrivesLate() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        tabTranslation.onDocumentLoaded(SECOND)
+        tabTranslation.onNavigationStarted()
+
+        assertEquals(listOf(PAIR), session.translated)
+        assertFalse(session.isEnded)
+    }
+
+    @Test
+    fun keepTheRetryForTheReloadedDocumentWhenTheFailedOneIsReportedAgain() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        assertEquals(listOf(FIRST, SECOND), sessionFactory.sessions.map { it.timeOrigin })
+        assertEquals(listOf(PAIR), session.translated)
+    }
+
+    @Test
+    fun dropTheRetryWhenAnotherNavigationStartsBeforeTheReloadedDocumentsSession() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        repeat(2) { tabTranslation.onNavigationStarted() }
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        assertEquals(emptyList<LanguagePair>(), session.translated)
+    }
+
+    @Test
+    fun ignoreAnEndedDocumentReportedAgainBeforeTheNextNavigation() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+        tabTranslation.endSession()
+
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+
+        assertEquals(1, sessionFactory.sessions.size)
+    }
+
+    @Test
+    fun ignoreTheOriginalDocumentReportedAgainAfterShowOriginal() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+        tabTranslation.showOriginal()
+
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+        tabTranslation.onNavigationStarted()
+
+        assertEquals(listOf(FIRST, SECOND), sessionFactory.sessions.map { it.timeOrigin })
+        assertTrue(session.isEnded)
+    }
+
+    @Test
+    fun keepTheReloadedDocumentsSessionWhenShowOriginalCameBeforeTheOriginalsStart() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        tabTranslation.translate(PAIR)
+        tabTranslation.showOriginal()
+
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+        tabTranslation.onNavigationStarted()
+
+        assertFalse(session.isEnded)
+    }
+
+    @Test
+    fun translateTheReloadedDocumentWhenRetryCameBeforeTheFailedDocumentsStart() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        assertEquals(listOf(PAIR), session.translated)
+        assertFalse(session.isEnded)
+    }
+
+    @Test
+    fun keepTheRetriedSessionWhenRetryCameBeforeTheFailedDocumentsStartAndTheReloadsStartIsLate() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+        tabTranslation.onNavigationStarted()
+
+        assertEquals(listOf(PAIR), session.translated)
+        assertFalse(session.isEnded)
+    }
+
+    @Test
+    fun dropTheRetryWhenTheReloadLeadsToAnotherUrl() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        assertEquals(emptyList<LanguagePair>(), session.translated)
+    }
+
+    @Test
+    fun doNothingOnRetryWithoutAFailure() {
+        tabTranslation.onDocumentLoaded(FIRST)
+
+        tabTranslation.retry()
+
+        assertEquals(emptyList<LanguagePair>(), session.translated)
+        verify(webView, never()).reload()
+    }
+
+    @Test
+    fun ignoreWhatAnEndedSessionReports() {
+        tabTranslation.onDocumentLoaded(FIRST)
+        val ended = session
+        tabTranslation.onDocumentLoaded(SECOND)
+
+        ended.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        assertEquals(Idle, tabTranslation.state.value)
+        verify(webView, never()).reload()
+    }
+
+    private class FakeTranslationSessionFactory : TranslationSessionFactory {
+        val sessions = mutableListOf<FakeTranslationSession>()
+
+        override fun create(
+            timeOrigin: Double,
+            isVisible: StateFlow<Boolean>,
+            onStateChanged: (SessionState) -> Unit,
+            onFailed: (TranslationFailure) -> Unit,
+        ): TranslationSession = FakeTranslationSession(timeOrigin, isVisible, onStateChanged, onFailed).also { sessions += it }
+    }
+
+    private class FakeTranslationSession(
+        val timeOrigin: Double,
+        val isVisible: StateFlow<Boolean>,
+        private val onStateChanged: (SessionState) -> Unit,
+        private val onFailed: (TranslationFailure) -> Unit,
+    ) : TranslationSession {
+        val translated = mutableListOf<LanguagePair>()
+        var isEnded = false
+
+        override fun translate(pair: LanguagePair) {
+            translated += pair
+            onStateChanged(Translated)
+        }
+
+        override fun end() {
+            isEnded = true
+        }
+
+        fun fail(pair: LanguagePair, hasAppliedUnits: Boolean) {
+            onFailed(TranslationFailure(pair, hasAppliedUnits))
+            onStateChanged(if (hasAppliedUnits) Translated else Idle)
+        }
+    }
+
+    private companion object {
+        val PAIR = LanguagePair("es", "en")
+        const val FIRST = 1732634400123.456
+        const val SECOND = 1732634460123.456
+        const val URL = "https://example.es/"
+        const val OTHER_URL = "https://example.es/other"
+    }
+}

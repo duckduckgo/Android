@@ -42,6 +42,26 @@ class DeviceTypeIconsTest {
     }
 
     @Test
+    fun whenBrowserThenRemovedIconIsGlobeSoftAlert() {
+        assertEquals(R.drawable.ic_globe_soft_alert_24, DeviceType("Browser").removedIconRes())
+    }
+
+    @Test
+    fun whenPhoneThenRemovedIconIsMobileSoftAlert() {
+        assertEquals(R.drawable.ic_device_mobile_soft_alert_24, DeviceType("phone").removedIconRes())
+    }
+
+    @Test
+    fun whenDesktopThenRemovedIconIsDesktopSoftAlert() {
+        assertEquals(R.drawable.ic_device_desktop_soft_alert_24, DeviceType("desktop").removedIconRes())
+    }
+
+    @Test
+    fun whenUnknownThenRemovedIconIsDeviceAllSoftAlert() {
+        assertEquals(R.drawable.ic_device_all_soft_alert_24, DeviceType("").removedIconRes())
+    }
+
+    @Test
     fun whenBrowserThenHeaderImageIsBrowser() {
         assertEquals(R.drawable.browser_v2_synced_feature_128, DeviceType("Browser").headerImageRes())
     }

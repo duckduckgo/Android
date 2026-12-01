@@ -200,7 +200,7 @@
     <string name="subscriptionSettingWithdraw" instruction="Subscription settings option to use the legal right of withdrawal: cancel the subscription within 14 days of purchase and get a full refund">Tagane lepingust</string>
     <string name="subscriptionSettingWithdrawDeadline" instruction="Placeholder is the last date the user can withdraw, e.g. October 15, 2026">Sa võid taganeda ja saada kogu raha tagasi kuni %1$s</string>
     <string name="subscriptionWithdrawDialogTitle">Kas soovid tellimusest loobuda?</string>
-    <string name="subscriptionWithdrawDialogMessage" instruction="First placeholder is the subscription tier name, e.g. Plus or Pro. Second placeholder is the refund amount with currency, e.g. €9.99">Sinu %1$s tellimus lõpeb kohe ja %2$s tagastatakse 14 päeva jooksul sinu algsele makseviisile.\n\nVPN, Personal Information Removal ja Duck.ai täiustatud mudelid lakkavad töötamast, kui oled kinnitanud.</string>
+    <string name="subscriptionWithdrawDialogMessage" instruction="First placeholder is the subscription tier name, e.g. Plus or Pro. Second placeholder is the refund amount with currency, e.g. €9.99">Sinu %1$s tellimus lõpeb kohe ja %2$s tagastatakse 14 päeva jooksul sinu algsele makseviisile.\n\nKui kinnitad, kaotad juurdepääsu VPN-ile, Identity Theft Restoration’ile ja Duck.ai täiustatud mudelitele.</string>
     <string name="subscriptionWithdrawDialogConfirm">Kinnita väljamakse</string>
     <string name="subscriptionWithdrawDialogKeep">Jäta tellimus alles</string>
     <string name="subscriptionStatusNotSubscribed">Pole tellitud</string>
