@@ -19,7 +19,10 @@ package com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment
 data class TagQuery(
     val atIndex: Int,
     val query: String,
-)
+) {
+    /** One past the last character of the mention, which is where the caret sits. */
+    val end: Int get() = atIndex + 1 + query.length
+}
 
 object TagDetector {
 

@@ -26,6 +26,7 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.shouldShowPluginControls
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,7 +54,7 @@ class TabSuggestionsViewModel @Inject constructor(
     nativeInputStateProvider: NativeInputStateProvider,
 ) : ViewModel() {
 
-    /** [tag] is the mention [suggestions] answer, so picking a row knows which text to remove. Null when there is no mention. */
+    /** [tag] is the mention [suggestions] answer. Null when there is no mention. */
     data class ViewState(
         val tag: TagQuery? = null,
         val suggestions: List<TabSuggestion> = emptyList(),
@@ -90,6 +91,19 @@ class TabSuggestionsViewModel @Inject constructor(
         selectionEnd: Int,
     ) {
         mention.value = TagDetector.detect(text, selectionStart, selectionEnd)?.let { Mention(inputTabId, it) }
+    }
+
+    /**
+     * Attaches the picked [tab] through [attach] and returns the mention to remove from the input. Null when the tab was refused
+     * or the caret has left the mention, and the text then stays.
+     */
+    fun onSuggestionPicked(
+        tab: TabAttachment,
+        attach: (TabAttachment, TabAttachmentSource) -> Boolean,
+    ): TagQuery? {
+        // The rows on screen can trail the text by a keystroke, so the mention comes from the input and not from viewState.
+        val tag = mention.value?.tag ?: return null
+        return tag.takeIf { attach(tab, TabAttachmentSource.MENTION) }
     }
 
     private suspend fun suggestions(

@@ -124,6 +124,7 @@ enum class PageContextErrorShown(val error: String, val outcome: String?) {
 
 enum class TabAttachmentSource(val pixelValue: String) {
     ATTACH_MENU("attach_menu"),
+    MENTION("mention"),
 }
 
 enum class TabSubmissionOutcome(val pixelValue: String) {

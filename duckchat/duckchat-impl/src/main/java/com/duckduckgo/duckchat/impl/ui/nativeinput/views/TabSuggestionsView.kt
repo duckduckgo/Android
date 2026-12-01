@@ -32,6 +32,8 @@ import com.duckduckgo.common.utils.ViewViewModelFactory
 import com.duckduckgo.di.android.support.AndroidSupportInjection
 import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
+import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabSuggestion
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabSuggestionsViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +59,11 @@ class TabSuggestionsView @JvmOverloads constructor(
 
     private val viewModel by lazy {
         ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[TabSuggestionsViewModel::class.java]
+    }
+
+    // The ViewModel behind the chips, which this view shares with the attachment plugin through the widget's store owner.
+    private val attachmentViewModel by lazy {
+        ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[AttachmentViewModel::class.java]
     }
 
     private var suggestionsJob: Job? = null
@@ -102,6 +109,11 @@ class TabSuggestionsView @JvmOverloads constructor(
         if (offersTabs()) viewModel.onInputChanged(inputTabId, text, selectionStart, selectionEnd)
     }
 
+    private fun onSuggestionClicked(tab: TabAttachment) {
+        val mention = viewModel.onSuggestionPicked(tab, attachmentViewModel::attachTab) ?: return
+        host?.removeInputText(mention.atIndex, mention.end)
+    }
+
     private fun CoroutineScope.render(suggestions: List<TabSuggestion>) {
         val show = offersTabs() && suggestions.isNotEmpty()
         isVisible = show
@@ -113,7 +125,10 @@ class TabSuggestionsView @JvmOverloads constructor(
                 setPrimaryText(suggestion.tab.title)
                 setPrimaryTextTruncation(true)
                 setLeadingIconVisibility(true)
+                contentDescription = suggestion.tab.title
                 isEnabled = suggestion.enabled
+                // The row takes the tap itself, so its description and its action sit on one accessibility node.
+                if (suggestion.enabled) setOnClickListener { onSuggestionClicked(suggestion.tab) }
             }
             addView(row)
             launch { faviconManager.loadToViewFromLocalWithRetry(tabId = suggestion.tab.tabId, url = suggestion.tab.url, view = row.leadingIcon()) }

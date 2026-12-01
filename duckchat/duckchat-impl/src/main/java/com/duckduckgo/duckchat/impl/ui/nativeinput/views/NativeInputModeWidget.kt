@@ -2037,6 +2037,14 @@ class NativeInputModeWidget @JvmOverloads constructor(
         notifyInputChanged()
     }
 
+    override fun removeInputText(start: Int, end: Int) {
+        val text = inputField.text
+        // The caller read the range from an earlier text, so one that no longer fits is dropped.
+        if (start < 0 || start >= end || end > text.length) return
+        text.delete(start, end)
+        inputField.setSelection(start)
+    }
+
     private fun notifyInputChanged() {
         val listener = inputChangedListener ?: return
         val focused = inputField.hasFocus()

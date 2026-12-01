@@ -64,6 +64,9 @@ interface NativeInputHost {
      */
     fun setInputChangedListener(listener: ((text: String, selectionStart: Int, selectionEnd: Int) -> Unit)?)
 
+    /** Remove the input text from [start] up to, not including, [end] and leave the caret at [start]. Focus and the keyboard stay as they are. */
+    fun removeInputText(start: Int, end: Int)
+
     /** The send button was tapped. */
     fun onSubmitClicked()
 

@@ -113,6 +113,13 @@ class TagDetectorTest {
     }
 
     @Test
+    fun `when the caret sits inside the text then the tag ends at the caret`() {
+        val result = TagDetector.detect("ask @duck facts", 7)
+        assertEquals(TagQuery(atIndex = 4, query = "du"), result)
+        assertEquals(7, result?.end)
+    }
+
+    @Test
     fun `when empty text then returns null`() {
         val result = TagDetector.detect("", 0)
         assertNull(result)

@@ -31,6 +31,8 @@ import com.duckduckgo.common.utils.plugins.view_model.ViewViewModelFactoryPlugin
 import com.duckduckgo.di.android.AndroidInjector
 import com.duckduckgo.di.android.HasInjector
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
+import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
+import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabSuggestion
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabSuggestionsViewModel
@@ -46,6 +48,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -64,7 +67,16 @@ class TabSuggestionsViewTest {
     private val activity = activityController.get()
     private val state = MutableStateFlow(ViewState())
     private val host: NativeInputHost = mock { on { tabId() } doReturn INPUT }
-    private val viewModel: TabSuggestionsViewModel = mock { on { viewState } doReturn state }
+    private val attachmentViewModel: AttachmentViewModel = mock()
+
+    // Stands in for the real pick: the mention is handed back only when the tab was attached.
+    private val viewModel: TabSuggestionsViewModel = mock {
+        on { viewState } doReturn state
+        on { onSuggestionPicked(any(), any()) } doAnswer { pick ->
+            val attach = pick.getArgument<(TabAttachment, TabAttachmentSource) -> Boolean>(1)
+            MENTION.takeIf { attach(pick.getArgument(0), TabAttachmentSource.MENTION) }
+        }
+    }
     private val container = FrameLayout(activity)
     private lateinit var view: TabSuggestionsView
 
@@ -91,6 +103,7 @@ class TabSuggestionsViewTest {
         assertTrue(view.isVisible)
         assertTrue(container.isVisible)
         assertEquals(listOf("Page A", "Page B"), rows().map { it.primaryTextString })
+        assertEquals(listOf("Page A", "Page B"), rows().map { it.contentDescription })
         assertTrue(rows().all { it.isEnabled })
     }
 
@@ -114,6 +127,40 @@ class TabSuggestionsViewTest {
 
         assertTrue(view.isVisible)
         assertFalse(rows().single().isEnabled)
+    }
+
+    @Test
+    fun whenARowIsTappedThenItsTabIsAttachedAndTheMentionLeavesTheInput() {
+        whenever(attachmentViewModel.attachTab(any(), any())).thenReturn(true)
+        attach()
+        state.value = offering(suggestion("a", "Page A"), suggestion("b", "Page B"))
+
+        rows().last().performClick()
+
+        verify(attachmentViewModel).attachTab(suggestion("b", "Page B").tab, TabAttachmentSource.MENTION)
+        verify(host).removeInputText(4, 7)
+    }
+
+    @Test
+    fun whenTheTappedTabIsRefusedThenTheInputKeepsItsText() {
+        whenever(attachmentViewModel.attachTab(any(), any())).thenReturn(false)
+        attach()
+        state.value = offering(suggestion("a", "Page A"))
+
+        rows().single().performClick()
+
+        verify(host, never()).removeInputText(any(), any())
+    }
+
+    @Test
+    fun whenADisabledRowIsTappedThenNothingIsAttached() {
+        attach()
+        state.value = offering(suggestion("a", "Page A", enabled = false))
+
+        assertFalse(rows().single().performClick())
+
+        verify(viewModel, never()).onSuggestionPicked(any(), any())
+        verify(host, never()).removeInputText(any(), any())
     }
 
     @Test
@@ -172,7 +219,8 @@ class TabSuggestionsViewTest {
 
     private fun attach() {
         val plugin: ViewModelFactoryPlugin = mock()
-        whenever(plugin.create(any<Class<TabSuggestionsViewModel>>())).thenReturn(viewModel)
+        whenever(plugin.create(TabSuggestionsViewModel::class.java)).thenReturn(viewModel)
+        whenever(plugin.create(AttachmentViewModel::class.java)).thenReturn(attachmentViewModel)
         val root = FrameLayout(activity).apply {
             setViewTreeLifecycleOwner(activity)
             setViewTreeViewModelStoreOwner(activity)
@@ -221,5 +269,6 @@ class TabSuggestionsViewTest {
 
     private companion object {
         const val INPUT = "input-tab"
+        val MENTION = TagQuery(atIndex = 4, query = "pa")
     }
 }

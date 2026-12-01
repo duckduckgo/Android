@@ -30,6 +30,7 @@ import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.clienttools.CachedTabPages
 import com.duckduckgo.duckchat.impl.clienttools.FakeTabPageContextRepository
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabSuggestionsViewModel.ViewState
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -223,6 +225,46 @@ class TabSuggestionsViewModelTest {
         inputState.value = inputState.value.copy(isChatStreaming = true)
 
         assertEquals(ViewState(), testee.viewState.first { it.tag == null })
+    }
+
+    @Test
+    fun whenASuggestionIsPickedThenItsTabIsAttachedAsAMentionAndTheMentionIsHandedBack() = runTest {
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+        val picked = stateFor("ask @du").suggestions.single().tab
+        val attached = mutableListOf<Pair<TabAttachment, TabAttachmentSource>>()
+
+        val mention = testee.onSuggestionPicked(picked) { tab, source -> attached.add(tab to source) }
+
+        assertEquals(listOf(picked to TabAttachmentSource.MENTION), attached)
+        assertEquals(TagQuery(atIndex = 4, query = "du"), mention)
+    }
+
+    @Test
+    fun whenThePickedTabIsRefusedThenNoMentionIsHandedBack() = runTest {
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+        val picked = stateFor("@du").suggestions.single().tab
+
+        assertNull(testee.onSuggestionPicked(picked) { _, _ -> false })
+    }
+
+    @Test
+    fun whenTheTextMovedOnAfterTheRowsWereShownThenThePickCoversTheMentionAsTyped() = runTest {
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+        val picked = stateFor("@du").suggestions.single().tab
+        testee.onInputChanged(INPUT, "@duck", selectionStart = 5, selectionEnd = 5)
+
+        assertEquals(TagQuery(atIndex = 0, query = "duck"), testee.onSuggestionPicked(picked) { _, _ -> true })
+    }
+
+    @Test
+    fun whenTheCaretLeftTheMentionThenAPickAttachesNothing() = runTest {
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+        val picked = stateFor("@du").suggestions.single().tab
+        testee.onInputChanged(INPUT, "@du", selectionStart = -1, selectionEnd = -1)
+        val attached = mutableListOf<TabAttachment>()
+
+        assertNull(testee.onSuggestionPicked(picked) { tab, _ -> attached.add(tab) })
+        assertTrue(attached.isEmpty())
     }
 
     private suspend fun stateFor(text: String): ViewState {
