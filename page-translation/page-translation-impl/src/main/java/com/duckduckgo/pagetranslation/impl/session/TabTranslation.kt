@@ -33,7 +33,8 @@ interface TabTranslation {
 
     /**
      * Starts a session for the document at [url] whose `performance.timeOrigin` is [timeOrigin], ending the previous one. Translates
-     * it straight away when a [retry] reloaded that page.
+     * it straight away when a [retry] reloaded that page. Does nothing for the document the current session already belongs to,
+     * because the page can report it more than once.
      */
     @MainThread
     fun startSession(timeOrigin: Double, url: String)
@@ -83,12 +84,14 @@ class RealTabTranslation @Inject constructor(
     override val state: StateFlow<SessionState> = _state
 
     private var session: TranslationSession? = null
-    private var documentUrl: String? = null
+    private var document: Document? = null
     private var failure: TranslationFailure? = null
     private var retryAfterReload: PendingRetry? = null
 
     override fun startSession(timeOrigin: Double, url: String) {
-        val retry = retryAfterReload?.takeIf { it.url == url }
+        if (session != null && document?.timeOrigin == timeOrigin) return
+
+        val retry = retryAfterReload?.takeIf { it.url.removeFragment() == url.removeFragment() }
         endSession()
         session = sessionFactory.create(
             timeOrigin = timeOrigin,
@@ -96,21 +99,23 @@ class RealTabTranslation @Inject constructor(
             onStateChanged = { _state.value = it },
             onFailed = { failure = it },
         )
-        documentUrl = url
+        document = Document(timeOrigin, url)
         retry?.let { translate(it.pair) }
     }
 
     override fun endSession() {
         session?.end()
         session = null
-        documentUrl = null
+        document = null
         failure = null
         retryAfterReload = null
         _state.value = SessionState.Idle
     }
 
     override fun onPageStarted(url: String?) {
-        if (session != null && url != documentUrl) endSession()
+        val page = url?.removeFragment()
+        if (retryAfterReload?.url?.removeFragment() != page) retryAfterReload = null
+        if (session != null && document?.url?.removeFragment() != page) endSession()
     }
 
     override fun setVisible(isVisible: Boolean) {
@@ -134,11 +139,15 @@ class RealTabTranslation @Inject constructor(
             return
         }
 
-        val url = documentUrl ?: return
+        val url = document?.url ?: return
         endSession()
         retryAfterReload = PendingRetry(url, failure.pair)
         attachedWebView.webView?.reload()
     }
+
+    private fun String.removeFragment() = substringBefore('#')
+
+    private class Document(val timeOrigin: Double, val url: String)
 
     private class PendingRetry(val url: String, val pair: LanguagePair)
 }

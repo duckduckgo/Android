@@ -99,6 +99,28 @@ class RealTabTranslationTest {
     }
 
     @Test
+    fun keepTheSessionWhenItsDocumentIsReportedAgain() {
+        tabTranslation.startSession(TIME_ORIGIN, URL)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.startSession(TIME_ORIGIN, URL)
+
+        assertEquals(1, sessionFactory.sessions.size)
+        assertFalse(session.isEnded)
+        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
+    fun keepTheSessionWhenItsPageStartsWithoutTheFragmentItWasDetectedWith() {
+        tabTranslation.startSession(TIME_ORIGIN, "$URL#section")
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.onPageStarted(URL)
+
+        assertFalse(session.isEnded)
+    }
+
+    @Test
     fun endTheSessionWhenAnotherPageStarts() {
         tabTranslation.startSession(TIME_ORIGIN, URL)
         tabTranslation.translate(PAIR)
@@ -167,6 +189,19 @@ class RealTabTranslationTest {
         tabTranslation.startSession(TIME_ORIGIN + 2, URL)
 
         assertEquals(listOf(emptyList<LanguagePair>(), emptyList(), emptyList()), sessionFactory.sessions.map { it.translated })
+    }
+
+    @Test
+    fun dropTheRetryWhenAnotherPageStartsWithoutASession() {
+        tabTranslation.startSession(TIME_ORIGIN, URL)
+        session.fail(PAIR, hasAppliedUnits = true)
+        tabTranslation.retry()
+
+        tabTranslation.onPageStarted(OTHER_URL)
+        tabTranslation.onPageStarted(URL)
+        tabTranslation.startSession(TIME_ORIGIN + 1, URL)
+
+        assertEquals(emptyList<LanguagePair>(), session.translated)
     }
 
     @Test

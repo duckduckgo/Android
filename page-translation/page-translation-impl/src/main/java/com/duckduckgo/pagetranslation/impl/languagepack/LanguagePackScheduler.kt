@@ -49,6 +49,7 @@ import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFileWorker.C
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import logcat.LogPriority.ERROR
@@ -108,7 +109,10 @@ interface LanguagePackScheduler {
     /** Emits [LanguagePackDownloadState.Idle] when no download of the pair is known, including after one is cancelled. */
     fun getDownloadStateFlow(pair: LanguagePair): Flow<LanguagePackDownloadState>
 
-    /** The state of the download [downloadId], which [download] returned. Emits [LanguagePackDownloadState.Idle] once it's canceled. */
+    /**
+     * The state of the download [downloadId], which [download] returned. Emits [LanguagePackDownloadState.Idle] once it's canceled,
+     * and a failure when WorkManager can't report it.
+     */
     fun getDownloadStateFlow(downloadId: UUID): Flow<LanguagePackDownloadState>
 }
 
@@ -168,7 +172,12 @@ class RealLanguagePackScheduler @Inject constructor(
     }
 
     override fun getDownloadStateFlow(downloadId: UUID): Flow<LanguagePackDownloadState> =
-        workManager.getWorkInfoByIdFlow(downloadId).map { it?.toLanguagePackDownloadState() ?: LanguagePackDownloadState.Idle }
+        workManager.getWorkInfoByIdFlow(downloadId)
+            .map { it?.toLanguagePackDownloadState() ?: LanguagePackDownloadState.Idle }
+            .catch { e ->
+                logcat(ERROR) { "Page translation language pack download state couldn't be read: ${e.asLog()}" }
+                emit(LanguagePackDownloadState.Failed(DOWNLOAD_ERROR))
+            }
 
     override fun getDownloadStateFlow(pair: LanguagePair): Flow<LanguagePackDownloadState> =
         workManager.getWorkInfosForUniqueWorkFlow(getWorkName(pair)).map { infos ->
