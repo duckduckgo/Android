@@ -41,6 +41,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.transition.doOnEnd
+import androidx.core.view.doOnAttach
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
@@ -1462,6 +1463,10 @@ class OmnibarLayout @JvmOverloads constructor(
         ContextCompat.getDrawable(context, resId)?.let {
             browserMenuImageView.setImageDrawable(it)
         }
+    }
+
+    override fun setMenuHighlighted(highlighted: Boolean) {
+        doOnAttach { viewModel.onMenuHighlightChanged(highlighted) }
     }
 
     override fun onAnimationFinished() {

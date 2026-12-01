@@ -5,7 +5,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.Toggle
-import com.duckduckgo.networkprotection.api.NetworkProtectionState
+import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.networkprotection.impl.pixels.NetworkProtectionPixels
 import com.duckduckgo.networkprotection.impl.snooze.VpnDisableOnCall
 import kotlinx.coroutines.test.runTest
@@ -14,6 +15,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -24,7 +26,7 @@ class NetPVpnSettingsViewModelTest {
     @get:Rule
     var coroutineRule = CoroutineTestRule()
 
-    private val networkProtectionState = mock<NetworkProtectionState>()
+    private val vpnFeaturesRegistry = mock<VpnFeaturesRegistry>()
     private val vpnDisableOnCall = mock<VpnDisableOnCall>()
     private val networkProtectionPixels = mock<NetworkProtectionPixels>()
     private lateinit var netPSettingsLocalConfig: NetPSettingsLocalConfig
@@ -40,7 +42,8 @@ class NetPVpnSettingsViewModelTest {
         viewModel = NetPVpnSettingsViewModel(
             coroutineRule.testDispatcherProvider,
             netPSettingsLocalConfig,
-            networkProtectionState,
+            vpnFeaturesRegistry,
+            coroutineRule.testScope,
             vpnDisableOnCall,
             networkProtectionPixels,
         ) { isIgnoringBatteryOptimizations }
@@ -126,7 +129,7 @@ class NetPVpnSettingsViewModelTest {
     fun onPauseDoNotRestartVpn() = runTest {
         whenever(vpnDisableOnCall.isEnabled()).thenReturn(false)
         viewModel.onStart(mock())
-        verify(networkProtectionState, never()).restart()
+        verify(vpnFeaturesRegistry, never()).requestReconfiguration(any())
     }
 
     @Test
@@ -134,18 +137,18 @@ class NetPVpnSettingsViewModelTest {
         viewModel.onExcludeLocalRoutes(false)
 
         viewModel.onPause(mock())
-        verify(networkProtectionState, never()).restart()
+        verify(vpnFeaturesRegistry, never()).requestReconfiguration(any())
 
         viewModel.onExcludeLocalRoutes(true)
         viewModel.onPause(mock())
-        verify(networkProtectionState).restart()
+        verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.USER_ACTION)
     }
 
     @Test
     fun onPauseRestartVpnWhenSettingChanged() = runTest {
         viewModel.onExcludeLocalRoutes(true)
         viewModel.onPause(mock())
-        verify(networkProtectionState).restart()
+        verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.USER_ACTION)
     }
 
     @Test

@@ -14,10 +14,9 @@
   ~ limitations under the License.
   -->
 <resources>
-    <string name="ad_blocking_onboarding_preference_primary">Block video ads on YouTube</string>
-    <string name="segment_skip_settings_title">Skip sponsored content</string>
-    <string name="segment_skip_settings_description">Skips sponsored segments, like a paid promotion read by the creator. Segments are identified by the SponsorBlock community, so not every video is covered.</string>
-    <string name="segment_skip_mode_always_ask">Always Ask</string>
-    <string name="segment_skip_mode_always_skip">Always Skip</string>
-    <string name="segment_skip_mode_off">Off</string>
+    <string name="segment_skip_settings_description">Skips paid promotions within YouTube videos.</string>
+    <string name="segment_skip_settings_disclaimer">When on, DuckDuckGo will anonymously detect sponsor blocking interference to improve the experience for everyone. <annotation type="learn_more_link">Learn&#160;more</annotation></string>
+    <string name="ad_blocking_settings_disclaimer">When on, DuckDuckGo will anonymously detect YouTube errors to improve the experience for everyone. <annotation type="learn_more_link">Learn&#160;more</annotation></string>
+    <string name="ad_blocking_settings_youtube_header">YouTube</string>
+    <string name="ad_blocking_settings_header_description_v2">Blocks trackers before they load, effectively eliminating tracking ads. DuckDuckGo never sees the videos or sites you view. <annotation type="learn_more_link">Learn&#160;more</annotation></string>
 </resources>

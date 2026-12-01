@@ -341,6 +341,11 @@ layout_json() {
   out="$(android layout --device "$(serial)" 2>/dev/null)" || rc=$?
   uilog "android layout" "$rc"
   if [[ -z "$out" || "${out:0:1}" != "[" ]]; then
+    # The VPN globe can keep the UI from becoming idle even when its controls are ready.
+    rc=0; out="$(android layout --device "$(serial)" --no-idle 2>/dev/null)" || rc=$?
+    uilog "android layout --no-idle" "$rc"
+  fi
+  if [[ -z "$out" || "${out:0:1}" != "[" ]]; then
     sleep 1; rc=0; out="$(android layout --device "$(serial)" 2>/dev/null)" || rc=$?
     uilog "android layout (retry)" "$rc"
   fi
@@ -573,7 +578,8 @@ cmd_probe() {
   local hosts="${1:?$usage}" mode="${2:-single}" timeout="${3:-3000}" run="$RANDOM$RANDOM" lines="" wait_s n
   case "$mode" in single|window|split|late-sni|ip) ;; *) die "$usage" ;; esac
   probe_install
-  a shell am start -S -W -n "$PROBE_PKG/.ProbeActivity" \
+  # A quick probe can finish before Android has a window for -W to wait on. The DONE marker tracks its work.
+  a shell am start -n "$PROBE_PKG/.ProbeActivity" \
     --es hosts "$hosts" --es mode "$mode" --ei timeout "$timeout" --es run "$run" >/dev/null
   # One host can take up to 2x timeout (connect + read) before the probe logs DONE.
   n="$(tr ',' '\n' <<<"$hosts" | grep -c .)"

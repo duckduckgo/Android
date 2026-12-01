@@ -16,27 +16,34 @@
 
 package com.duckduckgo.sync.impl.auth
 
+import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial
+import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial.Reason
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Event
+import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.FailureReason
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Request
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationResult
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Test
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 
 class RealSyncDeviceAuthenticatorTest {
     private val deviceAuthenticator = FakeDeviceAuthenticator()
     private val syncPixels = mock<SyncPixels>()
+    private val syncSetupWideEvent = mock<SyncSetupWideEvent>()
 
     private val testee = RealSyncDeviceAuthenticator(
         authenticator = deviceAuthenticator,
         syncPixels = syncPixels,
+        syncSetupWideEvent = syncSetupWideEvent,
     )
 
     @Test
@@ -59,7 +66,7 @@ class RealSyncDeviceAuthenticatorTest {
 
     @Test
     fun `when verification fails then fire failed pixel`() = runTest {
-        deviceAuthenticator.response = Response.Failed("error")
+        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "error")
 
         testee.authenticate(AuthenticationSource.SETTINGS_NOT_SYNCED, Request())
 
@@ -104,7 +111,7 @@ class RealSyncDeviceAuthenticatorTest {
 
     @Test
     fun `when authenticating then return device authenticator response`() = runTest {
-        val expected = Response.Failed("error")
+        val expected = Response.Failed(FailureReason.HwUnavailable, "error")
         deviceAuthenticator.response = expected
 
         val response = testee.authenticate(AuthenticationSource.SETTINGS_NOT_SYNCED, Request())
@@ -122,5 +129,42 @@ class RealSyncDeviceAuthenticatorTest {
 
         assertEquals(listOf(request), deviceAuthenticator.requests)
         assertEquals(listOf(Event.VerificationShown), events)
+    }
+
+    @Test
+    fun `when verification prompt is shown then record device auth step`() = runTest {
+        deviceAuthenticator.events = listOf(Event.VerificationShown)
+
+        testee.authenticate(AuthenticationSource.THIS_DEVICE, Request())
+
+        verify(syncSetupWideEvent).onUnifiedDeviceAuthShown()
+    }
+
+    @Test
+    fun `when enrollment prompt is shown then do not record device auth step`() = runTest {
+        deviceAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
+        deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
+
+        testee.authenticate(AuthenticationSource.THIS_DEVICE, Request())
+
+        verify(syncSetupWideEvent, never()).onUnifiedDeviceAuthShown()
+    }
+
+    @Test
+    fun `when user is allowed then clear device auth denial`() = runTest {
+        deviceAuthenticator.response = Response.Allowed.UserAuthenticated
+
+        testee.authenticate(AuthenticationSource.THIS_DEVICE, Request())
+
+        verify(syncSetupWideEvent).onUnifiedDeviceAuthFinished(null)
+    }
+
+    @Test
+    fun `when user is denied then report the denial`() = runTest {
+        deviceAuthenticator.response = Response.Failed(FailureReason.Lockout, "reason")
+
+        testee.authenticate(AuthenticationSource.THIS_DEVICE, Request())
+
+        verify(syncSetupWideEvent).onUnifiedDeviceAuthFinished(Denial(Reason.Unavailable, "lockout"))
     }
 }

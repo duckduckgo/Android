@@ -33,17 +33,21 @@ import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.navigation.api.getActivityParams
-import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.databinding.ActivitySyncAuditLogBinding
+import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogViewModel.Command
 import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogViewModel.Content
 import com.duckduckgo.sync.impl.ui.auditlog.SyncAuditLogViewModel.ViewState
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
 
-/** [entriesPerPage] null uses the server's default page size. */
+/**
+ * [entriesPerPage] null uses the server's default page size.
+ * [openedFromNotification] true closes the screen at once if the audit log flag was turned off after the notification was posted.
+ */
 data class SyncAuditLogScreenParams(
     val entriesPerPage: Int? = null,
+    val openedFromNotification: Boolean = false,
 ) : GlobalActivityStarter.ActivityParams
 
 @InjectWith(ActivityScope::class)
@@ -83,6 +87,17 @@ class SyncAuditLogActivity : DuckDuckGoActivity() {
             .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
             .onEach { render(it) }
             .launchIn(lifecycleScope)
+
+        viewModel.commands
+            .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
+            .onEach { processCommand(it) }
+            .launchIn(lifecycleScope)
+    }
+
+    private fun processCommand(command: Command) {
+        when (command) {
+            Command.Close -> finish()
+        }
     }
 
     private val listEndListener = object : RecyclerView.OnScrollListener() {
@@ -114,15 +129,11 @@ class SyncAuditLogActivity : DuckDuckGoActivity() {
     private fun render(state: ViewState) {
         val content = state.content
         binding.loadingIndicator.isVisible = content == Content.LOADING
-        binding.syncAuditLogList.isVisible = content == Content.LIST
-        binding.messageText.isVisible = content == Content.EMPTY || content == Content.ERROR
-        when (content) {
-            Content.EMPTY -> binding.messageText.setText(R.string.syncAuditLogEmpty)
-            Content.ERROR -> binding.messageText.setText(R.string.syncAuditLogError)
-            Content.LOADING, Content.LIST -> Unit
-        }
+        binding.syncAuditLogList.isVisible = content != Content.LOADING
         // onScrolled runs only when the visible range changes, so a page that adds rows below the screen would not trigger it.
-        adapter.submitRows(state.rows, state.footer) { binding.syncAuditLogList.post { checkListEnd() } }
+        adapter.submitRows(state.rows, state.footer, content) {
+            binding.syncAuditLogList.post { checkListEnd() }
+        }
     }
 
     private companion object {

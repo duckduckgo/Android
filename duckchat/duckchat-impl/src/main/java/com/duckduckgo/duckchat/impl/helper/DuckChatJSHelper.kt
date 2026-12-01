@@ -68,6 +68,7 @@ import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiResponseWaitWideEvent
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
+import com.duckduckgo.duckchat.store.impl.DuckAiUserDefaultModelSetting
 import com.duckduckgo.js.messaging.api.JsCallbackData
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.duckduckgo.subscriptions.api.Subscriptions
@@ -113,6 +114,15 @@ interface DuckChatJSHelper {
     )
 
     fun clearTabContextPromptEvent()
+
+    /**
+     * Settles client tool calls of the chat in [tabId], hosted in the contextual sheet when [contextual], still waiting for permission as
+     * `cancelled`; call when its chat page goes away.
+     */
+    fun cancelPendingClientToolCalls(
+        tabId: String,
+        contextual: Boolean,
+    )
 
     fun consumeTabContextPromptOnHandoff(
         method: String,
@@ -167,6 +177,7 @@ class RealDuckChatJSHelper @Inject constructor(
     private val tabSessions: DuckAiTabSessionRepository,
     private val newChatHintsUsage: NewChatHintsUsage,
     private val clientToolsExecutor: ClientToolsExecutor,
+    private val userDefaultModelSetting: DuckAiUserDefaultModelSetting,
 ) : DuckChatJSHelper {
 
     private val registerOpenedJob = ConflatedJob()
@@ -241,7 +252,11 @@ class RealDuckChatJSHelper @Inject constructor(
             }
 
             METHOD_OPEN_AI_CHAT_SETTINGS -> {
-                duckChat.openDuckChatSettings()
+                // An unknown section falls back to the settings top, as the web expects.
+                when (data?.optString(SECTION)) {
+                    SECTION_BROWSER_PERMISSIONS -> duckChat.openBrowserAccessSettings()
+                    else -> duckChat.openDuckChatSettings()
+                }
                 null
             }
 
@@ -249,7 +264,7 @@ class RealDuckChatJSHelper @Inject constructor(
                 if (tabId.isNotEmpty()) {
                     ChatState
                         .fromValue(data?.optString("status"))
-                        ?.let { status -> chatStateStore.update(tabId, status) }
+                        ?.let { status -> chatStateStore.update(chatStateKey(tabId, mode), status) }
                 }
                 if (mode == Mode.FULL && tabId.isNotEmpty()) {
                     val status = data?.optString("status").orEmpty()
@@ -269,12 +284,12 @@ class RealDuckChatJSHelper @Inject constructor(
             }
 
             METHOD_HIDE_CHAT_INPUT -> {
-                if (tabId.isNotEmpty()) chatStateStore.update(tabId, HIDE)
+                if (tabId.isNotEmpty()) chatStateStore.update(chatStateKey(tabId, mode), HIDE)
                 null
             }
 
             METHOD_SHOW_CHAT_INPUT -> {
-                if (tabId.isNotEmpty()) chatStateStore.update(tabId, SHOW)
+                if (tabId.isNotEmpty()) chatStateStore.update(chatStateKey(tabId, mode), SHOW)
                 null
             }
             METHOD_DISABLE_CHAT_INPUT -> {
@@ -306,7 +321,7 @@ class RealDuckChatJSHelper @Inject constructor(
 
             METHOD_EXECUTE_CLIENT_TOOL ->
                 id?.let {
-                    val reply = clientToolsExecutor.execute(data, pageUrl, tabId, browserMode)
+                    val reply = clientToolsExecutor.execute(data, pageUrl, tabId, browserMode, contextual = mode == Mode.CONTEXTUAL)
                     JsCallbackData(reply, featureName, method, it)
                 }
 
@@ -484,6 +499,13 @@ class RealDuckChatJSHelper @Inject constructor(
         pendingTabContextStore.clear()
     }
 
+    override fun cancelPendingClientToolCalls(
+        tabId: String,
+        contextual: Boolean,
+    ) {
+        clientToolsExecutor.cancelPendingCalls(tabId, contextual)
+    }
+
     override fun consumeTabContextPromptOnHandoff(
         method: String,
         browserMode: BrowserMode,
@@ -550,11 +572,13 @@ class RealDuckChatJSHelper @Inject constructor(
                 false
             }
         }
-        val supportsNativeUsageWarnings = withContext(dispatcherProvider.io()) {
-            browserMode != BrowserMode.FIRE &&
+        val (supportsNativeUsageWarnings, supportsDefaultModelSetting) = withContext(dispatcherProvider.io()) {
+            val usageWarnings = browserMode != BrowserMode.FIRE &&
                 duckChat.isNativeChatInputEnabled() &&
                 duckChat.isNativeStorageEnabled() &&
                 duckChatFeature.duckAiUsageWarnings().isEnabled()
+            val defaultModelSetting = browserMode == BrowserMode.REGULAR && userDefaultModelSetting.isUserDefaultEnabled()
+            usageWarnings to defaultModelSetting
         }
         val supportsHomePageChatSuggestions = supportsHomePageChatSuggestions(browserMode)
         val jsonPayload =
@@ -576,6 +600,7 @@ class RealDuckChatJSHelper @Inject constructor(
                 put(SUPPORTS_PAGE_CONTEXT, duckChat.isDuckChatContextualModeEnabled() && mode == Mode.CONTEXTUAL)
                 put(SUPPORTS_NATIVE_STORAGE, duckChat.isNativeStorageEnabled())
                 put(SUPPORTS_NATIVE_USAGE_WARNINGS, supportsNativeUsageWarnings)
+                if (supportsDefaultModelSetting) put(SUPPORTS_DEFAULT_MODEL_SETTING, true)
                 put(
                     SUPPORTS_MULTIPLE_PAGE_CONTEXT,
                     duckChat.isDuckChatContextualModeEnabled() &&
@@ -867,6 +892,9 @@ class RealDuckChatJSHelper @Inject constructor(
         return JsCallbackData(jsonPayload, featureName, method, id)
     }
 
+    private fun chatStateKey(tabId: String, mode: Mode): String =
+        if (mode == Mode.CONTEXTUAL) ChatStateStore.contextualKey(tabId) else tabId
+
     private fun extractPayload(data: JSONObject?): String? =
         data
             ?.takeIf {
@@ -898,6 +926,8 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val METHOD_OPEN_AI_CHAT = "openAIChat"
         const val METHOD_CLOSE_AI_CHAT = "closeAIChat"
         private const val METHOD_OPEN_AI_CHAT_SETTINGS = "openAIChatSettings"
+        private const val SECTION = "section"
+        private const val SECTION_BROWSER_PERMISSIONS = "browserPermissions"
         private const val METHOD_RESPONSE_STATE = "responseState"
         private const val METHOD_HIDE_CHAT_INPUT = "hideChatInput"
         private const val METHOD_SHOW_CHAT_INPUT = "showChatInput"
@@ -949,6 +979,7 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val SUPPORTS_NATIVE_STORAGE = "supportsNativeStorage"
         private const val SUPPORTS_CUSTOMIZE_RESPONSES_IN_SETTINGS = "supportsCustomizeResponsesInSettings"
         private const val SUPPORTS_NATIVE_USAGE_WARNINGS = "supportsNativeUsageWarnings"
+        private const val SUPPORTS_DEFAULT_MODEL_SETTING = "supportsDefaultModelSetting"
         private const val SUPPORTS_SUBSCRIPTION = "supportsSubscription"
         private const val SUPPORTS_HOMEPAGE_CHAT_SUGGESTIONS = "supportsHomePageChatSuggestions"
         private const val SUPPORTS_BONUS_OFFER = "supportsBonusOffer"

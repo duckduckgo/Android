@@ -90,6 +90,10 @@ sealed class Command {
 
     data object LaunchSyncSetup : Command()
 
+    data class LaunchSyncPairing(
+        val launchSource: String?,
+    ) : Command()
+
     class DialNumber(
         val telephoneNumber: String,
     ) : Command()
@@ -485,6 +489,10 @@ sealed class Command {
     data object LaunchDuckAiOnboardingFireDialog : Command()
 
     data class SwitchToTab(
+        val tabId: String,
+    ) : Command()
+
+    data class FocusEmptyDuckAiChat(
         val tabId: String,
     ) : Command()
 

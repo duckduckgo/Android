@@ -20,11 +20,13 @@ import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.feature.toggles.api.Toggle.State
-import com.duckduckgo.networkprotection.api.NetworkProtectionState
+import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.networkprotection.impl.autoexclude.VpnAutoExcludePromptFragment.Companion.Source
 import com.duckduckgo.networkprotection.impl.autoexclude.VpnAutoExcludePromptFragment.Companion.Source.VPN_SCREEN
 import com.duckduckgo.networkprotection.impl.autoexclude.VpnAutoExcludePromptViewModel.PromptState.ALL_INCOMPATIBLE_APPS
@@ -33,6 +35,7 @@ import com.duckduckgo.networkprotection.impl.autoexclude.VpnAutoExcludePromptVie
 import com.duckduckgo.networkprotection.impl.pixels.NetworkProtectionPixels
 import com.duckduckgo.networkprotection.impl.settings.NetPSettingsLocalConfig
 import com.duckduckgo.networkprotection.store.NetPManualExclusionListRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,9 +47,10 @@ class VpnAutoExcludePromptViewModel @Inject constructor(
     private val dispatcherProvider: DispatcherProvider,
     private val packageManager: PackageManager,
     private val localConfig: NetPSettingsLocalConfig,
-    private val networkProtectionState: NetworkProtectionState,
+    private val vpnFeaturesRegistry: VpnFeaturesRegistry,
     private val netPManualExclusionListRepository: NetPManualExclusionListRepository,
     private val networkProtectionPixels: NetworkProtectionPixels,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ViewModel() {
     private val _viewState = MutableStateFlow(ViewState(emptyList(), UNKNOWN))
     private val appsToExclude = mutableMapOf<String, Boolean>()
@@ -131,7 +135,10 @@ class VpnAutoExcludePromptViewModel @Inject constructor(
             }
 
             if (shouldRestartVpn) {
-                networkProtectionState.restart()
+                // The prompt dismisses as soon as this is called, which cancels viewModelScope
+                appCoroutineScope.launch(dispatcherProvider.io()) {
+                    vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.USER_ACTION)
+                }
             }
         }
     }
