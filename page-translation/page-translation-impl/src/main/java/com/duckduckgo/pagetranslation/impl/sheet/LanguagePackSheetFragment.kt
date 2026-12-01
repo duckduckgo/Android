@@ -91,6 +91,7 @@ class LanguagePackSheetFragment : DuckDuckGoBottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
         // The default peek height is a screen ratio, which cuts the button off after a rotation to landscape.
         view.addOnLayoutChangeListener { sheet, _, _, _, _, _, _, _, _ ->
             (dialog as? BottomSheetDialog)?.behavior?.peekHeight = sheet.height
