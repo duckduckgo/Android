@@ -24,6 +24,7 @@ import com.duckduckgo.sync.impl.exchange.v2.LocalTrigger
 import com.duckduckgo.sync.impl.exchange.v2.Role
 import com.duckduckgo.sync.impl.exchange.v2.SessionErrorKind
 import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPeerOutcome
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TimeoutStage
 
@@ -53,8 +54,30 @@ internal class SyncSetupPairingObserver(private val setupEvent: SyncSetupWideEve
                 val kind = event.peerKind.toPeerKind()
                 setupEvent.onUnifiedRoleElected(role, kind, event.ownPairingRole)
             }
+            is ExchangeV2Event.MessageSent -> {
+                if (event.message is ExchangeV2Message.RecoveryCodeResponse) setupEvent.onUnifiedHostCodeSent()
+            }
             is ExchangeV2Event.Transition -> {
                 when {
+                    event.trigger is ExchangeV2Message.Bye -> {
+                        val outcome = when (event.trigger.reason) {
+                            ExchangeV2Message.Bye.Reason.Cancelled -> SetupPeerOutcome.CANCELLED
+                            ExchangeV2Message.Bye.Reason.Error -> SetupPeerOutcome.FAILURE
+                            else -> SetupPeerOutcome.UNKNOWN
+                        }
+                        if (event.from is ExchangeV2State.Host) setupEvent.onUnifiedPeerLeft(outcome)
+                    }
+                    event.to == ExchangeV2State.Host.Done && event.trigger is ExchangeV2Message.RecoveryCodeDone -> {
+                        val outcome = when (event.trigger.reason) {
+                            ExchangeV2Message.RecoveryCodeDone.Reason.Success -> SetupPeerOutcome.SUCCESS
+                            ExchangeV2Message.RecoveryCodeDone.Reason.LoginFailed,
+                            ExchangeV2Message.RecoveryCodeDone.Reason.ScopeRejected,
+                            -> SetupPeerOutcome.FAILURE
+                            is ExchangeV2Message.RecoveryCodeDone.Reason.Unknown -> SetupPeerOutcome.UNKNOWN
+                        }
+                        setupEvent.onUnifiedHostWaitFinished(outcome)
+                    }
+                    event.to == ExchangeV2State.Host.Unknown -> setupEvent.onUnifiedHostWaitFinished(SetupPeerOutcome.UNKNOWN)
                     event.from == ExchangeV2State.Bootstrapped && event.to == ExchangeV2State.Negotiating &&
                         event.trigger is ExchangeV2Message.Hello -> {
                         setupEvent.onUnifiedDisplayedCodeAccepted()

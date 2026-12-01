@@ -91,6 +91,6 @@ interface SyncFeature {
     /**
      * Gates the typeable pairing URL: opening Sync pairing when the user types duck.com/pair or duck.ai/pair in the address bar.
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun syncPairingUrl(): Toggle
 }

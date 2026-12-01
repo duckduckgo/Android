@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.app.browser.newaddressbaroption
+package com.duckduckgo.pir.impl.common
 
-interface NewAddressBarCallback {
-    fun onDisplayed()
-    fun onConfirmed(searchAndAiSelected: Boolean)
+class FakePirGatedActionDelayProvider(
+    var delayMs: Long = PirJobConstants.DEFAULT_GATED_ACTION_PUSH_DELAY_MS,
+) : PirGatedActionDelayProvider {
+    override suspend fun getGatedActionDelayMs(): Long = delayMs
 }

@@ -40,6 +40,7 @@ import com.duckduckgo.sync.impl.exchange.v2.AdvertisedExchangeV2Version
 import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2Event
 import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2Message
 import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2State
+import com.duckduckgo.sync.impl.exchange.v2.LocalTrigger
 import com.duckduckgo.sync.impl.exchange.v2.PairingRole
 import com.duckduckgo.sync.impl.exchange.v2.Role
 import com.duckduckgo.sync.impl.exchange.v2.SessionErrorKind
@@ -49,6 +50,7 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPath
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPeerOutcome
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TimeoutStage
@@ -87,6 +89,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration.Companion.seconds
 import com.duckduckgo.sync.impl.Result as AccountResult
 
 @RunWith(TestParameterInjector::class)
@@ -411,6 +414,9 @@ class SyncSetupWideEventImplTest {
         wideEvent.onUnifiedCodeEntryShown()
         wideEvent.onUnifiedRoleElected(SetupRole.JOINER, null, PairingRole.Scanner)
         wideEvent.onUnifiedPairingSessionReset()
+        wideEvent.onUnifiedHostCodeSent()
+        wideEvent.onUnifiedHostWaitFinished(SetupPeerOutcome.FAILURE)
+        wideEvent.onUnifiedPeerLeft(SetupPeerOutcome.CANCELLED)
         wideEvent.onUnifiedRecoveryCodeShown()
         wideEvent.onUnifiedRecoveryCodeFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
         wideEvent.onUnifiedLoginSucceeded(SyncEntryPoint.ADD_DEVICE)
@@ -435,6 +441,9 @@ class SyncSetupWideEventImplTest {
         wideEvent.onUnifiedCodeEntryShown()
         wideEvent.onUnifiedRoleElected(SetupRole.JOINER, null, PairingRole.Scanner)
         wideEvent.onUnifiedPairingSessionReset()
+        wideEvent.onUnifiedHostCodeSent()
+        wideEvent.onUnifiedHostWaitFinished(SetupPeerOutcome.FAILURE)
+        wideEvent.onUnifiedPeerLeft(SetupPeerOutcome.CANCELLED)
         wideEvent.onUnifiedRecoveryCodeShown()
         wideEvent.onUnifiedRecoveryCodeFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
         wideEvent.onUnifiedLoginSucceeded(SyncEntryPoint.ADD_DEVICE)
@@ -648,16 +657,15 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
-    fun `login success finishes the unified attempt as success without a reason`(@TestParameter role: SetupRole) = runTest {
+    fun `login success finishes the unified attempt as success without a reason`() = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-        wideEvent.onUnifiedRoleElected(role, null, PairingRole.Scanner)
         advanceUntilIdle()
 
         wideEvent.onUnifiedLoginSucceeded(SyncEntryPoint.ADD_DEVICE)
         advanceUntilIdle()
 
-        verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Success, metadata = mapOf("role" to role.value))
+        verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Success, metadata = emptyMap())
     }
 
     @Test
@@ -1376,46 +1384,156 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
-    fun `recovery screen completes the current attempt`(
-        @TestParameter setupMode: SetupMode,
-        @TestParameter role: SetupRole,
-    ) = runTest {
+    fun `host finishes immediately after sending code to a v2 peer`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startHost(ExchangeProtocolVersion.V2_0)
+
+        wideEvent.onUnifiedHostCodeSent()
+        wideEvent.onUnifiedLegacyPairingFailed(SetupFailureReason.TRANSPORT_FAILURE)
+        wideEvent.onUnifiedUserClosed()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(1L, FlowStatus.Success, mapOf("role" to "host", "peer_kind" to "ddg", "peer_outcome" to "unknown"))
+        verify(wideEventClient).flowFinish(any(), any(), any())
+        assertEquals("preparing_sync", payload["last_step"])
+    }
+
+    @Test
+    fun `host awaits report after send and finishes once with the peer outcome`(@TestParameter peerOutcome: SetupPeerOutcome) = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startHost()
+        wideEvent.onUnifiedHostCodeSent()
+        advanceUntilIdle()
+        verify(wideEventClient, never()).flowFinish(any(), any(), any())
+        assertEquals("host_awaiting_joiner", payload["last_step"])
+        verify(wideEventClient).intervalEnd(1L, "preparing_sync_latency_ms_bucketed")
+
+        wideEvent.onUnifiedHostWaitFinished(peerOutcome)
+        wideEvent.onUnifiedLoginSucceeded(SyncEntryPoint.ADD_DEVICE)
+        wideEvent.onUnifiedLegacyPairingFailed(SetupFailureReason.TRANSPORT_FAILURE)
+        wideEvent.onUnifiedUserClosed()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(1L, FlowStatus.Success, mapOf("role" to "host", "peer_kind" to "ddg", "peer_outcome" to peerOutcome.value))
+        verify(wideEventClient).flowFinish(any(), any(), any())
+        verify(wideEventClient).intervalEnd(1L, "preparing_sync_latency_ms_bucketed")
+        assertFalse(payload.containsKey("status_reason"))
+        assertFalse(payload.containsKey("timeout_stage"))
+    }
+
+    @Test
+    fun `host close or failure after send remains success without timeout metadata`(@TestParameter close: Boolean) = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startHost()
+        wideEvent.onUnifiedHostCodeSent()
+        if (close) {
+            wideEvent.onUnifiedUserClosed()
+        } else {
+            wideEvent.onUnifiedSessionTimedOut(TimeoutStage.WAITING_FOR_PEER_STATUS)
+        }
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(1L, FlowStatus.Success, mapOf("role" to "host", "peer_kind" to "ddg", "peer_outcome" to "unknown"))
+        assertFalse(payload.containsKey("status_reason"))
+        assertFalse(payload.containsKey("timeout_stage"))
+    }
+
+    @Test
+    fun `host peer leaving before send cancels with peer_left`() = runTest {
+        enableUnifiedEvent()
+        startHost()
+        wideEvent.onUnifiedPeerLeft(SetupPeerOutcome.CANCELLED)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(1L, FlowStatus.Cancelled, mapOf("role" to "host", "peer_kind" to "ddg", "status_reason" to "peer_left"))
+    }
+
+    @Test
+    fun `host peer leaving after send finishes success`(@TestParameter peerOutcome: SetupPeerOutcome) = runTest {
+        enableUnifiedEvent()
+        startHost()
+        wideEvent.onUnifiedHostCodeSent()
+        wideEvent.onUnifiedPeerLeft(peerOutcome)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(1L, FlowStatus.Success, mapOf("role" to "host", "peer_kind" to "ddg", "peer_outcome" to peerOutcome.value))
+    }
+
+    @Test
+    fun `host account and recovery callbacks keep mode role and preparing interval until code send`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startHost()
+        wideEvent.onUnifiedAccountCreated()
+        wideEvent.onRecoveryCodeShown()
+        wideEvent.onUnifiedRecoveryCodeShown()
+        wideEvent.onUnifiedRecoveryCodeFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
+        wideEvent.onUnifiedLoginSucceeded(SyncEntryPoint.ADD_DEVICE)
+        advanceUntilIdle()
+        verify(wideEventClient, never()).flowFinish(any(), any(), any())
+        verify(wideEventClient, never()).intervalEnd(1L, "preparing_sync_latency_ms_bucketed")
+        assertEquals("account_created", payload["last_step"])
+        assertEquals("multi_device", payload["setup_mode"])
+
+        wideEvent.onUnifiedHostCodeSent()
+        wideEvent.onUnifiedSyncPreparationStarted()
+        wideEvent.onUnifiedRecoveryCodeShown()
+        wideEvent.onUnifiedHostWaitFinished(SetupPeerOutcome.SUCCESS)
+        advanceUntilIdle()
+        assertEquals("host_awaiting_joiner", payload["last_step"])
+        assertEquals("host", payload["role"])
+        verify(wideEventClient).intervalEnd(1L, "preparing_sync_latency_ms_bucketed")
+    }
+
+    @Test
+    fun `recovery screen cannot complete v2 pairing before role election`() = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow("other", SetupMode.MULTI_DEVICE)
+        wideEvent.onUnifiedRecoveryCodeShown()
+        wideEvent.onUnifiedRecoveryCodeFailed(SetupFailureReason.RECOVERY_CODE_GENERATION_FAILED)
+        advanceUntilIdle()
+        verify(wideEventClient, never()).flowFinish(any(), any(), any())
+    }
+
+    @Test
+    fun `recovery screen completes the current non host attempt`(@TestParameter setupMode: SetupMode) = runTest {
         enableUnifiedEvent()
         val payload = captureMergedMetadata()
         startSelectedFlow("other", setupMode)
-        wideEvent.onUnifiedRoleElected(role, null, PairingRole.Scanner)
+        if (setupMode == SetupMode.MULTI_DEVICE) wideEvent.onUnifiedRoleElected(SetupRole.JOINER, null, PairingRole.Scanner)
         wideEvent.onUnifiedRecoveryCodeShown()
         advanceUntilIdle()
 
         verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Success), any())
         assertEquals("recovery_code_shown", payload["last_step"])
         assertEquals(setupMode.value, payload["setup_mode"])
-        assertEquals(role.value, payload["role"])
     }
 
     @Test
-    fun `recovery screen completes pairing before role election`() = runTest {
+    fun `accepted host protocol events finish report deadline as success`() = runTest {
         enableUnifiedEvent()
-        startSelectedFlow("other", SetupMode.MULTI_DEVICE)
-        wideEvent.onUnifiedRecoveryCodeShown()
-        advanceUntilIdle()
-
-        verify(wideEventClient).flowFinish(1L, FlowStatus.Success, emptyMap())
-    }
-
-    @Test
-    fun `recovery failure finishes the current attempt`(@TestParameter role: SetupRole) = runTest {
-        enableUnifiedEvent()
-        startSelectedFlow("other", SetupMode.MULTI_DEVICE)
-        wideEvent.onUnifiedRoleElected(role, null, PairingRole.Scanner)
-        wideEvent.onUnifiedRecoveryCodeFailed(SetupFailureReason.RECOVERY_CODE_GENERATION_FAILED)
-        advanceUntilIdle()
-
-        verify(wideEventClient).flowFinish(
-            1L,
-            FlowStatus.Failure("recovery_code_generation_failed"),
-            mapOf("role" to role.value, "status_reason" to "recovery_code_generation_failed"),
+        val payload = captureMergedMetadata()
+        startHost()
+        val observer = SyncSetupPairingObserver(wideEvent)
+        observer.onEvent(ExchangeV2Event.RoleElected(1, Role.Host, PairingRole.Presenter, true, "ddg", "ddg", false))
+        observer.onEvent(ExchangeV2Event.MessageSent(1, ExchangeV2Message.RecoveryCodeResponse.create("synthetic")))
+        observer.onEvent(
+            ExchangeV2Event.Transition(
+                1,
+                ExchangeV2State.Host.AwaitingStatus,
+                ExchangeV2State.Host.Unknown,
+                null,
+                LocalTrigger.HostStatusDeadlineElapsed(30.seconds),
+            ),
         )
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(1L, FlowStatus.Success, mapOf("role" to "host", "peer_kind" to "ddg", "peer_outcome" to "unknown"))
+        assertEquals("host_awaiting_joiner", payload["last_step"])
+        assertFalse(payload.containsKey("timeout_stage"))
     }
 
     @Test
@@ -1465,6 +1583,13 @@ class SyncSetupWideEventImplTest {
     private fun startSelectedFlow(launchSource: String, setupMode: SetupMode) {
         wideEvent.onFlowStarted(launchSource, setupMode)
         wideEvent.onUnifiedFlowStarted(launchSource, setupMode)
+    }
+
+    private fun startHost(version: ExchangeProtocolVersion.Supported = ExchangeProtocolVersion.V2_1) {
+        startSelectedFlow("other", SetupMode.MULTI_DEVICE)
+        wideEvent.onUnifiedVersionNegotiated(version)
+        wideEvent.onUnifiedRoleElected(SetupRole.HOST, PeerKind.DDG, PairingRole.Presenter)
+        wideEvent.onUnifiedSyncPreparationStarted()
     }
 
     private suspend fun TestScope.startV2Session() {

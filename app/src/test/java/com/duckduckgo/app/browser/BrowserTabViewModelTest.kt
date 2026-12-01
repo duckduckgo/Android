@@ -136,7 +136,9 @@ import com.duckduckgo.app.browser.logindetection.NavigationAwareLoginDetector
 import com.duckduckgo.app.browser.logindetection.NavigationEvent
 import com.duckduckgo.app.browser.logindetection.NavigationEvent.LoginAttempt
 import com.duckduckgo.app.browser.menu.BrowserMenuAcknowledgement
+import com.duckduckgo.app.browser.menu.BrowserMenuHighlightPlugin
 import com.duckduckgo.app.browser.menu.BrowserViewMode
+import com.duckduckgo.app.browser.menu.RealBrowserMenuHighlight
 import com.duckduckgo.app.browser.menu.VpnMenuStateProvider
 import com.duckduckgo.app.browser.modals.NewTabPageModalPresenterRegistry
 import com.duckduckgo.app.browser.model.BasicAuthenticationCredentials
@@ -396,6 +398,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -790,6 +793,16 @@ class BrowserTabViewModelTest {
     private val mockDuckAiEntryCallback: DuckAiEntryCallback = mock()
     private val mockDuckAiSessionCallback: DuckAiSessionCallback = mock()
     private val mockBrowserMenuAcknowledgement: BrowserMenuAcknowledgement = mock()
+    private val appMenuHighlight = MutableStateFlow(false)
+    private val tabMenuHighlights = mapOf("abc" to MutableStateFlow(false), "other" to MutableStateFlow(false))
+    private val appMenuHighlightPlugin = object : BrowserMenuHighlightPlugin {
+        override fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean> =
+            if (mode == BrowserViewMode.Browser) appMenuHighlight else flowOf(false)
+    }
+    private val tabMenuHighlightPlugin = object : BrowserMenuHighlightPlugin {
+        override fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean> =
+            if (mode == BrowserViewMode.CustomTab) flowOf(false) else tabMenuHighlights[tabId] ?: flowOf(false)
+    }
     private val mockInlinePdfHandler: InlinePdfHandler = mock()
     private val mockPdfDownloadTooltipDataStore: PdfDownloadTooltipDataStore = mock()
     private val mockCachedFileDownloader: CachedFileDownloader = mock()
@@ -1140,6 +1153,11 @@ class BrowserTabViewModelTest {
                 duckAiSessionCallback = mockDuckAiSessionCallback,
                 duckAiEntryCallback = lazy { mockDuckAiEntryCallback },
                 browserMenuAcknowledgement = mockBrowserMenuAcknowledgement,
+                browserMenuHighlight = RealBrowserMenuHighlight(
+                    object : PluginPoint<BrowserMenuHighlightPlugin> {
+                        override fun getPlugins() = listOf(appMenuHighlightPlugin, tabMenuHighlightPlugin)
+                    },
+                ),
                 currentTimeProvider = fakeCurrentTimeProvider,
                 trackerStatsWriter = mockTrackerStatsWriter,
                 suggestQueryTimingProvider = object : SuggestQueryTimingProvider {
@@ -3721,8 +3739,57 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenInitialisedThenMenuButtonIsShown() {
-        assertTrue(browserViewState().showMenuButton.isEnabled())
+    fun whenInitialisedThenMenuHighlightIsHidden() {
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenOwnTabHighlightIsOnThenMenuHighlightIsShown() {
+        tabMenuHighlights.getValue("abc").value = true
+
+        assertTrue(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenAnotherTabHighlightIsOnThenMenuHighlightIsHidden() {
+        tabMenuHighlights.getValue("other").value = true
+
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenOwnTabHighlightFlipsThenMenuHighlightFollows() {
+        tabMenuHighlights.getValue("abc").value = true
+        assertTrue(browserViewState().showBrowserMenuHighlight)
+
+        tabMenuHighlights.getValue("abc").value = false
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenAppHighlightIsOnThenMenuHighlightIsShown() {
+        appMenuHighlight.value = true
+
+        assertTrue(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenViewModeExcludesAppHighlightThenMenuHighlightIsHidden() {
+        appMenuHighlight.value = true
+
+        testee.onBrowserMenuViewModeChanged(BrowserViewMode.NewTab)
+
+        assertFalse(browserViewState().showBrowserMenuHighlight)
+    }
+
+    @Test
+    fun whenViewModeIsCustomTabThenNoHighlightIsShown() {
+        appMenuHighlight.value = true
+        tabMenuHighlights.getValue("abc").value = true
+
+        testee.onBrowserMenuViewModeChanged(BrowserViewMode.CustomTab)
+
+        assertFalse(browserViewState().showBrowserMenuHighlight)
     }
 
     @Test

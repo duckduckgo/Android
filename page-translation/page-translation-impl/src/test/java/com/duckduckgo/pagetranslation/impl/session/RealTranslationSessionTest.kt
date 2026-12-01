@@ -1,0 +1,521 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.duckduckgo.pagetranslation.impl.session
+
+import android.webkit.WebView
+import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
+import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
+import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
+import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDirectories
+import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState
+import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
+import com.duckduckgo.pagetranslation.impl.messaging.PageReply
+import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
+import com.duckduckgo.pagetranslation.impl.messaging.PageUnit
+import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
+import com.duckduckgo.pagetranslation.impl.offer.Detection
+import com.duckduckgo.pagetranslation.impl.session.SessionState.Downloading
+import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
+import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
+import com.duckduckgo.pagetranslation.impl.session.SessionState.Translating
+import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+import java.util.UUID
+
+class RealTranslationSessionTest {
+    @get:Rule
+    val coroutineRule = CoroutineTestRule(StandardTestDispatcher())
+
+    private val messaging = FakePageTranslationMessaging()
+    private val engine = FakeTranslationEngine()
+    private val isVisible = MutableStateFlow(true)
+    private val state = MutableStateFlow<SessionState>(Idle)
+    private val failures = mutableListOf<TranslationFailure>()
+    private var installedPairs = setOf(PAIR)
+    private val directories: LanguagePackDirectories = mock { on { getInstalledPairs() } doReturn installedPairs }
+    private val downloadStates = MutableStateFlow<LanguagePackDownloadState>(LanguagePackDownloadState.InProgress(0, 0))
+    private val scheduler: LanguagePackScheduler = mock {
+        onBlocking { download(PAIR) } doReturn DOWNLOAD_ID
+        on { getDownloadStateFlow(DOWNLOAD_ID) } doReturn downloadStates
+    }
+    private val downloadPrompt: LanguagePackDownloadPrompt = mock { onBlocking { confirmDownload(PAIR) } doReturn true }
+    private val session = RealTranslationSession(
+        timeOrigin = TIME_ORIGIN,
+        messaging = messaging,
+        engine = engine,
+        planner = RealTranslationBatchPlanner(),
+        directories = directories,
+        scheduler = scheduler,
+        downloadPrompt = downloadPrompt,
+        isVisible = isVisible,
+        onStateChanged = { state.value = it },
+        onFailed = { failures += it },
+        scope = CoroutineScope(coroutineRule.testDispatcher),
+        io = coroutineRule.testDispatcher,
+    )
+
+    @Test
+    fun injectTheBundleIntoItsDocument() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+
+        translate()
+
+        assertEquals(listOf(TIME_ORIGIN), messaging.injected)
+    }
+
+    @Test
+    fun applyTheViewportsBatchesFirstThenTheRestInPageOrder() = runSessionTest {
+        messaging.units = listOf(
+            createPlainUnit(0, "a"),
+            createPlainUnit(1, "b", vp = true),
+            createHtmlUnit(2, "<b>c</b>", vp = true),
+            createPlainUnit(3, "d"),
+        )
+
+        translate()
+
+        assertEquals(
+            listOf(
+                listOf(UnitTranslation(1, "B", isHtml = false)),
+                listOf(UnitTranslation(2, "<B>C</B>", isHtml = true)),
+                listOf(UnitTranslation(0, "A", isHtml = false), UnitTranslation(3, "D", isHtml = false)),
+            ),
+            messaging.applied,
+        )
+        assertEquals(Translated, state.value)
+    }
+
+    @Test
+    fun reportTheShareOfUnitsDoneUntilTheWholePageIsTranslated() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "b"), createPlainUnit(2, "c"), createPlainUnit(3, "d"))
+        val held = engine.holdBatchStartingWith("b")
+
+        translate()
+
+        assertEquals(Translating(progress = 0.25f), state.value)
+
+        held.complete(Unit)
+        runCurrent()
+
+        assertEquals(Translated, state.value)
+    }
+
+    @Test
+    fun countTheFirstBatchAsTheViewportWhenNoUnitIsInIt() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a"), createHtmlUnit(1, FAILING))
+
+        translate()
+
+        assertEquals(Translated, state.value)
+        assertEquals(listOf(listOf(0)), messaging.appliedIds)
+    }
+
+    @Test
+    fun reportTranslatedWhenThePageWritesFewerUnitsThanTheBatch() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, "b", vp = true))
+        messaging.applyReply = { PageReply.Replied(1) }
+
+        translate()
+
+        assertEquals(Translated, state.value)
+    }
+
+    @Test
+    fun leaveAUnitTheEngineCouldNotTranslateOutOfTheApply() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, UNTRANSLATABLE, vp = true))
+
+        translate()
+
+        assertEquals(listOf(listOf(UnitTranslation(0, "A", isHtml = false))), messaging.applied)
+    }
+
+    @Test
+    fun reportTranslatedAndStopWhenAViewportBatchFailsAfterOthersWereApplied() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, FAILING, vp = true), createPlainUnit(2, "c"))
+
+        translate()
+
+        assertEquals(Translated, state.value)
+        assertEquals(listOf(listOf(0)), messaging.appliedIds)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
+    }
+
+    @Test
+    fun goBackToIdleWhenTheFirstViewportBatchFails() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, FAILING, vp = true), createPlainUnit(1, "b"))
+
+        translate()
+
+        assertEquals(Idle, state.value)
+        assertEquals(emptyList<List<Int>>(), messaging.appliedIds)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+    }
+
+    @Test
+    fun goBackToIdleWhenTheResultCannotBeSentToThePage() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+        messaging.applyReply = { PageReply.NotSent }
+
+        translate()
+
+        assertEquals(Idle, state.value)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+    }
+
+    @Test
+    fun countUnitsAsAppliedWhenThePageDoesNotAnswerAnApply() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+        messaging.applyReply = { PageReply.Unanswered }
+
+        translate()
+
+        assertEquals(Translated, state.value)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
+    }
+
+    @Test
+    fun goBackToIdleWhenThePageWritesNothingInTheViewport() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, "b"))
+        messaging.applyReply = { PageReply.Replied(0) }
+
+        translate()
+
+        assertEquals(Idle, state.value)
+        assertEquals(listOf(listOf(0)), messaging.appliedIds)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+    }
+
+    @Test
+    fun goBackToIdleWhenThePageDoesNotExtract() = runSessionTest {
+        messaging.units = null
+
+        translate()
+
+        assertEquals(Idle, state.value)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+    }
+
+    @Test
+    fun reportAFailureWithAppliedUnitsAndStopWhenABatchFailsAfterTheViewport() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, FAILING), createPlainUnit(2, "c"))
+
+        translate()
+
+        assertEquals(Translated, state.value)
+        assertEquals(listOf(listOf(0)), messaging.appliedIds)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
+    }
+
+    @Test
+    fun waitWhileHiddenThenContinueFromTheNextBatchAfterApplyingTheOneInFlight() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "b"), createPlainUnit(2, "c"))
+        val held = engine.holdBatchStartingWith("b")
+        translate()
+
+        isVisible.value = false
+        held.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf(listOf(0), listOf(1)), messaging.appliedIds)
+
+        isVisible.value = true
+        runCurrent()
+
+        assertEquals(listOf(listOf(0), listOf(1), listOf(2)), messaging.appliedIds)
+        assertEquals(3, engine.translatedTexts.size)
+    }
+
+    @Test
+    fun startNothingWhileTheTabIsHidden() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+        isVisible.value = false
+
+        session.translate(PAIR)
+        runCurrent()
+
+        assertEquals(Translating(progress = 0f), state.value)
+        assertEquals(emptyList<String>(), engine.translatedTexts)
+    }
+
+    @Test
+    fun tellTheEngineWhetherTheTabIsVisible() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+        engine.holdBatchStartingWith("a")
+        translate()
+
+        assertTrue(engine.isVisible())
+        isVisible.value = false
+        assertFalse(engine.isVisible())
+    }
+
+    @Test
+    fun dropTheLateResultsOfAnEndedSession() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+        val held = engine.holdBatchStartingWith("a")
+        translate()
+
+        session.end()
+        held.complete(Unit)
+        runCurrent()
+
+        assertEquals(Translating(progress = 0f), state.value)
+        assertEquals(emptyList<List<Int>>(), messaging.appliedIds)
+        assertEquals(1, messaging.cancelCount)
+    }
+
+    @Test
+    fun translateADocumentOnlyOnce() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+        translate()
+
+        session.translate(PAIR)
+        runCurrent()
+
+        assertEquals(listOf(listOf(0)), messaging.appliedIds)
+    }
+
+    @Test
+    fun translateAgainAfterAViewportFailureThatWroteNothing() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+        messaging.applyReply = { PageReply.NotSent }
+        translate()
+
+        messaging.applyReply = { PageReply.Replied(it.size) }
+        translate()
+
+        assertEquals(Translated, state.value)
+    }
+
+    @Test
+    fun stayIdleWithoutDownloadingWhenTheUserDeclinesTheDownload() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        whenever(downloadPrompt.confirmDownload(PAIR)).thenReturn(false)
+
+        translate()
+
+        verify(downloadPrompt).confirmDownload(PAIR)
+        verify(scheduler, never()).download(PAIR)
+        assertEquals(Idle, state.value)
+        assertEquals(emptyList<Double>(), messaging.injected)
+    }
+
+    @Test
+    fun askNothingWhenTheTabIsHiddenOnceThePackTurnsOutMissing() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        isVisible.value = false
+
+        translate()
+
+        verify(downloadPrompt, never()).confirmDownload(PAIR)
+        assertEquals(Idle, state.value)
+    }
+
+    @Test
+    fun translateWithoutAskingWhenThePackIsInstalled() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+
+        translate()
+
+        verify(downloadPrompt, never()).confirmDownload(PAIR)
+        verify(scheduler, never()).download(PAIR)
+        assertEquals(Translated, state.value)
+    }
+
+    @Test
+    fun downloadThePackIntoTheFirst80PercentThenTranslateTheRest() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "b"))
+        engine.holdBatchStartingWith("b")
+
+        translate()
+        verify(scheduler).download(PAIR)
+        assertEquals(Downloading(progress = 0f), state.value)
+
+        downloadStates.value = LanguagePackDownloadState.InProgress(downloadedBytes = 50, totalBytes = 100)
+        runCurrent()
+        assertProgress(0.4f)
+
+        downloadStates.value = LanguagePackDownloadState.Downloaded
+        runCurrent()
+        assertProgress(0.9f)
+        assertEquals(listOf(listOf(0)), messaging.appliedIds)
+    }
+
+    @Test
+    fun goBackToIdleWhenThePackCannotBeDownloaded() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        whenever(scheduler.download(PAIR)).thenReturn(null)
+
+        translate()
+
+        assertEquals(Idle, state.value)
+    }
+
+    @Test
+    fun reportNothingOnceTheSessionEndedWhileTheDownloadWasBeingQueued() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        val queuing = CompletableDeferred<Unit>()
+        whenever(scheduler.download(PAIR)).doSuspendableAnswer {
+            queuing.await()
+            null
+        }
+        translate()
+
+        session.end()
+        queuing.complete(Unit)
+        runCurrent()
+
+        assertEquals(Downloading(progress = 0f), state.value)
+    }
+
+    @Test
+    fun goBackToIdleWhenTheDownloadIsCanceled() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        translate()
+
+        downloadStates.value = LanguagePackDownloadState.Idle
+        runCurrent()
+
+        assertEquals(Idle, state.value)
+    }
+
+    @Test
+    fun queueTheDownloadEvenWhenTheSessionEndsWhileItIsBeingQueued() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        val queuing = CompletableDeferred<Unit>()
+        var queued = false
+        whenever(scheduler.download(PAIR)).doSuspendableAnswer {
+            queuing.await()
+            queued = true
+            DOWNLOAD_ID
+        }
+        translate()
+
+        session.end()
+        queuing.complete(Unit)
+        runCurrent()
+
+        assertTrue(queued)
+    }
+
+    @Test
+    fun goBackToIdleWhenTheDownloadFails() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        translate()
+
+        downloadStates.value = LanguagePackDownloadState.Failed(LanguagePackDownloadState.Failed.Reason.DOWNLOAD_ERROR)
+        runCurrent()
+
+        assertEquals(Idle, state.value)
+        assertEquals(emptyList<Double>(), messaging.injected)
+        assertEquals(emptyList<TranslationFailure>(), failures)
+    }
+
+    private fun assertProgress(expected: Float) {
+        val progress = when (val current = state.value) {
+            is Downloading -> current.progress
+            is Translating -> current.progress
+            else -> throw AssertionError("No progress in ${'$'}current")
+        }
+        assertEquals(expected, progress, 0.001f)
+    }
+
+    private fun runSessionTest(block: suspend TestScope.() -> Unit) = coroutineRule.testScope.runTest { block() }
+
+    private fun TestScope.translate() {
+        session.translate(PAIR)
+        runCurrent()
+    }
+
+    private fun createPlainUnit(id: Int, text: String, vp: Boolean = false) = PageUnit(id, text, isHtml = false, isInViewport = vp)
+
+    private fun createHtmlUnit(id: Int, text: String, vp: Boolean = false) = PageUnit(id, text, isHtml = true, isInViewport = vp)
+
+    private class FakePageTranslationMessaging : PageTranslationMessaging {
+        var units: List<PageUnit>? = emptyList()
+        var applyReply: (List<UnitTranslation>) -> PageReply<Int> = { PageReply.Replied(it.size) }
+        val injected = mutableListOf<Double>()
+        val applied = mutableListOf<List<UnitTranslation>>()
+        val appliedIds: List<List<Int>>
+            get() = applied.map { batch -> batch.map { it.id } }
+        var cancelCount = 0
+
+        override fun register(webView: WebView) = Unit
+
+        override fun cancel() {
+            cancelCount++
+        }
+
+        override suspend fun inject(timeOrigin: Double) {
+            injected += timeOrigin
+        }
+
+        override suspend fun extract(): PageReply<List<PageUnit>> = units?.let { PageReply.Replied(it) } ?: PageReply.Unanswered
+
+        override suspend fun apply(pair: LanguagePair, translations: List<UnitTranslation>): PageReply<Int> {
+            applied += translations
+            return applyReply(translations)
+        }
+    }
+
+    // translates by uppercasing, fails a batch holding FAILING and can't translate UNTRANSLATABLE
+    private class FakeTranslationEngine : TranslationEngine {
+        val translatedTexts = mutableListOf<String>()
+        lateinit var isVisible: () -> Boolean
+        private val held = mutableMapOf<String, CompletableDeferred<Unit>>()
+
+        fun holdBatchStartingWith(text: String) = CompletableDeferred<Unit>().also { held[text] = it }
+
+        override suspend fun detectLanguage(text: String, isVisible: () -> Boolean): Detection? = null
+
+        override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation {
+            this.isVisible = isVisible
+            held[units.first().text]?.await()
+            translatedTexts += units.map { it.text }
+            if (units.any { it.text == FAILING }) return BatchTranslation.Failed
+
+            return BatchTranslation.Translated(units.map { if (it.text == UNTRANSLATABLE) null else it.text.uppercase() })
+        }
+    }
+
+    private companion object {
+        val PAIR = LanguagePair("es", "en")
+        const val TIME_ORIGIN = 1732634400123.456
+        val DOWNLOAD_ID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
+        const val FAILING = "failing"
+        const val UNTRANSLATABLE = "untranslatable"
+    }
+}

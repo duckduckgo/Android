@@ -1,4 +1,4 @@
-<!--
+<?xml version="1.0" encoding="utf-8"?><!--
   ~ Copyright (c) 2026 DuckDuckGo
   ~
   ~ Licensed under the Apache License, Version 2.0 (the "License");
@@ -20,7 +20,9 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
   <path
-      android:pathData="M7.714,7.812H10.572V10.657H13.428V7.812H16.285V4.969H19.142V7.812H19.143V10.841H19.142V16.344H22V19.188H13.428V16.344H16.285V13.501H13.427V16.344H10.572V19.188H2V16.344H4.857V4.969H7.714V7.812ZM7.714,13.501V16.344H10.57V13.501H7.714Z"
-      android:fillColor="?attr/onboardingIconsPrimary"
-      android:fillType="evenOdd"/>
+      android:pathData="M18.25,3C20.321,3 22,4.679 22,6.75V11.89C22,12.481 21.349,12.84 20.85,12.524C20.632,12.387 20.5,12.148 20.5,11.89V6.75C20.5,5.507 19.493,4.5 18.25,4.5H5.75C4.507,4.5 3.5,5.507 3.5,6.75V13C3.5,13.828 4.172,14.5 5,14.5H10.721C11.273,14.5 11.721,14.948 11.721,15.5C11.721,16.14 11.721,16.955 11.721,17.533C11.721,18.412 11.721,19.259 11.721,20C11.721,20.553 11.273,21 10.721,21H7C6.586,21 6.25,20.664 6.25,20.25C6.25,19.836 6.586,19.5 7,19.5H10.25V17H5.75C3.679,17 2,15.321 2,13.25V6.75C2,4.679 3.679,3 5.75,3H18.25Z"
+      android:fillColor="?attr/daxColorPrimaryIcon"/>
+  <path
+      android:pathData="M13,17.5a4.5,4.5 0,1 0,9 0a4.5,4.5 0,1 0,-9 0Z"
+      android:fillColor="?attr/daxColorDestructive"/>
 </vector>

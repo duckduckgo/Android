@@ -224,6 +224,13 @@ interface SyncPixels {
         THIRD_PARTY("3party"),
     }
 
+    enum class SetupPeerOutcome(val value: String) {
+        SUCCESS("success"),
+        FAILURE("failure"),
+        CANCELLED("cancelled"),
+        UNKNOWN("unknown"),
+    }
+
     enum class SetupMode(val value: String) {
         SINGLE_DEVICE("single_device"),
         MULTI_DEVICE("multi_device"),

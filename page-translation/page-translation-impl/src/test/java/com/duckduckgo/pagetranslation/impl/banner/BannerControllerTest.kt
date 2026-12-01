@@ -16,12 +16,10 @@
 
 package com.duckduckgo.pagetranslation.impl.banner
 
-import com.duckduckgo.pagetranslation.impl.language.LanguagePacks
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferSource
-import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
-import com.duckduckgo.pagetranslation.impl.translate.TranslateAction
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -33,10 +31,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
-import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BannerControllerTest {
@@ -46,10 +42,8 @@ class BannerControllerTest {
     private val second = ActiveOffer(pair, document = 2)
     private val offers = MutableStateFlow<ActiveOffer?>(null)
     private val offerSource: TranslationOfferSource = mock { on { offer } doReturn offers }
-    private val languagePacks: LanguagePacks = mock()
-    private val translateAction: TranslateAction = mock()
-    private val downloadPrompt: LanguagePackDownloadPrompt = mock()
-    private val testee = BannerController(offerSource, languagePacks, translateAction, downloadPrompt, TIMEOUT)
+    private val tabTranslation: TabTranslation = mock()
+    private val testee = BannerController(offerSource, tabTranslation, TIMEOUT)
 
     private fun TestScope.showFirst() {
         start()
@@ -154,7 +148,7 @@ class BannerControllerTest {
 
     @Test
     fun whenTimeoutIsInfiniteThenNeverDismissed() = runTest {
-        val noAutoDismiss = BannerController(offerSource, languagePacks, translateAction, downloadPrompt, Long.MAX_VALUE)
+        val noAutoDismiss = BannerController(offerSource, tabTranslation, Long.MAX_VALUE)
         backgroundScope.launch { noAutoDismiss.run() }
         noAutoDismiss.setOnScreen(true)
         offers.value = first
@@ -206,29 +200,14 @@ class BannerControllerTest {
     }
 
     @Test
-    fun whenTranslateTappedAndPackInstalledThenTranslates() = runTest {
-        whenever(languagePacks.isInstalled(pair)).thenReturn(true)
+    fun whenTranslateTappedThenTranslatesThePair() = runTest {
         start()
         offers.value = first
         runCurrent()
 
         testee.onTranslate()
 
-        verify(translateAction).translate(pair)
-        verifyNoInteractions(downloadPrompt)
-    }
-
-    @Test
-    fun whenTranslateTappedAndPackMissingThenRequestsDownload() = runTest {
-        whenever(languagePacks.isInstalled(pair)).thenReturn(false)
-        start()
-        offers.value = first
-        runCurrent()
-
-        testee.onTranslate()
-
-        verify(downloadPrompt).requestDownload(pair)
-        verify(translateAction, never()).translate(pair)
+        verify(tabTranslation).translate(pair)
     }
 
     @Test
@@ -248,7 +227,7 @@ class BannerControllerTest {
 
         testee.onTranslate()
 
-        verifyNoInteractions(translateAction, downloadPrompt)
+        verifyNoInteractions(tabTranslation)
     }
 
     private companion object {
