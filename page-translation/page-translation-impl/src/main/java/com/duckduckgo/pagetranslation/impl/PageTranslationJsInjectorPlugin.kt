@@ -35,7 +35,7 @@ class PageTranslationJsInjectorPlugin @Inject constructor(
         isDesktopMode: Boolean?,
         activeExperiments: List<Toggle>,
     ) {
-        tabTranslations.get(webView)?.onPageStarted(url)
+        tabTranslations.get(webView)?.onNavigationStarted(url)
     }
 
     override fun onPageFinished(webView: WebView, url: String?, site: Site?) = Unit

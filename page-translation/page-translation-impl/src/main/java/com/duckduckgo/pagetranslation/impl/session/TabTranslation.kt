@@ -44,12 +44,12 @@ interface TabTranslation {
     fun endSession()
 
     /**
-     * Ends the session when the tab starts loading a page other than [url], or loads its page again once translating started,
-     * such as on a reload. A late start for the session's own document, before anything was translated, or a History API
-     * navigation that doesn't start a page, keeps it.
+     * The tab started navigating to [url]. Ends the session when [url] isn't its document's, or when it is but translating
+     * already started, such as on a reload, and drops a [retry] waiting for another page. A late report of the session's own
+     * navigation, before anything was translated, keeps it. History API navigations aren't reported.
      */
     @MainThread
-    fun onPageStarted(url: String?)
+    fun onNavigationStarted(url: String?)
 
     /** While the tab is hidden, translation waits between batches. */
     @MainThread
@@ -113,7 +113,7 @@ class RealTabTranslation @Inject constructor(
         _state.value = SessionState.Idle
     }
 
-    override fun onPageStarted(url: String?) {
+    override fun onNavigationStarted(url: String?) {
         val page = url?.removeFragment()
         if (retryAfterReload?.url?.removeFragment() != page) retryAfterReload = null
 

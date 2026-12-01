@@ -114,7 +114,7 @@ class RealTabTranslationTest {
     fun keepTheSessionWhenItsPageStartsWithoutTheFragmentItWasDetectedWith() {
         tabTranslation.startSession(TIME_ORIGIN, "$URL#section")
 
-        tabTranslation.onPageStarted(URL)
+        tabTranslation.onNavigationStarted(URL)
 
         assertFalse(session.isEnded)
     }
@@ -124,7 +124,7 @@ class RealTabTranslationTest {
         tabTranslation.startSession(TIME_ORIGIN, URL)
         tabTranslation.translate(PAIR)
 
-        tabTranslation.onPageStarted(OTHER_URL)
+        tabTranslation.onNavigationStarted(OTHER_URL)
 
         assertTrue(session.isEnded)
         assertEquals(Idle, tabTranslation.state.value)
@@ -134,7 +134,7 @@ class RealTabTranslationTest {
     fun keepTheSessionWhenItsOwnPageStartsLate() {
         tabTranslation.startSession(TIME_ORIGIN, URL)
 
-        tabTranslation.onPageStarted(URL)
+        tabTranslation.onNavigationStarted(URL)
 
         assertFalse(session.isEnded)
     }
@@ -144,7 +144,7 @@ class RealTabTranslationTest {
         tabTranslation.startSession(TIME_ORIGIN, URL)
         tabTranslation.translate(PAIR)
 
-        tabTranslation.onPageStarted(URL)
+        tabTranslation.onNavigationStarted(URL)
 
         assertTrue(session.isEnded)
         assertEquals(Idle, tabTranslation.state.value)
@@ -180,7 +180,7 @@ class RealTabTranslationTest {
 
         tabTranslation.retry()
         verify(webView).reload()
-        tabTranslation.onPageStarted(URL)
+        tabTranslation.onNavigationStarted(URL)
         tabTranslation.startSession(TIME_ORIGIN + 1, URL)
 
         assertEquals(listOf(emptyList(), listOf(PAIR)), sessionFactory.sessions.map { it.translated })
@@ -192,7 +192,7 @@ class RealTabTranslationTest {
         session.fail(PAIR, hasAppliedUnits = true)
         tabTranslation.retry()
 
-        tabTranslation.onPageStarted(OTHER_URL)
+        tabTranslation.onNavigationStarted(OTHER_URL)
         tabTranslation.startSession(TIME_ORIGIN + 1, OTHER_URL)
         tabTranslation.startSession(TIME_ORIGIN + 2, URL)
 
@@ -205,8 +205,8 @@ class RealTabTranslationTest {
         session.fail(PAIR, hasAppliedUnits = true)
         tabTranslation.retry()
 
-        tabTranslation.onPageStarted(OTHER_URL)
-        tabTranslation.onPageStarted(URL)
+        tabTranslation.onNavigationStarted(OTHER_URL)
+        tabTranslation.onNavigationStarted(URL)
         tabTranslation.startSession(TIME_ORIGIN + 1, URL)
 
         assertEquals(emptyList<LanguagePair>(), session.translated)
