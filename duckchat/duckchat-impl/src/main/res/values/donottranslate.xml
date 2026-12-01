@@ -94,4 +94,10 @@
     <string name="duckAiBrowserAccessResetAllDialogTitle">Reset browser access?</string>
     <string name="duckAiBrowserAccessResetAllDialogMessage">Duck.ai will go back to asking before it uses these features.</string>
     <string name="duckAiBrowserAccessResetAllDialogConfirm">Reset</string>
+
+    <!-- Content description for the circled-plus button that opens the merged attach and tools menu -->
+    <string name="duckChatAddButtonContentDescription">Add</string>
+    <!-- Merged attach menu rows; the button takes several images or files at once -->
+    <string name="attachmentAddImages">Add Images</string>
+    <string name="attachmentAddFiles">Add Files</string>
 </resources>
