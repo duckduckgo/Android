@@ -90,7 +90,6 @@ import com.duckduckgo.app.browser.tabs.transition.PendingNewTabTransitions
 import com.duckduckgo.app.browser.tabs.transition.TabPagerSwipeGate
 import com.duckduckgo.app.browser.tabs.transition.capturePicture
 import com.duckduckgo.app.di.AppCoroutineScope
-import com.duckduckgo.app.fire.AppShortcutDataClearer
 import com.duckduckgo.app.fire.DataClearer
 import com.duckduckgo.app.fire.DataClearerForegroundAppRestartPixel
 import com.duckduckgo.app.global.ApplicationClearDataState
@@ -192,9 +191,6 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var settingsDataStore: SettingsDataStore
-
-    @Inject
-    lateinit var appShortcutDataClearer: AppShortcutDataClearer
 
     @Inject
     lateinit var androidBrowserConfigFeature: AndroidBrowserConfigFeature
@@ -1067,21 +1063,6 @@ open class BrowserActivity : DuckDuckGoActivity() {
             return
         }
 
-        if (intent.getBooleanExtra(PERFORM_FIRE_ON_ENTRY_EXTRA, false)) {
-            appCoroutineScope.launch(dispatcherProvider.io()) {
-                // The legitimate shortcut goes through [FireShortcutTrampolineActivity]; this legacy handler is only active if FF disabled.
-                if (androidBrowserConfigFeature.useFireAppShortcutTrampoline().isEnabled()) {
-                    logcat(INFO) {
-                        "$PERFORM_FIRE_ON_ENTRY_EXTRA received but fireShortcutTrampoline kill switch is on; ignoring"
-                    }
-                    return@launch
-                }
-                logcat(INFO) { "Clearing everything as a result of $PERFORM_FIRE_ON_ENTRY_EXTRA flag being set" }
-                appShortcutDataClearer.clearFromAppShortcut(currentBrowserMode)
-            }
-            return
-        }
-
         if (intent.getBooleanExtra(NOTIFY_DATA_CLEARED_EXTRA, false)) {
             logcat(INFO) { "Should notify data cleared" }
             Toast.makeText(applicationContext, R.string.fireDataCleared, Toast.LENGTH_LONG).show()
@@ -1747,7 +1728,6 @@ open class BrowserActivity : DuckDuckGoActivity() {
         }
 
         const val NEW_SEARCH_EXTRA = "NEW_SEARCH_EXTRA"
-        const val PERFORM_FIRE_ON_ENTRY_EXTRA = "PERFORM_FIRE_ON_ENTRY_EXTRA"
         const val NOTIFY_DATA_CLEARED_EXTRA = "NOTIFY_DATA_CLEARED_EXTRA"
         const val LAUNCH_FROM_DEFAULT_BROWSER_DIALOG = "LAUNCH_FROM_DEFAULT_BROWSER_DIALOG"
         const val LAUNCH_FROM_FAVORITES_WIDGET = "LAUNCH_FROM_FAVORITES_WIDGET"
