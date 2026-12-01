@@ -19,6 +19,7 @@ package com.duckduckgo.pagetranslation.impl.session
 import android.webkit.WebView
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -131,7 +132,7 @@ class TabTranslationEventOrderTest {
             deliverSomeStarts()
             log += "loaded($document)"
             reportedDocuments += document
-            tabTranslation.onDocumentLoaded(timeOrigin(document))
+            tabTranslation.onDocumentLoaded(timeOrigin(document), text = "")
             check(factory.sessions.count { !it.isEnded } <= 1) { "two sessions are alive" }
         }
 
@@ -170,6 +171,7 @@ class TabTranslationEventOrderTest {
         override fun create(
             timeOrigin: Double,
             isVisible: StateFlow<Boolean>,
+            onOffer: (DocumentOffer?) -> Unit,
             onStateChanged: (SessionState) -> Unit,
             onFailed: (TranslationFailure) -> Unit,
         ): TranslationSession = RecordingSession(timeOrigin, onStateChanged, onFailed).also { sessions += it }
@@ -182,6 +184,8 @@ class TabTranslationEventOrderTest {
     ) : TranslationSession {
         val translated = mutableListOf<LanguagePair>()
         var isEnded = false
+
+        override fun detect(text: String, isBannerSuppressed: Boolean) = Unit
 
         override fun translate(pair: LanguagePair) {
             translated += pair

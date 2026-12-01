@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.offer
 
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
+import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
 import com.duckduckgo.pagetranslation.impl.store.TranslationPreferencesStore
@@ -51,7 +52,7 @@ class RealTranslationOfferRulesTest {
         availablePairs: Set<String>? = pairs,
     ): TranslationOffer {
         whenever(manifestStore.readManifest()).thenReturn(availablePairs?.let(::manifestOf))
-        return testee.decide(content, detection, bannerSuppressed)
+        return testee.decide(content, detection, bannerSuppressed)?.offer ?: TranslationOffer.None
     }
 
     private fun manifestOf(pairs: Set<String>) = ModelsManifest(
@@ -116,6 +117,15 @@ class RealTranslationOfferRulesTest {
     fun whenPairExistsOnlyToASecondaryDeviceLanguageThenNone() = runTest {
         whenever(deviceLanguages.get()).thenReturn(listOf("de", "fr"))
         assertEquals(TranslationOffer.None, decide(detection = Detection("es", isReliable = true), availablePairs = setOf("es-fr")))
+    }
+
+    @Test
+    fun whenOfferedThenTranslatesFromDetectedIntoPreferredLanguage() = runTest {
+        whenever(manifestStore.readManifest()).thenReturn(manifestOf(pairs))
+
+        val offer = testee.decide(TabContent.WebPage, Detection("es", isReliable = true), bannerSuppressed = false)
+
+        assertEquals(LanguagePair("es", "en"), offer?.pair)
     }
 
     @Test

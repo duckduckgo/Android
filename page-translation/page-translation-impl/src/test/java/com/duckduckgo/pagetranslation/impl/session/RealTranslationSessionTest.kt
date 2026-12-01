@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.session
 
 import android.webkit.WebView
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
@@ -30,6 +31,9 @@ import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.PageUnit
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.offer.Detection
+import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferRules
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Downloading
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
@@ -72,6 +76,8 @@ class RealTranslationSessionTest {
         on { getDownloadStateFlow(DOWNLOAD_ID) } doReturn downloadStates
     }
     private val downloadPrompt: LanguagePackDownloadPrompt = mock { onBlocking { confirmDownload(PAIR) } doReturn true }
+    private val offerRules: TranslationOfferRules = mock()
+    private val offers = mutableListOf<DocumentOffer?>()
     private val session = RealTranslationSession(
         timeOrigin = TIME_ORIGIN,
         messaging = messaging,
@@ -80,12 +86,40 @@ class RealTranslationSessionTest {
         directories = directories,
         scheduler = scheduler,
         downloadPrompt = downloadPrompt,
+        offerRules = offerRules,
         isVisible = isVisible,
+        onOffer = { offers += it },
         onStateChanged = { state.value = it },
         onFailed = { failures += it },
         scope = CoroutineScope(coroutineRule.testDispatcher),
         io = coroutineRule.testDispatcher,
     )
+
+    @Test
+    fun reportTheOfferForTheDetectedLanguage() = runSessionTest {
+        val detection = Detection("es", isReliable = true)
+        val offer = DocumentOffer(PAIR, TranslationOffer.MenuRowOnly)
+        whenever(offerRules.decide(TabContent.WebPage, detection, bannerSuppressed = true)).thenReturn(offer)
+
+        session.detect(SAMPLE, isBannerSuppressed = true)
+        engine.detection.complete(detection)
+        runCurrent()
+
+        assertEquals(listOf(SAMPLE), engine.detectedTexts)
+        assertEquals(listOf(offer), offers)
+    }
+
+    @Test
+    fun dropADetectionThatArrivesAfterTheSessionEnded() = runSessionTest {
+        session.detect(SAMPLE, isBannerSuppressed = false)
+        runCurrent()
+
+        session.end()
+        engine.detection.complete(Detection("es", isReliable = true))
+        runCurrent()
+
+        assertTrue(offers.isEmpty())
+    }
 
     @Test
     fun injectTheBundleIntoItsDocument() = runSessionTest {
@@ -499,7 +533,13 @@ class RealTranslationSessionTest {
 
         fun holdBatchStartingWith(text: String) = CompletableDeferred<Unit>().also { held[text] = it }
 
-        override suspend fun detectLanguage(text: String, isVisible: () -> Boolean): Detection? = null
+        val detection = CompletableDeferred<Detection?>()
+        val detectedTexts = mutableListOf<String>()
+
+        override suspend fun detectLanguage(text: String, isVisible: () -> Boolean): Detection? {
+            detectedTexts += text
+            return detection.await()
+        }
 
         override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation {
             this.isVisible = isVisible
@@ -517,5 +557,6 @@ class RealTranslationSessionTest {
         val DOWNLOAD_ID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
         const val FAILING = "failing"
         const val UNTRANSLATABLE = "untranslatable"
+        const val SAMPLE = "Hola, mundo"
     }
 }
