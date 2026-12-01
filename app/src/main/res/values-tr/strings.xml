@@ -972,10 +972,6 @@
     <string name="input_screen_user_pref_without_ai_updated">Yalnızca Arama</string>
     <string name="input_screen_user_pref_with_ai_updated">Arama ile\nDuck.ai arasında geçiş yapın</string>
 
-    <!-- New Address Bar Picker -->
-    <string name="newAddressBarPickerDuckDuckGo" translatable="false">DuckDuckGo</string>
-    <string name="newAddressBarPickerConfirm">Onayla</string>
-
     <!-- App feedback -->
     <string name="thanksForTheFeedback">Geri dönüşünüz için teşekkür ederiz!</string>
 

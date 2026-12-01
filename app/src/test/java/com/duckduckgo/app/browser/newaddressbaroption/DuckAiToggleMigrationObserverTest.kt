@@ -29,11 +29,9 @@ import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -77,8 +75,6 @@ class DuckAiToggleMigrationObserverTest {
     private var pickerWasShown = false
     private var now = FLIP_TIME
     private var settingWritesFail = false
-    private var beforeSettingWrite: () -> Unit = {}
-    private lateinit var gate: DuckAiToggleMigrationGate
 
     @Before
     fun setUp() = runTest {
@@ -103,7 +99,6 @@ class DuckAiToggleMigrationObserverTest {
         whenever(duckChat.isInputScreenEverEnabled()).thenAnswer { inputScreenSetting != null }
         whenever(duckChat.observeInputScreenUserSettingEnabled()).thenAnswer { inputScreenFlow }
         whenever(duckChat.setInputScreenUserSetting(any())).thenAnswer {
-            beforeSettingWrite()
             if (settingWritesFail) throw IllegalStateException("disk full")
             val enabled = it.getArgument<Boolean>(0)
             setInputScreenCalls += enabled
@@ -140,25 +135,6 @@ class DuckAiToggleMigrationObserverTest {
         coldStart()
 
         assertNotFlipped(expectedState = MigrationState.NotEvaluated)
-    }
-
-    @Test
-    fun `when the gate opens then the flip has already landed`() = runTest {
-        var gateOpenWhenSettingWritten: Boolean? = null
-        beforeSettingWrite = { gateOpenWhenSettingWritten = runBlocking { gate.awaitOpen(1.milliseconds) } }
-
-        coldStart()
-
-        assertEquals(false, gateOpenWhenSettingWritten)
-    }
-
-    @Test
-    fun `when migration toggle is off then the gate still opens`() = runTest {
-        migrationFeature.migration().setRawStoredState(Toggle.State(enable = false))
-
-        coldStart()
-
-        assertGateOpen()
     }
 
     @Test
@@ -275,7 +251,6 @@ class DuckAiToggleMigrationObserverTest {
         cacheFillDelay = 10.seconds
         coldStart()
         assertNotFlipped()
-        assertGateOpen()
 
         cacheFillDelay = CACHE_FILL_DELAY
         coldStart()
@@ -311,10 +286,16 @@ class DuckAiToggleMigrationObserverTest {
     }
 
     @Test
-    fun `when user skipped for never prompting Duck AI later prompts it then a later cold start flips them`() = runTest {
+    fun `when a new user becomes established and prompts Duck AI then a later cold start flips them`() = runTest {
+        whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.DAX_ONBOARDING)
         whenever(statisticsDataStore.duckaiRetentionAtb).thenReturn(null)
         coldStart()
         assertNotFlipped()
+
+        whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.ESTABLISHED)
+        coldStart()
+        assertNotFlipped()
+
         whenever(statisticsDataStore.duckaiRetentionAtb).thenReturn("v400-1")
 
         coldStart()
@@ -325,7 +306,7 @@ class DuckAiToggleMigrationObserverTest {
     }
 
     @Test
-    fun `when skipped user answered the picker before becoming eligible then is never flipped`() = runTest {
+    fun `when a skipped user later prompts Duck AI but has picker history then is never flipped`() = runTest {
         whenever(statisticsDataStore.duckaiRetentionAtb).thenReturn(null)
         coldStart()
         givenPicker(wasShown = true, displayCount = 1)
@@ -334,18 +315,23 @@ class DuckAiToggleMigrationObserverTest {
         coldStart()
 
         assertNotFlipped()
-        assertGateOpen()
     }
 
     @Test
-    fun `when skipped user is still not eligible then the gate opens after each evaluation`() = runTest {
+    fun `when a new user skips onboarding then remains excluded after they prompt Duck AI`() = runTest {
+        whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.DAX_ONBOARDING)
         whenever(statisticsDataStore.duckaiRetentionAtb).thenReturn(null)
         coldStart()
 
+        pickerDataStore.setAsShown()
+        whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.ESTABLISHED)
+        coldStart()
+        assertNotFlipped()
+
+        whenever(statisticsDataStore.duckaiRetentionAtb).thenReturn("v400-1")
         coldStart()
 
         assertNotFlipped()
-        assertGateOpen()
     }
 
     @Test
@@ -355,7 +341,6 @@ class DuckAiToggleMigrationObserverTest {
         coldStart()
 
         assertNotFlipped(expectedState = MigrationState.Reverted)
-        assertGateOpen()
     }
 
     @Test
@@ -389,6 +374,7 @@ class DuckAiToggleMigrationObserverTest {
         coldStart()
 
         assertEquals(listOf(true, false), setInputScreenCalls)
+        assertEquals(InputMode.SEARCH_ONLY, inputModeState.getSelectedInputMode())
         assertEquals(MigrationState.Reverted, store.state)
         assertEquals(listOf(TimeUnit.DAYS.toMillis(3)), pixels.reverts)
     }
@@ -483,14 +469,13 @@ class DuckAiToggleMigrationObserverTest {
     }
 
     @Test
-    fun `when app died after storing the migration and the picker was used since then skips without flipping`() = runTest {
+    fun `when a pending migration encounters picker history then skips without flipping`() = runTest {
         store.state = MigrationState.Migrated(atMillis = FLIP_TIME)
         givenPicker(wasShown = true, displayCount = 1)
 
         coldStart()
 
         assertNotFlipped()
-        assertGateOpen()
     }
 
     @Test
@@ -504,7 +489,7 @@ class DuckAiToggleMigrationObserverTest {
     }
 
     @Test
-    fun `when writing the setting fails then nothing crashes, the gate opens, and the next start finishes the flip`() = runTest {
+    fun `when writing the setting fails then the next start finishes the flip`() = runTest {
         settingWritesFail = true
 
         coldStart()
@@ -512,7 +497,6 @@ class DuckAiToggleMigrationObserverTest {
         assertEquals(MigrationState.Migrated(atMillis = FLIP_TIME), store.state)
         assertEquals(0, pixels.flips)
         assertEquals(false, pickerWasShown)
-        assertGateOpen()
 
         settingWritesFail = false
         coldStart()
@@ -523,12 +507,12 @@ class DuckAiToggleMigrationObserverTest {
     }
 
     @Test
-    fun `when a migrated user's setting is unwritten and the flag is off then a picker Search only answer is not a revert`() = runTest {
+    fun `when the flag is off and the flip never landed then selecting Search only is not a revert`() = runTest {
         store.state = MigrationState.Migrated(atMillis = FLIP_TIME)
         migrationFeature.migration().setRawStoredState(Toggle.State(enable = false))
         coldStart()
 
-        userAnswersPickerSearchOnly()
+        userTurnsToggle(false)
         coldStart()
 
         assertEquals(emptyList<MigrationRevert>(), pixels.revertKinds)
@@ -536,12 +520,12 @@ class DuckAiToggleMigrationObserverTest {
     }
 
     @Test
-    fun `when writing the setting fails then a picker answer in the same process is not a revert`() = runTest {
+    fun `when writing the setting fails then selecting Search only in the same process is not a revert`() = runTest {
         settingWritesFail = true
         coldStart()
         settingWritesFail = false
 
-        userAnswersPickerSearchOnly()
+        userTurnsToggle(false)
         coldStart()
 
         assertEquals(emptyList<MigrationRevert>(), pixels.revertKinds)
@@ -550,10 +534,6 @@ class DuckAiToggleMigrationObserverTest {
     }
 
     private fun coldStart() {
-        startProcess(DuckAiToggleMigrationGate().also { gate = it })
-    }
-
-    private fun startProcess(processGate: DuckAiToggleMigrationGate) {
         // A new process: a new observer, an empty DuckChat cache that fills a moment later, and a settings flow that starts
         // at false until the stored value loads.
         inputScreenFlow = MutableStateFlow(false)
@@ -564,7 +544,7 @@ class DuckAiToggleMigrationObserverTest {
             cacheFilled = true
             recache()
         }
-        newObserver(processGate).onCreate(mock())
+        newObserver().onCreate(mock())
         coroutineRule.testScope.advanceUntilIdle()
         inputScreenFlow.value = inputScreenSetting == true
         coroutineRule.testScope.advanceUntilIdle()
@@ -591,18 +571,7 @@ class DuckAiToggleMigrationObserverTest {
         coroutineRule.testScope.advanceUntilIdle()
     }
 
-    private suspend fun userAnswersPickerSearchOnly() {
-        pickerWasShown = true
-        whenever(pickerDataStore.displayCount()).thenReturn(1)
-        duckChat.setInputScreenUserSetting(false)
-        coroutineRule.testScope.advanceUntilIdle()
-    }
-
-    private suspend fun assertGateOpen() {
-        assertTrue(gate.awaitOpen(1.milliseconds))
-    }
-
-    private fun newObserver(processGate: DuckAiToggleMigrationGate) = DuckAiToggleMigrationObserver(
+    private fun newObserver() = DuckAiToggleMigrationObserver(
         feature = migrationFeature,
         store = store,
         duckChat = duckChat,
@@ -613,7 +582,6 @@ class DuckAiToggleMigrationObserverTest {
         legacyPickerStore = legacyPickerStore,
         onboardingStore = onboardingStore,
         pixels = pixels,
-        gate = processGate,
         currentTimeProvider = timeProvider,
         appCoroutineScope = coroutineRule.testScope,
         dispatchers = coroutineRule.testDispatcherProvider,

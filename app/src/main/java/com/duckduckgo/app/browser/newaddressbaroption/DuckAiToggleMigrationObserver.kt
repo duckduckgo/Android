@@ -72,9 +72,8 @@ fun CohortInputs.isNeverAskedDuckAiUser(): Boolean =
         onboardingSelection != false
 
 /**
- * Turns Search & Duck.ai on, once and silently, for existing Duck.ai users who were never asked. Evaluates on every
- * main-process start until it flips the user, asynchronously right after the process starts; the address bar picker waits
- * on [DuckAiToggleMigrationGate] until each start's evaluation has decided.
+ * Turns Search & Duck.ai on, once and silently, for Duck.ai users who were never asked. Rechecks eligibility at
+ * main-process start until the setting is turned on.
  */
 @ContributesIntoSet(
     scope = AppScope::class,
@@ -91,7 +90,6 @@ class DuckAiToggleMigrationObserver @Inject constructor(
     private val legacyPickerStore: LegacyAddressBarOptionStore,
     private val onboardingStore: OnboardingStore,
     private val pixels: DuckAiToggleMigrationPixels,
-    private val gate: DuckAiToggleMigrationGate,
     private val currentTimeProvider: CurrentTimeProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
@@ -99,14 +97,10 @@ class DuckAiToggleMigrationObserver @Inject constructor(
 
     override fun onCreate(owner: LifecycleOwner) {
         appCoroutineScope.launch(dispatchers.io()) {
-            try {
-                logFailure { if (feature.migration().isEnabled()) migrateIfNeeded() }
-            } finally {
-                gate.open()
-            }
+            logFailure { if (feature.migration().isEnabled()) migrateIfNeeded() }
             logFailure {
                 // Watch only while the flip is in effect. Migrated with the setting unwritten or off means the flip never
-                // landed (a failed write, or recovery not run), and a picker or Settings answer then is not a revert.
+                // landed (a failed write, or recovery not run), so a subsequent Settings change is not a revert.
                 val migrated = store.state() as? MigrationState.Migrated
                 if (migrated != null && inputModeState.getSelectedInputMode() == InputMode.SEARCH_AND_DUCK_AI) awaitRevert(migrated)
             }
@@ -135,7 +129,7 @@ class DuckAiToggleMigrationObserver @Inject constructor(
                 store.setState(MigrationState.Skipped)
             }
             // The state is stored before the setting, so a crash in between leaves it unwritten. Finish the flip only if
-            // the user is still in the cohort: the picker or Settings may have reached them since.
+            // the user is still in the cohort.
             is MigrationState.Migrated -> if (!duckChat.isInputScreenEverEnabled()) {
                 if (readCohortInputs().isNeverAskedDuckAiUser()) turnOnSearchAndDuckAi() else store.setState(MigrationState.Skipped)
             }
@@ -146,8 +140,7 @@ class DuckAiToggleMigrationObserver @Inject constructor(
     private suspend fun turnOnSearchAndDuckAi() {
         logcat { "DuckAiToggleMigration: turning on Search & Duck.ai" }
         duckChat.setInputScreenUserSetting(true)
-        // The picker would otherwise ask a question this user no longer needs to answer. Marked after the setting write,
-        // so a crash before it leaves the picker untouched and recovery still sees the user in the cohort.
+        // Record the migration in picker history after the setting write so a failed write leaves the user eligible for recovery.
         pickerDataStore.setAsShown()
         pixels.reportFlipped()
     }
