@@ -83,6 +83,10 @@ class BrowserNavigationBarViewIntegration(
         navigationBarView.setFireButtonHighlight(highlighted)
     }
 
+    fun configureMenuHighlight(highlighted: Boolean) {
+        navigationBarView.setMenuHighlighted(highlighted)
+    }
+
     fun configureLockForOnboarding(locked: Boolean) {
         navigationBarView.setLocked(locked)
     }

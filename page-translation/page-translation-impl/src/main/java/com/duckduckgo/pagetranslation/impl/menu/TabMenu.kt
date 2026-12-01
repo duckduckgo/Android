@@ -27,17 +27,18 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import javax.inject.Inject
 
 /**
- * The translation row of one tab, registered with [VisibleTabHolder] while the tab is the one on screen.
+ * The translation row of one tab. It is tracked by [TabMenus] while attached, and as the visible tab while it is on screen.
  */
 @SingleIn(FragmentScope::class)
 class TabMenu @Inject constructor(
     private val source: TranslationMenuSource,
     private val tabTranslation: TabTranslation,
-    private val visibleTab: VisibleTabHolder,
+    private val tabMenus: TabMenus,
     private val resolver: TranslationMenuViewStateResolver,
 ) {
     private val content = MutableStateFlow(TabContent.Other)
     private var visible = false
+    private var tabId: String? = null
 
     private val snapshot: Flow<TabTranslationSnapshot> = combine(source.menuOffer, source.pair, tabTranslation.state, ::TabTranslationSnapshot)
 
@@ -51,15 +52,17 @@ class TabMenu @Inject constructor(
     fun onTabStateChanged(isVisible: Boolean, content: TabContent) {
         this.content.value = content
         visible = isVisible
-        if (isVisible) visibleTab.show(this) else visibleTab.hide(this)
+        if (isVisible) tabMenus.show(this) else tabMenus.hide(this)
     }
 
-    fun onAttached() {
-        if (visible) visibleTab.show(this)
+    fun onAttached(tabId: String) {
+        this.tabId = tabId
+        tabMenus.attach(tabId, this)
+        if (visible) tabMenus.show(this)
     }
 
     fun onDetached() {
-        visibleTab.hide(this)
+        tabMenus.detach(tabId, this)
     }
 
     fun onRowTapped() {

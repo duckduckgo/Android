@@ -50,12 +50,12 @@ class RealPageTranslation @Inject constructor(
 
     override fun getBannerView(context: Context): View = bannerFactory.create(context)
 
-    override fun attach(webView: WebView) {
+    override fun attach(tabId: String, webView: WebView) {
         tabTranslation.endSession()
         attachedWebView.attach(webView)
         messaging.register(webView)
         sheetPresenter.listen(webView)
-        tabMenu.onAttached()
+        tabMenu.onAttached(tabId)
     }
 
     override fun detach(webView: WebView) {

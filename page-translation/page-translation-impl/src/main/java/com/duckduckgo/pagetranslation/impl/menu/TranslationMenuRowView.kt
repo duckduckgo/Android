@@ -44,7 +44,7 @@ class TranslationMenuRowView @JvmOverloads constructor(
 ) : LinearLayout(context, attrs, defStyle) {
 
     @Inject
-    lateinit var visibleTab: VisibleTabHolder
+    lateinit var tabMenus: TabMenus
 
     @Inject
     lateinit var deviceLanguages: DeviceLanguages
@@ -78,13 +78,13 @@ class TranslationMenuRowView @JvmOverloads constructor(
         super.onAttachedToWindow()
 
         menuItem.setOnClickListener {
-            visibleTab.onRowTapped()
+            tabMenus.onRowTapped()
             onHostClick?.invoke()
         }
 
         scope?.cancel()
         scope = CoroutineScope(SupervisorJob() + dispatcherProvider.main()).also { scope ->
-            visibleTab.viewState.onEach { render(it) }.launchIn(scope)
+            tabMenus.visibleViewState.onEach { render(it) }.launchIn(scope)
         }
     }
 

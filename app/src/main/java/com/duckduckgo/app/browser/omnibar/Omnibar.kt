@@ -434,6 +434,10 @@ class Omnibar(
         omnibarView.setDraftTextIfNtpOrSerp(query)
     }
 
+    fun setMenuHighlighted(highlighted: Boolean) {
+        omnibarView.setMenuHighlighted(highlighted)
+    }
+
     fun configureBrowserMenuIcon(@DrawableRes resId: Int) {
         omnibarView.setMenuIcon(resId)
     }
