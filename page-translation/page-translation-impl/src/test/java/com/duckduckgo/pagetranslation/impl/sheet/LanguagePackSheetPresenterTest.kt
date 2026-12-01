@@ -28,7 +28,6 @@ import androidx.fragment.app.Fragment
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.R
-import com.duckduckgo.pagetranslation.impl.language.LanguagePacks
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,8 +43,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.mock
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 
@@ -62,11 +59,10 @@ class LanguagePackSheetPresenterTest {
     }
 
     private val pair = LanguagePair("es", "en")
-    private val languagePacks: LanguagePacks = mock { on { sizeBytes(pair) } doReturn 23_000_000L }
     private val activityController = Robolectric.buildActivity(SheetTestActivity::class.java).setup()
     private val hostFragment = HostFragment()
     private val attachedWebView = AttachedWebView()
-    private val testee = LanguagePackSheetPresenter(attachedWebView, languagePacks)
+    private val testee = LanguagePackSheetPresenter(attachedWebView)
 
     @Before
     fun setup() {
