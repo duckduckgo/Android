@@ -46,6 +46,10 @@ data class RoomDatabaseConfig(
     val destructiveMigration: DestructiveMigration? = null,
 )
 
+/**
+ * What Room does when it finds no migration path to the current schema version. Set it through
+ * [RoomDatabaseConfig.destructiveMigration].
+ */
 sealed interface DestructiveMigration {
     /** Never recreate the database: a missing migration throws. */
     data object Disabled : DestructiveMigration
