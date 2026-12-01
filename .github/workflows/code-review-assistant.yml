@@ -4,9 +4,9 @@ name: Code review assistant
 # new PRs, when the code-review label is added, on demand, and once a day to
 # reconcile earlier reviews with the comments on merged PRs. PRs from the auto
 # harness carry the `auto` label and are reviewed even when a bot opened them.
-# This repo is public, so nothing the review reads or writes reaches the log,
-# the step summary or an artifact: the output goes to the records branch of
-# duckduckgo/claude-skills-factory-android, which is internal.
+# This repo is public, so the review's output goes to the internal records branch
+# of duckduckgo/claude-skills-factory-android. Only comment text filtered for
+# internal content leaves the review job, for the post job's log and the PR.
 
 on:
   pull_request:
@@ -240,8 +240,13 @@ jobs:
           RANK = {"blocker": 0, "q": 1, "suggestion": 2, "fast-follow": 3, "nit": 4}
           INTERNAL = re.compile(r"app\.asana\.com|claude-skills|learnings|records/|references/|SKILL\.md", re.I)
           def publishable(text):
-              links = re.findall(r"https?://\S+", text)
-              return text and not INTERNAL.search(text) and all(l.startswith("https://github.com/duckduckgo/Android/") for l in links)
+              links = re.findall(r"https?://\S+|\bwww\.\S+", text, re.I)
+              return (
+                  text
+                  and not INTERNAL.search(text)
+                  and not re.search(r"\]\(\s*//", text)
+                  and all(l.lower().startswith("https://github.com/duckduckgo/android/") for l in links)
+              )
           raw = json.load(open(sys.argv[1]))
           findings = raw if isinstance(raw, list) else raw.get("findings", [])
           findings = [f for f in findings if publishable(str(f.get("comment") or "").strip())]
@@ -254,7 +259,7 @@ jobs:
                   "category": f.get("category"),
                   "comment": str(f.get("comment")).strip(),
               }
-              for f in findings[:10]
+              for f in findings
           ]
           print("findings=" + json.dumps(public, separators=(",", ":")))
           PY
@@ -368,7 +373,7 @@ jobs:
             const maxComments = Number(process.env.MAX_COMMENTS);
             const rank = { blocker: 0, q: 1, suggestion: 2, 'fast-follow': 3, nit: 4 };
             const internal = /app\.asana\.com|claude-skills|learnings|records\/|references\/|SKILL\.md/i;
-            const publicLink = 'https://github.com/duckduckgo/Android/';
+            const publicLink = 'https://github.com/duckduckgo/android/';
             const markerOf = (key) => `<!-- code-review-assistant:${key} -->`;
 
             const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number });
@@ -403,8 +408,9 @@ jobs:
             for (const finding of ranked) {
               const text = String(finding.comment || '').trim();
               const line = Number(finding.line);
-              const links = text.match(/https?:\/\/\S+/g) || [];
-              if (!text || internal.test(text) || links.some((link) => !link.startsWith(publicLink))) { skip('internal'); continue; }
+              const links = text.match(/https?:\/\/\S+|\bwww\.\S+/gi) || [];
+              const outsideLink = /\]\(\s*\/\//.test(text) || links.some((link) => !link.toLowerCase().startsWith(publicLink));
+              if (!text || internal.test(text) || outsideLink) { skip('internal'); continue; }
               if (!commentable.get(finding.file)?.has(line)) { skip('outside the diff'); continue; }
               if (postedKeys.has(finding.key) || postedLines.has(`${finding.file}:${line}`)) { skip('already posted'); continue; }
               if (comments.length >= maxComments) { skip('over the cap'); continue; }
