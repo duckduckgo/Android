@@ -86,7 +86,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun injectTheBundleIntoItsDocument() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
 
         translate()
 
@@ -95,7 +95,12 @@ class RealTranslationSessionTest {
 
     @Test
     fun applyTheViewportsBatchesFirstThenTheRestInPageOrder() = runSessionTest {
-        messaging.units = listOf(plain(0, "a"), plain(1, "b", vp = true), html(2, "<b>c</b>", vp = true), plain(3, "d"))
+        messaging.units = listOf(
+            createPlainUnit(0, "a"),
+            createPlainUnit(1, "b", vp = true),
+            createHtmlUnit(2, "<b>c</b>", vp = true),
+            createPlainUnit(3, "d"),
+        )
 
         translate()
 
@@ -112,7 +117,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun reportTheShareOfUnitsDoneUntilTheWholePageIsTranslated() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true), html(1, "b"), plain(2, "c"), plain(3, "d"))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "b"), createPlainUnit(2, "c"), createPlainUnit(3, "d"))
         val held = engine.holdBatchStartingWith("b")
 
         translate()
@@ -127,7 +132,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun countTheFirstBatchAsTheViewportWhenNoUnitIsInIt() = runSessionTest {
-        messaging.units = listOf(plain(0, "a"), html(1, FAILING))
+        messaging.units = listOf(createPlainUnit(0, "a"), createHtmlUnit(1, FAILING))
 
         translate()
 
@@ -137,7 +142,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun reportTranslatedWhenThePageWritesFewerUnitsThanTheBatch() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true), plain(1, "b", vp = true))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, "b", vp = true))
         messaging.writtenCount = { 1 }
 
         translate()
@@ -147,7 +152,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun leaveAUnitTheEngineCouldNotTranslateOutOfTheApply() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true), plain(1, UNTRANSLATABLE, vp = true))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, UNTRANSLATABLE, vp = true))
 
         translate()
 
@@ -156,7 +161,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun reportTranslatedAndStopWhenAViewportBatchFailsAfterOthersWereApplied() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true), html(1, FAILING, vp = true), plain(2, "c"))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, FAILING, vp = true), createPlainUnit(2, "c"))
 
         translate()
 
@@ -166,7 +171,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun goBackToIdleWhenTheFirstViewportBatchFails() = runSessionTest {
-        messaging.units = listOf(plain(0, FAILING, vp = true), plain(1, "b"))
+        messaging.units = listOf(createPlainUnit(0, FAILING, vp = true), createPlainUnit(1, "b"))
 
         translate()
 
@@ -176,7 +181,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun goBackToIdleWhenThePageDoesNotApply() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
         messaging.writtenCount = { null }
 
         translate()
@@ -186,7 +191,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun goBackToIdleWhenThePageWritesNothingInTheViewport() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true), plain(1, "b"))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, "b"))
         messaging.writtenCount = { 0 }
 
         translate()
@@ -206,7 +211,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun stopAndReportTranslatedWhenABatchFailsAfterTheViewport() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true), html(1, FAILING), plain(2, "c"))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, FAILING), createPlainUnit(2, "c"))
 
         translate()
 
@@ -216,7 +221,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun waitWhileHiddenThenContinueFromTheNextBatchAfterApplyingTheOneInFlight() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true), html(1, "b"), plain(2, "c"))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "b"), createPlainUnit(2, "c"))
         val held = engine.holdBatchStartingWith("b")
         translate()
 
@@ -235,7 +240,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun startNothingWhileTheTabIsHidden() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
         isVisible.value = false
 
         session.translate(PAIR)
@@ -247,7 +252,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun tellTheEngineWhetherTheTabIsVisible() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
         engine.holdBatchStartingWith("a")
         translate()
 
@@ -258,7 +263,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun dropTheLateResultsOfAnEndedSession() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
         val held = engine.holdBatchStartingWith("a")
         translate()
 
@@ -273,7 +278,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun translateADocumentOnlyOnce() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
         translate()
 
         session.translate(PAIR)
@@ -284,7 +289,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun translateAgainAfterAViewportFailureThatWroteNothing() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
         messaging.writtenCount = { null }
         translate()
 
@@ -320,7 +325,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun translateWithoutAskingWhenThePackIsInstalled() = runSessionTest {
-        messaging.units = listOf(plain(0, "a", vp = true))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
 
         translate()
 
@@ -332,7 +337,7 @@ class RealTranslationSessionTest {
     @Test
     fun downloadThePackIntoTheFirst80PercentThenTranslateTheRest() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
-        messaging.units = listOf(plain(0, "a", vp = true), html(1, "b"))
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "b"))
         engine.holdBatchStartingWith("b")
 
         translate()
@@ -417,9 +422,9 @@ class RealTranslationSessionTest {
         runCurrent()
     }
 
-    private fun plain(id: Int, text: String, vp: Boolean = false) = PageUnit(id, text, isHtml = false, isInViewport = vp)
+    private fun createPlainUnit(id: Int, text: String, vp: Boolean = false) = PageUnit(id, text, isHtml = false, isInViewport = vp)
 
-    private fun html(id: Int, text: String, vp: Boolean = false) = PageUnit(id, text, isHtml = true, isInViewport = vp)
+    private fun createHtmlUnit(id: Int, text: String, vp: Boolean = false) = PageUnit(id, text, isHtml = true, isInViewport = vp)
 
     private class FakePageTranslationMessaging : PageTranslationMessaging {
         var units: List<PageUnit>? = emptyList()

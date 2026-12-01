@@ -80,13 +80,13 @@ class LanguagePackSheetPresenterTest {
 
     private fun attachHost() = attach(hostFragment.webView)
 
-    private fun sheet() = hostFragment.childFragmentManager.findFragmentByTag(LanguagePackSheetFragment.TAG) as DialogFragment?
+    private fun findSheet() = hostFragment.childFragmentManager.findFragmentByTag(LanguagePackSheetFragment.TAG) as DialogFragment?
 
     private fun TestScope.confirmDownload(): Deferred<Boolean> =
         async { testee.confirmDownload(pair) }.also { hostFragment.childFragmentManager.executePendingTransactions() }
 
     private fun tap(id: Int) {
-        sheet()!!.requireView().findViewById<View>(id).performClick()
+        findSheet()!!.requireView().findViewById<View>(id).performClick()
         hostFragment.childFragmentManager.executePendingTransactions()
     }
 
@@ -98,7 +98,7 @@ class LanguagePackSheetPresenterTest {
 
         val answer = confirmDownload()
 
-        assertNotNull(sheet())
+        assertNotNull(findSheet())
         assertTrue(answer.isActive)
         answer.cancel()
     }
@@ -111,7 +111,7 @@ class LanguagePackSheetPresenterTest {
         tap(R.id.languagePackSheetButton)
 
         assertTrue(answer.await())
-        assertNull(sheet())
+        assertNull(findSheet())
     }
 
     @Test
@@ -122,7 +122,7 @@ class LanguagePackSheetPresenterTest {
         tap(R.id.languagePackSheetClose)
 
         assertFalse(answer.await())
-        assertNull(sheet())
+        assertNull(findSheet())
     }
 
     @Test
@@ -130,7 +130,7 @@ class LanguagePackSheetPresenterTest {
         attachHost()
         val answer = confirmDownload()
 
-        sheet()!!.requireDialog().cancel()
+        findSheet()!!.requireDialog().cancel()
         shadowOf(Looper.getMainLooper()).idle()
 
         assertFalse(answer.await())
@@ -144,13 +144,13 @@ class LanguagePackSheetPresenterTest {
         answer.cancel()
         hostFragment.childFragmentManager.executePendingTransactions()
 
-        assertNull(sheet())
+        assertNull(findSheet())
     }
 
     @Test
     fun answerNoWithoutAHost() = runSheetTest {
         assertFalse(confirmDownload().await())
-        assertNull(sheet())
+        assertNull(findSheet())
     }
 
     @Test
@@ -159,7 +159,7 @@ class LanguagePackSheetPresenterTest {
         attachedWebView.detach(hostFragment.webView)
 
         assertFalse(confirmDownload().await())
-        assertNull(sheet())
+        assertNull(findSheet())
     }
 
     @Test
@@ -167,7 +167,7 @@ class LanguagePackSheetPresenterTest {
         attach(WebView(activityController.get()))
 
         assertFalse(confirmDownload().await())
-        assertNull(sheet())
+        assertNull(findSheet())
     }
 
     @Test
@@ -176,17 +176,17 @@ class LanguagePackSheetPresenterTest {
         activityController.pause().saveInstanceState(Bundle())
 
         assertFalse(confirmDownload().await())
-        assertNull(sheet())
+        assertNull(findSheet())
     }
 
     @Test
     fun answerNoAndKeepTheOpenSheetWhenOneIsAlreadyShown() = runSheetTest {
         attachHost()
         val first = confirmDownload()
-        val sheet = sheet()
+        val sheet = findSheet()
 
         assertFalse(confirmDownload().await())
-        assertSame(sheet, sheet())
+        assertSame(sheet, findSheet())
         assertTrue(first.isActive)
         first.cancel()
     }

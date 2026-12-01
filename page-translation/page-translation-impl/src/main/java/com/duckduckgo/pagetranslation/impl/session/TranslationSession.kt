@@ -134,7 +134,7 @@ class RealTranslationSession(
             if (!isVisible.value || !downloadPrompt.confirmDownload(pair)) return@launch
 
             val downloaded = download(pair)
-            if (downloaded) translatePage(pair, from = DOWNLOAD_SHARE) else report(SessionState.Idle)
+            if (downloaded) translatePage(pair, from = DOWNLOAD_SHARE) else reportState(SessionState.Idle)
         }
     }
 
@@ -146,14 +146,14 @@ class RealTranslationSession(
     private suspend fun isInstalled(pair: LanguagePair) = withContext(io) { pair in directories.getInstalledPairs() }
 
     private suspend fun download(pair: LanguagePair): Boolean {
-        report(SessionState.Downloading(progress = 0f))
+        reportState(SessionState.Downloading(progress = 0f))
         // the download outlives the session, so ending the session must not stop it from being queued
         val downloadId = withContext(NonCancellable) { scheduler.download(pair) } ?: return false
 
         val end = scheduler.getDownloadStateFlow(downloadId)
             .onEach {
                 if (it is LanguagePackDownloadState.InProgress && it.totalBytes > 0) {
-                    report(SessionState.Downloading(progress = DOWNLOAD_SHARE * it.downloadedBytes / it.totalBytes))
+                    reportState(SessionState.Downloading(progress = DOWNLOAD_SHARE * it.downloadedBytes / it.totalBytes))
                 }
             }
             .firstOrNull { it.hasEnded() }
@@ -165,40 +165,41 @@ class RealTranslationSession(
         this is LanguagePackDownloadState.Downloaded || this is LanguagePackDownloadState.Failed || this is LanguagePackDownloadState.Idle
 
     private suspend fun translatePage(pair: LanguagePair, from: Float) {
-        report(SessionState.Translating(progress = from))
+        fun reportProgress(done: Int, total: Int) = reportState(SessionState.Translating(progress = from + (1 - from) * done / total))
+
+        reportState(SessionState.Translating(progress = from))
         isVisible.first { it }
         messaging.inject(timeOrigin)
         val batches = planner.plan(messaging.extract().orEmpty())
         val total = batches.sumOf { it.units.size }
         val (viewport, rest) = batches.partition { it.isViewport }
-        fun progress(done: Int) = SessionState.Translating(progress = from + (1 - from) * done / total)
 
         var done = 0
         var written = 0
         for (batch in viewport) {
             val count = translateBatch(pair, batch)
             if (count == null) {
-                report(if (written > 0) SessionState.Translated else SessionState.Idle)
+                reportState(if (written > 0) SessionState.Translated else SessionState.Idle)
                 return
             }
             written += count
             done += batch.units.size
-            report(progress(done))
+            reportProgress(done, total)
         }
         if (written == 0) {
-            report(SessionState.Idle)
+            reportState(SessionState.Idle)
             return
         }
 
         for (batch in rest) {
             translateBatch(pair, batch) ?: break
             done += batch.units.size
-            report(progress(done))
+            reportProgress(done, total)
         }
-        report(SessionState.Translated)
+        reportState(SessionState.Translated)
     }
 
-    private fun report(state: SessionState) {
+    private fun reportState(state: SessionState) {
         this.state = state
         onStateChanged(state)
     }

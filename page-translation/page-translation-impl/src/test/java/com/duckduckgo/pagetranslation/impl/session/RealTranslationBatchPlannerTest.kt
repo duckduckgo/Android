@@ -25,12 +25,14 @@ class RealTranslationBatchPlannerTest {
 
     @Test
     fun translateTheViewportFirstThenTheRestEachInPageOrder() {
-        val batches = planner.plan(listOf(plain(0, "a"), plain(1, "b", vp = true), plain(2, "c"), plain(3, "d", vp = true)))
+        val batches = planner.plan(
+            listOf(createPlainUnit(0, "a"), createPlainUnit(1, "b", vp = true), createPlainUnit(2, "c"), createPlainUnit(3, "d", vp = true)),
+        )
 
         assertEquals(
             listOf(
-                TranslationBatch(listOf(plain(1, "b", vp = true), plain(3, "d", vp = true)), isViewport = true),
-                TranslationBatch(listOf(plain(0, "a"), plain(2, "c")), isViewport = false),
+                TranslationBatch(listOf(createPlainUnit(1, "b", vp = true), createPlainUnit(3, "d", vp = true)), isViewport = true),
+                TranslationBatch(listOf(createPlainUnit(0, "a"), createPlainUnit(2, "c")), isViewport = false),
             ),
             batches,
         )
@@ -38,51 +40,55 @@ class RealTranslationBatchPlannerTest {
 
     @Test
     fun startANewBatchWhenTheKindChanges() {
-        val batches = planner.plan(listOf(plain(0, "a"), html(1, "<b>b</b>"), html(2, "c"), plain(3, "d")))
+        val batches = planner.plan(listOf(createPlainUnit(0, "a"), createHtmlUnit(1, "<b>b</b>"), createHtmlUnit(2, "c"), createPlainUnit(3, "d")))
 
         assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3)), batches.map { batch -> batch.units.map { it.id } })
     }
 
     @Test
     fun fillABatchUpToExactlyTheLimit() {
-        val batches = planner.plan(listOf(plain(0, "a".repeat(1_500)), plain(1, "b".repeat(500)), plain(2, "c")))
+        val batches = planner.plan(listOf(createPlainUnit(0, "a".repeat(1_500)), createPlainUnit(1, "b".repeat(500)), createPlainUnit(2, "c")))
 
         assertEquals(listOf(listOf(0, 1), listOf(2)), batches.map { batch -> batch.units.map { it.id } })
     }
 
     @Test
     fun startANewBatchWhenTheNextUnitWouldPassTheLimit() {
-        val batches = planner.plan(listOf(plain(0, "a".repeat(1_500)), plain(1, "b".repeat(501))))
+        val batches = planner.plan(listOf(createPlainUnit(0, "a".repeat(1_500)), createPlainUnit(1, "b".repeat(501))))
 
         assertEquals(listOf(listOf(0), listOf(1)), batches.map { batch -> batch.units.map { it.id } })
     }
 
     @Test
     fun putAUnitLongerThanTheLimitAloneWithoutSplittingIt() {
-        val long = plain(1, "b".repeat(2_001))
+        val long = createPlainUnit(1, "b".repeat(2_001))
 
-        val batches = planner.plan(listOf(plain(0, "a"), long, plain(2, "c")))
+        val batches = planner.plan(listOf(createPlainUnit(0, "a"), long, createPlainUnit(2, "c")))
 
-        assertEquals(listOf(listOf(plain(0, "a")), listOf(long), listOf(plain(2, "c"))), batches.map { it.units })
+        assertEquals(listOf(listOf(createPlainUnit(0, "a")), listOf(long), listOf(createPlainUnit(2, "c"))), batches.map { it.units })
     }
 
     @Test
     fun countHtmlWithoutItsTags() {
-        val batches = planner.plan(listOf(html(0, "<p>" + "a".repeat(1_000) + "</p>"), html(1, "<a href=\"x\">" + "b".repeat(1_000) + "</a>")))
+        val batches = planner.plan(
+            listOf(createHtmlUnit(0, "<p>" + "a".repeat(1_000) + "</p>"), createHtmlUnit(1, "<a href=\"x\">" + "b".repeat(1_000) + "</a>")),
+        )
 
         assertEquals(listOf(listOf(0, 1)), batches.map { batch -> batch.units.map { it.id } })
     }
 
     @Test
     fun countTheFirstBatchAsTheViewportWhenNoUnitIsInIt() {
-        val batches = planner.plan(listOf(plain(0, "a".repeat(2_000)), plain(1, "b")))
+        val batches = planner.plan(listOf(createPlainUnit(0, "a".repeat(2_000)), createPlainUnit(1, "b")))
 
         assertEquals(listOf(true, false), batches.map { it.isViewport })
     }
 
     @Test
     fun markEveryViewportBatchAndNoOther() {
-        val batches = planner.plan(listOf(plain(0, "a".repeat(2_000), vp = true), plain(1, "b", vp = true), plain(2, "c")))
+        val batches = planner.plan(
+            listOf(createPlainUnit(0, "a".repeat(2_000), vp = true), createPlainUnit(1, "b", vp = true), createPlainUnit(2, "c")),
+        )
 
         assertEquals(listOf(true, true, false), batches.map { it.isViewport })
     }
@@ -92,7 +98,7 @@ class RealTranslationBatchPlannerTest {
         assertEquals(emptyList<TranslationBatch>(), planner.plan(emptyList()))
     }
 
-    private fun plain(id: Int, text: String, vp: Boolean = false) = PageUnit(id, text, isHtml = false, isInViewport = vp)
+    private fun createPlainUnit(id: Int, text: String, vp: Boolean = false) = PageUnit(id, text, isHtml = false, isInViewport = vp)
 
-    private fun html(id: Int, text: String, vp: Boolean = false) = PageUnit(id, text, isHtml = true, isInViewport = vp)
+    private fun createHtmlUnit(id: Int, text: String, vp: Boolean = false) = PageUnit(id, text, isHtml = true, isInViewport = vp)
 }

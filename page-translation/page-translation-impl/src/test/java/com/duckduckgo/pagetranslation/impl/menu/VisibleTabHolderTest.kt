@@ -51,9 +51,9 @@ class VisibleTabHolderTest {
     private val source = FakeSource()
     private lateinit var tabTranslation: TabTranslation
 
-    private fun tab(state: SessionState = SessionState.Idle) = tab(MutableStateFlow(state))
+    private fun createTab(state: SessionState = SessionState.Idle) = createTab(MutableStateFlow(state))
 
-    private fun tab(states: MutableStateFlow<SessionState>): TabMenu {
+    private fun createTab(states: MutableStateFlow<SessionState>): TabMenu {
         tabTranslation = mock { on { state } doReturn states }
         return TabMenu(source, tabTranslation, holder, RealTranslationMenuViewStateResolver())
     }
@@ -67,7 +67,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenTabBecomesVisibleThenItsRowIsExposed() {
-        tab().onTabStateChanged(isVisible = true, TabContent.WebPage)
+        createTab().onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         assertEquals(translate, holder.viewState.value)
     }
@@ -75,7 +75,7 @@ class VisibleTabHolderTest {
     @Test
     fun whenVisibleTabsSessionChangesThenRowFollows() {
         val states = MutableStateFlow<SessionState>(SessionState.Idle)
-        tab(states).onTabStateChanged(isVisible = true, TabContent.WebPage)
+        createTab(states).onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         states.value = SessionState.Translated
 
@@ -84,7 +84,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenTabHidesThenHidden() {
-        val tab = tab()
+        val tab = createTab()
         tab.onTabStateChanged(isVisible = true, TabContent.WebPage)
         tab.onTabStateChanged(isVisible = false, TabContent.WebPage)
 
@@ -93,8 +93,8 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenNewTabShowsBeforeOldTabHidesThenOldHideDoesNotClearIt() {
-        val old = tab(SessionState.Translated)
-        val new = tab()
+        val old = createTab(SessionState.Translated)
+        val new = createTab()
         old.onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         new.onTabStateChanged(isVisible = true, TabContent.WebPage)
@@ -105,8 +105,8 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenOldTabHidesBeforeNewTabShowsThenNewTabIsExposed() {
-        val old = tab(SessionState.Translated)
-        val new = tab()
+        val old = createTab(SessionState.Translated)
+        val new = createTab()
         old.onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         old.onTabStateChanged(isVisible = false, TabContent.WebPage)
@@ -117,7 +117,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenVisibleTabShowsAPdfThenHidden() {
-        val tab = tab()
+        val tab = createTab()
         tab.onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         tab.onTabStateChanged(isVisible = true, TabContent.Pdf)
@@ -127,7 +127,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenDetachedThenHiddenAndAttachingAgainRestoresAVisibleTab() {
-        val tab = tab()
+        val tab = createTab()
         tab.onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         tab.onDetached()
@@ -139,7 +139,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenAttachedWhileHiddenThenStaysHidden() {
-        val tab = tab()
+        val tab = createTab()
         tab.onTabStateChanged(isVisible = false, TabContent.WebPage)
 
         tab.onAttached()
@@ -149,7 +149,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenRowTappedOnEnabledTranslateThenTranslatesThePair() {
-        tab().onTabStateChanged(isVisible = true, TabContent.WebPage)
+        createTab().onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         holder.onRowTapped()
 
@@ -158,7 +158,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenRowTappedWhileDownloadingThenNothingHappens() {
-        tab(SessionState.Downloading(progress = 0f)).onTabStateChanged(isVisible = true, TabContent.WebPage)
+        createTab(SessionState.Downloading(progress = 0f)).onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         holder.onRowTapped()
 
@@ -167,7 +167,7 @@ class VisibleTabHolderTest {
 
     @Test
     fun whenRowTappedOnShowOriginalThenShowsOriginal() {
-        tab(SessionState.Translated).onTabStateChanged(isVisible = true, TabContent.WebPage)
+        createTab(SessionState.Translated).onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         holder.onRowTapped()
 
