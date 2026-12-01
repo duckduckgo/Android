@@ -55,7 +55,9 @@ class AgeSignalsLaunchTrigger @Inject constructor(
 
         if (launched.compareAndSet(false, true)) {
             appCoroutineScope.launch(dispatchers.io()) {
-                if (feature.self().isEnabled()) checker.check { resumedActivity.get() }
+                if (!feature.self().isEnabled()) return@launch
+                if (store.lastOutcome()?.outcome?.isFinal == true) return@launch
+                checker.check { resumedActivity.get() }
             }
         }
     }
