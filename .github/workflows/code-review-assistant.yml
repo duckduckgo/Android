@@ -191,6 +191,7 @@ jobs:
           ref: records
           ssh-key: ${{ secrets.CODE_REVIEW_RECORDS_KEY }}
           path: .review-records
+          fetch-depth: ${{ needs.select.outputs.mode == 'reconcile' && '0' || '1' }}
           persist-credentials: false
 
       - name: Move the plugin and records out of the Android checkout
@@ -297,6 +298,27 @@ jobs:
           ]
           print("findings=" + json.dumps(public, separators=(",", ":")))
           PY
+
+      - name: Record feedback on the App's comments
+        if: env.MODE == 'reconcile'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          feedback="$RUNNER_TEMP/review-plugin/skills/code-review-assistant/scripts/app_feedback.py"
+          records="$WORK/records/records"
+          if [ ! -f "$feedback" ]; then
+            echo "The plugin has no app_feedback.py yet"
+            exit 0
+          fi
+          python3 "$feedback" pending --records "$records" | cut -f1 | while read -r num; do
+            python3 "$feedback" record "$num" --records "$records" > /dev/null \
+              || echo "::warning::Recording App feedback on #${num} failed"
+          done
+          cd "$WORK/records"
+          if [ -f records/app-feedback.jsonl ]; then
+            git add records/app-feedback.jsonl
+            git diff --cached --quiet || git commit -q -m "Record App feedback on duckduckgo/Android PRs"
+          fi
 
       # Only the daily reconcile rebuilds the page, so review runs never race on it.
       - name: Rebuild the records dashboard
