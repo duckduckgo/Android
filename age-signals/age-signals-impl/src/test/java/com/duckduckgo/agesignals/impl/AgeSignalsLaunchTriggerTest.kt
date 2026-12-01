@@ -25,11 +25,27 @@ import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotShared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.UnknownStatus
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.VerificationRequired
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK_COUNT
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK_DAILY
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN_COUNT
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN_DAILY
+import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.PETAL
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelValues.PETAL_RANDOMIZE
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.google.android.play.agesignals.AgeSharingConsentWrapperActivity
+import com.google.android.play.agesignals.AgeSignalsAccessResult
+import com.google.android.play.agesignals.AgeSignalsManager
+import com.google.android.play.agesignals.AgeSignalsResult
+import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
+import com.google.android.play.agesignals.model.AgeSignalsStatus
+import com.google.android.play.agesignals.model.ApplicableAgeFeature
+import com.google.android.play.agesignals.testing.FakeAgeSignalsManager
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -38,7 +54,11 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import java.time.LocalDateTime
 
 @SuppressLint("DenyListedApi")
@@ -52,6 +72,7 @@ class AgeSignalsLaunchTriggerTest {
 
     private val feature = FakeFeatureToggleFactory.create(AgeSignalsFeature::class.java)
     private val checker = FakeChecker()
+    private val pixel: Pixel = mock()
     private lateinit var store: AgeSignalsStore
     private lateinit var trigger: AgeSignalsLaunchTrigger
 
@@ -66,8 +87,14 @@ class AgeSignalsLaunchTriggerTest {
         trigger = newTrigger(checker)
     }
 
-    private fun newTrigger(checker: AgeSignalsChecker) =
-        AgeSignalsLaunchTrigger(feature, checker, store, coroutineRule.testScope, coroutineRule.testDispatcherProvider)
+    private fun newTrigger(checker: AgeSignalsChecker) = AgeSignalsLaunchTrigger(
+        feature,
+        checker,
+        store,
+        AgeSignalsPixels(pixel),
+        coroutineRule.testScope,
+        coroutineRule.testDispatcherProvider,
+    )
 
     @Test
     fun whenTwoActivitiesResumeThenTheCheckRunsOnce() {
@@ -196,13 +223,88 @@ class AgeSignalsLaunchTriggerTest {
         assertNull(store.lastPromptShownAt())
     }
 
+    @Test
+    fun whenTheLaunchRunRecordsASuccessThenTheCheckPixelReportsSuccess() {
+        checker.outcome = Shared
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        verifyCheckPixel(mapOf("result" to "success", PETAL to PETAL_RANDOMIZE), "m_age_signals_check_daily:success")
+    }
+
+    @Test
+    fun whenTheLaunchRunRecordsAFailureThenTheCheckPixelReportsTheErrorCode() {
+        checker.outcome = Failed(Step.REQUEST_ACCESS, AgeSignalsError.TIMEOUT)
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        verifyCheckPixel(
+            mapOf("result" to "failure", "error_code" to "timeout", PETAL to PETAL_RANDOMIZE),
+            "m_age_signals_check_daily:failure:timeout",
+        )
+    }
+
+    @Test
+    fun whenTheLaunchRunRecordsNothingThenNoPixelFires() {
+        checker.outcome = null
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(1, checker.runs)
+        verifyNoInteractions(pixel)
+    }
+
+    @Test
+    fun whenTheToggleIsOffThenNoPixelFires() {
+        feature.self().setRawStoredState(Toggle.State(enable = false))
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        verifyNoInteractions(pixel)
+    }
+
+    @Test
+    fun whenTheCheckerRunsOutsideTheLaunchTriggerThenNoPixelFires() = runTest {
+        val realChecker = RealAgeSignalsChecker({ sharedManager() }, store)
+
+        val outcome = realChecker.check { mock<Activity>() }
+
+        assertEquals(Shared, outcome)
+        verifyNoInteractions(pixel)
+    }
+
+    private fun sharedManager(): AgeSignalsManager = FakeAgeSignalsManager().apply {
+        setNextApplicableAgeFeaturesResult(
+            ApplicableAgeFeaturesResult.builder().setFeatures(setOf(ApplicableAgeFeature.MANDATORY_SHARING)).build(),
+        )
+        setNextAgeSignalsAccessResult(AgeSignalsAccessResult.builder().setAgeSignalsStatus(AgeSignalsStatus.SHARED).build())
+        setNextAgeSignalsResult(AgeSignalsResult.builder().build())
+    }
+
+    @Test
+    fun whenTheConsentActivityResumesThenThePromptPixelFires() {
+        feature.self().setRawStoredState(Toggle.State(enable = false))
+
+        trigger.onActivityResumed(mock<AgeSharingConsentWrapperActivity>())
+
+        verify(pixel).fire(eq(PROMPT_SHOWN_COUNT), eq(mapOf(PETAL to PETAL_RANDOMIZE)), any(), eq(Count))
+        verify(pixel).fire(eq(PROMPT_SHOWN_DAILY), eq(mapOf(PETAL to PETAL_RANDOMIZE)), any(), eq(Daily()))
+    }
+
+    private fun verifyCheckPixel(parameters: Map<String, String>, dailyTag: String) {
+        verify(pixel).fire(eq(CHECK_COUNT), eq(parameters), any(), eq(Count))
+        verify(pixel).fire(eq(CHECK_DAILY), eq(parameters), any(), eq(Daily(dailyTag)))
+    }
+
     private class FakeChecker : AgeSignalsChecker {
         var runs = 0
         var currentActivity: (() -> Activity?)? = null
+        var outcome: AgeSignalsOutcome? = Shared
 
-        override suspend fun check(currentActivity: () -> Activity?) {
+        override suspend fun check(currentActivity: () -> Activity?): AgeSignalsOutcome? {
             runs++
             this.currentActivity = currentActivity
+            return outcome
         }
     }
 

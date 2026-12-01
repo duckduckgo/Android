@@ -32,10 +32,7 @@ dependencies {
     implementation project(path: ':di')
     implementation project(path: ':common-utils')
     implementation project(path: ':browser-api')
-    implementation project(path: ':feature-toggles-api')
-    implementation project(path: ':privacy-config-api')
-    implementation project(path: ':experiments-api')
-    implementation Square.moshi
+    implementation project(path: ':statistics-api')
     implementation "com.squareup.logcat:logcat:_"
 
     implementation KotlinX.coroutines.core
