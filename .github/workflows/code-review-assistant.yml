@@ -239,14 +239,10 @@ jobs:
           import hashlib, json, re, sys
           RANK = {"blocker": 0, "q": 1, "suggestion": 2, "fast-follow": 3, "nit": 4}
           INTERNAL = re.compile(r"app\.asana\.com|claude-skills|learnings|records/|references/|SKILL\.md", re.I)
+          PUBLIC_LINK = re.compile(r"https://github\.com/duckduckgo/android/[^\s()<>\[\]]*", re.I)
+          OUTSIDE_LINK = re.compile(r"://|\bwww\.|\]\(\s*<?\s*//|\]:\s*<?\s*//", re.I)
           def publishable(text):
-              links = re.findall(r"https?://\S+|\bwww\.\S+", text, re.I)
-              return (
-                  text
-                  and not INTERNAL.search(text)
-                  and not re.search(r"\]\(\s*//", text)
-                  and all(l.lower().startswith("https://github.com/duckduckgo/android/") for l in links)
-              )
+              return text and not INTERNAL.search(text) and not OUTSIDE_LINK.search(PUBLIC_LINK.sub("", text))
           raw = json.load(open(sys.argv[1]))
           findings = raw if isinstance(raw, list) else raw.get("findings", [])
           findings = [f for f in findings if publishable(str(f.get("comment") or "").strip())]
@@ -373,7 +369,7 @@ jobs:
             const maxComments = Number(process.env.MAX_COMMENTS);
             const rank = { blocker: 0, q: 1, suggestion: 2, 'fast-follow': 3, nit: 4 };
             const internal = /app\.asana\.com|claude-skills|learnings|records\/|references\/|SKILL\.md/i;
-            const publicLink = 'https://github.com/duckduckgo/android/';
+            const publicLink = /https:\/\/github\.com\/duckduckgo\/android\/[^\s()<>[\]]*/gi;
             const markerOf = (key) => `<!-- code-review-assistant:${key} -->`;
 
             const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number });
@@ -408,8 +404,7 @@ jobs:
             for (const finding of ranked) {
               const text = String(finding.comment || '').trim();
               const line = Number(finding.line);
-              const links = text.match(/https?:\/\/\S+|\bwww\.\S+/gi) || [];
-              const outsideLink = /\]\(\s*\/\//.test(text) || links.some((link) => !link.toLowerCase().startsWith(publicLink));
+              const outsideLink = /:\/\/|\bwww\.|\]\(\s*<?\s*\/\/|\]:\s*<?\s*\/\//i.test(text.replace(publicLink, ''));
               if (!text || internal.test(text) || outsideLink) { skip('internal'); continue; }
               if (!commentable.get(finding.file)?.has(line)) { skip('outside the diff'); continue; }
               if (postedKeys.has(finding.key) || postedLines.has(`${finding.file}:${line}`)) { skip('already posted'); continue; }
