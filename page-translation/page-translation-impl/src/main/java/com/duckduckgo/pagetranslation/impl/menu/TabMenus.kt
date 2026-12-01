@@ -35,8 +35,7 @@ import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 
 /**
- * Tracks the translation menu of every attached tab and which one is on screen. The menu and its dot are app-wide,
- * so they read this and never a tab.
+ * Tracks the translation menu of every attached tab and which one is on screen. The menu and its dot are tab level.
  */
 interface TabMenus {
     /**
