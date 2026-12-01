@@ -91,9 +91,10 @@ class RealTabTranslation @Inject constructor(
 
     private var tabState: TabState = TabState.NoDocument
 
-    // a navigation start carries no document, so starts and loaded documents are paired by counting them
-    private var startsOwed = 0
-    private var unclaimedStarts = 0
+    // a navigation start carries no document, so starts and documents are paired by counting: a document that loaded before
+    // its start expects that late start, which doesn't end its session, and any other start waits for the document it leads to
+    private var expectedLateStarts = 0
+    private var startsAwaitingDocument = 0
 
     // a timeOrigin is unique to its document, so reporting one again can only be a repeated or late report
     private val reportedTimeOrigins = mutableSetOf<Double>()
@@ -101,27 +102,27 @@ class RealTabTranslation @Inject constructor(
     override fun onDocumentLoaded(timeOrigin: Double) {
         if (!reportedTimeOrigins.add(timeOrigin)) return
 
-        if (unclaimedStarts > 0) unclaimedStarts = 0 else startsOwed++
+        if (startsAwaitingDocument > 0) startsAwaitingDocument = 0 else expectedLateStarts++
         val retry = tabState as? TabState.ReloadingForRetry
         moveTo(createSession(timeOrigin))
         if (retry != null && retry.url != null && retry.url == attachedWebView.webView?.url) translate(retry.pair)
     }
 
     override fun onNavigationStarted() {
-        if (startsOwed > 0) {
-            startsOwed--
+        if (expectedLateStarts > 0) {
+            expectedLateStarts--
             return
         }
 
-        unclaimedStarts++
+        startsAwaitingDocument++
         val reloading = tabState as? TabState.ReloadingForRetry
         if (reloading != null && !reloading.sawReloadStart) reloading.sawReloadStart = true else moveTo(TabState.NoDocument)
     }
 
     override fun onWebViewAttached() {
         moveTo(TabState.NoDocument)
-        startsOwed = 0
-        unclaimedStarts = 0
+        expectedLateStarts = 0
+        startsAwaitingDocument = 0
         reportedTimeOrigins.clear()
     }
 
