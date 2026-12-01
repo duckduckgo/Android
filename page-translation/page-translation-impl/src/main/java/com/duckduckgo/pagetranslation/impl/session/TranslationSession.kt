@@ -53,11 +53,11 @@ import javax.inject.Inject
 /** Detects one document's language and translates it, one batch at a time. */
 interface TranslationSession {
     /**
-     * Detects the language of [text], a sample of the document's visible text, and reports what the document is offered, with
-     * the banner left out when [isBannerSuppressed].
+     * Detects the language of [text], a sample of the document's visible text, and reports what the document is offered while
+     * the tab shows it as [content], with the banner left out when [isBannerSuppressed].
      */
     @MainThread
-    fun detect(text: String, isBannerSuppressed: Boolean)
+    fun detect(text: String, content: TabContent, isBannerSuppressed: Boolean)
 
     /**
      * Translates the document into [pair] while the session is [SessionState.Idle], reporting the share of units done as it goes.
@@ -157,11 +157,11 @@ class RealTranslationSession(
     private var job: Job? = null
     private var state: SessionState = SessionState.Idle
 
-    override fun detect(text: String, isBannerSuppressed: Boolean) {
+    override fun detect(text: String, content: TabContent, isBannerSuppressed: Boolean) {
         detectionJob?.cancel()
         detectionJob = scope.launch {
             val detection = engine.detectLanguage(text) { isVisible.value }
-            onOffer(offerRules.decide(TabContent.WebPage, detection, isBannerSuppressed))
+            onOffer(offerRules.decide(content, detection, isBannerSuppressed))
         }
     }
 

@@ -83,19 +83,9 @@ class RealPageTranslationTest {
     }
 
     @Test
-    fun endTheSessionWhenTheTabStopsShowingAWebPage() {
-        pageTranslation.onTabStateChanged(isVisible = true, TabContent.WebPage)
-        verify(tabTranslation, never()).endSession()
-
+    fun passTheTabsStateToTheTranslation() {
         pageTranslation.onTabStateChanged(isVisible = true, TabContent.Pdf)
 
-        verify(tabTranslation).endSession()
-    }
-
-    @Test
-    fun passTheTabsVisibilityToTheTranslation() {
-        pageTranslation.onTabStateChanged(isVisible = true, TabContent.WebPage)
-
-        verify(tabTranslation).setVisible(true)
+        verify(tabTranslation).onTabStateChanged(isVisible = true, TabContent.Pdf)
     }
 }

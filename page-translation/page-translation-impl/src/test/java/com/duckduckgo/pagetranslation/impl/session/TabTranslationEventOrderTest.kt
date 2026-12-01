@@ -17,6 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.session
 
 import android.webkit.WebView
+import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.DocumentOffer
@@ -185,7 +186,7 @@ class TabTranslationEventOrderTest {
         val translated = mutableListOf<LanguagePair>()
         var isEnded = false
 
-        override fun detect(text: String, isBannerSuppressed: Boolean) = Unit
+        override fun detect(text: String, content: TabContent, isBannerSuppressed: Boolean) = Unit
 
         override fun translate(pair: LanguagePair) {
             translated += pair

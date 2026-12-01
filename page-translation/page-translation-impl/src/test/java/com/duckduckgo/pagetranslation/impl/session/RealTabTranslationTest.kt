@@ -17,6 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.session
 
 import android.webkit.WebView
+import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
@@ -27,6 +28,7 @@ import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.doReturn
@@ -109,11 +111,11 @@ class RealTabTranslationTest {
 
     @Test
     fun tellTheSessionWhetherTheTabIsVisible() {
-        tabTranslation.setVisible(true)
+        tabTranslation.onTabStateChanged(isVisible = true, TabContent.WebPage)
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
 
         assertTrue(session.isVisible.value)
-        tabTranslation.setVisible(false)
+        tabTranslation.onTabStateChanged(isVisible = false, TabContent.WebPage)
         assertFalse(session.isVisible.value)
     }
 
@@ -400,6 +402,28 @@ class RealTabTranslationTest {
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
 
         assertEquals(SAMPLE to false, session.detected)
+        assertEquals(TabContent.WebPage, session.detectedContent)
+    }
+
+    @Test
+    fun detectADocumentLoadedWhileTheTabShowsOtherContentAsThatContent() {
+        tabTranslation.onTabStateChanged(isVisible = true, TabContent.Other)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+
+        assertEquals(TabContent.Other, session.detectedContent)
+    }
+
+    @Test
+    fun dropTheOfferWhenTheTabStopsShowingAWebPage() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        tabTranslation.onTabStateChanged(isVisible = true, TabContent.Pdf)
+
+        assertNull(tabTranslation.offer.value)
+        assertNull(tabTranslation.bannerOffer.value)
     }
 
     @Test
@@ -536,7 +560,10 @@ class RealTabTranslationTest {
         var isEnded = false
         var detected: Pair<String, Boolean>? = null
 
-        override fun detect(text: String, isBannerSuppressed: Boolean) {
+        var detectedContent: TabContent? = null
+
+        override fun detect(text: String, content: TabContent, isBannerSuppressed: Boolean) {
+            detectedContent = content
             detected = text to isBannerSuppressed
         }
 

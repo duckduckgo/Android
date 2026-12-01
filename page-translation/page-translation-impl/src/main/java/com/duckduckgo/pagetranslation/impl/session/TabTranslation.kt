@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.session
 
 import androidx.annotation.MainThread
 import com.duckduckgo.di.scopes.FragmentScope
+import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
@@ -69,9 +70,12 @@ interface TabTranslation {
     @MainThread
     fun endSession()
 
-    /** While the tab is hidden, translation waits between batches. */
+    /**
+     * While the tab is hidden, translation waits between batches. Only a web page can be translated, so content that replaces
+     * it, such as an error page, a PDF or Duck.ai, ends the session, and a document loaded while the tab shows it isn't offered.
+     */
     @MainThread
-    fun setVisible(isVisible: Boolean)
+    fun onTabStateChanged(isVisible: Boolean, content: TabContent)
 
     /**
      * Translates the current document into [pair], downloading its language pack first if the user agrees. Does nothing without
@@ -103,6 +107,7 @@ class RealTabTranslation @Inject constructor(
     private val attachedWebView: AttachedWebView,
 ) : TabTranslation {
     private val isVisible = MutableStateFlow(false)
+    private var content = TabContent.WebPage
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
     override val state: StateFlow<SessionState> = _state
     private val _offer = MutableStateFlow<DocumentOffer?>(null)
@@ -134,7 +139,7 @@ class RealTabTranslation @Inject constructor(
         val isReloaded = reload?.url != null && reload.url == attachedWebView.webView?.url
         val active = createSession(timeOrigin)
         moveTo(active)
-        active.session.detect(text, isBannerSuppressed = isReloaded)
+        active.session.detect(text, content, isBannerSuppressed = isReloaded)
         if (isReloaded) reload?.retryPair?.let(::translate)
     }
 
@@ -160,8 +165,10 @@ class RealTabTranslation @Inject constructor(
         moveTo(TabState.NoDocument)
     }
 
-    override fun setVisible(isVisible: Boolean) {
+    override fun onTabStateChanged(isVisible: Boolean, content: TabContent) {
         this.isVisible.value = isVisible
+        this.content = content
+        if (content != TabContent.WebPage) endSession()
     }
 
     override fun translate(pair: LanguagePair) {

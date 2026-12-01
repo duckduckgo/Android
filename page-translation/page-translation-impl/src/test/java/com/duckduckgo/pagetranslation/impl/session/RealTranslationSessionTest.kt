@@ -101,7 +101,7 @@ class RealTranslationSessionTest {
         val offer = DocumentOffer(PAIR, TranslationOffer.MenuRowOnly)
         whenever(offerRules.decide(TabContent.WebPage, detection, bannerSuppressed = true)).thenReturn(offer)
 
-        session.detect(SAMPLE, isBannerSuppressed = true)
+        session.detect(SAMPLE, TabContent.WebPage, isBannerSuppressed = true)
         engine.detection.complete(detection)
         runCurrent()
 
@@ -111,7 +111,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun dropADetectionThatArrivesAfterTheSessionEnded() = runSessionTest {
-        session.detect(SAMPLE, isBannerSuppressed = false)
+        session.detect(SAMPLE, TabContent.WebPage, isBannerSuppressed = false)
         runCurrent()
 
         session.end()
