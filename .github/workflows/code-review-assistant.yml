@@ -1,7 +1,7 @@
 name: Code review assistant
 
 # Runs android-factory:code-review-assistant without a reviewer: on a sample of
-# new PRs (shadow mode, nothing is posted), on demand, and once a day to
+# new PRs, when the code-review label is added, on demand, and once a day to
 # reconcile earlier reviews with the comments on merged PRs. PRs from the auto
 # harness carry the `auto` label and are reviewed even when a bot opened them.
 # This repo is public, so nothing the review reads or writes reaches the log,
@@ -38,13 +38,15 @@ on:
         required: false
         default: opus
         type: string
+      post:
+        description: Post the findings on the PR
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
   pull-requests: read
-
-concurrency:
-  group: code-review-assistant-${{ github.event.pull_request.number || inputs.pr || 'reconcile' }}
 
 jobs:
   select:
@@ -53,6 +55,8 @@ jobs:
       run: ${{ steps.pick.outputs.run }}
       mode: ${{ steps.pick.outputs.mode }}
       pr: ${{ steps.pick.outputs.pr }}
+      post: ${{ steps.pick.outputs.post }}
+      requested: ${{ steps.pick.outputs.requested }}
     steps:
       # CODE_REVIEW_SAMPLE reviews one new PR in N by number; 0 turns automatic
       # reviews off without touching reconcile or manual runs.
@@ -61,6 +65,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_PR: ${{ inputs.pr }}
+          INPUT_POST: ${{ inputs.post }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           DRAFT: ${{ github.event.pull_request.draft }}
           ACTION: ${{ github.event.action }}
@@ -69,40 +74,58 @@ jobs:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           SAMPLE: ${{ vars.CODE_REVIEW_SAMPLE || '4' }}
+          POST_ALL: ${{ vars.CODE_REVIEW_POST_ALL || 'false' }}
         run: |
           run=true
+          post=false
+          requested=false
           case "$EVENT" in
             schedule) mode=reconcile; pr="" ;;
-            workflow_dispatch) mode="$INPUT_MODE"; pr="$INPUT_PR" ;;
+            workflow_dispatch)
+              mode="$INPUT_MODE"; pr="$INPUT_PR"
+              if [ "$mode" = review ] && [ "$INPUT_POST" = true ]; then post=true; fi
+              ;;
             pull_request)
               mode=review; pr="$PR_NUMBER"
-              bot=false
-              if [ "$AUTHOR" = daxmobile ] || [[ "$AUTHOR" == *"[bot]" ]]; then bot=true; fi
-              # The auto harness labels its PRs a few seconds after opening them, so a
-              # bot's PR is reviewed on that label (or when it leaves draft with it), and
-              # every other PR when it opens.
-              if [ "$ACTION" = labeled ]; then
-                if [ "$ADDED_LABEL" != auto ] || [ "$bot" = false ]; then run=false; fi
-              elif [ "$bot" = true ]; then
-                if [ "$ACTION" != ready_for_review ] || ! grep -q '"auto"' <<< "$LABELS"; then run=false; fi
+              if [ "$ACTION" = labeled ] && [ "$ADDED_LABEL" = code-review ]; then
+                requested=true
+                post=true
+              else
+                bot=false
+                if [ "$AUTHOR" = daxmobile ] || [[ "$AUTHOR" == *"[bot]" ]]; then bot=true; fi
+                # The auto harness labels its PRs a few seconds after opening them, so a
+                # bot's PR is reviewed on that label (or when it leaves draft with it), and
+                # every other PR when it opens.
+                if [ "$ACTION" = labeled ]; then
+                  if [ "$ADDED_LABEL" != auto ] || [ "$bot" = false ]; then run=false; fi
+                elif [ "$bot" = true ]; then
+                  if [ "$ACTION" != ready_for_review ] || ! grep -q '"auto"' <<< "$LABELS"; then run=false; fi
+                fi
+                if [ "$DRAFT" = true ] || [ "$SAMPLE" -eq 0 ] || [ $((pr % SAMPLE)) -ne 0 ]; then
+                  run=false
+                fi
+                if [ "$POST_ALL" = true ]; then post=true; fi
               fi
-              if [ "$DRAFT" = true ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ] \
-                || [ "$SAMPLE" -eq 0 ] || [ $((pr % SAMPLE)) -ne 0 ]; then
-                run=false
-              fi
+              if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then run=false; fi
               ;;
           esac
           if [ "$mode" = review ] && [ -z "$pr" ]; then
             echo "::error::A review needs a PR number"
             exit 1
           fi
-          { echo "run=$run"; echo "mode=$mode"; echo "pr=$pr"; } >> "$GITHUB_OUTPUT"
+          if [ "$run" = false ]; then post=false; fi
+          { echo "run=$run"; echo "mode=$mode"; echo "pr=$pr"; echo "post=$post"; echo "requested=$requested"; } >> "$GITHUB_OUTPUT"
 
   review:
     needs: select
     if: needs.select.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    concurrency:
+      group: code-review-assistant-${{ needs.select.outputs.pr || 'reconcile' }}
+    outputs:
+      findings: ${{ steps.handoff.outputs.findings }}
+      reviewed_sha: ${{ steps.handoff.outputs.reviewed_sha }}
     env:
       MODE: ${{ needs.select.outputs.mode }}
       PR: ${{ needs.select.outputs.pr }}
@@ -116,14 +139,23 @@ jobs:
           ref: ${{ needs.select.outputs.mode == 'review' && format('refs/pull/{0}/head', needs.select.outputs.pr) || '' }}
           persist-credentials: false
 
-      # The deploy key is used only by checkouts and the push, never in the
-      # agent's step, and persist-credentials keeps it out of the clones' config.
+      - name: Get an App token to read the factory repo
+        id: factory-read
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ vars.CODE_REVIEW_APP_ID }}
+          private-key: ${{ secrets.CODE_REVIEW_APP_PRIVATE_KEY }}
+          owner: duckduckgo
+          repositories: claude-skills-factory-android
+          permission-contents: read
+          skip-token-revoke: true
+
       - name: Check out the review plugin
         uses: actions/checkout@v4
         with:
           repository: duckduckgo/claude-skills-factory-android
           ref: ${{ inputs.plugin_ref || 'main' }}
-          ssh-key: ${{ secrets.CODE_REVIEW_RECORDS_KEY }}
+          token: ${{ steps.factory-read.outputs.token }}
           path: .review-plugin
           persist-credentials: false
 
@@ -132,13 +164,20 @@ jobs:
         with:
           repository: duckduckgo/claude-skills-factory-android
           ref: records
-          ssh-key: ${{ secrets.CODE_REVIEW_RECORDS_KEY }}
+          token: ${{ steps.factory-read.outputs.token }}
           path: .review-records
           persist-credentials: false
+
+      - name: Revoke the factory read token
+        env:
+          TOKEN: ${{ steps.factory-read.outputs.token }}
+        run: |
+          curl -fsS -X DELETE -H "Authorization: Bearer $TOKEN" https://api.github.com/installation/token
 
       - name: Move the plugin and records out of the Android checkout
         run: |
           mkdir -p "$WORK"
+          git rev-parse HEAD > "$RUNNER_TEMP/reviewed-sha"
           mv .review-plugin "$RUNNER_TEMP/review-plugin"
           mv .review-records "$WORK/records"
           git -C "$WORK/records" config user.name "github-actions[bot]"
@@ -204,6 +243,39 @@ jobs:
             exit 1
           fi
 
+      - name: Hand the comments to the post job
+        id: handoff
+        if: always() && env.MODE == 'review' && needs.select.outputs.post == 'true'
+        run: |
+          if [ ! -s "$WORK/findings.json" ] || [ ! -s "$WORK/review.md" ]; then
+            echo "No findings to post"
+            exit 0
+          fi
+          echo "reviewed_sha=$(cat "$RUNNER_TEMP/reviewed-sha")" >> "$GITHUB_OUTPUT"
+          python3 - "$WORK/findings.json" >> "$GITHUB_OUTPUT" <<'PY'
+          import hashlib, json, re, sys
+          RANK = {"blocker": 0, "q": 1, "suggestion": 2, "fast-follow": 3, "nit": 4}
+          INTERNAL = re.compile(r"asana|claude-skills|learnings|records/|references/|SKILL\.md", re.I)
+          def publishable(text):
+              links = re.findall(r"https?://\S+", text)
+              return text and not INTERNAL.search(text) and all(l.startswith("https://github.com/duckduckgo/Android/") for l in links)
+          raw = json.load(open(sys.argv[1]))
+          findings = raw if isinstance(raw, list) else raw.get("findings", [])
+          findings = [f for f in findings if publishable(str(f.get("comment") or "").strip())]
+          findings.sort(key=lambda f: RANK.get(f.get("category"), 9))
+          public = [
+              {
+                  "key": hashlib.sha1(f"{f.get('file')}\n{f.get('claim')}".encode()).hexdigest()[:12],
+                  "file": f.get("file"),
+                  "line": f.get("line"),
+                  "category": f.get("category"),
+                  "comment": str(f.get("comment")).strip(),
+              }
+              for f in findings[:10]
+          ]
+          print("findings=" + json.dumps(public, separators=(",", ":")))
+          PY
+
       # Only the daily reconcile rebuilds the page, so review runs never race on it.
       - name: Rebuild the records dashboard
         if: env.MODE == 'reconcile'
@@ -217,10 +289,21 @@ jobs:
           git add records/dashboard/index.html
           git commit -q -m "Rebuild the records dashboard" || echo "Dashboard unchanged"
 
+      - name: Get an App token to push the records
+        id: factory-write
+        if: always()
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ vars.CODE_REVIEW_APP_ID }}
+          private-key: ${{ secrets.CODE_REVIEW_APP_PRIVATE_KEY }}
+          owner: duckduckgo
+          repositories: claude-skills-factory-android
+          permission-contents: write
+
       - name: Push the records
         if: always()
         env:
-          KEY: ${{ secrets.CODE_REVIEW_RECORDS_KEY }}
+          RECORDS_TOKEN: ${{ steps.factory-write.outputs.token }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ ! -d "$WORK/records/.git" ]; then
@@ -244,11 +327,11 @@ jobs:
             echo "Nothing to push"
             exit 0
           fi
-          key_file="$RUNNER_TEMP/review-records-key"
-          trap 'rm -f "$key_file"' EXIT
-          (umask 077 && printf '%s\n' "$KEY" > "$key_file")
-          export GIT_SSH_COMMAND="ssh -i $key_file -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-          git remote set-url origin git@github.com:duckduckgo/claude-skills-factory-android.git
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$RECORDS_TOKEN" | base64 -w0)"
+          export GIT_CONFIG_VALUE_0
+          git remote set-url origin https://github.com/duckduckgo/claude-skills-factory-android.git
           # Parallel runs race for the branch, so a failed attempt is undone and
           # retried after a random wait rather than in lockstep.
           for attempt in 1 2 3 4 5; do
@@ -278,3 +361,109 @@ jobs:
               echo "Output and metrics: https://github.com/duckduckgo/claude-skills-factory-android/commit/${RECORDS_SHA}"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  post:
+    needs: [select, review]
+    if: always() && needs.select.outputs.post == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    env:
+      PR: ${{ needs.select.outputs.pr }}
+    steps:
+      - name: Get an App token for the pull request
+        id: app
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510
+        with:
+          app-id: ${{ vars.CODE_REVIEW_APP_ID }}
+          private-key: ${{ secrets.CODE_REVIEW_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+          permission-issues: write
+
+      - name: Post the findings as one review
+        if: needs.review.outputs.findings != '' && needs.review.outputs.reviewed_sha != ''
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
+        env:
+          FINDINGS: ${{ needs.review.outputs.findings }}
+          REVIEWED_SHA: ${{ needs.review.outputs.reviewed_sha }}
+          MAX_COMMENTS: "5"
+        with:
+          github-token: ${{ steps.app.outputs.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const pull_number = Number(process.env.PR);
+            const findings = JSON.parse(process.env.FINDINGS);
+            const maxComments = Number(process.env.MAX_COMMENTS);
+            const rank = { blocker: 0, q: 1, suggestion: 2, 'fast-follow': 3, nit: 4 };
+            const internal = /asana|claude-skills|learnings|records\/|references\/|SKILL\.md/i;
+            const publicLink = 'https://github.com/duckduckgo/Android/';
+            const markerOf = (key) => `<!-- code-review-assistant:${key} -->`;
+
+            const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number });
+            if (pull.head.sha !== process.env.REVIEWED_SHA) {
+              core.notice('The PR changed during the review, so nothing was posted. Add the code-review label again.');
+              return;
+            }
+
+            const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number, per_page: 100 });
+            const commentable = new Map();
+            for (const file of files) {
+              const lines = new Set();
+              let next = 0;
+              for (const row of (file.patch || '').split('\n')) {
+                const hunk = row.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+                if (hunk) { next = Number(hunk[1]); continue; }
+                if (next === 0 || row.startsWith('-') || row.startsWith('\\')) continue;
+                lines.add(next++);
+              }
+              commentable.set(file.filename, lines);
+            }
+
+            const existing = await github.paginate(github.rest.pulls.listReviewComments, { owner, repo, pull_number, per_page: 100 });
+            const ours = existing.filter((c) => c.user?.type === 'Bot' && c.body?.includes('<!-- code-review-assistant:'));
+            const postedKeys = new Set(ours.map((c) => c.body.match(/code-review-assistant:([0-9a-f]+)/)?.[1]));
+            const postedLines = new Set(ours.map((c) => `${c.path}:${c.line ?? c.original_line}`));
+
+            const comments = [];
+            const skipped = {};
+            const skip = (why) => { skipped[why] = (skipped[why] || 0) + 1; };
+            const ranked = [...findings].sort((a, b) => (rank[a.category] ?? 9) - (rank[b.category] ?? 9));
+            for (const finding of ranked) {
+              const text = String(finding.comment || '').trim();
+              const line = Number(finding.line);
+              const links = text.match(/https?:\/\/\S+/g) || [];
+              if (!text || internal.test(text) || links.some((link) => !link.startsWith(publicLink))) { skip('internal'); continue; }
+              if (!commentable.get(finding.file)?.has(line)) { skip('outside the diff'); continue; }
+              if (postedKeys.has(finding.key) || postedLines.has(`${finding.file}:${line}`)) { skip('already posted'); continue; }
+              if (comments.length >= maxComments) { skip('over the cap'); continue; }
+              comments.push({
+                path: finding.file,
+                line,
+                side: 'RIGHT',
+                body: `${text}\n\n👍 useful · 👎 not useful\n${markerOf(finding.key)}`,
+              });
+            }
+
+            core.info(`Posting ${comments.length} of ${findings.length} findings, skipped ${JSON.stringify(skipped)}`);
+            if (comments.length === 0) return;
+            await github.rest.pulls.createReview({
+              owner,
+              repo,
+              pull_number,
+              commit_id: process.env.REVIEWED_SHA,
+              event: 'COMMENT',
+              body: `Code review assistant: ${comments.length} comment${comments.length === 1 ? '' : 's'}. React 👍 or 👎 on each one to say whether it helped.`,
+              comments,
+            });
+
+      - name: Remove the code-review label
+        if: always() && needs.select.outputs.requested == 'true' && steps.app.outcome == 'success'
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
+        with:
+          github-token: ${{ steps.app.outputs.token }}
+          script: |
+            try {
+              await github.rest.issues.removeLabel({ ...context.repo, issue_number: Number(process.env.PR), name: 'code-review' });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
