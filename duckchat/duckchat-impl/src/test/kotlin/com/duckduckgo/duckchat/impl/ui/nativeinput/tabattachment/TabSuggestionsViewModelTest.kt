@@ -18,6 +18,7 @@ package com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment
 
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.cash.turbine.test
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -25,11 +26,14 @@ import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
+import com.duckduckgo.duckchat.api.nativeinput.NativeInputState.InputContext
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState.ToggleSelection
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.clienttools.CachedTabPages
 import com.duckduckgo.duckchat.impl.clienttools.FakeTabPageContextRepository
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabSuggestionsViewModel.ViewState
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -48,6 +52,9 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
 
@@ -73,6 +80,7 @@ class TabSuggestionsViewModelTest {
     private val openTabs = mutableListOf<TabEntity>()
     private val inputState = MutableStateFlow(NativeInputState.zero().copy(toggleSelection = ToggleSelection.DUCK_AI))
     private val nativeInputStateProvider: NativeInputStateProvider = mock { on { state } doReturn inputState }
+    private val duckChatPixels: DuckChatPixels = mock()
 
     private val testee = TabSuggestionsViewModel(
         tabRepositoryProvider = tabRepositoryProvider,
@@ -81,6 +89,7 @@ class TabSuggestionsViewModelTest {
         tabAttachmentResolver = TabAttachmentResolver(CachedTabPages(lazy { tabRepositoryProvider }, pageContexts, duckChat), mock()),
         duckChatFeature = feature,
         dispatchers = coroutineRule.testDispatcherProvider,
+        duckChatPixels = duckChatPixels,
         nativeInputStateProvider = nativeInputStateProvider,
     )
 
@@ -265,6 +274,130 @@ class TabSuggestionsViewModelTest {
 
         assertNull(testee.onSuggestionPicked(picked) { tab, _ -> attached.add(tab) })
         assertTrue(attached.isEmpty())
+    }
+
+    @Test
+    fun whenTheListOpensForAMentionThenShownFiresOnceHoweverManyCharactersFollow() = runTest {
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+
+        testee.viewState.test {
+            type("@")
+            type("@d")
+            type("@du")
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(duckChatPixels, times(1)).fireTabSuggestionsShown(DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels, never()).fireTabSuggestionsCancelled(any())
+    }
+
+    @Test
+    fun whenAMentionMatchesNoTabThenNeitherPixelFires() = runTest {
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+
+        testee.viewState.test {
+            type("@zebra")
+            type("@zebra ")
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(duckChatPixels, never()).fireTabSuggestionsShown(any())
+        verify(duckChatPixels, never()).fireTabSuggestionsCancelled(any())
+    }
+
+    @Test
+    fun whenTheOpenListClosesWithoutAPickThenCancelledFiresOnce() = runTest {
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+
+        testee.viewState.test {
+            type("@du")
+            type("@du and more text that matches no tab")
+            type("something else")
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(duckChatPixels, times(1)).fireTabSuggestionsCancelled(DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenTheListOpensAgainAfterItClosedThenShownFiresAgain() = runTest {
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+
+        testee.viewState.test {
+            type("@du")
+            type("")
+            type("@")
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(duckChatPixels, times(2)).fireTabSuggestionsShown(DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels, times(1)).fireTabSuggestionsCancelled(DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenATabIsPickedThenTheListClosingIsNotACancel() = runTest {
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+        givenTab("news", "Daily news", accessedMinutesAgo = 2)
+
+        testee.viewState.test {
+            val picked = type("@").suggestions.first().tab
+            testee.onSuggestionPicked(picked) { tab, _ -> attachments.add(INPUT, tab) }
+            type("")
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(duckChatPixels, times(1)).fireTabSuggestionsShown(any())
+        verify(duckChatPixels, never()).fireTabSuggestionsCancelled(any())
+    }
+
+    @Test
+    fun whenTheOnlyTabOnOfferIsPickedThenTheListEmptyingIsNotACancel() = runTest {
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+
+        testee.viewState.test {
+            val picked = type("@").suggestions.single().tab
+            testee.onSuggestionPicked(picked) { tab, _ -> attachments.add(INPUT, tab) }
+            type("")
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(duckChatPixels, never()).fireTabSuggestionsCancelled(any())
+    }
+
+    @Test
+    fun whenThePickedTabIsRefusedThenClosingTheListIsStillACancel() = runTest {
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+
+        testee.viewState.test {
+            val picked = type("@").suggestions.single().tab
+            testee.onSuggestionPicked(picked) { _, _ -> false }
+            type("")
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(duckChatPixels, times(1)).fireTabSuggestionsCancelled(DuckChatPixelSurface.ADDRESS_BAR)
+    }
+
+    @Test
+    fun whenTheInputSitsOnADuckAiChatThenThePixelsCarryThatSurface() = runTest {
+        inputState.value = inputState.value.copy(inputContext = InputContext.DUCK_AI)
+        givenTab("ducks", "Duck facts", accessedMinutesAgo = 1)
+
+        testee.viewState.test {
+            type("@")
+            type("")
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(duckChatPixels).fireTabSuggestionsShown(DuckChatPixelSurface.DUCK_AI)
+        verify(duckChatPixels).fireTabSuggestionsCancelled(DuckChatPixelSurface.DUCK_AI)
+    }
+
+    /** Types [text] with the caret at its end and waits for the state that answers it, as the view that stays subscribed sees it. */
+    private suspend fun type(text: String): ViewState {
+        testee.onInputChanged(INPUT, text, selectionStart = text.length, selectionEnd = text.length)
+        val tag = TagDetector.detect(text, text.length)
+        return testee.viewState.first { it.tag == tag }
     }
 
     private suspend fun stateFor(text: String): ViewState {

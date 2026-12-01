@@ -306,6 +306,32 @@ class RealDuckChatPixelsAttachmentsTest {
     }
 
     @Test
+    fun whenTabSuggestionsShownThenCountAndDaily() = runTest {
+        testee.fireTabSuggestionsShown(DuckChatPixelSurface.ADDRESS_BAR)
+
+        val params = mapOf("surface" to "address_bar")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_SHOWN_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_SHOWN_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenTabSuggestionsCancelledThenCountAndDaily() = runTest {
+        testee.fireTabSuggestionsCancelled(DuckChatPixelSurface.DUCK_AI)
+
+        val params = mapOf("surface" to "duck_ai")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_CANCELLED_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_TAB_SUGGESTIONS_CANCELLED_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
     fun whenFileValidationFailedThenReasonParam() = runTest {
         testee.fireFileValidationFailed(
             reason = "size_exceeded",

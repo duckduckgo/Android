@@ -26,6 +26,8 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.shouldShowPluginControls
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -51,6 +54,7 @@ class TabSuggestionsViewModel @Inject constructor(
     private val tabAttachmentResolver: TabAttachmentResolver,
     private val duckChatFeature: DuckChatFeature,
     private val dispatchers: DispatcherProvider,
+    private val duckChatPixels: DuckChatPixels,
     nativeInputStateProvider: NativeInputStateProvider,
 ) : ViewModel() {
 
@@ -65,7 +69,16 @@ class TabSuggestionsViewModel @Inject constructor(
         val tag: TagQuery,
     )
 
+    /** [PICKED] is an open list a tab was picked from. It closes without counting as cancelled. */
+    private enum class SuggestionList { CLOSED, OPEN, PICKED }
+
     private val mention = MutableStateFlow<Mention?>(null)
+
+    private var list = SuggestionList.CLOSED
+
+    private val surface: StateFlow<DuckChatPixelSurface> = nativeInputStateProvider.state
+        .map { DuckChatPixelSurface.from(it.inputContext) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, DuckChatPixelSurface.ADDRESS_BAR)
 
     // The Search toggle shares the input field and a streaming chat takes no prompt, so a mention only counts where the
     // other Duck.ai controls show.
@@ -82,6 +95,7 @@ class TabSuggestionsViewModel @Inject constructor(
                 }
             }
         }
+        .onEach { onListChanged(showsRows = it.suggestions.isNotEmpty()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ViewState())
 
     fun onInputChanged(
@@ -103,7 +117,26 @@ class TabSuggestionsViewModel @Inject constructor(
     ): TagQuery? {
         // The rows on screen can trail the text by a keystroke, so the mention comes from the input and not from viewState.
         val tag = mention.value?.tag ?: return null
-        return tag.takeIf { attach(tab, TabAttachmentSource.MENTION) }
+        // Attaching the last tab on offer empties the list before attach returns, and that close is not a cancel.
+        val listBeforePick = list
+        list = SuggestionList.PICKED
+        if (attach(tab, TabAttachmentSource.MENTION)) return tag
+        list = listBeforePick
+        return null
+    }
+
+    // The query changes on every keystroke while the list stays open, so the pixels follow the list and not the query.
+    private fun onListChanged(showsRows: Boolean) {
+        when {
+            showsRows && list == SuggestionList.CLOSED -> {
+                list = SuggestionList.OPEN
+                duckChatPixels.fireTabSuggestionsShown(surface.value)
+            }
+            !showsRows && list != SuggestionList.CLOSED -> {
+                if (list == SuggestionList.OPEN) duckChatPixels.fireTabSuggestionsCancelled(surface.value)
+                list = SuggestionList.CLOSED
+            }
+        }
     }
 
     private suspend fun suggestions(

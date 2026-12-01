@@ -1359,6 +1359,20 @@
             }
         ]
     },
+    "m_aichat_unified_input_tab_suggestions_shown": {
+        "description": "The list of open tabs to attach opened for an @ mention typed in the Unified Input. Sent once each time the list opens, not for each character typed.",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["impression"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
+    "m_aichat_unified_input_tab_suggestions_cancelled": {
+        "description": "The list of open tabs shown for an @ mention in the Unified Input closed without the user picking a tab. A pick sends m_aichat_unified_input_tab_attached with source mention instead.",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
     "m_aichat_unified_input_pasted_text_attached": {
         "description": "A long paste into the Unified Input became a pasted-text chip",
         "owners": ["joshliebe"],
