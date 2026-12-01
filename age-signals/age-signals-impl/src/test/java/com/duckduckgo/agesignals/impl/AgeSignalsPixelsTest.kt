@@ -111,11 +111,7 @@ class AgeSignalsPixelsTest {
     fun whenAnyOutcomeIsReportedThenNoParameterValueNamesAnOutcomeOrAStep() {
         val outcomes = listOf(NotApplicable, NotShared, VerificationRequired, Shared, UnknownStatus) +
             AgeSignalsError.entries.flatMap { error -> Step.entries.map { Failed(it, error) } }
-        val forbidden = (
-            outcomes.map { it.javaClass.simpleName } +
-                Step.entries.map { it.name } +
-                AgeSignalsScenario.entries.map { it.name }
-            ).map { it.lowercase() }.toSet()
+        val forbidden = (outcomes.map { it.javaClass.simpleName } + Step.entries.map { it.name }).map { it.lowercase() }.toSet()
 
         outcomes.forEach { pixels.fireCheck(it) }
         pixels.firePromptShown()

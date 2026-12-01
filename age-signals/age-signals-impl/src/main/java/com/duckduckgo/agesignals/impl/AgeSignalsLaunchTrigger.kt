@@ -37,7 +37,6 @@ class AgeSignalsLaunchTrigger @Inject constructor(
     private val feature: AgeSignalsFeature,
     private val checker: AgeSignalsChecker,
     private val store: AgeSignalsStore,
-    private val managerProvider: AgeSignalsManagerProvider,
     private val pixels: AgeSignalsPixels,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
@@ -54,15 +53,16 @@ class AgeSignalsLaunchTrigger @Inject constructor(
         if (activity.javaClass.name == CONSENT_ACTIVITY) {
             appCoroutineScope.launch {
                 store.recordPromptShown()
-                if (!managerProvider.isFakeScenarioActive()) pixels.firePromptShown()
+                pixels.firePromptShown()
             }
         }
 
         if (launched.compareAndSet(false, true)) {
             appCoroutineScope.launch(dispatchers.io()) {
                 if (!feature.self().isEnabled()) return@launch
+                if (store.lastOutcome()?.outcome?.isFinal == true) return@launch
                 val outcome = checker.check { resumedActivity.get() } ?: return@launch
-                if (!managerProvider.isFakeScenarioActive()) pixels.fireCheck(outcome)
+                pixels.fireCheck(outcome)
             }
         }
     }

@@ -20,7 +20,11 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotApplicable
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotShared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.UnknownStatus
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.VerificationRequired
 import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK_COUNT
 import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK_DAILY
 import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN_COUNT
@@ -35,7 +39,13 @@ import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.google.android.play.agesignals.AgeSharingConsentWrapperActivity
+import com.google.android.play.agesignals.AgeSignalsAccessResult
 import com.google.android.play.agesignals.AgeSignalsManager
+import com.google.android.play.agesignals.AgeSignalsResult
+import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
+import com.google.android.play.agesignals.model.AgeSignalsStatus
+import com.google.android.play.agesignals.model.ApplicableAgeFeature
+import com.google.android.play.agesignals.testing.FakeAgeSignalsManager
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -62,7 +72,6 @@ class AgeSignalsLaunchTriggerTest {
 
     private val feature = FakeFeatureToggleFactory.create(AgeSignalsFeature::class.java)
     private val checker = FakeChecker()
-    private val managerProvider = FakeManagerProvider()
     private val pixel: Pixel = mock()
     private lateinit var store: AgeSignalsStore
     private lateinit var trigger: AgeSignalsLaunchTrigger
@@ -75,14 +84,13 @@ class AgeSignalsLaunchTriggerTest {
             produceFile = { tempFolder.newFile("age_signals.preferences_pb") },
         )
         store = RealAgeSignalsStore(dataStore, coroutineRule.testDispatcherProvider, FixedTimeProvider())
-        trigger = trigger(checker)
+        trigger = newTrigger(checker)
     }
 
-    private fun trigger(checker: AgeSignalsChecker) = AgeSignalsLaunchTrigger(
+    private fun newTrigger(checker: AgeSignalsChecker) = AgeSignalsLaunchTrigger(
         feature,
         checker,
         store,
-        managerProvider,
         AgeSignalsPixels(pixel),
         coroutineRule.testScope,
         coroutineRule.testDispatcherProvider,
@@ -103,6 +111,46 @@ class AgeSignalsLaunchTriggerTest {
         trigger.onActivityResumed(mock<Activity>())
 
         assertEquals(0, checker.runs)
+    }
+
+    @Test
+    fun whenAFinalOutcomeIsStoredThenTheCheckDoesNotRun() = runTest {
+        listOf(Shared, NotShared).forEach { outcome ->
+            val checker = FakeChecker()
+            store.record(outcome)
+
+            newTrigger(checker).onActivityResumed(mock<Activity>())
+
+            assertEquals("$outcome", 0, checker.runs)
+        }
+    }
+
+    @Test
+    fun whenANonFinalOutcomeIsStoredThenTheCheckRuns() = runTest {
+        listOf(VerificationRequired, NotApplicable, UnknownStatus).forEach { outcome ->
+            val checker = FakeChecker()
+            store.record(outcome)
+
+            newTrigger(checker).onActivityResumed(mock<Activity>())
+
+            assertEquals("$outcome", 1, checker.runs)
+        }
+    }
+
+    @Test
+    fun whenOnlyAFailureIsStoredThenTheCheckRuns() = runTest {
+        store.record(Failed(Step.REQUEST_ACCESS, AgeSignalsError.NETWORK_ERROR))
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(1, checker.runs)
+    }
+
+    @Test
+    fun whenNothingIsStoredThenTheCheckRuns() {
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(1, checker.runs)
     }
 
     @Test
@@ -216,27 +264,21 @@ class AgeSignalsLaunchTriggerTest {
     }
 
     @Test
-    fun whenAFakeScenarioIsActiveThenTheLaunchRunFiresNoPixel() {
-        managerProvider.fake = true
-
-        trigger.onActivityResumed(mock<Activity>())
-
-        assertEquals(1, checker.runs)
-        verifyNoInteractions(pixel)
-    }
-
-    @Test
     fun whenTheCheckerRunsOutsideTheLaunchTriggerThenNoPixelFires() = runTest {
-        val realChecker = RealAgeSignalsChecker(managerProvider, store)
+        val realChecker = RealAgeSignalsChecker({ sharedManager() }, store)
 
         val outcome = realChecker.check { mock<Activity>() }
 
         assertEquals(Shared, outcome)
         verifyNoInteractions(pixel)
+    }
 
-        trigger(realChecker).onActivityResumed(mock<Activity>())
-
-        verifyCheckPixel(mapOf("result" to "success", PETAL to PETAL_RANDOMIZE), "m_age_signals_check_daily:success")
+    private fun sharedManager(): AgeSignalsManager = FakeAgeSignalsManager().apply {
+        setNextApplicableAgeFeaturesResult(
+            ApplicableAgeFeaturesResult.builder().setFeatures(setOf(ApplicableAgeFeature.MANDATORY_SHARING)).build(),
+        )
+        setNextAgeSignalsAccessResult(AgeSignalsAccessResult.builder().setAgeSignalsStatus(AgeSignalsStatus.SHARED).build())
+        setNextAgeSignalsResult(AgeSignalsResult.builder().build())
     }
 
     @Test
@@ -247,17 +289,6 @@ class AgeSignalsLaunchTriggerTest {
 
         verify(pixel).fire(eq(PROMPT_SHOWN_COUNT), eq(mapOf(PETAL to PETAL_RANDOMIZE)), any(), eq(Count))
         verify(pixel).fire(eq(PROMPT_SHOWN_DAILY), eq(mapOf(PETAL to PETAL_RANDOMIZE)), any(), eq(Daily()))
-    }
-
-    @Test
-    fun whenTheConsentActivityResumesWithAFakeScenarioThenNoPromptPixelFires() = runTest {
-        feature.self().setRawStoredState(Toggle.State(enable = false))
-        managerProvider.fake = true
-
-        trigger.onActivityResumed(mock<AgeSharingConsentWrapperActivity>())
-
-        assertEquals(NOW, store.lastPromptShownAt())
-        verifyNoInteractions(pixel)
     }
 
     private fun verifyCheckPixel(parameters: Map<String, String>, dailyTag: String) {
@@ -275,14 +306,6 @@ class AgeSignalsLaunchTriggerTest {
             this.currentActivity = currentActivity
             return outcome
         }
-    }
-
-    private class FakeManagerProvider : AgeSignalsManagerProvider {
-        var fake = false
-
-        override suspend fun get(): AgeSignalsManager = AgeSignalsScenario.SHARED.fake!!.toFakeManager()
-
-        override suspend fun isFakeScenarioActive(): Boolean = fake
     }
 
     private class FixedTimeProvider : CurrentTimeProvider {

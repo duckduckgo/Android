@@ -3,7 +3,7 @@
 
     <application>
         <activity
-            android:name="com.duckduckgo.agesignals.impl.dev.AgeSignalsDevSettingsActivity"
+            android:name="com.duckduckgo.agesignals.internal.AgeSignalsDevSettingsActivity"
             android:exported="false"
             android:label="@string/ageSignalsDevTitle" />
     </application>

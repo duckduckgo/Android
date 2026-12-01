@@ -14,20 +14,19 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.agesignals.impl.dev
+package com.duckduckgo.agesignals.internal
 
 import android.content.Context
-import com.duckduckgo.appbuildconfig.api.AppBuildConfig
-import com.duckduckgo.appbuildconfig.api.BuildFlavor
+import com.duckduckgo.codegen.annotations.PriorityKey
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.internal.features.api.InternalFeaturePlugin
+import com.duckduckgo.internal.features.api.InternalFeaturePlugin.Companion.AGE_SIGNALS_SETTINGS_PRIO_KEY
 import com.duckduckgo.navigation.api.GlobalActivityStarter
-import dev.zacsweers.metro.BindingContainer
-import dev.zacsweers.metro.ContributesTo
-import dev.zacsweers.metro.ElementsIntoSet
-import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.ContributesIntoMap
 import javax.inject.Inject
 
+@ContributesIntoMap(AppScope::class)
+@PriorityKey(AGE_SIGNALS_SETTINGS_PRIO_KEY)
 class AgeSignalsInternalFeaturePlugin @Inject constructor(
     private val globalActivityStarter: GlobalActivityStarter,
 ) : InternalFeaturePlugin {
@@ -38,19 +37,4 @@ class AgeSignalsInternalFeaturePlugin @Inject constructor(
     override fun onInternalFeatureClicked(activityContext: Context) {
         globalActivityStarter.start(activityContext, AgeSignalsDevSettingsScreen)
     }
-}
-
-/**
- * This module ships in play builds too, and settings shows its internal section whenever any
- * [InternalFeaturePlugin] is bound, so the plugin is only contributed on internal builds.
- */
-@ContributesTo(AppScope::class)
-@BindingContainer
-object AgeSignalsInternalFeaturePluginModule {
-    @Provides
-    @ElementsIntoSet
-    fun provideInternalFeaturePlugins(
-        appBuildConfig: AppBuildConfig,
-        plugin: AgeSignalsInternalFeaturePlugin,
-    ): Set<InternalFeaturePlugin> = if (appBuildConfig.flavor == BuildFlavor.INTERNAL) setOf(plugin) else emptySet()
 }
