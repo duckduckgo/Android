@@ -55,4 +55,6 @@ enum class DuckChatEntryPoint {
     SHARE_SHEET,
     SWIPE_UP_NEW_CHAT,
     IMAGE_LONG_PRESS,
+    TAB_SWITCHER_LONG_PRESS,
+    TAB_SWITCHER_SELECT_MODE,
 }

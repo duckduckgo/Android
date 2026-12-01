@@ -150,7 +150,9 @@
                     "chat_suggestion_input",
                     "share_sheet",
                     "swipe_up_new_chat",
-                    "image_long_press"
+                    "image_long_press",
+                    "tab_switcher_long_press",
+                    "tab_switcher_select_mode"
                 ]
             }
         ]

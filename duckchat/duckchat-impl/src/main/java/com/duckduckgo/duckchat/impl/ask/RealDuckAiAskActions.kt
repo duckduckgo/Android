@@ -38,6 +38,8 @@ import com.duckduckgo.duckchat.impl.helper.PendingChatAttachmentsStore
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.models.capableModel
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentRepository
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentResolver
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +60,8 @@ class RealDuckAiAskActions @Inject constructor(
     private val contextualPendingImages: ContextualPendingImages,
     private val contextualChatInProgress: ContextualChatInProgress,
     private val chatStore: DuckAiChatStore,
+    private val tabAttachmentResolver: TabAttachmentResolver,
+    private val tabAttachmentRepository: TabAttachmentRepository,
     private val browserNav: BrowserNav,
     private val context: Context,
     private val browserMode: BrowserMode,
@@ -87,21 +91,50 @@ class RealDuckAiAskActions @Inject constructor(
         } else {
             null
         }
-        val inContextualChat = contextualChat != null && contextualChat != ContextualChat.CANNOT_READ_IMAGES
-        withContext(dispatchers.main()) {
-            if (inContextualChat) {
-                contextualPendingImages.put(tabId, token, startsNewChat = contextualChat == ContextualChat.DELETED)
-            } else {
-                duckChat.reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = true, hasPrompt = false)
-                browserNav
-                    .openDuckChat(context, launch = DuckChatLaunch.Attachments(token))
-                    .apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                        context.startActivity(this)
-                    }
-            }
+        if (contextualChat == null || contextualChat == ContextualChat.CANNOT_READ_IMAGES) {
+            openChat(token, DuckChatEntryPoint.IMAGE_LONG_PRESS)
+            return AskAboutImageResult.OpenedNewChat
         }
-        return if (inContextualChat) AskAboutImageResult.AttachedToContextualChat else AskAboutImageResult.OpenedNewChat
+        withContext(dispatchers.main()) {
+            contextualPendingImages.put(tabId, token, startsNewChat = contextualChat == ContextualChat.DELETED)
+        }
+        return AskAboutImageResult.AttachedToContextualChat
+    }
+
+    override fun canAskAboutTabs(): Boolean =
+        duckChat.isEnabled() &&
+            duckChat.isNativeChatInputEnabled() &&
+            duckChatFeature.chatTabAttachments().isEnabled() &&
+            duckChatFeature.askDuckAiTabs().isEnabled()
+
+    override fun maxTabsPerChat(): Int = tabAttachmentRepository.limit()
+
+    override suspend fun askableTabs(tabIds: List<String>): List<String> =
+        withContext(dispatchers.io()) { tabAttachmentResolver.attachable(tabIds, browserMode).map { it.tabId } }
+
+    override suspend fun askAboutTabs(
+        tabIds: List<String>,
+        entryPoint: DuckChatEntryPoint,
+    ): Int {
+        val tabs = askableTabs(tabIds).take(maxTabsPerChat())
+        if (tabs.isEmpty()) return 0
+        openChat(pendingAttachments.put(PendingChatAttachment.Tabs(tabs, browserMode)), entryPoint)
+        return tabs.size
+    }
+
+    private suspend fun openChat(
+        token: String,
+        entryPoint: DuckChatEntryPoint,
+    ) {
+        withContext(dispatchers.main()) {
+            duckChat.reportDuckChatEntry(entryPoint, opensNewTab = true, hasPrompt = false)
+            browserNav
+                .openDuckChat(context, launch = DuckChatLaunch.Attachments(token))
+                .apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    context.startActivity(this)
+                }
+        }
     }
 
     // A chat can't switch models once it has started. If the chat's model doesn't support images, the image opens in a new tab instead.

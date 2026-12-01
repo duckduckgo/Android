@@ -29,6 +29,24 @@ interface DuckAiAskActions {
      * @param tabId the tab the image is in.
      */
     suspend fun askAboutImage(imageUrl: String, isDesktop: Boolean, tabId: String): AskAboutImageResult
+
+    /** Whether a new chat about open tabs can be offered at all. Cheap and synchronous. */
+    fun canAskAboutTabs(): Boolean
+
+    /** The most tabs one chat takes. */
+    fun maxTabsPerChat(): Int
+
+    /**
+     * Of [tabIds], in the same order, the tabs whose page can be attached right now.
+     * Only tabs open in the host activity's browser mode qualify.
+     */
+    suspend fun askableTabs(tabIds: List<String>): List<String>
+
+    /**
+     * Opens a new chat with the askable ones of [tabIds] attached, up to [maxTabsPerChat], in the host activity's browser mode.
+     * Returns how many tabs it attached; 0 means nothing was opened.
+     */
+    suspend fun askAboutTabs(tabIds: List<String>, entryPoint: DuckChatEntryPoint): Int
 }
 
 /** The result of [DuckAiAskActions.askAboutImage]. */

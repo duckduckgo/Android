@@ -405,4 +405,11 @@ interface DuckChatFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun localModels(): Toggle
+
+    /**
+     * @return `true` when a new chat about open tabs is offered in the tab manager's menus.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun askDuckAiTabs(): Toggle
 }
