@@ -23,12 +23,19 @@ import org.junit.Test
 
 class DuckChatFeatureTest {
 
-    private val feature = FeatureToggles.Builder(FakeToggleStore(), featureName = "aiChat")
-        .build()
-        .create(DuckChatFeature::class.java)
-
     @Test
     fun whenRemoteConfigHasNoEntryThenSimplifiedPromptBoxIsDisabled() {
-        assertFalse(feature.unifiedToggleInputSimplifiedPromptBox().isEnabled())
+        assertFalse(feature(flavor = "").unifiedToggleInputSimplifiedPromptBox().isEnabled())
     }
+
+    @Test
+    fun whenInternalBuildAndRemoteConfigHasNoEntryThenSimplifiedPromptBoxIsDisabled() {
+        assertFalse(feature(flavor = "internal").unifiedToggleInputSimplifiedPromptBox().isEnabled())
+    }
+
+    private fun feature(flavor: String): DuckChatFeature =
+        FeatureToggles.Builder(FakeToggleStore(), featureName = "aiChat")
+            .flavorNameProvider { flavor }
+            .build()
+            .create(DuckChatFeature::class.java)
 }
