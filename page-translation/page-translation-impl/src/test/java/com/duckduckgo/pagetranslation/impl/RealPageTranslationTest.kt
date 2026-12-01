@@ -37,7 +37,7 @@ class RealPageTranslationTest {
 
     @Test
     fun endThePreviousWebViewsSessionThenRegisterTheInterfaceOnAttach() {
-        pageTranslation.attach(webView)
+        pageTranslation.attach("tab", webView)
 
         assertSame(webView, attachedWebView.webView)
         inOrder(tabTranslation, messaging) {
@@ -48,7 +48,7 @@ class RealPageTranslationTest {
 
     @Test
     fun endTheSessionWhenTheAttachedWebViewIsDetached() {
-        pageTranslation.attach(webView)
+        pageTranslation.attach("tab", webView)
 
         pageTranslation.detach(webView)
 
@@ -58,7 +58,7 @@ class RealPageTranslationTest {
 
     @Test
     fun ignoreADetachOfAWebViewThatIsNotAttached() {
-        pageTranslation.attach(webView)
+        pageTranslation.attach("tab", webView)
 
         pageTranslation.detach(mock())
 

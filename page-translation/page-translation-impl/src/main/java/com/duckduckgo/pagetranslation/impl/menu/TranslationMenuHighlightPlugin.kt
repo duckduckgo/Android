@@ -29,11 +29,11 @@ import javax.inject.Inject
 
 @ContributesIntoSet(AppScope::class, binding = binding<BrowserMenuHighlightPlugin>())
 class TranslationMenuHighlightPlugin @Inject constructor(
-    private val visibleTab: VisibleTabHolder,
+    private val tabMenus: TabMenus,
 ) : BrowserMenuHighlightPlugin {
 
-    override fun isHighlighted(mode: BrowserViewMode): Flow<Boolean> {
+    override fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean> {
         if (mode == BrowserViewMode.CustomTab) return flowOf(false)
-        return visibleTab.viewState.map { it == TranslationMenuViewState.ShowOriginal }.distinctUntilChanged()
+        return tabMenus.viewState(tabId).map { it == TranslationMenuViewState.ShowOriginal }.distinctUntilChanged()
     }
 }
