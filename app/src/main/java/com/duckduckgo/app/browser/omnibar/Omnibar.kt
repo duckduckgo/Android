@@ -43,6 +43,7 @@ import com.duckduckgo.app.browser.webview.BottomOmnibarBrowserContainerLayoutBeh
 import com.duckduckgo.app.global.model.PrivacyShield
 import com.duckduckgo.app.trackerdetection.model.Entity
 import com.duckduckgo.common.ui.view.KeyboardAwareEditText
+import com.duckduckgo.common.ui.view.bindIncognitoKeyboard
 import com.duckduckgo.common.ui.view.gone
 import com.duckduckgo.common.ui.view.hide
 import com.duckduckgo.common.ui.view.hideKeyboard
@@ -298,7 +299,11 @@ class Omnibar(
         omnibarView.disableViewStateSaving()
     }
 
-    fun configureFindInPage(listener: FindInPageListener) {
+    fun configureFindInPage(
+        listener: FindInPageListener,
+        isIncognitoKeyboardEnabled: () -> Boolean,
+    ) {
+        findInPage.findInPageInput.bindIncognitoKeyboard(isIncognitoKeyboardEnabled)
         // we could move this to the layout once the refactor is do
         findInPage.findInPageInput.setOnFocusChangeListener { _, hasFocus ->
             listener.onFocusChanged(hasFocus, findInPage.findInPageInput.text.toString())

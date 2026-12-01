@@ -65,6 +65,8 @@ import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.common.ui.view.addBottomShadow
+import com.duckduckgo.common.ui.view.bindIncognitoKeyboard
+import com.duckduckgo.common.ui.view.setIncognitoKeyboardEnabled
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.ViewViewModelFactory
 import com.duckduckgo.common.utils.extensions.showKeyboard
@@ -99,6 +101,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.EditPromptScreenParams
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
 import com.duckduckgo.navigation.api.GlobalActivityStarter
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import com.duckduckgo.subscriptions.api.SubscriptionScreens.SubscriptionPurchase
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.tabs.TabLayout
@@ -300,6 +303,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
     lateinit var browserMode: BrowserMode
 
     @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
+
+    @Inject
     lateinit var appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles
 
     @Inject
@@ -495,6 +501,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         configureInputBehavior()
         configureTabBehavior()
         applyModeSpecificInputBehaviour(isSearchTab = true)
+        inputField.bindIncognitoKeyboard { isIncognitoKeyboardEnabled() }
         configureShadow()
     }
 
@@ -573,7 +580,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
         inputField.apply {
             if (isSearchTab) {
                 hint = context.getString(R.string.input_screen_search_hint)
-                imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_ACTION_GO
+                imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_GO
+                setIncognitoKeyboardEnabled(isIncognitoKeyboardEnabled())
                 setRawInputType(
                     InputType.TYPE_CLASS_TEXT or
                         InputType.TYPE_TEXT_VARIATION_URI or
@@ -593,6 +601,12 @@ class NativeInputModeWidget @JvmOverloads constructor(
             }
         }
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).restartInput(inputField)
+    }
+
+    // init configures the input before injection, so it keeps the incognito keyboard until the input field attaches and reads it again.
+    private fun isIncognitoKeyboardEnabled(): Boolean {
+        if (!::incognitoKeyboard.isInitialized || !::browserMode.isInitialized) return true
+        return incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode)
     }
 
     private fun configureShadow() {
@@ -1176,7 +1190,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
         // value at tab-selection time gets corrected via `restartInput`.
         val newLineOnEnter = isDuckAiPageContext() || isWidgetBottom() || termsAreBlockingKeyboardSubmit()
         val actionFlag = if (newLineOnEnter) EditorInfo.IME_ACTION_NONE else EditorInfo.IME_ACTION_GO
-        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or actionFlag
+        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or actionFlag
+        setIncognitoKeyboardEnabled(isIncognitoKeyboardEnabled())
         val baseInputType = InputType.TYPE_CLASS_TEXT or
             InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         setRawInputType(
