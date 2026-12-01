@@ -1,7 +1,7 @@
 name: Code review assistant
 
 # Runs android:code-review-assistant without a reviewer: on a sample of
-# new PRs, when the code-review label is added, on demand, and once a day to
+# new PRs, on the code-review label or a /code-review comment, on demand, and once a day to
 # reconcile earlier reviews with the comments on merged PRs. PRs from the auto
 # harness carry the `auto` label and are reviewed even when a bot opened them.
 # This repo is public, so the review's output goes to the internal records branch
@@ -14,6 +14,8 @@ on:
     paths-ignore:
       - "**/res/values*/**"
       - "**/*.md"
+  issue_comment:
+    types: [created]
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
@@ -50,13 +52,20 @@ permissions:
 
 jobs:
   select:
+    if: >-
+      github.event_name != 'issue_comment' || (github.event.issue.pull_request &&
+      (contains(github.event.comment.body, '/code-review') || contains(github.event.comment.body, '@ddg-android-code-review')))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
     outputs:
       run: ${{ steps.pick.outputs.run }}
       mode: ${{ steps.pick.outputs.mode }}
       pr: ${{ steps.pick.outputs.pr }}
       post: ${{ steps.pick.outputs.post }}
-      requested: ${{ steps.pick.outputs.requested }}
+      trigger: ${{ steps.pick.outputs.trigger }}
     steps:
       # CODE_REVIEW_SAMPLE reviews one new PR in N by number; 0 turns automatic
       # reviews off without touching reconcile or manual runs.
@@ -75,10 +84,15 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
           SAMPLE: ${{ vars.CODE_REVIEW_SAMPLE || '4' }}
           POST_ALL: ${{ vars.CODE_REVIEW_POST_ALL || 'false' }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          IS_PR: ${{ github.event.issue.pull_request.url }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          COMMENTER: ${{ github.event.comment.user.login }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           run=true
           post=false
-          requested=false
+          trigger=""
           case "$EVENT" in
             schedule) mode=reconcile; pr="" ;;
             workflow_dispatch)
@@ -88,7 +102,7 @@ jobs:
             pull_request)
               mode=review; pr="$PR_NUMBER"
               if [ "$ACTION" = labeled ] && [ "$ADDED_LABEL" = code-review ]; then
-                requested=true
+                trigger=label
                 post=true
               else
                 bot=false
@@ -108,13 +122,34 @@ jobs:
               fi
               if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then run=false; fi
               ;;
+            issue_comment)
+              mode=review; pr="$ISSUE_NUMBER"; trigger=comment; post=true
+              if [ -z "$IS_PR" ] || [[ "$COMMENTER" == *"[bot]" ]] \
+                || ! grep -qE '(^|[[:space:]])(/code-review|@ddg-android-code-review)([^A-Za-z0-9_[-]|$)' <<< "$COMMENT_BODY"; then
+                run=false
+              else
+                permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$COMMENTER/permission" --jq .permission 2>/dev/null || echo none)
+                case "$permission" in admin|maintain|write) ;; *) run=false ;; esac
+                if [ "$run" = true ] \
+                  && [ "$(gh pr view "$pr" -R "$GITHUB_REPOSITORY" --json isCrossRepository --jq .isCrossRepository)" != false ]; then
+                  run=false
+                fi
+              fi
+              ;;
           esac
           if [ "$mode" = review ] && [ -z "$pr" ]; then
             echo "::error::A review needs a PR number"
             exit 1
           fi
           if [ "$run" = false ]; then post=false; fi
-          { echo "run=$run"; echo "mode=$mode"; echo "pr=$pr"; echo "post=$post"; echo "requested=$requested"; } >> "$GITHUB_OUTPUT"
+          { echo "run=$run"; echo "mode=$mode"; echo "pr=$pr"; echo "post=$post"; echo "trigger=$trigger"; } >> "$GITHUB_OUTPUT"
+
+      - name: Acknowledge the review request
+        if: steps.pick.outputs.run == 'true' && steps.pick.outputs.trigger == 'comment'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=eyes --silent
 
   review:
     needs: select
@@ -430,7 +465,7 @@ jobs:
             });
 
       - name: Remove the code-review label
-        if: always() && needs.select.outputs.requested == 'true' && steps.app.outcome == 'success'
+        if: always() && needs.select.outputs.trigger == 'label' && steps.app.outcome == 'success'
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
         with:
           github-token: ${{ steps.app.outputs.token }}
