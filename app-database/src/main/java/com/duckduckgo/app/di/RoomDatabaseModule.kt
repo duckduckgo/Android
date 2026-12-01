@@ -27,6 +27,9 @@ import com.duckduckgo.app.global.db.DatabaseCorruptionPixelReporter
 import com.duckduckgo.app.global.db.LegacyFireproofSettingsMigration
 import com.duckduckgo.app.global.db.MigrationsProvider
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
+import com.duckduckgo.data.store.api.DatabaseProvider
+import com.duckduckgo.data.store.api.DestructiveMigration
+import com.duckduckgo.data.store.api.RoomDatabaseConfig
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -73,10 +76,14 @@ object RoomDatabaseModule {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideFireModeDatabase(context: Context): FireModeDatabase {
-        return Room.databaseBuilder(context, FireModeDatabase::class.java, "fire_mode.db")
-            .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
-            .fallbackToDestructiveMigration(true)
-            .build()
+    fun provideFireModeDatabase(databaseProvider: DatabaseProvider): FireModeDatabase {
+        return databaseProvider.buildRoomDatabase(
+            FireModeDatabase::class.java,
+            "fire_mode.db",
+            config = RoomDatabaseConfig(
+                journalMode = RoomDatabase.JournalMode.TRUNCATE,
+                destructiveMigration = DestructiveMigration.Always(dropAllTables = true),
+            ),
+        )
     }
 }
