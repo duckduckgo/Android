@@ -125,7 +125,8 @@ jobs:
             issue_comment)
               mode=review; pr="$ISSUE_NUMBER"; trigger=comment; post=true
               if [ -z "$IS_PR" ] || [[ "$COMMENTER" == *"[bot]" ]] \
-                || ! grep -qE '(^|[[:space:]])(/code-review|@ddg-android-code-review)([^A-Za-z0-9_[-]|$)' <<< "$COMMENT_BODY"; then
+                || ! grep -v '^[[:space:]]*>' <<< "$COMMENT_BODY" \
+                  | grep -qE '(^|[[:space:]])(/code-review|@ddg-android-code-review)([^A-Za-z0-9_[-]|$)'; then
                 run=false
               else
                 permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$COMMENTER/permission" --jq .permission 2>/dev/null || echo none)
@@ -275,12 +276,14 @@ jobs:
           RANK = {"blocker": 0, "q": 1, "suggestion": 2, "fast-follow": 3, "nit": 4}
           INTERNAL = re.compile(r"app\.asana\.com|claude-skills|learnings|records/|references/|SKILL\.md", re.I)
           PUBLIC_LINK = re.compile(r"https://github\.com/duckduckgo/android/[^\s()<>\[\]]*", re.I)
-          OUTSIDE_LINK = re.compile(r"://|\bwww\.|\]\(\s*<?\s*//|\]:\s*<?\s*//", re.I)
+          OUTSIDE_LINK = re.compile(r"https?://|\bwww\.|\]\(\s*<?\s*//|\]:\s*<?\s*//", re.I)
           def publishable(text):
               return text and not INTERNAL.search(text) and not OUTSIDE_LINK.search(PUBLIC_LINK.sub("", text))
           raw = json.load(open(sys.argv[1]))
           findings = raw if isinstance(raw, list) else raw.get("findings", [])
-          findings = [f for f in findings if publishable(str(f.get("comment") or "").strip())]
+          kept = [f for f in findings if publishable(str(f.get("comment") or "").strip())]
+          print(f"Held back {len(findings) - len(kept)} of {len(findings)} findings", file=sys.stderr)
+          findings = kept
           findings.sort(key=lambda f: RANK.get(f.get("category"), 9))
           public = [
               {
@@ -439,7 +442,7 @@ jobs:
             for (const finding of ranked) {
               const text = String(finding.comment || '').trim();
               const line = Number(finding.line);
-              const outsideLink = /:\/\/|\bwww\.|\]\(\s*<?\s*\/\/|\]:\s*<?\s*\/\//i.test(text.replace(publicLink, ''));
+              const outsideLink = /https?:\/\/|\bwww\.|\]\(\s*<?\s*\/\/|\]:\s*<?\s*\/\//i.test(text.replace(publicLink, ''));
               if (!text || internal.test(text) || outsideLink) { skip('internal'); continue; }
               if (!commentable.get(finding.file)?.has(line)) { skip('outside the diff'); continue; }
               if (postedKeys.has(finding.key) || postedLines.has(`${finding.file}:${line}`)) { skip('already posted'); continue; }
