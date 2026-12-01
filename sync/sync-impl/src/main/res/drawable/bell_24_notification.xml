@@ -1,0 +1,29 @@
+<!--
+  ~ Copyright (c) 2026 DuckDuckGo
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:pathData="M12 2c.73 0 1.429.29 1.945.805.217.218.394.468.526.739.121.248.115.534.076.808-.075.529-.674.947-1.191.816Q12.704 5.001 12 5c-3.04 0-5.506 2.462-5.51 5.502l-.001.547c-.001.725-.186 1.438-.536 2.073l-1.278 2.32c-.51.925.16 2.058 1.216 2.058h12.218c1.057 0 1.726-1.133 1.216-2.059l-1.278-2.32c-.35-.634-.535-1.347-.536-2.072v-.547q0-.133-.005-.253c-.014-.4.385-.787.784-.765.363.02.69.28.71.643q.01.185.01.373l.001.546c0 .473.121.938.35 1.352l1.278 2.319c1.044 1.895-.289 4.21-2.427 4.281l-.103.002h-2.435q-.072.352-.21.685c-.188.455-.464.868-.812 1.217-.349.348-.762.624-1.217.813S12.492 22 12 22s-.98-.097-1.435-.285c-.455-.189-.868-.465-1.217-.813-.348-.349-.624-.762-.813-1.217q-.136-.334-.21-.685H5.892l-.103-.002c-2.138-.072-3.472-2.386-2.427-4.281l1.279-2.32c.214-.388.332-.82.347-1.262l.002-.089V10.5c.005-2.93 1.806-5.438 4.36-6.481.126-.455.367-.874.706-1.214C10.571 2.29 11.271 2 12 2M9.921 19.111c.114.273.279.521.488.73s.457.374.73.488.566.171.861.171.588-.058.861-.171.521-.279.73-.488.375-.457.488-.73L14.12 19H9.88z"
+      android:fillColor="?attr/daxColorPrimaryIcon"
+      android:fillType="evenOdd"/>
+  <path
+      android:pathData="M19 2c1.657 0 3 1.343 3 3s-1.343 3-3 3-3-1.343-3-3 1.343-3 3-3"
+      android:fillColor="?attr/daxColorPrimaryIcon"/>
+</vector>

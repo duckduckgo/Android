@@ -20,6 +20,9 @@ import com.duckduckgo.codegen.annotations.ContributesRemoteFeature
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.feature.toggles.api.Toggle.DefaultFeatureValue
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @ContributesRemoteFeature(
     scope = AppScope::class,
@@ -35,3 +38,9 @@ interface SegmentSkipFeature {
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
     fun softLaunchEnabled(): Toggle
 }
+
+// Soft-launch users opt in from settings, so they need the dataset and lookups just like MVP users.
+internal fun SegmentSkipFeature.isAvailable(): Boolean = mvpEnabled().isEnabled() || softLaunchEnabled().isEnabled()
+
+internal fun SegmentSkipFeature.availableFlow(): Flow<Boolean> =
+    combine(mvpEnabled().enabled(), softLaunchEnabled().enabled()) { mvp, softLaunch -> mvp || softLaunch }.distinctUntilChanged()

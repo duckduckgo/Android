@@ -72,8 +72,8 @@ class ModalEvaluatorCoordinator @Inject constructor(
 
     private val evaluationMutex = Mutex()
 
-    override fun onResume(owner: LifecycleOwner) {
-        super.onResume(owner)
+    // Not onResume: the process also resumes when a system dialog that only paused the app (a runtime permission request) goes away.
+    override fun onStart(owner: LifecycleOwner) {
         appCoroutineScope.launch(dispatchers.io()) {
             coordinateEvaluation(ModalTrigger.APP_RESUME)
         }

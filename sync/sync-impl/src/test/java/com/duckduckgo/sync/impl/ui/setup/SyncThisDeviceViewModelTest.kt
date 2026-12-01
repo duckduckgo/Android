@@ -23,11 +23,11 @@ import com.duckduckgo.sync.impl.DeviceType
 import com.duckduckgo.sync.impl.Result
 import com.duckduckgo.sync.impl.SyncAccountRepository
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Event
+import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.FailureReason
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
 import com.duckduckgo.sync.impl.auth.FakeSyncDeviceAuthenticator
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AnotherDevicePromptOption
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceViewModel.Command.AbortSyncing
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceViewModel.Command.FinishSyncing
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceViewModel.Command.ShowAuthError
@@ -85,7 +85,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             assertIs<FinishSyncing>(awaitItem())
 
             cancel()
@@ -99,7 +99,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             assertEquals(connectedDevice, (awaitItem() as FinishSyncing).device)
 
             cancel()
@@ -113,7 +113,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
             verify(syncAccountRepository, never()).createAccount()
@@ -131,11 +131,11 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             assertIs<FinishSyncing>(awaitItem())
 
             verify(syncAccountRepository).createAccount()
-            verify(syncPixels).fireSignupDirectPixel(launchSource = SyncLaunchSource.Other)
+            verify(syncPixels).fireSignupDirectPixel(launchSource = "other")
 
             cancel()
         }
@@ -149,10 +149,10 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.PromotionBookmarks)
+            testee.syncThisDevice(launchSource = "promotion_bookmarks")
             skipItems(1)
 
-            verify(syncPixels).fireSignupDirectPixel(launchSource = SyncLaunchSource.PromotionBookmarks)
+            verify(syncPixels).fireSignupDirectPixel(launchSource = "promotion_bookmarks")
 
             cancel()
         }
@@ -166,7 +166,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
             verify(syncSetupWideEvent).onAccountCreated()
@@ -182,7 +182,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
             verify(syncSetupWideEvent).onSyncEnabled()
@@ -199,7 +199,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
             verify(syncSetupWideEvent).onAccountCreationFailed()
@@ -216,7 +216,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             assertIs<ShowError>(awaitItem())
 
             verify(syncPixels, never()).fireSignupDirectPixel(anyOrNull())
@@ -233,7 +233,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             assertIs<ShowError>(awaitItem())
 
             cancel()
@@ -248,7 +248,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
             verify(syncSetupWideEvent).onAccountCreationFailed()
@@ -294,6 +294,107 @@ class SyncThisDeviceViewModelTest {
     }
 
     @Test
+    fun `when the user closes the screen then the unified event is cancelled as user closed`() = runTest {
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.onCloseClicked()
+            skipItems(1)
+
+            verify(syncSetupWideEvent).onUnifiedUserClosed()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when the user dismisses the error then the unified event is not cancelled`() = runTest {
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.onErrorDismissed()
+            skipItems(1)
+
+            verify(syncSetupWideEvent, never()).onUnifiedUserClosed()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when the view model is created then the choice screen step is recorded`() = runTest {
+        createTestee()
+
+        verify(syncSetupWideEvent).onUnifiedChoiceScreenShown()
+    }
+
+    @Test
+    fun `when syncing this device then the preparing sync step is recorded`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+            skipItems(1)
+
+            verify(syncSetupWideEvent).onUnifiedSyncPreparationStarted()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when the user dismisses verification while syncing this device then the preparing sync step is not recorded`() = runTest {
+        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+            expectNoEvents()
+
+            verify(syncSetupWideEvent, never()).onUnifiedSyncPreparationStarted()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when account creation fails then the unified event fails with account creation failed`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
+        whenever(syncAccountRepository.createAccount()).thenReturn(Result.Error(1, ""))
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+            skipItems(1)
+
+            verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when the connected device cannot be retrieved then the unified event fails with account creation failed`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
+        whenever(syncAccountRepository.getThisConnectedDevice()).thenReturn(null)
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+            skipItems(1)
+
+            verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
+
+            cancel()
+        }
+    }
+
+    @Test
     fun `when the view model is created then the another device prompt shown pixel is fired`() = runTest {
         createTestee()
 
@@ -314,7 +415,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
             verify(syncPixels).fireSyncAnotherDevicePromptOptionTapped(AnotherDevicePromptOption.THIS_DEVICE_ONLY)
@@ -344,7 +445,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
             assertEquals(1, deviceAuthenticator.requests.size)
@@ -360,7 +461,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee(isAuthRequired = false)
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             assertIs<FinishSyncing>(awaitItem())
 
             assertTrue(deviceAuthenticator.requests.isEmpty())
@@ -376,7 +477,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             expectNoEvents()
 
             verify(syncSetupWideEvent, never()).onSyncEnabled()
@@ -393,7 +494,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             expectNoEvents()
 
             verify(syncSetupWideEvent, never()).onSyncEnabled()
@@ -412,7 +513,7 @@ class SyncThisDeviceViewModelTest {
         testee.viewState.test {
             assertFalse(awaitItem().isSyncing)
 
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             expectNoEvents()
 
             cancel()
@@ -428,7 +529,7 @@ class SyncThisDeviceViewModelTest {
         testee.viewState.test {
             assertFalse(awaitItem().isSyncing)
 
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             expectNoEvents()
 
             cancel()
@@ -441,8 +542,8 @@ class SyncThisDeviceViewModelTest {
 
         val testee = createTestee()
 
-        testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
-        testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+        testee.syncThisDevice(launchSource = "other")
+        testee.syncThisDevice(launchSource = "other")
 
         assertEquals(1, deviceAuthenticator.requests.size)
         verify(syncPixels).fireSyncAnotherDevicePromptOptionTapped(AnotherDevicePromptOption.THIS_DEVICE_ONLY)
@@ -454,8 +555,8 @@ class SyncThisDeviceViewModelTest {
 
         val testee = createTestee()
 
-        testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
-        testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+        testee.syncThisDevice(launchSource = "other")
+        testee.syncThisDevice(launchSource = "other")
 
         assertEquals(2, deviceAuthenticator.requests.size)
     }
@@ -467,7 +568,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             testee.onSyncWithAnotherDeviceClicked()
             expectNoEvents()
 
@@ -485,7 +586,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             deviceAuthenticator.response = Response.Allowed.UserAuthenticated
             testee.onSyncWithAnotherDeviceClicked()
             assertIs<SyncWithAnotherDevice>(awaitItem())
@@ -496,12 +597,12 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when authentication fails while syncing this device then an auth error is shown`() = runTest {
-        deviceAuthenticator.response = Response.Failed("reason")
+        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
 
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             assertIs<ShowAuthError>(awaitItem())
 
             verify(syncAccountRepository, never()).createAccount()
@@ -554,7 +655,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when authentication fails while choosing to sync with another device then an auth error is shown`() = runTest {
-        deviceAuthenticator.response = Response.Failed("reason")
+        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
 
         val testee = createTestee()
 
@@ -574,7 +675,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
             verify(syncSetupWideEvent).onUserAuthSuccess()
@@ -591,7 +692,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
             verify(syncSetupWideEvent).onUserAuthSuccess()
@@ -605,19 +706,19 @@ class SyncThisDeviceViewModelTest {
         deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
 
         val testee = createTestee()
-        testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+        testee.syncThisDevice(launchSource = "other")
 
         verify(syncSetupWideEvent, never()).onUserAuthSuccess()
     }
 
     @Test
     fun `when authentication fails then no auth outcome event is tracked`() = runTest {
-        deviceAuthenticator.response = Response.Failed("reason")
+        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
 
         val testee = createTestee()
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
             verify(syncSetupWideEvent, never()).onUserAuthSuccess()
@@ -632,7 +733,7 @@ class SyncThisDeviceViewModelTest {
         deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
 
         val testee = createTestee()
-        testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+        testee.syncThisDevice(launchSource = "other")
 
         verify(syncSetupWideEvent).onDeviceAuthNotEnrolled()
     }
@@ -643,7 +744,7 @@ class SyncThisDeviceViewModelTest {
         deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
 
         val testee = createTestee()
-        testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+        testee.syncThisDevice(launchSource = "other")
     }
 
     @Test
@@ -652,7 +753,7 @@ class SyncThisDeviceViewModelTest {
         deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
 
         val testee = createTestee()
-        testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+        testee.syncThisDevice(launchSource = "other")
 
         verify(syncSetupWideEvent, never()).onUserAuthSuccess()
     }
@@ -678,7 +779,7 @@ class SyncThisDeviceViewModelTest {
         val testee = createTestee(isAuthRequired = false)
 
         testee.commands.test {
-            testee.syncThisDevice(launchSource = SyncLaunchSource.Other)
+            testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
             verify(syncSetupWideEvent, never()).onUserAuthSuccess()

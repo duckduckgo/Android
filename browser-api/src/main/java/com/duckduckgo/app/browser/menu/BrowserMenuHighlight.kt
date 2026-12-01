@@ -24,9 +24,11 @@ import kotlinx.coroutines.flow.Flow
  */
 interface BrowserMenuHighlight {
     /**
-     * Emits `true` when any plugin wants to highlight for the given [mode].
+     * Emits `true` when any plugin wants to highlight the menu icon of the given tab for the given [mode].
+     * Highlights that are tab-scoped are only emitted for their own tab, app-scoped ones for every tab.
      *
+     * @param tabId the tab that owns the menu icon
      * @param mode the current browser view mode
      */
-    fun shouldShowHighlightForMode(mode: BrowserViewMode): Flow<Boolean>
+    fun shouldShowHighlight(tabId: String, mode: BrowserViewMode): Flow<Boolean>
 }

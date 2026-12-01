@@ -52,7 +52,7 @@
         "enum": ["phone", "tablet"]
     },
     "inputPreviewAction": {
-        "key": "variant",
+        "key": "variant_search_experience",
         "type": "string",
         "description": "Onboarding Duck.ai search/chat branch, chosen at the input-screen preview step. Set on every onboarding pixel fired after the user passes that step; absent for pixels fired before it or for users who never see it.",
         "enum": ["search_plus_duckai-search", "search_plus_duckai-chat"]
@@ -60,7 +60,7 @@
     "onboardingDownloadReasonVariant": {
         "key": "variant_download_reason",
         "type": "string",
-        "description": "Download reason picked on the download-choice screen of the segmented onboarding flow. Set on every onboarding pixel fired after that screen; absent for pixels fired before it and for flows that never show it. Independent of the search/chat branch reported by `variant`, since a run can make both choices.",
+        "description": "Download reason picked on the download-choice screen of the segmented onboarding flow. Set on every onboarding pixel fired after that screen; absent for pixels fired before it and for flows that never show it. Independent of the search/chat branch reported by `variant_search_experience`, since a run can make both choices.",
         "enum": ["download_reason_search", "download_reason_ai-chat", "download_reason_no-ai", "download_reason_ad-blocking"]
     },
     "contextualSuggestionsPageType": {
@@ -97,6 +97,12 @@
         "description": "What the user was looking at when the prompt was submitted.",
         "enum": ["ntp", "serp", "website", "duck_ai", "contextual"]
     },
+    "duckAiModelSource": {
+        "key": "model_source",
+        "type": "string",
+        "description": "Where the model and effort for the first prompt came from. Android sends this on the first prompt of a New Chat on the Duck.ai page or from the contextual sheet's entry input when resetModelForNewChats is on. The effort is sent in reasoning_effort. default means the loaded model list's effective default, which can be the server default, the hardcoded tier default, or the over-limit default. user_default means the chat used the user's default model, including when that model matched the over-limit default. user_default_unavailable means the user set a default that could not be used because the setting was invalid, the model was missing or locked, or a different model was required because the user was over the usage limit. picked means the user sent a different model or effort than the one the chat started with. onboarding means the model the onboarding flow opened the chat on. fallback means the model list had not loaded or the effective default model or effort was unavailable.",
+        "enum": ["default", "user_default", "picked", "onboarding", "fallback", "user_default_unavailable"]
+    },
     "duckAiAddressBarMenuPageType": {
         "key": "page_type",
         "type": "string",
@@ -130,6 +136,7 @@
             "contextual_chat",
             "widget_quick_actions",
             "widget_favorite",
+            "widget_duck_ai",
             "system_search",
             "digital_assistant",
             "deep_link_other",
@@ -141,7 +148,9 @@
             "duck_ai_new_chat",
             "recent_chat_tab_switcher",
             "recent_chat_contextual",
-            "chat_suggestion_input"
+            "chat_suggestion_input",
+            "share_sheet",
+            "swipe_up_new_chat"
         ]
     },
     "osVersion": {
@@ -338,6 +347,17 @@
         "key": "free_scan",
         "type": "boolean",
         "description": "Whether the user is a free (freemium) PIR user."
+    },
+    "pirScanWebViewSizeState": {
+        "key": "scan_webview_size_state",
+        "type": "string",
+        "description": "Whether the scanWebViewSize remote flag was on, laying out PIR scan WebViews at a desktop-width viewport instead of 0x0.",
+        "enum": ["enabled", "disabled"]
+    },
+    "pirGatedActionDelayMs": {
+        "key": "gated_action_delay_ms",
+        "type": "integer",
+        "description": "Milliseconds PIR waited before each Click and Expectation action. Comes from the pir remote config setting gatedActionDelayMs (default 3000, clamped to 0-15000), so every user on the same config sends the same value."
     },
     "pirNotificationPromptType": {
         "key": "prompt_type",

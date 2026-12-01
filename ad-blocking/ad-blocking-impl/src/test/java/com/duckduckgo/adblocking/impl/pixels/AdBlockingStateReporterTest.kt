@@ -74,6 +74,24 @@ class AdBlockingStateReporterTest {
     }
 
     @Test
+    fun whenOnlySoftLaunchEnabledThenSavedSkipIsReported() {
+        feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
+        feature.softLaunchEnabled().setRawStoredState(Toggle.State(remoteEnableState = true))
+        whenever(segmentSkip.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
+        whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
+        whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
+
+        reporter.onResume(owner)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(pixel).fire(
+            AD_BLOCKING_STATE_DAILY,
+            parameters = mapOf("segment_skip_status" to "skip", "is_enabled" to "true", "user_opted_in" to "false"),
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
     fun whenGateOpenThenSavedSkipIsReported() {
         whenever(segmentSkip.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
         whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
