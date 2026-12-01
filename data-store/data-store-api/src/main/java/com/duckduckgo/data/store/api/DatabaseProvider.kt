@@ -29,17 +29,42 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
  * @property fallbackToDestructiveMigration If true, the database will be recreated if a migration is not found. False by default.
  * @property fallbackToDestructiveMigrationFromVersion List of versions to fallback to destructive migration from. Empty list by default.
  * @property migrations List of migrations to apply to the database. Empty list by default.
+ * @property destructiveMigration When to recreate the database if a migration is not found. When set, it replaces
+ * [fallbackToDestructiveMigration] and [fallbackToDestructiveMigrationFromVersion], which are ignored. Null by default.
  */
 data class RoomDatabaseConfig(
     val openHelperFactory: SupportSQLiteOpenHelper.Factory? = null,
     val enableMultiInstanceInvalidation: Boolean = false,
     val journalMode: RoomDatabase.JournalMode? = null,
     val callbacks: List<RoomDatabase.Callback> = emptyList(),
+    @Deprecated("Use destructiveMigration = DestructiveMigration.Always()")
     val fallbackToDestructiveMigration: Boolean = false,
+    @Deprecated("Use destructiveMigration = DestructiveMigration.FromVersions(versions)")
     val fallbackToDestructiveMigrationFromVersion: List<Int> = emptyList(),
     val migrations: List<Migration> = emptyList(),
     val executor: DatabaseExecutor = DatabaseExecutor.Default,
+    val destructiveMigration: DestructiveMigration? = null,
 )
+
+sealed interface DestructiveMigration {
+    /** Never recreate the database: a missing migration throws. */
+    data object Disabled : DestructiveMigration
+
+    /**
+     * Recreate the database whenever a migration is not found.
+     * @property dropAllTables If true, drop every table in the database instead of only the tables Room knows about.
+     */
+    data class Always(val dropAllTables: Boolean = false) : DestructiveMigration
+
+    /**
+     * Recreate the database when a migration is not found and the current version is one of [versions].
+     * @property dropAllTables If true, drop every table in the database instead of only the tables Room knows about.
+     */
+    data class FromVersions(
+        val versions: List<Int>,
+        val dropAllTables: Boolean = false,
+    ) : DestructiveMigration
+}
 
 sealed class DatabaseExecutor {
 
