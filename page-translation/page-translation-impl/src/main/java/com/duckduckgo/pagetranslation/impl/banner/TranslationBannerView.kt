@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.banner
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.text.format.Formatter
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -30,7 +31,6 @@ import androidx.core.view.isVisible
 import com.duckduckgo.pagetranslation.impl.R
 import com.duckduckgo.pagetranslation.impl.databinding.ViewTranslationBannerBinding
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
-import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -126,20 +126,37 @@ class TranslationBannerView @JvmOverloads constructor(
 
     private fun render(state: BannerState) {
         when (state) {
-            is BannerState.Showing -> show(state.offer)
+            is BannerState.Showing -> show(state.content)
             is BannerState.Hidden -> hide(state.reason)
         }
     }
 
-    private fun show(offer: BannerOffer) {
+    private fun show(content: BannerContent) {
         val names = deviceLanguages ?: return
-        val subtitle = context.getString(
+        val pairNames = context.getString(
             R.string.pageTranslationPromptLanguages,
-            names.displayName(offer.pair.source),
-            names.displayName(offer.pair.target),
+            names.displayName(content.pair.source),
+            names.displayName(content.pair.target),
         )
+        val (title, subtitle) = when (content) {
+            is BannerContent.Offer -> context.getString(R.string.pageTranslationPromptTitle) to pairNames
+            is BannerContent.Downloading -> context.getString(
+                R.string.pageTranslationProgressDownloadingTitle,
+                names.displayName(content.pair.source),
+            ) to content.sizeBytes?.let {
+                context.getString(R.string.pageTranslationProgressDownloadingSubtitle, Formatter.formatShortFileSize(context, it))
+            }.orEmpty()
+            is BannerContent.Translating -> context.getString(R.string.pageTranslationProgressTranslatingTitle) to pairNames
+        }
+        binding.translationBannerTitle.text = title
         binding.translationBannerLanguages.text = subtitle
-        card.contentDescription = "${context.getString(R.string.pageTranslationPromptTitle)} $subtitle"
+        binding.translationBannerLanguages.visibility = if (subtitle.isEmpty()) INVISIBLE else VISIBLE
+        val inProgress = content is BannerContent.Progress
+        // the hidden button keeps the card's size, so the offer and the progress have the same height
+        binding.translationBannerButton.visibility = if (inProgress) INVISIBLE else VISIBLE
+        binding.translationBannerButton.isEnabled = !inProgress
+        binding.translationBannerSpinner.isVisible = inProgress
+        card.contentDescription = if (subtitle.isEmpty()) title else "$title $subtitle"
         val wasVisible = isVisible
         card.animate().cancel()
         card.translationX = 0f
@@ -151,7 +168,8 @@ class TranslationBannerView @JvmOverloads constructor(
     private fun hide(reason: HiddenReason) {
         if (!isVisible) return
         card.animate().cancel()
-        val swiped = reason is HiddenReason.Dismissed && reason.by == Dismissal.Swipe
+        val swiped = (reason is HiddenReason.Dismissed && reason.by == Dismissal.Swipe) ||
+            (reason is HiddenReason.ProgressDismissed && reason.by == Dismissal.Swipe)
         if (swiped) {
             visibility = GONE
         } else {

@@ -30,9 +30,11 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Drives one banner view. The timer only runs while the banner is on screen, so it waits while the host hides the container.
+ * Drives one banner view. The offer timer only runs while the banner is on screen, so it waits while the host hides the container.
+ * Progress stays until the work ends.
  */
 class BannerController(
+    private val progressSource: BannerProgressSource,
     private val tabTranslation: TabTranslation,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
 ) {
@@ -59,7 +61,10 @@ class BannerController(
             tabTranslation.bannerOffer.collect { offer -> reduce(BannerEvent.OfferChanged(offer)) }
         }
         launch {
-            combine(state.map { (it as? BannerState.Showing)?.offer }, onScreen, interacting) { offer, visible, touched ->
+            progressSource.phase.collect { phase -> reduce(BannerEvent.PhaseChanged(phase)) }
+        }
+        launch {
+            combine(state.map { (it as? BannerState.Showing)?.content as? BannerContent.Offer }, onScreen, interacting) { offer, visible, touched ->
                 offer.takeIf { visible && !touched }
             }
                 .distinctUntilChanged()
@@ -73,9 +78,9 @@ class BannerController(
     }
 
     fun onTranslate() {
-        val offer = (state.value as? BannerState.Showing)?.offer ?: return
+        val content = (state.value as? BannerState.Showing)?.content as? BannerContent.Offer ?: return
         reduce(BannerEvent.Dismiss(Dismissal.Translate))
-        tabTranslation.translate(offer.pair)
+        tabTranslation.translate(content.pair)
     }
 
     fun onDismiss(by: Dismissal) {

@@ -49,6 +49,7 @@
             android:orientation="vertical">
 
             <com.duckduckgo.common.ui.view.text.DaxTextView
+                android:id="@+id/translationBannerTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/pageTranslationPromptTitle"
@@ -62,11 +63,28 @@
                 app:typography="caption" />
         </LinearLayout>
 
-        <com.duckduckgo.common.ui.view.button.DaxButtonPrimary
-            android:id="@+id/translationBannerButton"
+        <FrameLayout
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/pageTranslationPromptTranslateButton"
-            app:daxButtonSize="small" />
+            android:layout_height="wrap_content">
+
+            <com.duckduckgo.common.ui.view.button.DaxButtonPrimary
+                android:id="@+id/translationBannerButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/pageTranslationPromptTranslateButton"
+                app:daxButtonSize="small" />
+
+            <ProgressBar
+                android:id="@+id/translationBannerSpinner"
+                style="?android:attr/progressBarStyleSmall"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center_vertical|end"
+                android:layout_marginEnd="@dimen/keyline_2"
+                android:importantForAccessibility="no"
+                android:indeterminateTint="?attr/daxColorAccentBlue"
+                android:indeterminateTintMode="src_in"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 </merge>
