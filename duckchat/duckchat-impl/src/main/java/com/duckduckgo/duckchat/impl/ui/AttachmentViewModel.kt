@@ -40,6 +40,7 @@ import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ImageLimits
 import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.models.forTab
+import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
@@ -186,6 +187,14 @@ class AttachmentViewModel @Inject constructor(
             supportedFileTypes = supportedFileTypes,
         )
     }.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = AttachmentState())
+
+    fun onAttachMenuShown() {
+        duckChatPixels.fireAttachMenuShown(surface.value)
+    }
+
+    fun onAttachMenuItemSelected(item: AttachMenuItem) {
+        duckChatPixels.fireAttachMenuItemSelected(item, surface.value)
+    }
 
     fun onImagesPicked(uris: List<Uri>, source: ImageSource) {
         viewModelScope.launch {
