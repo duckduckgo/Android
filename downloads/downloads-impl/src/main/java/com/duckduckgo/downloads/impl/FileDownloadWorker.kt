@@ -21,7 +21,6 @@ import android.util.Base64
 import androidx.annotation.VisibleForTesting
 import androidx.work.CoroutineWorker
 import androidx.work.Data
-import androidx.work.Data.Companion.MAX_DATA_BYTES
 import androidx.work.WorkerParameters
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributesWorker
@@ -73,23 +72,26 @@ private const val USER_AGENT = "USER_AGENT"
 
 @VisibleForTesting
 internal const val IS_URL_COMPRESSED = "IS_URL_COMPRESSED"
-private const val MAX_FIELD_DATA_BYTES = MAX_DATA_BYTES * 0.9
 private const val BYTE_ARRAY_SIZE = 256
 
-fun FileDownloader.PendingFileDownload.toInputData(): Data {
-    val fieldBytes = listOfNotNull(url, contentDisposition, mimeType, subfolder, directory.absolutePath, browserMode.name, userAgent)
-        .sumOf { it.toByteArray().size }
-    val urlTooLarge = fieldBytes > MAX_FIELD_DATA_BYTES
-    return Data.Builder()
-        .putString(URL, if (urlTooLarge) compress(url) else url)
+internal fun FileDownloader.PendingFileDownload.toInputData(): Data? {
+    val builder = Data.Builder()
         .putString(CONTENT_DISPOSITION, contentDisposition)
         .putString(MIME_TYPE, mimeType)
         .putString(SUBFOLDER, subfolder)
         .putString(DIRECTORY, directory.absolutePath)
-        .putBoolean(IS_URL_COMPRESSED, urlTooLarge)
         .putString(BROWSER_MODE, browserMode.name)
         .putString(USER_AGENT, userAgent)
-        .build()
+
+    return builder.putString(URL, url).putBoolean(IS_URL_COMPRESSED, false).buildIfSerializable()
+        ?: builder.putString(URL, compress(url)).putBoolean(IS_URL_COMPRESSED, true).buildIfSerializable()
+}
+
+private fun Data.Builder.buildIfSerializable(): Data? = try {
+    // WorkManager produces empty bytes when a string exceeds writeUTF's limit.
+    build().takeIf { it.toByteArray().isNotEmpty() }
+} catch (_: IllegalStateException) {
+    null
 }
 
 fun Data.toPendingFileDownload(): FileDownloader.PendingFileDownload {
