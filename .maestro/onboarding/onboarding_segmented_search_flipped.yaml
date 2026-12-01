@@ -29,9 +29,15 @@ tags:
       - assertNotVisible:
           id: "inputModeToggle"
       - tapOn:
-          id: "suggestion1"
+          id: "inputText"
+      - inputText: "privacy browser"
+      - tapOn:
+          id: "inputModeDemoActionIcon"
       - assertVisible:
           text: ".*That's DuckDuckGo Search!.*"
+      - assertVisible:
+          id: "omnibarTextInput"
+          text: "privacy browser"
       - tapOn: "Got it!"
       - runFlow:
           file: steps/assert_address_bar_position.yaml

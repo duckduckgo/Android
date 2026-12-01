@@ -29,7 +29,13 @@ tags:
       - assertVisible:
           id: "inputScreenPreviewTitle"
       - tapOn:
-          id: "suggestion1"
+          id: "inputText"
+      - inputText: "Name three ducks"
+      - tapOn:
+          id: "inputModeDemoActionIcon"
+      - extendedWaitUntil:
+          visible: "Name three ducks"
+          timeout: 30000
       - extendedWaitUntil:
           visible: ".*${output.modelMatcher}.*"
           timeout: 30000
