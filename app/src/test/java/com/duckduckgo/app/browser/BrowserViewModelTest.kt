@@ -962,6 +962,13 @@ class BrowserViewModelTest {
         assertNull(testee.findEmptyNewTabPageTabId())
     }
 
+    @Test
+    fun whenAboutBlankPopupOutlivedItsOpenerThenItIsNotReusedAsNewTabPage() = runTest {
+        givenTabs(TabEntity(tabId = "popup", url = "", title = "about:blank"), TabEntity(tabId = "ntp", url = null), webTab)
+
+        assertEquals("ntp", testee.findEmptyNewTabPageTabId())
+    }
+
     private suspend fun givenTabs(vararg tabs: TabEntity, selected: TabEntity? = null) {
         whenever(mockDuckChat.isDuckChatUrl(any())).thenAnswer { (it.getArgument<Uri>(0)).host == "duck.ai" }
         whenever(mockTabRepository.getTabs()).thenReturn(tabs.toList())

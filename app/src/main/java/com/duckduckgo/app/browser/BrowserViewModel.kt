@@ -60,6 +60,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.app.tabs.model.isAboutBlank
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeStateHolder
@@ -347,9 +348,12 @@ class BrowserViewModel @Inject constructor(
         return emptyTabIds.firstOrNull { it == selectedTabId } ?: emptyTabIds.firstOrNull()
     }
 
-    /** An open New Tab Page the user didn't reach from another tab, so reusing it doesn't break a back-to-source path. */
+    /**
+     * An open New Tab Page the user didn't reach from another tab, so reusing it doesn't break a back-to-source path.
+     * An about:blank popup also has a blank url but shows no New Tab Page, so it never counts.
+     */
     suspend fun findEmptyNewTabPageTabId(): String? =
-        tabRepository.getTabs().firstOrNull { it.url.isNullOrBlank() && it.sourceTabId.isNullOrBlank() }?.tabId
+        tabRepository.getTabs().firstOrNull { it.url.isNullOrBlank() && it.sourceTabId.isNullOrBlank() && !it.isAboutBlank }?.tabId
 
     fun launchFromThirdParty() {
         pixel.fire(
