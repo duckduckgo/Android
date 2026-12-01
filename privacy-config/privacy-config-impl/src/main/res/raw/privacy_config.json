@@ -1182,6 +1182,7 @@
         },
         "nextStepsItems": {
             "state": "enabled",
+            "exceptions": [],
             "features": {
                 "nextStepsItemsExperiment": {
                     "state": "enabled",
@@ -1192,11 +1193,11 @@
                             "weight": 1
                         },
                         {
-                            "name": "stacked_cards",
+                            "name": "stackedCards",
                             "weight": 1
                         },
                         {
-                            "name": "check_list",
+                            "name": "checkList",
                             "weight": 1
                         }
                     ]
