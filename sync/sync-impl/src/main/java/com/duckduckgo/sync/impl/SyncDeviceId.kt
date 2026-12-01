@@ -102,7 +102,7 @@ fun DeviceType.removedIconRes(): Int {
     if (deviceFactor.contains(browserRegex)) return R.drawable.ic_globe_soft_alert_24
     return when (type()) {
         MOBILE -> R.drawable.ic_device_mobile_soft_alert_24
-        DESKTOP -> R.drawable.ic_device_laptop_soft_alert_24
+        DESKTOP -> R.drawable.ic_device_desktop_soft_alert_24
         UNKNOWN -> R.drawable.ic_device_all_soft_alert_24
     }
 }
