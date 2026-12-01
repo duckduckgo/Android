@@ -19,6 +19,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.session.SessionState
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -31,8 +32,8 @@ class RealTranslationMenuViewStateResolverTest {
     private val offersWithRow = listOf(TranslationOffer.BannerAndMenuRow, TranslationOffer.MenuRowOnly)
     private val allStates = listOf(
         SessionState.Idle,
-        SessionState.Downloading,
-        SessionState.Translating,
+        SessionState.Downloading(progress = 0f),
+        SessionState.Translating(progress = 0f),
         SessionState.Translated,
     )
 
@@ -63,15 +64,19 @@ class RealTranslationMenuViewStateResolverTest {
     @Test
     fun whenDownloadingThenTranslateIsDisabled() {
         for (offer in offersWithRow) {
-            assertEquals(offer.toString(), TranslationMenuViewState.Translate("en", enabled = false), viewState(SessionState.Downloading, offer))
+            assertEquals(
+                offer.toString(),
+                TranslationMenuViewState.Translate("en", enabled = false),
+                viewState(SessionState.Downloading(progress = 0f), offer),
+            )
         }
-        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Downloading, TranslationOffer.None))
+        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Downloading(progress = 0f), TranslationOffer.None))
     }
 
     @Test
     fun whenTranslatingThenTranslatingForEveryOffer() {
         for (offer in allOffers) {
-            assertEquals(offer.toString(), TranslationMenuViewState.InProgress, viewState(SessionState.Translating, offer))
+            assertEquals(offer.toString(), TranslationMenuViewState.InProgress, viewState(SessionState.Translating(progress = 0f), offer))
         }
     }
 
@@ -85,7 +90,7 @@ class RealTranslationMenuViewStateResolverTest {
     @Test
     fun whenThereIsNoPairThenTranslateIsHidden() {
         assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Idle, pair = null))
-        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Downloading, pair = null))
+        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Downloading(progress = 0f), pair = null))
     }
 
     @Test

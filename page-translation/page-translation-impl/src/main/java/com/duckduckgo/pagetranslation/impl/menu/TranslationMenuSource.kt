@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.session.SessionState
 import kotlinx.coroutines.flow.StateFlow
 
 /**

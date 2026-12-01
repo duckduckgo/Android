@@ -17,30 +17,39 @@ package com.duckduckgo.pagetranslation.impl.sheet
 
 import android.annotation.SuppressLint
 import android.os.Bundle
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.widget.FrameLayout
+import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.R
 import com.duckduckgo.pagetranslation.impl.language.LanguagePacks
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.translate.TranslateAction
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoInteractions
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class LanguagePackSheetPresenterTest {
 
@@ -54,11 +63,10 @@ class LanguagePackSheetPresenterTest {
 
     private val pair = LanguagePair("es", "en")
     private val languagePacks: LanguagePacks = mock { on { sizeBytes(pair) } doReturn 23_000_000L }
-    private val translateAction: TranslateAction = mock()
     private val activityController = Robolectric.buildActivity(SheetTestActivity::class.java).setup()
     private val hostFragment = HostFragment()
     private val attachedWebView = AttachedWebView()
-    private val testee = LanguagePackSheetPresenter(attachedWebView, languagePacks, translateAction)
+    private val testee = LanguagePackSheetPresenter(attachedWebView, languagePacks)
 
     @Before
     fun setup() {
@@ -72,91 +80,114 @@ class LanguagePackSheetPresenterTest {
 
     private fun attachHost() = attach(hostFragment.webView)
 
-    private fun sheet() = hostFragment.childFragmentManager.findFragmentByTag(LanguagePackSheetFragment.TAG)
+    private fun findSheet() = hostFragment.childFragmentManager.findFragmentByTag(LanguagePackSheetFragment.TAG) as DialogFragment?
 
-    private fun requestDownload() {
-        testee.requestDownload(pair)
+    private fun TestScope.confirmDownload(): Deferred<Boolean> =
+        async { testee.confirmDownload(pair) }.also { hostFragment.childFragmentManager.executePendingTransactions() }
+
+    private fun tap(id: Int) {
+        findSheet()!!.requireView().findViewById<View>(id).performClick()
         hostFragment.childFragmentManager.executePendingTransactions()
     }
 
+    private fun runSheetTest(block: suspend TestScope.() -> Unit) = runTest(UnconfinedTestDispatcher()) { block() }
+
     @Test
-    fun whenDownloadRequestedWithResumedHostThenSheetIsShown() {
+    fun showTheSheetAndWaitForTheAnswer() = runSheetTest {
         attachHost()
 
-        requestDownload()
+        val answer = confirmDownload()
 
-        assertNotNull(sheet())
+        assertNotNull(findSheet())
+        assertTrue(answer.isActive)
+        answer.cancel()
     }
 
     @Test
-    fun whenNoHostThenSheetIsNotShown() {
-        requestDownload()
+    fun answerYesWhenTheUserConfirms() = runSheetTest {
+        attachHost()
+        val answer = confirmDownload()
 
-        assertNull(sheet())
+        tap(R.id.languagePackSheetButton)
+
+        assertTrue(answer.await())
+        assertNull(findSheet())
     }
 
     @Test
-    fun whenHostDetachedThenSheetIsNotShown() {
+    fun answerNoWhenTheUserClosesTheSheet() = runSheetTest {
+        attachHost()
+        val answer = confirmDownload()
+
+        tap(R.id.languagePackSheetClose)
+
+        assertFalse(answer.await())
+        assertNull(findSheet())
+    }
+
+    @Test
+    fun answerNoWhenTheUserCancelsTheSheet() = runSheetTest {
+        attachHost()
+        val answer = confirmDownload()
+
+        findSheet()!!.requireDialog().cancel()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertFalse(answer.await())
+    }
+
+    @Test
+    fun closeTheSheetWhenTheCallerStopsWaiting() = runSheetTest {
+        attachHost()
+        val answer = confirmDownload()
+
+        answer.cancel()
+        hostFragment.childFragmentManager.executePendingTransactions()
+
+        assertNull(findSheet())
+    }
+
+    @Test
+    fun answerNoWithoutAHost() = runSheetTest {
+        assertFalse(confirmDownload().await())
+        assertNull(findSheet())
+    }
+
+    @Test
+    fun answerNoWhenTheHostIsDetached() = runSheetTest {
         attachHost()
         attachedWebView.detach(hostFragment.webView)
 
-        requestDownload()
-
-        assertNull(sheet())
+        assertFalse(confirmDownload().await())
+        assertNull(findSheet())
     }
 
     @Test
-    fun whenAttachedWebViewIsNotInAFragmentThenSheetIsNotShown() {
+    fun answerNoWhenTheAttachedWebViewIsNotInAFragment() = runSheetTest {
         attach(WebView(activityController.get()))
 
-        requestDownload()
-
-        assertNull(sheet())
+        assertFalse(confirmDownload().await())
+        assertNull(findSheet())
     }
 
     @Test
-    fun whenHostStateIsSavedThenSheetIsNotShown() {
+    fun answerNoWhenTheHostStateIsSaved() = runSheetTest {
         attachHost()
         activityController.pause().saveInstanceState(Bundle())
 
-        requestDownload()
-
-        assertNull(sheet())
+        assertFalse(confirmDownload().await())
+        assertNull(findSheet())
     }
 
     @Test
-    fun whenSheetAlreadyShownThenSecondRequestKeepsTheSameSheet() {
+    fun answerNoAndKeepTheOpenSheetWhenOneIsAlreadyShown() = runSheetTest {
         attachHost()
-        requestDownload()
-        val first = sheet()
+        val first = confirmDownload()
+        val sheet = findSheet()
 
-        requestDownload()
-
-        assertNotNull(first)
-        assertSame(first, sheet())
-    }
-
-    @Test
-    fun whenSheetConfirmedThenPairIsTranslated() {
-        attachHost()
-        requestDownload()
-
-        sheet()!!.requireView().findViewById<View>(R.id.languagePackSheetButton).performClick()
-        hostFragment.childFragmentManager.executePendingTransactions()
-
-        verify(translateAction).translate(pair)
-        assertNull(sheet())
-    }
-
-    @Test
-    fun whenSheetDismissedThenNothingIsTranslated() {
-        attachHost()
-        requestDownload()
-
-        sheet()!!.requireView().findViewById<View>(R.id.languagePackSheetClose).performClick()
-        hostFragment.childFragmentManager.executePendingTransactions()
-
-        verifyNoInteractions(translateAction)
-        assertNull(sheet())
+        assertFalse(confirmDownload().await())
+        assertSame(sheet, findSheet())
+        assertTrue(first.isActive)
+        first.cancel()
     }
 }

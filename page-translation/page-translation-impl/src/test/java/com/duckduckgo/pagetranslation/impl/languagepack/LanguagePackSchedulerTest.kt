@@ -60,6 +60,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +68,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -112,6 +114,41 @@ class LanguagePackSchedulerTest {
         scheduler.download(PAIR)
 
         assertEquals(listOf(running), getActiveWork(PAIR).map { it.id })
+    }
+
+    @Test
+    fun returnTheIdOfTheDownloadItQueuesOrJoins() = runTest {
+        val queued = scheduler.download(PAIR)
+        val joined = scheduler.download(PAIR)
+
+        assertEquals(getActiveWork(PAIR).single().id, queued)
+        assertEquals(queued, joined)
+    }
+
+    @Test
+    fun returnNoIdWhenItCannotDownload() = runTest {
+        feature.translation().setRawStoredState(State(enable = false))
+
+        assertNull(scheduler.download(PAIR))
+    }
+
+    @Test
+    fun returnNoIdWhenWorkManagerCannotQueueTheDownload() = runTest {
+        doThrow(IllegalStateException("database is locked")).whenever(workManager)
+            .enqueueUniqueWork(any<String>(), any<ExistingWorkPolicy>(), any<OneTimeWorkRequest>())
+
+        assertNull(scheduler.download(PAIR))
+    }
+
+    @Test
+    fun reportTheStateOfTheGivenDownloadOnly() = runTest {
+        isWorkFinishing = true
+        val finished = scheduler.download(PAIR)!!
+        isWorkFinishing = false
+        val running = scheduler.download(PAIR)!!
+
+        assertEquals(LanguagePackDownloadState.Downloaded, scheduler.getDownloadStateFlow(finished).first())
+        assertEquals(LanguagePackDownloadState.InProgress(0, 0), scheduler.getDownloadStateFlow(running).first())
     }
 
     @Test

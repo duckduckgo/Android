@@ -28,6 +28,7 @@ import androidx.work.WorkInfo.State.FAILED
 import androidx.work.WorkInfo.State.RUNNING
 import androidx.work.WorkInfo.State.SUCCEEDED
 import androidx.work.WorkManager
+import androidx.work.await
 import androidx.work.workDataOf
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pagetranslation.impl.PageTranslationDeviceSupport
@@ -46,9 +47,14 @@ import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFileOperatio
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFileOperation.UNDO_DELETE
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFileWorker.Companion.OPERATION_KEY
 import dev.zacsweers.metro.ContributesBinding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import logcat.LogPriority.ERROR
+import logcat.asLog
+import logcat.logcat
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
@@ -70,9 +76,10 @@ sealed interface LanguagePackDownloadState {
 interface LanguagePackScheduler {
     /**
      * Joins a running or pending download of the same pair, unless a delete or removal is queued after it.
-     * Otherwise downloads after the pair's pending operations.
+     * Otherwise downloads after the pair's pending operations. Returns the id of the download it joined or queued, or null when
+     * page translation is off, the device isn't supported or WorkManager can't queue it.
      */
-    suspend fun download(pair: LanguagePair)
+    suspend fun download(pair: LanguagePair): UUID?
 
     /**
      * Starts the download at once, replacing a pending rerun of a download the system stopped.
@@ -100,6 +107,9 @@ interface LanguagePackScheduler {
 
     /** Emits [LanguagePackDownloadState.Idle] when no download of the pair is known, including after one is cancelled. */
     fun getDownloadStateFlow(pair: LanguagePair): Flow<LanguagePackDownloadState>
+
+    /** The state of the download [downloadId], which [download] returned. Emits [LanguagePackDownloadState.Idle] once it's canceled. */
+    fun getDownloadStateFlow(downloadId: UUID): Flow<LanguagePackDownloadState>
 }
 
 @ContributesBinding(AppScope::class)
@@ -109,14 +119,25 @@ class RealLanguagePackScheduler @Inject constructor(
     private val deviceSupport: PageTranslationDeviceSupport,
     private val directories: LanguagePackDirectories,
 ) : LanguagePackScheduler {
-    override suspend fun download(pair: LanguagePair) {
-        if (!canDownload()) return
+    override suspend fun download(pair: LanguagePair): UUID? {
+        if (!canDownload()) return null
 
-        val infos = getWorkInfos(pair)
-        val newestDownload = infos.getNewestDownload()
-        if (newestDownload != null && !newestDownload.state.isFinished && !infos.hasUninstallAfter(newestDownload)) return
+        return try {
+            val infos = getWorkInfos(pair)
+            val newestDownload = infos.getNewestDownload()
+            if (newestDownload != null && !newestDownload.state.isFinished && !infos.hasUninstallAfter(newestDownload)) return newestDownload.id
 
-        enqueue(pair, createDownloadRequest(pair))
+            val request = createDownloadRequest(pair)
+
+            // the id has no work behind it until the enqueue is written, and its state would read as canceled
+            enqueue(pair, request).await()
+            request.id
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RuntimeException) {
+            logcat(ERROR) { "Page translation language pack download couldn't be queued: ${e.asLog()}" }
+            null
+        }
     }
 
     override suspend fun retry(pair: LanguagePair) {
@@ -146,6 +167,9 @@ class RealLanguagePackScheduler @Inject constructor(
         directories.getPairsWithOldDirectory().forEach { enqueueFileOperation(it, REMOVE_OLD) }
     }
 
+    override fun getDownloadStateFlow(downloadId: UUID): Flow<LanguagePackDownloadState> =
+        workManager.getWorkInfoByIdFlow(downloadId).map { it?.toLanguagePackDownloadState() ?: LanguagePackDownloadState.Idle }
+
     override fun getDownloadStateFlow(pair: LanguagePair): Flow<LanguagePackDownloadState> =
         workManager.getWorkInfosForUniqueWorkFlow(getWorkName(pair)).map { infos ->
             infos.getNewestDownload()?.toLanguagePackDownloadState() ?: LanguagePackDownloadState.Idle
@@ -167,19 +191,20 @@ class RealLanguagePackScheduler @Inject constructor(
         .addTag("$ORDER_TAG_PREFIX${nextOrder()}")
         .build()
 
-    private fun enqueueFileOperation(pair: LanguagePair, operation: LanguagePackFileOperation) = enqueue(
-        pair,
-        OneTimeWorkRequestBuilder<LanguagePackFileWorker>()
-            .setInputData(workDataOf(PAIR_KEY to pair.key, OPERATION_KEY to operation.name))
-            .addTag("$OPERATION_TAG_PREFIX${operation.name}")
-            .addTag("$ORDER_TAG_PREFIX${nextOrder()}")
-            .build(),
-    )
+    private fun enqueueFileOperation(pair: LanguagePair, operation: LanguagePackFileOperation) {
+        enqueue(
+            pair,
+            OneTimeWorkRequestBuilder<LanguagePackFileWorker>()
+                .setInputData(workDataOf(PAIR_KEY to pair.key, OPERATION_KEY to operation.name))
+                .addTag("$OPERATION_TAG_PREFIX${operation.name}")
+                .addTag("$ORDER_TAG_PREFIX${nextOrder()}")
+                .build(),
+        )
+    }
 
     // APPEND would fail every operation queued after a failed download, so a failed or cancelled chain is replaced instead
-    private fun enqueue(pair: LanguagePair, request: OneTimeWorkRequest) {
+    private fun enqueue(pair: LanguagePair, request: OneTimeWorkRequest) =
         workManager.enqueueUniqueWork(getWorkName(pair), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
-    }
 
     private fun WorkInfo.isDownload() = DOWNLOAD_TAG in tags
 

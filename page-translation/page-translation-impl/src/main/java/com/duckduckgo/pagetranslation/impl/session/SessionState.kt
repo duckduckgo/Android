@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.pagetranslation.impl.menu
+package com.duckduckgo.pagetranslation.impl.session
 
 /**
  * What the translation session of a tab is doing. A failed translation is [Idle] again.
@@ -26,17 +26,20 @@ sealed interface SessionState {
     data object Idle : SessionState
 
     /**
-     * The language pack for the pair is being downloaded, so translating cannot start yet.
+     * The language pack for the pair is being downloaded, so translating cannot start yet. [progress] is how much of the progress
+     * bar is filled: the download fills it up to 0.8.
      */
-    data object Downloading : SessionState
+    data class Downloading(val progress: Float) : SessionState
 
     /**
-     * The page content is being translated.
+     * The page content is being translated. [progress] is how much of the progress bar is filled, from 0 to 1, with a download
+     * that came first counted in.
      */
-    data object Translating : SessionState
+    data class Translating(val progress: Float) : SessionState
 
     /**
-     * The page is shown translated.
+     * The page is shown translated. Translating has finished, or stopped after part of the page was written, so some of it
+     * can still be in its original language.
      */
     data object Translated : SessionState
 }

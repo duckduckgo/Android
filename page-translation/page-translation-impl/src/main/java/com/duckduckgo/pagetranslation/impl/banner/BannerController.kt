@@ -17,7 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.banner
 
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferSource
-import com.duckduckgo.pagetranslation.impl.translate.TranslateRequest
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +35,7 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 class BannerController(
     private val offerSource: TranslationOfferSource,
-    private val translateRequest: TranslateRequest,
+    private val tabTranslation: TabTranslation,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
 ) {
     private val _state = MutableStateFlow<BannerState>(BannerState.Hidden(HiddenReason.NoOffer()))
@@ -77,7 +77,7 @@ class BannerController(
     fun onTranslate() {
         val offer = (state.value as? BannerState.Showing)?.offer ?: return
         reduce(BannerEvent.Dismiss(Dismissal.Translate))
-        translateRequest.translate(offer.pair)
+        tabTranslation.translate(offer.pair)
     }
 
     fun onDismiss(by: Dismissal) {
