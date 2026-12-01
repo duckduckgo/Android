@@ -55,7 +55,7 @@
                 "key": "action",
                 "type": "string",
                 "description": "The row the user tapped",
-                "enum": ["share", "bookmark", "select", "close", "close_others"]
+                "enum": ["share", "bookmark", "ask_about_page", "select", "close", "close_others"]
             }
         ]
     }

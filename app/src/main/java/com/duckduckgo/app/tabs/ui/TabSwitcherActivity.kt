@@ -125,6 +125,7 @@ import com.duckduckgo.dataclearing.api.fire.FireDialogProvider
 import com.duckduckgo.dataclearing.api.fire.FireDialogProvider.FireDialogOrigin.TabSwitcher
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.downloads.api.DownloadsScreens.DownloadsScreenNoParams
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiChatsMenu
 import com.duckduckgo.duckchat.api.DuckChatHistorySource
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemRenderer
@@ -210,6 +211,9 @@ class TabSwitcherActivity :
 
     @Inject
     lateinit var pendingSwitcherOpen: PendingSwitcherOpen
+
+    @Inject
+    lateinit var duckAiAskActions: DuckAiAskActions
 
     private val viewModel: TabSwitcherViewModel by bindViewModel()
 
@@ -373,6 +377,8 @@ class TabSwitcherActivity :
 
         configureEdgeToEdgeInsets()
         coverWithSwitcherOpenCapture()
+
+        viewModel.onDuckAiAskActionsAvailable(duckAiAskActions)
 
         configureObservers()
         observeBrowserModeChanges()
@@ -996,6 +1002,7 @@ class TabSwitcherActivity :
                 finishAfterTransition()
             }
             Command.ShowDuckAiChatsMenu -> showDuckAiChatsMenu()
+            Command.ShowTabsNotAttachableMessage -> showMessageSnackbar(getString(R.string.askAboutPagesNotAttachableMessage))
             is Command.CloseToNewTab -> newTabTransition.closeToNewTab(command.requestId, command.tabId, command.motion) { animated ->
                 if (animated) finishWithoutAnimation() else finishAfterTransition()
             }
@@ -1045,6 +1052,15 @@ class TabSwitcherActivity :
             actionTextColor = getColorFromAttr(CommonR.attr.daxColorAccentBlue),
             onAction = viewModel::undoBookmarkAction,
             onDismiss = viewModel::finishBookmarkAction,
+        )
+        lastSnackbar?.show()
+    }
+
+    private fun showMessageSnackbar(message: String) {
+        lastSnackbar = DefaultSnackbar(
+            parentView = binding.root,
+            message = message,
+            anchor = snackbarAnchorView,
         )
         lastSnackbar?.show()
     }

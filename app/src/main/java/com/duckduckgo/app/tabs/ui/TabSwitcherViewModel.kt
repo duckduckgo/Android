@@ -70,6 +70,7 @@ import com.duckduckgo.common.utils.SingleLiveEvent
 import com.duckduckgo.common.utils.baseHost
 import com.duckduckgo.common.utils.extensions.combine
 import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiSessionCallback
 import com.duckduckgo.duckchat.api.DuckAiSessionExitTrigger
@@ -88,9 +89,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -167,6 +170,12 @@ class TabSwitcherViewModel @Inject constructor(
     private var isTabHeld = false
     private var isLongPressPixelPending = false
 
+    // Not injected: the actions are bound to one activity's browser mode, and this view model outlives the activity
+    // that a mode toggle recreates, so it would keep asking in the mode the tab manager opened in.
+    private val duckAiAskActions = MutableStateFlow<DuckAiAskActions?>(null)
+
+    private var askableTabIds = emptySet<String>()
+
     init {
         viewModelScope.launch {
             val showPromo = withContext(dispatcherProvider.io()) {
@@ -193,6 +202,15 @@ class TabSwitcherViewModel @Inject constructor(
         viewModelScope.launch {
             isTabLongPressMenuEnabled = withContext(dispatcherProvider.io()) {
                 tabManagerFeatureFlags.tabLongPressMenu().isEnabled()
+            }
+        }
+        viewModelScope.launch {
+            duckAiAskActions.filterNotNull().collectLatest { askActions ->
+                askableTabIds = emptySet()
+                if (!askActions.canAskAboutTabs()) return@collectLatest
+                tabRepositoryFlow.flatMapLatest { it.flowTabs.debounce(100.milliseconds) }.collectLatest { tabs ->
+                    askableTabIds = askActions.askableTabs(tabs.map { it.tabId }).toSet()
+                }
             }
         }
     }
@@ -275,6 +293,7 @@ class TabSwitcherViewModel @Inject constructor(
         data object DismissSnackbar : Command()
         data object SwitchToRegularModeAndClose : Command()
         data object ShowDuckAiChatsMenu : Command()
+        data object ShowTabsNotAttachableMessage : Command()
 
         /**
          * Closes the tab manager and shows [tabId], growing it in with [motion].
@@ -516,6 +535,11 @@ class TabSwitcherViewModel @Inject constructor(
         }
     }
 
+    /** Called by every activity instance that hosts this view model, with the actions of that activity's browser mode. */
+    fun onDuckAiAskActionsAvailable(askActions: DuckAiAskActions) {
+        duckAiAskActions.value = askActions
+    }
+
     fun tabContextMenu(tabId: String): TabContextMenu? {
         if (!isTabLongPressMenuEnabled || viewState.value.mode is Selection) return null
         val tab = tabs.firstOrNull { it.id == tabId } ?: return null
@@ -525,6 +549,7 @@ class TabSwitcherViewModel @Inject constructor(
             showShare = !tab.isNewTabPage,
             showBookmark = !tab.isNewTabPage,
             showCloseOthers = tabs.size > 1,
+            showAskAboutPage = tabId in askableTabIds,
         )
     }
 
@@ -553,9 +578,20 @@ class TabSwitcherViewModel @Inject constructor(
         when (action) {
             TabContextMenuAction.SHARE -> shareTabs(listOf(tab))
             TabContextMenuAction.BOOKMARK -> command.value = BookmarkTabsRequest(listOf(tabId))
+            TabContextMenuAction.ASK_ABOUT_PAGE -> askAboutTabs(listOf(tabId), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS)
             TabContextMenuAction.SELECT -> _viewState.update { it.copy(mode = Selection(selectedTabs = listOf(tabId))) }
             TabContextMenuAction.CLOSE -> onTabCloseInNormalModeRequested(tab, firesClosePixel = false)
             TabContextMenuAction.CLOSE_OTHERS -> closeOtherTabs(listOf(tabId))
+        }
+    }
+
+    private fun askAboutTabs(
+        tabIds: List<String>,
+        entryPoint: DuckChatEntryPoint,
+    ) {
+        val askActions = duckAiAskActions.value ?: return
+        viewModelScope.launch {
+            command.value = if (askActions.askAboutTabs(tabIds, entryPoint) > 0) Command.Close else Command.ShowTabsNotAttachableMessage
         }
     }
 
@@ -930,11 +966,13 @@ class TabSwitcherViewModel @Inject constructor(
         val showShare: Boolean,
         val showBookmark: Boolean,
         val showCloseOthers: Boolean,
+        val showAskAboutPage: Boolean = false,
     )
 
     enum class TabContextMenuAction(val pixelValue: String) {
         SHARE("share"),
         BOOKMARK("bookmark"),
+        ASK_ABOUT_PAGE("ask_about_page"),
         SELECT("select"),
         CLOSE("close"),
         CLOSE_OTHERS("close_others"),

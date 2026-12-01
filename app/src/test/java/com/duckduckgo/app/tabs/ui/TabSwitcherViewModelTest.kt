@@ -75,6 +75,7 @@ import com.duckduckgo.common.test.blockingObserve
 import com.duckduckgo.common.ui.DuckDuckGoTheme
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeature
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiSessionCallback
 import com.duckduckgo.duckchat.api.DuckAiSessionExitTrigger
@@ -190,6 +191,7 @@ class TabSwitcherViewModelTest {
     private val mockTabTitleResolver: TabTitleResolver = mock()
 
     private val mockDuckAiSessionCallback: DuckAiSessionCallback = mock()
+    private val mockDuckAiAskActions: DuckAiAskActions = mock()
     private val tabManagerFeatureFlags = FakeFeatureToggleFactory.create(TabManagerFeatureFlags::class.java)
     private val newTabTransitionConfigProvider: NewTabTransitionConfigProvider = mock()
     private val swipingTabsFeature = FakeFeatureToggleFactory.create(SwipingTabsFeature::class.java)
@@ -1314,6 +1316,7 @@ class TabSwitcherViewModelTest {
         val expectedPixelValues = mapOf(
             TabContextMenuAction.SHARE to "share",
             TabContextMenuAction.BOOKMARK to "bookmark",
+            TabContextMenuAction.ASK_ABOUT_PAGE to "ask_about_page",
             TabContextMenuAction.SELECT to "select",
             TabContextMenuAction.CLOSE to "close",
             TabContextMenuAction.CLOSE_OTHERS to "close_others",
@@ -1325,6 +1328,71 @@ class TabSwitcherViewModelTest {
 
             verify(mockPixel).fire(AppPixelName.TAB_MANAGER_LONG_PRESS_MENU_ITEM_CLICKED, mapOf("action" to pixelValue))
         }
+    }
+
+    @Test
+    fun whenTabCanBeAskedAboutThenTabContextMenuOffersAskAboutPage() = runTest {
+        givenTabsCanBeAskedAbout(askableTabIds = listOf("1"))
+
+        assertTrue(testee.tabContextMenu("1")!!.showAskAboutPage)
+        assertFalse(testee.tabContextMenu("2")!!.showAskAboutPage)
+    }
+
+    @Test
+    fun whenAskingAboutTabsIsUnavailableThenTabContextMenuHidesAskAboutPage() = runTest {
+        givenTabsCanBeAskedAbout(askableTabIds = listOf("1"), available = false)
+
+        assertFalse(testee.tabContextMenu("1")!!.showAskAboutPage)
+    }
+
+    @Test
+    fun whenAskAboutPageTappedThenChatOpenedAboutThatTabAndSwitcherClosed() = runTest {
+        givenTabsCanBeAskedAbout(askableTabIds = listOf("1"))
+        whenever(mockDuckAiAskActions.askAboutTabs(listOf("1"), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS)).thenReturn(1)
+
+        testee.onTabContextMenuItemClicked("1", TabContextMenuAction.ASK_ABOUT_PAGE)
+
+        verify(mockDuckAiAskActions).askAboutTabs(listOf("1"), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS)
+        verify(mockCommandObserver).onChanged(commandCaptor.capture())
+        assertEquals(Command.Close, commandCaptor.lastValue)
+    }
+
+    @Test
+    fun whenAskAboutPageTappedAndNoTabAttachedThenMessageShownAndSwitcherStaysOpen() = runTest {
+        givenTabsCanBeAskedAbout(askableTabIds = listOf("1"))
+        whenever(mockDuckAiAskActions.askAboutTabs(any(), any())).thenReturn(0)
+
+        testee.onTabContextMenuItemClicked("1", TabContextMenuAction.ASK_ABOUT_PAGE)
+
+        verify(mockCommandObserver).onChanged(commandCaptor.capture())
+        assertEquals(listOf<Command>(Command.ShowTabsNotAttachableMessage), commandCaptor.allValues)
+    }
+
+    @Test
+    fun whenModeToggleRecreatesTheActivityThenTabsAreAskedAboutThroughTheNewActivitysActions() = runTest {
+        val fireTab = TabEntity("fire", url = "https://example.com", position = 0)
+        whenever(mockTabRepositoryProvider.forMode(BrowserMode.FIRE)).thenReturn(mockFireTabRepository)
+        whenever(mockFireTabRepository.flowTabs).thenReturn(flowOf(listOf(fireTab)))
+        whenever(mockFireTabRepository.flowSelectedTab).thenReturn(flowOf(fireTab))
+        whenever(mockFireTabRepository.flowDeletableTabs).thenReturn(flowOf(emptyList()))
+        whenever(mockFireTabRepository.tabSwitcherData).thenReturn(flowOf(tabSwitcherData))
+        // Each activity's actions only know the tabs of that activity's browser mode.
+        givenTabsCanBeAskedAbout(askableTabIds = listOf("1"))
+        val fireAskActions: DuckAiAskActions = mock()
+        whenever(fireAskActions.canAskAboutTabs()).thenReturn(true)
+        whenever(fireAskActions.askableTabs(listOf("fire"))).thenReturn(listOf("fire"))
+        whenever(fireAskActions.askAboutTabs(any(), any())).thenReturn(1)
+
+        currentModeFlow.value = BrowserMode.FIRE
+        advanceUntilIdle()
+        assertFalse(testee.tabContextMenu("fire")!!.showAskAboutPage)
+        testee.onDuckAiAskActionsAvailable(fireAskActions)
+        advanceUntilIdle()
+
+        assertTrue(testee.tabContextMenu("fire")!!.showAskAboutPage)
+        testee.onTabContextMenuItemClicked("fire", TabContextMenuAction.ASK_ABOUT_PAGE)
+        verify(fireAskActions).askAboutTabs(listOf("fire"), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS)
+        verify(mockDuckAiAskActions, never()).askAboutTabs(any(), any())
     }
 
     @Test
@@ -3213,6 +3281,18 @@ class TabSwitcherViewModelTest {
         tabManagerFeatureFlags.tabLongPressMenu().setRawStoredState(State(enable = enabled))
         initializeViewModel()
         prepareSelectionMode()
+    }
+
+    private suspend fun TestScope.givenTabsCanBeAskedAbout(
+        askableTabIds: List<String>,
+        available: Boolean = true,
+    ) {
+        whenever(mockDuckAiAskActions.canAskAboutTabs()).thenReturn(available)
+        whenever(mockDuckAiAskActions.askableTabs(any())).thenAnswer { invocation ->
+            invocation.getArgument<List<String>>(0).filter { it in askableTabIds }
+        }
+        givenTabLongPressMenuEnabled(true)
+        testee.onDuckAiAskActionsAvailable(mockDuckAiAskActions)
     }
 
     private class FakeUserBrowserProperties : UserBrowserProperties {
