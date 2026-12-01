@@ -37,6 +37,7 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -138,9 +139,10 @@ class RealDuckChatContextualDataStore @Inject constructor(
         }
     }
 
+    // The sheet's ViewModel can be cleared mid-reset; the old chat must not resume on the next open.
     override suspend fun resetTabChat(tabId: String) {
         contextualEntryPromptStore.clear(tabId)
-        withContext(dispatchers.io()) {
+        withContext(dispatchers.io() + NonCancellable) {
             store.edit { prefs ->
                 val updated =
                     load(prefs[Keys.TAB_CHAT_URLS])
