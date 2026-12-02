@@ -24,6 +24,7 @@ import android.view.View
 import android.widget.CompoundButton
 import android.widget.CompoundButton.OnCheckedChangeListener
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.activity.viewModels
 import androidx.core.app.ActivityCompat
 import androidx.core.os.BundleCompat
 import androidx.core.view.isGone
@@ -122,7 +123,9 @@ import com.duckduckgo.mobile.android.R as CommonR
 class SyncActivity : DuckDuckGoActivity() {
     private val binding by viewBinding<ActivitySyncBinding>()
 
-    private val viewModel by bindViewModel<SyncActivityViewModel>()
+    private val viewModel by viewModels<SyncActivityViewModel> {
+        SyncActivityViewModel.Factory.Provider(vmFactory, launchSource)
+    }
 
     @Inject
     lateinit var syncSettingsPlugin: Map<Int, SyncSettingsPlugin>
@@ -147,6 +150,9 @@ class SyncActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var authPromptRenderer: AuthPromptRenderer
+
+    @Inject
+    lateinit var vmFactory: SyncActivityViewModel.Factory
 
     private val startSyncFlowParams: SyncActivityStartSyncFlowInternal?
         get() = intent.getActivityParams(SyncActivityStartSyncFlowInternal::class.java)
@@ -301,7 +307,7 @@ class SyncActivity : DuckDuckGoActivity() {
     )
 
     private val syncThisDeviceListener = OnCheckedChangeListener { _, isChecked ->
-        if (isChecked) viewModel.onSyncThisDevice(launchSource)
+        if (isChecked) viewModel.onSyncThisDevice()
     }
 
     private val autoRestoreListener = OnCheckedChangeListener { _, isChecked ->
@@ -345,16 +351,15 @@ class SyncActivity : DuckDuckGoActivity() {
         authPromptRenderer.bind(viewModel.authPrompts)
 
         if (savedInstanceState == null) {
-            viewModel.onScreenOpened(launchSource)
+            viewModel.onScreenOpened()
             val setupUrl = syncSetupUrl
             val startSyncFlow = startSyncFlowParams
             when {
-                setupUrl != null -> viewModel.processSetupDeepLink(setupUrl, launchSource)
+                setupUrl != null -> viewModel.processSetupDeepLink(setupUrl)
                 startSyncFlow != null -> {
                     // The Sync flow opens only after a background check, so we hide the settings to stop them from flashing until it does.
                     // We can't rely solely on the view state for that, because it arrives asynchronously and misses the first frame.
                     binding.root.isInvisible = viewModel.processSourceDeepLink(
-                        launchSource = launchSource,
                         joinExistingAccount = startSyncFlow.joinExistingAccount,
                         offerDesktopApp = startSyncFlow.offerDesktopApp,
                     )
@@ -658,16 +663,16 @@ class SyncActivity : DuckDuckGoActivity() {
 
     private fun configureSyncWithAnotherDeviceCta() {
         binding.includeDisabledView.syncWithAnotherDeviceButton.setOnClickListener {
-            viewModel.onSyncWithAnotherDevice(launchSource)
+            viewModel.onSyncWithAnotherDevice()
         }
         binding.includeEnabledView.syncWithAnotherDeviceItem.setOnClickListener {
-            viewModel.onAddAnotherDevice(launchSource)
+            viewModel.onAddAnotherDevice()
         }
     }
 
     private fun configureRecoverDataCta() {
         binding.includeDisabledView.recoverDataItem.setOnClickListener {
-            viewModel.onRecoverYourSyncedData(launchSource)
+            viewModel.onRecoverYourSyncedData()
         }
     }
 
@@ -804,7 +809,7 @@ class SyncActivity : DuckDuckGoActivity() {
                 SyncWithDesktopBottomSheetDialog.Choice::class.java,
             )
             when (choice) {
-                SyncWithDesktopBottomSheetDialog.Choice.SyncWithDesktop -> viewModel.onSyncWithDesktopSelected(launchSource)
+                SyncWithDesktopBottomSheetDialog.Choice.SyncWithDesktop -> viewModel.onSyncWithDesktopSelected()
                 SyncWithDesktopBottomSheetDialog.Choice.NoDesktopApp -> viewModel.onNoDesktopAppSelected()
                 null -> Unit
             }
