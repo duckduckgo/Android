@@ -81,10 +81,10 @@ class OnboardingExperimentMetricsImplTest {
     }
 
     @Test
-    fun `when set default is tapped then sends the set default metric even without a download reason`() = runTest {
+    fun `when the default browser is set then sends the set default metric even without a download reason`() = runTest {
         givenDownloadReason(null)
 
-        testee.fireSetDefaultTappedMetric()
+        testee.fireDefaultBrowserSetMetric()
 
         assertSent("set_default" to Sent(NORMAL, mapOf("1" to listOf(window(0, 0)))))
     }
@@ -175,7 +175,7 @@ class OnboardingExperimentMetricsImplTest {
             givenDownloadReason(reason)
             testee.fireOnboardingCompletedMetric()
             testee.fireDownloadReasonSelectedMetric(reason)
-            testee.fireSetDefaultTappedMetric()
+            testee.fireDefaultBrowserSetMetric()
             testee.fireSearchMetrics()
             testee.fireDuckAiPromptMetrics()
             testee.fireAppUseMetrics()

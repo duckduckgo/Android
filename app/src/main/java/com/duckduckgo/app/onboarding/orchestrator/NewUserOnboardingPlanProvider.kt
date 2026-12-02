@@ -844,7 +844,6 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                             mapOf(PixelParameter.DEFAULT_BROWSER to (!showDefaultBrowserDialog).toString()),
                         )
                         onboardingPixelSender.fire(pixelName, OnboardingPixelAction.Clicked(engaged = true))
-                        onboardingExperimentMetrics.fireSetDefaultTappedMetric()
                         Advance
                     }
 
@@ -867,6 +866,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                         OnboardingPixelName.ONBOARDING_SET_DEFAULT,
                         OnboardingPixelAction.SetDefaultConfirmed(isDdgDefault = event.isDefaultBrowser),
                     )
+                    if (event.isDefaultBrowser) onboardingExperimentMetrics.fireDefaultBrowserSetMetric()
                     Advance
                 }
 

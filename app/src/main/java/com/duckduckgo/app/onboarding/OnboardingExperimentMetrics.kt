@@ -40,7 +40,7 @@ interface OnboardingExperimentMetrics {
 
     suspend fun fireDownloadReasonSelectedMetric(reason: DownloadReasonSelection)
 
-    suspend fun fireSetDefaultTappedMetric()
+    suspend fun fireDefaultBrowserSetMetric()
 
     suspend fun fireSearchMetrics()
 
@@ -69,7 +69,7 @@ class OnboardingExperimentMetricsImpl @Inject constructor(
         send("download_reason_selected_${reason.pixelToken}", MetricType.NORMAL, DOWNLOAD_REASON_SELECTED)
     }
 
-    override suspend fun fireSetDefaultTappedMetric() {
+    override suspend fun fireDefaultBrowserSetMetric() {
         send("set_default", MetricType.NORMAL, SET_DEFAULT)
     }
 

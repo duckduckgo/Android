@@ -323,9 +323,9 @@ class NewUserOnboardingPlanProviderTest {
         assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
         verify(pixel).fire(PREONBOARDING_CHOOSE_BROWSER_PRESSED, mapOf(PixelParameter.DEFAULT_BROWSER to "false"))
-        verify(onboardingExperimentMetrics).fireSetDefaultTappedMetric()
         assertStep(NewUserOnboardingStepIds.DEFAULT_BROWSER_PROMPT)
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
+        verify(onboardingExperimentMetrics, never()).fireDefaultBrowserSetMetric()
         assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
         orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_BOTTOM))
         verify(settingsDataStore).omnibarType = OmnibarType.SINGLE_BOTTOM
@@ -1216,7 +1216,7 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         verify(pixel).fire(PREONBOARDING_CHOOSE_BROWSER_PRESSED, mapOf(PixelParameter.DEFAULT_BROWSER to "true"))
-        verify(onboardingExperimentMetrics).fireSetDefaultTappedMetric()
+        verify(onboardingExperimentMetrics, never()).fireDefaultBrowserSetMetric()
         // default_browser_prompt precondition false -> skipped -> address bar still shown.
         assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
     }
@@ -1659,6 +1659,7 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = true))
         verify(onboardingPixelSender).fire(ONBOARDING_SET_DEFAULT, OnboardingPixelAction.SetDefaultConfirmed(isDdgDefault = true))
+        verify(onboardingExperimentMetrics).fireDefaultBrowserSetMetric()
     }
 
     @Test

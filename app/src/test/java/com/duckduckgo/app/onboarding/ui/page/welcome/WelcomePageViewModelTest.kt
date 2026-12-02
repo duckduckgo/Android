@@ -27,6 +27,7 @@ import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.global.DefaultRoleBrowserDialog
 import com.duckduckgo.app.global.install.AppInstallStore
 import com.duckduckgo.app.onboarding.CustomAiOnboardingStore
+import com.duckduckgo.app.onboarding.OnboardingExperimentMetrics
 import com.duckduckgo.app.onboarding.TestOption
 import com.duckduckgo.app.onboarding.orchestrator.DeviceMigrationPlanProvider
 import com.duckduckgo.app.onboarding.orchestrator.NewUserBrowserActivityAction
@@ -98,6 +99,7 @@ class WelcomePageViewModelTest {
     private val mockDefaultRoleBrowserDialog: DefaultRoleBrowserDialog = mock()
     private val mockContext: Context = mock()
     private val pixel: Pixel = mock()
+    private val mockOnboardingExperimentMetrics: OnboardingExperimentMetrics = mock()
     private val mockAppInstallStore: AppInstallStore = mock()
     private val mockWidgetCapabilities: WidgetCapabilities = mock()
     private val mockDefaultBrowserDetector: DefaultBrowserDetector = mock()
@@ -173,6 +175,7 @@ class WelcomePageViewModelTest {
         appInstallStore = mockAppInstallStore,
         customAiOnboardingStore = customAiOnboardingStore,
         importPasswords = mockImportPasswords,
+        onboardingExperimentMetrics = mockOnboardingExperimentMetrics,
     )
 
     // A one-step plan that renders [dialog]. By default the step records every event it is handed and stays put,
@@ -718,6 +721,17 @@ class WelcomePageViewModelTest {
 
         verify(mockDefaultRoleBrowserDialog).dialogShown()
         verify(mockAppInstallStore).defaultBrowser = true
+    }
+
+    @Test
+    fun `sends the set default experiment metric when quick setup sets the default browser`() = runTest {
+        val testee = startAt(quickSetupDialog)
+        advanceUntilIdle()
+
+        testee.onQuickSetupDefaultBrowserSet()
+        advanceUntilIdle()
+
+        verify(mockOnboardingExperimentMetrics).fireDefaultBrowserSetMetric()
     }
 
     @Test
