@@ -53,9 +53,7 @@ import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
-import com.duckduckgo.common.ui.view.hide
 import com.duckduckgo.common.ui.view.makeSnackbarWithNoBottomInset
-import com.duckduckgo.common.ui.view.show
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
@@ -87,6 +85,7 @@ import com.duckduckgo.subscriptions.api.SubscriptionScreens.SubscriptionPurchase
 import com.duckduckgo.subscriptions.api.SubscriptionScreens.SubscriptionUpgrade
 import com.duckduckgo.subscriptions.api.Subscriptions
 import com.duckduckgo.subscriptions.impl.PurchaseExperiments
+import com.duckduckgo.subscriptions.impl.R.drawable
 import com.duckduckgo.subscriptions.impl.R.plurals
 import com.duckduckgo.subscriptions.impl.R.string
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.FEATURE_PAGE_QUERY_PARAM_KEY
@@ -551,19 +550,12 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
     }
 
     private fun updateToolbarTitle(config: ToolbarConfig) {
+        supportActionBar?.setDisplayShowTitleEnabled(true)
         when (config) {
-            is CustomTitle -> {
-                supportActionBar?.setDisplayShowTitleEnabled(true)
-                binding.includeToolbar.logoToolbar.hide()
-                binding.includeToolbar.titleToolbar.hide()
-                title = config.title
-            }
+            is CustomTitle -> title = config.title
             DaxSubscription -> {
-                supportActionBar?.setDisplayShowTitleEnabled(false)
-                binding.includeToolbar.logoToolbar.show()
-                binding.includeToolbar.titleToolbar.show()
-                title = null
-                binding.includeToolbar.titleToolbar.text = getString(string.ddg_subscription)
+                title = getString(string.ddg_subscription)
+                toolbar.setLogo(drawable.ic_subs_toolbar_logo_with_gap)
                 toolbar.setNavigationOnClickListener { onBackPressed() }
             }
         }
