@@ -115,8 +115,7 @@ class RealSegmentSkipUserPreferences @Inject constructor(
         dataStore.data,
         feature.mvpEnabled().enabled(),
     ) { prefs, mvpEnabled ->
-        prefs[KEY_MODE]?.let { stored -> SegmentSkipMode.entries.firstOrNull { it.name == stored } }
-            ?: defaultMode(mvpEnabled)
+        prefs.segmentSkipMode(mvpEnabled)
     }
         .catch { cause ->
             if (cause !is IOException) throw cause
@@ -133,11 +132,12 @@ class RealSegmentSkipUserPreferences @Inject constructor(
             var changed = false
             val saved = try {
                 dataStore.edit { prefs ->
-                    val previous = prefs[KEY_MODE]?.let { stored ->
-                        SegmentSkipMode.entries.firstOrNull { it.name == stored }
-                    } ?: defaultMode(feature.mvpEnabled().isEnabled())
+                    val previous = prefs.segmentSkipMode(feature.mvpEnabled().isEnabled())
                     changed = previous != mode
                     prefs[KEY_MODE] = mode.name
+                    if ((previous == SegmentSkipMode.OFF) != (mode == SegmentSkipMode.OFF)) {
+                        prefs.resetSegmentSkipSchedule(enabled = mode != SegmentSkipMode.OFF)
+                    }
                     if (mode != SegmentSkipMode.OFF && previous == SegmentSkipMode.OFF) {
                         prefs[KEY_CONSENT] = userConsent
                     }
@@ -153,13 +153,15 @@ class RealSegmentSkipUserPreferences @Inject constructor(
 
     private fun Preferences.hasStoredConsent(): Boolean = this[KEY_CONSENT] == true && this[KEY_MODE] != SegmentSkipMode.OFF.name
 
-    private fun defaultMode(mvpEnabled: Boolean): SegmentSkipMode =
-        if (mvpEnabled) SegmentSkipMode.ALWAYS_ASK else SegmentSkipMode.OFF
-
     private companion object {
         const val CONSENT_READ_ATTEMPTS = 3
         const val CONSENT_READ_RETRY_MILLIS = 1_000L
         val KEY_CONSENT = booleanPreferencesKey("segment_skip_telemetry_consent")
-        val KEY_MODE = stringPreferencesKey("segment_skip_mode")
     }
 }
+
+internal fun Preferences.segmentSkipMode(mvpEnabled: Boolean): SegmentSkipMode =
+    this[KEY_MODE]?.let { stored -> SegmentSkipMode.entries.firstOrNull { it.name == stored } }
+        ?: if (mvpEnabled) SegmentSkipMode.ALWAYS_ASK else SegmentSkipMode.OFF
+
+private val KEY_MODE = stringPreferencesKey("segment_skip_mode")
