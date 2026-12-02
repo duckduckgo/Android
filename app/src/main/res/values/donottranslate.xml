@@ -105,4 +105,6 @@
 
     <string name="duckAiHomeButtonContentDescription" instruction="Button in a Duck.ai chat that opens a new tab to search">Home</string>
 
+    <string name="duckAiHomeButtonContentDescription" instruction="Button in a Duck.ai chat that opens a new tab to search">Back</string>
+
 </resources>
