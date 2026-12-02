@@ -377,6 +377,11 @@ enum class SubscriptionPixel(
         withSuffix = false,
         includedParameters = setOf(APP_VERSION),
     ),
+    PLAY_PRODUCTS_UNAVAILABLE(
+        baseName = "m_subscription_play_products_unavailable",
+        type = Daily(),
+        includedParameters = setOf(APP_VERSION),
+    ),
     ;
 
     constructor(
@@ -402,6 +407,7 @@ object SubscriptionPixelParameter {
     const val PRIVACY_DASHBOARD_EVER_OPENED = "privacy_dashboard_opened"
     const val SUBSCRIPTION_PROMO_SHOWN = "subscription_promo_shown"
     const val FREE_TRIAL = "free_trial"
+    const val INSTALLER = "installer"
 }
 
 internal val PixelType.pixelNameSuffix: String

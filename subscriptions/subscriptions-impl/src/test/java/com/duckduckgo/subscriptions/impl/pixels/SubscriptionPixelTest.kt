@@ -12,6 +12,7 @@ import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SE
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SEEN_D30
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SEEN_D7
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_SHOWN_FIRST_TIME
+import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PLAY_PRODUCTS_UNAVAILABLE
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PURCHASE_SUCCESS_ORIGIN
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_EXPIRATION_REMINDER_NOT_FIRED_INACTIVE_SUBSCRIPTION
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_EXPIRATION_REMINDER_NOT_FIRED_PERMISSIONS_REJECTED
@@ -62,6 +63,7 @@ class SubscriptionPixelTest(
                 SUBSCRIPTION_SETTINGS_WITHDRAWAL_DIALOG_DISMISS,
                 SUBSCRIPTION_SETTINGS_UNDO_CANCELLATION_SHOWN,
                 SUBSCRIPTION_SETTINGS_UNDO_CANCELLATION_CLICK,
+                PLAY_PRODUCTS_UNAVAILABLE,
             ),
         )
 
