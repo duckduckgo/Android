@@ -93,7 +93,7 @@ class AttachmentViewModel @Inject constructor(
     private val textSelectionRepository: TextSelectionRepository,
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder,
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
-    duckChatFeature: DuckChatFeature,
+    private val duckChatFeature: DuckChatFeature,
 ) : ViewModel() {
 
     var textSelectionsTabId: String? = null
@@ -103,6 +103,7 @@ class AttachmentViewModel @Inject constructor(
     enum class ImageSource(val pixelValue: String) {
         CAMERA("camera"),
         PHOTO_LIBRARY("photo_library"),
+        PASTE("paste"),
     }
 
     data class AttachmentState(
@@ -142,8 +143,6 @@ class AttachmentViewModel @Inject constructor(
     private val _textSelectionLimitReached = MutableStateFlow(false)
     private val _pastedTexts = MutableStateFlow<List<PastedText>>(emptyList())
     private val typedLength = MutableStateFlow(0)
-    private val pastedTextEnabled: StateFlow<Boolean> = duckChatFeature.nativeInputPastedText().enabled()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val isDuckAiModeFlow: StateFlow<Boolean> = nativeInputStateProvider.state
         .map { it.inputContext != NativeInputState.InputContext.BROWSER }
@@ -169,9 +168,9 @@ class AttachmentViewModel @Inject constructor(
         },
         combine(limitsHandler.conversationImagesSent, limitsHandler.conversationFilesUsed) { imgSent, filesUsed -> Pair(imgSent, filesUsed) },
         isDuckAiModeFlow,
-        combine(_pastedTexts, typedLength, pastedTextEnabled, ::Triple),
+        combine(_pastedTexts, typedLength, ::Pair),
     ) { (images, files, pageContext, selections, selectionLimitReached), modelState, (conversationImagesSent, conversationFilesUsed), isDuckAiMode,
-        (pastes, typed, pasteEnabled),
+        (pastes, typed),
         ->
         val conversationFilesSent = conversationFilesUsed.count
         val conversationFileSizeSentBytes = conversationFilesUsed.sizeBytes
@@ -184,7 +183,7 @@ class AttachmentViewModel @Inject constructor(
         val totalImages = currentImageCount + if (isDuckAiMode) conversationImagesSent else 0
         val totalFiles = files.size + if (isDuckAiMode) conversationFilesSent else 0
         val totalFileSizeBytes = files.sumOf { it.sizeBytes } + if (isDuckAiMode) conversationFileSizeSentBytes else 0L
-        val promptLength = if (pasteEnabled) {
+        val promptLength = if (duckChatFeature.nativeInputPastedText().isEnabled()) {
             PromptLimits.evaluate(typed, pastes, hasImage = images.isNotEmpty(), maxCharactersWithImage = imageLimits.maxInputCharsWithAttachments)
         } else {
             null
@@ -291,7 +290,7 @@ class AttachmentViewModel @Inject constructor(
         }
     }
 
-    fun onMixedAttachmentsPicked(uris: List<Uri>) {
+    fun onMixedAttachmentsPicked(uris: List<Uri>, imageSource: ImageSource, entryPoint: AttachmentEntryPoint) {
         viewModelScope.launch {
             val imageUris = withContext(dispatchers.io()) {
                 uris.filter { context.contentResolver.getType(it)?.startsWith("image/") == true }
@@ -304,16 +303,16 @@ class AttachmentViewModel @Inject constructor(
                     return@forEach
                 }
                 imageAttachments.update { it + attachment }
-                fireImageAcceptedOrRejectedPixel(ImageSource.PHOTO_LIBRARY)
+                fireImageAcceptedOrRejectedPixel(imageSource)
             }
             for (uri in fileUris) {
                 val attachment = fileAttachmentProcessor.processFile(context, uri)
                 if (attachment == null) {
-                    duckChatPixels.fireFileValidationFailed(FILE_VALIDATION_OTHER, surface.value, AttachmentEntryPoint.SHARE)
+                    duckChatPixels.fireFileValidationFailed(FILE_VALIDATION_OTHER, surface.value, entryPoint)
                     continue
                 }
                 _fileAttachments.update { it + attachment }
-                fireFileAcceptedOrRejectedPixel(attachment, AttachmentEntryPoint.SHARE)
+                fireFileAcceptedOrRejectedPixel(attachment, entryPoint)
             }
         }
     }
@@ -416,11 +415,21 @@ class AttachmentViewModel @Inject constructor(
             bindTextSelections(tabId)
         }
 
-        if (files.isEmpty()) return
+        attachFromOtherApp(files, ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
+    }
+
+    fun onContentPasted(uris: List<Uri>): Boolean {
+        if (!duckChatFeature.nativeInputPasteAttachments().isEnabled()) return false
+        attachFromOtherApp(uris, ImageSource.PASTE, AttachmentEntryPoint.PASTE)
+        return true
+    }
+
+    private fun attachFromOtherApp(uris: List<Uri>, imageSource: ImageSource, entryPoint: AttachmentEntryPoint) {
+        if (uris.isEmpty()) return
         viewModelScope.launch {
             val modelState = modelManager.modelState.first { it.models.isNotEmpty() }
-            val attachable = withContext(dispatchers.io()) { files.filter { it.isAllowedSource() && it.isAttachable(modelState) } }
-            if (attachable.isNotEmpty()) onMixedAttachmentsPicked(attachable)
+            val attachable = withContext(dispatchers.io()) { uris.filter { it.isAllowedSource() && it.isAttachable(modelState) } }
+            if (attachable.isNotEmpty()) onMixedAttachmentsPicked(attachable, imageSource, entryPoint)
         }
     }
 
@@ -472,7 +481,7 @@ class AttachmentViewModel @Inject constructor(
     }
 
     fun onTextInserted(text: CharSequence): Boolean {
-        if (!pastedTextEnabled.value || !PromptLimits.convertsToPastedText(text)) return false
+        if (!duckChatFeature.nativeInputPastedText().isEnabled() || !PromptLimits.convertsToPastedText(text)) return false
         _pastedTexts.update { it + PastedText(id = UUID.randomUUID().toString(), content = text.toString()) }
         return true
     }
