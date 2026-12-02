@@ -1,22 +1,22 @@
 {
     "onboarding_completed": {
-        "description": "User reached the end-of-journey dialog (onboarding completed) on D0 and D0-7",
+        "description": "User saw every required onboarding dialog, so the app stage became established. Not sent when the onboarding time limit ends onboarding. Sent on D0 and D0-7",
         "enum": ["1"]
     },
     "download_reason_onboarding_completed_search": {
-        "description": "User in the 'search' download-reason segment reached the end-of-journey dialog (onboarding completed) on D0 and D0-7",
+        "description": "User in the 'search' download-reason segment saw every required onboarding dialog, so the app stage became established. Not sent when the onboarding time limit ends onboarding. Sent on D0 and D0-7",
         "enum": ["1"]
     },
     "download_reason_onboarding_completed_ai-chat": {
-        "description": "User in the 'ai-chat' download-reason segment reached the end-of-journey dialog (onboarding completed) on D0 and D0-7",
+        "description": "User in the 'ai-chat' download-reason segment saw every required onboarding dialog, so the app stage became established. Not sent when the onboarding time limit ends onboarding. Sent on D0 and D0-7",
         "enum": ["1"]
     },
     "download_reason_onboarding_completed_no-ai": {
-        "description": "User in the 'no-ai' download-reason segment reached the end-of-journey dialog (onboarding completed) on D0 and D0-7",
+        "description": "User in the 'no-ai' download-reason segment saw every required onboarding dialog, so the app stage became established. Not sent when the onboarding time limit ends onboarding. Sent on D0 and D0-7",
         "enum": ["1"]
     },
     "download_reason_onboarding_completed_ad-blocking": {
-        "description": "User in the 'ad-blocking' download-reason segment reached the end-of-journey dialog (onboarding completed) on D0 and D0-7",
+        "description": "User in the 'ad-blocking' download-reason segment saw every required onboarding dialog, so the app stage became established. Not sent when the onboarding time limit ends onboarding. Sent on D0 and D0-7",
         "enum": ["1"]
     },
     "set_default": {
