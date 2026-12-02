@@ -69,7 +69,7 @@ class RealSegmentSkip @Inject constructor(
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) : SegmentSkip {
 
-    private val config = combine(userPreferences.modeFlow(), segmentSkipFeature.mvpEnabled().enabled()) { mode, enabled ->
+    private val config = combine(userPreferences.modeFlow(), segmentSkipFeature.availableFlow()) { mode, enabled ->
         SegmentSkipConfig(
             enabled = enabled && mode != SegmentSkipMode.OFF,
             skipMode = if (mode == SegmentSkipMode.ALWAYS_SKIP) SegmentSkipSkipMode.AUTO else SegmentSkipSkipMode.MANUAL,
@@ -98,7 +98,7 @@ class RealSegmentSkip @Inject constructor(
 
     override suspend fun setMode(mode: SegmentSkipMode, userConsent: Boolean): Boolean = userPreferences.setMode(mode, userConsent)
 
-    private fun isEnabled(): Boolean = segmentSkipFeature.mvpEnabled().isEnabled()
+    private fun isEnabled(): Boolean = segmentSkipFeature.isAvailable()
 
     private companion object {
         const val HASH_PREFIX_LENGTH = 4

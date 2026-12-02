@@ -23,8 +23,10 @@ import com.duckduckgo.pagetranslation.impl.session.SessionState
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.mockito.kotlin.doReturn
@@ -33,43 +35,44 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class VisibleTabHolderTest {
+class TabMenusTest {
 
     private val pair = LanguagePair("es", "en")
-    private val holder = RealVisibleTabHolder(TestScope(UnconfinedTestDispatcher()))
+    private val tabMenus = RealTabMenus(TestScope(UnconfinedTestDispatcher()))
 
     private class FakeSource : TranslationMenuSource {
         override val menuOffer = MutableStateFlow(TranslationOffer.BannerAndMenuRow)
         override val pair = MutableStateFlow<LanguagePair?>(LanguagePair("es", "en"))
         override val state = MutableStateFlow<SessionState>(SessionState.Idle)
-        var showOriginalCalls = 0
-        override fun showOriginal() {
-            showOriginalCalls++
-        }
+        override fun showOriginal() = Unit
     }
 
-    private val source = FakeSource()
     private lateinit var tabTranslation: TabTranslation
 
     private fun createTab(state: SessionState = SessionState.Idle) = createTab(MutableStateFlow(state))
 
     private fun createTab(states: MutableStateFlow<SessionState>): TabMenu {
         tabTranslation = mock { on { state } doReturn states }
-        return TabMenu(source, tabTranslation, holder, RealTranslationMenuViewStateResolver())
+        return TabMenu(FakeSource(), tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())
+    }
+
+    private fun attached(tabId: String, state: SessionState = SessionState.Idle): TabMenu = createTab(state).also {
+        it.onTabStateChanged(isVisible = false, TabContent.WebPage)
+        it.onAttached(tabId)
     }
 
     private val translate = TranslationMenuViewState.Translate("en", enabled = true)
 
     @Test
     fun whenNoTabIsVisibleThenHidden() {
-        assertEquals(TranslationMenuViewState.Hidden, holder.viewState.value)
+        assertEquals(TranslationMenuViewState.Hidden, tabMenus.visibleViewState.value)
     }
 
     @Test
     fun whenTabBecomesVisibleThenItsRowIsExposed() {
         createTab().onTabStateChanged(isVisible = true, TabContent.WebPage)
 
-        assertEquals(translate, holder.viewState.value)
+        assertEquals(translate, tabMenus.visibleViewState.value)
     }
 
     @Test
@@ -79,7 +82,7 @@ class VisibleTabHolderTest {
 
         states.value = SessionState.Translated
 
-        assertEquals(TranslationMenuViewState.ShowOriginal, holder.viewState.value)
+        assertEquals(TranslationMenuViewState.ShowOriginal, tabMenus.visibleViewState.value)
     }
 
     @Test
@@ -88,7 +91,7 @@ class VisibleTabHolderTest {
         tab.onTabStateChanged(isVisible = true, TabContent.WebPage)
         tab.onTabStateChanged(isVisible = false, TabContent.WebPage)
 
-        assertEquals(TranslationMenuViewState.Hidden, holder.viewState.value)
+        assertEquals(TranslationMenuViewState.Hidden, tabMenus.visibleViewState.value)
     }
 
     @Test
@@ -100,7 +103,7 @@ class VisibleTabHolderTest {
         new.onTabStateChanged(isVisible = true, TabContent.WebPage)
         old.onTabStateChanged(isVisible = false, TabContent.WebPage)
 
-        assertEquals(translate, holder.viewState.value)
+        assertEquals(translate, tabMenus.visibleViewState.value)
     }
 
     @Test
@@ -112,7 +115,7 @@ class VisibleTabHolderTest {
         old.onTabStateChanged(isVisible = false, TabContent.WebPage)
         new.onTabStateChanged(isVisible = true, TabContent.WebPage)
 
-        assertEquals(translate, holder.viewState.value)
+        assertEquals(translate, tabMenus.visibleViewState.value)
     }
 
     @Test
@@ -122,7 +125,7 @@ class VisibleTabHolderTest {
 
         tab.onTabStateChanged(isVisible = true, TabContent.Pdf)
 
-        assertEquals(TranslationMenuViewState.Hidden, holder.viewState.value)
+        assertEquals(TranslationMenuViewState.Hidden, tabMenus.visibleViewState.value)
     }
 
     @Test
@@ -131,10 +134,10 @@ class VisibleTabHolderTest {
         tab.onTabStateChanged(isVisible = true, TabContent.WebPage)
 
         tab.onDetached()
-        assertEquals(TranslationMenuViewState.Hidden, holder.viewState.value)
+        assertEquals(TranslationMenuViewState.Hidden, tabMenus.visibleViewState.value)
 
-        tab.onAttached()
-        assertEquals(translate, holder.viewState.value)
+        tab.onAttached("tab")
+        assertEquals(translate, tabMenus.visibleViewState.value)
     }
 
     @Test
@@ -142,16 +145,16 @@ class VisibleTabHolderTest {
         val tab = createTab()
         tab.onTabStateChanged(isVisible = false, TabContent.WebPage)
 
-        tab.onAttached()
+        tab.onAttached("tab")
 
-        assertEquals(TranslationMenuViewState.Hidden, holder.viewState.value)
+        assertEquals(TranslationMenuViewState.Hidden, tabMenus.visibleViewState.value)
     }
 
     @Test
     fun whenRowTappedOnEnabledTranslateThenTranslatesThePair() {
         createTab().onTabStateChanged(isVisible = true, TabContent.WebPage)
 
-        holder.onRowTapped()
+        tabMenus.onRowTapped()
 
         verify(tabTranslation).translate(pair)
     }
@@ -160,7 +163,7 @@ class VisibleTabHolderTest {
     fun whenRowTappedWhileDownloadingThenNothingHappens() {
         createTab(SessionState.Downloading(progress = 0f)).onTabStateChanged(isVisible = true, TabContent.WebPage)
 
-        holder.onRowTapped()
+        tabMenus.onRowTapped()
 
         verify(tabTranslation, never()).translate(pair)
     }
@@ -169,8 +172,49 @@ class VisibleTabHolderTest {
     fun whenRowTappedOnShowOriginalThenShowsOriginal() {
         createTab(SessionState.Translated).onTabStateChanged(isVisible = true, TabContent.WebPage)
 
-        holder.onRowTapped()
+        tabMenus.onRowTapped()
 
-        assertEquals(1, source.showOriginalCalls)
+        verify(tabTranslation).showOriginal()
+    }
+
+    @Test
+    fun whenTabShowsBeforeAttachingThenItsRowIsExposedByIdOnceAttached() = runTest {
+        val tab = createTab()
+        tab.onTabStateChanged(isVisible = true, TabContent.WebPage)
+        assertEquals(TranslationMenuViewState.Hidden, tabMenus.viewState("A").first())
+
+        tab.onAttached("A")
+
+        assertEquals(translate, tabMenus.viewState("A").first())
+        assertEquals(translate, tabMenus.visibleViewState.value)
+    }
+
+    @Test
+    fun whenTabsAreAttachedThenEachIdExposesItsOwnRow() = runTest {
+        attached("A", SessionState.Translated)
+        attached("B")
+
+        assertEquals(TranslationMenuViewState.ShowOriginal, tabMenus.viewState("A").first())
+        assertEquals(translate, tabMenus.viewState("B").first())
+        assertEquals(TranslationMenuViewState.Hidden, tabMenus.viewState("C").first())
+    }
+
+    @Test
+    fun whenOldTabDetachesAfterNewOneAttachedForTheSameIdThenNewOneIsKept() = runTest {
+        val old = attached("A", SessionState.Translated)
+        attached("A", SessionState.Translated)
+
+        old.onDetached()
+
+        assertEquals(TranslationMenuViewState.ShowOriginal, tabMenus.viewState("A").first())
+    }
+
+    @Test
+    fun whenTabDetachesThenItsIdIsHidden() = runTest {
+        val tab = attached("A")
+
+        tab.onDetached()
+
+        assertEquals(TranslationMenuViewState.Hidden, tabMenus.viewState("A").first())
     }
 }

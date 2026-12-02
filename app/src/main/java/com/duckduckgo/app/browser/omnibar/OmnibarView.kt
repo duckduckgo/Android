@@ -55,6 +55,7 @@ interface OmnibarView {
         animate: Boolean,
     )
     fun setMenuIcon(@DrawableRes resId: Int)
+    fun setMenuHighlighted(highlighted: Boolean)
     fun show()
     fun gone()
 }

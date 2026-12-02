@@ -56,6 +56,7 @@ Recipes reach their starting point the way a user does. `$V wait` for the first 
 | [app-tracking-protection.md](app-tracking-protection.md) | App Tracking Protection: onboarding and VPN consent, on/off, per-app protection, report forms, dev settings, blocking trackers in another app | App Tracking Protection |
 | [vpn.md](vpn.md) | Subscription VPN: connect, route traffic, disconnect, switch countries, exclude apps, and coexist with App Tracking Protection | Settings > VPN on a VPN-entitled emulator |
 | [sync.md](sync.md) | Sync & Backup: turning Sync on and off, the login audit log check after real syncs (app open, background), Device Activity; setup through a debug broadcast | Sync & Backup, Sync Dev Settings |
+| [segment-skip.md](segment-skip.md) | Segment Skip: the segmentSkip flags (parent, mvpEnabled, softLaunchEnabled), skip-mode settings, dataset download, the state pixel, Ask to Skip, controls, Always with Undo Skip, Never, and Duck Player | Settings > Ad Blocking, a YouTube video with Duck Player set to Never or Always |
 
 Without a recipe yet: bookmarks, page forms, the rest of Settings, onboarding, autofill and downloads.
 Duck.ai's paid models, PIR and ITR are outside this map. The subscription VPN recipe starts with an

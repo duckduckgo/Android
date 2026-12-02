@@ -948,9 +948,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Omitir</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Importar contraseñas de Google</string>
-    <string name="preOnboardingImportPasswordsBody">Google puede pedirte que inicies sesión o introduzcas tu contraseña para confirmar.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Importar desde Google</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Importa las contraseñas</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Las importaré desde Google o desde otro gestor de contraseñas. Puede que tengas que desbloquear el teléfono o iniciar sesión.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Importar contraseñas</string>
     <string name="preOnboardingImportCompleteTitle">Importación completada</string>
     <string name="preOnboardingImportCompleteCta">Continuar</string>
     <string name="preOnboardingImportCompleteParsingTitle">Importar contraseñas</string>
@@ -980,12 +980,6 @@
     <string name="downloadReasonPrimaryCta">Siguiente</string>
 
     <string name="searchPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[¡Estás en el lugar adecuado!<br/>Protecciones activadas.]]></string>
-
-    <string name="searchPathPreferenceSelectorTitle">Tu búsqueda, a tu manera.</string>
-    <string name="searchPathPreferenceHistoryPrimary">Historial de búsquedas</string>
-    <string name="searchPathPreferenceHistorySecondary">Mostrar los sitios visitados recientemente en las sugerencias de búsqueda. Privada, solo en tu dispositivo.</string>
-    <string name="searchPathPreferenceSafePrimary">Búsqueda segura</string>
-    <string name="searchPathPreferenceSafeSecondary">Omitir material cuestionable (principalmente para adultos) de los resultados.</string>
 
     <string name="searchPathInputPreviewTitle" instruction="Shown above the address bar, inviting the user to type a first search">¡Prueba ahora la búsqueda privada!</string>
 

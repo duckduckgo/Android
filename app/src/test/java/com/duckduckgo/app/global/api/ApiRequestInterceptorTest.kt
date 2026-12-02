@@ -31,6 +31,8 @@ import com.duckduckgo.user.agent.api.UserAgentInterceptor
 import com.duckduckgo.user.agent.api.UserAgentProvider
 import com.duckduckgo.user.agent.impl.RealUserAgentProvider
 import com.duckduckgo.user.agent.impl.UserAgent
+import okhttp3.Request
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -93,6 +95,18 @@ class ApiRequestInterceptorTest {
         val regex =
             "Mozilla/.* \\(Linux; Android.*\\) AppleWebKit/.* \\(KHTML, like Gecko\\) Chrome/.* Mobile Safari/.*".toRegex()
         assertTrue(header.matches(regex))
+    }
+
+    @Test
+    fun whenRequestAlreadyHasUserAgentThenItIsKeptAsTheOnlyUserAgent() {
+        val browserUserAgent = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/91.0.4472.120 Mobile Safari/537.36"
+        val chain = object : FakeChain("https://example.com/file.zip") {
+            override fun request(): Request = super.request().newBuilder().header(Header.USER_AGENT, browserUserAgent).build()
+        }
+
+        val response = testee.intercept(chain)
+
+        assertEquals(listOf(browserUserAgent), response.request.headers(Header.USER_AGENT))
     }
 
     fun provideUserAgentOverridePluginPoint(): PluginPoint<UserAgentInterceptor> {

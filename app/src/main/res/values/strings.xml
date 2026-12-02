@@ -947,9 +947,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Skip</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Import passwords from Google</string>
-    <string name="preOnboardingImportPasswordsBody">Google may ask you to sign in or enter your password to confirm.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Import From Google</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Import your passwords</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">I\'ll bring them over from Google or another password manager. You may need to unlock your phone or sign in.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Import Passwords</string>
     <string name="preOnboardingImportCompleteTitle">Import complete</string>
     <string name="preOnboardingImportCompleteCta">Continue</string>
     <string name="preOnboardingImportCompleteParsingTitle">Importing passwords</string>
@@ -979,12 +979,6 @@
     <string name="downloadReasonPrimaryCta">Next</string>
 
     <string name="searchPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[You\'re in the right place!<br/>Protections activated.]]></string>
-
-    <string name="searchPathPreferenceSelectorTitle">Your search, your way.</string>
-    <string name="searchPathPreferenceHistoryPrimary">Search History</string>
-    <string name="searchPathPreferenceHistorySecondary">Show recently visited sites in search suggestions. Private, only on your device.</string>
-    <string name="searchPathPreferenceSafePrimary">Safe Search</string>
-    <string name="searchPathPreferenceSafeSecondary">Omit questionable (mostly adult) material in results.</string>
 
     <string name="searchPathInputPreviewTitle" instruction="Shown above the address bar, inviting the user to type a first search">Now, try a private search!</string>
 

@@ -27,8 +27,10 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.net.toUri
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.common.utils.extensions.takeIfValidHeaderValue
 import com.duckduckgo.cookies.api.CookieManagerProvider
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.user.agent.api.UserAgentProvider
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
@@ -86,8 +88,14 @@ interface InlinePdfHandler {
      *   stale cached copy.
      * @param browserMode the browser mode whose cookie jar authenticates the download — the caller passes
      *   its own (frozen) mode so the request carries the cookies of the tab the PDF was opened in.
+     * @param isDesktop whether the tab is in desktop mode, so the request carries the same user agent as the tab.
      */
-    suspend fun downloadToCache(url: String, forceRefresh: Boolean = false, browserMode: BrowserMode): PdfDownloadResult
+    suspend fun downloadToCache(
+        url: String,
+        forceRefresh: Boolean = false,
+        browserMode: BrowserMode,
+        isDesktop: Boolean,
+    ): PdfDownloadResult
 
     /**
      * Extracts a sanitized filename from the PDF [url]'s last path segment.
@@ -137,6 +145,7 @@ class RealInlinePdfHandler @Inject constructor(
     @PdfOkHttpClient private val okHttpClient: OkHttpClient,
     private val cookieManagerProvider: CookieManagerProvider,
     private val dispatcherProvider: DispatcherProvider,
+    private val userAgentProvider: UserAgentProvider,
 ) : InlinePdfHandler {
 
     override fun classifyPdfRequest(url: String, contentDisposition: String?, mimeType: String): PdfRenderDecision {
@@ -166,6 +175,7 @@ class RealInlinePdfHandler @Inject constructor(
         url: String,
         forceRefresh: Boolean,
         browserMode: BrowserMode,
+        isDesktop: Boolean,
     ): PdfDownloadResult = withContext(dispatcherProvider.io()) {
         val fileName = extractFileName(url)
         val prefix = "${url.hashCode()}-"
@@ -179,7 +189,8 @@ class RealInlinePdfHandler @Inject constructor(
                 cached.setLastModified(System.currentTimeMillis())
                 return@withContext PdfDownloadResult.Success(Uri.fromFile(cached), readCertSidecar(cached))
             }
-            val requestBuilder = Request.Builder().url(url)
+            val requestBuilder = Request.Builder().url(url).header("Accept", "*/*")
+            userAgentProvider.userAgent(url, isDesktop).takeIfValidHeaderValue()?.let { requestBuilder.header("User-Agent", it) }
 
             // The Fire manager (ProfileStore-backed, @UiThread) resolves to null off-main until warmed,
             // so fall back to the main thread only in that cold case; getCookie itself is thread-safe.

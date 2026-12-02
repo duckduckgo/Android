@@ -948,9 +948,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Пропускане</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Импортиране на пароли от Google</string>
-    <string name="preOnboardingImportPasswordsBody">Google може да Ви помоли да влезете или да въведете паролата си, за да потвърдите.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Импортиране от Google</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Импортирайте паролите си</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Ще ги прехвърля от Google или от друг мениджър на пароли. Може да се наложи да отключите телефона си или да влезете в профила си.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Импортиране на пароли</string>
     <string name="preOnboardingImportCompleteTitle">Импортирането е завършено</string>
     <string name="preOnboardingImportCompleteCta">Продължаване</string>
     <string name="preOnboardingImportCompleteParsingTitle">Импортиране на пароли</string>
@@ -980,12 +980,6 @@
     <string name="downloadReasonPrimaryCta">Напред</string>
 
     <string name="searchPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Вие сте на правилното място!<br/>Защитите са активирани.]]></string>
-
-    <string name="searchPathPreferenceSelectorTitle">Вашето търсене, по Вашия начин.</string>
-    <string name="searchPathPreferenceHistoryPrimary">История на търсенето</string>
-    <string name="searchPathPreferenceHistorySecondary">Показване на наскоро посетени сайтове в предложенията за търсене. Поверително, само на Вашето устройство.</string>
-    <string name="searchPathPreferenceSafePrimary">Безопасно търсене</string>
-    <string name="searchPathPreferenceSafeSecondary">Пропускане съмнителен (главно за възрастни) материал в резултатите.</string>
 
     <string name="searchPathInputPreviewTitle" instruction="Shown above the address bar, inviting the user to type a first search">А сега изпробвайте поверително търсене!</string>
 

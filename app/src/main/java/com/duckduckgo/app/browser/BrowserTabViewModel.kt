@@ -206,6 +206,8 @@ import com.duckduckgo.app.browser.logindetection.LoginDetected
 import com.duckduckgo.app.browser.logindetection.NavigationAwareLoginDetector
 import com.duckduckgo.app.browser.logindetection.NavigationEvent
 import com.duckduckgo.app.browser.menu.BrowserMenuAcknowledgement
+import com.duckduckgo.app.browser.menu.BrowserMenuHighlight
+import com.duckduckgo.app.browser.menu.BrowserViewMode
 import com.duckduckgo.app.browser.menu.VpnMenuStateProvider
 import com.duckduckgo.app.browser.modals.NewTabPageModalPresenter
 import com.duckduckgo.app.browser.modals.NewTabPageModalPresenterRegistry
@@ -638,6 +640,7 @@ class BrowserTabViewModel @Inject constructor(
     private val duckAiSessionCallback: DuckAiSessionCallback,
     private val duckAiEntryCallback: Lazy<DuckAiEntryCallback>,
     private val browserMenuAcknowledgement: BrowserMenuAcknowledgement,
+    private val browserMenuHighlight: BrowserMenuHighlight,
     private val currentTimeProvider: CurrentTimeProvider,
     private val trackerStatsWriter: TrackerStatsWriter,
     private val suggestQueryTimingProvider: SuggestQueryTimingProvider,
@@ -650,6 +653,8 @@ class BrowserTabViewModel @Inject constructor(
     NewTabPageModalPresenter {
     private var buildingSiteFactoryJob: Job? = null
     private var pendingVoiceSessionEndJob: Job? = null
+    private var browserMenuHighlightJob: Job? = null
+    private val browserMenuViewMode = MutableStateFlow(BrowserViewMode.Browser)
     private var lastAutoCompleteState: AutoCompleteViewState? = null
 
     // Map<String, Map<String, JavaScriptReplyProxy>>() = Map<Origin, Map<location.href, JavaScriptReplyProxy>>()
@@ -1059,6 +1064,7 @@ class BrowserTabViewModel @Inject constructor(
         site = siteLiveData.value
 
         observePendingVoiceSessionEnd(tabId)
+        observeBrowserMenuHighlight(tabId)
 
         initialUrl?.let {
             // initialUrl is the previousUrl from previous session unless it's launched from an external app
@@ -1081,6 +1087,21 @@ class BrowserTabViewModel @Inject constructor(
         // Fallback timer is armed from pageFinished once duck.ai actually loads.
         suppressDuckAiOnboardingCta = true
         browserViewState.value = currentBrowserViewState().copy(isOmnibarLockedForOnboarding = true)
+    }
+
+    fun onBrowserMenuViewModeChanged(mode: BrowserViewMode) {
+        browserMenuViewMode.value = mode
+    }
+
+    private fun observeBrowserMenuHighlight(tabId: String) {
+        browserMenuHighlightJob?.cancel()
+        browserMenuHighlightJob = browserMenuViewMode
+            .flatMapLatest { mode -> browserMenuHighlight.shouldShowHighlight(tabId, mode) }
+            .distinctUntilChanged()
+            .onEach { highlight ->
+                browserViewState.value = currentBrowserViewState().copy(showBrowserMenuHighlight = highlight)
+            }
+            .launchIn(viewModelScope)
     }
 
     private fun observePendingVoiceSessionEnd(tabId: String) {
@@ -4050,13 +4071,6 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     fun onBrowserMenuClicked(isCustomTab: Boolean) {
-        val menuHighlighted = currentBrowserViewState().showMenuButton.isHighlighted()
-        if (menuHighlighted) {
-            browserViewState.value =
-                currentBrowserViewState().copy(
-                    showMenuButton = HighlightableButton.Visible(highlighted = false),
-                )
-        }
         command.value = LaunchPopupMenu(anchorToNavigationBar = !isCustomTab && omnibarRepository.omnibarType == OmnibarType.SPLIT)
     }
 
@@ -4649,7 +4663,12 @@ class BrowserTabViewModel @Inject constructor(
         pdfDownloadJob += viewModelScope.launch {
             // downloadToCache wraps its own work in withContext(io); viewModelScope.launch
             // defaults to Main, so we stay on Main for the LiveData updates below.
-            val result = inlinePdfHandler.downloadToCache(url, forceRefresh = forceRefresh, browserMode = browserMode)
+            val result = inlinePdfHandler.downloadToCache(
+                url,
+                forceRefresh = forceRefresh,
+                browserMode = browserMode,
+                isDesktop = currentBrowserViewState().isDesktopBrowsingMode,
+            )
             finishLoading(finalProgress = 100)
             when (result) {
                 is PdfDownloadResult.Success -> {

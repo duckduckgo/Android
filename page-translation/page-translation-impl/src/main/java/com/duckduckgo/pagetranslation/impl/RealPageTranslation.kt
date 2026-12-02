@@ -44,30 +44,37 @@ class RealPageTranslation @Inject constructor(
     private val tabMenu: TabMenu,
     private val messaging: PageTranslationMessaging,
     private val tabTranslation: TabTranslation,
+    private val tabTranslations: WebViewTabTranslations,
 ) : PageTranslation {
 
     override val progress: StateFlow<TranslationProgress> = MutableStateFlow(TranslationProgress.Idle)
 
     override fun getBannerView(context: Context): View = bannerFactory.create(context)
 
-    override fun attach(webView: WebView) {
-        tabTranslation.endSession()
+    override fun attach(tabId: String, webView: WebView) {
+        tabTranslation.onWebViewAttached()
+        attachedWebView.webView?.let(tabTranslations::remove)
         attachedWebView.attach(webView)
+        tabTranslations.put(webView, tabTranslation)
         messaging.register(webView)
         sheetPresenter.listen(webView)
-        tabMenu.onAttached()
+        tabMenu.onAttached(tabId)
     }
 
     override fun detach(webView: WebView) {
         if (attachedWebView.webView !== webView) return
 
         attachedWebView.detach(webView)
+        tabTranslations.remove(webView)
         tabMenu.onDetached()
         tabTranslation.endSession()
     }
 
     override fun onTabStateChanged(isVisible: Boolean, content: TabContent) {
         tabTranslation.setVisible(isVisible)
+
+        // only a web page can be translated, so content that replaces it, such as an error page or a PDF, ends its translation
+        if (content != TabContent.WebPage) tabTranslation.endSession()
         tabMenu.onTabStateChanged(isVisible, content)
     }
 }

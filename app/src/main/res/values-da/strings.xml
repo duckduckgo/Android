@@ -948,9 +948,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Spring over</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Importer adgangskoder fra Google</string>
-    <string name="preOnboardingImportPasswordsBody">Google kan bede dig om at logge ind eller indtaste din adgangskode for at bekræfte.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Importer fra Google</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Importer dine adgangskoder</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Jeg henter dem fra Google eller en anden adgangskodeadministrator. Det kan være nødvendigt at låse telefonen op eller logge ind.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Importer adgangskoder</string>
     <string name="preOnboardingImportCompleteTitle">Import er fuldført</string>
     <string name="preOnboardingImportCompleteCta">Forsæt</string>
     <string name="preOnboardingImportCompleteParsingTitle">Importerer adgangskoder</string>
@@ -980,12 +980,6 @@
     <string name="downloadReasonPrimaryCta">Næste</string>
 
     <string name="searchPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Du er kommet til det rette sted!<br/>Beskyttelse aktiveret.]]></string>
-
-    <string name="searchPathPreferenceSelectorTitle">Din søgning, på din måde.</string>
-    <string name="searchPathPreferenceHistoryPrimary">Søgehistorik</string>
-    <string name="searchPathPreferenceHistorySecondary">Vis nyligt besøgte websteder i søgeforslag. Privat, kun på din enhed.</string>
-    <string name="searchPathPreferenceSafePrimary">Sikker søgning</string>
-    <string name="searchPathPreferenceSafeSecondary">Udelad tvivlsomt (primært pornografisk) materiale fra resultaterne.</string>
 
     <string name="searchPathInputPreviewTitle" instruction="Shown above the address bar, inviting the user to type a first search">Prøv privat søgning nu!</string>
 

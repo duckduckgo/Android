@@ -984,9 +984,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Praleisti</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Importuokite slaptažodžius iš „Google“</string>
-    <string name="preOnboardingImportPasswordsBody">„Google“ gali paprašyti prisijungti arba įvesti slaptažodį patvirtinimui.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Importuokite iš „Google“</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Importuokite savo slaptažodžius</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Perkelsiu juos iš „Google“ ar kitos slaptažodžių tvarkyklės. Gali tekti atrakinti telefoną arba prisijungti.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Importuoti slaptažodžius</string>
     <string name="preOnboardingImportCompleteTitle">Importavimas baigtas</string>
     <string name="preOnboardingImportCompleteCta">Tęsti</string>
     <string name="preOnboardingImportCompleteParsingTitle">Importuojami slaptažodžiai</string>
@@ -1016,12 +1016,6 @@
     <string name="downloadReasonPrimaryCta">Kitas</string>
 
     <string name="searchPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Pataikei ten, kur reikia!<br/>Apsauga aktyvuota.]]></string>
-
-    <string name="searchPathPreferenceSelectorTitle">Tavo paieška – pagal tave.</string>
-    <string name="searchPathPreferenceHistoryPrimary">Paieškos istorija</string>
-    <string name="searchPathPreferenceHistorySecondary">Rodyk neseniai aplankytas svetaines paieškos pasiūlymuose. Privatu – tik tavo įrenginyje.</string>
-    <string name="searchPathPreferenceSafePrimary">Saugi paieška</string>
-    <string name="searchPathPreferenceSafeSecondary">Nerodyk abejotino (daugiausia suaugusiesiems skirto) turinio rezultatuose.</string>
 
     <string name="searchPathInputPreviewTitle" instruction="Shown above the address bar, inviting the user to type a first search">O dabar išbandyk privačią paiešką!</string>
 

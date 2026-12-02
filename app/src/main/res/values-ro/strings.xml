@@ -966,9 +966,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Omite</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Importă parole din Google</string>
-    <string name="preOnboardingImportPasswordsBody">Google îți poate solicita să te conectezi sau să completezi parola pentru a confirma.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Importă din Google</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Importă parolele</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Le voi transfera de la Google sau dintr-un alt manager de parole. S-ar putea să fie nevoie să-ți deblochezi telefonul sau să te conectezi.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Importă parolele</string>
     <string name="preOnboardingImportCompleteTitle">Import finalizat</string>
     <string name="preOnboardingImportCompleteCta">Continuă</string>
     <string name="preOnboardingImportCompleteParsingTitle">Se importă parolele</string>
@@ -998,12 +998,6 @@
     <string name="downloadReasonPrimaryCta">Următorul</string>
 
     <string name="searchPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Te afli în locul potrivit!<br/>Mecanismele de protecție au fost activate.]]></string>
-
-    <string name="searchPathPreferenceSelectorTitle">Căutarea ta, așa cum vrei.</string>
-    <string name="searchPathPreferenceHistoryPrimary">Istoricul căutărilor</string>
-    <string name="searchPathPreferenceHistorySecondary">Afișează site-urile accesate recent în sugestiile de căutare. Privat, doar pe dispozitivul tău.</string>
-    <string name="searchPathPreferenceSafePrimary">Căutare sigură</string>
-    <string name="searchPathPreferenceSafeSecondary">Omite conținutul discutabil (în mare parte pentru adulți) din rezultate.</string>
 
     <string name="searchPathInputPreviewTitle" instruction="Shown above the address bar, inviting the user to type a first search">Acum, încearcă o căutare privată!</string>
 

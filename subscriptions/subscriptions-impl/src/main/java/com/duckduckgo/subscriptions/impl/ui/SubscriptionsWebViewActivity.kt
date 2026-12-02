@@ -473,6 +473,7 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
             subfolder = Environment.DIRECTORY_DOWNLOADS,
             // The subscription web flow runs in the default profile, so its downloads use the Regular cookie jar.
             browserMode = BrowserMode.REGULAR,
+            userAgent = binding.webview.settings.userAgentString,
         )
 
         if (hasWriteStoragePermission()) {

@@ -948,9 +948,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Kihagyás</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Jelszavak importálása a Google-ból</string>
-    <string name="preOnboardingImportPasswordsBody">A Google megkérhet, hogy jelentkezz be, vagy a megerősítéshez add meg a jelszavad.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Importálás a Google-ból</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Jelszavak importálása</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Áthozom őket a Google-ből vagy egy másik jelszókezelőből. Lehet, hogy fel kell oldanod a telefonodat, vagy be kell jelentkezned.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Jelszavak importálása</string>
     <string name="preOnboardingImportCompleteTitle">Importálás kész</string>
     <string name="preOnboardingImportCompleteCta">Folytatás</string>
     <string name="preOnboardingImportCompleteParsingTitle">Jelszavak importálása</string>
@@ -980,12 +980,6 @@
     <string name="downloadReasonPrimaryCta">Következő</string>
 
     <string name="searchPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Jó helyen jársz!<br/>Védelem aktiválva.]]></string>
-
-    <string name="searchPathPreferenceSelectorTitle">A keresésed, saját igényeid szerint.</string>
-    <string name="searchPathPreferenceHistoryPrimary">Keresési előzmények</string>
-    <string name="searchPathPreferenceHistorySecondary">A legutóbb meglátogatott webhelyek megjelenítése a keresési javaslatokban. Privát, csak az eszközödön.</string>
-    <string name="searchPathPreferenceSafePrimary">Biztonságos keresés</string>
-    <string name="searchPathPreferenceSafeSecondary">Kérdéses (többnyire felnőtteknek szóló) tartalmak szűrése a találatok közül.</string>
 
     <string name="searchPathInputPreviewTitle" instruction="Shown above the address bar, inviting the user to type a first search">Most próbálkozz privát kereséssel!</string>
 

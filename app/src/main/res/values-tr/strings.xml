@@ -948,9 +948,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Atla</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Google\'dan şifreleri içe aktar</string>
-    <string name="preOnboardingImportPasswordsBody">Google, onaylamak için oturum açmanızı veya şifre girmenizi isteyebilir.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Google\'dan İçe Aktar</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Şifrelerini içe aktar</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Onları Google\'dan veya başka bir şifre yöneticisinden aktaracağım. Telefonunun kilidini açman veya oturum açman gerekebilir.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Şifreleri İçe Aktar</string>
     <string name="preOnboardingImportCompleteTitle">İçe aktarma tamamlandı</string>
     <string name="preOnboardingImportCompleteCta">Devam et</string>
     <string name="preOnboardingImportCompleteParsingTitle">Şifreler içe aktarılıyor</string>
@@ -980,12 +980,6 @@
     <string name="downloadReasonPrimaryCta">Sonraki</string>
 
     <string name="searchPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Doğru yerdesin!<br/>Korumalar etkinleştirildi.]]></string>
-
-    <string name="searchPathPreferenceSelectorTitle">Aramaların tam istediğin gibi.</string>
-    <string name="searchPathPreferenceHistoryPrimary">Arama Geçmişi</string>
-    <string name="searchPathPreferenceHistorySecondary">Son ziyaret edilen siteleri arama önerilerinde göster. Gizli, yalnızca cihazında.</string>
-    <string name="searchPathPreferenceSafePrimary">Güvenli Arama</string>
-    <string name="searchPathPreferenceSafeSecondary">Sonuçlarda sakıncalı (çoğunlukla yetişkinlere yönelik) içerikleri gösterme.</string>
 
     <string name="searchPathInputPreviewTitle" instruction="Shown above the address bar, inviting the user to type a first search">Şimdi, gizli aramayı dene!</string>
 

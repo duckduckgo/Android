@@ -52,8 +52,8 @@ class DeviceTypeIconsTest {
     }
 
     @Test
-    fun whenDesktopThenRemovedIconIsLaptopSoftAlert() {
-        assertEquals(R.drawable.ic_device_laptop_soft_alert_24, DeviceType("desktop").removedIconRes())
+    fun whenDesktopThenRemovedIconIsDesktopSoftAlert() {
+        assertEquals(R.drawable.ic_device_desktop_soft_alert_24, DeviceType("desktop").removedIconRes())
     }
 
     @Test

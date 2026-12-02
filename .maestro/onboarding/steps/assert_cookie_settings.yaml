@@ -1,0 +1,34 @@
+appId: com.duckduckgo.mobile.android
+---
+# Opens Cookie Pop-Up Protection settings from the browser, checks its switches, then returns to the browser.
+# REJECT: true | false
+# ACCEPT_NON_OPT_OUT: true | false. Only checked while REJECT is true, since the row is hidden otherwise.
+- runFlow: leave_native_input.yaml
+- runFlow: ../../shared/browser_screen/click_on_menu_button.yaml
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element:
+      id: "cookiePopupProtectionSetting"
+    direction: DOWN
+- tapOn:
+    id: "cookiePopupProtectionSetting"
+- runFlow:
+    file: assert_settings_switch.yaml
+    env:
+      ROW_ID: "autoManageCookiePopUpsToggle"
+      CHECKED: ${REJECT}
+- runFlow:
+    when:
+      true: ${REJECT == 'true'}
+    file: assert_settings_switch.yaml
+    env:
+      ROW_ID: "popUpsWithoutOptOutsToggle"
+      CHECKED: ${ACCEPT_NON_OPT_OUT}
+- runFlow:
+    when:
+      true: ${REJECT == 'false'}
+    commands:
+      - assertNotVisible:
+          id: "popUpsWithoutOptOutsToggle"
+- back
+- back

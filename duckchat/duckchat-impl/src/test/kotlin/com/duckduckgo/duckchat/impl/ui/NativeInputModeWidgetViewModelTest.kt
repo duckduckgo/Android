@@ -87,6 +87,8 @@ import com.duckduckgo.history.api.NavigationHistory
 import com.duckduckgo.subscriptions.api.Product
 import com.duckduckgo.subscriptions.api.Subscriptions
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,6 +126,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -915,6 +918,29 @@ class NativeInputModeWidgetViewModelTest {
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { vm.chatState.collect { seen += it } }
         vm.configureContextual(tabId = "probe-tab")
         job.cancel()
+        assertEquals(listOf(ChatState.STREAMING), seen)
+    }
+
+    @Test
+    fun `contextual widget collecting on an immediate main dispatcher never sees the tab chat state`() = runTest {
+        // Mirrors Dispatchers.Main.immediate: resumptions run inline, while yield() is posted for later.
+        val posted = ArrayDeque<Runnable>()
+        val immediateMain = object : CoroutineDispatcher() {
+            override fun isDispatchNeeded(context: CoroutineContext) = false
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                posted += block
+            }
+        }
+        val vm = createViewModel()
+        chatStateStore.update("probe-tab", ChatState.READY)
+        chatStateStore.update(ChatStateStore.contextualKey("probe-tab"), ChatState.STREAMING)
+        val seen = mutableListOf<ChatState>()
+        val job = CoroutineScope(immediateMain).launch { vm.chatState.collect { seen += it } }
+
+        vm.configureContextual(tabId = "probe-tab")
+        while (posted.isNotEmpty()) posted.removeFirst().run()
+        job.cancel()
+
         assertEquals(listOf(ChatState.STREAMING), seen)
     }
 
