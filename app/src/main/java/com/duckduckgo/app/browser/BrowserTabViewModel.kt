@@ -4663,7 +4663,12 @@ class BrowserTabViewModel @Inject constructor(
         pdfDownloadJob += viewModelScope.launch {
             // downloadToCache wraps its own work in withContext(io); viewModelScope.launch
             // defaults to Main, so we stay on Main for the LiveData updates below.
-            val result = inlinePdfHandler.downloadToCache(url, forceRefresh = forceRefresh, browserMode = browserMode)
+            val result = inlinePdfHandler.downloadToCache(
+                url,
+                forceRefresh = forceRefresh,
+                browserMode = browserMode,
+                isDesktop = currentBrowserViewState().isDesktopBrowsingMode,
+            )
             finishLoading(finalProgress = 100)
             when (result) {
                 is PdfDownloadResult.Success -> {

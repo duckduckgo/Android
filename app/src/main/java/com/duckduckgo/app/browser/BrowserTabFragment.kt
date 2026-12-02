@@ -5529,6 +5529,7 @@ class BrowserTabFragment :
                 mimeType = mimeType,
                 subfolder = Environment.DIRECTORY_DOWNLOADS,
                 browserMode = browserMode,
+                userAgent = webView?.safeSettings?.userAgentString,
             )
 
         if (hasWriteStoragePermission()) {
@@ -5547,6 +5548,7 @@ class BrowserTabFragment :
                 url = url,
                 subfolder = Environment.DIRECTORY_DOWNLOADS,
                 browserMode = browserMode,
+                userAgent = webView?.safeSettings?.userAgentString,
             )
 
         if (hasWriteStoragePermission()) {
