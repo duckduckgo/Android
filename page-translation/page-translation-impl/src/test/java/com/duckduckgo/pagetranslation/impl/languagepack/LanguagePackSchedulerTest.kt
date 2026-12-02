@@ -55,6 +55,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -68,10 +69,12 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class LanguagePackSchedulerTest {
@@ -138,6 +141,13 @@ class LanguagePackSchedulerTest {
             .enqueueUniqueWork(any<String>(), any<ExistingWorkPolicy>(), any<OneTimeWorkRequest>())
 
         assertNull(scheduler.download(PAIR))
+    }
+
+    @Test
+    fun reportAFailedDownloadWhenWorkManagerCannotReportItsState() = runTest {
+        doReturn(flow<WorkInfo?> { throw IllegalStateException("database is locked") }).whenever(workManager).getWorkInfoByIdFlow(any())
+
+        assertEquals(LanguagePackDownloadState.Failed(DOWNLOAD_ERROR), scheduler.getDownloadStateFlow(UUID.randomUUID()).first())
     }
 
     @Test

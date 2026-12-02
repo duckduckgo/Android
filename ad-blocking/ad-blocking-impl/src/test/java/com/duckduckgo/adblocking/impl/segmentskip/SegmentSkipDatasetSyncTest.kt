@@ -316,6 +316,13 @@ class SegmentSkipDatasetSyncTest {
         assertEquals(0, service.revisionRequests)
     }
 
+    @Test fun softLaunchOnlySyncRequestsRevision() = runTest {
+        feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
+        feature.softLaunchEnabled().setRawStoredState(Toggle.State(remoteEnableState = true))
+        sync.sync()
+        assertEquals(1, service.revisionRequests)
+    }
+
     @Test fun enableCheckSkipsWhenAnotherCheckSucceededAfterTrigger() = runTest {
         whenever(freshness.generation()).thenReturn(4L)
         sync.sync(enableGeneration = 3L)

@@ -50,6 +50,8 @@ class SegmentSkipDatasetSchedulerTest {
     private val workManager: WorkManager = mock()
     private val feature: SegmentSkipFeature = mock()
     private val toggle: Toggle = mock()
+    private val softLaunchToggle: Toggle = mock()
+    private val softLaunchEnabled = MutableStateFlow(false)
     private val preferences: SegmentSkipUserPreferences = mock()
     private val freshness: SegmentSkipDatasetFreshness = mock()
     private val binary: SegmentSkipBinaryStore = mock()
@@ -61,6 +63,9 @@ class SegmentSkipDatasetSchedulerTest {
         whenever(feature.mvpEnabled()).thenReturn(toggle)
         whenever(toggle.isEnabled()).thenReturn(true)
         whenever(toggle.enabled()).thenReturn(enabled)
+        whenever(feature.softLaunchEnabled()).thenReturn(softLaunchToggle)
+        whenever(softLaunchToggle.isEnabled()).thenReturn(false)
+        whenever(softLaunchToggle.enabled()).thenReturn(softLaunchEnabled)
         whenever(preferences.modeFlow()).thenReturn(mode)
         runBlocking { whenever(freshness.generation()).thenReturn(0L) }
         scheduler = SegmentSkipDatasetScheduler(workManager, feature, preferences, freshness, binary, coroutineRule.testScope)
@@ -121,6 +126,19 @@ class SegmentSkipDatasetSchedulerTest {
         scheduler.onStart(mock<LifecycleOwner>())
         coroutineRule.testScope.testScheduler.runCurrent()
         verify(workManager).enqueueUniqueWork(eq("sponsor_dataset_catch_up"), eq(ExistingWorkPolicy.KEEP), any<OneTimeWorkRequest>())
+    }
+
+    @Test fun softLaunchOnlySchedulesWorkForStoredEnabledMode() {
+        mode.value = SegmentSkipMode.ALWAYS_SKIP
+        enabled.value = false
+        whenever(toggle.isEnabled()).thenReturn(false)
+        startScheduler()
+        verify(workManager, never()).enqueueUniquePeriodicWork(any(), any(), any<PeriodicWorkRequest>())
+        whenever(softLaunchToggle.isEnabled()).thenReturn(true)
+        softLaunchEnabled.value = true
+        coroutineRule.testScope.testScheduler.runCurrent()
+        verify(workManager).enqueueUniquePeriodicWork(eq("sponsor_dataset"), eq(ExistingPeriodicWorkPolicy.UPDATE), any<PeriodicWorkRequest>())
+        verify(workManager).enqueueUniqueWork(eq("sponsor_dataset_enable"), eq(ExistingWorkPolicy.KEEP), any<OneTimeWorkRequest>())
     }
 
     @Test fun featureFlagChangesCancelAndResumeWorkForStoredEnabledMode() {

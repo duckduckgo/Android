@@ -164,6 +164,9 @@ class RealTranslationEngine @Inject constructor(
             failedPackVersion = packVersion
             scheduler.removeIfCorrupted(pair)
             null
+        } catch (e: RuntimeException) {
+            logcat(ERROR) { "Page translation language pack couldn't be loaded: ${e.asLog()}" }
+            null
         }
     }
 

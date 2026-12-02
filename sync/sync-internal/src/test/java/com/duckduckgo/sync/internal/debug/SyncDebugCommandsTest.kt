@@ -116,6 +116,9 @@ class SyncDebugCommandsTest {
 
     @Test
     fun whenSetFlagOnThenOnlyThatFlagIsOn() = runTest {
+        commands.run(SyncDebugCommands.SET_FLAG, on = false, flag = "loginAuditLog")
+        commands.run(SyncDebugCommands.SET_FLAG, on = false, flag = "loginNotification")
+
         val result = commands.run(SyncDebugCommands.SET_FLAG, on = true, flag = "loginAuditLog")
 
         assertEquals("loginAuditLog=true", result)
