@@ -44,7 +44,7 @@ class RealDocumentSampler @Inject constructor(
     private val deviceSupport: PageTranslationDeviceSupport,
 ) : DocumentSampler {
     override fun sample(webView: WebView, onSample: (DocumentSample) -> Unit) {
-        if (!feature.translation().isEnabled() || !deviceSupport.isSupported()) return
+        if (!feature.self().isEnabled() || !feature.translation().isEnabled() || !deviceSupport.isSupported()) return
 
         webView.evaluateJavascript(SCRIPT) { result -> parse(result)?.let(onSample) }
     }
