@@ -127,7 +127,6 @@
                         "enum": [
                             "session_timeout",
                             "transport_failure",
-                            "needs_upgrade",
                             "invalid_credentials",
                             "account_creation_failed",
                             "account_upgrade_failed",
@@ -138,7 +137,6 @@
                             "account_extend_failed",
                             "missing_3party_key",
                             "local_storage_failed",
-                            "peer_recovery_code_unavailable",
                             "unexpected_second_hello",
                             "unexpected_event",
                             "pairing_session_not_ready",
