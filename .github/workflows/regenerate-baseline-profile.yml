@@ -1,10 +1,6 @@
 name: Regenerate Baseline Profile
 
 on:
-  # TEMPORARY: lets the workflow run from this branch before it exists on develop. Remove before the real PR.
-  push:
-    branches:
-      - feature/gerard/startup-baseline-profile-generation
   schedule:
     - cron: '30 5 * * 1' # Mondays at 5:30 AM UTC
   workflow_dispatch:
@@ -263,11 +259,11 @@ jobs:
           unzip -l "$APK" | grep -q 'assets/dexopt/baseline.prof' || { echo "ERROR: assets/dexopt/baseline.prof missing from $APK" >&2; exit 1; }
 
       - name: Get current date
-        if: steps.diff.outputs.changed == 'true' && github.event_name != 'push'
+        if: steps.diff.outputs.changed == 'true'
         run: echo "current_date=$(date +'%Y-%m-%d')" >> "$GITHUB_ENV"
 
       - name: Create Asana task
-        if: steps.diff.outputs.changed == 'true' && github.event_name != 'push'
+        if: steps.diff.outputs.changed == 'true'
         id: create-task
         uses: duckduckgo/native-github-asana-sync@v2.8.1
         with:
@@ -280,7 +276,7 @@ jobs:
           action: 'create-asana-task'
 
       - name: Get Asana task permalink
-        if: steps.diff.outputs.changed == 'true' && github.event_name != 'push'
+        if: steps.diff.outputs.changed == 'true'
         id: get-task-permalink
         uses: duckduckgo/native-github-asana-sync@v2.8.1
         with:
@@ -289,7 +285,7 @@ jobs:
           action: 'get-asana-task-permalink'
 
       - name: Create Pull Request
-        if: steps.diff.outputs.changed == 'true' && github.event_name != 'push'
+        if: steps.diff.outputs.changed == 'true'
         id: create-pr
         uses: peter-evans/create-pull-request@v6.1.0
         with:
@@ -313,7 +309,7 @@ jobs:
             - [ ] Check the CI build passes
 
       - name: Apply labels to PR
-        if: steps.diff.outputs.changed == 'true' && github.event_name != 'push' && steps.create-pr.outputs.pull-request-number
+        if: steps.diff.outputs.changed == 'true' && steps.create-pr.outputs.pull-request-number
         env:
           GH_TOKEN: ${{ secrets.GT_DAXMOBILE }}
           PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
@@ -324,7 +320,7 @@ jobs:
             -f "labels[]=automated pr"
 
       - name: Create Asana task when workflow failed
-        if: ${{ failure() && github.event_name != 'workflow_dispatch' && github.event_name != 'push' }}
+        if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
         uses: duckduckgo/native-github-asana-sync@v2.8.1
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
