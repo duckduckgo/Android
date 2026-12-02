@@ -304,6 +304,22 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
+    fun `unified attempt buckets the account creation latency with the shared buckets`() = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onAccountCreationApiStarted()
+        advanceUntilIdle()
+
+        verify(wideEventClient).intervalStart(
+            wideEventId = 1L,
+            key = "account_creation_latency_ms_bucketed",
+            buckets = SHARED_LATENCY_BUCKETS,
+        )
+    }
+
+    @Test
     fun `onAccountCreationApiFinished ends interval`() = runTest {
         startFlow(flowId = 1L)
 
@@ -326,6 +342,22 @@ class SyncSetupWideEventImplTest {
         verify(wideEventClient).intervalStart(
             wideEventId = 1L,
             key = "initial_sync_latency_ms_bucketed",
+        )
+    }
+
+    @Test
+    fun `unified attempt buckets the initial sync latency with the shared buckets`() = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onInitialSyncStarted()
+        advanceUntilIdle()
+
+        verify(wideEventClient).intervalStart(
+            wideEventId = 1L,
+            key = "initial_sync_latency_ms_bucketed",
+            buckets = SHARED_LATENCY_BUCKETS,
         )
     }
 
@@ -661,7 +693,11 @@ class SyncSetupWideEventImplTest {
         advanceUntilIdle()
 
         verify(wideEventClient).flowStep(wideEventId = 1L, stepName = "intro_screen_shown", success = true)
-        verify(wideEventClient).intervalStart(wideEventId = 1L, key = "account_creation_latency_ms_bucketed")
+        verify(wideEventClient).intervalStart(
+            wideEventId = 1L,
+            key = "account_creation_latency_ms_bucketed",
+            buckets = SHARED_LATENCY_BUCKETS,
+        )
         verify(wideEventClient).flowStep(wideEventId = 1L, stepName = "recovery_code_shown", success = true)
         verify(wideEventClient, never()).flowFinish(any(), any(), any())
         verify(wideEventClient, never()).flowAbort(any())
