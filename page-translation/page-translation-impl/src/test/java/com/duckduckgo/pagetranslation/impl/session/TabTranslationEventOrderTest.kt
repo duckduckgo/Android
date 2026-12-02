@@ -19,6 +19,7 @@ package com.duckduckgo.pagetranslation.impl.session
 import android.webkit.WebView
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
+import com.duckduckgo.pagetranslation.impl.error.TranslationError
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import kotlinx.coroutines.flow.StateFlow
@@ -45,7 +46,7 @@ class TabTranslationEventOrderTest {
         private val factory = RecordingSessionFactory()
         private var currentUrl = url(0)
         private val webView: WebView = mock { on { url } doAnswer { currentUrl } }
-        private val tabTranslation = RealTabTranslation(factory, AttachedWebView().also { it.attach(webView) })
+        private val tabTranslation = RealTabTranslation(factory, AttachedWebView().also { it.attach(webView) }, mock())
         private val log = mutableListOf<String>()
         private val undeliveredStarts = ArrayDeque<Int>()
         private val reportedDocuments = mutableListOf<Int>()
@@ -175,6 +176,7 @@ class TabTranslationEventOrderTest {
             onOffer: (TranslationOffer) -> Unit,
             onStateChanged: (SessionState) -> Unit,
             onFailed: (TranslationFailure) -> Unit,
+            onError: (TranslationError, LanguagePair) -> Unit,
         ): TranslationSession = RecordingSession(timeOrigin, onStateChanged, onFailed).also { sessions += it }
     }
 
