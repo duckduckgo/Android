@@ -39,6 +39,9 @@ interface DuckAiBridgeChatsDao {
     @Query("SELECT chatId, model FROM duck_ai_chats WHERE model IS NOT NULL")
     fun getChatModelsAsFlow(): Flow<List<DuckAiBridgeChatModel>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM duck_ai_chats)")
+    fun hasAny(): Boolean
+
     @Query("SELECT * FROM duck_ai_chats WHERE chatId = :chatId")
     fun getById(chatId: String): DuckAiBridgeChatEntity?
 
