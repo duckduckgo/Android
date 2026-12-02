@@ -53,7 +53,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -235,7 +235,11 @@ class SegmentSkipDatasetScheduler @Inject constructor(
 
     private suspend fun owns(generation: Long) = isEnabled() && freshness.read().generation == generation
 
-    private suspend fun isEnabled() = feature.isAvailable() && preferences.modeFlow().first() != SegmentSkipMode.OFF
+    private suspend fun isEnabled(): Boolean {
+        if (!feature.isAvailable()) return false
+        val mode = preferences.modeFlow().firstOrNull() ?: return false
+        return mode != SegmentSkipMode.OFF
+    }
 
     private fun seed(state: DatasetSchedule): DatasetSchedule {
         if (state.regularAt != null) return state
@@ -250,7 +254,8 @@ class SegmentSkipDatasetScheduler @Inject constructor(
         scheduleRegular(state).await()
         val early = state.earlyAt
         val name = early?.let { "$EARLY_WORK-${state.generation}-$it" }
-        val work = workManager.getWorkInfosByTagFlow(EARLY_WORK).first()
+        val work = workManager.getWorkInfosByTagFlow(EARLY_WORK).firstOrNull()
+            ?: throw IOException("WorkManager did not return the dataset work list")
         work.filter { !it.state.isFinished && it.id != runningId && name !in it.tags }
             .forEach { workManager.cancelWorkById(it.id).await() }
         if (early == null || name == null) return
@@ -314,7 +319,10 @@ class SegmentSkipDatasetFreshness @Inject constructor(
 
     internal fun now() = clock.currentTimeMillis()
 
-    internal suspend fun read() = dataStore.data.first().datasetSchedule()
+    internal suspend fun read(): DatasetSchedule {
+        val prefs = dataStore.data.firstOrNull() ?: throw IOException("Dataset schedule preferences are unavailable")
+        return prefs.datasetSchedule()
+    }
 
     internal suspend fun isStale(state: DatasetSchedule, binary: SegmentSkipBinaryStore): Boolean {
         val now = now()
