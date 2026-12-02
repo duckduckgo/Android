@@ -115,9 +115,9 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
 
         withContext(dispatchers.io()) {
             mutex.withLock {
-                val flowAlreadyOpen = pirDataStore.initialScanCompletionFlowId != 0L
+                var flowId = pirDataStore.initialScanCompletionFlowId
 
-                if (!flowAlreadyOpen) {
+                if (flowId == 0L) {
                     if (executionType != PirExecutionType.MANUAL_INITIAL) return@withLock
                     if (pirDataStore.hasInitialScanEverStarted) return@withLock
 
@@ -144,6 +144,7 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
                         definition = WideEventDefinition(version = DEFINITION_VERSION),
                     ).getOrNull() ?: return@withLock
 
+                    flowId = newFlowId
                     pirDataStore.initialScanCompletionFlowId = newFlowId
                     pirDataStore.hasInitialScanEverStarted = true
                     pirDataStore.initialScanCompletionForegroundRunCount = 0
@@ -166,6 +167,18 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
                         pirDataStore.initialScanCompletionScheduledRunCount += 1
                     }
                 }
+
+                // flowAppendToPath is the only call that rewrites metadata on every run, so a journey the timeout
+                // closes as Unknown still reports the latest permission state and how many runs it got through
+                wideEventClient.flowAppendToPath(
+                    wideEventId = flowId,
+                    step = executionType.name.lowercase(),
+                    metadata = mapOf(
+                        KEY_NOTIFICATIONS_PERMISSION_GRANTED to areNotificationsEnabled().toString(),
+                        KEY_FOREGROUND_RUN_COUNT to pirDataStore.initialScanCompletionForegroundRunCount.toString(),
+                        KEY_SCHEDULED_RUN_COUNT to pirDataStore.initialScanCompletionScheduledRunCount.toString(),
+                    ),
+                )
             }
         }
     }
@@ -238,7 +251,7 @@ class PirInitialScanCompletionWideEventImpl @Inject constructor(
         const val ENTRY_POINT = "funnel_pir_time_to_first_scan_complete_android"
 
         val COMPLETION_FLOW_TIMEOUT = 14.days
-        val DEFINITION_VERSION = WideEventDefinition.Version(minor = 0, patch = 2)
+        val DEFINITION_VERSION = WideEventDefinition.Version(minor = 0, patch = 3)
 
         const val INTERVAL_TOTAL_DURATION = "total_duration_ms_bucketed"
 

@@ -70,6 +70,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -375,6 +376,48 @@ class PirInitialScanCompletionWideEventTest {
             status = eq(FlowStatus.Success),
             metadata = argThat { this[KEY_NOTIFICATIONS_PERMISSION_GRANTED] == "true" },
         )
+    }
+
+    @Test
+    fun whenRunsStartWhileFlowOpenThenEachAppendsItsTypeToPathWithRunCounts() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(7L))
+
+        runStarted(executionType = PirExecutionType.MANUAL_INITIAL)
+        runStarted(executionType = PirExecutionType.SCHEDULED)
+        runStarted(executionType = PirExecutionType.MANUAL_INITIAL_RESUME)
+        runStarted(executionType = PirExecutionType.MANUAL_EDIT_PROFILE)
+
+        val steps = argumentCaptor<String>()
+        val metadata = argumentCaptor<Map<String, String>>()
+        verify(wideEventClient, times(4)).flowAppendToPath(eq(7L), steps.capture(), metadata.capture())
+        assertEquals(listOf("manual_initial", "scheduled", "manual_initial_resume", "manual_edit_profile"), steps.allValues)
+        assertEquals(
+            listOf("1" to "0", "1" to "1", "2" to "1", "3" to "1"),
+            metadata.allValues.map { it[KEY_FOREGROUND_RUN_COUNT] to it[KEY_SCHEDULED_RUN_COUNT] },
+        )
+    }
+
+    @Test
+    fun whenNotificationsEnabledBeforeLaterRunThenThatRunRefreshesThemGranted() = runTest {
+        whenever(notificationManagerCompat.areNotificationsEnabled()).thenReturn(false)
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(7L))
+        runStarted(executionType = PirExecutionType.MANUAL_INITIAL)
+
+        whenever(notificationManagerCompat.areNotificationsEnabled()).thenReturn(true)
+        runStarted(executionType = PirExecutionType.SCHEDULED)
+
+        val metadata = argumentCaptor<Map<String, String>>()
+        verify(wideEventClient, times(2)).flowAppendToPath(eq(7L), any(), metadata.capture())
+        assertEquals(listOf("false", "true"), metadata.allValues.map { it[KEY_NOTIFICATIONS_PERMISSION_GRANTED] })
+    }
+
+    @Test
+    fun whenFlowStartFailsThenNothingIsAppendedToPath() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.failure(Exception()))
+
+        runStarted(executionType = PirExecutionType.MANUAL_INITIAL)
+
+        verify(wideEventClient, never()).flowAppendToPath(any(), any(), any())
     }
 
     @Test
