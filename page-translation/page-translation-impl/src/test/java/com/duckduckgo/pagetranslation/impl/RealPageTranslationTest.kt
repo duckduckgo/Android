@@ -25,23 +25,24 @@ import org.junit.Assert.assertSame
 import org.junit.Test
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.times
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
 class RealPageTranslationTest {
     private val attachedWebView = AttachedWebView()
     private val messaging: PageTranslationMessaging = mock()
     private val tabTranslation: TabTranslation = mock()
-    private val pageTranslation = RealPageTranslation(mock(), attachedWebView, mock(), mock(), messaging, tabTranslation)
+    private val tabTranslations = RealWebViewTabTranslations()
+    private val pageTranslation = RealPageTranslation(mock(), attachedWebView, mock(), mock(), messaging, tabTranslation, tabTranslations)
     private val webView: WebView = mock()
 
     @Test
-    fun endThePreviousWebViewsSessionThenRegisterTheInterfaceOnAttach() {
+    fun tellTheTranslationAboutTheNewWebViewThenRegisterTheInterfaceOnAttach() {
         pageTranslation.attach("tab", webView)
 
         assertSame(webView, attachedWebView.webView)
         inOrder(tabTranslation, messaging) {
-            verify(tabTranslation).endSession()
+            verify(tabTranslation).onWebViewAttached()
             verify(messaging).register(webView)
         }
     }
@@ -53,7 +54,7 @@ class RealPageTranslationTest {
         pageTranslation.detach(webView)
 
         assertNull(attachedWebView.webView)
-        verify(tabTranslation, times(2)).endSession()
+        verify(tabTranslation).endSession()
     }
 
     @Test
@@ -63,7 +64,32 @@ class RealPageTranslationTest {
         pageTranslation.detach(mock())
 
         assertSame(webView, attachedWebView.webView)
-        verify(tabTranslation, times(1)).endSession()
+        verify(tabTranslation, never()).endSession()
+    }
+
+    @Test
+    fun findTheTabsTranslationByItsAttachedWebViewOnly() {
+        val previous: WebView = mock()
+        pageTranslation.attach("tab", previous)
+
+        pageTranslation.attach("tab", webView)
+
+        assertSame(tabTranslation, tabTranslations.get(webView))
+        assertNull(tabTranslations.get(previous))
+
+        pageTranslation.detach(webView)
+
+        assertNull(tabTranslations.get(webView))
+    }
+
+    @Test
+    fun endTheSessionWhenTheTabStopsShowingAWebPage() {
+        pageTranslation.onTabStateChanged(isVisible = true, TabContent.WebPage)
+        verify(tabTranslation, never()).endSession()
+
+        pageTranslation.onTabStateChanged(isVisible = true, TabContent.Pdf)
+
+        verify(tabTranslation).endSession()
     }
 
     @Test

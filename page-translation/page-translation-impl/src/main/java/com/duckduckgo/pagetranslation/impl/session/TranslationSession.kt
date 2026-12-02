@@ -27,6 +27,7 @@ import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDirectories
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
+import com.duckduckgo.pagetranslation.impl.messaging.PageReply
 import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
@@ -63,15 +64,22 @@ interface TranslationSession {
     fun end()
 }
 
+/**
+ * The page couldn't be translated into [pair]: a batch failed, or nothing in the viewport was written. [hasAppliedUnits] when part
+ * of the page was written before it.
+ */
+data class TranslationFailure(val pair: LanguagePair, val hasAppliedUnits: Boolean)
+
 interface TranslationSessionFactory {
     /**
      * Creates a session for the document whose `performance.timeOrigin` is [timeOrigin]. It reports its progress to
-     * [onStateChanged] and, while [isVisible] is false, waits between batches.
+     * [onStateChanged], a failed translation to [onFailed] and, while [isVisible] is false, waits between batches.
      */
     fun create(
         timeOrigin: Double,
         isVisible: StateFlow<Boolean>,
         onStateChanged: (SessionState) -> Unit,
+        onFailed: (TranslationFailure) -> Unit,
     ): TranslationSession
 }
 
@@ -92,6 +100,7 @@ class RealTranslationSessionFactory @Inject constructor(
         timeOrigin: Double,
         isVisible: StateFlow<Boolean>,
         onStateChanged: (SessionState) -> Unit,
+        onFailed: (TranslationFailure) -> Unit,
     ): TranslationSession = RealTranslationSession(
         timeOrigin = timeOrigin,
         messaging = messaging,
@@ -102,6 +111,7 @@ class RealTranslationSessionFactory @Inject constructor(
         downloadPrompt = downloadPrompt,
         isVisible = isVisible,
         onStateChanged = onStateChanged,
+        onFailed = onFailed,
         scope = sessionScope,
         io = dispatchers.io(),
     )
@@ -118,6 +128,7 @@ class RealTranslationSession(
     private val downloadPrompt: LanguagePackDownloadPrompt,
     private val isVisible: StateFlow<Boolean>,
     private val onStateChanged: (SessionState) -> Unit,
+    private val onFailed: (TranslationFailure) -> Unit,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
 ) : TranslationSession {
@@ -176,33 +187,39 @@ class RealTranslationSession(
         reportState(SessionState.Translating(progress = from))
         isVisible.first { it }
         messaging.inject(timeOrigin)
-        val batches = planner.plan(messaging.extract().orEmpty())
+        val units = (messaging.extract() as? PageReply.Replied)?.value.orEmpty()
+        val batches = planner.plan(units)
         val total = batches.sumOf { it.units.size }
         val (viewport, rest) = batches.partition { it.isViewport }
 
         var done = 0
         var written = 0
         for (batch in viewport) {
-            val count = translateBatch(pair, batch)
-            if (count == null) {
-                reportState(if (written > 0) SessionState.Translated else SessionState.Idle)
-                return
+            when (val outcome = translateBatch(pair, batch)) {
+                is BatchOutcome.Applied -> written += outcome.count
+                BatchOutcome.NotTranslated -> return fail(pair, hasAppliedUnits = written > 0)
+                BatchOutcome.Unanswered -> return fail(pair, hasAppliedUnits = true)
             }
-            written += count
             done += batch.units.size
             reportProgress(done, total)
         }
         if (written == 0) {
-            reportState(SessionState.Idle)
+            fail(pair, hasAppliedUnits = false)
             return
         }
 
         for (batch in rest) {
-            translateBatch(pair, batch) ?: break
+            if (translateBatch(pair, batch) !is BatchOutcome.Applied) return fail(pair, hasAppliedUnits = true)
+
             done += batch.units.size
             reportProgress(done, total)
         }
         reportState(SessionState.Translated)
+    }
+
+    private fun fail(pair: LanguagePair, hasAppliedUnits: Boolean) {
+        onFailed(TranslationFailure(pair, hasAppliedUnits))
+        reportState(if (hasAppliedUnits) SessionState.Translated else SessionState.Idle)
     }
 
     private fun reportState(state: SessionState) {
@@ -210,15 +227,29 @@ class RealTranslationSession(
         onStateChanged(state)
     }
 
-    private suspend fun translateBatch(pair: LanguagePair, batch: TranslationBatch): Int? {
+    private suspend fun translateBatch(pair: LanguagePair, batch: TranslationBatch): BatchOutcome {
         isVisible.first { it }
         val result = engine.translate(pair, batch.units.map { TranslationUnit(it.text, it.isHtml) }) { isVisible.value }
-        if (result !is BatchTranslation.Translated) return null
+        if (result !is BatchTranslation.Translated) return BatchOutcome.NotTranslated
 
         val updates = batch.units.zip(result.translations).mapNotNull { (unit, translation) ->
             translation?.let { UnitTranslation(unit.id, it, unit.isHtml) }
         }
-        return messaging.apply(pair, updates)
+        return when (val reply = messaging.apply(pair, updates)) {
+            is PageReply.Replied -> BatchOutcome.Applied(reply.value)
+            PageReply.Unanswered -> BatchOutcome.Unanswered
+            PageReply.NotSent -> BatchOutcome.NotTranslated
+        }
+    }
+
+    private sealed interface BatchOutcome {
+        data class Applied(val count: Int) : BatchOutcome
+
+        /** Nothing reached the page: the engine failed or the page couldn't be sent the result. */
+        data object NotTranslated : BatchOutcome
+
+        /** The page got the result but didn't confirm it, so it may have written some units. */
+        data object Unanswered : BatchOutcome
     }
 
     private companion object {

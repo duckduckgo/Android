@@ -36,7 +36,6 @@ import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -131,7 +130,7 @@ class RealPageTranslationMessagingTest {
         page.reply(EXTRACT_RESULT, getLastEvent(webView, timeOrigin = TIME_ORIGIN + 1).requestId, """"units":[]""", secret = previousSecret)
         advanceTimeBy(11.seconds)
 
-        assertNull(units.await())
+        assertEquals(PageReply.Unanswered, units.await())
     }
 
     @Test
@@ -142,7 +141,7 @@ class RealPageTranslationMessagingTest {
         val units = async(start = UNDISPATCHED) { messaging.extract() }
         runCurrent()
 
-        assertNull(units.await())
+        assertEquals(PageReply.NotSent, units.await())
         verify(webView, never()).evaluateJavascript(any(), anyOrNull())
     }
 
@@ -157,7 +156,7 @@ class RealPageTranslationMessagingTest {
         val units = async(start = UNDISPATCHED) { messaging.extract() }
         runCurrent()
 
-        assertNull(units.await())
+        assertEquals(PageReply.NotSent, units.await())
         verify(webView, never()).evaluateJavascript(any(), anyOrNull())
         verify(otherWebView, never()).evaluateJavascript(any(), anyOrNull())
     }
@@ -172,7 +171,7 @@ class RealPageTranslationMessagingTest {
         val units = async(start = UNDISPATCHED) { messaging.extract() }
         runCurrent()
 
-        assertNull(units.await())
+        assertEquals(PageReply.NotSent, units.await())
         verify(otherWebView, never()).evaluateJavascript(any(), anyOrNull())
     }
 
@@ -191,7 +190,9 @@ class RealPageTranslationMessagingTest {
 
         assertEquals("extract", event.getString("subscriptionName"))
         assertEquals(
-            listOf(PageUnit(0, "Hola", isHtml = false, isInViewport = true), PageUnit(1, "<b>Adiós</b>", isHtml = true, isInViewport = false)),
+            PageReply.Replied(
+                listOf(PageUnit(0, "Hola", isHtml = false, isInViewport = true), PageUnit(1, "<b>Adiós</b>", isHtml = true, isInViewport = false)),
+            ),
             units.await(),
         )
     }
@@ -215,18 +216,18 @@ class RealPageTranslationMessagingTest {
         assertEquals("es", params.getString("sourceLanguage"))
         assertEquals("en", params.getString("targetLanguage"))
         assertEquals("""[{"id":0,"text":"Hello"},{"id":1,"tree":"{\"tree\":1}"}]""", params.getJSONArray("updates").toString())
-        assertEquals(2, count.await())
+        assertEquals(PageReply.Replied(2), count.await())
     }
 
     @Test
-    fun returnNullWhenTheApplyReplyHasNoCount() = runMessagingTest {
+    fun treatAnApplyReplyWithoutACountAsUnanswered() = runMessagingTest {
         attach(webView)
 
         val count = async { messaging.apply(LanguagePair("es", "en"), listOf(UnitTranslation(0, "Hello", isHtml = false))) }
         runCurrent()
         page.reply(APPLY_RESULT, getLastEvent(webView).requestId, """"written":1""")
 
-        assertNull(count.await())
+        assertEquals(PageReply.Unanswered, count.await())
     }
 
     @Test
@@ -262,7 +263,7 @@ class RealPageTranslationMessagingTest {
         page.reply(EXTRACT_RESULT, "other", """"units":[]""")
         advanceTimeBy(11.seconds)
 
-        assertNull(units.await())
+        assertEquals(PageReply.Unanswered, units.await())
     }
 
     @Test
@@ -274,7 +275,7 @@ class RealPageTranslationMessagingTest {
         page.reply(EXTRACT_RESULT, getLastEvent(webView).requestId, """"units":[]""", secret = "guessed")
         advanceTimeBy(11.seconds)
 
-        assertNull(units.await())
+        assertEquals(PageReply.Unanswered, units.await())
     }
 
     @Test
@@ -286,7 +287,7 @@ class RealPageTranslationMessagingTest {
         assertTrue(units.isActive)
 
         advanceTimeBy(2.seconds)
-        assertNull(units.await())
+        assertEquals(PageReply.Unanswered, units.await())
     }
 
     @Test
@@ -301,8 +302,8 @@ class RealPageTranslationMessagingTest {
         page.reply(EXTRACT_RESULT, firstRequestId, """"units":[]""")
         page.reply(EXTRACT_RESULT, getLastEvent(webView).requestId, """"units":[{"id":3,"text":"Hola","html":false,"vp":1}]""")
 
-        assertNull(first.await())
-        assertEquals(listOf(PageUnit(3, "Hola", isHtml = false, isInViewport = true)), second.await())
+        assertEquals(PageReply.Unanswered, first.await())
+        assertEquals(PageReply.Replied(listOf(PageUnit(3, "Hola", isHtml = false, isInViewport = true))), second.await())
     }
 
     @Test
@@ -313,7 +314,7 @@ class RealPageTranslationMessagingTest {
         runCurrent()
         messaging.cancel()
 
-        assertNull(units.await())
+        assertEquals(PageReply.Unanswered, units.await())
     }
 
     @Test
@@ -323,7 +324,7 @@ class RealPageTranslationMessagingTest {
         val units = async(start = UNDISPATCHED) { messaging.extract() }
         runCurrent()
 
-        assertNull(units.await())
+        assertEquals(PageReply.NotSent, units.await())
         verify(webView, never()).evaluateJavascript(any(), anyOrNull())
     }
 

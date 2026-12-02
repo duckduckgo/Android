@@ -208,6 +208,15 @@ class RealTranslationEngineTest {
     }
 
     @Test
+    fun failWithoutCheckingThePackWhenLoadingItThrowsUnexpectedly() = runEngineTest {
+        install(ES_EN)
+        library.loadException = IllegalStateException("native loader crashed")
+
+        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), visible) })
+        verify(scheduler, never()).removeIfCorrupted(ES_EN)
+    }
+
+    @Test
     fun loadAPackThatFailedToLoadOnlyOnce() = runEngineTest {
         install(ES_EN)
         library.isLoadFailing = true
@@ -363,6 +372,7 @@ class RealTranslationEngineTest {
     private class FakeTranslateKitLibrary : TranslateKitLibrary {
         var isLibraryAvailable = true
         var isLoadFailing = false
+        var loadException: RuntimeException? = null
         var detection = LanguageResult(language = null, isReliable = false, topLanguages = emptyList())
         val detectedTexts = mutableListOf<String>()
         val loadedSpecs = mutableListOf<ModelSpec>()
@@ -381,6 +391,7 @@ class RealTranslationEngineTest {
         override fun loadTranslator(spec: ModelSpec): Translator {
             loadedSpecs += spec
             if (isLoadFailing) throw IllegalArgumentException("translate-kit loadModel failed")
+            loadException?.let { throw it }
             return FakeTranslator("${spec.sourceLang}-${spec.targetLang}", translatedInputs).also { translators += it }
         }
     }

@@ -52,13 +52,16 @@ import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.R
+import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintCommand
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintCommands
+import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentsContainerView
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -90,6 +93,9 @@ class AttachmentView(
     private var nativeInputStateJob: Job? = null
     private var attachmentStateJob: Job? = null
     private var attachmentRequestJob: Job? = null
+    private var mergedMenuJob: Job? = null
+    private var isMergedMenu: Boolean = false
+    private var visibleTools: Set<Tool> = emptySet()
     private var lastNativeInputState: NativeInputState? = null
     private var hasAttachmentsOrError: Boolean = false
     private var popupWindow: PopupWindow? = null
@@ -99,9 +105,10 @@ class AttachmentView(
     private var pageContextContainer: PageContextAttachmentView? = null
     private var textSelectionsContainer: TextSelectionAttachmentsContainerView? = null
     private var limitErrorView: TextView? = null
+    private val attachButton: ImageView = buildAttachButton()
 
     init {
-        addView(buildAttachButton())
+        addView(attachButton)
         setOnClickListener { showPopupMenu() }
     }
 
@@ -132,6 +139,15 @@ class AttachmentView(
                 updateContainerVisibility(container)
             }
             .launchIn(scope)
+        mergedMenuJob?.cancel()
+        mergedMenuJob = combine(vm.isMergedMenu, vm.visibleTools) { merged, tools -> merged to tools }
+            .onEach { (merged, tools) ->
+                isMergedMenu = merged
+                visibleTools = tools
+                renderAttachButton(merged)
+                updateButtonVisibility()
+            }
+            .launchIn(scope)
     }
 
     private fun updateButtonVisibility() {
@@ -140,6 +156,7 @@ class AttachmentView(
             isContextual = isContextual,
             isEditMode = isEditMode,
             pluginControlsVisible = lastNativeInputState?.shouldShowPluginControls(isEditing = isEditMode) == true,
+            hasMergedTools = isMergedMenu && visibleTools.isNotEmpty(),
         )
         isVisible = show
         (parent as? View)?.isVisible = show
@@ -154,6 +171,11 @@ class AttachmentView(
             scaleType = ImageView.ScaleType.CENTER
             setImageResource(R.drawable.ic_attach_16)
         }
+    }
+
+    private fun renderAttachButton(merged: Boolean) {
+        attachButton.setImageResource(if (merged) R.drawable.ic_add_circle_24 else R.drawable.ic_attach_16)
+        contentDescription = if (merged) context.getString(R.string.duckChatAddButtonContentDescription) else null
     }
 
     private fun setupContainerViews(container: FrameLayout, vm: AttachmentViewModel) {
@@ -337,6 +359,8 @@ class AttachmentView(
         attachmentStateJob = null
         attachmentRequestJob?.cancel()
         attachmentRequestJob = null
+        mergedMenuJob?.cancel()
+        mergedMenuJob = null
         lastNativeInputState = null
         dismissPopup()
     }
@@ -361,8 +385,10 @@ class AttachmentView(
         val supportedFileTypes = state?.supportedFileTypes.orEmpty()
         val supportsImages = state?.supportsImageUpload == true
         val showAskAboutPage = isContextual && viewModel?.getPageContext() == null
+        val visibleToolItems = if (isMergedMenu) toolMenuItems.filter { it.tool in visibleTools } else emptyList()
+        val hasAttachRows = supportsImages || supportedFileTypes.isNotEmpty() || showAskAboutPage
 
-        if (!supportsImages && supportedFileTypes.isEmpty() && !showAskAboutPage) return
+        if (!hasAttachRows && visibleToolItems.isEmpty()) return
 
         val container = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -389,6 +415,7 @@ class AttachmentView(
                 iconRes = com.duckduckgo.mobile.android.R.drawable.ic_camera_24,
                 titleRes = R.string.attachmentTakePhoto,
             ) {
+                viewModel?.onAttachMenuItemSelected(AttachMenuItem.CAMERA)
                 popup.dismiss()
                 host?.showAttachmentChooser(true)
                 host?.requestCameraCapture(buildImagePickerCallback(AttachmentViewModel.ImageSource.CAMERA))
@@ -397,8 +424,9 @@ class AttachmentView(
             addMenuItem(
                 container = container,
                 iconRes = com.duckduckgo.mobile.android.R.drawable.ic_image_24,
-                titleRes = R.string.attachmentAttachPhoto,
+                titleRes = if (isMergedMenu) R.string.attachmentAddImages else R.string.attachmentAttachPhoto,
             ) {
+                viewModel?.onAttachMenuItemSelected(AttachMenuItem.PHOTO_LIBRARY)
                 popup.dismiss()
                 host?.showAttachmentChooser(true)
                 host?.requestFilePicker(buildImagePickerCallback(AttachmentViewModel.ImageSource.PHOTO_LIBRARY), listOf("image/*"))
@@ -409,8 +437,9 @@ class AttachmentView(
             addMenuItem(
                 container = container,
                 iconRes = R.drawable.ic_folder_24,
-                titleRes = R.string.attachmentAttachFile,
+                titleRes = if (isMergedMenu) R.string.attachmentAddFiles else R.string.attachmentAttachFile,
             ) {
+                viewModel?.onAttachMenuItemSelected(AttachMenuItem.FILE_PICKER)
                 popup.dismiss()
                 host?.showAttachmentChooser(true)
                 host?.requestFilePicker(buildFilePickerCallback(AttachmentEntryPoint.ATTACHMENT_MENU), supportedFileTypes)
@@ -423,13 +452,27 @@ class AttachmentView(
                 iconRes = R.drawable.ic_page_content_attach_24,
                 titleRes = R.string.duckChatContextualAskAboutPage,
             ) {
+                viewModel?.onAttachMenuItemSelected(AttachMenuItem.PAGE)
                 popup.dismiss()
                 host?.askAboutPage()
             }
         }
 
+        if (visibleToolItems.isNotEmpty()) {
+            if (hasAttachRows) {
+                container.addView(LayoutInflater.from(context).inflate(R.layout.view_options_menu_divider, container, false))
+            }
+            visibleToolItems.forEach { item ->
+                addMenuItem(container = container, iconRes = item.iconRes, titleRes = item.titleRes) {
+                    popup.dismiss()
+                    if (viewModel?.onToolPickedFromMergedMenu(item.tool) == true) host?.toolSelected(item.tool.rawValue)
+                }
+            }
+        }
+
         popupWindow = popup
         showAtPosition(popup)
+        viewModel?.onAttachMenuShown()
     }
 
     private fun addMenuItem(container: LinearLayout, iconRes: Int, titleRes: Int, onClick: () -> Unit) {
@@ -497,7 +540,8 @@ internal fun shouldShowAttachButton(
     isContextual: Boolean,
     isEditMode: Boolean,
     pluginControlsVisible: Boolean,
-): Boolean = !isEditMode && (supportsUpload || isContextual) && pluginControlsVisible
+    hasMergedTools: Boolean = false,
+): Boolean = !isEditMode && (supportsUpload || isContextual || hasMergedTools) && pluginControlsVisible
 
 /**
  * Adopted attachments are counted against the conversation limits, so an edit of a message already at

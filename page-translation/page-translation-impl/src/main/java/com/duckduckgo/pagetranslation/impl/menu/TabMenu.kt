@@ -68,7 +68,7 @@ class TabMenu @Inject constructor(
     fun onRowTapped() {
         when (val viewState = current()) {
             is TranslationMenuViewState.Translate -> if (viewState.enabled) source.pair.value?.let(tabTranslation::translate)
-            TranslationMenuViewState.ShowOriginal -> source.showOriginal()
+            TranslationMenuViewState.ShowOriginal -> tabTranslation.showOriginal()
             TranslationMenuViewState.InProgress, TranslationMenuViewState.Hidden -> Unit
         }
     }
