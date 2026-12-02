@@ -17,6 +17,7 @@
 package com.duckduckgo.duckchat.impl.contextual
 
 import androidx.lifecycle.ViewModel
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.duckchat.impl.DuckChatConstants.PDF_MIME_TYPE
@@ -57,6 +58,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     private val inputOutcomeTracker: InputOutcomeTracker,
     private val entryWideEvent: DuckAiEntryWideEvent,
     private val duckChatFeature: DuckChatFeature,
+    private val browserMode: BrowserMode,
 ) : ViewModel() {
 
     data class ViewState(
@@ -168,6 +170,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
             pageType = DuckChatPixelPageType.CONTEXTUAL,
             addressBarEntryPoint = null,
             modelSource = modelSource,
+            browserMode = browserMode,
         )
     }
 

@@ -22,6 +22,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.model.DuckAiTabSessionRepository
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.api.wideevents.BrowserInteractionsPlugin
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.extensions.toBinaryString
 import com.duckduckgo.common.utils.plugins.PluginPoint
@@ -166,7 +167,7 @@ enum class DuckChatPixelPageType(val value: String) {
 }
 
 interface DuckChatPixels {
-    fun sendReportMetricPixel(reportMetric: ReportMetric, modelTier: ModelTier? = null, source: String? = null)
+    fun sendReportMetricPixel(reportMetric: ReportMetric, browserMode: BrowserMode, modelTier: ModelTier? = null, source: String? = null)
     fun reportOpen()
 
     fun sendDuckChatEntryPixel(
@@ -264,10 +265,11 @@ interface DuckChatPixels {
         pageType: DuckChatPixelPageType,
         addressBarEntryPoint: DuckChatEntryPoint?,
         modelSource: ModelSource?,
+        browserMode: BrowserMode,
     )
 
     /** Prompt submitted while the unified input is in a Duck.ai chat context. Fires alongside [firePromptSubmitted]. */
-    fun fireSentPromptInChat(surface: DuckChatPixelSurface)
+    fun fireSentPromptInChat(surface: DuckChatPixelSurface, browserMode: BrowserMode)
 
     /** How one Duck.ai input session ended. [submitMethod] is only set for outcomes that send something. */
     fun fireInputOutcome(
@@ -499,7 +501,7 @@ class RealDuckChatPixels @Inject constructor(
         )
     }
 
-    override fun sendReportMetricPixel(reportMetric: ReportMetric, modelTier: ModelTier?, source: String?) {
+    override fun sendReportMetricPixel(reportMetric: ReportMetric, browserMode: BrowserMode, modelTier: ModelTier?, source: String?) {
         appCoroutineScope.launch(dispatcherProvider.io()) {
             var refreshAtb = false
             var fireNewChatMetric = false
@@ -512,6 +514,7 @@ class RealDuckChatPixels @Inject constructor(
                     val isFirstPrompt = isFirstPromptForNewInstall()
                     DUCK_CHAT_SEND_PROMPT_ONGOING_CHAT to buildMap {
                         putAll(sessionParams)
+                        put(Pixel.PixelParameter.BROWSER_MODE, browserMode.name.lowercase())
                         if (isFirstPrompt) put(DuckChatPixelParameters.FIRST_PROMPT_NEW_INSTALL, "true")
                     }
                 }
@@ -522,6 +525,7 @@ class RealDuckChatPixels @Inject constructor(
                     val isFirstPrompt = isFirstPromptForNewInstall()
                     DUCK_CHAT_START_NEW_CONVERSATION to buildMap {
                         putAll(sessionParams)
+                        put(Pixel.PixelParameter.BROWSER_MODE, browserMode.name.lowercase())
                         if (isFirstPrompt) put(DuckChatPixelParameters.FIRST_PROMPT_NEW_INSTALL, "true")
                     }
                 }
@@ -1109,6 +1113,7 @@ class RealDuckChatPixels @Inject constructor(
         pageType: DuckChatPixelPageType,
         addressBarEntryPoint: DuckChatEntryPoint?,
         modelSource: ModelSource?,
+        browserMode: BrowserMode,
     ) {
         fireCountAndDaily(
             DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_COUNT,
@@ -1133,16 +1138,17 @@ class RealDuckChatPixels @Inject constructor(
                     ?.takeIf { surface == DuckChatPixelSurface.ADDRESS_BAR }
                     ?.let { put(DuckChatPixelParameters.DEFAULT_MODE, it.pixelValue()) }
                 put(DuckChatPixelParameters.PROMPT_PAGE_TYPE, pageType.value)
+                put(Pixel.PixelParameter.BROWSER_MODE, browserMode.name.lowercase())
                 source?.let { put(DuckChatPixelParameters.ENTRY_SOURCE, it) }
                 if (isFirstPrompt) put(DuckChatPixelParameters.FIRST_PROMPT_NEW_INSTALL, "true")
             }
         }
     }
 
-    override fun fireSentPromptInChat(surface: DuckChatPixelSurface) = fireCountAndDaily(
+    override fun fireSentPromptInChat(surface: DuckChatPixelSurface, browserMode: BrowserMode) = fireCountAndDaily(
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_SENT_PROMPT_IN_CHAT_COUNT,
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_SENT_PROMPT_IN_CHAT_DAILY,
-        surfaceParams(surface),
+        surfaceParams(surface) + (Pixel.PixelParameter.BROWSER_MODE to browserMode.name.lowercase()),
     )
 
     override fun fireModelSelected(modelId: String, surface: DuckChatPixelSurface) {

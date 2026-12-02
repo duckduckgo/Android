@@ -396,6 +396,7 @@ class NativeInputModeWidgetViewModel @Inject constructor(
             pageType = resolvePageType(surface, latestTabUrl),
             addressBarEntryPoint = addressBarEntryPoint,
             modelSource = modelSource?.takeIf { isNewChatFirstPrompt },
+            browserMode = browserMode,
         )
         when (tool) {
             Tool.IMAGE_GENERATION -> duckChatPixels.fireImageGenerationSubmitted(surface)
@@ -409,7 +410,7 @@ class NativeInputModeWidgetViewModel @Inject constructor(
         }
     }
 
-    fun fireSentPromptInChat() = duckChatPixels.fireSentPromptInChat(currentSurface())
+    fun fireSentPromptInChat() = duckChatPixels.fireSentPromptInChat(currentSurface(), browserMode)
 
     fun fireVoiceTapped() {
         duckChatPixels.fireVoiceTapped(currentSurface())

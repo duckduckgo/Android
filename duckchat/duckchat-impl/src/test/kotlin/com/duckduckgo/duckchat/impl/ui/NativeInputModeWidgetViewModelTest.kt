@@ -2384,9 +2384,43 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.DUCK_AI,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
         verify(duckChatPixels).fireImageGenerationSubmitted(any())
         verify(duckChatPixels, never()).fireWebSearchSubmitted(any())
+    }
+
+    @Test
+    fun whenPromptSubmittedInFireModeThenPromptSubmittedPixelReportsFireMode() = runTest {
+        whenever(termsRepository.observeTermsAccepted(BrowserMode.FIRE)).thenReturn(termsAccepted)
+        val viewModel = createViewModel(browserMode = BrowserMode.FIRE)
+        viewModel.configure(tabId = "tab-A", isDuckAiMode = true, isBottom = false)
+        advanceUntilIdle()
+
+        viewModel.fireSubmissionPixels(
+            hasText = true,
+            hasImageAttachment = false,
+            hasFileAttachment = false,
+            addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
+            submitMethod = InputSubmitMethod.BUTTON,
+            isContextualEntry = false,
+        )
+
+        verify(duckChatPixels).firePromptSubmitted(
+            selectedTool = any(),
+            modelId = anyOrNull(),
+            reasoningEffort = anyOrNull(),
+            hasImageAttachment = any(),
+            hasFileAttachment = any(),
+            hasText = any(),
+            surface = any(),
+            defaultMode = anyOrNull(),
+            tabId = anyOrNull(),
+            pageType = any(),
+            addressBarEntryPoint = anyOrNull(),
+            modelSource = anyOrNull(),
+            browserMode = eq(BrowserMode.FIRE),
+        )
     }
 
     @Test
@@ -2493,6 +2527,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.DUCK_AI,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
         verify(duckChatPixels, never()).fireImageGenerationSubmitted(any())
         verify(duckChatPixels, never()).fireWebSearchSubmitted(any())
@@ -2529,6 +2564,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.NTP,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
     }
 
@@ -2559,6 +2595,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.NTP,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
     }
 
@@ -2594,6 +2631,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.DUCK_AI,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
         verify(duckChatPixels).fireWebSearchSubmitted(any())
         verify(duckChatPixels, never()).fireImageGenerationSubmitted(any())
@@ -2607,7 +2645,19 @@ class NativeInputModeWidgetViewModelTest {
 
         viewModel.fireSentPromptInChat()
 
-        verify(duckChatPixels).fireSentPromptInChat(DuckChatPixelSurface.DUCK_AI)
+        verify(duckChatPixels).fireSentPromptInChat(DuckChatPixelSurface.DUCK_AI, BrowserMode.REGULAR)
+    }
+
+    @Test
+    fun whenSentPromptInChatInFireModeThenReportsFireMode() = runTest {
+        whenever(termsRepository.observeTermsAccepted(BrowserMode.FIRE)).thenReturn(termsAccepted)
+        val viewModel = createViewModel(browserMode = BrowserMode.FIRE)
+        viewModel.configure(tabId = "tab-A", isDuckAiMode = true, isBottom = false)
+        advanceUntilIdle()
+
+        viewModel.fireSentPromptInChat()
+
+        verify(duckChatPixels).fireSentPromptInChat(DuckChatPixelSurface.DUCK_AI, BrowserMode.FIRE)
     }
 
     @Test
@@ -2618,7 +2668,7 @@ class NativeInputModeWidgetViewModelTest {
 
         viewModel.fireSentPromptInChat()
 
-        verify(duckChatPixels).fireSentPromptInChat(DuckChatPixelSurface.CONTEXTUAL_CHAT)
+        verify(duckChatPixels).fireSentPromptInChat(DuckChatPixelSurface.CONTEXTUAL_CHAT, BrowserMode.REGULAR)
     }
 
     // endregion
@@ -2804,6 +2854,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.DUCK_AI,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
     }
 
@@ -2996,6 +3047,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = any(),
             addressBarEntryPoint = anyOrNull(),
             modelSource = if (expected == null) isNull() else eq(expected),
+            browserMode = any(),
         )
     }
 
