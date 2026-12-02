@@ -1154,10 +1154,6 @@
                 }
             ]
         },
-        "segmentedOnboarding": {
-            "state": "enabled",
-            "features": {}
-        },
         "onboardingPasswordImport": {
             "state": "enabled",
             "features": {
