@@ -1,7 +1,7 @@
 // Wide event pixel for Sync setup flow monitoring
 {
     "wide_sync-setup": {
-        "description": "User attempts to set up Sync. With the unified event off, only covers 'Sync and Back Up This Device' (the back up event). With it on, covers every Sync setup flow: back up, sync with another device, recovery and restore",
+        "description": "User attempts to set up Sync: back up this device, sync with another device, or recover or restore a Sync account",
         "owners": ["LukasPaczos"],
         "triggers": ["other"],
         "suffixes": ["daily_count_short", "form_factor"],
