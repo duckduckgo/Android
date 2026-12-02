@@ -55,6 +55,7 @@ class LanguagePackSheetPresenter @Inject constructor(
     }
 
     override suspend fun confirmDownload(pair: LanguagePair): Boolean {
+        val sizeBytes = manifestStore.readManifest()?.getModel(pair)?.totalBytes
         val fragment = attachedWebView.webView?.let(::hostFragment) ?: return false
         val fragmentManager = fragment.childFragmentManager
         val canShow = fragment.isResumed && !fragmentManager.isStateSaved &&
@@ -62,7 +63,6 @@ class LanguagePackSheetPresenter @Inject constructor(
         if (!canShow) return false
 
         val answer = PendingAnswer(pair).also { pending = it }
-        val sizeBytes = manifestStore.readManifest()?.getModel(pair)?.totalBytes
         LanguagePackSheetFragment.newInstance(pair, sizeBytes).show(fragmentManager, LanguagePackSheetFragment.TAG)
         return try {
             answer.confirmed.await()

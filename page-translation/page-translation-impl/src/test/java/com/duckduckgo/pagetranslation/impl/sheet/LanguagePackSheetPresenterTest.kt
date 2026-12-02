@@ -32,6 +32,7 @@ import com.duckduckgo.pagetranslation.impl.R
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -48,6 +49,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
@@ -217,6 +219,21 @@ class LanguagePackSheetPresenterTest {
         activityController.pause().saveInstanceState(Bundle())
 
         assertFalse(confirmDownload().await())
+        assertNull(findSheet())
+    }
+
+    @Test
+    fun answerNoWhenTheHostStateIsSavedWhileReadingTheManifest() = runSheetTest {
+        val manifestRead = CompletableDeferred<ModelsManifest?>()
+        whenever(manifestStore.readManifest()).doSuspendableAnswer { manifestRead.await() }
+        attachHost()
+
+        val answer = confirmDownload()
+        activityController.pause().saveInstanceState(Bundle())
+        manifestRead.complete(manifestOf(totalBytes = 23_000_000L))
+        hostFragment.childFragmentManager.executePendingTransactions()
+
+        assertFalse(answer.await())
         assertNull(findSheet())
     }
 
