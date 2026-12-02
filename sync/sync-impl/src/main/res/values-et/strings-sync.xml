@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Sünkroonimiseks skanni QR-kood</string>
     <string name="sync_simplified_scanner_camera_header_body">Ava <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b>\n<annotation type="gap">\n</annotation>ja mine <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sünkrooni teise seadmega</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ava <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo töölauarakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Ava <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo töölauarakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b> QR-koodi saamiseks.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Sain aru</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo vajab juurdepääsu sinu kaamerale.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">QR-koodi skannimiseks on vaja kaamera luba.</string>

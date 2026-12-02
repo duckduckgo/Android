@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">QR-Code zum Synchronisieren scannen</string>
     <string name="sync_simplified_scanner_camera_header_body">Öffne <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo für Desktop</annotation></b>\n<annotation type="gap">\n</annotation>und gehe zu <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Mit einem anderen Gerät synchronisieren</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Öffne <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo für Desktop</annotation></b>\n<annotation type="gap">\n</annotation>gehe zu <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Öffne <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo für Desktop</annotation></b>\n<annotation type="gap">\n</annotation>gehe zu <b><annotation type="url">%1$s</annotation></b>, um den QR-Code zu erhalten.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Verstanden</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo muss auf deine Kamera zugreifen.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Kameraberechtigungen sind erforderlich, um den QR-Code zu scannen.</string>
