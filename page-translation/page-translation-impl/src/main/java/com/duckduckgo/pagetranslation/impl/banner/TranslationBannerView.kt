@@ -58,6 +58,7 @@ class TranslationBannerView @JvmOverloads constructor(
     private var downX = 0f
     private var downY = 0f
     private var dragging = false
+    private var dismissing = false
     private var velocityTracker: VelocityTracker? = null
 
     init {
@@ -99,6 +100,7 @@ class TranslationBannerView @JvmOverloads constructor(
         scope?.cancel()
         scope = null
         card.animate().cancel()
+        dismissing = false
         velocityTracker?.recycle()
         velocityTracker = null
         super.onDetachedFromWindow()
@@ -159,12 +161,15 @@ class TranslationBannerView @JvmOverloads constructor(
         binding.translationBannerButton.isEnabled = !inProgress
         binding.translationBannerProgress.isVisible = inProgress
         card.contentDescription = if (subtitle.isEmpty()) title else "$title $subtitle"
-        val wasVisible = isVisible
-        card.animate().cancel()
-        card.translationX = 0f
-        if (!wasVisible) card.alpha = 0f
+        val inGesture = dragging || dismissing
+        if (!inGesture) {
+            val wasVisible = isVisible
+            card.animate().cancel()
+            card.translationX = 0f
+            if (!wasVisible) card.alpha = 0f
+        }
         visibility = VISIBLE
-        card.animate().alpha(1f).setDuration(FADE_MILLIS).start()
+        if (!inGesture) card.animate().alpha(1f).setDuration(FADE_MILLIS).start()
     }
 
     private fun renderProgress(fraction: Float) {
@@ -173,6 +178,7 @@ class TranslationBannerView @JvmOverloads constructor(
     }
 
     private fun hide(reason: HiddenReason) {
+        dismissing = false
         if (!isVisible) return
         card.animate().cancel()
         val swiped = (reason is HiddenReason.Dismissed && reason.by == Dismissal.Swipe) ||
@@ -211,7 +217,10 @@ class TranslationBannerView @JvmOverloads constructor(
                 downX = ev.rawX
                 downY = ev.rawY
                 dragging = false
-                if (isOnCard(ev)) controller?.setInteracting(true)
+                if (isOnCard(ev)) {
+                    controller?.setInteracting(true)
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
                 velocityTracker?.recycle()
                 velocityTracker = VelocityTracker.obtain()
             }
@@ -224,6 +233,8 @@ class TranslationBannerView @JvmOverloads constructor(
                         dragging = true
                         card.translationX = dx
                         parent?.requestDisallowInterceptTouchEvent(true)
+                    } else if (abs(dy) > slop && abs(dy) > abs(dx)) {
+                        parent?.requestDisallowInterceptTouchEvent(false)
                     }
                 }
             }
@@ -244,8 +255,12 @@ class TranslationBannerView @JvmOverloads constructor(
         val flung = abs(velocityX) > minFlingVelocity && velocityX * travelled > 0
         if (!cancelled && (abs(travelled) > width * DISMISS_FRACTION || flung)) {
             val target = if (travelled >= 0) width.toFloat() else -width.toFloat()
+            dismissing = true
             card.animate().translationX(target).alpha(0f).setDuration(FADE_MILLIS)
-                .withEndAction { controller?.onDismiss(Dismissal.Swipe) }.start()
+                .withEndAction {
+                    dismissing = false
+                    controller?.onDismiss(Dismissal.Swipe)
+                }.start()
         } else {
             card.animate().translationX(0f).setDuration(FADE_MILLIS).start()
         }
