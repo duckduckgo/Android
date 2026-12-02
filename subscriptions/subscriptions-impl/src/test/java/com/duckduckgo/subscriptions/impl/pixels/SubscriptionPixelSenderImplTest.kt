@@ -81,12 +81,12 @@ class SubscriptionPixelSenderImplTest {
     }
 
     @Test
-    fun whenReportCancellationFlowLoadFailureThenFiresWithReasonAndErrorCode() {
+    fun whenReportCancellationFlowLoadFailureThenEnqueuesWithReasonAndErrorCode() {
         testee.reportCancellationFlowLoadFailure(CancellationFlowLoadFailureReason.HTTP, 500)
 
         val params = mapOf("reason" to "http", "error_code" to "500")
-        verify(pixel).fire(pixelName = "subscription_cancellation_flow_load_failure_c", type = Count, parameters = params)
-        verify(pixel).fire(pixelName = "subscription_cancellation_flow_load_failure_d", type = Daily(), parameters = params)
+        verify(pixel).enqueueFire(pixelName = "subscription_cancellation_flow_load_failure_c", type = Count, parameters = params)
+        verify(pixel).enqueueFire(pixelName = "subscription_cancellation_flow_load_failure_d", type = Daily(), parameters = params)
     }
 
     @Test

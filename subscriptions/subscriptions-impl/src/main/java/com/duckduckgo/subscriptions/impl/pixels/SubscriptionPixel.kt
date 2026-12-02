@@ -237,6 +237,7 @@ enum class SubscriptionPixel(
         baseName = "subscription_cancellation_flow_load_failure",
         types = setOf(Count, Daily()),
         includedParameters = setOf(APP_VERSION),
+        enqueue = true,
     ),
     SUBSCRIPTION_CANCELLATION_FEATURE_INFO_FAILURE(
         baseName = "subscription_cancellation_feature-info_failure",
