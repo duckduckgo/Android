@@ -25,5 +25,6 @@ import com.duckduckgo.feature.toggles.api.Toggle
  * into its `metrics` block in `PixelDefinitions/pixels/native_experiments.json5`.
  */
 interface OnboardingExperimentTogglePlugin {
+    /** The experiment's toggle. Its cohort and enrollment date tag every base metric pixel. */
     fun toggle(): Toggle
 }
