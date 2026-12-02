@@ -16,8 +16,6 @@
 package com.duckduckgo.duckchat.impl.nativeinput.footer.defaultmodel
 
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributesActivePlugin
@@ -66,24 +64,30 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
         host: NativeInputFooterHost,
     ): NativeInputFooter {
         val footerView = DefaultModelNudgeFooterView(context)
-        val dismissed = MutableStateFlow(false)
+        val closedInChat = MutableStateFlow(0)
         var promptSubmissions = hostContext.value.promptSubmissions
-        var shownThisPrompt = false
         var awaitingNextChat = false
-        var lastSelection: ModelSelection? = null
+        // What a send would count right now; read on the next emission because the page reports the chat after the prompt.
+        var sendableChat: SendableChat? = null
+        var nudgeChat: NudgeChat? = null
+        var nudgeClosed = false
+        var showingDueNudge = false
 
-        fun dismiss() {
-            if (dismissed.value) return
-            dismissed.value = true
-            appCoroutineScope.launch { store.markShown() }
+        fun close(record: suspend () -> Unit) {
+            // The chat keeps its nudge marker after a close so that it still stays out of the next streak.
+            if (nudgeChat == null) nudgeChat = NudgeChat.New(sent = false)
+            nudgeClosed = true
+            showingDueNudge = false
+            closedInChat.value++
+            appCoroutineScope.launch { record() }
         }
 
         footerView.render(
             onSettingsClick = {
-                dismiss()
+                close(store::recordSettingsOpened)
                 host.openDefaultModelSettings()
             },
-            onDismiss = ::dismiss,
+            onDismiss = { close(store::recordDismissal) },
         )
 
         val featureEligible = combine(
@@ -91,62 +95,78 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
             userDefaultModelRepository.observe(),
         ) { enabled, userDefault -> enabled && userDefault == null }.distinctUntilChanged()
 
-        val selections = combine(modelManager.modelState, nativeInputStateProvider.state) { modelState, inputState ->
+        val chats = combine(modelManager.modelState, nativeInputStateProvider.state) { modelState, inputState ->
             val tabModelState = modelState.forTab(inputState)
-            ModelSelection.of(tabModelState, inputState) to tabModelState.newChatDefault?.modelId
+            TabChat(ModelSelection.of(tabModelState, inputState), tabModelState.newChatDefault?.modelId, inputState.chatId)
         }
 
         val state = combine(
-            selections,
+            chats,
             hostContext,
             featureEligible,
             store.state,
-            dismissed,
-        ) { (selection, defaultModelId), footerContext, isFeatureEligible, nudge, isDismissed ->
+            closedInChat,
+        ) { chat, footerContext, isFeatureEligible, nudge, _ ->
+            val selection = chat.selection
             if (footerContext.promptSubmissions != promptSubmissions) {
                 promptSubmissions = footerContext.promptSubmissions
-                shownThisPrompt = false
                 awaitingNextChat = true
+                val sent = sendableChat
+                if (sent != null && nudgeChat == null) appCoroutineScope.launch { store.recordSentChat(sent.nonDefaultModelId) }
+                (nudgeChat as? NudgeChat.New)?.let { nudgeChat = it.copy(sent = true) }
             }
+            nudgeChat = nudgeChat?.follow(chat.chatId)
+            if (nudgeChat == null) nudgeClosed = false
             if (!selection.isNewChat) awaitingNextChat = false
+
             val eligible = isFeatureEligible && footerContext.browserMode == BrowserMode.REGULAR
-            val previousSelection = lastSelection
-            if (selection.selectedModelId != null) lastSelection = selection
-
-            // The setting opens in the Duck.ai page, which the browser's own input does not have.
-            val hasDuckAiPage = footerContext.inputContext != NativeInputState.InputContext.BROWSER
-            val surfaceActive = hasDuckAiPage && footerContext.isDuckAiSelected && !footerContext.isEditing && footerContext.isInputFocused
-
-            val isOnNonDefaultModel = selection.selectedModelId != null && selection.selectedModelId != defaultModelId
-            // Every attached input sees the same tab's model, so only the one the user is typing in counts the pick.
-            if (eligible && surfaceActive && !nudge.shown && isOnNonDefaultModel && selection.switchedFrom(previousSelection) != null) {
-                appCoroutineScope.launch { store.recordNonDefaultPick() }
+            val isBrowserInput = footerContext.inputContext == NativeInputState.InputContext.BROWSER
+            // The browser's own input never gets a chat id, so each of its prompts starts a chat.
+            val isNewChat = selection.isNewChat && (!awaitingNextChat || isBrowserInput)
+            val nonDefaultModelId = selection.selectedModelId?.takeIf { it != chat.defaultModelId }
+            sendableChat = SendableChat(nonDefaultModelId).takeIf {
+                eligible && isNewChat && selection.selectedModelId != null && footerContext.isDuckAiSelected && !footerContext.isEditing
             }
-            // A sent chat has no chatId until the page reports it.
-            val applies = selection.isNewChat && !awaitingNextChat && isOnNonDefaultModel
-            NativeInputFooterState(visible = eligible && surfaceActive && applies && !isDismissed && (shownThisPrompt || nudge.isDue))
+
+            // The Settings link opens in the Duck.ai page, which the browser's own input does not have.
+            val surfaceActive = !isBrowserInput && footerContext.isDuckAiSelected && !footerContext.isEditing && footerContext.isInputFocused
+            showingDueNudge = nudgeChat == null && isNewChat && nudge.isDueFor(nonDefaultModelId)
+            val inChat = nudgeChat != null && !nudgeClosed && !nudge.isRetired
+            NativeInputFooterState(visible = eligible && surfaceActive && (inChat || showingDueNudge))
         }.distinctUntilChanged()
 
         return object : NativeInputFooter {
             override val view: DefaultModelNudgeFooterView = footerView
             override val state: Flow<NativeInputFooterState> = state
 
-            private val handler = Handler(Looper.getMainLooper())
-            private val markSeen = Runnable {
-                shownThisPrompt = true
-                appCoroutineScope.launch { store.markShown() }
-            }
-
             override fun onDisplayed(displayed: Boolean) {
-                handler.removeCallbacks(markSeen)
-                // A send clears the attachment privacy footer a moment before the prompt is counted, which flashes
-                // the nudge into its slot; only a nudge that stays up long enough to be read counts as shown.
-                if (displayed && !shownThisPrompt) handler.postDelayed(markSeen, SEEN_AFTER_MILLIS)
+                // Counted when it reaches the screen, so a higher footer holding the slot keeps the streak intact.
+                if (!displayed || !showingDueNudge) return
+                showingDueNudge = false
+                nudgeChat = NudgeChat.New(sent = false)
+                appCoroutineScope.launch { store.recordNudgeShown() }
             }
         }
     }
 
-    private companion object {
-        const val SEEN_AFTER_MILLIS = 1_000L
+    private data class TabChat(val selection: ModelSelection, val defaultModelId: String?, val chatId: String?)
+
+    private data class SendableChat(val nonDefaultModelId: String?)
+
+    /** The chat the nudge appeared in; the nudge stays there until closed or the user moves to another chat. */
+    private sealed interface NudgeChat {
+        fun follow(chatId: String?): NudgeChat?
+
+        data class New(val sent: Boolean) : NudgeChat {
+            override fun follow(chatId: String?): NudgeChat? = when {
+                chatId == null -> this
+                sent -> Existing(chatId)
+                else -> null
+            }
+        }
+
+        data class Existing(val chatId: String) : NudgeChat {
+            override fun follow(chatId: String?): NudgeChat? = takeIf { chatId == this.chatId }
+        }
     }
 }

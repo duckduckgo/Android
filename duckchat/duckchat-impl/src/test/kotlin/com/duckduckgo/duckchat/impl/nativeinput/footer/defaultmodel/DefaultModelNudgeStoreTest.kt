@@ -48,42 +48,87 @@ class DefaultModelNudgeStoreTest {
 
     @Test
     fun whenNothingRecordedThenNudgeIsNotDue() = runTest {
-        assertEquals(DefaultModelNudgeState(nonDefaultPicks = 0, shown = false), testee.state.first())
-        assertFalse(testee.state.first().isDue)
+        assertFalse(testee.state.first().isDueFor(SONNET))
     }
 
     @Test
-    fun whenOneNonDefaultPickThenNudgeIsNotDue() = runTest {
-        testee.recordNonDefaultPick()
+    fun whenOneChatSentOnAModelThenFirstNudgeIsDueOnlyForThatModel() = runTest {
+        testee.recordSentChat(SONNET)
 
-        assertFalse(testee.state.first().isDue)
+        val state = testee.state.first()
+        assertTrue(state.isDueFor(SONNET))
+        assertFalse(state.isDueFor(OPUS))
+        assertFalse(state.isDueFor(null))
     }
 
     @Test
-    fun whenSecondNonDefaultPickThenNudgeIsDue() = runTest {
-        testee.recordNonDefaultPick()
-        testee.recordNonDefaultPick()
+    fun whenAChatIsSentOnAnotherModelThenTheStreakRestartsOnIt() = runTest {
+        testee.recordSentChat(SONNET)
+        testee.recordSentChat(SONNET)
+        testee.recordSentChat(OPUS)
 
-        assertTrue(testee.state.first().isDue)
+        assertEquals(DefaultModelNudgeState(streakModelId = OPUS, streakChats = 1), testee.state.first())
     }
 
     @Test
-    fun whenMarkedShownThenNudgeIsNeverDueAgain() = runTest {
-        testee.recordNonDefaultPick()
-        testee.recordNonDefaultPick()
-        testee.markShown()
-        testee.recordNonDefaultPick()
+    fun whenAChatIsSentOnTheDefaultModelThenTheStreakEnds() = runTest {
+        testee.recordSentChat(SONNET)
+        testee.recordSentChat(null)
 
-        assertFalse(testee.state.first().isDue)
+        assertEquals(DefaultModelNudgeState(), testee.state.first())
+    }
+
+    @Test
+    fun whenNudgeShownThenTheNextOneNeedsTwoChats() = runTest {
+        testee.recordSentChat(SONNET)
+        testee.recordNudgeShown()
+        testee.recordSentChat(SONNET)
+        assertFalse(testee.state.first().isDueFor(SONNET))
+
+        testee.recordSentChat(SONNET)
+
+        assertTrue(testee.state.first().isDueFor(SONNET))
+    }
+
+    @Test
+    fun whenDismissedOnceThenNotRetired() = runTest {
+        testee.recordDismissal()
+
+        assertFalse(testee.state.first().isRetired)
+    }
+
+    @Test
+    fun whenDismissedTwiceThenRetiredAndNeverDue() = runTest {
+        testee.recordDismissal()
+        testee.recordDismissal()
+        testee.recordSentChat(SONNET)
+
+        val state = testee.state.first()
+        assertTrue(state.isRetired)
+        assertFalse(state.isDueFor(SONNET))
+    }
+
+    @Test
+    fun whenSettingsOpenedThenRetired() = runTest {
+        testee.recordSettingsOpened()
+
+        assertTrue(testee.state.first().isRetired)
     }
 
     @Test
     fun whenDataStoreFailsThenWritesDoNotThrowAndNudgeIsNotDue() = runTest {
         val failing = DefaultModelNudgeStore(FailingPreferencesDataStore())
 
-        failing.recordNonDefaultPick()
-        failing.markShown()
+        failing.recordSentChat(SONNET)
+        failing.recordNudgeShown()
+        failing.recordDismissal()
+        failing.recordSettingsOpened()
 
-        assertFalse(failing.state.first().isDue)
+        assertFalse(failing.state.first().isDueFor(SONNET))
+    }
+
+    private companion object {
+        const val SONNET = "claude-sonnet-4-6"
+        const val OPUS = "claude-opus-4-8"
     }
 }

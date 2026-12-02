@@ -17,7 +17,6 @@ package com.duckduckgo.duckchat.impl.nativeinput.footer.defaultmodel
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Looper
 import android.text.Spanned
 import android.text.style.ClickableSpan
 import android.view.ContextThemeWrapper
@@ -27,6 +26,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import app.cash.turbine.turbineScope
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -44,7 +44,9 @@ import com.duckduckgo.duckchat.impl.models.ReasoningMode
 import com.duckduckgo.duckchat.impl.models.UserDefaultModelRepository
 import com.duckduckgo.duckchat.impl.nativeinput.footer.FakeNativeInputFooterHost
 import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterCategory
+import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooter
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterContext
+import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterState
 import com.duckduckgo.duckchat.store.impl.DuckAiBridgeStorage
 import com.duckduckgo.duckchat.store.impl.store.DuckAiBridgeSettingEntity
 import com.duckduckgo.duckchat.store.impl.store.DuckAiBridgeSettingsDao
@@ -62,8 +64,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
-import org.robolectric.Shadows.shadowOf
-import java.time.Duration
 import java.util.UUID
 
 @SuppressLint("DenyListedApi")
@@ -128,25 +128,124 @@ class DefaultModelNudgeFooterPluginTest {
     }
 
     @Test
-    fun whenFirstNonDefaultPickThenFooterHidden() = runTest {
+    fun whenFirstChatOnANonDefaultModelThenFooterHidden() = runTest {
         testee.createFooter(context, hostContext, host).state.test {
             assertFalse(awaitItem().visible)
 
             pick(SONNET)
+            submitPrompt()
 
-            assertEquals(1, store.state.first().nonDefaultPicks)
+            assertEquals(DefaultModelNudgeState(streakModelId = SONNET, streakChats = 1), store.state.first())
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun whenSecondNonDefaultPickAfterAPromptThenFooterVisible() = runTest {
+    fun whenSecondChatPicksTheSameModelThenFooterVisibleBeforeSending() = runTest {
+        testee.createFooter(context, hostContext, host).state.test {
+            assertFalse(awaitItem().visible)
+
+            sendChat(SONNET)
+            pick(SONNET)
+
+            assertTrue(awaitItem().visible)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenFirstChatWasNotSentThenItDoesNotCount() = runTest {
         testee.createFooter(context, hostContext, host).state.test {
             assertFalse(awaitItem().visible)
 
             pick(SONNET)
-            submitPromptAndStartNewChat()
+            startNewChat()
+            pick(SONNET)
+
+            assertEquals(DefaultModelNudgeState(), store.state.first())
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenSecondChatPicksADifferentModelThenTheStreakRestartsOnIt() = runTest {
+        testee.createFooter(context, hostContext, host).state.test {
+            assertFalse(awaitItem().visible)
+
+            sendChat(SONNET)
+            pick(OPUS)
+            expectNoEvents()
+            submitPrompt()
+            startNewChat()
+            pick(SONNET)
+            assertEquals(DefaultModelNudgeState(streakModelId = OPUS, streakChats = 1), store.state.first())
+            expectNoEvents()
+
+            pick(OPUS)
+            assertTrue(awaitItem().visible)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenAChatIsSentOnTheDefaultModelThenTheStreakRestarts() = runTest {
+        testee.createFooter(context, hostContext, host).state.test {
+            assertFalse(awaitItem().visible)
+
+            sendChat(SONNET)
+            sendChat(null)
+            pick(SONNET)
+
+            assertEquals(DefaultModelNudgeState(), store.state.first())
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenNudgeShownThenItReturnsOnTheThirdConsecutiveChatOnOneModel() = runTest {
+        val footer = testee.createFooter(context, hostContext, host)
+
+        footer.state.test {
+            assertFalse(awaitItem().visible)
+            showNudge(footer)
+            submitPrompt()
+            startNewChat()
+            assertFalse(awaitItem().visible)
+            assertEquals(DefaultModelNudgeState(nudgesShown = 1), store.state.first())
+
+            sendChat(SONNET)
+            pick(SONNET)
+            expectNoEvents()
+            submitPrompt()
+            startNewChat()
+            pick(SONNET)
+
+            assertTrue(awaitItem().visible)
+            assertEquals(DefaultModelNudgeState(streakModelId = SONNET, streakChats = 2, nudgesShown = 1), store.state.first())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenRecurringStreakSwitchesModelThenItRestartsOnThatModel() = runTest {
+        val footer = testee.createFooter(context, hostContext, host)
+
+        footer.state.test {
+            assertFalse(awaitItem().visible)
+            showNudge(footer)
+            submitPrompt()
+            startNewChat()
+            assertFalse(awaitItem().visible)
+
+            sendChat(SONNET)
+            sendChat(OPUS)
+            pick(OPUS)
+            expectNoEvents()
+            submitPrompt()
+            startNewChat()
             pick(OPUS)
 
             assertTrue(awaitItem().visible)
@@ -155,176 +254,128 @@ class DefaultModelNudgeFooterPluginTest {
     }
 
     @Test
-    fun whenTwoPicksInOneNewChatThenBothCountAndFooterVisible() = runTest {
-        testee.createFooter(context, hostContext, host).state.test {
+    fun whenNudgeShownThenItStaysInThatChatAfterSendingUntilTheUserLeaves() = runTest {
+        val footer = testee.createFooter(context, hostContext, host)
+
+        footer.state.test {
             assertFalse(awaitItem().visible)
+            showNudge(footer)
 
-            pick(SONNET)
-            pick(OPUS)
+            submitPrompt()
+            submitPrompt(chatId = inputState.value.chatId)
+            expectNoEvents()
+            assertEquals(0, store.state.first().dismissals)
 
-            assertTrue(awaitItem().visible)
-            assertEquals(2, store.state.first().nonDefaultPicks)
+            startNewChat()
+            assertFalse(awaitItem().visible)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun whenDueButOnTheDefaultModelThenFooterHiddenUntilANonDefaultPick() = runTest {
-        store.recordNonDefaultPick()
-        store.recordNonDefaultPick()
+    fun whenAHigherFooterHoldsTheSlotThenTheNudgeIsNotCountedAsShown() = runTest {
+        val footer = testee.createFooter(context, hostContext, host)
 
-        testee.createFooter(context, hostContext, host).state.test {
+        footer.state.test {
             assertFalse(awaitItem().visible)
-
+            sendChat(SONNET)
             pick(SONNET)
+            assertTrue(awaitItem().visible)
 
+            footer.onDisplayed(false)
+
+            assertEquals(0, store.state.first().nudgesShown)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenDismissedOnceThenTheNudgeHidesAndCanReturn() = runTest {
+        val footer = testee.createFooter(context, hostContext, host)
+
+        footer.state.test {
+            assertFalse(awaitItem().visible)
+            showNudge(footer)
+
+            dismiss(footer)
+            assertFalse(awaitItem().visible)
+            submitPrompt()
+            startNewChat()
+            assertEquals(DefaultModelNudgeState(nudgesShown = 1, dismissals = 1), store.state.first())
+
+            sendChat(SONNET)
+            sendChat(SONNET)
+            pick(SONNET)
             assertTrue(awaitItem().visible)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun whenDueInAChatAlreadySentThenFooterHidden() = runTest {
-        givenNudgeDue()
-        inputState.value = inputState.value.copy(chatId = "chat-1")
+    fun whenDismissedTwiceThenTheNudgeNeverReturns() = runTest {
+        val footer = testee.createFooter(context, hostContext, host)
 
+        footer.state.test {
+            assertFalse(awaitItem().visible)
+            showNudge(footer)
+            dismiss(footer)
+            assertFalse(awaitItem().visible)
+            submitPrompt()
+            startNewChat()
+            sendChat(SONNET)
+            sendChat(SONNET)
+            pick(SONNET)
+            assertTrue(awaitItem().visible)
+            footer.onDisplayed(true)
+            dismiss(footer)
+            assertFalse(awaitItem().visible)
+            submitPrompt()
+            startNewChat()
+
+            repeat(3) { sendChat(SONNET) }
+            pick(SONNET)
+
+            assertTrue(store.state.first().isRetired)
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
         assertFalse(testee.createFooter(context, hostContext, host).state.first().visible)
     }
 
     @Test
-    fun whenAHigherFooterHoldsTheSlotThenNotMarkedShown() = runTest {
-        givenNudgeDue()
-        val footer = testee.createFooter(context, hostContext, host)
-
-        footer.state.test {
-            assertTrue(awaitItem().visible)
-            assertFalse(store.state.first().shown)
-
-            submitPromptAndStartNewChat()
-            assertFalse(awaitItem().visible)
-            pick(OPUS)
-            assertTrue(awaitItem().visible)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun whenPromptSentBeforeTheChatIsReportedThenHiddenAndNotMarkedShown() = runTest {
-        givenNudgeDue()
-        val footer = testee.createFooter(context, hostContext, host)
-
-        footer.state.test {
-            assertTrue(awaitItem().visible)
-
-            hostContext.value = hostContext.value.copy(promptSubmissions = hostContext.value.promptSubmissions + 1)
-            assertFalse(awaitItem().visible)
-            inputState.value = inputState.value.copy(chatId = "chat-1")
-            expectNoEvents()
-
-            inputState.value = inputState.value.copy(chatId = null, newChatModelId = null)
-            pick(OPUS)
-            assertTrue(awaitItem().visible)
-            assertFalse(store.state.first().shown)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun whenAnotherInputSeesThePickThenOnlyTheFocusedDuckAiInputCountsIt() = runTest {
-        val browserInput = MutableStateFlow(duckAiContext().copy(inputContext = NativeInputState.InputContext.BROWSER))
-        val unfocusedChatInput = MutableStateFlow(duckAiContext(isInputFocused = false))
-        val focusedInput = testee.createFooter(context, hostContext, host).state
-        val otherInputs = listOf(
-            testee.createFooter(context, browserInput, host).state,
-            testee.createFooter(context, unfocusedChatInput, host).state,
+    fun whenAnotherInputSeesThePromptThenOnlyTheSubmittingInputCountsIt() = runTest {
+        val otherInput = MutableStateFlow(duckAiContext(inputContext = NativeInputState.InputContext.DUCK_AI_CONTEXTUAL))
+        val footers = listOf(
+            testee.createFooter(context, hostContext, host).state,
+            testee.createFooter(context, otherInput, host).state,
         )
 
         turbineScope {
-            val collectors = (otherInputs + focusedInput).map { it.testIn(backgroundScope) }
+            val collectors = footers.map { it.testIn(backgroundScope) }
             collectors.forEach { it.awaitItem() }
 
-            pick(SONNET)
+            sendChat(SONNET)
 
-            assertEquals(1, store.state.first().nonDefaultPicks)
+            assertEquals(1, store.state.first().streakChats)
             collectors.forEach { it.cancelAndIgnoreRemainingEvents() }
         }
     }
 
     @Test
-    fun whenPickingTheDefaultModelThenItDoesNotCount() = runTest {
-        inputState.value = inputState.value.copy(newChatModelId = SONNET)
+    fun whenPromptSentFromTheBrowserInputThenEachPromptCountsAsAChat() = runTest {
+        hostContext.value = duckAiContext(inputContext = NativeInputState.InputContext.BROWSER)
 
         testee.createFooter(context, hostContext, host).state.test {
             assertFalse(awaitItem().visible)
 
-            pick(LUNA)
-
-            assertEquals(0, store.state.first().nonDefaultPicks)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun whenDisplayedThenStaysUpForThatPromptAndNeverReturns() = runTest {
-        givenNudgeDue()
-        val footer = testee.createFooter(context, hostContext, host)
-
-        footer.state.test {
-            assertTrue(awaitItem().visible)
-            footer.onDisplayed(true)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
-            assertTrue(store.state.first().shown)
-            expectNoEvents()
-
-            submitPromptAndStartNewChat()
-            assertFalse(awaitItem().visible)
             pick(SONNET)
-            submitPromptAndStartNewChat()
-            pick(OPUS)
+            submitPrompt(chatId = null)
+            submitPrompt(chatId = null)
+
+            assertEquals(2, store.state.first().streakChats)
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
-
-        assertFalse(testee.createFooter(context, hostContext, host).state.first().visible)
-    }
-
-    @Test
-    fun whenDisplayedOnlyBrieflyDuringASendThenNotMarkedShownAndReturnsInTheNextChat() = runTest {
-        givenNudgeDue()
-        val footer = testee.createFooter(context, hostContext, host)
-
-        footer.state.test {
-            assertTrue(awaitItem().visible)
-            footer.onDisplayed(true)
-            hostContext.value = hostContext.value.copy(promptSubmissions = hostContext.value.promptSubmissions + 1)
-            assertFalse(awaitItem().visible)
-            footer.onDisplayed(false)
-            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
-            assertFalse(store.state.first().shown)
-
-            inputState.value = inputState.value.copy(chatId = "chat-1")
-            inputState.value = inputState.value.copy(chatId = null, newChatModelId = null)
-            pick(OPUS)
-            assertTrue(awaitItem().visible)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun whenDismissTappedThenFooterHidesAndNeverReturns() = runTest {
-        givenNudgeDue()
-        val footer = testee.createFooter(context, hostContext, host)
-
-        footer.state.test {
-            assertTrue(awaitItem().visible)
-
-            footer.view.findViewById<ImageView>(R.id.defaultModelNudgeFooterDismiss).performClick()
-
-            assertFalse(awaitItem().visible)
-            cancelAndIgnoreRemainingEvents()
-        }
-
-        assertFalse(testee.createFooter(context, hostContext, host).state.first().visible)
     }
 
     @Test
@@ -339,11 +390,11 @@ class DefaultModelNudgeFooterPluginTest {
 
     @Test
     fun whenSettingsTappedThenDefaultModelSettingOpensAndFooterNeverReturns() = runTest {
-        givenNudgeDue()
         val footer = testee.createFooter(context, hostContext, host)
 
         footer.state.test {
-            assertTrue(awaitItem().visible)
+            assertFalse(awaitItem().visible)
+            showNudge(footer)
             val message = footer.view.findViewById<TextView>(R.id.defaultModelNudgeFooterMessage).text as Spanned
 
             message.getSpans(0, message.length, ClickableSpan::class.java).single().onClick(footer.view)
@@ -352,61 +403,36 @@ class DefaultModelNudgeFooterPluginTest {
             cancelAndIgnoreRemainingEvents()
         }
         assertEquals(1, host.openDefaultModelSettingsCalls)
-        assertFalse(testee.createFooter(context, hostContext, host).state.first().visible)
+        assertTrue(store.state.first().isRetired)
     }
 
     @Test
-    fun whenUserDefaultAlreadySetThenPicksDoNotCountAndFooterHidden() = runTest {
+    fun whenUserDefaultAlreadySetThenChatsDoNotCountAndFooterHidden() = runTest {
         userDefaultSetting.value = DuckAiBridgeSettingEntity(key = USER_DEFAULT_MODEL_KEY, value = "\"$SONNET\"")
-        givenNudgeDue()
-
-        testee.createFooter(context, hostContext, host).state.test {
-            assertFalse(awaitItem().visible)
-
-            pick(OPUS)
-
-            assertEquals(2, store.state.first().nonDefaultPicks)
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertChatsDoNotCountAndFooterHidden()
     }
 
     @Test
-    fun whenFeatureDisabledThenPicksDoNotCountAndFooterHidden() = runTest {
+    fun whenFeatureDisabledThenChatsDoNotCountAndFooterHidden() = runTest {
         setFeatureEnabled(false)
-        givenNudgeDue()
-
-        testee.createFooter(context, hostContext, host).state.test {
-            assertFalse(awaitItem().visible)
-
-            pick(OPUS)
-
-            assertEquals(2, store.state.first().nonDefaultPicks)
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertChatsDoNotCountAndFooterHidden()
     }
 
     @Test
-    fun whenFireModeThenPicksDoNotCountAndFooterHidden() = runTest {
-        givenNudgeDue()
+    fun whenFireModeThenChatsDoNotCountAndFooterHidden() = runTest {
         hostContext.value = duckAiContext(browserMode = BrowserMode.FIRE)
-
-        testee.createFooter(context, hostContext, host).state.test {
-            assertFalse(awaitItem().visible)
-
-            pick(OPUS)
-
-            assertEquals(2, store.state.first().nonDefaultPicks)
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertChatsDoNotCountAndFooterHidden()
     }
 
     @Test
     fun whenInBrowserInputThenFooterHidden() = runTest {
-        givenNudgeDue()
+        store.recordSentChat(SONNET)
         hostContext.value = duckAiContext(inputContext = NativeInputState.InputContext.BROWSER)
 
         testee.createFooter(context, hostContext, host).state.test {
             assertFalse(awaitItem().visible)
+            pick(SONNET)
+            expectNoEvents()
 
             hostContext.value = duckAiContext(inputContext = NativeInputState.InputContext.DUCK_AI_CONTEXTUAL)
             assertTrue(awaitItem().visible)
@@ -416,7 +442,8 @@ class DefaultModelNudgeFooterPluginTest {
 
     @Test
     fun whenEditingOrUnfocusedThenFooterHidden() = runTest {
-        givenNudgeDue()
+        store.recordSentChat(SONNET)
+        pick(SONNET)
 
         testee.createFooter(context, hostContext, host).state.test {
             assertTrue(awaitItem().visible)
@@ -431,21 +458,50 @@ class DefaultModelNudgeFooterPluginTest {
         }
     }
 
-    private suspend fun givenNudgeDue() {
-        store.recordNonDefaultPick()
-        store.recordNonDefaultPick()
+    private suspend fun assertChatsDoNotCountAndFooterHidden() {
+        testee.createFooter(context, hostContext, host).state.test {
+            assertFalse(awaitItem().visible)
+
+            sendChat(SONNET)
+            pick(SONNET)
+
+            assertEquals(DefaultModelNudgeState(), store.state.first())
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /** Leaves the nudge on screen in a new chat picked on [SONNET]. */
+    private suspend fun ReceiveTurbine<NativeInputFooterState>.showNudge(footer: NativeInputFooter) {
+        sendChat(SONNET)
         pick(SONNET)
+        assertTrue(awaitItem().visible)
+        footer.onDisplayed(true)
+        assertEquals(1, store.state.first().nudgesShown)
+    }
+
+    private fun dismiss(footer: NativeInputFooter) {
+        footer.view.findViewById<ImageView>(R.id.defaultModelNudgeFooterDismiss).performClick()
     }
 
     private fun pick(modelId: String) {
         inputState.value = inputState.value.copy(newChatModelId = modelId)
     }
 
-    private fun submitPromptAndStartNewChat() {
-        val submissions = hostContext.value.promptSubmissions + 1
-        hostContext.value = hostContext.value.copy(promptSubmissions = submissions)
-        inputState.value = inputState.value.copy(chatId = "chat-$submissions", newChatModelId = null)
-        inputState.value = inputState.value.copy(chatId = null)
+    private fun submitPrompt(chatId: String? = "chat-${hostContext.value.promptSubmissions + 1}") {
+        hostContext.value = hostContext.value.copy(promptSubmissions = hostContext.value.promptSubmissions + 1)
+        inputState.value = inputState.value.copy(chatId = chatId)
+    }
+
+    private fun startNewChat() {
+        inputState.value = inputState.value.copy(chatId = null, newChatModelId = null)
+    }
+
+    /** Sends a chat on [modelId], or on the default model when null, then opens a new chat. */
+    private fun sendChat(modelId: String?) {
+        modelId?.let(::pick)
+        submitPrompt()
+        startNewChat()
     }
 
     private fun setFeatureEnabled(enabled: Boolean) {

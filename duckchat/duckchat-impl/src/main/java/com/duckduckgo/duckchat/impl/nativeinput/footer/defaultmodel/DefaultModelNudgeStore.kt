@@ -22,6 +22,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.duckduckgo.duckchat.impl.di.DuckChat
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -32,15 +33,30 @@ import logcat.logcat
 import java.io.IOException
 import javax.inject.Inject
 
+/**
+ * [streakChats] counts consecutive sent chats on [streakModelId]. The nudge is due when a new chat picks that model
+ * again: after one such chat the first time, after two once a nudge has been shown.
+ */
 data class DefaultModelNudgeState(
-    val nonDefaultPicks: Int,
-    val shown: Boolean,
+    val streakModelId: String? = null,
+    val streakChats: Int = 0,
+    val nudgesShown: Int = 0,
+    val dismissals: Int = 0,
+    val settingsOpened: Boolean = false,
 ) {
-    val isDue: Boolean
-        get() = !shown && nonDefaultPicks >= PICKS_BEFORE_NUDGE
+    val isRetired: Boolean
+        get() = settingsOpened || dismissals >= DISMISSALS_BEFORE_RETIRING
+
+    fun isDueFor(modelId: String?): Boolean {
+        if (isRetired || modelId == null || modelId != streakModelId) return false
+        val chatsNeeded = if (nudgesShown == 0) FIRST_NUDGE_CHATS else RECURRING_NUDGE_CHATS
+        return streakChats >= chatsNeeded
+    }
 
     private companion object {
-        const val PICKS_BEFORE_NUDGE = 2
+        const val FIRST_NUDGE_CHATS = 1
+        const val RECURRING_NUDGE_CHATS = 2
+        const val DISMISSALS_BEFORE_RETIRING = 2
     }
 }
 
@@ -51,20 +67,47 @@ class DefaultModelNudgeStore @Inject constructor(
         .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
         .map { preferences ->
             DefaultModelNudgeState(
-                nonDefaultPicks = preferences[DUCK_AI_DEFAULT_MODEL_NUDGE_PICKS] ?: 0,
-                shown = preferences[DUCK_AI_DEFAULT_MODEL_NUDGE_SHOWN] ?: false,
+                streakModelId = preferences[STREAK_MODEL],
+                streakChats = preferences[STREAK_CHATS] ?: 0,
+                nudgesShown = preferences[NUDGES_SHOWN] ?: 0,
+                dismissals = preferences[DISMISSALS] ?: 0,
+                settingsOpened = preferences[SETTINGS_OPENED] ?: false,
             )
         }
         .distinctUntilChanged()
 
-    suspend fun recordNonDefaultPick() {
+    /** A chat was sent on [nonDefaultModelId], or on the default model when null, which ends the streak. */
+    suspend fun recordSentChat(nonDefaultModelId: String?) {
         editIgnoringIoFailure { preferences ->
-            preferences[DUCK_AI_DEFAULT_MODEL_NUDGE_PICKS] = (preferences[DUCK_AI_DEFAULT_MODEL_NUDGE_PICKS] ?: 0) + 1
+            when {
+                nonDefaultModelId == null -> preferences.resetStreak()
+                preferences[STREAK_MODEL] == nonDefaultModelId -> preferences[STREAK_CHATS] = (preferences[STREAK_CHATS] ?: 0) + 1
+                else -> {
+                    preferences[STREAK_MODEL] = nonDefaultModelId
+                    preferences[STREAK_CHATS] = 1
+                }
+            }
         }
     }
 
-    suspend fun markShown() {
-        editIgnoringIoFailure { preferences -> preferences[DUCK_AI_DEFAULT_MODEL_NUDGE_SHOWN] = true }
+    suspend fun recordNudgeShown() {
+        editIgnoringIoFailure { preferences ->
+            preferences[NUDGES_SHOWN] = (preferences[NUDGES_SHOWN] ?: 0) + 1
+            preferences.resetStreak()
+        }
+    }
+
+    suspend fun recordDismissal() {
+        editIgnoringIoFailure { preferences -> preferences[DISMISSALS] = (preferences[DISMISSALS] ?: 0) + 1 }
+    }
+
+    suspend fun recordSettingsOpened() {
+        editIgnoringIoFailure { preferences -> preferences[SETTINGS_OPENED] = true }
+    }
+
+    private fun MutablePreferences.resetStreak() {
+        remove(STREAK_MODEL)
+        this[STREAK_CHATS] = 0
     }
 
     private suspend fun editIgnoringIoFailure(transform: (MutablePreferences) -> Unit) {
@@ -76,7 +119,10 @@ class DefaultModelNudgeStore @Inject constructor(
     }
 
     private companion object {
-        val DUCK_AI_DEFAULT_MODEL_NUDGE_PICKS = intPreferencesKey("DUCK_AI_DEFAULT_MODEL_NUDGE_PICKS")
-        val DUCK_AI_DEFAULT_MODEL_NUDGE_SHOWN = booleanPreferencesKey("DUCK_AI_DEFAULT_MODEL_NUDGE_SHOWN")
+        val STREAK_MODEL = stringPreferencesKey("DUCK_AI_DEFAULT_MODEL_NUDGE_STREAK_MODEL")
+        val STREAK_CHATS = intPreferencesKey("DUCK_AI_DEFAULT_MODEL_NUDGE_STREAK_CHATS")
+        val NUDGES_SHOWN = intPreferencesKey("DUCK_AI_DEFAULT_MODEL_NUDGE_NUDGES_SHOWN")
+        val DISMISSALS = intPreferencesKey("DUCK_AI_DEFAULT_MODEL_NUDGE_DISMISSALS")
+        val SETTINGS_OPENED = booleanPreferencesKey("DUCK_AI_DEFAULT_MODEL_NUDGE_SETTINGS_OPENED")
     }
 }
