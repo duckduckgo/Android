@@ -546,15 +546,34 @@ def rerun_lines(before, after, proof):
     return [f"{setup(run['build'])} && $P {proof}" for run in (before, after) if run]
 
 
-def dstack_evidence_scripts():
+def plugin_version(install):
+    """A dstack install's version: its plugin manifest, else a VERSION file (org-synced installs), else the folder name."""
+    for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+        try:
+            text = json.loads((install / manifest).read_text())["version"]
+            break
+        except (OSError, ValueError, KeyError):
+            continue
+    else:
+        try:
+            text = (install / "VERSION").read_text().strip()
+        except OSError:
+            text = install.name
+    return tuple(int(x) if x.isdigit() else -1 for x in text.split("."))
+
+
+def dstack_evidence_scripts(home=None):
     """show-me-your-work's scripts from the newest installed dstack: only dstack's evidence store serves evidence to a PR."""
-    if os.environ.get("VERIFY_DSTACK_EVIDENCE_SCRIPTS"):
+    if os.environ.get("VERIFY_DSTACK_EVIDENCE_SCRIPTS") and home is None:
         candidates = [Path(os.environ["VERIFY_DSTACK_EVIDENCE_SCRIPTS"])]
     else:
-        roots = [Path.home() / ".claude/plugins/cache/ddg-dstack/dstack", Path.home() / ".codex/plugins/cache/ddg-dstack/dstack"]
-        versions = [v for r in roots if r.is_dir() for v in r.iterdir()]
-        version = lambda v: tuple(int(x) if x.isdigit() else -1 for x in v.name.split("."))
-        candidates = [v / "skills/show-me-your-work/scripts" for v in sorted(versions, key=version, reverse=True)]
+        home = home or Path.home()
+        # Matched on the plugin name, not the marketplace: a git marketplace caches <marketplace>/dstack/<version>,
+        # and an org-pushed install syncs to synced/<org>/dstack, with a ~gN suffix on later generations.
+        installs = [*home.glob(".claude/plugins/cache/*/dstack/*"), *home.glob(".codex/plugins/cache/*/dstack/*"),
+                    *home.glob(".claude/plugins/synced/*/dstack"), *home.glob(".claude/plugins/synced/*/dstack~*")]
+        installs = [i for i in installs if i.is_dir()]
+        candidates = [i / "skills/show-me-your-work/scripts" for i in sorted(installs, key=plugin_version, reverse=True)]
     for scripts in candidates:
         if (scripts / "evidence-url.ts").is_file():
             return scripts
@@ -888,6 +907,37 @@ def selftest_evidence(folder):
     return problems
 
 
+def selftest_dstack_lookup(home):
+    """Lays out dstack the ways it gets installed and checks the lookup picks the newest one that has the scripts."""
+    def install(path, version, manifest=None, scripts=True):
+        path.mkdir(parents=True)
+        if scripts:
+            (path / "skills/show-me-your-work/scripts").mkdir(parents=True)
+            (path / "skills/show-me-your-work/scripts/evidence-url.ts").write_text("")
+        if manifest:
+            (path / manifest).parent.mkdir()
+            (path / manifest).write_text(json.dumps({"name": "dstack", "version": version}))
+        else:
+            (path / "VERSION").write_text(version + "\n")
+        return path / "skills/show-me-your-work/scripts"
+
+    problems = []
+    try:
+        dstack_evidence_scripts(home)
+        problems.append("found dstack in an empty home")
+    except Error:
+        pass
+    install(home / ".claude/plugins/cache/ddg-dstack/dstack/2.0.0", "2.0.0", ".claude-plugin/plugin.json")
+    install(home / ".codex/plugins/cache/workspace-directory/dstack/2.1.0", "2.1.0", ".codex-plugin/plugin.json")
+    synced = install(home / ".claude/plugins/synced/org/dstack~g2", "2.2.0")
+    install(home / ".claude/plugins/synced/org/dstack-tools", "3.0.0")
+    install(home / ".claude/plugins/cache/ddg-dstack/dstack/9.9.9", "9.9.9", ".claude-plugin/plugin.json", scripts=False)
+    found = dstack_evidence_scripts(home)
+    if found != synced:
+        problems.append(f"picked {found.relative_to(home)}, expected the org-synced 2.2.0")
+    return problems
+
+
 def selftest(offline=False, evidence_dir=None):
     """Runs the offline cases (pr-summary, evidence folders, images and pages), then the tests/ proofs and a stale build,
     and checks each verdict. Exit 0 when all behave."""
@@ -939,6 +989,7 @@ def selftest(offline=False, evidence_dir=None):
             ("a decision log must be an existing .tsv", *case(
                 ["compare", "--decision-log", folder / "decisions.md", tests / "harness.py"], 2, ("--decision-log",), ("VERDICT",))),
         ]
+        results.append(("publish finds the newest dstack however it was installed", selftest_dstack_lookup(folder / "home"), ""))
         drawn = selftest_evidence(folder)
         results.append(("an attempt gets key frames, a poster, report.md in scenario order and a self-contained index.html",
                         drawn, "; ".join(drawn)))
