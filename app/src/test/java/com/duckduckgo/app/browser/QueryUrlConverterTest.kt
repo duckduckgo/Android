@@ -47,9 +47,11 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.robolectric.annotation.Config
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
 @SuppressLint("DenyListedApi") // fake toggle store
 class QueryUrlConverterTest {
     @get:Rule
@@ -645,10 +647,12 @@ class QueryUrlConverterTest {
     }
 
     @Test
-    fun `when url has backslash and another host after the host then only the first host is loaded`() {
-        val input = "https://trusted.example.com\\@other.example/"
-        val result = testee.convertQueryToUrl(input, queryOrigin = QueryOrigin.FromAutocomplete(isNav = true))
-        assertEquals("https://trusted.example.com", result)
+    fun `when url has backslash and another host after the host then url returned unchanged and its host is the first host`() {
+        listOf("https://trusted.example.com\\@other.example/", "https://trusted.example.com\\other.example/").forEach { input ->
+            val result = testee.convertQueryToUrl(input, queryOrigin = QueryOrigin.FromAutocomplete(isNav = true))
+            assertEquals(input, result)
+            assertEquals("trusted.example.com", Uri.parse(result).host)
+        }
     }
 
     @Test
