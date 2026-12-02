@@ -157,9 +157,8 @@ class QueryUrlConverter @Inject constructor(
     companion object {
         val majorVerticals = listOf("images", "videos", "news", "shopping")
 
-        // Browsers percent-encode `"`, `<` and `>` wherever they appear in a URL, and in shared text these usually wrap the link. A `\`
-        // before the query is read as `/`.
-        private const val LEFT_TO_EXTRACTION = "\"<>\\"
+        // Browsers percent-encode these wherever they appear in a URL, and in shared text they usually wrap the link.
+        private const val LEFT_TO_EXTRACTION = "\"<>"
 
         // Uri.parse accepts any character in a host, so the host is checked here: dot-separated labels or a bracketed IPv6 address.
         private val hostAndPortRegex = Regex("""(?:[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*|\[[0-9A-Fa-f:.]+])(?::\d{1,5})?""")

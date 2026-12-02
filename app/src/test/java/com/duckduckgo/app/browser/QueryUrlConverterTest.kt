@@ -628,12 +628,19 @@ class QueryUrlConverterTest {
     }
 
     @Test
-    fun `when url has quote or angle bracket or backslash after the host then url is cut there`() {
-        listOf("\"", "<", ">", "\\").forEach { char ->
+    fun `when url has quote or angle bracket after the host then url is cut there`() {
+        listOf("\"", "<", ">").forEach { char ->
             val pathResult = testee.convertQueryToUrl("https://example.com/a$char", queryOrigin = QueryOrigin.FromAutocomplete(isNav = true))
             assertEquals("https://example.com/a", pathResult)
             val queryResult = testee.convertQueryToUrl("https://example.com/?q=1${char}2", queryOrigin = QueryOrigin.FromAutocomplete(isNav = true))
             assertEquals("https://example.com/?q=1", queryResult)
+        }
+    }
+
+    @Test
+    fun `when url has backslash after the host then url returned unchanged`() {
+        listOf("https://example.com/?q=1\\2", "https://example.com/a\\b").forEach { input ->
+            assertEquals(input, testee.convertQueryToUrl(input, queryOrigin = QueryOrigin.FromAutocomplete(isNav = true)))
         }
     }
 
