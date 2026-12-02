@@ -366,11 +366,10 @@ fladle {
             instrumentationApk.set(rootProject.file("macrobenchmark/build/outputs/apk/nonMinifiedRelease/macrobenchmark-nonMinifiedRelease.apk").absolutePath)
             additionalTestApks.set([])
             testTargets.set(["class com.duckduckgo.macrobenchmark.StartupBaselineProfileGenerator#startup"])
-            devices.set([["model": findProperty("ftlDeviceModel") ?: "shiba", "version": findProperty("ftlDeviceVersion") ?: "34"]])
+            devices.set([["model": findProperty("ftlDeviceModel") ?: "tokay", "version": findProperty("ftlDeviceVersion") ?: "36"]])
             environmentVariables.set([
                     "additionalTestOutputDir"        : "/sdcard/Download",
                     "no-isolated-storage"            : "true",
-                    "androidx.benchmark.suppressErrors": "EMULATOR",
             ])
             directoriesToPull.set(["/sdcard/Download"])
             filesToDownload.set([".*/sdcard/Download/.*"])
