@@ -97,6 +97,7 @@ import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.appendFunnelOriginParam
 import com.duckduckgo.subscriptions.impl.databinding.ActivitySubscriptionsWebviewBinding
 import com.duckduckgo.subscriptions.impl.internal.SubscriptionsUrlProvider
+import com.duckduckgo.subscriptions.impl.pixels.CancellationFlowLoadFailureReason
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelSender
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.BackToSettings
@@ -439,6 +440,7 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
             return SubscriptionsWebViewActivityWithParams(
                 url = subscriptionsUrlProvider.cancelUrl,
                 toolbarConfig = CustomTitle(getString(string.subscriptionSettingCancelSubscription)),
+                origin = CANCELLATION_FLOW_ORIGIN,
             )
         }
 
@@ -645,9 +647,10 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
         finish()
     }
 
-    private fun onCancellationFlowLoadError() {
+    private fun onCancellationFlowLoadError(reason: CancellationFlowLoadFailureReason, errorCode: Int) {
         if (cancellationFlowLoadFailed || isFinishing) return
         cancellationFlowLoadFailed = true
+        pixelSender.reportCancellationFlowLoadFailure(reason, errorCode)
         TextAlertDialogBuilder(this)
             .setTitle(string.subscriptionCancellationFlowErrorTitle)
             .setMessage(string.subscriptionCancellationFlowErrorMessage)
@@ -947,6 +950,9 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
         private const val CUSTOM_UA =
             "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.0.0 Mobile DuckDuckGo/5 Safari/537.36"
         const val RESULT_STORE_CANCELLATION_REQUESTED = RESULT_FIRST_USER + 1
+
+        // Attributes plan changes started from the cancellation flow in the plan change wide event
+        private const val CANCELLATION_FLOW_ORIGIN = "funnel_appsettings_android_cancellationflow"
         private const val ACTIVITY_LAUNCHED_AFTER_WEBVIEW_RENDER_PROCESS_CRASH = "activity_launched_after_webview_render_process_crash"
     }
 }

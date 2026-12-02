@@ -22,7 +22,9 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebViewClient
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.duckduckgo.subscriptions.impl.pixels.CancellationFlowLoadFailureReason
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
@@ -31,35 +33,35 @@ import org.mockito.kotlin.whenever
 @RunWith(AndroidJUnit4::class)
 class SubscriptionsWebViewClientTest {
 
-    private var loadErrors = 0
+    private var reportedError: Pair<CancellationFlowLoadFailureReason, Int>? = null
 
     private val testee = SubscriptionsWebViewClient(
         specialUrlDetector = mock(),
         context = InstrumentationRegistry.getInstrumentation().targetContext,
         onRenderProcessCrash = { false },
         subscriptionRestoreWideEvent = mock(),
-        onMainFrameLoadError = { loadErrors++ },
+        onMainFrameLoadError = { reason, errorCode -> reportedError = reason to errorCode },
     )
 
     @Test
     fun whenMainFrameHttpErrorThenErrorReported() {
         testee.onReceivedHttpError(null, request(isForMainFrame = true), response(statusCode = 404))
 
-        assertEquals(1, loadErrors)
+        assertEquals(CancellationFlowLoadFailureReason.HTTP to 404, reportedError)
     }
 
     @Test
     fun whenMainFrameServerErrorThenErrorReported() {
         testee.onReceivedHttpError(null, request(isForMainFrame = true), response(statusCode = 503))
 
-        assertEquals(1, loadErrors)
+        assertEquals(CancellationFlowLoadFailureReason.HTTP to 503, reportedError)
     }
 
     @Test
     fun whenSubresourceHttpErrorThenNothingReported() {
         testee.onReceivedHttpError(null, request(isForMainFrame = false), response(statusCode = 500))
 
-        assertEquals(0, loadErrors)
+        assertNull(reportedError)
     }
 
     @Test
@@ -69,14 +71,14 @@ class SubscriptionsWebViewClientTest {
 
         testee.onReceivedError(null, request(isForMainFrame = true), error)
 
-        assertEquals(1, loadErrors)
+        assertEquals(CancellationFlowLoadFailureReason.NETWORK to WebViewClient.ERROR_HOST_LOOKUP, reportedError)
     }
 
     @Test
     fun whenSubresourceNetworkErrorThenNothingReported() {
         testee.onReceivedError(null, request(isForMainFrame = false), mock())
 
-        assertEquals(0, loadErrors)
+        assertNull(reportedError)
     }
 
     private fun request(isForMainFrame: Boolean): WebResourceRequest = mock<WebResourceRequest>().also {

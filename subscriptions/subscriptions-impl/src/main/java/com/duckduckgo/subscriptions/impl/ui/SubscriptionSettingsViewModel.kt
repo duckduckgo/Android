@@ -43,6 +43,8 @@ import com.duckduckgo.subscriptions.impl.SubscriptionsManager
 import com.duckduckgo.subscriptions.impl.UndoCancellationResult
 import com.duckduckgo.subscriptions.impl.onboarding.SubscriptionOnboardingProgress
 import com.duckduckgo.subscriptions.impl.onboarding.experiment.SubscriptionOnboardingExperiments
+import com.duckduckgo.subscriptions.impl.pixels.CancellationEntry
+import com.duckduckgo.subscriptions.impl.pixels.DaysSincePurchaseBucket
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelSender
 import com.duckduckgo.subscriptions.impl.repository.PendingPlan
 import com.duckduckgo.subscriptions.impl.repository.Subscription
@@ -111,6 +113,8 @@ class SubscriptionSettingsViewModel @Inject constructor(
     private var undoCancellationInProgress = false
     private var undoCancellationShownReported = false
     private var cancellationFlowOpen = false
+    private var pendingPlayStoreReturn: PendingPlayStoreReturn? = null
+    private var leftForPlayStore = false
 
     override fun onCreate(owner: LifecycleOwner) {
         super.onCreate(owner)
@@ -127,34 +131,69 @@ class SubscriptionSettingsViewModel @Inject constructor(
     }
 
     override fun onResume(owner: LifecycleOwner) {
+        val returnedFromPlayStore = pendingPlayStoreReturn?.takeIf { leftForPlayStore }
+        if (returnedFromPlayStore != null) {
+            pendingPlayStoreReturn = null
+            leftForPlayStore = false
+        }
         viewModelScope.launch {
             emitChanges()
-            refreshIfCancelled()
+            if (returnedFromPlayStore != null) {
+                refreshAndReportCancellation(returnedFromPlayStore)
+            } else {
+                refreshIfCancelled()
+            }
         }
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        if (pendingPlayStoreReturn != null) leftForPlayStore = true
     }
 
     fun onCancelSubscriptionClicked() {
         if (cancellationFlowOpen) return
         cancellationFlowOpen = true
+        pixelSender.reportCancellationFlowCancelClick()
         viewModelScope.launch { command.send(LaunchCancellationFlow) }
     }
 
     fun onCancellationFlowFinished(storeCancellationRequested: Boolean) {
         cancellationFlowOpen = false
-        if (storeCancellationRequested) openPlayStoreSubscription()
+        if (storeCancellationRequested) openPlayStoreSubscription(CancellationEntry.CANCELLATION)
     }
 
     fun onManagePlayStoreSubscriptionClicked() {
-        openPlayStoreSubscription()
+        openPlayStoreSubscription(CancellationEntry.MANAGE)
     }
 
-    private fun openPlayStoreSubscription() {
-        viewModelScope.launch { goToPlayStoreSubscription() }
+    private fun openPlayStoreSubscription(entry: CancellationEntry) {
+        viewModelScope.launch {
+            val subscription = subscriptionsManager.getSubscription()
+            if (subscription?.status == AUTO_RENEWABLE) {
+                pendingPlayStoreReturn = PendingPlayStoreReturn(entry, subscription)
+                leftForPlayStore = false
+            }
+            command.send(GoToPlayStoreSubscription(subscription?.tier ?: SubscriptionTier.PLUS))
+        }
     }
 
     private suspend fun goToPlayStoreSubscription() {
         val tier = subscriptionsManager.getSubscription()?.tier ?: SubscriptionTier.PLUS
         command.send(GoToPlayStoreSubscription(tier))
+    }
+
+    private suspend fun refreshAndReportCancellation(pending: PendingPlayStoreReturn) {
+        runCatching { subscriptionsManager.refreshSubscriptionData() }
+        val subscription = subscriptionsManager.getSubscription()
+        if (subscription?.status == NOT_AUTO_RENEWABLE) {
+            val before = pending.subscriptionBefore
+            pixelSender.reportCancellationFlowPlayStoreCancelled(
+                entry = pending.entry,
+                isFreeTrial = before.activeOffers.contains(ActiveOfferType.TRIAL),
+                daysSincePurchase = DaysSincePurchaseBucket.from(before.startedAt, currentTimeProvider.currentTimeMillis()),
+            )
+        }
+        emitChanges()
     }
 
     private fun isCancellationFlowAvailable(subscription: Subscription): Boolean {
@@ -487,6 +526,11 @@ class SubscriptionSettingsViewModel @Inject constructor(
     }
 
     data class OnboardingEntryPoint(val percentage: Int)
+
+    private data class PendingPlayStoreReturn(
+        val entry: CancellationEntry,
+        val subscriptionBefore: Subscription,
+    )
 
     data class CompletedWithdrawalState(
         val date: String,
