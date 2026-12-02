@@ -2722,6 +2722,9 @@ class BrowserTabFragment :
 
     /** Makes the next input this tab opens land on [target], for a tab that is already loaded. */
     fun armInputModeTarget(target: InputMode) {
+        // The target is only read when the input is built, and a hidden tab can keep an input built on the way
+        // back from the tab switcher, so drop it to have the next show rebuild it on the target.
+        if (nativeInputManager.isNativeInputShown()) nativeInputManager.hideNativeInput(animate = false)
         viewModel.armInputModeTarget(target)
     }
 
