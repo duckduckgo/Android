@@ -2,8 +2,8 @@ name: Code review assistant
 
 # Runs android-factory:code-review-assistant without a reviewer: on a sample of
 # new PRs, on the code-review label or a /code-review comment, on demand, and once a day to
-# reconcile earlier reviews with the comments on merged PRs. PRs from the auto
-# harness carry the `auto` label and are reviewed even when a bot opened them.
+# reconcile earlier reviews with the comments on merged PRs. PRs from dstack's
+# `/dstack:auto` carry the `auto` label and are reviewed even when a bot opened them.
 # This repo is public, so the review's output goes to the internal records branch
 # of duckduckgo/claude-skills-factory-android. Only comment text filtered for
 # internal content leaves the review job, for the post job's log and the PR.
@@ -107,7 +107,7 @@ jobs:
               else
                 bot=false
                 if [ "$AUTHOR" = daxmobile ] || [[ "$AUTHOR" == *"[bot]" ]]; then bot=true; fi
-                # The auto harness labels its PRs a few seconds after opening them, so a
+                # dstack labels its PRs a few seconds after opening them, so a
                 # bot's PR is reviewed on that label (or when it leaves draft with it), and
                 # every other PR when it opens.
                 if [ "$ACTION" = labeled ]; then
