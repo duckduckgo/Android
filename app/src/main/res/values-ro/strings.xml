@@ -966,9 +966,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Omite</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Importă parole din Google</string>
-    <string name="preOnboardingImportPasswordsBody">Google îți poate solicita să te conectezi sau să completezi parola pentru a confirma.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Importă din Google</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Importă parolele</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Le voi transfera de la Google sau dintr-un alt manager de parole. S-ar putea să fie nevoie să-ți deblochezi telefonul sau să te conectezi.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Importă parolele</string>
     <string name="preOnboardingImportCompleteTitle">Import finalizat</string>
     <string name="preOnboardingImportCompleteCta">Continuă</string>
     <string name="preOnboardingImportCompleteParsingTitle">Se importă parolele</string>

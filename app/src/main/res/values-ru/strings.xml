@@ -984,9 +984,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Пропустить</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Импортировать пароли из Google</string>
-    <string name="preOnboardingImportPasswordsBody">Google может попросить вас войти в систему или ввести пароль для подтверждения.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Импортировать из Google</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Импортируй пароли</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Я перенесу их из Google или другого менеджера паролей. Тебе может понадобиться разблокировать телефон или войти в аккаунт.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Импорт паролей</string>
     <string name="preOnboardingImportCompleteTitle">Импортирование завершено</string>
     <string name="preOnboardingImportCompleteCta">Продолжить</string>
     <string name="preOnboardingImportCompleteParsingTitle">Импорт паролей</string>

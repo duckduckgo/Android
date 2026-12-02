@@ -948,9 +948,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Kihagyás</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Jelszavak importálása a Google-ból</string>
-    <string name="preOnboardingImportPasswordsBody">A Google megkérhet, hogy jelentkezz be, vagy a megerősítéshez add meg a jelszavad.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Importálás a Google-ból</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Jelszavak importálása</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Áthozom őket a Google-ből vagy egy másik jelszókezelőből. Lehet, hogy fel kell oldanod a telefonodat, vagy be kell jelentkezned.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Jelszavak importálása</string>
     <string name="preOnboardingImportCompleteTitle">Importálás kész</string>
     <string name="preOnboardingImportCompleteCta">Folytatás</string>
     <string name="preOnboardingImportCompleteParsingTitle">Jelszavak importálása</string>

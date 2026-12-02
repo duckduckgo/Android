@@ -948,9 +948,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Salta</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Importa le password da Google</string>
-    <string name="preOnboardingImportPasswordsBody">Google potrebbe chiederti di effettuare l\'accesso o di inserire la password per confermare.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Importa da Google</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Importa le tue password</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Le trasferirò da Google o da un altro gestore di password. Potresti dover sbloccare il telefono o accedere.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Importa password</string>
     <string name="preOnboardingImportCompleteTitle">Importazione completata</string>
     <string name="preOnboardingImportCompleteCta">Continua</string>
     <string name="preOnboardingImportCompleteParsingTitle">Importazione password in corso</string>
