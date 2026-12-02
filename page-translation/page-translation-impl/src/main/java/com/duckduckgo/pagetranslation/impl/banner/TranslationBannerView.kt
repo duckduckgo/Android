@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class TranslationBannerView @JvmOverloads constructor(
     context: Context,
@@ -87,6 +88,7 @@ class TranslationBannerView @JvmOverloads constructor(
         val newScope = CoroutineScope(SupervisorJob() + dispatcher)
         scope = newScope
         controller.state.onEach { render(it) }.launchIn(newScope)
+        controller.progress.onEach { renderProgress(it) }.launchIn(newScope)
         newScope.launch { controller.run() }
         updateOnScreen()
     }
@@ -155,7 +157,7 @@ class TranslationBannerView @JvmOverloads constructor(
         // the hidden button keeps the card's size, so the offer and the progress have the same height
         binding.translationBannerButton.visibility = if (inProgress) INVISIBLE else VISIBLE
         binding.translationBannerButton.isEnabled = !inProgress
-        binding.translationBannerSpinner.isVisible = inProgress
+        binding.translationBannerProgress.isVisible = inProgress
         card.contentDescription = if (subtitle.isEmpty()) title else "$title $subtitle"
         val wasVisible = isVisible
         card.animate().cancel()
@@ -163,6 +165,11 @@ class TranslationBannerView @JvmOverloads constructor(
         if (!wasVisible) card.alpha = 0f
         visibility = VISIBLE
         card.animate().alpha(1f).setDuration(FADE_MILLIS).start()
+    }
+
+    private fun renderProgress(fraction: Float) {
+        val indicator = binding.translationBannerProgress
+        indicator.setProgressCompat((fraction.coerceIn(0f, 1f) * PROGRESS_MAX).roundToInt(), indicator.isShown)
     }
 
     private fun hide(reason: HiddenReason) {
@@ -246,6 +253,7 @@ class TranslationBannerView @JvmOverloads constructor(
 
     private companion object {
         const val FADE_MILLIS = 150L
+        const val PROGRESS_MAX = 100
         const val DISMISS_FRACTION = 0.35f
         const val FLING_FACTOR = 5
     }

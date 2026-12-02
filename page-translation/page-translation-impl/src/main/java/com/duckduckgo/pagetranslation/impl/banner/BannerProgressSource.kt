@@ -39,6 +39,13 @@ interface BannerProgressSource {
      * It follows the [TabTranslation] state, which goes from downloading to translating without passing through idle.
      */
     val phase: Flow<BannerPhase>
+
+    /**
+     * How much of the progress bar is filled, from 0 to 1, for the current run. One value spans the download and the translation that
+     * follows it, so it only grows during a run. It is kept apart from [phase] so that a tick is not a change of what the banner shows.
+     * It is 0 while nothing runs.
+     */
+    val progress: Flow<Float>
 }
 
 @ContributesBinding(FragmentScope::class, binding = binding<BannerProgressSource>())
@@ -47,17 +54,29 @@ class RealBannerProgressSource @Inject constructor(
     private val manifestStore: ModelsManifestStore,
 ) : BannerProgressSource {
 
-    override val phase: Flow<BannerPhase> = combine(
+    private val inputs: Flow<Inputs> = combine(
         tabTranslation.offer.map {
             (it as? TranslationOffer.Translate)?.pair
         },
         tabTranslation.state,
         ::Inputs,
     )
-        // the state's progress changes on every tick, which the banner does not show
+
+    override val phase: Flow<BannerPhase> = inputs
         .distinctUntilChanged { old, new -> old.pair == new.pair && old.session::class == new.session::class }
         .mapLatest { it.toPhase() }
         .distinctUntilChanged()
+
+    override val progress: Flow<Float> = inputs
+        .map { it.fraction() }
+        .distinctUntilChanged()
+
+    private fun Inputs.fraction(): Float = when {
+        pair == null -> 0f
+        session is SessionState.Downloading -> session.progress
+        session is SessionState.Translating -> session.progress
+        else -> 0f
+    }
 
     private suspend fun Inputs.toPhase(): BannerPhase = when {
         pair != null && session is SessionState.Translating -> BannerPhase.Translating(pair)

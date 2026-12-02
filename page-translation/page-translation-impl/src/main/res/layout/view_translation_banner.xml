@@ -74,17 +74,20 @@
                 android:text="@string/pageTranslationPromptTranslateButton"
                 app:daxButtonSize="small" />
 
-            <ProgressBar
-                android:id="@+id/translationBannerSpinner"
-                style="?android:attr/progressBarStyleSmall"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/translationBannerProgress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_gravity="center_vertical|end"
                 android:layout_marginEnd="@dimen/keyline_2"
                 android:importantForAccessibility="no"
-                android:indeterminateTint="?attr/daxColorAccentBlue"
-                android:indeterminateTintMode="src_in"
-                android:visibility="gone" />
+                android:indeterminate="false"
+                android:max="100"
+                android:visibility="gone"
+                app:indicatorColor="?attr/daxColorAccentBlue"
+                app:indicatorSize="24dp"
+                app:trackColor="?attr/daxColorLines"
+                app:trackThickness="3dp" />
         </FrameLayout>
     </LinearLayout>
 </merge>

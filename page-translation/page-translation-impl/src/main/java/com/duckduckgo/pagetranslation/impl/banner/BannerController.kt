@@ -41,6 +41,9 @@ class BannerController(
     private val _state = MutableStateFlow<BannerState>(BannerState.Hidden(HiddenReason.NoOffer()))
     val state: StateFlow<BannerState> = _state
 
+    private val _progress = MutableStateFlow(0f)
+    val progress: StateFlow<Float> = _progress
+
     private val onScreen = MutableStateFlow(false)
 
     private val interacting = MutableStateFlow(false)
@@ -62,6 +65,9 @@ class BannerController(
         }
         launch {
             progressSource.phase.collect { phase -> reduce(BannerEvent.PhaseChanged(phase)) }
+        }
+        launch {
+            progressSource.progress.collect { _progress.value = it }
         }
         launch {
             combine(state.map { (it as? BannerState.Showing)?.content as? BannerContent.Offer }, onScreen, interacting) { offer, visible, touched ->

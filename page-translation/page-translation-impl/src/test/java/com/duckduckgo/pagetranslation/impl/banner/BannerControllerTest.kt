@@ -42,8 +42,10 @@ class BannerControllerTest {
     private val second = BannerOffer(pair, document = 2)
     private val offers = MutableStateFlow<BannerOffer?>(null)
     private val phases = MutableStateFlow<BannerPhase>(BannerPhase.Idle)
+    private val progresses = MutableStateFlow(0f)
     private val progressSource = object : BannerProgressSource {
         override val phase = phases
+        override val progress = progresses
     }
     private val tabTranslation: TabTranslation = mock { on { bannerOffer } doReturn offers }
 
@@ -370,5 +372,36 @@ class BannerControllerTest {
         testee.onTranslate()
 
         verify(tabTranslation, never()).translate(any())
+    }
+
+    @Test
+    fun whenProgressTicksThenStateDoesNotChange() = runTest {
+        start()
+        phases.value = BannerPhase.Translating(pair)
+        runCurrent()
+        val before = testee.state.value
+
+        progresses.value = 0.5f
+        runCurrent()
+
+        assertEquals(before, testee.state.value)
+        assertEquals(0.5f, testee.progress.value)
+    }
+
+    @Test
+    fun whenSwipedDuringRunThenStaysHiddenWhileProgressTicks() = runTest {
+        start()
+        phases.value = BannerPhase.Translating(pair)
+        runCurrent()
+        testee.onDismiss(Dismissal.Swipe)
+        val dismissed = testee.state.value
+
+        progresses.value = 0.4f
+        runCurrent()
+        progresses.value = 0.9f
+        runCurrent()
+
+        assertEquals(dismissed, testee.state.value)
+        assertEquals(0.9f, testee.progress.value)
     }
 }

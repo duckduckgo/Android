@@ -56,6 +56,13 @@ class BannerProgressSourceTest {
         return phases
     }
 
+    private fun TestScope.collectedProgress(): List<Float> {
+        val values = mutableListOf<Float>()
+        testee.progress.onEach { values += it }.launchIn(backgroundScope)
+        runCurrent()
+        return values
+    }
+
     private fun manifestWithSize(bytes: Long?) = runBlocking {
         val manifest = bytes?.let {
             ModelsManifest(
@@ -147,5 +154,59 @@ class BannerProgressSourceTest {
         runCurrent()
 
         assertEquals(listOf(BannerPhase.Translating(pair), BannerPhase.Idle), phases)
+    }
+
+    @Test
+    fun whenNothingRunsThenProgressIsZero() = runTest {
+        assertEquals(listOf(0f), collectedProgress())
+    }
+
+    @Test
+    fun whenTicksArriveThenProgressIsEmittedWithoutAPhaseChange() = runTest {
+        sessionStates.value = SessionState.Downloading(progress = 0.1f)
+        val phases = collected()
+        val values = collectedProgress()
+
+        sessionStates.value = SessionState.Downloading(progress = 0.3f)
+        runCurrent()
+        sessionStates.value = SessionState.Downloading(progress = 0.5f)
+        runCurrent()
+
+        assertEquals(listOf(0.1f, 0.3f, 0.5f), values)
+        assertEquals(1, phases.size)
+    }
+
+    @Test
+    fun whenDownloadHandsOverToTranslatingThenProgressKeepsGrowing() = runTest {
+        sessionStates.value = SessionState.Downloading(progress = 0.4f)
+        val values = collectedProgress()
+
+        sessionStates.value = SessionState.Downloading(progress = 0.8f)
+        runCurrent()
+        sessionStates.value = SessionState.Translating(progress = 0.8f)
+        runCurrent()
+        sessionStates.value = SessionState.Translating(progress = 0.95f)
+        runCurrent()
+
+        assertEquals(listOf(0.4f, 0.8f, 0.95f), values)
+    }
+
+    @Test
+    fun whenRunEndsThenProgressResetsToZero() = runTest {
+        sessionStates.value = SessionState.Translating(progress = 0.9f)
+        val values = collectedProgress()
+
+        sessionStates.value = SessionState.Translated
+        runCurrent()
+
+        assertEquals(listOf(0.9f, 0f), values)
+    }
+
+    @Test
+    fun whenThereIsNoPairThenProgressIsZero() = runTest {
+        offers.value = TranslationOffer.None
+        sessionStates.value = SessionState.Translating(progress = 0.5f)
+
+        assertEquals(listOf(0f), collectedProgress())
     }
 }
