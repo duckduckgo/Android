@@ -14,24 +14,16 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.pagetranslation.impl.translate
+package com.duckduckgo.pagetranslation.impl.offer
 
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 
-interface TranslateAction {
-    /**
-     * Translates the current page. When the language pack for [pair] is missing, downloads it first.
-     */
-    fun translate(pair: LanguagePair)
-}
-
 /**
- * Asks the user whether to download a missing language pack.
+ * A banner offer for one page load.
+ *
+ * @param document changes with every page load, so a dismissal only applies to the page it was made on.
  */
-interface LanguagePackDownloadPrompt {
-    /**
-     * Shows the download sheet for [pair] and returns whether the user agreed, or false when the sheet can't be shown. Canceling
-     * the caller closes the sheet. Call it on the main thread.
-     */
-    suspend fun confirmDownload(pair: LanguagePair): Boolean
-}
+data class BannerOffer(
+    val pair: LanguagePair,
+    val document: Long,
+)

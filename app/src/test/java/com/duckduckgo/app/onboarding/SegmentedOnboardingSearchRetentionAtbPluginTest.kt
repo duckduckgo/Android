@@ -54,12 +54,12 @@ class SegmentedOnboardingSearchRetentionAtbPluginTest {
     }
 
     @Test
-    fun `when a duck ai prompt refreshes retention then retention metrics are fired for the stored reason`() = runTest {
+    fun `when duck ai retention refreshes then search retention metrics are not fired`() = runTest {
         val testee = testee(reason = DownloadReasonSelection.AI_CHAT)
 
         testee.onDuckAiRetentionAtbRefreshed("v1-1", "v1-2", emptyMap())
 
-        verify(metrics).fireDownloadReasonSearchRetentionMetrics(DownloadReasonSelection.AI_CHAT)
+        verify(metrics, never()).fireDownloadReasonSearchRetentionMetrics(any())
     }
 
     private fun testee(reason: DownloadReasonSelection?) = SegmentedOnboardingSearchRetentionAtbPlugin(

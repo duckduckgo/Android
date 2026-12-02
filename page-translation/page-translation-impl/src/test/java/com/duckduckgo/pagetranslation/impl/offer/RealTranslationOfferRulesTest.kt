@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.offer
 
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
+import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
 import com.duckduckgo.pagetranslation.impl.store.TranslationPreferencesStore
@@ -53,6 +54,8 @@ class RealTranslationOfferRulesTest {
         whenever(manifestStore.readManifest()).thenReturn(availablePairs?.let(::manifestOf))
         return testee.decide(content, detection, bannerSuppressed)
     }
+
+    private fun TranslationOffer.withBanner(): Boolean? = (this as? TranslationOffer.Translate)?.withBanner
 
     private fun manifestOf(pairs: Set<String>) = ModelsManifest(
         schemaVersion = 1,
@@ -119,14 +122,23 @@ class RealTranslationOfferRulesTest {
     }
 
     @Test
+    fun whenOfferedThenTranslatesFromDetectedIntoPreferredLanguage() = runTest {
+        whenever(manifestStore.readManifest()).thenReturn(manifestOf(pairs))
+
+        val offer = testee.decide(TabContent.WebPage, Detection("es", isReliable = true), bannerSuppressed = false)
+
+        assertEquals(TranslationOffer.Translate(LanguagePair("es", "en"), withBanner = true), offer)
+    }
+
+    @Test
     fun whenDetectedLanguageIsNotADeviceLanguageThenBannerAndMenuRow() = runTest {
-        assertEquals(TranslationOffer.BannerAndMenuRow, decide())
+        assertEquals(true, decide().withBanner())
     }
 
     @Test
     fun whenDetectedLanguageIsASecondaryDeviceLanguageThenMenuRowOnly() = runTest {
         whenever(deviceLanguages.get()).thenReturn(listOf("en", "fr"))
-        assertEquals(TranslationOffer.MenuRowOnly, decide(detection = Detection("fr", isReliable = true)))
+        assertEquals(false, decide(detection = Detection("fr", isReliable = true)).withBanner())
     }
 
     @Test
@@ -139,7 +151,7 @@ class RealTranslationOfferRulesTest {
     fun whenFirstDeviceLanguageIsPreferredThenItIsTheTranslationTarget() = runTest {
         whenever(deviceLanguages.get()).thenReturn(listOf("fr-FR", "en-US"))
         assertEquals(TranslationOffer.None, decide(detection = Detection("fr", isReliable = true)))
-        assertEquals(TranslationOffer.MenuRowOnly, decide(detection = Detection("en", isReliable = true)))
+        assertEquals(false, decide(detection = Detection("en", isReliable = true)).withBanner())
     }
 
     @Test
@@ -153,36 +165,36 @@ class RealTranslationOfferRulesTest {
         whenever(deviceLanguages.get()).thenReturn(listOf("en_US"))
         assertEquals(TranslationOffer.None, decide(detection = Detection("en", isReliable = true)))
         whenever(deviceLanguages.get()).thenReturn(listOf("pt-BR", "FR-ca"))
-        assertEquals(TranslationOffer.MenuRowOnly, decide(detection = Detection("fr", isReliable = true), availablePairs = setOf("fr-pt")))
+        assertEquals(false, decide(detection = Detection("fr", isReliable = true), availablePairs = setOf("fr-pt")).withBanner())
     }
 
     @Test
     fun whenAskToTranslatePagesIsOffThenMenuRowOnly() = runTest {
         whenever(preferencesStore.askToTranslatePages).thenReturn(flowOf(false))
-        assertEquals(TranslationOffer.MenuRowOnly, decide())
+        assertEquals(false, decide().withBanner())
     }
 
     @Test
     fun whenAskToTranslatePagesIsOffAndLanguageIsSecondaryDeviceLanguageThenMenuRowOnly() = runTest {
         whenever(preferencesStore.askToTranslatePages).thenReturn(flowOf(false))
         whenever(deviceLanguages.get()).thenReturn(listOf("en", "fr"))
-        assertEquals(TranslationOffer.MenuRowOnly, decide(detection = Detection("fr", isReliable = true)))
+        assertEquals(false, decide(detection = Detection("fr", isReliable = true)).withBanner())
     }
 
     @Test
     fun whenBannerIsSuppressedAfterShowOriginalThenMenuRowOnly() = runTest {
-        assertEquals(TranslationOffer.MenuRowOnly, decide(bannerSuppressed = true))
+        assertEquals(false, decide(bannerSuppressed = true).withBanner())
     }
 
     @Test
     fun whenBannerIsSuppressedAfterFailedTranslationThenMenuRowOnly() = runTest {
-        assertEquals(TranslationOffer.MenuRowOnly, decide(bannerSuppressed = true, detection = Detection("de", isReliable = true)))
+        assertEquals(false, decide(bannerSuppressed = true, detection = Detection("de", isReliable = true)).withBanner())
     }
 
     @Test
     fun whenBannerIsSuppressedAndLanguageIsSecondaryDeviceLanguageThenMenuRowOnly() = runTest {
         whenever(deviceLanguages.get()).thenReturn(listOf("en", "fr"))
-        assertEquals(TranslationOffer.MenuRowOnly, decide(bannerSuppressed = true, detection = Detection("fr", isReliable = true)))
+        assertEquals(false, decide(bannerSuppressed = true, detection = Detection("fr", isReliable = true)).withBanner())
     }
 
     @Test

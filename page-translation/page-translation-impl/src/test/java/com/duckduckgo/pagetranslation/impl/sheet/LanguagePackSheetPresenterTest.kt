@@ -23,19 +23,23 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.R
-import com.duckduckgo.pagetranslation.impl.language.LanguagePacks
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
+import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -45,7 +49,9 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 
@@ -62,16 +68,33 @@ class LanguagePackSheetPresenterTest {
     }
 
     private val pair = LanguagePair("es", "en")
-    private val languagePacks: LanguagePacks = mock { on { sizeBytes(pair) } doReturn 23_000_000L }
+    private val manifestStore: ModelsManifestStore = mock { onBlocking { readManifest() } doReturn manifestOf(totalBytes = 23_000_000L) }
     private val activityController = Robolectric.buildActivity(SheetTestActivity::class.java).setup()
     private val hostFragment = HostFragment()
     private val attachedWebView = AttachedWebView()
-    private val testee = LanguagePackSheetPresenter(attachedWebView, languagePacks)
+    private val testee = LanguagePackSheetPresenter(attachedWebView, manifestStore)
 
     @Before
     fun setup() {
         activityController.get().supportFragmentManager.beginTransaction().add(android.R.id.content, hostFragment, "host").commitNow()
     }
+
+    private fun manifestOf(totalBytes: Long) = ModelsManifest(
+        schemaVersion = 1,
+        baseUrl = "https://example.com",
+        models = mapOf(
+            pair.key to ModelsManifest.TranslationModel(
+                sourceLanguage = pair.source,
+                targetLanguage = pair.target,
+                version = "1",
+                architecture = "base",
+                totalBytes = totalBytes,
+                files = emptyMap(),
+            ),
+        ),
+    )
+
+    private fun sizeText() = findSheet()!!.requireView().findViewById<TextView>(R.id.languagePackSheetSize)
 
     private fun attach(webView: WebView) {
         attachedWebView.attach(webView)
@@ -100,6 +123,26 @@ class LanguagePackSheetPresenterTest {
 
         assertNotNull(findSheet())
         assertTrue(answer.isActive)
+        answer.cancel()
+    }
+
+    @Test
+    fun showTheDownloadSizeFromTheManifest() = runSheetTest {
+        attachHost()
+        val answer = confirmDownload()
+
+        assertEquals(View.VISIBLE, sizeText().visibility)
+        assertTrue(sizeText().text.contains("23"))
+        answer.cancel()
+    }
+
+    @Test
+    fun hideTheDownloadSizeWhenTheManifestHasNoModelForThePair() = runSheetTest {
+        whenever(manifestStore.readManifest()).thenReturn(null)
+        attachHost()
+        val answer = confirmDownload()
+
+        assertEquals(View.GONE, sizeText().visibility)
         answer.cancel()
     }
 
@@ -176,6 +219,21 @@ class LanguagePackSheetPresenterTest {
         activityController.pause().saveInstanceState(Bundle())
 
         assertFalse(confirmDownload().await())
+        assertNull(findSheet())
+    }
+
+    @Test
+    fun answerNoWhenTheHostStateIsSavedWhileReadingTheManifest() = runSheetTest {
+        val manifestRead = CompletableDeferred<ModelsManifest?>()
+        whenever(manifestStore.readManifest()).doSuspendableAnswer { manifestRead.await() }
+        attachHost()
+
+        val answer = confirmDownload()
+        activityController.pause().saveInstanceState(Bundle())
+        manifestRead.complete(manifestOf(totalBytes = 23_000_000L))
+        hostFragment.childFragmentManager.executePendingTransactions()
+
+        assertFalse(answer.await())
         assertNull(findSheet())
     }
 

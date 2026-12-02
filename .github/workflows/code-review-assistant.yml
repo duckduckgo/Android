@@ -58,7 +58,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
       issues: write
     outputs:
       run: ${{ steps.pick.outputs.run }}
@@ -147,6 +147,7 @@ jobs:
 
       - name: Acknowledge the review request
         if: steps.pick.outputs.run == 'true' && steps.pick.outputs.trigger == 'comment'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           COMMENT_ID: ${{ github.event.comment.id }}

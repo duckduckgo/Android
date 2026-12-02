@@ -20,6 +20,7 @@ import androidx.annotation.MainThread
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.FragmentScope
+import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
@@ -30,6 +31,8 @@ import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
 import com.duckduckgo.pagetranslation.impl.messaging.PageReply
 import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferRules
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CoroutineDispatcher
@@ -47,8 +50,15 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-/** Translates one document, one batch at a time. */
+/** Detects one document's language and translates it, one batch at a time. */
 interface TranslationSession {
+    /**
+     * Detects the language of [text], a sample of the document's visible text, and reports what the document is offered while
+     * the tab shows it as [content], with the banner left out when [isBannerSuppressed].
+     */
+    @MainThread
+    fun detect(text: String, content: TabContent, isBannerSuppressed: Boolean)
+
     /**
      * Translates the document into [pair] while the session is [SessionState.Idle], reporting the share of units done as it goes.
      * When the language pack isn't installed, asks the user to download it first, unless the tab is hidden: the download fills
@@ -59,7 +69,10 @@ interface TranslationSession {
     @MainThread
     fun translate(pair: LanguagePair)
 
-    /** Stops translating and drops the request in flight. A download keeps running, and results that arrive later are ignored. */
+    /**
+     * Stops detecting and translating and drops the request in flight. A download keeps running, and results that arrive later
+     * are ignored.
+     */
     @MainThread
     fun end()
 }
@@ -72,12 +85,14 @@ data class TranslationFailure(val pair: LanguagePair, val hasAppliedUnits: Boole
 
 interface TranslationSessionFactory {
     /**
-     * Creates a session for the document whose `performance.timeOrigin` is [timeOrigin]. It reports its progress to
-     * [onStateChanged], a failed translation to [onFailed] and, while [isVisible] is false, waits between batches.
+     * Creates a session for the document whose `performance.timeOrigin` is [timeOrigin]. It reports what the document is offered
+     * to [onOffer], its progress to [onStateChanged], a failed translation to [onFailed] and, while [isVisible] is false, waits
+     * between batches.
      */
     fun create(
         timeOrigin: Double,
         isVisible: StateFlow<Boolean>,
+        onOffer: (TranslationOffer) -> Unit,
         onStateChanged: (SessionState) -> Unit,
         onFailed: (TranslationFailure) -> Unit,
     ): TranslationSession
@@ -91,6 +106,7 @@ class RealTranslationSessionFactory @Inject constructor(
     private val directories: LanguagePackDirectories,
     private val scheduler: LanguagePackScheduler,
     private val downloadPrompt: LanguagePackDownloadPrompt,
+    private val offerRules: TranslationOfferRules,
     @AppCoroutineScope appScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
 ) : TranslationSessionFactory {
@@ -99,6 +115,7 @@ class RealTranslationSessionFactory @Inject constructor(
     override fun create(
         timeOrigin: Double,
         isVisible: StateFlow<Boolean>,
+        onOffer: (TranslationOffer) -> Unit,
         onStateChanged: (SessionState) -> Unit,
         onFailed: (TranslationFailure) -> Unit,
     ): TranslationSession = RealTranslationSession(
@@ -109,7 +126,9 @@ class RealTranslationSessionFactory @Inject constructor(
         directories = directories,
         scheduler = scheduler,
         downloadPrompt = downloadPrompt,
+        offerRules = offerRules,
         isVisible = isVisible,
+        onOffer = onOffer,
         onStateChanged = onStateChanged,
         onFailed = onFailed,
         scope = sessionScope,
@@ -126,14 +145,25 @@ class RealTranslationSession(
     private val directories: LanguagePackDirectories,
     private val scheduler: LanguagePackScheduler,
     private val downloadPrompt: LanguagePackDownloadPrompt,
+    private val offerRules: TranslationOfferRules,
     private val isVisible: StateFlow<Boolean>,
+    private val onOffer: (TranslationOffer) -> Unit,
     private val onStateChanged: (SessionState) -> Unit,
     private val onFailed: (TranslationFailure) -> Unit,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
 ) : TranslationSession {
+    private var detectionJob: Job? = null
     private var job: Job? = null
     private var state: SessionState = SessionState.Idle
+
+    override fun detect(text: String, content: TabContent, isBannerSuppressed: Boolean) {
+        detectionJob?.cancel()
+        detectionJob = scope.launch {
+            val detection = engine.detectLanguage(text) { isVisible.value }
+            onOffer(offerRules.decide(content, detection, isBannerSuppressed))
+        }
+    }
 
     override fun translate(pair: LanguagePair) {
         if (state != SessionState.Idle || job?.isActive == true) return
@@ -153,6 +183,7 @@ class RealTranslationSession(
     }
 
     override fun end() {
+        detectionJob?.cancel()
         job?.cancel()
         messaging.cancel()
     }

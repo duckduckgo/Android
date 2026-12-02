@@ -28,8 +28,9 @@ class RealTranslationMenuViewStateResolverTest {
     private val resolver = RealTranslationMenuViewStateResolver()
 
     private val pair = LanguagePair("es", "en")
-    private val allOffers = TranslationOffer.entries
-    private val offersWithRow = listOf(TranslationOffer.BannerAndMenuRow, TranslationOffer.MenuRowOnly)
+    private val offersWithRow = listOf(TranslationOffer.Translate(pair, withBanner = true), TranslationOffer.Translate(pair, withBanner = false))
+    private val offersWithoutRow = listOf(TranslationOffer.Undecided, TranslationOffer.None)
+    private val allOffers = offersWithRow + offersWithoutRow
     private val allStates = listOf(
         SessionState.Idle,
         SessionState.Downloading(progress = 0f),
@@ -39,10 +40,9 @@ class RealTranslationMenuViewStateResolverTest {
 
     private fun viewState(
         state: SessionState,
-        offer: TranslationOffer = TranslationOffer.BannerAndMenuRow,
+        offer: TranslationOffer = TranslationOffer.Translate(pair, withBanner = true),
         content: TabContent = TabContent.WebPage,
-        pair: LanguagePair? = this.pair,
-    ) = resolver.resolve(content, TabTranslationSnapshot(offer, pair, state))
+    ) = resolver.resolve(content, TabTranslationSnapshot(offer, state))
 
     @Test
     fun whenContentIsNotAWebPageThenAlwaysHidden() {
@@ -58,7 +58,9 @@ class RealTranslationMenuViewStateResolverTest {
         for (offer in offersWithRow) {
             assertEquals(offer.toString(), TranslationMenuViewState.Translate("en", enabled = true), viewState(SessionState.Idle, offer))
         }
-        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Idle, TranslationOffer.None))
+        for (offer in offersWithoutRow) {
+            assertEquals(offer.toString(), TranslationMenuViewState.Hidden, viewState(SessionState.Idle, offer))
+        }
     }
 
     @Test
@@ -70,7 +72,9 @@ class RealTranslationMenuViewStateResolverTest {
                 viewState(SessionState.Downloading(progress = 0f), offer),
             )
         }
-        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Downloading(progress = 0f), TranslationOffer.None))
+        for (offer in offersWithoutRow) {
+            assertEquals(offer.toString(), TranslationMenuViewState.Hidden, viewState(SessionState.Downloading(progress = 0f), offer))
+        }
     }
 
     @Test
@@ -88,13 +92,10 @@ class RealTranslationMenuViewStateResolverTest {
     }
 
     @Test
-    fun whenThereIsNoPairThenTranslateIsHidden() {
-        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Idle, pair = null))
-        assertEquals(TranslationMenuViewState.Hidden, viewState(SessionState.Downloading(progress = 0f), pair = null))
-    }
-
-    @Test
     fun whenTheTargetIsNotTheSourceThenTheRowNamesTheTarget() {
-        assertEquals(TranslationMenuViewState.Translate("fr", enabled = true), viewState(SessionState.Idle, pair = LanguagePair("de", "fr")))
+        assertEquals(
+            TranslationMenuViewState.Translate("fr", enabled = true),
+            viewState(SessionState.Idle, TranslationOffer.Translate(LanguagePair("de", "fr"), withBanner = false)),
+        )
     }
 }

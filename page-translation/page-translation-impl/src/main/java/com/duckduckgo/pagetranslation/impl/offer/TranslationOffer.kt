@@ -16,10 +16,18 @@
 
 package com.duckduckgo.pagetranslation.impl.offer
 
-enum class TranslationOffer {
-    BannerAndMenuRow,
-    MenuRowOnly,
-    None,
+import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+
+/** What a document is offered. */
+sealed interface TranslationOffer {
+    /** Not decided yet: there is no document, or its language is still being detected. */
+    data object Undecided : TranslationOffer
+
+    /** Translating the document isn't offered. */
+    data object None : TranslationOffer
+
+    /** Translating the document into [pair] is offered in the menu row, and in the banner too when [withBanner]. */
+    data class Translate(val pair: LanguagePair, val withBanner: Boolean) : TranslationOffer
 }
 
 data class Detection(val language: String, val isReliable: Boolean)
