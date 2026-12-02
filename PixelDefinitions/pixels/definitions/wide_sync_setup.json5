@@ -3,7 +3,7 @@
     "wide_sync-setup": {
         "description": "User attempts to set up Sync: back up this device, sync with another device, or recover or restore a Sync account",
         "owners": ["LukasPaczos"],
-        "triggers": ["other"],
+        "triggers": ["user_interaction", "feature_lifecycle"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": [
             "widePixelPlatform",
