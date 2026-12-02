@@ -76,6 +76,7 @@ import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Comman
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Command.ShowWithdrawalDialogError
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.CompletedWithdrawalState
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.OnboardingEntryPoint
+import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.PendingPlayStoreReturn
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.SubscriptionDuration.Monthly
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.SubscriptionDuration.Yearly
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.ViewState
@@ -133,6 +134,10 @@ class SubscriptionSettingsActivity : DuckDuckGoActivity() {
         toolbar.setBackgroundColor(surfaceColor)
 
         configureEdgeToEdgeInsets()
+
+        savedInstanceState?.getBundle(KEY_PENDING_PLAY_STORE_RETURN)
+            ?.let { PendingPlayStoreReturn.fromBundle(it) }
+            ?.let { viewModel.onPendingPlayStoreReturnRestored(it) }
 
         lifecycle.addObserver(viewModel)
 
@@ -204,6 +209,11 @@ class SubscriptionSettingsActivity : DuckDuckGoActivity() {
         if (savedInstanceState == null) {
             pixelSender.reportSubscriptionSettingsShown()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        viewModel.pendingPlayStoreReturn()?.let { outState.putBundle(KEY_PENDING_PLAY_STORE_RETURN, it.toBundle()) }
     }
 
     private fun configureEdgeToEdgeInsets() {
@@ -608,5 +618,6 @@ class SubscriptionSettingsActivity : DuckDuckGoActivity() {
 
         private const val WITHDRAWAL_HELP_URL = "https://duckduckgo.com/duckduckgo-help-pages/privacy-pro/cancel-or-change-subscription"
         private const val PURCHASE_VIEW_PLANS_ORIGIN = "funnel_subscriptionsettings_android__viewplans"
+        private const val KEY_PENDING_PLAY_STORE_RETURN = "pendingPlayStoreReturn"
     }
 }

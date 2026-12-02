@@ -42,6 +42,7 @@ import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Comman
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Command.LaunchCancellationFlow
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Command.ShowWithdrawalDialog
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Command.ShowWithdrawalDialogError
+import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.PendingPlayStoreReturn
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.SubscriptionDuration.Monthly
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.SubscriptionDuration.Yearly
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.ViewState.Ready
@@ -1574,6 +1575,73 @@ class SubscriptionSettingsViewModelTest {
         viewModel.onResume(mock())
 
         verify(pixelSender, never()).reportCancellationFlowPlayStoreCancelled(any(), any(), any())
+    }
+
+    @Test
+    fun whenRefreshFailsAfterReturningFromPlayStoreThenCheckAgainOnNextResume() = runTest {
+        whenever(currentTimeProvider.currentTimeMillis()).thenReturn(1234)
+        stubReadySubscription(status = AUTO_RENEWABLE, platform = "google")
+        viewModel.onCreate(mock())
+        viewModel.onCancellationFlowFinished(storeCancellationRequested = true)
+        viewModel.onStop(mock())
+        stubReadySubscription(status = NOT_AUTO_RENEWABLE, platform = "google")
+        whenever(subscriptionsManager.refreshSubscriptionData()).thenThrow(RuntimeException()).thenReturn(Unit)
+
+        viewModel.onResume(mock())
+        verify(pixelSender, never()).reportCancellationFlowPlayStoreCancelled(any(), any(), any())
+
+        viewModel.onResume(mock())
+        verify(pixelSender).reportCancellationFlowPlayStoreCancelled(
+            entry = CancellationEntry.CANCELLATION,
+            isFreeTrial = false,
+            daysSincePurchase = DaysSincePurchaseBucket.D0,
+        )
+    }
+
+    @Test
+    fun whenRefreshSucceedsAfterReturningFromPlayStoreThenDoNotCheckAgainOnNextResume() = runTest {
+        stubReadySubscription(status = AUTO_RENEWABLE, platform = "google")
+        viewModel.onCreate(mock())
+        viewModel.onManagePlayStoreSubscriptionClicked()
+        viewModel.onStop(mock())
+        stubReadySubscription(status = NOT_AUTO_RENEWABLE, platform = "google")
+
+        viewModel.onResume(mock())
+        viewModel.onResume(mock())
+
+        verify(pixelSender, times(1)).reportCancellationFlowPlayStoreCancelled(any(), any(), any())
+    }
+
+    @Test
+    fun whenPendingPlayStoreReturnRestoredAndSubscriptionCancelledThenReportCancelled() = runTest {
+        whenever(currentTimeProvider.currentTimeMillis()).thenReturn(1234 + 10 * DAY_MILLIS)
+        stubReadySubscription(status = NOT_AUTO_RENEWABLE, platform = "google")
+        viewModel.onPendingPlayStoreReturnRestored(
+            PendingPlayStoreReturn(entry = CancellationEntry.MANAGE, isFreeTrial = true, startedAt = 1234),
+        )
+        viewModel.onCreate(mock())
+
+        viewModel.onResume(mock())
+
+        verify(pixelSender).reportCancellationFlowPlayStoreCancelled(
+            entry = CancellationEntry.MANAGE,
+            isFreeTrial = true,
+            daysSincePurchase = DaysSincePurchaseBucket.D8_30,
+        )
+    }
+
+    @Test
+    fun whenPendingPlayStoreReturnSavedThenItIsRestoredFromBundle() = runTest {
+        stubReadySubscription(status = AUTO_RENEWABLE, platform = "google", activeOffers = listOf(ActiveOfferType.TRIAL))
+        viewModel.onCancellationFlowFinished(storeCancellationRequested = true)
+
+        val saved = viewModel.pendingPlayStoreReturn()!!
+
+        assertEquals(
+            PendingPlayStoreReturn(entry = CancellationEntry.CANCELLATION, isFreeTrial = true, startedAt = 1234),
+            saved,
+        )
+        assertEquals(saved, PendingPlayStoreReturn.fromBundle(saved.toBundle()))
     }
 
     private fun givenCancellationFlowEnabled(enabled: Boolean) {
