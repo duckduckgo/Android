@@ -97,7 +97,7 @@ jobs:
           - name: Onboarding flows
             test-name: onboardingTest
             binary: release
-            api-level: 34
+            api-level: 36
             include-tags: onboardingTest
             suite-name: Onboarding (Nightly)
           - name: Internal Onboarding Flows
