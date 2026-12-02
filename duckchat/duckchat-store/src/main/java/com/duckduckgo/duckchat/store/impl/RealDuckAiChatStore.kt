@@ -77,6 +77,9 @@ interface DuckAiChatStore {
     /** Returns all chats currently in the native store. Skips entries with malformed JSON or missing chatId. */
     suspend fun getChats(): List<DuckAiChat>
 
+    /** True when the native store holds at least one chat. Cheaper than [getChats] since no chat JSON is read. */
+    suspend fun hasChats(): Boolean
+
     /** Returns the chat with [chatId], or `null` if it doesn't exist or its stored JSON is malformed. */
     suspend fun getChatById(chatId: String): DuckAiChat?
 
@@ -145,6 +148,9 @@ class RealDuckAiChatStore(
 
     override suspend fun getChats(): List<DuckAiChat> =
         withContext(dispatchers.io()) { chatsDao.getAll().mapNotNull { it.toDuckAiChat() } }
+
+    override suspend fun hasChats(): Boolean =
+        withContext(dispatchers.io()) { chatsDao.hasAny() }
 
     override suspend fun getChatById(chatId: String): DuckAiChat? =
         withContext(dispatchers.io()) { chatsDao.getById(chatId)?.toDuckAiChat() }

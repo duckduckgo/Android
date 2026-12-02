@@ -110,6 +110,7 @@ interface SettingsDataStore {
     var clearDuckAiData: Boolean
     var showTrackersCountInAddressBar: Boolean
     var singleTabFireDialogShownCount: Int
+    var fireDialogChatsSubtitleShownCount: Int
     var getDesktopBrowserSettingDismissed: Boolean
     var nextStepsAddressBarDismissed: Boolean
     var nextStepsVoiceSearchDismissed: Boolean
@@ -305,6 +306,10 @@ class SettingsSharedPreferences @Inject constructor(
         get() = preferences.getInt(KEY_SINGLE_TAB_FIRE_DIALOG_SHOWN_COUNT, 0)
         set(value) = preferences.edit { putInt(KEY_SINGLE_TAB_FIRE_DIALOG_SHOWN_COUNT, value) }
 
+    override var fireDialogChatsSubtitleShownCount: Int
+        get() = preferences.getInt(KEY_FIRE_DIALOG_CHATS_SUBTITLE_SHOWN_COUNT, 0)
+        set(value) = preferences.edit { putInt(KEY_FIRE_DIALOG_CHATS_SUBTITLE_SHOWN_COUNT, value) }
+
     override var getDesktopBrowserSettingDismissed: Boolean
         get() = preferences.getBoolean(KEY_GET_DESKTOP_BROWSER_SETTING_DISMISSED, false)
         set(value) = preferences.edit { putBoolean(KEY_GET_DESKTOP_BROWSER_SETTING_DISMISSED, value) }
@@ -405,6 +410,7 @@ class SettingsSharedPreferences @Inject constructor(
         const val KEY_CLEAR_DUCK_AI_DATA = "KEY_CLEAR_DUCK_AI_DATA"
         const val KEY_SHOW_TRACKERS_COUNT_IN_ADDRESS_BAR = "KEY_SHOW_TRACKERS_COUNT_IN_ADDRESS_BAR"
         const val KEY_SINGLE_TAB_FIRE_DIALOG_SHOWN_COUNT = "KEY_SINGLE_TAB_FIRE_DIALOG_SHOWN_COUNT"
+        const val KEY_FIRE_DIALOG_CHATS_SUBTITLE_SHOWN_COUNT = "KEY_FIRE_DIALOG_CHATS_SUBTITLE_SHOWN_COUNT"
         const val KEY_GET_DESKTOP_BROWSER_SETTING_DISMISSED = "KEY_GET_DESKTOP_BROWSER_SETTING_DISMISSED"
         const val KEY_NEXT_STEPS_ADDRESS_BAR_DISMISSED = "KEY_NEXT_STEPS_ADDRESS_BAR_DISMISSED"
         const val KEY_NEXT_STEPS_VOICE_SEARCH_DISMISSED = "KEY_NEXT_STEPS_VOICE_SEARCH_DISMISSED"

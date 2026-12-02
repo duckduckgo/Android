@@ -21,17 +21,28 @@ import android.animation.ValueAnimator
 import android.app.Dialog
 import android.content.Context
 import android.content.DialogInterface
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.provider.Settings
 import android.provider.Settings.Global.ANIMATOR_DURATION_SCALE
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextUtils
+import android.text.style.ReplacementSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.withTranslation
 import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat.Type
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.Lifecycle
@@ -41,6 +52,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.airbnb.lottie.RenderMode
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.databinding.SheetFireSingleTabBinding
+import com.duckduckgo.app.firebutton.DataClearingSettingsScreenNoParams
 import com.duckduckgo.app.global.view.SingleTabFireDialogViewModel.Command
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
@@ -56,6 +68,7 @@ import com.duckduckgo.dataclearing.api.fire.FireDialog
 import com.duckduckgo.dataclearing.api.fire.FireDialogProvider
 import com.duckduckgo.di.android.support.AndroidSupportInjection
 import com.duckduckgo.di.scopes.FragmentScope
+import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -64,6 +77,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import com.duckduckgo.mobile.android.R as CommonR
 import com.google.android.material.R as MaterialR
 
@@ -82,6 +96,7 @@ internal const val ORIGIN_DUCK_AI_CONTEXTUAL_CHAT = "DuckAiContextualChat"
 internal const val ORIGIN_HATCH = "Hatch"
 internal const val ORIGIN_CHAT_HISTORY = "ChatHistory"
 internal const val ORIGIN_CHAT_AUTOCOMPLETE = "ChatAutocomplete"
+private const val ICON_PLACEHOLDER = "\uFFFC"
 
 @InjectWith(FragmentScope::class)
 class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
@@ -92,6 +107,8 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
     @Inject lateinit var clearDataAction: ClearDataAction
 
     @Inject lateinit var viewModelFactory: FragmentViewModelFactory
+
+    @Inject lateinit var globalActivityStarter: GlobalActivityStarter
 
     private val viewModel: SingleTabFireDialogViewModel by lazy {
         ViewModelProvider(this, viewModelFactory)[SingleTabFireDialogViewModel::class.java]
@@ -194,6 +211,10 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
         binding.deleteThisTabButton.setOnClickListener {
             hideDialog()
             viewModel.onDeleteThisTabClicked()
+        }
+        binding.dataClearingSettingsButton.setOnClickListener {
+            globalActivityStarter.start(requireContext(), DataClearingSettingsScreenNoParams)
+            viewModel.onCancel()
         }
     }
 
@@ -326,19 +347,41 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
             binding.deleteAllSecondaryButton.gone()
         }
 
-        val subtitleParts = buildList {
+        val subtitleParts = buildList<CharSequence> {
             if (state.isSiteDataSubtitleVisible) {
                 add(getString(R.string.singleTabFireDialogSubtitleSiteData).preventWidows())
             }
             if (state.isDownloadsSubtitleVisible) {
                 add(getString(R.string.singleTabFireDialogSubtitleDownloads).preventWidows())
             }
+            if (state.isChatsSubtitleVisible) {
+                add(chatsSubtitleWithSettingsIcon())
+            }
         }
         if (subtitleParts.isNotEmpty()) {
-            binding.dialogSubtitle.text = subtitleParts.joinToString("\n")
+            binding.dialogSubtitle.text = subtitleParts.reduce { text, part -> TextUtils.concat(text, "\n", part) }
             binding.dialogSubtitle.show()
         } else {
             binding.dialogSubtitle.gone()
+        }
+        binding.dialogSubtitle.contentDescription = if (state.isChatsSubtitleVisible) {
+            getString(R.string.singleTabFireDialogSubtitleChatsNotDeletedTapSettings, getString(R.string.dataClearingActivityTitle))
+        } else {
+            null
+        }
+        binding.dataClearingSettingsButton.isVisible = state.isDataClearingSettingsButtonVisible
+    }
+
+    private fun chatsSubtitleWithSettingsIcon(): CharSequence {
+        val text = getString(R.string.singleTabFireDialogSubtitleChatsNotDeletedTapSettings, ICON_PLACEHOLDER).preventWidows()
+        val iconStart = text.indexOf(ICON_PLACEHOLDER)
+        if (iconStart < 0) return text
+        val size = binding.dialogSubtitle.textSize.roundToInt()
+        val icon = ContextCompat.getDrawable(requireContext(), R.drawable.ic_customize_16)?.apply {
+            setBounds(0, 0, size, size)
+        } ?: return text
+        return SpannableString(text).apply {
+            setSpan(XHeightCenteredIconSpan(icon), iconStart, iconStart + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 
@@ -378,6 +421,7 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
 
     private fun hideDialog() {
         binding.fireDialogRootView.gone()
+        binding.dataClearingSettingsButton.gone()
         // lift the 640dp cap so the burn animation fills the screen on tablets
         (dialog as? BottomSheetDialog)?.behavior?.maxWidth = NO_MAX_WIDTH
     }
@@ -504,5 +548,17 @@ class SingleTabFireDialog : BottomSheetDialogFragment(), FireDialog {
             is FireDialogProvider.FireDialogOrigin.ChatHistory -> ORIGIN_CHAT_HISTORY
             is FireDialogProvider.FireDialogOrigin.ChatAutocomplete -> ORIGIN_CHAT_AUTOCOMPLETE
         }
+    }
+}
+
+/** Centres the icon on the lowercase letters, which make up most of a line; centred on the capitals it reads as sitting high. */
+private class XHeightCenteredIconSpan(private val icon: Drawable) : ReplacementSpan() {
+    private val xBounds = Rect()
+
+    override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int = icon.bounds.right
+
+    override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        paint.getTextBounds("x", 0, 1, xBounds)
+        canvas.withTranslation(x, y + xBounds.exactCenterY() - icon.bounds.exactCenterY()) { icon.draw(this) }
     }
 }
