@@ -73,6 +73,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Unique
 import com.duckduckgo.app.widget.ui.WidgetCapabilities
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentManager
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.common.test.CoroutineTestRule
@@ -137,6 +138,7 @@ class NewUserOnboardingPlanProviderTest {
     private val segmentedOnboardingExperiment: SegmentedOnboardingExperimentManager = mock()
     private val segmentedOnboardingMetrics: SegmentedOnboardingExperimentMetrics = mock()
     private val nextSteps: NextSteps = mock()
+    private val youTubeShortcutExperimentManager: YouTubeShortcutExperimentManager = mock()
     private val privacyConfigPersistedGate: OnboardingPrivacyConfigPersistedGate = mock()
     private val onboardingPreferenceCatalog: OnboardingPreferenceCatalog = mock {
         onBlocking { offer(any()) } doReturn emptyList()
@@ -209,6 +211,7 @@ class NewUserOnboardingPlanProviderTest {
             segmentedOnboardingExperimentManager = segmentedOnboardingExperiment,
             segmentedOnboardingExperimentMetrics = segmentedOnboardingMetrics,
             nextSteps = nextSteps,
+            youTubeShortcutExperimentManager = youTubeShortcutExperimentManager,
             onboardingPrivacyConfigPersistedGate = privacyConfigPersistedGate,
             onboardingPasswordImportExperimentManager = passwordImportExperiment,
             onboardingPreferenceCatalog = onboardingPreferenceCatalog,
@@ -2360,6 +2363,29 @@ class NewUserOnboardingPlanProviderTest {
         start()
 
         verify(nextSteps, never()).enroll()
+    }
+
+    @Test
+    fun `when new user then the youtube shortcut experiment is enrolled once`() = runTest {
+        start()
+
+        verify(youTubeShortcutExperimentManager, times(1)).enroll()
+    }
+
+    @Test
+    fun `when reinstall user then the youtube shortcut experiment is never enrolled`() = runTest {
+        whenever(appBuildConfig.isAppReinstall()).thenReturn(true)
+        start()
+
+        verify(youTubeShortcutExperimentManager, never()).enroll()
+    }
+
+    @Test
+    fun `when privacy config is not persisted in time then the youtube shortcut experiment is never enrolled`() = runTest {
+        whenever(privacyConfigPersistedGate.awaitPersisted()).thenReturn(false)
+        start()
+
+        verify(youTubeShortcutExperimentManager, never()).enroll()
     }
 
     @Test
