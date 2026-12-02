@@ -362,10 +362,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Enhetsaktivitet</string>
     <string name="syncAuditLogListLabel">Enheter som senast synkroniserades eller togs bort:</string>
-    <string name="syncAuditLogError">Enhetsaktivitet är tillfälligt otillgänglig</string>
+    <string name="syncAuditLogErrorV2">Enhetsaktivitet är tillfälligt otillgänglig.</string>
     <string name="syncAuditLogLoadMoreError">Äldre aktivitet är tillfälligt otillgänglig. Tryck för att försöka igen.</string>
     <string name="syncAuditLogEmpty">Du har ingen aktivitet den senaste tiden</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Endast den här enheten är synkroniserad</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Endast den här enheten är synkroniserad.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Synkroniserad</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Borttagen</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -382,10 +382,10 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nya synkroniserade enheter</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Ny synkroniserad enhet</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nya synkroniserade enheter</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Den här telefonen har synkroniserats med en annan enhet</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Den här telefonen har synkroniserats med %1$d enhet</item>
-        <item quantity="other">Den här telefonen har synkroniserats med %1$d enheter</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Den här telefonen har synkroniserats med en annan enhet.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Den här telefonen har synkroniserats med %1$d enhet.</item>
+        <item quantity="other">Den här telefonen har synkroniserats med %1$d enheter.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Nyss</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
