@@ -35,6 +35,7 @@ Recipes reach their starting point the way a user does. `$V wait` for the first 
 - **Tab switcher:** `$V tap id:inputModeWidgetNavTabs` on the New Tab Page or `$V tap id:tabsMenu` on a page, `$V assert where TabSwitcherActivity`.
 - **Duck.ai chat:** browser menu, `$V tap id:newDuckChatMenuItem`, `$V wait id:duckAIHeader 25`.
 - **App Tracking Protection:** Settings, `$V scroll up` until `text:App Tracking Protection` is visible, `$V tap "text:App Tracking Protection"`: `VpnOnboardingActivity` until the user has onboarded, `DeviceShieldTrackerActivity` after (`steps.apptp`).
+- **PIR dev settings:** Settings, `$V scroll up` until `text:PIR dev settings` is visible (Internal Features), `$V tap "text:PIR dev settings"`, `$V assert where PirDevSettingsActivity`. Its "Open PIR Dashboard" (`id:pirOpenDashboard`) opens `PirDashboardWebViewActivity` whatever the subscription state.
 
 ## Proof and skip reporting
 
@@ -57,10 +58,12 @@ Recipes reach their starting point the way a user does. `$V wait` for the first 
 | [vpn.md](vpn.md) | Subscription VPN: connect, route traffic, disconnect, switch countries, exclude apps, and coexist with App Tracking Protection | Settings > VPN on a VPN-entitled emulator |
 | [sync.md](sync.md) | Sync & Backup: turning Sync on and off, the login audit log check after real syncs (app open, background), Device Activity; setup through a debug broadcast | Sync & Backup, Sync Dev Settings |
 | [segment-skip.md](segment-skip.md) | Segment Skip: the segmentSkip flags (parent, mvpEnabled, softLaunchEnabled), skip-mode settings, dataset download, the state pixel, Ask to Skip, controls, Always with Undo Skip, Never, and Duck Player | Settings > Ad Blocking, a YouTube video with Duck Player set to Never or Always |
+| [pir.md](pir.md) | Personal Information Removal: Settings rows, the free scan (landing page, profile steps, scan-only run, results, notification), the subscriber scan with opt-outs, dev settings | PIR dev settings, Settings |
 
 Without a recipe yet: bookmarks, page forms, the rest of Settings, onboarding, autofill and downloads.
-Duck.ai's paid models, PIR and ITR are outside this map. The subscription VPN recipe starts with an
-emulator already signed in to a test subscription that includes VPN.
+Duck.ai's paid models and ITR are outside this map. The subscription VPN recipe starts with an emulator already
+signed in to a test subscription that includes VPN. PIR's subscriber steps need a device signed in to a
+subscription that includes PIR.
 
 ## Proofs
 
