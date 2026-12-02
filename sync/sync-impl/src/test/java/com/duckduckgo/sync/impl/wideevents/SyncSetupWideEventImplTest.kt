@@ -20,6 +20,8 @@ import androidx.lifecycle.ViewModelStore
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition.Version
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
@@ -147,6 +149,7 @@ class SyncSetupWideEventImplTest {
             flowEntryPoint = "other",
             metadata = mapOf("user_auth_required" to "true", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
     }
 
@@ -163,6 +166,7 @@ class SyncSetupWideEventImplTest {
             flowEntryPoint = "promotion_passwords",
             metadata = mapOf("user_auth_required" to "true", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
     }
 
@@ -179,6 +183,7 @@ class SyncSetupWideEventImplTest {
             flowEntryPoint = "other",
             metadata = mapOf("user_auth_required" to "true", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
     }
 
@@ -545,6 +550,7 @@ class SyncSetupWideEventImplTest {
             flowEntryPoint = "promotion_passwords",
             metadata = mapOf("user_auth_required" to "true", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
         verify(wideEventClient).flowStep(wideEventId = 1L, stepName = "recovery_code_shown", success = true)
         verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Success)
@@ -597,6 +603,7 @@ class SyncSetupWideEventImplTest {
             flowEntryPoint = "promotion_passwords",
             metadata = mapOf("user_auth_required" to "true", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
         order.verify(wideEventClient).flowAppendToPath(
             wideEventId = 1L,

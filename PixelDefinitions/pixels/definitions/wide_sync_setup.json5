@@ -1,7 +1,7 @@
 // Wide event pixel for Sync setup flow monitoring
 {
     "wide_sync-setup": {
-        "description": "User attempts to set up Sync via 'Sync and Back Up This Device'",
+        "description": "User attempts to set up Sync. With the unified event off, only covers 'Sync and Back Up This Device' (the back up event). With it on, covers every Sync setup flow: back up, sync with another device, recovery and restore",
         "owners": ["LukasPaczos"],
         "triggers": ["other"],
         "suffixes": ["daily_count_short", "form_factor"],
@@ -24,7 +24,7 @@
             },
             {
                 "key": "context.name",
-                "description": "Entry point to the Sync setup flow: the promotion that opened Sync, or other for every other entry point",
+                "description": "Entry point to the Sync setup flow. The back up event sends other for every entry point without its own value; the unified event sends unknown instead, and the settings_page, deep_link, onboarding_restore, device_transfer_restore and promotion_device_transfer values only come from it",
                 "enum": [
                     "promotion_passwords",
                     "promotion_bookmarks",
@@ -35,7 +35,15 @@
                     "promotion_bookmark_multi_device_added_dialog",
                     "promotion_bookmark_added_dialog",
                     "promotion_ai_chat",
-                    "other"
+                    "promotion_device_transfer",
+                    "typed_url_duck_com",
+                    "typed_url_duck_ai",
+                    "settings_page",
+                    "deep_link",
+                    "onboarding_restore",
+                    "device_transfer_restore",
+                    "other",
+                    "unknown"
                 ]
             },
             {
@@ -50,52 +58,238 @@
             },
             {
                 "key": "feature.data.ext.flow_version",
-                "description": "Which sync setup protocol stack the device is on: always v2.1 in current app versions; v1 and v2 are only sent by older versions",
+                "description": "Which sync setup protocol stack the device is on. The back up event always sends v2.1; the unified event sends the version negotiated with the other device, or the newest one this device supports before a pairing negotiates one. v1 and v2 are also sent by older versions",
                 "enum": ["v1", "v2", "v2.1"]
             },
             {
                 "key": "feature.data.ext.account_creation_latency_ms_bucketed",
-                "description": "Latency of the account creation API call in milliseconds, bucketed",
-                "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
+                "description": "Latency of the account creation API call in milliseconds, bucketed. Lower end of the bucket; -1 records a negative measured duration (device clock changed mid-flow).",
+                "enum": ["-1", "0", "1000", "2000", "3000", "5000", "10000", "30000", "60000", "120000", "180000", "300000", "600000"]
             },
             {
                 "key": "feature.data.ext.initial_sync_latency_ms_bucketed",
-                "description": "Latency of the initial sync in milliseconds, bucketed",
-                "enum": ["0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
+                "description": "Latency of the initial sync in milliseconds, bucketed. Lower end of the bucket; -1 records a negative measured duration (device clock changed mid-flow).",
+                "enum": ["-1", "0", "1000", "2000", "3000", "5000", "10000", "30000", "60000", "120000", "180000", "300000", "600000"]
+            },
+            {
+                "key": "feature.data.ext.total_latency_ms_bucketed",
+                "description": "Time from the start of the attempt to its end in milliseconds, bucketed. Lower end of the bucket; -1 records a negative measured duration (device clock changed mid-flow). Unified event only. Absent when the attempt was finished by the cleanup policy",
+                "enum": ["-1", "0", "1000", "2000", "3000", "5000", "10000", "30000", "60000", "120000", "180000", "300000", "600000"]
+            },
+            {
+                "key": "feature.data.ext.last_step_latency_ms_bucketed",
+                "description": "Time spent on last_step before the attempt ended in milliseconds, bucketed. Lower end of the bucket; -1 records a negative measured duration (device clock changed mid-flow). Unified event only. Absent when the attempt was finished by the cleanup policy",
+                "enum": ["-1", "0", "1000", "2000", "3000", "5000", "10000", "30000", "60000", "120000", "180000", "300000", "600000"]
+            },
+            {
+                "key": "feature.data.ext.preparing_sync_latency_ms_bucketed",
+                "description": "Time the Preparing sync screen was shown in milliseconds, bucketed. Lower end of the bucket; -1 records a negative measured duration (device clock changed mid-flow). Unified event only. Present only when the attempt reached preparing_sync",
+                "enum": ["-1", "0", "1000", "2000", "3000", "5000", "10000", "30000", "60000", "120000", "180000", "300000", "600000"]
             },
             {
                 "key": "feature.data.ext.failure_reason",
-                "description": "Reason for failure. Only present on FAILURE events.",
-                "enum": ["account_creation_failed", "recovery_code_generation_failed"]
+                "description": "Reason for failure. Only present on FAILURE events. The back up event sends account_creation_failed or recovery_code_generation_failed",
+                "enum": [
+                    "session_timeout",
+                    "transport_failure",
+                    "needs_upgrade",
+                    "invalid_credentials",
+                    "account_creation_failed",
+                    "account_upgrade_failed",
+                    "recovery_code_preparation_failed",
+                    "recovery_code_generation_failed",
+                    "missing_3party_credential",
+                    "undecryptable_3party_credential",
+                    "account_extend_failed",
+                    "missing_3party_key",
+                    "local_storage_failed",
+                    "peer_recovery_code_unavailable",
+                    "unexpected_second_hello",
+                    "unexpected_event",
+                    "pairing_session_not_ready",
+                    "relay_channel_unavailable",
+                    "protocol_error",
+                    "unexpected_failure",
+                    "device_auth_error"
+                ]
+            },
+            {
+                "key": "feature.data.ext.status_reason",
+                "description": "Why the attempt ended. Present on CANCELLED and FAILURE events, where it matches failure_reason, and on UNKNOWN events as duplicated when a new attempt started before this one ended. Unified event only.",
+                "enum": [
+                    "user_closed",
+                    "device_auth_cancelled",
+                    "device_auth_unavailable",
+                    "code_rejected",
+                    "sync_confirmation_denied",
+                    "account_switch_declined",
+                    "account_switch_blocked",
+                    "peer_left",
+                    "already_paired",
+                    "already_upgraded",
+                    "already_signed_in",
+                    "session_timeout",
+                    "transport_failure",
+                    "needs_upgrade",
+                    "invalid_credentials",
+                    "account_creation_failed",
+                    "account_upgrade_failed",
+                    "recovery_code_preparation_failed",
+                    "recovery_code_generation_failed",
+                    "missing_3party_credential",
+                    "undecryptable_3party_credential",
+                    "account_extend_failed",
+                    "missing_3party_key",
+                    "local_storage_failed",
+                    "peer_recovery_code_unavailable",
+                    "unexpected_second_hello",
+                    "unexpected_event",
+                    "pairing_session_not_ready",
+                    "relay_channel_unavailable",
+                    "protocol_error",
+                    "unexpected_failure",
+                    "device_auth_error",
+                    "duplicated"
+                ]
+            },
+            {
+                "key": "feature.data.ext.status_sub_reason",
+                "description": "Detail behind a device authentication status_reason (device_auth_cancelled, device_auth_unavailable or device_auth_error): user_canceled when the user dismissed the prompt, no_screen_lock when the user closed the screen lock enrollment prompt, otherwise the system's verification error. Unified event only.",
+                "enum": [
+                    "user_canceled",
+                    "no_screen_lock",
+                    "negative_button",
+                    "system_canceled",
+                    "lockout",
+                    "lockout_permanent",
+                    "no_biometrics",
+                    "no_device_credential",
+                    "hw_unavailable",
+                    "hw_not_present",
+                    "unable_to_process",
+                    "timeout",
+                    "no_space",
+                    "vendor",
+                    "security_update_required",
+                    "other"
+                ]
+            },
+            {
+                "key": "feature.data.ext.timeout_stage",
+                "description": "Where the pairing session timed out. Present only when status_reason is session_timeout; unknown when the stage wasn't reported. Unified event only.",
+                "enum": [
+                    "waiting_for_peer_hello",
+                    "waiting_for_peer_status",
+                    "waiting_for_confirmation",
+                    "waiting_for_recovery_code",
+                    "logging_in",
+                    "unknown"
+                ]
+            },
+            {
+                "key": "feature.data.ext.steps",
+                "description": "Comma separated path of setup steps in the order the user reached them, with returns to earlier steps. At most 20 entries, ending with truncated when longer. Unified event only.",
+                "pattern": "^(started|choice_screen|restore_offer|device_auth|preparing_code|code_screen|code_entry|code_accepted_by_other_device|confirmation_screen|waiting_for_confirmation|sync_confirmation|preparing_sync|host_awaiting_joiner|account_created|recovery_code_shown)(,(started|choice_screen|restore_offer|device_auth|preparing_code|code_screen|code_entry|code_accepted_by_other_device|confirmation_screen|waiting_for_confirmation|sync_confirmation|preparing_sync|host_awaiting_joiner|account_created|recovery_code_shown))*(,truncated)?$"
+            },
+            {
+                "key": "feature.data.ext.last_step",
+                "description": "Last setup step reached when the attempt ended, also sent for attempts finished by the cleanup policy. Unified event only.",
+                "enum": [
+                    "started",
+                    "choice_screen",
+                    "restore_offer",
+                    "device_auth",
+                    "preparing_code",
+                    "code_screen",
+                    "code_entry",
+                    "code_accepted_by_other_device",
+                    "confirmation_screen",
+                    "waiting_for_confirmation",
+                    "sync_confirmation",
+                    "preparing_sync",
+                    "host_awaiting_joiner",
+                    "account_created",
+                    "recovery_code_shown"
+                ]
+            },
+            {
+                "key": "feature.data.ext.setup_mode",
+                "description": "Setup mode when the attempt ended: back up this device only, sync with another device, or recover from a recovery code. Unified event only.",
+                "enum": ["single_device", "multi_device", "recovery"]
+            },
+            {
+                "key": "feature.data.ext.initial_setup_mode",
+                "description": "Setup mode the attempt started in, before the user picked another one on the choice screen. Unified event only.",
+                "enum": ["single_device", "multi_device", "recovery"]
+            },
+            {
+                "key": "feature.data.ext.existing_account",
+                "description": "Whether the device was already signed in to Sync when the attempt started. Unified event only.",
+                "type": "boolean"
+            },
+            {
+                "key": "feature.data.ext.account_switch",
+                "description": "Whether the user started switching this device to the other device's Sync account. Unified event only.",
+                "type": "boolean"
+            },
+            {
+                "key": "feature.data.ext.device_auth_shown",
+                "description": "Whether the device authentication prompt was shown during the attempt. Unified event only.",
+                "type": "boolean"
+            },
+            {
+                "key": "feature.data.ext.connect_method",
+                "description": "How the code was exchanged with the other device. Absent when the attempt ended before a method was chosen. Unified event only.",
+                "enum": ["show_code", "scan_code", "paste_code", "link"]
+            },
+            {
+                "key": "feature.data.ext.role",
+                "description": "This device's elected role in a v2 pairing. Absent when no role was elected. Unified event only.",
+                "enum": ["host", "joiner"]
+            },
+            {
+                "key": "feature.data.ext.peer_kind",
+                "description": "The other device's credential kind in a v2 pairing: a DuckDuckGo app or a third party client. Absent when unknown. Unified event only.",
+                "enum": ["ddg", "3party"]
+            },
+            {
+                "key": "feature.data.ext.peer_outcome",
+                "description": "Outcome reported by the joining device after a host sent its code. unknown when the host didn't hear back, or the pairing ran on a protocol version that doesn't report it. Present only on host SUCCESS events. Unified event only.",
+                "enum": ["success", "failure", "cancelled", "unknown"]
+            },
+            {
+                "key": "feature.data.ext.camera_permission",
+                "description": "Camera permission state when the attempt ended. Present only when the attempt reached code_entry. Unified event only.",
+                "enum": ["granted", "denied"]
             },
             {
                 "key": "feature.data.ext.step.device_auth_not_enrolled",
-                "description": "Parameter present if the device was detected as not having authentication enrolled",
+                "description": "Parameter present if the device was detected as not having authentication enrolled. Back up event only.",
                 "enum": ["true"]
             },
             {
                 "key": "feature.data.ext.step.user_auth",
-                "description": "Parameter present if the user was successfully authenticated via device auth",
+                "description": "Parameter present if the user was successfully authenticated via device auth. Back up event only.",
                 "enum": ["true"]
             },
             {
                 "key": "feature.data.ext.step.intro_screen_shown",
-                "description": "Parameter present if the sync intro screen was displayed",
+                "description": "Parameter present if the sync intro screen was displayed. Back up event only.",
                 "enum": ["true"]
             },
             {
                 "key": "feature.data.ext.step.sync_enabled",
-                "description": "Parameter present if the user opted to enable sync",
+                "description": "Parameter present if the user opted to enable sync. Back up event only.",
                 "enum": ["true"]
             },
             {
                 "key": "feature.data.ext.step.account_created",
-                "description": "Parameter present if the account was successfully created and initial sync completed",
+                "description": "Parameter present if the account was successfully created and initial sync completed. Back up event only.",
                 "enum": ["true"]
             },
             {
                 "key": "feature.data.ext.step.recovery_code_shown",
-                "description": "Parameter present if the recovery code screen was displayed",
+                "description": "Parameter present if the recovery code screen was displayed. Back up event only.",
                 "enum": ["true"]
             }
         ]
