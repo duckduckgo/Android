@@ -27,6 +27,7 @@ import com.duckduckgo.app.onboarding.DuckAiOnboardingAvailability
 import com.duckduckgo.app.onboarding.DuckAiOnboardingDemo
 import com.duckduckgo.app.onboarding.FakeOnboardingDuckAiModelChoice
 import com.duckduckgo.app.onboarding.FakeOnboardingSingleChoiceDataPlugin
+import com.duckduckgo.app.onboarding.OnboardingExperimentMetrics
 import com.duckduckgo.app.onboarding.OnboardingInputScreenLaunchTarget
 import com.duckduckgo.app.onboarding.OnboardingPasswordImportExperimentManager
 import com.duckduckgo.app.onboarding.OnboardingPasswordImportExperimentManager.OnboardingPasswordImportVariant
@@ -34,7 +35,6 @@ import com.duckduckgo.app.onboarding.OnboardingPreference
 import com.duckduckgo.app.onboarding.OnboardingPreferenceCatalog
 import com.duckduckgo.app.onboarding.OnboardingPrivacyConfigPersistedGate
 import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentManager
-import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentMetrics
 import com.duckduckgo.app.onboarding.TestOption
 import com.duckduckgo.app.onboarding.store.OnboardingStore
 import com.duckduckgo.app.onboarding.ui.page.ComparisonChartConfig
@@ -135,7 +135,7 @@ class NewUserOnboardingPlanProviderTest {
     private val customAiOnboardingResolver: CustomAiOnboardingResolver = mock()
     private val duckAiOnboardingDemo: DuckAiOnboardingDemo = mock()
     private val segmentedOnboardingExperiment: SegmentedOnboardingExperimentManager = mock()
-    private val segmentedOnboardingMetrics: SegmentedOnboardingExperimentMetrics = mock()
+    private val onboardingExperimentMetrics: OnboardingExperimentMetrics = mock()
     private val nextSteps: NextSteps = mock()
     private val privacyConfigPersistedGate: OnboardingPrivacyConfigPersistedGate = mock()
     private val onboardingPreferenceCatalog: OnboardingPreferenceCatalog = mock {
@@ -207,7 +207,7 @@ class NewUserOnboardingPlanProviderTest {
             customAiOnboardingResolver = customAiOnboardingResolver,
             duckAiOnboardingDemo = duckAiOnboardingDemo,
             segmentedOnboardingExperimentManager = segmentedOnboardingExperiment,
-            segmentedOnboardingExperimentMetrics = segmentedOnboardingMetrics,
+            onboardingExperimentMetrics = onboardingExperimentMetrics,
             nextSteps = nextSteps,
             onboardingPrivacyConfigPersistedGate = privacyConfigPersistedGate,
             onboardingPasswordImportExperimentManager = passwordImportExperiment,
@@ -323,6 +323,7 @@ class NewUserOnboardingPlanProviderTest {
         assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
         verify(pixel).fire(PREONBOARDING_CHOOSE_BROWSER_PRESSED, mapOf(PixelParameter.DEFAULT_BROWSER to "false"))
+        verify(onboardingExperimentMetrics).fireSetDefaultTappedMetric()
         assertStep(NewUserOnboardingStepIds.DEFAULT_BROWSER_PROMPT)
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
         assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
@@ -382,7 +383,7 @@ class NewUserOnboardingPlanProviderTest {
 
         orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.AI_CHAT))
 
-        verify(segmentedOnboardingMetrics).fireDownloadReasonSelectedMetric(DownloadReasonSelection.AI_CHAT)
+        verify(onboardingExperimentMetrics).fireDownloadReasonSelectedMetric(DownloadReasonSelection.AI_CHAT)
     }
 
     @Test
@@ -391,7 +392,7 @@ class NewUserOnboardingPlanProviderTest {
 
         orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(selection = null))
 
-        verify(segmentedOnboardingMetrics).fireDownloadReasonSelectedMetric(DownloadReasonSelection.SEARCH)
+        verify(onboardingExperimentMetrics).fireDownloadReasonSelectedMetric(DownloadReasonSelection.SEARCH)
     }
 
     private suspend fun startSegmentedAtAiProviderChoice() {
@@ -1215,6 +1216,7 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         verify(pixel).fire(PREONBOARDING_CHOOSE_BROWSER_PRESSED, mapOf(PixelParameter.DEFAULT_BROWSER to "true"))
+        verify(onboardingExperimentMetrics).fireSetDefaultTappedMetric()
         // default_browser_prompt precondition false -> skipped -> address bar still shown.
         assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
     }

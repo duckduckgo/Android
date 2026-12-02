@@ -30,9 +30,6 @@ interface SegmentedOnboardingFeatureToggles {
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
     fun self(): Toggle
 
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
-    fun onboardingFlowByDownloadReasonExperiment(): Toggle
-
     /**
      * Shows the segmented onboarding flow to new users.
      *

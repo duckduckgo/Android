@@ -17,7 +17,6 @@
 package com.duckduckgo.app.onboarding
 
 import com.duckduckgo.app.di.AppCoroutineScope
-import com.duckduckgo.app.onboarding.store.OnboardingStore
 import com.duckduckgo.app.statistics.api.AtbLifecyclePlugin
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -27,17 +26,25 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @ContributesIntoSet(AppScope::class)
-class SegmentedOnboardingSearchRetentionAtbPlugin @Inject constructor(
-    private val onboardingStore: OnboardingStore,
-    private val segmentedOnboardingExperimentMetrics: SegmentedOnboardingExperimentMetrics,
+class OnboardingExperimentRetentionAtbPlugin @Inject constructor(
+    private val onboardingExperimentMetrics: OnboardingExperimentMetrics,
     private val dispatcherProvider: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : AtbLifecyclePlugin {
 
     override fun onSearchRetentionAtbRefreshed(oldAtb: String, newAtb: String) {
-        appCoroutineScope.launch(dispatcherProvider.io()) {
-            val reason = onboardingStore.getDownloadReason() ?: return@launch
-            segmentedOnboardingExperimentMetrics.fireDownloadReasonSearchRetentionMetrics(reason)
-        }
+        fire { fireSearchMetrics() }
+    }
+
+    override fun onDuckAiRetentionAtbRefreshed(oldAtb: String, newAtb: String, metadata: Map<String, String?>) {
+        fire { fireDuckAiPromptMetrics() }
+    }
+
+    override fun onAppRetentionAtbRefreshed(oldAtb: String, newAtb: String) {
+        fire { fireAppUseMetrics() }
+    }
+
+    private fun fire(metrics: suspend OnboardingExperimentMetrics.() -> Unit) {
+        appCoroutineScope.launch(dispatcherProvider.io()) { onboardingExperimentMetrics.metrics() }
     }
 }
