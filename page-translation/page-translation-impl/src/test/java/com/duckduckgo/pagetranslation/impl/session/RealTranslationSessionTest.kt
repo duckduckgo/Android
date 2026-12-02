@@ -26,6 +26,7 @@ import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.error.Connectivity
 import com.duckduckgo.pagetranslation.impl.error.TranslationError
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.languagepack.DownloadRequest
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDirectories
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
@@ -80,7 +81,7 @@ class RealTranslationSessionTest {
     private val directories: LanguagePackDirectories = mock { on { getInstalledPairs() } doReturn installedPairs }
     private val downloadStates = MutableStateFlow<LanguagePackDownloadState>(LanguagePackDownloadState.InProgress(0, 0))
     private val scheduler: LanguagePackScheduler = mock {
-        onBlocking { download(PAIR) } doReturn DOWNLOAD_ID
+        onBlocking { download(PAIR) } doReturn DownloadRequest.Queued(DOWNLOAD_ID)
         on { getDownloadStateFlow(DOWNLOAD_ID) } doReturn downloadStates
     }
     private val downloadPrompt: LanguagePackDownloadPrompt = mock { onBlocking { confirmDownload(PAIR) } doReturn true }
@@ -457,9 +458,20 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun goBackToIdleWhenThePackCannotBeDownloaded() = runSessionTest {
+    fun goBackToIdleWithoutAnErrorWhenDownloadingIsUnavailable() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
-        whenever(scheduler.download(PAIR)).thenReturn(null)
+        whenever(scheduler.download(PAIR)).thenReturn(DownloadRequest.Unavailable)
+
+        translate()
+
+        assertEquals(Idle, state.value)
+        assertEquals(emptyList<Pair<TranslationError, LanguagePair>>(), errors)
+    }
+
+    @Test
+    fun goBackToIdleAndReportTheErrorWhenTheDownloadCannotBeQueued() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        whenever(scheduler.download(PAIR)).thenReturn(DownloadRequest.Failed)
 
         translate()
 
@@ -473,7 +485,7 @@ class RealTranslationSessionTest {
         val queuing = CompletableDeferred<Unit>()
         whenever(scheduler.download(PAIR)).doSuspendableAnswer {
             queuing.await()
-            null
+            DownloadRequest.Failed
         }
         translate()
 
@@ -505,7 +517,7 @@ class RealTranslationSessionTest {
         whenever(scheduler.download(PAIR)).doSuspendableAnswer {
             queuing.await()
             queued = true
-            DOWNLOAD_ID
+            DownloadRequest.Queued(DOWNLOAD_ID)
         }
         translate()
 

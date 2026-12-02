@@ -28,6 +28,7 @@ import com.duckduckgo.pagetranslation.impl.error.Connectivity
 import com.duckduckgo.pagetranslation.impl.error.TranslationError
 import com.duckduckgo.pagetranslation.impl.error.toTranslationError
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.languagepack.DownloadRequest
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDirectories
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
@@ -211,11 +212,15 @@ class RealTranslationSession(
         reportState(SessionState.Downloading(progress = 0f))
 
         // the download outlives the session, so ending the session must not stop it from being queued
-        val downloadId = withContext(NonCancellable) { scheduler.download(pair) }
+        val request = withContext(NonCancellable) { scheduler.download(pair) }
         currentCoroutineContext().ensureActive()
-        if (downloadId == null) {
-            onError(TranslationError.DOWNLOAD_FAILED, pair)
-            return false
+        val downloadId = when (request) {
+            is DownloadRequest.Queued -> request.id
+            DownloadRequest.Unavailable -> return false
+            DownloadRequest.Failed -> {
+                onError(TranslationError.DOWNLOAD_FAILED, pair)
+                return false
+            }
         }
 
         val end = scheduler.getDownloadStateFlow(downloadId)

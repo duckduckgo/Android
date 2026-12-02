@@ -61,7 +61,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,23 +123,23 @@ class LanguagePackSchedulerTest {
         val queued = scheduler.download(PAIR)
         val joined = scheduler.download(PAIR)
 
-        assertEquals(getActiveWork(PAIR).single().id, queued)
+        assertEquals(DownloadRequest.Queued(getActiveWork(PAIR).single().id), queued)
         assertEquals(queued, joined)
     }
 
     @Test
-    fun returnNoIdWhenItCannotDownload() = runTest {
+    fun returnUnavailableWhenItCannotDownload() = runTest {
         feature.translation().setRawStoredState(State(enable = false))
 
-        assertNull(scheduler.download(PAIR))
+        assertEquals(DownloadRequest.Unavailable, scheduler.download(PAIR))
     }
 
     @Test
-    fun returnNoIdWhenWorkManagerCannotQueueTheDownload() = runTest {
+    fun returnFailedWhenWorkManagerCannotQueueTheDownload() = runTest {
         doThrow(IllegalStateException("database is locked")).whenever(workManager)
             .enqueueUniqueWork(any<String>(), any<ExistingWorkPolicy>(), any<OneTimeWorkRequest>())
 
-        assertNull(scheduler.download(PAIR))
+        assertEquals(DownloadRequest.Failed, scheduler.download(PAIR))
     }
 
     @Test
@@ -153,9 +152,9 @@ class LanguagePackSchedulerTest {
     @Test
     fun reportTheStateOfTheGivenDownloadOnly() = runTest {
         isWorkFinishing = true
-        val finished = scheduler.download(PAIR)!!
+        val finished = (scheduler.download(PAIR) as DownloadRequest.Queued).id
         isWorkFinishing = false
-        val running = scheduler.download(PAIR)!!
+        val running = (scheduler.download(PAIR) as DownloadRequest.Queued).id
 
         assertEquals(LanguagePackDownloadState.Downloaded, scheduler.getDownloadStateFlow(finished).first())
         assertEquals(LanguagePackDownloadState.InProgress(0, 0), scheduler.getDownloadStateFlow(running).first())
