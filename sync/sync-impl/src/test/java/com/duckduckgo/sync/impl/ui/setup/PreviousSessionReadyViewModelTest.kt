@@ -26,6 +26,7 @@ import com.duckduckgo.sync.impl.autorestore.RestorePayload
 import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.ui.setup.PreviousSessionReadyViewModel.Command.Close
 import com.duckduckgo.sync.impl.ui.setup.PreviousSessionReadyViewModel.Command.SetContinueSetupResult
 import com.duckduckgo.sync.impl.ui.setup.PreviousSessionReadyViewModel.Command.SetResumeResult
@@ -36,6 +37,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -73,12 +75,20 @@ class PreviousSessionReadyViewModelTest {
     }
 
     @Test
+    fun `when the screen is shown then the restore offer step is recorded`() = runTest {
+        testee.onScreenShown()
+
+        verify(syncSetupWideEvent).onUnifiedRestoreOfferShown()
+    }
+
+    @Test
     fun `when resume is clicked and a payload exists then the resume result is set and the screen closes`() = runTest {
         whenever(syncAutoRestoreManager.retrieveRecoveryPayload()).thenReturn(restorePayload)
 
         testee.commands.test {
             testee.onResumeClicked()
             assertEquals("recovery-code", (awaitItem() as SetResumeResult).recoveryCode)
+            verify(syncSetupWideEvent).onUnifiedSetupModeSelected(SetupMode.RECOVERY)
             assertIs<Close>(awaitItem())
 
             cancel()
@@ -86,6 +96,16 @@ class PreviousSessionReadyViewModelTest {
 
         verify(syncPixels).fireAutoRestoreSettingsRestoreTapped(source = "sync_backup")
         verify(syncSetupWideEvent).onSyncRestoreStarted()
+    }
+
+    @Test
+    fun `when continue setup is clicked then the setup mode is kept`() = runTest {
+        testee.commands.test {
+            testee.onContinueSetupClicked()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(syncSetupWideEvent, never()).onUnifiedSetupModeSelected(any())
     }
 
     @Test
@@ -98,6 +118,8 @@ class PreviousSessionReadyViewModelTest {
 
             cancel()
         }
+
+        verify(syncSetupWideEvent, never()).onUnifiedSetupModeSelected(any())
     }
 
     @Test
@@ -175,6 +197,7 @@ class PreviousSessionReadyViewModelTest {
         }
 
         verify(syncSetupWideEvent, never()).onSyncRestoreStarted()
+        verify(syncSetupWideEvent, never()).onUnifiedSetupModeSelected(any())
     }
 
     @Test
