@@ -455,6 +455,9 @@ class SyncSetupWideEventImpl @Inject constructor(
             SetupFailureReason.INCOMPATIBLE_CODE,
             -> cancel(SetupCancellationReason.CODE_REJECTED)
             SetupFailureReason.SESSION_TIMEOUT -> timeOut(timeoutStage)
+            SetupFailureReason.NEEDS_UPGRADE,
+            SetupFailureReason.PEER_RECOVERY_CODE_UNAVAILABLE,
+            -> finishUnifiedAttempt(FlowStatus.Cancelled, metadata = mapOf(KEY_STATUS_REASON to reason.value))
             else -> finishUnifiedAttempt(FlowStatus.Failure(reason = reason.value), metadata = mapOf(KEY_STATUS_REASON to reason.value))
         }
     }
