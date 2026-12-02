@@ -49,27 +49,40 @@ class RealNewDownloadState @Inject constructor(
     private val preferences: SharedPreferences =
         sharedPreferencesProvider.getSharedPreferences(FILENAME, multiprocess = false)
 
-    private val _hasNewDownloadFlow = MutableStateFlow(preferences.getBoolean(KEY_HAS_NEW_DOWNLOAD, false))
+    private val _newDownloadCountFlow = MutableStateFlow(readPersistedCount())
 
-    override val hasNewDownloadFlow: Flow<Boolean> = _hasNewDownloadFlow.asStateFlow()
+    override val newDownloadCountFlow: Flow<Int> = _newDownloadCountFlow.asStateFlow()
 
-    override fun hasNewDownload(): Boolean = _hasNewDownloadFlow.value
+    override fun newDownloadCount(): Int = _newDownloadCountFlow.value
 
+    @Synchronized
     override fun onDownloadComplete() {
-        setHasNewDownload(true)
+        setNewDownloadCount(_newDownloadCountFlow.value + 1)
     }
 
+    @Synchronized
     override fun onNewDownloadAcknowledged() {
-        setHasNewDownload(false)
+        setNewDownloadCount(0)
     }
 
-    private fun setHasNewDownload(value: Boolean) {
-        preferences.edit { putBoolean(KEY_HAS_NEW_DOWNLOAD, value) }
-        _hasNewDownloadFlow.value = value
+    // Before the count existed only a boolean was stored, so an unseen download from that version counts as one.
+    private fun readPersistedCount(): Int = when {
+        preferences.contains(KEY_NEW_DOWNLOAD_COUNT) -> preferences.getInt(KEY_NEW_DOWNLOAD_COUNT, 0)
+        preferences.getBoolean(KEY_HAS_NEW_DOWNLOAD, false) -> 1
+        else -> 0
+    }
+
+    private fun setNewDownloadCount(value: Int) {
+        preferences.edit {
+            putInt(KEY_NEW_DOWNLOAD_COUNT, value)
+            remove(KEY_HAS_NEW_DOWNLOAD)
+        }
+        _newDownloadCountFlow.value = value
     }
 
     companion object {
         private const val FILENAME = "com.duckduckgo.downloads.newdownloadstate.prefs"
+        private const val KEY_NEW_DOWNLOAD_COUNT = "KEY_NEW_DOWNLOAD_COUNT"
         private const val KEY_HAS_NEW_DOWNLOAD = "KEY_HAS_NEW_DOWNLOAD"
     }
 }
