@@ -63,6 +63,9 @@ import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.ShareAction
 import com.duckduckgo.sync.impl.auth.AuthPromptRenderer
 import com.duckduckgo.sync.impl.databinding.ActivitySyncBinding
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_DEEP_LINK
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_SETTINGS_PAGE
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_UNKNOWN
 import com.duckduckgo.sync.impl.promotion.SyncDesktopAppPromotionLauncher
 import com.duckduckgo.sync.impl.ui.DeviceUnsupportedActivity
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
@@ -160,8 +163,15 @@ class SyncActivity : DuckDuckGoActivity() {
                 SyncActivityStartSyncFlowInternal(source = params.source, joinExistingAccount = params.joinExistingAccount)
             }
 
-    private val launchSource
-        get() = startSyncFlowParams?.source ?: LAUNCH_SOURCE_OTHER
+    private val launchSource: String
+        get() {
+            val startSyncFlow = startSyncFlowParams
+            return when {
+                startSyncFlow != null -> startSyncFlow.source ?: LAUNCH_SOURCE_UNKNOWN
+                syncSetupUrl != null -> LAUNCH_SOURCE_DEEP_LINK
+                else -> LAUNCH_SOURCE_SETTINGS_PAGE
+            }
+        }
 
     private val syncSetupUrl
         get() = intent.getActivityParams(SyncActivityFromSetupUrl::class.java)?.url
@@ -222,13 +232,13 @@ class SyncActivity : DuckDuckGoActivity() {
                 processSyncCodeLauncher.launch(
                     ProcessSyncCodeContract.Input(
                         codeSource = SyncCodeSource.Restored(output.recoveryCode),
-                        launchSource = launchSource,
+                        launchSource = output.launchSource,
                     ),
                 )
             }
 
             is PreviousSessionReadyContract.Output.ContinueSetup -> {
-                viewModel.onContinueSetupAfterSkipRestore(output.syncEntryPoint)
+                viewModel.onContinueSetupAfterSkipRestore(output.syncEntryPoint, output.launchSource)
             }
 
             is PreviousSessionReadyContract.Output.Dismissed -> {
@@ -452,7 +462,7 @@ class SyncActivity : DuckDuckGoActivity() {
                 syncWithAnotherDeviceLauncher.launch(
                     ReadSyncCodeContract.Input(
                         syncEntryPoint = SyncEntryPoint.ADD_DEVICE,
-                        launchSource = launchSource,
+                        launchSource = command.launchSource,
                     ),
                 )
             }
@@ -480,7 +490,7 @@ class SyncActivity : DuckDuckGoActivity() {
             }
 
             is AskSetupSyncDeepLink -> {
-                askSetupSyncDeepLink(command.syncBarcodeUrl)
+                askSetupSyncDeepLink(command.syncBarcodeUrl, command.launchSource)
             }
 
             is AskSyncWithDesktop -> {
@@ -512,7 +522,7 @@ class SyncActivity : DuckDuckGoActivity() {
                 processSyncCodeLauncher.launch(
                     ProcessSyncCodeContract.Input(
                         codeSource = SyncCodeSource.DeepLink(command.barcodeSyncUrl.asUrl(), syncEntryPoint),
-                        launchSource = launchSource,
+                        launchSource = command.launchSource,
                     ),
                 )
             }
@@ -520,7 +530,7 @@ class SyncActivity : DuckDuckGoActivity() {
             is IntroCreateAccount -> {
                 backUpNewAccountLauncher.launch(
                     SyncThisDeviceContract.Input(
-                        launchSource = launchSource,
+                        launchSource = command.launchSource,
                         isAuthRequired = true,
                     ),
                 )
@@ -529,7 +539,7 @@ class SyncActivity : DuckDuckGoActivity() {
             is IntroRecoverSyncData -> {
                 recoverSyncedDataLauncher.launch(
                     RecoverSyncedDataContract.Input(
-                        launchSource = launchSource,
+                        launchSource = command.launchSource,
                         isAuthRequired = true,
                     ),
                 )
@@ -554,7 +564,7 @@ class SyncActivity : DuckDuckGoActivity() {
                     SyncEntryPoint.SYNC_NEW_ACCOUNT -> {
                         backUpNewAccountLauncher.launch(
                             SyncThisDeviceContract.Input(
-                                launchSource = launchSource,
+                                launchSource = command.launchSource,
                                 isAuthRequired = command.isAuthRequired,
                             ),
                         )
@@ -567,7 +577,7 @@ class SyncActivity : DuckDuckGoActivity() {
                                 // logic for the simplified flow without breaking the legacy logic. Once the legacy flow is
                                 // removed we can fix the root cause and not hardcode SYNC_NEW_ACCOUNT below.
                                 syncEntryPoint = SyncEntryPoint.SYNC_NEW_ACCOUNT,
-                                launchSource = launchSource,
+                                launchSource = command.launchSource,
                             ),
                         )
                     }
@@ -575,7 +585,7 @@ class SyncActivity : DuckDuckGoActivity() {
                     SyncEntryPoint.RECOVER_SYNCED_DATA -> {
                         recoverSyncedDataLauncher.launch(
                             RecoverSyncedDataContract.Input(
-                                launchSource = launchSource,
+                                launchSource = command.launchSource,
                                 isAuthRequired = command.isAuthRequired,
                             ),
                         )
@@ -606,7 +616,7 @@ class SyncActivity : DuckDuckGoActivity() {
 
             is ShowPreviousSessionReady -> {
                 restoreSavedAccountLauncher.launch(
-                    PreviousSessionReadyContract.Input(syncEntryPoint = command.syncEntryPoint),
+                    PreviousSessionReadyContract.Input(syncEntryPoint = command.syncEntryPoint, launchSource = command.launchSource),
                 )
             }
 
@@ -614,7 +624,7 @@ class SyncActivity : DuckDuckGoActivity() {
                 syncWithAnotherDeviceLauncher.launch(
                     ReadSyncCodeContract.Input(
                         syncEntryPoint = SyncEntryPoint.SYNC_NEW_ACCOUNT,
-                        launchSource = launchSource,
+                        launchSource = command.launchSource,
                     ),
                 )
             }
@@ -908,7 +918,7 @@ class SyncActivity : DuckDuckGoActivity() {
             .show(supportFragmentManager, TurnOffSyncBottomSheetDialog.TAG)
     }
 
-    private fun askSetupSyncDeepLink(barcodeSyncUrl: SyncBarcodeUrl) {
+    private fun askSetupSyncDeepLink(barcodeSyncUrl: SyncBarcodeUrl, launchSource: String) {
         TextAlertDialogBuilder(this)
             .setTitle(R.string.sync_simplified_deep_link_confirmation_dialog_title)
             .setMessage(getString(R.string.sync_simplified_deep_link_confirmation_dialog_body, barcodeSyncUrl.deviceName))
@@ -917,7 +927,7 @@ class SyncActivity : DuckDuckGoActivity() {
             .addEventListener(
                 object : TextAlertDialogBuilder.EventListener() {
                     override fun onPositiveButtonClicked() {
-                        viewModel.onUserAgreedToDeepLinkIntoSync(barcodeSyncUrl)
+                        viewModel.onUserAgreedToDeepLinkIntoSync(barcodeSyncUrl, launchSource)
                     }
 
                     override fun onNegativeButtonClicked() {
@@ -934,9 +944,5 @@ class SyncActivity : DuckDuckGoActivity() {
             .setMessage(getString(error.message) + "\n" + error.reason)
             .setPositiveButton(R.string.sync_simplified_error_dialog_primary_button)
             .show()
-    }
-
-    companion object {
-        const val LAUNCH_SOURCE_OTHER = "other"
     }
 }
