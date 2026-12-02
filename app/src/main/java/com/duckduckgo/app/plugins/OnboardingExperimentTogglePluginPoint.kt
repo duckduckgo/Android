@@ -25,4 +25,4 @@ import com.duckduckgo.onboarding.api.OnboardingExperimentTogglePlugin
     boundType = OnboardingExperimentTogglePlugin::class,
 )
 @Suppress("unused")
-interface UnusedOnboardingExperimentTogglePluginPoint
+interface OnboardingExperimentTogglePluginPoint
