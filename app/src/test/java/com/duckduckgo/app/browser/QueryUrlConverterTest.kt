@@ -628,6 +628,30 @@ class QueryUrlConverterTest {
     }
 
     @Test
+    fun `when url has a character browsers never load as typed after the host then url is cut there`() {
+        listOf("\"", "<", ">", "\\").forEach { char ->
+            val pathResult = testee.convertQueryToUrl("https://example.com/a$char", queryOrigin = QueryOrigin.FromAutocomplete(isNav = true))
+            assertEquals("https://example.com/a", pathResult)
+            val queryResult = testee.convertQueryToUrl("https://example.com/?q=1${char}2", queryOrigin = QueryOrigin.FromAutocomplete(isNav = true))
+            assertEquals("https://example.com/?q=1", queryResult)
+        }
+    }
+
+    @Test
+    fun `when url has backslash and another host after the host then only the first host is loaded`() {
+        val input = "https://trusted.example.com\\@other.example/"
+        val result = testee.convertQueryToUrl(input, queryOrigin = QueryOrigin.FromAutocomplete(isNav = true))
+        assertEquals("https://trusted.example.com", result)
+    }
+
+    @Test
+    fun `when url has percent sign that is not an escape then url returned unchanged`() {
+        val input = "https://example.com/?q=100%"
+        val result = testee.convertQueryToUrl(input, queryOrigin = QueryOrigin.FromAutocomplete(isNav = true))
+        assertEquals(input, result)
+    }
+
+    @Test
     fun `when url has ipv6 host and pipe in query then url returned unchanged`() {
         val input = "http://[::1]:8080/?a=1|2"
         val result = testee.convertQueryToUrl(input, queryOrigin = QueryOrigin.FromAutocomplete(isNav = true))
