@@ -1198,6 +1198,30 @@
                     ]
                 }
             }
+        },
+        "nextStepsItems": {
+            "state": "enabled",
+            "exceptions": [],
+            "features": {
+                "nextStepsItemsExperiment": {
+                    "state": "enabled",
+                    "minSupportedVersion": 53070000,
+                    "cohorts": [
+                        {
+                            "name": "control",
+                            "weight": 1
+                        },
+                        {
+                            "name": "stackedCards",
+                            "weight": 1
+                        },
+                        {
+                            "name": "checkList",
+                            "weight": 1
+                        }
+                    ]
+                }
+            }
         }
     },
     "unprotectedTemporary": []
