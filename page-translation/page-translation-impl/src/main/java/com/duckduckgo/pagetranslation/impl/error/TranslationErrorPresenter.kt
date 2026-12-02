@@ -66,7 +66,8 @@ class TranslationErrorPresenter @Inject constructor(
         val (error, retry) = pending?.let { it.error to it.retry } ?: return
         pending = null
         snackbar?.dismiss()
-        snackbar = webView.makeSnackbarWithNoBottomInset(error.message(), Snackbar.LENGTH_LONG).apply {
+        val duration = if (retry != null) RETRY_DURATION_MS else Snackbar.LENGTH_LONG
+        snackbar = webView.makeSnackbarWithNoBottomInset(error.message(), duration).apply {
             if (retry != null) setAction(R.string.pageTranslationLanguagePackDownloadRetry) { retry() }
             show()
         }
@@ -77,5 +78,9 @@ class TranslationErrorPresenter @Inject constructor(
         TranslationError.OFFLINE -> R.string.pageTranslationLanguagePackOffline
         TranslationError.DOWNLOAD_FAILED -> R.string.pageTranslationLanguagePackDownloadFailed
         TranslationError.NOT_ENOUGH_STORAGE -> R.string.pageTranslationLanguagePackNotEnoughStorage
+    }
+
+    private companion object {
+        const val RETRY_DURATION_MS = 8_000
     }
 }

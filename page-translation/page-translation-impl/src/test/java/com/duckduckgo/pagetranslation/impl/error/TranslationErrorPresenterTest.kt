@@ -36,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 import com.google.android.material.R as MaterialR
 
 @RunWith(AndroidJUnit4::class)
@@ -91,6 +92,30 @@ class TranslationErrorPresenterTest {
 
         assertEquals("Language pack couldn't be downloaded", snackbarText())
         assertEquals("Retry", snackbarAction()!!.text.toString())
+    }
+
+    @Test
+    fun whenErrorHasRetryThenSnackbarStaysUpForEightSeconds() {
+        attachVisibleTab()
+        testee.show(TranslationError.DOWNLOAD_FAILED) {}
+        snackbarText()
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(7))
+        assertEquals("Language pack couldn't be downloaded", snackbarText())
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertNull(snackbarText())
+    }
+
+    @Test
+    fun whenErrorHasNoRetryThenSnackbarUsesTheLongDuration() {
+        attachVisibleTab()
+        testee.show(TranslationError.OFFLINE)
+        snackbarText()
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4))
+
+        assertNull(snackbarText())
     }
 
     @Test
