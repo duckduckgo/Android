@@ -83,7 +83,7 @@ ask the agent to turn it into a Maestro flow under `.maestro/` and commit that i
 After changing `prove.py`, run `../prove.py selftest`: it checks that a wrong expectation is FAIL, a broken step
 and a stale build are ERROR, a proof with no checks (or only `unverified` items) isn't a pass, pixels logged
 before `mark()` aren't counted, and, with no device (`selftest --offline` runs only these), that `pr-summary` is
-auto's scenario format and carries no local path, an evidence dir inside the checkout is refused, and an attempt
+dstack's scenario format and carries no local path, an evidence dir inside the checkout is refused, and an attempt
 folder gets its key frames, poster, `report.md` in scenario order and a self-contained `index.html`.
 
 ## Adding a feature
