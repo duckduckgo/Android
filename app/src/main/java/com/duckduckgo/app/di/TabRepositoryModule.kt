@@ -50,7 +50,7 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 
 @ContributesTo(AppScope::class)
 @BindingContainer
@@ -81,9 +81,9 @@ abstract class TabRepositoryModule {
 
             override suspend fun missingTabs(tabIds: Set<String>): Set<String> {
                 if (tabIds.isEmpty()) return emptySet()
-                val unmatchedIds = tabIds - regularTabs.flowAllTabIds().first().toSet()
+                val unmatchedIds = tabIds - regularTabs.flowAllTabIds().firstOrNull().orEmpty().toSet()
                 if (unmatchedIds.isEmpty()) return emptySet()
-                return unmatchedIds - fireTabs.value.flowAllTabIds().first().toSet()
+                return unmatchedIds - fireTabs.value.flowAllTabIds().firstOrNull().orEmpty().toSet()
             }
         }
 
