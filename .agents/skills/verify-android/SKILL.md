@@ -183,7 +183,7 @@ their served URLs; an unpublished one links local relative paths and says so on 
 rejects those. It carries no local paths, logs or device serials, so it's safe for a public PR. A run that
 stopped at `doctor` never read the device or the build, so its summary leaves those out rather than guessing.
 
-When `/dstack:auto` opens the PR, its body is the repo template's header fields (`Task/Issue URL:` first, then
+When dstack's auto skill opens the PR, its body is the repo template's header fields (`Task/Issue URL:` first, then
 `Tech Design URL`, `API Proposals URL(s)` and `Evidence URL (if applicable):` set to the published `index.html`
 URL) followed by dstack's own sections; dstack writes `## Verification` from the attempt folder, so give it the
 folder and the `index.html` URL rather than `pr-summary` output (`.claude/docs/contributions.md`, PR body). It
