@@ -72,9 +72,14 @@ class PirWorkDistributorTest {
      * A mock cannot express "this suspend call takes N ms" - delay() is not callable from a Mockito
      * answer - so the distribution tests use a fake driven by runTest's virtual clock.
      */
-    private class FakeRunner(private val stepDurationMs: Long = 0L) : PirActionsRunner {
+    private class FakeRunner(
+        private val stepDurationMs: Long = 0L,
+        rendererDeathsByBroker: Map<String, Int> = emptyMap(),
+        private val rendererCrashes: Boolean = false,
+    ) : PirActionsRunner {
         val executed = mutableListOf<BrokerStep>()
         var stopCount = 0
+        private val remainingRendererDeaths = rendererDeathsByBroker.toMutableMap()
 
         override fun stop() {
             stopCount++
@@ -85,6 +90,11 @@ class PirWorkDistributorTest {
             brokerStep: BrokerStep,
         ): Result<Unit> {
             delay(stepDurationMs)
+            val deathsLeft = remainingRendererDeaths[brokerStep.broker.name] ?: 0
+            if (deathsLeft > 0) {
+                remainingRendererDeaths[brokerStep.broker.name] = deathsLeft - 1
+                throw PirRendererGoneException(didCrash = rendererCrashes)
+            }
             executed += brokerStep
             return Result.success(Unit)
         }
@@ -136,6 +146,19 @@ class PirWorkDistributorTest {
         val executed = runners.flatMap { it.executed }
         assertEquals(6, executed.size)
         assertEquals(work.map { it.second }.toSet(), executed.toSet())
+    }
+
+    @Test
+    fun whenTheRendererDiesMidStepThenTheInterruptedStepIsRetriedAndEveryStepCompletes() = runTest {
+        val dying = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1))
+        val healthy = FakeRunner(stepDurationMs = 100)
+        val work = work(4)
+
+        testee.executeAll(listOf(dying, healthy), work)
+
+        val executed = dying.executed + healthy.executed
+        assertEquals(work.map { it.second }.toSet(), executed.toSet())
+        assertEquals(4, executed.size)
     }
 
     @Test
