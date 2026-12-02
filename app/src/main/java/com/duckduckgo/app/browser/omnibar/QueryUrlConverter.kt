@@ -137,11 +137,11 @@ class QueryUrlConverter @Inject constructor(
     }
 
     // extractUrl keeps only what the web URL pattern matches, so it cuts a valid URL at characters such as `[` or `|` and drops a host
-    // without a dot. Input with whitespace, a character from NEVER_LOADED_AS_TYPED, another scheme, or an authority that is more than a
+    // without a dot. Input with whitespace, a character from LEFT_TO_EXTRACTION, another scheme, or an authority that is more than a
     // host and a port still needs it: it picks the link out of shared text, drops userinfo tricks and wrapping punctuation, and turns
     // file://host into a web URL.
     private fun isCompleteWebUrl(input: String): Boolean {
-        if (input.any { it.isWhitespace() || it in NEVER_LOADED_AS_TYPED }) return false
+        if (input.any { it.isWhitespace() || it in LEFT_TO_EXTRACTION }) return false
         val uri = Uri.parse(input).withScheme()
         val scheme = uri.scheme?.lowercase()
         return (scheme == http || scheme == https) && uri.encodedAuthority?.matches(hostAndPortRegex) == true
@@ -157,9 +157,9 @@ class QueryUrlConverter @Inject constructor(
     companion object {
         val majorVerticals = listOf("images", "videos", "news", "shopping")
 
-        // Browsers percent-encode `"`, `<` and `>` and turn `\` into `/`, so a URL never loads with them as typed. In shared text they
-        // usually wrap the link.
-        private const val NEVER_LOADED_AS_TYPED = "\"<>\\"
+        // Browsers percent-encode `"`, `<` and `>` wherever they appear in a URL, and in shared text these usually wrap the link. A `\`
+        // before the query is read as `/`.
+        private const val LEFT_TO_EXTRACTION = "\"<>\\"
 
         // Uri.parse accepts any character in a host, so the host is checked here: dot-separated labels or a bracketed IPv6 address.
         private val hostAndPortRegex = Regex("""(?:[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*|\[[0-9A-Fa-f:.]+])(?::\d{1,5})?""")

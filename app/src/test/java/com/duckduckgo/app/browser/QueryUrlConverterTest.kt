@@ -628,7 +628,7 @@ class QueryUrlConverterTest {
     }
 
     @Test
-    fun `when url has a character browsers never load as typed after the host then url is cut there`() {
+    fun `when url has quote or angle bracket or backslash after the host then url is cut there`() {
         listOf("\"", "<", ">", "\\").forEach { char ->
             val pathResult = testee.convertQueryToUrl("https://example.com/a$char", queryOrigin = QueryOrigin.FromAutocomplete(isNav = true))
             assertEquals("https://example.com/a", pathResult)
