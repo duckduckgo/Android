@@ -597,6 +597,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
                 maxLines = CHAT_MIN_LINES
             }
             post {
+                // The line count changes between modes, and an unfocused field never scrolls its cursor back into
+                // view, so it would keep the old mode's vertical offset and draw its text under the toggle.
+                scrollTo(scrollX, 0)
                 requestLayout()
             }
         }

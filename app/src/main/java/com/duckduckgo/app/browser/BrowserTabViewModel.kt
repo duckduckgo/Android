@@ -4230,8 +4230,10 @@ class BrowserTabViewModel @Inject constructor(
      * it is read. Prefers this tab's own launch target (e.g. "New Tab" → Search) and falls back to
      * the post-onboarding signal (→ Duck.ai). Returns `null` when neither is armed.
      */
+    fun consumeInputModeTarget(): InputMode? = inputModeTarget?.also { inputModeTarget = null }
+
     fun consumeInitialInputMode(): InputMode? =
-        inputModeTarget?.also { inputModeTarget = null }
+        consumeInputModeTarget()
             ?: if (onboardingInputScreenLaunchTarget.consumeOpenOnDuckAi()) InputMode.DUCK_AI else null
 
     fun onUserClickCtaOkButton(cta: Cta) {

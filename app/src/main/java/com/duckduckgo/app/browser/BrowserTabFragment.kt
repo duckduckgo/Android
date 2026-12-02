@@ -2722,13 +2722,7 @@ class BrowserTabFragment :
 
     /** Makes the next input this tab opens land on [target], for a tab that is already loaded. */
     fun armInputModeTarget(target: InputMode) {
-        // The target is only read when the input is built, and a hidden tab can keep an input built on the way back from
-        // the tab switcher. Switch that input in place: rebuilding it during the tab switch leaves its enter morph stuck.
-        if (nativeInputManager.isNativeInputShown()) {
-            nativeInputManager.selectInputMode(target)
-        } else {
-            viewModel.armInputModeTarget(target)
-        }
+        viewModel.armInputModeTarget(target)
     }
 
     fun applyNativeInputLaunch(launch: NativeInputLaunch) {
@@ -3023,6 +3017,11 @@ class BrowserTabFragment :
                 // top-only check re-opened UTI on every swipe and stacked NTP content insets.
                 if (!nativeInputManager.isNativeInputShown()) {
                     showNativeInput()
+                } else {
+                    // A hidden tab can keep its input from the way back through the tab switcher. Apply a target armed
+                    // since then here, once the tab is showing: switching while it is off screen cuts the mode animation
+                    // short, and rebuilding the input leaves its enter morph stuck.
+                    viewModel.consumeInputModeTarget()?.let(nativeInputManager::selectInputMode)
                 }
             }
 
