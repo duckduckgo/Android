@@ -29,6 +29,7 @@ import com.duckduckgo.app.browser.customtabs.CustomTabActivity
 import com.duckduckgo.app.browser.customtabs.CustomTabLaunchMode
 import com.duckduckgo.app.browser.mode.ExternalUrl
 import com.duckduckgo.app.browser.mode.InAppNavigation
+import com.duckduckgo.app.browser.pdf.LocalPdfResult
 import com.duckduckgo.app.dispatchers.IntentDispatcherViewModel.ViewState
 import com.duckduckgo.app.global.sanitize
 import com.duckduckgo.app.pixels.AppReturnPixelSender
@@ -39,6 +40,8 @@ import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.customtabs.api.CustomTabsSessionRegistry
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
+import com.duckduckgo.pdfviewer.api.PdfViewer
+import com.duckduckgo.pdfviewer.api.PdfViewerSource
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import logcat.logcat
@@ -51,6 +54,9 @@ class IntentDispatcherActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var globalActivityStarter: GlobalActivityStarter
+
+    @Inject
+    lateinit var pdfViewer: PdfViewer
 
     @Inject
     lateinit var customTabsSessionRegistry: CustomTabsSessionRegistry
@@ -86,8 +92,13 @@ class IntentDispatcherActivity : DuckDuckGoActivity() {
         // PDF) is emitted from the background dispatcher.
         if (!viewState.resolved) return
 
-        if (viewState.localPdfError) {
-            Toast.makeText(this, R.string.downloadConfirmationUnableToOpenFileText, Toast.LENGTH_LONG).show()
+        val localPdf = viewState.localPdf
+        if (localPdf != null) {
+            val opened = localPdf is LocalPdfResult.Success &&
+                pdfViewer.launch(localPdf.uri, localPdf.displayName, PdfViewerSource.EXTERNAL_INTENT)
+            if (!opened) {
+                Toast.makeText(this, R.string.downloadConfirmationUnableToOpenFileText, Toast.LENGTH_LONG).show()
+            }
             finish()
         } else if (viewState.activityParams != null) {
             globalActivityStarter.start(this, viewState.activityParams)

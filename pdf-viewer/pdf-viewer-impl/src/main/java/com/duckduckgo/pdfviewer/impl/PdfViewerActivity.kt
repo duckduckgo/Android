@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.app.browser.pdf
+package com.duckduckgo.pdfviewer.impl
 
 import android.os.Bundle
 import android.util.TypedValue
@@ -25,14 +25,10 @@ import androidx.appcompat.widget.Toolbar
 import androidx.core.app.TaskStackBuilder
 import androidx.core.net.toUri
 import androidx.core.view.children
-import com.duckduckgo.app.browser.BrowserActivity
-import com.duckduckgo.app.browser.databinding.ActivityPdfViewerBinding
-import com.duckduckgo.app.browser.mode.InAppNavigation
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Unique
-import com.duckduckgo.browser.api.ui.BrowserScreens.PdfViewerActivityParams
-import com.duckduckgo.browser.api.ui.BrowserScreens.PdfViewerSource
+import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
@@ -40,6 +36,8 @@ import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.navigation.api.getActivityParams
+import com.duckduckgo.pdfviewer.api.PdfViewerSource
+import com.duckduckgo.pdfviewer.impl.databinding.ActivityPdfViewerBinding
 import javax.inject.Inject
 
 @InjectWith(ActivityScope::class)
@@ -51,6 +49,9 @@ class PdfViewerActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
+
+    @Inject
+    lateinit var browserNav: BrowserNav
 
     private val binding: ActivityPdfViewerBinding by viewBinding()
 
@@ -82,13 +83,13 @@ class PdfViewerActivity : DuckDuckGoActivity() {
             val pdfFragment = DdgPdfViewerFragment()
             pdfFragment.listener = object : DdgPdfViewerFragment.Listener {
                 override fun onLoadDocumentSuccess() {
-                    if (isExternalOpen) pixel.fire(PdfPixelName.PDF_EXTERNAL_RENDERED)
+                    if (isExternalOpen) pixel.fire(PdfViewerPixelName.PDF_EXTERNAL_RENDERED)
                 }
 
                 override fun onLoadDocumentError(throwable: Throwable) {
                     pixel.fire(
-                        PdfPixelName.PDF_RENDER_FAILURE,
-                        parameters = mapOf("error_type" to PdfErrorType.UNKNOWN.paramValue),
+                        PdfViewerPixelName.PDF_RENDER_FAILURE,
+                        parameters = mapOf("error_type" to "unknown"),
                     )
                 }
             }
@@ -98,9 +99,9 @@ class PdfViewerActivity : DuckDuckGoActivity() {
             pdfFragment.documentUri(cachedFileUri.toUri())
 
             if (isExternalOpen) {
-                pixel.fire(PdfPixelName.PDF_EXTERNAL_OPENED)
-                pixel.fire(PdfPixelName.PDF_EXTERNAL_OPENED_DAILY, type = Daily())
-                pixel.fire(PdfPixelName.PDF_EXTERNAL_OPENED_UNIQUE, type = Unique())
+                pixel.fire(PdfViewerPixelName.PDF_EXTERNAL_OPENED)
+                pixel.fire(PdfViewerPixelName.PDF_EXTERNAL_OPENED_DAILY, type = Daily())
+                pixel.fire(PdfViewerPixelName.PDF_EXTERNAL_OPENED_UNIQUE, type = Unique())
             }
         }
 
@@ -138,12 +139,8 @@ class PdfViewerActivity : DuckDuckGoActivity() {
     // (Downloads) already have their launching screen beneath, so just finish() back to it.
     private fun navigateUp() {
         if (source == PdfViewerSource.EXTERNAL_INTENT) {
-            val browserIntent = BrowserActivity.intent(
-                context = this,
-                launchSource = InAppNavigation,
-            )
             TaskStackBuilder.create(this)
-                .addNextIntentWithParentStack(browserIntent)
+                .addNextIntentWithParentStack(browserNav.openBrowser(this))
                 .startActivities()
         }
         finish()

@@ -388,6 +388,8 @@ dependencies {
     implementation project(":onboarding-impl")
     implementation project(':page-translation-api')
     implementation project(':page-translation-impl')
+    implementation project(':pdf-viewer-api')
+    implementation project(':pdf-viewer-impl')
     implementation(project(':persistent-storage-api')) {
         because 'temporary inclusion to ensure blockstore integration'
     }

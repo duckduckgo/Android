@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.browser.api.pdf
+plugins {
+    id 'com.android.library'
+}
 
-/**
- * Tells other modules whether DuckDuckGo's native PDF viewer can be launched right now (SDK floor).
- */
-interface PdfViewerAvailability {
-    fun isAvailable(): Boolean
+apply from: "$rootProject.projectDir/gradle/android-library.gradle"
+
+android {
+    namespace 'com.duckduckgo.pdfviewer.api'
 }

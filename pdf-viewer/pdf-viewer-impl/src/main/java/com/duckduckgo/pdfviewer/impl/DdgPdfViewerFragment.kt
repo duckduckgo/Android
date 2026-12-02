@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.app.browser.pdf
+package com.duckduckgo.pdfviewer.impl
 
 import android.annotation.SuppressLint
 import android.net.Uri
@@ -22,7 +22,6 @@ import android.os.Bundle
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import androidx.pdf.viewer.fragment.PdfViewerFragmentV2
-import com.duckduckgo.app.browser.R
 
 /**
  * Thin subclass of [PdfViewerFragmentV2] that applies a DDG-flavored Material3 theme overlay

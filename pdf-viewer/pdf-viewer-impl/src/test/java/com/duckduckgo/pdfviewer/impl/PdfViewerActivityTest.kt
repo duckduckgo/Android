@@ -14,13 +14,12 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.app.browser.pdf
+package com.duckduckgo.pdfviewer.impl
 
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.duckduckgo.browser.api.ui.BrowserScreens.PdfViewerActivityParams
-import com.duckduckgo.browser.api.ui.BrowserScreens.PdfViewerSource
 import com.duckduckgo.navigation.api.getActivityParams
+import com.duckduckgo.pdfviewer.api.PdfViewerSource
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
