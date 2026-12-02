@@ -18,17 +18,17 @@
                     },
                     "ui_version": {
                         "type": "string",
-                        "description": "Which sync setup UI the user is on: always v2 in current app versions; v1 is only sent by older versions that still had the legacy setup screens",
+                        "description": "Which sync setup UI the user is on",
                         "enum": ["v1", "v2"]
                     },
                     "flow_version": {
                         "type": "string",
-                        "description": "Which sync setup protocol stack the device is on. The back up event always sends v2.1; the unified event sends the version negotiated with the other device, or the newest one this device supports before a pairing negotiates one. v1 and v2 are also sent by older versions",
+                        "description": "Which sync setup protocol version the flow used",
                         "enum": ["v1", "v2", "v2.1"]
                     },
                     "account_creation_latency_ms_bucketed": {
                         "type": "string",
-                        "description": "Latency of the account creation API call in milliseconds, bucketed. Lower end of the bucket; -1 records a negative measured duration (device clock changed mid-flow).",
+                        "description": "Latency of the account creation API call in milliseconds, bucketed",
                         "enum": [
                             "-1",
                             "0",
@@ -47,7 +47,7 @@
                     },
                     "initial_sync_latency_ms_bucketed": {
                         "type": "string",
-                        "description": "Latency of the initial sync in milliseconds, bucketed. Lower end of the bucket; -1 records a negative measured duration (device clock changed mid-flow).",
+                        "description": "Latency of the initial sync in milliseconds, bucketed",
                         "enum": [
                             "-1",
                             "0",
@@ -66,7 +66,7 @@
                     },
                     "total_latency_ms_bucketed": {
                         "type": "string",
-                        "description": "Time from the start of the attempt to its end in milliseconds, bucketed. Lower end of the bucket; -1 records a negative measured duration (device clock changed mid-flow). Unified event only. Absent when the attempt was finished by the cleanup policy",
+                        "description": "Duration of the whole flow in milliseconds, bucketed",
                         "enum": [
                             "-1",
                             "0",
@@ -85,7 +85,7 @@
                     },
                     "last_step_latency_ms_bucketed": {
                         "type": "string",
-                        "description": "Time spent on last_step before the attempt ended in milliseconds, bucketed. Lower end of the bucket; -1 records a negative measured duration (device clock changed mid-flow). Unified event only. Absent when the attempt was finished by the cleanup policy",
+                        "description": "Time spent on the last step in milliseconds, bucketed",
                         "enum": [
                             "-1",
                             "0",
@@ -104,7 +104,7 @@
                     },
                     "preparing_sync_latency_ms_bucketed": {
                         "type": "string",
-                        "description": "Time the Preparing sync screen was shown in milliseconds, bucketed. Lower end of the bucket; -1 records a negative measured duration (device clock changed mid-flow). Unified event only. Present only when the attempt reached preparing_sync",
+                        "description": "Time the Preparing sync screen was shown in milliseconds, bucketed",
                         "enum": [
                             "-1",
                             "0",
@@ -123,7 +123,7 @@
                     },
                     "failure_reason": {
                         "type": "string",
-                        "description": "Reason for failure. Only present on FAILURE events. The back up event sends account_creation_failed or recovery_code_generation_failed",
+                        "description": "Reason for failure. Only present on FAILURE events.",
                         "enum": [
                             "session_timeout",
                             "transport_failure",
@@ -150,7 +150,7 @@
                     },
                     "status_reason": {
                         "type": "string",
-                        "description": "Why the attempt ended. Present on CANCELLED and FAILURE events, where it matches failure_reason, and on UNKNOWN events as duplicated when a new attempt started before this one ended. Unified event only.",
+                        "description": "Why the flow ended",
                         "enum": [
                             "user_closed",
                             "device_auth_cancelled",
@@ -189,7 +189,7 @@
                     },
                     "status_sub_reason": {
                         "type": "string",
-                        "description": "Detail behind a device authentication status_reason (device_auth_cancelled, device_auth_unavailable or device_auth_error): user_canceled when the user dismissed the prompt, no_screen_lock when the user closed the screen lock enrollment prompt, otherwise the system's verification error. Unified event only.",
+                        "description": "Detail behind a device authentication status_reason",
                         "enum": [
                             "user_canceled",
                             "no_screen_lock",
@@ -211,7 +211,7 @@
                     },
                     "timeout_stage": {
                         "type": "string",
-                        "description": "Where the pairing session timed out. Present only when status_reason is session_timeout; unknown when the stage wasn't reported. Unified event only.",
+                        "description": "Where the pairing session timed out",
                         "enum": [
                             "waiting_for_peer_hello",
                             "waiting_for_peer_status",
@@ -223,12 +223,12 @@
                     },
                     "steps": {
                         "type": "string",
-                        "description": "Comma separated path of setup steps in the order the user reached them, with returns to earlier steps. At most 20 entries, ending with truncated when longer. Unified event only.",
+                        "description": "Comma separated path of setup steps",
                         "pattern": "^(started|choice_screen|restore_offer|device_auth|preparing_code|code_screen|code_entry|code_accepted_by_other_device|confirmation_screen|waiting_for_confirmation|sync_confirmation|preparing_sync|host_awaiting_joiner|account_created|recovery_code_shown)(,(started|choice_screen|restore_offer|device_auth|preparing_code|code_screen|code_entry|code_accepted_by_other_device|confirmation_screen|waiting_for_confirmation|sync_confirmation|preparing_sync|host_awaiting_joiner|account_created|recovery_code_shown))*(,truncated)?$"
                     },
                     "last_step": {
                         "type": "string",
-                        "description": "Last setup step reached when the attempt ended, also sent for attempts finished by the cleanup policy. Unified event only.",
+                        "description": "Last setup step reached",
                         "enum": [
                             "started",
                             "choice_screen",
@@ -249,82 +249,82 @@
                     },
                     "setup_mode": {
                         "type": "string",
-                        "description": "Setup mode when the attempt ended: back up this device only, sync with another device, or recover from a recovery code. Unified event only.",
+                        "description": "Setup mode when the flow ended",
                         "enum": ["single_device", "multi_device", "recovery"]
                     },
                     "initial_setup_mode": {
                         "type": "string",
-                        "description": "Setup mode the attempt started in, before the user picked another one on the choice screen. Unified event only.",
+                        "description": "Setup mode the flow started in",
                         "enum": ["single_device", "multi_device", "recovery"]
                     },
                     "existing_account": {
                         "type": "string",
-                        "description": "Whether the device was already signed in to Sync when the attempt started. Unified event only.",
+                        "description": "Whether the device was already signed in to Sync",
                         "enum": ["true", "false"]
                     },
                     "account_switch": {
                         "type": "string",
-                        "description": "Whether the user started switching this device to the other device's Sync account. Unified event only.",
+                        "description": "Whether the user started switching to another Sync account",
                         "enum": ["true", "false"]
                     },
                     "device_auth_shown": {
                         "type": "string",
-                        "description": "Whether the device authentication prompt was shown during the attempt. Unified event only.",
+                        "description": "Whether the device authentication prompt was shown",
                         "enum": ["true", "false"]
                     },
                     "connect_method": {
                         "type": "string",
-                        "description": "How the code was exchanged with the other device. Absent when the attempt ended before a method was chosen. Unified event only.",
+                        "description": "How the code was exchanged with the other device",
                         "enum": ["show_code", "scan_code", "paste_code", "link"]
                     },
                     "role": {
                         "type": "string",
-                        "description": "This device's elected role in a v2 pairing. Absent when no role was elected. Unified event only.",
+                        "description": "This device's role in the pairing",
                         "enum": ["host", "joiner"]
                     },
                     "peer_kind": {
                         "type": "string",
-                        "description": "The other device's credential kind in a v2 pairing: a DuckDuckGo app or a third party client. Absent when unknown. Unified event only.",
+                        "description": "The other device's credential kind",
                         "enum": ["ddg", "3party"]
                     },
                     "peer_outcome": {
                         "type": "string",
-                        "description": "Outcome reported by the joining device after a host sent its code. unknown when the host didn't hear back, or the pairing ran on a protocol version that doesn't report it. Present only on host SUCCESS events. Unified event only.",
+                        "description": "Outcome reported by the other device after the host sent its code",
                         "enum": ["success", "failure", "cancelled", "unknown"]
                     },
                     "camera_permission": {
                         "type": "string",
-                        "description": "Camera permission state when the attempt ended. Present only when the attempt reached code_entry. Unified event only.",
+                        "description": "Camera permission state when the flow ended",
                         "enum": ["granted", "denied"]
                     },
                     "step.device_auth_not_enrolled": {
                         "type": "string",
-                        "description": "Parameter present if the device was detected as not having authentication enrolled. Back up event only.",
+                        "description": "Parameter present if the device was detected as not having authentication enrolled",
                         "enum": ["true"]
                     },
                     "step.user_auth": {
                         "type": "string",
-                        "description": "Parameter present if the user was successfully authenticated via device auth. Back up event only.",
+                        "description": "Parameter present if the user was successfully authenticated via device auth",
                         "enum": ["true"]
                     },
                     "step.intro_screen_shown": {
                         "type": "string",
-                        "description": "Parameter present if the sync intro screen was displayed. Back up event only.",
+                        "description": "Parameter present if the sync intro screen was displayed",
                         "enum": ["true"]
                     },
                     "step.sync_enabled": {
                         "type": "string",
-                        "description": "Parameter present if the user opted to enable sync. Back up event only.",
+                        "description": "Parameter present if the user opted to enable sync",
                         "enum": ["true"]
                     },
                     "step.account_created": {
                         "type": "string",
-                        "description": "Parameter present if the account was successfully created and initial sync completed. Back up event only.",
+                        "description": "Parameter present if the account was successfully created and initial sync completed",
                         "enum": ["true"]
                     },
                     "step.recovery_code_shown": {
                         "type": "string",
-                        "description": "Parameter present if the recovery code screen was displayed. Back up event only.",
+                        "description": "Parameter present if the recovery code screen was displayed",
                         "enum": ["true"]
                     }
                 }
