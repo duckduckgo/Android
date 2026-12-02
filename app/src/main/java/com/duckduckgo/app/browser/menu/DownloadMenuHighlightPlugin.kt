@@ -62,7 +62,7 @@ class DownloadMenuHighlightPlugin @Inject constructor(
 
     override fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean> {
         if (mode == BrowserViewMode.CustomTab) return flowOf(false)
-        return combine(newDownloadState.hasNewDownloadFlow, seen) { has, seen -> has && !seen }
+        return combine(newDownloadState.newDownloadCountFlow, seen) { count, seen -> count > 0 && !seen }
     }
 
     override fun onFileDownloaded() {
