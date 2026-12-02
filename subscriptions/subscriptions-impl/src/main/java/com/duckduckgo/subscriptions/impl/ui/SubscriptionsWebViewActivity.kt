@@ -139,9 +139,6 @@ import java.io.Serializable
 import javax.inject.Inject
 import javax.inject.Named
 
-/** Finishes with [SubscriptionsWebViewActivity.RESULT_STORE_CANCELLATION_REQUESTED] when the user continues to cancel */
-data object SubscriptionCancellationFlowScreen : ActivityParams
-
 data class SubscriptionsWebViewActivityWithParams(
     val url: String,
     val toolbarConfig: ToolbarConfig = DaxSubscription,
@@ -157,6 +154,8 @@ data class SubscriptionsWebViewActivityWithParams(
         data class CustomTitle(val title: String) : ToolbarConfig()
     }
 }
+
+data object SubscriptionCancellationFlowScreen : ActivityParams
 
 @InjectWith(
     scope = ActivityScope::class,
@@ -380,11 +379,28 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
 
         val isRepeatedCrash = intent.getBooleanExtra(ACTIVITY_LAUNCHED_AFTER_WEBVIEW_RENDER_PROCESS_CRASH, false)
         pixelSender.reportSubscriptionsWebViewRenderProcessCrash(isRepeatedCrash)
+        if (isCancellationFlow) {
+            recoverCancellationFlowFromRenderProcessCrash(isRepeatedCrash)
+            return true
+        }
         if (!isRepeatedCrash) {
             startActivity(intent.putExtra(ACTIVITY_LAUNCHED_AFTER_WEBVIEW_RENDER_PROCESS_CRASH, true))
         }
         finish()
         return true
+    }
+
+    private fun recoverCancellationFlowFromRenderProcessCrash(isRepeatedCrash: Boolean) {
+        if (isRepeatedCrash) {
+            finishRequestingStoreCancellation()
+            return
+        }
+        startActivity(
+            Intent(intent)
+                .putExtra(ACTIVITY_LAUNCHED_AFTER_WEBVIEW_RENDER_PROCESS_CRASH, true)
+                .addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT),
+        )
+        finish()
     }
 
     override fun continueDownload(pendingFileDownload: PendingFileDownload) {
