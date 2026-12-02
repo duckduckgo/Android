@@ -30,7 +30,7 @@ class PdfViewerActivityTest {
     @Test
     fun `activity params round-trip through the intent`() {
         val uri = "file:///data/user/0/com.example/cache/pdf_cache/doc.pdf"
-        val params = PdfViewerActivityParams(uri, "doc.pdf", PdfViewerSource.EXTERNAL_INTENT)
+        val params = PdfViewerActivityParams(uri, "doc.pdf", PdfViewerSource.EXTERNAL_APP)
         val intent = intentWithParams(params)
 
         assertEquals(params, intent.getActivityParams(PdfViewerActivityParams::class.java))

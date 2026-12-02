@@ -70,10 +70,10 @@ class PdfViewerActivity : DuckDuckGoActivity() {
         val params = intent.getActivityParams(PdfViewerActivityParams::class.java)
         val cachedFileUri = params?.cachedFileUri.orEmpty()
         val fileName = params?.fileName.orEmpty()
-        source = params?.source ?: PdfViewerSource.EXTERNAL_INTENT
-        // External-open pixels measure the system "Open with" handler only. In-app opens (Downloads)
+        source = params?.source ?: PdfViewerSource.EXTERNAL_APP
+        // External-open pixels measure the system "Open with" handler only. In-app opens
         // reuse this screen but must not inflate those counts.
-        val isExternalOpen = source == PdfViewerSource.EXTERNAL_INTENT
+        val isExternalOpen = source == PdfViewerSource.EXTERNAL_APP
 
         supportActionBar?.title = fileName
         // Toolbar title is ellipsized; tapping it reveals the full file name.
@@ -136,9 +136,9 @@ class PdfViewerActivity : DuckDuckGoActivity() {
     }
 
     // External opens have no in-app back stack, so synthesize the browser as parent. In-app opens
-    // (Downloads) already have their launching screen beneath, so just finish() back to it.
+    // already have their launching screen beneath, so just finish() back to it.
     private fun navigateUp() {
-        if (source == PdfViewerSource.EXTERNAL_INTENT) {
+        if (source == PdfViewerSource.EXTERNAL_APP) {
             TaskStackBuilder.create(this)
                 .addNextIntentWithParentStack(browserNav.openBrowser(this))
                 .startActivities()

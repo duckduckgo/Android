@@ -166,7 +166,7 @@ class DownloadsActivity : DuckDuckGoActivity() {
 
         if (command.item.fileName.endsWith(".pdf", ignoreCase = true)) {
             val fileUri = downloadsFileActions.getShareableUri(this@DownloadsActivity, file)
-            if (pdfViewer.launch(fileUri, command.item.fileName, PdfViewerSource.DOWNLOADS)) return
+            if (pdfViewer.launch(fileUri, command.item.fileName, PdfViewerSource.IN_APP)) return
         }
 
         val result = downloadsFileActions.openFile(this@DownloadsActivity, file)

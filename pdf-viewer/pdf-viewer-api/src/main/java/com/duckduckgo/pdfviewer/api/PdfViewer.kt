@@ -26,7 +26,7 @@ interface PdfViewer {
      * Opens the PDF at [fileUri] in the native viewer, showing [fileName] in the toolbar.
      *
      * [source] identifies where the open came from: it gates the external-open pixels (fired only for
-     * [PdfViewerSource.EXTERNAL_INTENT]) and the back-navigation target (external opens land in the browser,
+     * [PdfViewerSource.EXTERNAL_APP]) and the back-navigation target (external opens land in the browser,
      * in-app opens return to the launching screen).
      *
      * @return true if the viewer was launched, false if it is not available on this device. On false, the
@@ -35,11 +35,11 @@ interface PdfViewer {
     fun launch(fileUri: Uri, fileName: String, source: PdfViewerSource): Boolean
 }
 
-/** Where a [PdfViewer.launch] originated. */
+/** Whether a [PdfViewer.launch] came from another app or from a screen inside DuckDuckGo. */
 enum class PdfViewerSource {
-    /** Opened from another app via the system "Open with" handler. */
-    EXTERNAL_INTENT,
+    /** Another app handed us the PDF, for example through the system "Open with" chooser. */
+    EXTERNAL_APP,
 
-    /** Opened in-app from the Downloads screen. */
-    DOWNLOADS,
+    /** A DuckDuckGo screen opened the PDF; back returns to that screen. */
+    IN_APP,
 }

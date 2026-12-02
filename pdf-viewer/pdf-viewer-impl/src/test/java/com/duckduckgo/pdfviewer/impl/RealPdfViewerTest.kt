@@ -46,7 +46,7 @@ class RealPdfViewerTest {
     fun `when launched below Android 12 then returns false and does not start the viewer`() {
         whenever(appBuildConfig.sdkInt).thenReturn(30)
 
-        val launched = testee.launch(fileUri, "doc.pdf", PdfViewerSource.DOWNLOADS)
+        val launched = testee.launch(fileUri, "doc.pdf", PdfViewerSource.IN_APP)
 
         assertFalse(launched)
         verify(globalActivityStarter, never()).start(any(), any<GlobalActivityStarter.ActivityParams>(), anyOrNull())
@@ -56,12 +56,12 @@ class RealPdfViewerTest {
     fun `when launched on Android 12 or later then returns true and starts the viewer with the file`() {
         whenever(appBuildConfig.sdkInt).thenReturn(31)
 
-        val launched = testee.launch(fileUri, "doc.pdf", PdfViewerSource.DOWNLOADS)
+        val launched = testee.launch(fileUri, "doc.pdf", PdfViewerSource.IN_APP)
 
         assertTrue(launched)
         verify(globalActivityStarter).start(
             context,
-            PdfViewerActivityParams(fileUri.toString(), "doc.pdf", PdfViewerSource.DOWNLOADS),
+            PdfViewerActivityParams(fileUri.toString(), "doc.pdf", PdfViewerSource.IN_APP),
         )
     }
 }
