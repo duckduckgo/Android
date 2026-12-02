@@ -28,6 +28,7 @@ import com.duckduckgo.pir.impl.models.ProfileQuery
 import com.duckduckgo.pir.impl.scripts.models.BrokerAction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -45,6 +46,7 @@ class PirWorkDistributorTest {
 
     private val mockPirRemoteFeatures: PirRemoteFeatures = mock()
     private val mockWorkQueueToggle: Toggle = mock()
+    private val mockRendererGoneRecoveryToggle: Toggle = mock()
 
     private lateinit var testee: RealPirWorkDistributor
 
@@ -52,6 +54,8 @@ class PirWorkDistributorTest {
     fun setUp() {
         whenever(mockPirRemoteFeatures.workQueueScheduling()).thenReturn(mockWorkQueueToggle)
         whenever(mockWorkQueueToggle.isEnabled()).thenReturn(true)
+        whenever(mockPirRemoteFeatures.rendererGoneRecovery()).thenReturn(mockRendererGoneRecoveryToggle)
+        whenever(mockRendererGoneRecoveryToggle.isEnabled()).thenReturn(true)
         testee = RealPirWorkDistributor(mockPirRemoteFeatures, FakePirGatedActionDelayProvider())
     }
 
@@ -159,6 +163,62 @@ class PirWorkDistributorTest {
         val executed = dying.executed + healthy.executed
         assertEquals(work.map { it.second }.toSet(), executed.toSet())
         assertEquals(4, executed.size)
+    }
+
+    @Test
+    fun whenTheDistributorRecoversFromARendererDeathThenItReportsTheDeathOnce() = runTest {
+        val dying = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1), rendererCrashes = true)
+        val reported = mutableListOf<Boolean>()
+
+        testee.executeAll(listOf(dying, FakeRunner(stepDurationMs = 100)), work(4), onRendererGone = { reported += it })
+
+        assertEquals(listOf(true), reported)
+    }
+
+    @Test
+    fun whenTheRendererDiesThenTheInterruptedStepRestartsAfterFifteenSeconds() = runTest {
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1))
+
+        testee.executeAll(listOf(runner), work(1))
+
+        assertEquals(1, runner.executed.size)
+        assertEquals(100 + 15_000 + 100L, currentTime)
+    }
+
+    @Test
+    fun whenTheRendererDiesAgainAfterAStepCompletedThenTheDistributorRecoversAgain() = runTest {
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1, "broker-2" to 1))
+        val work = work(3)
+        var reported = 0
+
+        testee.executeAll(listOf(runner), work, onRendererGone = { reported++ })
+
+        assertEquals(work.map { it.second }.toSet(), runner.executed.toSet())
+        assertEquals(2, reported)
+    }
+
+    @Test
+    fun whenTheRendererDiesAgainBeforeAnyStepCompletesThenExecuteAllThrows() = runTest {
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 2))
+        var reported = 0
+
+        val thrown = runCatching { testee.executeAll(listOf(runner), work(2), onRendererGone = { reported++ }) }.exceptionOrNull()
+
+        assertTrue(thrown is PirRendererGoneException)
+        assertEquals(1, reported)
+        assertTrue(runner.executed.isEmpty())
+    }
+
+    @Test
+    fun whenRendererGoneRecoveryIsDisabledThenARendererDeathFailsExecuteAll() = runTest {
+        whenever(mockRendererGoneRecoveryToggle.isEnabled()).thenReturn(false)
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1))
+        var reported = 0
+
+        val thrown = runCatching { testee.executeAll(listOf(runner), work(2), onRendererGone = { reported++ }) }.exceptionOrNull()
+
+        assertTrue(thrown is PirRendererGoneException)
+        assertEquals(0, reported)
     }
 
     @Test

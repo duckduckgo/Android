@@ -70,6 +70,9 @@ interface PirRemoteFeatures {
     @DefaultValue(DefaultFeatureValue.TRUE)
     fun workQueueScheduling(): Toggle
 
+    @DefaultValue(DefaultFeatureValue.TRUE)
+    fun rendererGoneRecovery(): Toggle
+
     /**
      * Enables Freemium PIR: an activated, unauthenticated user may run scans, but never
      * opt-outs or maintenance scans.

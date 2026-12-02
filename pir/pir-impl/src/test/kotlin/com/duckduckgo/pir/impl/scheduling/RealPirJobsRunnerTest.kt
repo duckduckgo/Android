@@ -66,6 +66,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -321,6 +322,7 @@ class RealPirJobsRunnerTest {
                 any(),
                 anyOrNull(),
                 anyOrNull(),
+                anyOrNull(),
             ),
         ).thenReturn(Result.success(Unit))
         whenever(mockPirRepository.latestBackgroundScanRunInMs()).thenReturn(testCurrentTime)
@@ -339,6 +341,7 @@ class RealPirJobsRunnerTest {
             eq(mockContext),
             eq(RunType.MANUAL),
             any(),
+            anyOrNull(),
             anyOrNull(),
             anyOrNull(),
         )
@@ -379,6 +382,7 @@ class RealPirJobsRunnerTest {
                 any(),
                 anyOrNull(),
                 anyOrNull(),
+                anyOrNull(),
             ),
         ).thenReturn(Result.success(Unit))
         whenever(mockPirRepository.latestBackgroundScanRunInMs()).thenReturn(testCurrentTime)
@@ -397,6 +401,7 @@ class RealPirJobsRunnerTest {
             eq(mockContext),
             eq(RunType.MANUAL),
             any(),
+            anyOrNull(),
             anyOrNull(),
             anyOrNull(),
         )
@@ -528,6 +533,7 @@ class RealPirJobsRunnerTest {
                 any(),
                 anyOrNull(),
                 anyOrNull(),
+                anyOrNull(),
             ),
         ).thenReturn(Result.success(Unit))
         whenever(mockPirRepository.latestBackgroundScanRunInMs()).thenReturn(testCurrentTime)
@@ -544,6 +550,7 @@ class RealPirJobsRunnerTest {
             eq(mockContext),
             eq(RunType.SCHEDULED),
             any(),
+            anyOrNull(),
             anyOrNull(),
             anyOrNull(),
         )
@@ -809,8 +816,9 @@ class RealPirJobsRunnerTest {
         whenever(mockCurrentTimeProvider.currentTimeMillis()).thenReturn(testCurrentTime)
         whenever(
             mockPirOptOut.executeOptOutForJobs(
-                listOf(testOptOutJobRecord),
-                mockContext,
+                eq(listOf(testOptOutJobRecord)),
+                eq(mockContext),
+                any(),
             ),
         ).thenReturn(Result.success(Unit))
         whenever(mockPirRepository.latestBackgroundScanRunInMs()).thenReturn(testCurrentTime)
@@ -821,7 +829,7 @@ class RealPirJobsRunnerTest {
         // Then
         verify(mockPixelSender).reportManualScanStarted(any(), any(), any(), eq(MANUAL_INITIAL), any(), any())
         verify(mockPixelSender).reportManualScanCompleted(any(), any(), any(), any(), any(), any(), any(), eq(MANUAL_INITIAL), any(), any())
-        verify(mockPirOptOut, never()).executeOptOutForJobs(listOf(testOptOutJobRecord), mockContext)
+        verify(mockPirOptOut, never()).executeOptOutForJobs(eq(listOf(testOptOutJobRecord)), eq(mockContext), any())
     }
 
     @Test
@@ -846,8 +854,9 @@ class RealPirJobsRunnerTest {
         whenever(mockCurrentTimeProvider.currentTimeMillis()).thenReturn(testCurrentTime)
         whenever(
             mockPirOptOut.executeOptOutForJobs(
-                listOf(testOptOutJobRecord),
-                mockContext,
+                eq(listOf(testOptOutJobRecord)),
+                eq(mockContext),
+                any(),
             ),
         ).thenReturn(Result.success(Unit))
         whenever(mockPirRepository.latestBackgroundScanRunInMs()).thenReturn(testCurrentTime)
@@ -856,7 +865,7 @@ class RealPirJobsRunnerTest {
         testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_AND_OPT_OUT)
 
         // Then
-        verify(mockPirOptOut).executeOptOutForJobs(listOf(testOptOutJobRecord), mockContext)
+        verify(mockPirOptOut).executeOptOutForJobs(eq(listOf(testOptOutJobRecord)), eq(mockContext), any())
     }
 
     @Test
@@ -887,8 +896,9 @@ class RealPirJobsRunnerTest {
 
             // Then
             verify(mockPirOptOut, never()).executeOptOutForJobs(
-                listOf(testOptOutJobRecord),
-                mockContext,
+                eq(listOf(testOptOutJobRecord)),
+                eq(mockContext),
+                any(),
             )
         }
 
@@ -924,12 +934,14 @@ class RealPirJobsRunnerTest {
                 any(),
                 anyOrNull(),
                 anyOrNull(),
+                anyOrNull(),
             ),
         ).thenReturn(Result.success(Unit))
         whenever(
             mockPirOptOut.executeOptOutForJobs(
-                listOf(testOptOutJobRecord),
-                mockContext,
+                eq(listOf(testOptOutJobRecord)),
+                eq(mockContext),
+                any(),
             ),
         ).thenReturn(Result.success(Unit))
         whenever(mockPirRepository.latestBackgroundScanRunInMs()).thenReturn(testCurrentTime)
@@ -957,6 +969,7 @@ class RealPirJobsRunnerTest {
             any(),
             anyOrNull(),
             anyOrNull(),
+            anyOrNull(),
         )
         verify(mockPirRepository).getAllExtractedProfiles()
         verify(mockPirSchedulingRepository).getValidOptOutJobRecord(testExtractedProfile.dbId, includeDeprecated = true)
@@ -971,7 +984,7 @@ class RealPirJobsRunnerTest {
         )
         verify(mockEligibleOptOutJobProvider).getAllEligibleOptOutJobs(testCurrentTime)
         verify(mockPirRepository).getBrokersForOptOut(true)
-        verify(mockPirOptOut).executeOptOutForJobs(listOf(testOptOutJobRecord), mockContext)
+        verify(mockPirOptOut).executeOptOutForJobs(eq(listOf(testOptOutJobRecord)), eq(mockContext), any())
     }
 
     @Test
@@ -1407,9 +1420,10 @@ class RealPirJobsRunnerTest {
                 any(),
                 anyOrNull(),
                 anyOrNull(),
+                anyOrNull(),
             ),
         ).thenReturn(Result.success(Unit))
-        whenever(mockPirOptOut.executeOptOutForJobs(listOf(testOptOutJobRecord), mockContext))
+        whenever(mockPirOptOut.executeOptOutForJobs(eq(listOf(testOptOutJobRecord)), eq(mockContext), any()))
             .thenReturn(Result.success(Unit))
         whenever(mockPirRepository.latestBackgroundScanRunInMs()).thenReturn(testCurrentTime)
 
@@ -1499,6 +1513,7 @@ class RealPirJobsRunnerTest {
                 any(),
                 anyOrNull(),
                 anyOrNull(),
+                anyOrNull(),
             ),
         ).thenReturn(Result.success(Unit))
         whenever(mockPirRepository.latestBackgroundScanRunInMs()).thenReturn(testCurrentTime)
@@ -1578,6 +1593,7 @@ class RealPirJobsRunnerTest {
                 any(),
                 anyOrNull(),
                 anyOrNull(),
+                anyOrNull(),
             ),
         ).thenThrow(CancellationException("cancelled"))
 
@@ -1628,6 +1644,7 @@ class RealPirJobsRunnerTest {
                 any(),
                 anyOrNull(),
                 anyOrNull(),
+                anyOrNull(),
             ),
         ).thenThrow(IllegalStateException("boom"))
 
@@ -1673,7 +1690,7 @@ class RealPirJobsRunnerTest {
         whenever(mockCurrentTimeProvider.currentTimeMillis()).thenReturn(testCurrentTime)
         whenever(mockPirRepository.latestBackgroundScanRunInMs()).thenReturn(testCurrentTime)
         whenever(
-            mockPirScan.executeScanForJobs(any(), eq(mockContext), eq(RunType.MANUAL), any(), anyOrNull(), anyOrNull()),
+            mockPirScan.executeScanForJobs(any(), eq(mockContext), eq(RunType.MANUAL), any(), anyOrNull(), anyOrNull(), anyOrNull()),
         ).thenAnswer { throw PirRendererGoneException(didCrash = true) }
 
         // When - runEligibleJobs must NOT rethrow; it must convert renderer-gone into a failure Result
@@ -1689,6 +1706,39 @@ class RealPirJobsRunnerTest {
             reason = PirScanWideEvent.FailureReason.RENDERER_GONE,
             didCrash = true,
         )
+    }
+
+    @Test
+    fun whenScanRecoversFromRendererDeathThenFiresPixelAndCompletesRun() = runTest {
+        // Given
+        whenever(mockPirRepository.getAllActiveBrokers()).thenReturn(listOf(testBrokerName))
+        whenever(mockPirRepository.getAllUserProfileQueries()).thenReturn(testUserProfileQueries)
+        whenever(mockPirRepository.getBrokersForOptOut(true)).thenReturn(emptyList())
+        whenever(
+            mockPirSchedulingRepository.getValidScanJobRecord(testBrokerName, testProfileQuery.id),
+        ).thenReturn(testScanJobRecord)
+        whenever(mockEligibleScanJobProvider.getAllEligibleScanJobs(testCurrentTime)).thenReturn(
+            listOf(testScanJobRecord),
+        )
+        whenever(mockCurrentTimeProvider.currentTimeMillis()).thenReturn(testCurrentTime)
+        whenever(mockPirRepository.latestBackgroundScanRunInMs()).thenReturn(testCurrentTime)
+        whenever(
+            mockPirScan.executeScanForJobs(any(), eq(mockContext), eq(RunType.MANUAL), any(), anyOrNull(), anyOrNull(), anyOrNull()),
+        ).doSuspendableAnswer {
+            @Suppress("UNCHECKED_CAST")
+            val onRendererGone = it.arguments[6] as suspend (Boolean) -> Unit
+            onRendererGone(false)
+            Result.success(Unit)
+        }
+
+        // When
+        val result = testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_AND_OPT_OUT)
+
+        // Then
+        assertTrue(result.isSuccess)
+        verify(mockPixelSender).reportRendererGone(executionType = MANUAL_INITIAL, didCrash = false)
+        verify(mockPirScanWideEvent).onScanCompleted(MANUAL_INITIAL)
+        verify(mockPirScanWideEvent, never()).onRunFailed(any(), any(), anyOrNull())
     }
 
     @Test
@@ -1718,6 +1768,7 @@ class RealPirJobsRunnerTest {
                 eq(mockContext),
                 eq(RunType.MANUAL),
                 any(),
+                anyOrNull(),
                 anyOrNull(),
                 anyOrNull(),
             ),
@@ -1753,8 +1804,9 @@ class RealPirJobsRunnerTest {
         whenever(mockPirRepository.latestBackgroundScanRunInMs()).thenReturn(testCurrentTime)
         whenever(
             mockPirOptOut.executeOptOutForJobs(
-                listOf(testOptOutJobRecord),
-                mockContext,
+                eq(listOf(testOptOutJobRecord)),
+                eq(mockContext),
+                any(),
             ),
         ).thenThrow(IllegalStateException("opt-out boom"))
 
@@ -1794,7 +1846,7 @@ class RealPirJobsRunnerTest {
         testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_ONLY)
 
         argumentCaptor<List<ScanJobRecord>>().apply {
-            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any())
+            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any(), anyOrNull())
             assertEquals(listOf("Ungated"), firstValue.map { it.brokerName })
         }
     }
@@ -1819,7 +1871,7 @@ class RealPirJobsRunnerTest {
 
         verifyNoInteractions(mockPirFreeScanBrokerFilter)
         argumentCaptor<List<ScanJobRecord>>().apply {
-            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any())
+            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any(), anyOrNull())
             assertEquals(setOf("Ungated", "Gated"), firstValue.map { it.brokerName }.toSet())
         }
     }
@@ -1959,7 +2011,7 @@ class RealPirJobsRunnerTest {
         testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_ONLY)
 
         argumentCaptor<List<ScanJobRecord>>().apply {
-            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any())
+            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any(), anyOrNull())
             assertEquals(listOf("Fresh"), firstValue.map { it.brokerName })
         }
     }
@@ -1982,7 +2034,7 @@ class RealPirJobsRunnerTest {
         testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_ONLY)
 
         argumentCaptor<List<ScanJobRecord>>().apply {
-            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any())
+            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any(), anyOrNull())
             assertEquals(listOf("Fresh"), firstValue.map { it.brokerName })
         }
     }
@@ -2004,7 +2056,7 @@ class RealPirJobsRunnerTest {
         testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_ONLY)
 
         argumentCaptor<List<ScanJobRecord>>().apply {
-            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any())
+            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any(), anyOrNull())
             assertEquals(listOf("Errored"), firstValue.map { it.brokerName })
         }
     }
@@ -2032,7 +2084,7 @@ class RealPirJobsRunnerTest {
         testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_AND_OPT_OUT)
 
         argumentCaptor<List<ScanJobRecord>>().apply {
-            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any())
+            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any(), anyOrNull())
             assertEquals(setOf("Matched", "NoMatch"), firstValue.map { it.brokerName }.toSet())
         }
     }
@@ -2062,7 +2114,7 @@ class RealPirJobsRunnerTest {
 
         verify(mockPixelSender, times(1)).reportFreemiumMaintenanceScanSkipped()
         argumentCaptor<List<ScanJobRecord>>().apply {
-            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any())
+            verify(mockPirScan).executeScanForJobs(capture(), any(), any(), any(), any(), any(), anyOrNull())
             assertEquals(listOf("Fresh"), firstValue.map { it.brokerName })
         }
     }
@@ -2085,7 +2137,7 @@ class RealPirJobsRunnerTest {
 
         assertTrue(result.isSuccess)
         verify(mockPixelSender).reportFreemiumMaintenanceScanSkipped()
-        verify(mockPirScan, never()).executeScanForJobs(any(), any(), any(), any(), any(), any())
+        verify(mockPirScan, never()).executeScanForJobs(any(), any(), any(), any(), any(), any(), anyOrNull())
     }
 
     @Test
@@ -2225,7 +2277,7 @@ class RealPirJobsRunnerTest {
 
         testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_ONLY)
 
-        verify(mockPirScan).executeScanForJobs(any(), any(), any(), eq(true), any(), any())
+        verify(mockPirScan).executeScanForJobs(any(), any(), any(), eq(true), any(), any(), anyOrNull())
     }
 
     @Test
@@ -2237,7 +2289,7 @@ class RealPirJobsRunnerTest {
 
         testee.runEligibleJobs(mockContext, SCHEDULED, PirRunMode.SCAN_ONLY)
 
-        verify(mockPirScan).executeScanForJobs(any(), any(), eq(RunType.SCHEDULED), eq(true), any(), any())
+        verify(mockPirScan).executeScanForJobs(any(), any(), eq(RunType.SCHEDULED), eq(true), any(), any(), anyOrNull())
     }
 
     @Test
@@ -2249,7 +2301,7 @@ class RealPirJobsRunnerTest {
 
         testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_AND_OPT_OUT)
 
-        verify(mockPirScan).executeScanForJobs(any(), any(), any(), eq(false), any(), any())
+        verify(mockPirScan).executeScanForJobs(any(), any(), any(), eq(false), any(), any(), anyOrNull())
     }
 
     @Test
@@ -2269,7 +2321,7 @@ class RealPirJobsRunnerTest {
         val result = testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_ONLY)
 
         assertTrue(result.isSuccess)
-        verify(mockPirScan, never()).executeScanForJobs(any(), any(), any(), any(), any(), any())
+        verify(mockPirScan, never()).executeScanForJobs(any(), any(), any(), any(), any(), any(), anyOrNull())
         verify(mockPirScanWideEvent).onRunStarted(
             executionType = eq(MANUAL_INITIAL),
             profileQueriesCount = any(),
@@ -2355,7 +2407,7 @@ class RealPirJobsRunnerTest {
 
         testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_ONLY)
 
-        verify(mockPirScan, never()).executeScanForJobs(any(), any(), any(), any(), any(), any())
+        verify(mockPirScan, never()).executeScanForJobs(any(), any(), any(), any(), any(), any(), anyOrNull())
         verify(mockPirFreemiumDataStore).recordFirstScanResult(MATCHES_FOUND)
     }
 
@@ -2440,7 +2492,7 @@ class RealPirJobsRunnerTest {
     @Test
     fun whenScanOnlyRunThrowsThenFirstScanResultIsNotRecorded() = runTest {
         givenAScanOnlyRunWithOneUngatedBroker()
-        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull()))
+        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()))
             .thenAnswer { throw IllegalStateException("boom") }
 
         try {
@@ -2456,7 +2508,7 @@ class RealPirJobsRunnerTest {
     @Test
     fun whenScanOnlyRunIsCancelledThenFirstScanResultIsNotRecorded() = runTest {
         givenAScanOnlyRunWithOneUngatedBroker()
-        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull()))
+        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()))
             .thenAnswer { throw CancellationException("cancelled") }
 
         try {
@@ -2472,7 +2524,7 @@ class RealPirJobsRunnerTest {
     @Test
     fun whenScanOnlyRunLosesItsRendererThenFirstScanResultIsNotRecorded() = runTest {
         givenAScanOnlyRunWithOneUngatedBroker()
-        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull()))
+        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()))
             .thenAnswer { throw PirRendererGoneException(didCrash = true) }
 
         val result = testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_ONLY)
@@ -2591,12 +2643,12 @@ class RealPirJobsRunnerTest {
     fun whenScanAndOptOutRunExecutesOptOutsThenNotifierIsToldAfterThem() = runTest {
         givenAScanOnlyRunWithOneUngatedBroker()
         givenTheUngatedBrokerHasAnOptOutableMatch()
-        whenever(mockPirOptOut.executeOptOutForJobs(any(), any())).thenReturn(Result.success(Unit))
+        whenever(mockPirOptOut.executeOptOutForJobs(any(), any(), any())).thenReturn(Result.success(Unit))
 
         testee.runEligibleJobs(mockContext, SCHEDULED, PirRunMode.SCAN_AND_OPT_OUT)
 
         inOrder(mockPirOptOut, mockPirScanCompleteNotifier) {
-            verify(mockPirOptOut).executeOptOutForJobs(any(), any())
+            verify(mockPirOptOut).executeOptOutForJobs(any(), any(), any())
             verify(mockPirScanCompleteNotifier).onRunCompleted(PirRunMode.SCAN_AND_OPT_OUT)
         }
     }
@@ -2605,7 +2657,7 @@ class RealPirJobsRunnerTest {
     fun whenScanAndOptOutRunFailsDuringOptOutsThenNotifierIsNotTold() = runTest {
         givenAScanOnlyRunWithOneUngatedBroker()
         givenTheUngatedBrokerHasAnOptOutableMatch()
-        whenever(mockPirOptOut.executeOptOutForJobs(any(), any())).thenAnswer { throw IllegalStateException("boom") }
+        whenever(mockPirOptOut.executeOptOutForJobs(any(), any(), any())).thenAnswer { throw IllegalStateException("boom") }
 
         try {
             testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_AND_OPT_OUT)
@@ -2621,7 +2673,7 @@ class RealPirJobsRunnerTest {
     fun whenScanAndOptOutRunIsCancelledDuringOptOutsThenNotifierIsNotTold() = runTest {
         givenAScanOnlyRunWithOneUngatedBroker()
         givenTheUngatedBrokerHasAnOptOutableMatch()
-        whenever(mockPirOptOut.executeOptOutForJobs(any(), any())).thenAnswer { throw CancellationException("cancelled") }
+        whenever(mockPirOptOut.executeOptOutForJobs(any(), any(), any())).thenAnswer { throw CancellationException("cancelled") }
 
         try {
             testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_AND_OPT_OUT)
@@ -2680,7 +2732,7 @@ class RealPirJobsRunnerTest {
     @Test
     fun whenScanOnlyRunThrowsThenNotifierIsNotTold() = runTest {
         givenAScanOnlyRunWithOneUngatedBroker()
-        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull()))
+        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()))
             .thenAnswer { throw IllegalStateException("boom") }
 
         try {
@@ -2696,7 +2748,7 @@ class RealPirJobsRunnerTest {
     @Test
     fun whenScanOnlyRunIsCancelledThenNotifierIsNotTold() = runTest {
         givenAScanOnlyRunWithOneUngatedBroker()
-        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull()))
+        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()))
             .thenAnswer { throw CancellationException("cancelled") }
 
         try {
@@ -2712,7 +2764,7 @@ class RealPirJobsRunnerTest {
     @Test
     fun whenScanOnlyRunLosesItsRendererThenNotifierIsNotTold() = runTest {
         givenAScanOnlyRunWithOneUngatedBroker()
-        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull()))
+        whenever(mockPirScan.executeScanForJobs(any(), any(), any(), any(), anyOrNull(), anyOrNull(), anyOrNull()))
             .thenAnswer { throw PirRendererGoneException(didCrash = true) }
 
         testee.runEligibleJobs(mockContext, MANUAL_INITIAL, PirRunMode.SCAN_ONLY)
