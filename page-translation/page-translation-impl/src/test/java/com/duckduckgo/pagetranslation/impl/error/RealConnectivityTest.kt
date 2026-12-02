@@ -53,11 +53,19 @@ class RealConnectivityTest {
     }
 
     @Test
-    fun whenNetworkIsNotValidatedThenIsOffline() {
+    fun whenNetworkHasNoInternetCapabilityThenIsOffline() {
+        val noInternet = capabilities(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        whenever(manager.getNetworkCapabilities(network)).thenReturn(noInternet)
+
+        assertFalse(testee.isOnline())
+    }
+
+    @Test
+    fun whenNetworkHasInternetButIsNotValidatedThenIsOnline() {
         val notValidated = capabilities(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         whenever(manager.getNetworkCapabilities(network)).thenReturn(notValidated)
 
-        assertFalse(testee.isOnline())
+        assertTrue(testee.isOnline())
     }
 
     @Test

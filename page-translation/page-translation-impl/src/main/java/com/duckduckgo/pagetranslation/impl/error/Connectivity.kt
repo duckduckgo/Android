@@ -24,7 +24,8 @@ import javax.inject.Inject
 
 interface Connectivity {
     /**
-     * Whether the active network is validated as reaching the internet.
+     * Whether the active network claims internet access. It doesn't have to be validated, because a network that blocks the system's
+     * connectivity check never is, and would otherwise be reported offline.
      */
     fun isOnline(): Boolean
 }
@@ -35,7 +36,6 @@ class RealConnectivity @Inject constructor(
 ) : Connectivity {
     override fun isOnline(): Boolean {
         val capabilities = connectivityManager.getNetworkCapabilities(connectivityManager.activeNetwork) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 }
