@@ -46,6 +46,14 @@ class OnboardingExperimentRetentionAtbPluginTest {
     }
 
     @Test
+    fun `when a web search refreshes retention then web search metrics are fired`() = runTest {
+        testee.onWebSearchRetentionAtbRefreshed("v1-1", "v1-2")
+
+        verify(metrics).fireWebSearchMetrics()
+        verifyNoMoreInteractions(metrics)
+    }
+
+    @Test
     fun `when duck ai retention refreshes then duck ai prompt metrics are fired`() = runTest {
         testee.onDuckAiRetentionAtbRefreshed("v1-1", "v1-2", emptyMap())
 

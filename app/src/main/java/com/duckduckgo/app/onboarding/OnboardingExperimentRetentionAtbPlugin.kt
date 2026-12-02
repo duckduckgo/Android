@@ -36,6 +36,10 @@ class OnboardingExperimentRetentionAtbPlugin @Inject constructor(
         fire { fireSearchMetrics() }
     }
 
+    override fun onWebSearchRetentionAtbRefreshed(oldAtb: String, newAtb: String) {
+        fire { fireWebSearchMetrics() }
+    }
+
     override fun onDuckAiRetentionAtbRefreshed(oldAtb: String, newAtb: String, metadata: Map<String, String?>) {
         fire { fireDuckAiPromptMetrics() }
     }

@@ -42,7 +42,11 @@ interface OnboardingExperimentMetrics {
 
     suspend fun fireDefaultBrowserSetMetric()
 
+    /** A web search or a Duck.ai prompt refreshed search retention. */
     suspend fun fireSearchMetrics()
+
+    /** A web search refreshed search retention. */
+    suspend fun fireWebSearchMetrics()
 
     suspend fun fireDuckAiPromptMetrics()
 
@@ -74,16 +78,19 @@ class OnboardingExperimentMetricsImpl @Inject constructor(
     }
 
     override suspend fun fireSearchMetrics() {
+        val reason = onboardingStore.getDownloadReason() ?: return
+        send("download_reason_search_retention_${reason.pixelToken}", MetricType.COUNT_WHEN_IN_WINDOW, DOWNLOAD_REASON_SEARCH)
+    }
+
+    override suspend fun fireWebSearchMetrics() {
         send("search_only", MetricType.COUNT_WHEN_IN_WINDOW, SEARCH_ONLY)
         val reason = onboardingStore.getDownloadReason() ?: return
         send("download_reason_search_only_${reason.pixelToken}", MetricType.COUNT_WHEN_IN_WINDOW, DOWNLOAD_REASON_SEARCH)
-        send("download_reason_search_retention_${reason.pixelToken}", MetricType.COUNT_WHEN_IN_WINDOW, DOWNLOAD_REASON_SEARCH)
     }
 
     override suspend fun fireDuckAiPromptMetrics() {
         val reason = onboardingStore.getDownloadReason() ?: return
         send("download_reason_ai_prompt_${reason.pixelToken}", MetricType.COUNT_WHEN_IN_WINDOW, DOWNLOAD_REASON_AI_PROMPT)
-        send("download_reason_search_retention_${reason.pixelToken}", MetricType.COUNT_WHEN_IN_WINDOW, DOWNLOAD_REASON_SEARCH)
     }
 
     override suspend fun fireAppUseMetrics() {

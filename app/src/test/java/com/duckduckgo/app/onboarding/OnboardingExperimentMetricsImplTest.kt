@@ -90,20 +90,28 @@ class OnboardingExperimentMetricsImplTest {
     }
 
     @Test
-    fun `when a search refreshes retention then sends search only and the per reason search metrics`() = runTest {
+    fun `when search retention refreshes then sends the per reason search retention metric`() = runTest {
         givenDownloadReason(DownloadReasonSelection.NO_AI)
 
         testee.fireSearchMetrics()
 
+        assertSent("download_reason_search_retention_no-ai" to Sent(COUNT_WHEN_IN_WINDOW, PER_REASON_SEARCH_WINDOWS))
+    }
+
+    @Test
+    fun `when a web search refreshes retention then sends search only and the per reason search only metric`() = runTest {
+        givenDownloadReason(DownloadReasonSelection.NO_AI)
+
+        testee.fireWebSearchMetrics()
+
         assertSent(
             "search_only" to Sent(COUNT_WHEN_IN_WINDOW, STANDARD_SEARCH_WINDOWS),
             "download_reason_search_only_no-ai" to Sent(COUNT_WHEN_IN_WINDOW, PER_REASON_SEARCH_WINDOWS),
-            "download_reason_search_retention_no-ai" to Sent(COUNT_WHEN_IN_WINDOW, PER_REASON_SEARCH_WINDOWS),
         )
     }
 
     @Test
-    fun `when a duck ai prompt refreshes retention then sends the prompt and search retention metrics`() = runTest {
+    fun `when a duck ai prompt refreshes retention then sends the prompt metric`() = runTest {
         givenDownloadReason(DownloadReasonSelection.SEARCH)
 
         testee.fireDuckAiPromptMetrics()
@@ -113,7 +121,6 @@ class OnboardingExperimentMetricsImplTest {
                 COUNT_WHEN_IN_WINDOW,
                 mapOf("1" to listOf(window(0, 0), window(1, 1), window(5, 7), window(8, 14))),
             ),
-            "download_reason_search_retention_search" to Sent(COUNT_WHEN_IN_WINDOW, PER_REASON_SEARCH_WINDOWS),
         )
     }
 
@@ -137,6 +144,7 @@ class OnboardingExperimentMetricsImplTest {
 
         testee.fireOnboardingCompletedMetric()
         testee.fireSearchMetrics()
+        testee.fireWebSearchMetrics()
         testee.fireDuckAiPromptMetrics()
         testee.fireAppUseMetrics()
 
@@ -163,6 +171,7 @@ class OnboardingExperimentMetricsImplTest {
         testee.fireOnboardingCompletedMetric()
         testee.fireDownloadReasonSelectedMetric(DownloadReasonSelection.SEARCH)
         testee.fireSearchMetrics()
+        testee.fireWebSearchMetrics()
         testee.fireDuckAiPromptMetrics()
         testee.fireAppUseMetrics()
 
@@ -177,6 +186,7 @@ class OnboardingExperimentMetricsImplTest {
             testee.fireDownloadReasonSelectedMetric(reason)
             testee.fireDefaultBrowserSetMetric()
             testee.fireSearchMetrics()
+            testee.fireWebSearchMetrics()
             testee.fireDuckAiPromptMetrics()
             testee.fireAppUseMetrics()
         }
