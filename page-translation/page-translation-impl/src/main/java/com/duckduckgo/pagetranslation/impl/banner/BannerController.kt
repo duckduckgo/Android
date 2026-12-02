@@ -16,7 +16,6 @@
 
 package com.duckduckgo.pagetranslation.impl.banner
 
-import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferSource
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -34,7 +33,6 @@ import kotlin.time.Duration.Companion.milliseconds
  * Drives one banner view. The timer only runs while the banner is on screen, so it waits while the host hides the container.
  */
 class BannerController(
-    private val offerSource: TranslationOfferSource,
     private val tabTranslation: TabTranslation,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
 ) {
@@ -58,7 +56,7 @@ class BannerController(
 
     suspend fun run() = coroutineScope {
         launch {
-            offerSource.offer.collect { offer -> reduce(BannerEvent.OfferChanged(offer)) }
+            tabTranslation.bannerOffer.collect { offer -> reduce(BannerEvent.OfferChanged(offer)) }
         }
         launch {
             combine(state.map { (it as? BannerState.Showing)?.offer }, onScreen, interacting) { offer, visible, touched ->

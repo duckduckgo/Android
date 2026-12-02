@@ -14,25 +14,17 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.pagetranslation.impl.offer
+package com.duckduckgo.pagetranslation.impl.translate
 
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import kotlinx.coroutines.flow.StateFlow
 
 /**
- * A banner offer for one page load.
- *
- * @param document changes with every page load, so a dismissal only applies to the page it was made on.
+ * Asks the user whether to download a missing language pack.
  */
-data class ActiveOffer(
-    val pair: LanguagePair,
-    val document: Long,
-)
-
-interface TranslationOfferSource {
+interface LanguagePackDownloadPrompt {
     /**
-     * Non-null only while the banner may be shown: the offer is [TranslationOffer.BannerAndMenuRow] and nothing suppresses it,
-     * for example Show Original or a failed translation.
+     * Shows the download sheet for [pair] and returns whether the user agreed, or false when the sheet can't be shown. Canceling
+     * the caller closes the sheet. Call it on the main thread.
      */
-    val offer: StateFlow<ActiveOffer?>
+    suspend fun confirmDownload(pair: LanguagePair): Boolean
 }

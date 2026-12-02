@@ -94,6 +94,13 @@ class RealTranslationEngineTest {
     }
 
     @Test
+    fun detectNothingWhenTranslateKitFails() = runEngineTest {
+        library.detectionException = IllegalStateException("translate-kit detectLanguage failed")
+
+        assertNull(call { engine.detectLanguage("hola", visible) })
+    }
+
+    @Test
     fun detectNothingWhenTranslateKitIsNotLoaded() = runEngineTest {
         library.isLibraryAvailable = false
 
@@ -374,6 +381,7 @@ class RealTranslationEngineTest {
         var isLoadFailing = false
         var loadException: RuntimeException? = null
         var detection = LanguageResult(language = null, isReliable = false, topLanguages = emptyList())
+        var detectionException: RuntimeException? = null
         val detectedTexts = mutableListOf<String>()
         val loadedSpecs = mutableListOf<ModelSpec>()
         val translators = mutableListOf<FakeTranslator>()
@@ -385,6 +393,7 @@ class RealTranslationEngineTest {
 
         override fun detectLanguage(text: String): LanguageResult {
             detectedTexts += text
+            detectionException?.let { throw it }
             return detection
         }
 

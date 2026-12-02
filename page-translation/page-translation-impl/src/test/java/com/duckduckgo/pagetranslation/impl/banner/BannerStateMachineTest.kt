@@ -19,14 +19,14 @@ package com.duckduckgo.pagetranslation.impl.banner
 import com.duckduckgo.pagetranslation.impl.banner.BannerEvent.Dismiss
 import com.duckduckgo.pagetranslation.impl.banner.BannerEvent.OfferChanged
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
+import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BannerStateMachineTest {
 
-    private val first = ActiveOffer(LanguagePair("es", "en"), document = 1)
-    private val second = ActiveOffer(LanguagePair("es", "en"), document = 2)
+    private val first = BannerOffer(LanguagePair("es", "en"), document = 1)
+    private val second = BannerOffer(LanguagePair("es", "en"), document = 2)
     private val noOffer = BannerState.Hidden(HiddenReason.NoOffer())
 
     private fun reduce(state: BannerState, vararg events: BannerEvent) = events.fold(state) { s, e -> BannerStateMachine.reduce(s, e) }

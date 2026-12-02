@@ -30,7 +30,7 @@ import androidx.core.view.isVisible
 import com.duckduckgo.pagetranslation.impl.R
 import com.duckduckgo.pagetranslation.impl.databinding.ViewTranslationBannerBinding
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
-import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
+import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -131,7 +131,7 @@ class TranslationBannerView @JvmOverloads constructor(
         }
     }
 
-    private fun show(offer: ActiveOffer) {
+    private fun show(offer: BannerOffer) {
         val names = deviceLanguages ?: return
         val subtitle = context.getString(
             R.string.pageTranslationPromptLanguages,

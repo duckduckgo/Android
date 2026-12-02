@@ -17,8 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.banner
 
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
-import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferSource
+import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,21 +28,21 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoInteractions
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BannerControllerTest {
 
     private val pair = LanguagePair("es", "en")
-    private val first = ActiveOffer(pair, document = 1)
-    private val second = ActiveOffer(pair, document = 2)
-    private val offers = MutableStateFlow<ActiveOffer?>(null)
-    private val offerSource: TranslationOfferSource = mock { on { offer } doReturn offers }
-    private val tabTranslation: TabTranslation = mock()
-    private val testee = BannerController(offerSource, tabTranslation, TIMEOUT)
+    private val first = BannerOffer(pair, document = 1)
+    private val second = BannerOffer(pair, document = 2)
+    private val offers = MutableStateFlow<BannerOffer?>(null)
+    private val tabTranslation: TabTranslation = mock { on { bannerOffer } doReturn offers }
+    private val testee = BannerController(tabTranslation, TIMEOUT)
 
     private fun TestScope.showFirst() {
         start()
@@ -148,7 +147,7 @@ class BannerControllerTest {
 
     @Test
     fun whenTimeoutIsInfiniteThenNeverDismissed() = runTest {
-        val noAutoDismiss = BannerController(offerSource, tabTranslation, Long.MAX_VALUE)
+        val noAutoDismiss = BannerController(tabTranslation, Long.MAX_VALUE)
         backgroundScope.launch { noAutoDismiss.run() }
         noAutoDismiss.setOnScreen(true)
         offers.value = first
@@ -227,7 +226,7 @@ class BannerControllerTest {
 
         testee.onTranslate()
 
-        verifyNoInteractions(tabTranslation)
+        verify(tabTranslation, never()).translate(any())
     }
 
     private companion object {
