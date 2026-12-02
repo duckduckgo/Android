@@ -34,7 +34,6 @@ import com.duckduckgo.app.onboarding.OnboardingPasswordImportExperimentManager.O
 import com.duckduckgo.app.onboarding.OnboardingPreference
 import com.duckduckgo.app.onboarding.OnboardingPreferenceCatalog
 import com.duckduckgo.app.onboarding.OnboardingPrivacyConfigPersistedGate
-import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentManager
 import com.duckduckgo.app.onboarding.TestOption
 import com.duckduckgo.app.onboarding.store.OnboardingStore
 import com.duckduckgo.app.onboarding.ui.page.ComparisonChartConfig
@@ -48,6 +47,7 @@ import com.duckduckgo.app.onboarding.ui.page.welcome.TextConfig
 import com.duckduckgo.app.pixels.AppPixelName.PREONBOARDING_AICHAT_SELECTED
 import com.duckduckgo.app.pixels.AppPixelName.PREONBOARDING_BOTTOM_ADDRESS_BAR_SELECTED_UNIQUE
 import com.duckduckgo.app.pixels.AppPixelName.PREONBOARDING_CHOOSE_BROWSER_PRESSED
+import com.duckduckgo.app.pixels.AppPixelName.PREONBOARDING_SEARCH_ONLY_SELECTED
 import com.duckduckgo.app.pixels.AppPixelName.PREONBOARDING_SKIP_ONBOARDING_PRESSED
 import com.duckduckgo.app.pixels.AppPixelName.PREONBOARDING_SYNC_RESTORE_TAPPED_UNIQUE
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_ADDRESS_BAR_POSITION
@@ -134,7 +134,6 @@ class NewUserOnboardingPlanProviderTest {
     private val onboardingInputScreenLaunchTarget: OnboardingInputScreenLaunchTarget = mock()
     private val customAiOnboardingResolver: CustomAiOnboardingResolver = mock()
     private val duckAiOnboardingDemo: DuckAiOnboardingDemo = mock()
-    private val segmentedOnboardingExperiment: SegmentedOnboardingExperimentManager = mock()
     private val onboardingExperimentMetrics: OnboardingExperimentMetrics = mock()
     private val nextSteps: NextSteps = mock()
     private val privacyConfigPersistedGate: OnboardingPrivacyConfigPersistedGate = mock()
@@ -183,7 +182,6 @@ class NewUserOnboardingPlanProviderTest {
             whenever(appBuildConfig.isAppReinstall()).thenReturn(false)
             whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(false)
             whenever(customAiOnboardingResolver.resolve()).thenReturn(false)
-            whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(false)
             whenever(passwordImportExperiment.enroll()).thenReturn(null)
             whenever(privacyConfigPersistedGate.awaitPersisted()).thenReturn(true)
         }
@@ -206,7 +204,6 @@ class NewUserOnboardingPlanProviderTest {
             onboardingInputScreenLaunchTarget = onboardingInputScreenLaunchTarget,
             customAiOnboardingResolver = customAiOnboardingResolver,
             duckAiOnboardingDemo = duckAiOnboardingDemo,
-            segmentedOnboardingExperimentManager = segmentedOnboardingExperiment,
             onboardingExperimentMetrics = onboardingExperimentMetrics,
             nextSteps = nextSteps,
             onboardingPrivacyConfigPersistedGate = privacyConfigPersistedGate,
@@ -247,10 +244,11 @@ class NewUserOnboardingPlanProviderTest {
         start()
 
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+        orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
         assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
 
-        assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
+        assertStep(NewUserOnboardingStepIds.INPUT_SCREEN)
     }
 
     @Test
@@ -260,6 +258,7 @@ class NewUserOnboardingPlanProviderTest {
         start()
 
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+        orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
         assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
 
@@ -311,33 +310,6 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when initial user then walks full happy path to completed`() = runTest {
-        var callbackState: LinearOnboardingState? = null
-        start(onCompleted = { callbackState = orchestrator.state.value })
-        assertStep(NewUserOnboardingStepIds.INTRO_ANIMATION)
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        assertStep(NewUserOnboardingStepIds.NOTIFICATION_PERMISSION)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        assertStep(NewUserOnboardingStepIds.INITIAL)
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
-        assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
-        verify(pixel).fire(PREONBOARDING_CHOOSE_BROWSER_PRESSED, mapOf(PixelParameter.DEFAULT_BROWSER to "false"))
-        assertStep(NewUserOnboardingStepIds.DEFAULT_BROWSER_PROMPT)
-        orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        verify(onboardingExperimentMetrics, never()).fireDefaultBrowserSetMetric()
-        assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
-        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_BOTTOM))
-        verify(settingsDataStore).omnibarType = OmnibarType.SINGLE_BOTTOM
-        verify(pixel).fire(PREONBOARDING_BOTTOM_ADDRESS_BAR_SELECTED_UNIQUE)
-        assertStep(NewUserOnboardingStepIds.INPUT_SCREEN)
-        orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = false))
-        // input_screen_preview precondition is false (not AI) -> plan exhausts.
-        assertTrue(callbackState is InProgress)
-        assertEquals(Completed(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID), orchestrator.state.value)
-    }
-
-    @Test
     fun `when dev skip aborts real root plan then supplied callback runs while orchestrator is in progress`() = runTest {
         var callbackState: LinearOnboardingState? = null
         start(onSkipped = { callbackState = orchestrator.state.value })
@@ -349,8 +321,7 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when enrolled in the segmented treatment then reaches the download reason step`() = runTest {
-        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
+    fun `when a new user starts onboarding then reaches the download reason step`() = runTest {
         start()
         assertStep(NewUserOnboardingStepIds.INTRO_ANIMATION)
         orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
@@ -409,12 +380,17 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     private suspend fun startSegmentedAtDownloadReason() {
-        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
         start()
         orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
         orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
         assertStep(NewUserOnboardingStepIds.DOWNLOAD_REASON)
+    }
+
+    private suspend fun startOnSearchPath() {
+        startSegmentedAtDownloadReason()
+        orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
+        assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
     }
 
     @Test
@@ -510,8 +486,6 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when the segmented plan is built then the single choice options are prefetched`() = runTest {
-        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
-
         start()
 
         assertEquals(1, duckAiModelChoice.prefetchCount)
@@ -564,7 +538,6 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when the model choice is turned off remotely then its options are not prefetched`() = runTest {
         extendedOnboardingFeatureToggles.duckAiModelChoice().setRawStoredState(State(enable = false))
-        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
 
         start()
 
@@ -820,8 +793,8 @@ class NewUserOnboardingPlanProviderTest {
 
         orchestrator.onEvent(NewUserOnboardingEvent.InputDemoQuerySubmitted(query = "why is privacy hard", isChat = true, fromSuggestion = false))
 
-        // The AI path has no duck_ai_demo step yet, so it ends the same way the default plan does on a chat
-        // query: onboarding finishes and the prompt is handed to Duck.ai.
+        // Unlike the custom AI plan, the AI path has no duck_ai_demo step, so onboarding finishes and the
+        // prompt is handed to Duck.ai.
         assertEquals(
             Completed(
                 rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID,
@@ -847,18 +820,27 @@ class NewUserOnboardingPlanProviderTest {
         whenever(onboardingPreferenceCatalog.offer(any())).thenReturn(
             listOf(preferenceRow(OnboardingPreference.SEARCH_ASSIST, initiallyEnabled = false)),
         )
-        startSegmentedAtDownloadReason()
+        var callbackState: LinearOnboardingState? = null
+        start(onCompleted = { callbackState = orchestrator.state.value })
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
 
         orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
         assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+        verify(pixel).fire(PREONBOARDING_CHOOSE_BROWSER_PRESSED, mapOf(PixelParameter.DEFAULT_BROWSER to "false"))
         assertStep(NewUserOnboardingStepIds.DEFAULT_BROWSER_PROMPT)
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
+        verify(onboardingExperimentMetrics, never()).fireDefaultBrowserSetMetric()
         assertStep(NewUserOnboardingStepIds.INPUT_SCREEN)
         orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = false))
+        verify(pixel).fire(PREONBOARDING_SEARCH_ONLY_SELECTED)
         verify(onboardingStore).setDownloadReason(DownloadReasonSelection.SEARCH)
         assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
-        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
+        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_BOTTOM))
+        verify(settingsDataStore).omnibarType = OmnibarType.SINGLE_BOTTOM
+        verify(pixel).fire(PREONBOARDING_BOTTOM_ADDRESS_BAR_SELECTED_UNIQUE)
         assertStep(NewUserOnboardingStepIds.INPUT_SCREEN_PREVIEW)
         val previewStep = (orchestrator.state.value as InProgress).currentStep as NewUserOnboardingActivityStep
         assertEquals(
@@ -870,6 +852,7 @@ class NewUserOnboardingPlanProviderTest {
             previewStep.resolveDialog(),
         )
         orchestrator.onEvent(NewUserOnboardingEvent.InputDemoQuerySubmitted(query = "weather", isChat = false, fromSuggestion = false))
+        assertTrue(callbackState is InProgress)
         assertEquals(
             Completed(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID, result = NewUserOnboardingResult.LaunchSearch(query = "weather")),
             orchestrator.state.value,
@@ -886,6 +869,8 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
         orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = true))
+        verify(pixel).fire(PREONBOARDING_AICHAT_SELECTED)
+        verify(inputScreenOnboardingWideEvent).onInputScreenEnabledDuringOnboarding(reinstallUser = false)
         orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
 
         assertStep(NewUserOnboardingStepIds.INPUT_SCREEN_PREVIEW)
@@ -952,41 +937,7 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when segmented onboarding is disabled then builds the default plan`() = runTest {
-        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(false)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
-        assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
-    }
-
-    @Test
-    fun `when custom ai path wins then segmented onboarding is never checked`() = runTest {
-        whenever(customAiOnboardingResolver.resolve()).thenReturn(true)
-        start()
-
-        verify(segmentedOnboardingExperiment, never()).isEnabled()
-    }
-
-    @Test
-    fun `when segmented onboarding and can restore then restoring advances to the download reason step`() = runTest {
-        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
-        whenever(syncAutoRestore.canRestore()).thenReturn(true)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        assertStep(NewUserOnboardingStepIds.SYNC_RESTORE)
-
-        orchestrator.onEvent(NewUserOnboardingEvent.RestoreRequested)
-
-        verify(syncAutoRestore).restoreSyncAccount()
-        assertStep(NewUserOnboardingStepIds.DOWNLOAD_REASON)
-    }
-
-    @Test
-    fun `when segmented onboarding and sync restore is skipped then switches to quick setup`() = runTest {
-        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
+    fun `when sync restore is skipped then switches to quick setup`() = runTest {
         whenever(syncAutoRestore.canRestore()).thenReturn(true)
         start()
         orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
@@ -999,8 +950,7 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when segmented onboarding and reinstall user then continuing advances to the download reason step`() = runTest {
-        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
+    fun `when reinstall user then continuing advances to the download reason step`() = runTest {
         whenever(appBuildConfig.isAppReinstall()).thenReturn(true)
         start()
         orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
@@ -1010,15 +960,6 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
 
         assertStep(NewUserOnboardingStepIds.DOWNLOAD_REASON)
-    }
-
-    @Test
-    fun `when reinstall user then shows reinstall dialog after preamble`() = runTest {
-        whenever(appBuildConfig.isAppReinstall()).thenReturn(true)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        assertStep(NewUserOnboardingStepIds.INITIAL_REINSTALL_USER)
     }
 
     @Test
@@ -1034,9 +975,9 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.RestoreRequested)
         verify(pixel).fire(PREONBOARDING_SYNC_RESTORE_TAPPED_UNIQUE, type = Unique())
         verify(syncAutoRestore).restoreSyncAccount()
-        // Advances past the mutually-exclusive reinstall/initial steps to comparison chart.
-        assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
-        // The custom-AI "returning sync user ignored" pixel must not leak into the default plan
+        // Advances past the mutually-exclusive reinstall/initial steps to the download reason step.
+        assertStep(NewUserOnboardingStepIds.DOWNLOAD_REASON)
+        // The custom-AI "returning sync user ignored" pixel must not leak outside the custom AI plan
         verify(pixel, never()).fire(CustomAiOnboardingPixelName.RETURNING_SYNC_USER_IGNORED, type = Unique())
     }
 
@@ -1116,61 +1057,13 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when input mode ai and duck ai onboarding enabled then shows preview with search default`() = runTest {
+    fun `when demo search query submitted on the search path preview then completes with launch search result`() = runTest {
         whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(true)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
-        assertStep(NewUserOnboardingStepIds.INPUT_SCREEN)
         orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = true))
-        verify(pixel).fire(PREONBOARDING_AICHAT_SELECTED)
-        verify(inputScreenOnboardingWideEvent).onInputScreenEnabledDuringOnboarding(reinstallUser = false)
-        assertStep(NewUserOnboardingStepIds.INPUT_SCREEN_PREVIEW)
-        val step = (orchestrator.state.value as InProgress).currentStep as NewUserOnboardingActivityStep
-        assertEquals(
-            NewUserOnboardingActivityDialog.InputScreenPreview(
-                isSearchDefault = true,
-                showModeToggle = true,
-                titleRes = R.string.preOnboardingInputModeDemoTitle,
-            ),
-            step.resolveDialog(),
-        )
-        orchestrator.onEvent(NewUserOnboardingEvent.InputDemoQuerySubmitted(query = "weather", isChat = false, fromSuggestion = false))
-        assertEquals(
-            Completed(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID, result = NewUserOnboardingResult.LaunchSearch(query = "weather")),
-            orchestrator.state.value,
-        )
-    }
-
-    @Test
-    fun `when input mode ai but duck ai onboarding disabled then preview skipped and completes`() = runTest {
-        whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(false)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
-        orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
         orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
-        orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = true))
-        assertEquals(Completed(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID), orchestrator.state.value)
-    }
-
-    @Test
-    fun `when demo search query submitted on preview then completes with launch search result`() = runTest {
-        whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(true)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
-        orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
-        orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = true))
         assertStep(NewUserOnboardingStepIds.INPUT_SCREEN_PREVIEW)
 
         orchestrator.onEvent(NewUserOnboardingEvent.InputDemoQuerySubmitted(query = "weather", isChat = false, fromSuggestion = false))
@@ -1183,16 +1076,13 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when demo chat query submitted on preview then completes with launch chat result`() = runTest {
+    fun `when demo chat query submitted on the search path preview then completes with launch chat result`() = runTest {
         whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(true)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
         orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = true))
+        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
 
         orchestrator.onEvent(NewUserOnboardingEvent.InputDemoQuerySubmitted(query = "why is the sky blue", isChat = true, fromSuggestion = false))
 
@@ -1207,28 +1097,23 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when default browser dialog not needed then still continues to address bar`() = runTest {
+    fun `when default browser dialog not needed then still continues to the next step`() = runTest {
         // Intentional deviation from legacy: no early finish when already default.
         whenever(defaultRoleBrowserDialog.shouldShowDialog()).thenReturn(false)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         verify(pixel).fire(PREONBOARDING_CHOOSE_BROWSER_PRESSED, mapOf(PixelParameter.DEFAULT_BROWSER to "true"))
         verify(onboardingExperimentMetrics, never()).fireDefaultBrowserSetMetric()
-        // default_browser_prompt precondition false -> skipped -> address bar still shown.
-        assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
+        // default_browser_prompt precondition false -> skipped -> the search path's input screen is shown.
+        assertStep(NewUserOnboardingStepIds.INPUT_SCREEN)
     }
 
     @Test
     fun `when address bar split selected but split disabled then resolves to single top`() = runTest {
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
+        orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = false))
         orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SPLIT))
         verify(settingsDataStore).omnibarType = OmnibarType.SINGLE_TOP
     }
@@ -1243,11 +1128,7 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when dev skip mid flow then aborts to skipped`() = runTest {
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
-        assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
+        startSegmentedAtDownloadReason()
         orchestrator.onEvent(NewUserOnboardingEvent.SkipNewUserOnboardingDevOptionClicked)
         assertEquals(Skipped(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID), orchestrator.state.value)
     }
@@ -1372,17 +1253,18 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when default onboarding completed then does not arm open input on duck ai tab`() = runTest {
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+    fun `when the search path completes then does not arm open input on duck ai tab`() = runTest {
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
         orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = false))
+        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
+        orchestrator.onEvent(NewUserOnboardingEvent.InputDemoQuerySubmitted(query = "weather", isChat = false, fromSuggestion = false))
 
-        assertEquals(Completed(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID), orchestrator.state.value)
+        assertEquals(
+            Completed(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID, result = NewUserOnboardingResult.LaunchSearch(query = "weather")),
+            orchestrator.state.value,
+        )
         verify(onboardingInputScreenLaunchTarget, never()).setOpenOnDuckAi()
         verify(duckAiOnboardingDemo, never()).arm()
     }
@@ -1395,7 +1277,7 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when default path then does not fire plan started pixel`() = runTest {
+    fun `when not on the custom ai path then does not fire plan started pixel`() = runTest {
         start()
         verify(pixel, never()).fire(CustomAiOnboardingPixelName.PLAN_STARTED, type = Unique())
     }
@@ -1468,21 +1350,14 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when comparison chart step presented then fires SetDefaultShown pixel`() = runTest {
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
-        assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.Presented)
         verify(onboardingPixelSender).fire(ONBOARDING_SET_DEFAULT, OnboardingPixelAction.Shown)
     }
 
     @Test
     fun `when default browser prompt step presented then fires no shown pixel`() = runTest {
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         assertStep(NewUserOnboardingStepIds.DEFAULT_BROWSER_PROMPT)
         orchestrator.onEvent(NewUserOnboardingEvent.Presented)
@@ -1493,12 +1368,10 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when address bar position step presented then fires AddressBarPositionShown pixel`() = runTest {
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
+        orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = false))
         assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
         orchestrator.onEvent(NewUserOnboardingEvent.Presented)
         verify(onboardingPixelSender).fire(ONBOARDING_ADDRESS_BAR_POSITION, OnboardingPixelAction.Shown)
@@ -1506,13 +1379,9 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when input screen step presented then fires SearchExperienceShown pixel`() = runTest {
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
         assertStep(NewUserOnboardingStepIds.INPUT_SCREEN)
         orchestrator.onEvent(NewUserOnboardingEvent.Presented)
         verify(onboardingPixelSender).fire(ONBOARDING_SEARCH_EXPERIENCE, OnboardingPixelAction.Shown)
@@ -1642,20 +1511,14 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when comparison chart continue clicked then fires SetDefaultClicked`() = runTest {
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         verify(onboardingPixelSender).fire(ONBOARDING_SET_DEFAULT, OnboardingPixelAction.Clicked(engaged = true))
     }
 
     @Test
     fun `when default browser set confirmed then fires SetDefaultConfirmed with isDdgDefault true`() = runTest {
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = true))
         verify(onboardingPixelSender).fire(ONBOARDING_SET_DEFAULT, OnboardingPixelAction.SetDefaultConfirmed(isDdgDefault = true))
@@ -1664,12 +1527,10 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when address bar position bottom confirmed then fires AddressBarPositionClicked with bottom`() = runTest {
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
+        orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = false))
         orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_BOTTOM))
         verify(
             onboardingPixelSender,
@@ -1678,13 +1539,9 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when input screen search only confirmed then fires SearchExperienceClicked with withAi false`() = runTest {
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
         orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = false))
         verify(onboardingPixelSender).fire(ONBOARDING_SEARCH_EXPERIENCE, OnboardingPixelAction.SearchExperienceClicked(withAi = false))
     }
@@ -1692,14 +1549,11 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when input screen preview suggestion search submitted then fires TryInputClicked with suggestion and search`() = runTest {
         whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(true)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
         orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = true))
+        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
         orchestrator.onEvent(NewUserOnboardingEvent.InputDemoQuerySubmitted(query = "cats", isChat = false, fromSuggestion = true))
         verify(
             onboardingPixelSender,
@@ -1709,14 +1563,11 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when input screen preview submitted then sets search onboarding variant`() = runTest {
         whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(true)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
         orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = true))
+        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
         orchestrator.onEvent(NewUserOnboardingEvent.InputDemoQuerySubmitted(query = "cats", isChat = false, fromSuggestion = false))
         verify(onboardingPixelSender).searchBranchSelected()
     }
@@ -1724,14 +1575,11 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when input screen preview chat submitted then sets chat onboarding variant`() = runTest {
         whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(true)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
+        startOnSearchPath()
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
         orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = true))
+        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
         orchestrator.onEvent(NewUserOnboardingEvent.InputDemoQuerySubmitted(query = "hello", isChat = true, fromSuggestion = false))
         verify(onboardingPixelSender).chatBranchSelected()
     }
@@ -1800,22 +1648,6 @@ class NewUserOnboardingPlanProviderTest {
 
     private suspend fun stepIds(): List<String> =
         provider.buildRootPlan(onCompleted = {}, onSkipped = {}).steps.map { it.id }
-
-    @Test
-    fun whenNoWidgetInstalledThenWidgetPromptAndAddWidgetInsertedAfterDefaultBrowser() = runTest {
-        whenever(widgetCapabilities.hasInstalledWidgets).thenReturn(false)
-        val ids = stepIds()
-        assertTrue(ids.contains(NewUserOnboardingStepIds.WIDGET_PROMPT))
-        assertTrue(ids.contains(NewUserOnboardingStepIds.ADD_WIDGET))
-        assertEquals(
-            ids.indexOf(NewUserOnboardingStepIds.WIDGET_PROMPT) + 1,
-            ids.indexOf(NewUserOnboardingStepIds.ADD_WIDGET),
-        )
-        assertEquals(
-            ids.indexOf(NewUserOnboardingStepIds.DEFAULT_BROWSER_PROMPT) + 1,
-            ids.indexOf(NewUserOnboardingStepIds.WIDGET_PROMPT),
-        )
-    }
 
     @Test
     fun whenCustomAiPlanAndNoWidgetInstalledThenWidgetPromptAndAddWidgetInsertedAfterDefaultBrowser() = runTest {
@@ -1901,12 +1733,6 @@ class NewUserOnboardingPlanProviderTest {
 
     private fun assertNoPasswordImportSteps(ids: List<String>) {
         assertTrue(ids.toString(), ids.none { it in passwordImportStepIds })
-    }
-
-    @Test
-    fun whenDefaultPlanInPasswordImportTreatmentThenNoImportSteps() = runTest {
-        whenever(passwordImportExperiment.enroll()).thenReturn(OnboardingPasswordImportVariant.TREATMENT)
-        assertNoPasswordImportSteps(stepIds())
     }
 
     @Test
@@ -1997,18 +1823,9 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun whenUserAlreadyHasWidgetThenWidgetStepsNotInserted() = runTest {
-        whenever(widgetCapabilities.hasInstalledWidgets).thenReturn(true)
-        val ids = stepIds()
-        assertFalse(ids.contains(NewUserOnboardingStepIds.WIDGET_PROMPT))
-        assertFalse(ids.contains(NewUserOnboardingStepIds.ADD_WIDGET))
-    }
-
-    @Test
     fun whenReinstallWithoutWidgetThenWidgetStepsInserted() = runTest {
         whenever(appBuildConfig.isAppReinstall()).thenReturn(true)
-        whenever(widgetCapabilities.hasInstalledWidgets).thenReturn(false)
-        val ids = stepIds()
+        val ids = segmentedPlanStepIds(DownloadReasonSelection.SEARCH)
         assertTrue(ids.contains(NewUserOnboardingStepIds.WIDGET_PROMPT))
         assertTrue(ids.contains(NewUserOnboardingStepIds.ADD_WIDGET))
     }
@@ -2023,6 +1840,7 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun widgetPromptAddsExactlyOneCountedStep() = runTest {
+        whenever(customAiOnboardingResolver.resolve()).thenReturn(true)
         whenever(widgetCapabilities.hasInstalledWidgets).thenReturn(true)
         val withoutWidget = indicatorCount()
         whenever(widgetCapabilities.hasInstalledWidgets).thenReturn(false)
