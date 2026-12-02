@@ -1350,18 +1350,28 @@ class NativeInputModeWidget @JvmOverloads constructor(
     }
 
     override fun selectChatTab() {
-        if (inputModeSwitch.selectedTabPosition != 1) {
-            inputModeSwitch.getTabAt(1)?.select()
-        }
+        defaultTogglePositionRequest++
+        selectTab(1)
     }
 
     override fun selectSearchTab() {
-        if (inputModeSwitch.selectedTabPosition != 0) {
-            inputModeSwitch.getTabAt(0)?.select()
+        defaultTogglePositionRequest++
+        selectTab(0)
+    }
+
+    private fun selectTab(position: Int) {
+        if (inputModeSwitch.selectedTabPosition != position) {
+            inputModeSwitch.getTabAt(position)?.select()
         }
     }
 
+    // The default lands only once the widget is attached and its state has emitted, which can be after the host has
+    // already picked a tab, for example on a hidden tab that comes into view. An explicit pick bumps this so the
+    // late default doesn't override it.
+    private var defaultTogglePositionRequest = 0
+
     override fun applyDefaultTogglePosition() {
+        val request = ++defaultTogglePositionRequest
         doOnAttach {
             findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
                 // Wait for the first state emission so we know whether the toggle row is even shown.
@@ -1370,8 +1380,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
                 // into the search-only experience.
                 val state = viewModel.state.firstOrNull() ?: return@launch
                 if (!state.toggleVisible) return@launch
+                if (request != defaultTogglePositionRequest) return@launch
                 if (viewModel.resolvedTogglePosition() == NativeInputState.ToggleSelection.DUCK_AI) {
-                    selectChatTab()
+                    selectTab(1)
                 }
             }
         }
