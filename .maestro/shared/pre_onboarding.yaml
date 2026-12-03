@@ -1,9 +1,21 @@
 appId: com.duckduckgo.mobile.android
 ---
+# Segmented onboarding, "Search" path with every default kept (see NewUserOnboardingPlanProvider.segmentedSearchPlan).
+# Inherits SET_AS_DEFAULT from the caller.
+- runFlow:
+    file: ../onboarding/steps/start_segmented.yaml
+    env:
+      OPTION: Search
+- runFlow: ../onboarding/steps/default_browser_prompt.yaml
+- runFlow: ../onboarding/steps/widget_not_now.yaml
+- runFlow: ../onboarding/steps/skip_password_import.yaml
 - assertVisible:
-    text: ".*Ready for a faster browser that puts you in.control.*"
+    id: "inputScreenTitle"
+- tapOn: "next"
+- assertVisible:
+    id: "addressBarTitle"
+- tapOn: "next"
+- assertVisible:
+    id: "suggestion1"
 - tapOn:
-    text: "let's get started!"
-- assertVisible:
-    id: "downloadReasonTitle"
-- runFlow: pre_onboarding_segmented_search.yaml
+    id: "suggestion1"
