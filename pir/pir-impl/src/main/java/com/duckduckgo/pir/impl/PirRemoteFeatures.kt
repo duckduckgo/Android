@@ -70,7 +70,7 @@ interface PirRemoteFeatures {
     @DefaultValue(DefaultFeatureValue.TRUE)
     fun workQueueScheduling(): Toggle
 
-    @DefaultValue(DefaultFeatureValue.TRUE)
+    @DefaultValue(DefaultFeatureValue.FALSE)
     fun rendererGoneRecovery(): Toggle
 
     /**

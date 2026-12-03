@@ -238,6 +238,19 @@ class PirWorkDistributorTest {
     }
 
     @Test
+    fun whenRendererGoneRecoveryIsEnabledOnlyAfterTheRunStartsThenARendererDeathFailsExecuteAll() = runTest {
+        whenever(mockRendererGoneRecoveryToggle.isEnabled()).thenReturn(false, true)
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1))
+        var reported = 0
+
+        val thrown = runCatching { testee.executeAll(listOf(runner), work(2), onRendererGone = { reported++ }) }.exceptionOrNull()
+
+        assertTrue(thrown is PirRendererGoneException)
+        assertEquals(0, reported)
+        assertEquals(100L, currentTime)
+    }
+
+    @Test
     fun whenWorkIsDistributedThenEachRunnerIsStoppedOnce() = runTest {
         val runners = listOf(FakeRunner(), FakeRunner())
 

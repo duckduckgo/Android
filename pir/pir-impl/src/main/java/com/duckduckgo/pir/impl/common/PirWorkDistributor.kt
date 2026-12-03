@@ -32,6 +32,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import logcat.logcat
 import java.util.concurrent.ConcurrentLinkedDeque
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
@@ -76,13 +77,44 @@ class RealPirWorkDistributor @Inject constructor(
         }
 
         if (pirRemoteFeatures.workQueueScheduling().isEnabled()) {
-            executeQueued(runners, work, onStepCompleted, onRendererGone)
+            if (pirRemoteFeatures.rendererGoneRecovery().isEnabled()) {
+                executeQueuedWithRecovery(runners, work, onStepCompleted, onRendererGone)
+            } else {
+                executeQueued(runners, work, onStepCompleted)
+            }
         } else {
             executeStaticallyPartitioned(runners, work, onStepCompleted)
         }
     }
 
     private suspend fun executeQueued(
+        runners: List<PirActionsRunner>,
+        work: List<Pair<ProfileQuery, BrokerStep>>,
+        onStepCompleted: suspend () -> Unit,
+    ) {
+        val queue = ConcurrentLinkedQueue(work.orderedForDispatch(gatedActionDelayProvider.getGatedActionDelayMs()))
+
+        val workers = minOf(runners.size, work.size)
+        logcat { "PIR-DISTRIBUTOR: Distributing ${work.size} steps across $workers runners" }
+
+        coroutineScope {
+            runners.take(workers).map { runner ->
+                async {
+                    try {
+                        while (true) {
+                            val (profileQuery, brokerStep) = queue.poll() ?: break
+                            runner.execute(profileQuery, brokerStep)
+                            onStepCompleted()
+                        }
+                    } finally {
+                        runner.stop()
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    private suspend fun executeQueuedWithRecovery(
         runners: List<PirActionsRunner>,
         work: List<Pair<ProfileQuery, BrokerStep>>,
         onStepCompleted: suspend () -> Unit,
@@ -99,10 +131,7 @@ class RealPirWorkDistributor @Inject constructor(
                 return
             } catch (e: PirRendererGoneException) {
                 val completed = completedSteps.get()
-                if (completed == completedStepsAtLastRendererDeath ||
-                    recoveries == MAX_RENDERER_GONE_RECOVERIES ||
-                    !pirRemoteFeatures.rendererGoneRecovery().isEnabled()
-                ) {
+                if (completed == completedStepsAtLastRendererDeath || recoveries == MAX_RENDERER_GONE_RECOVERIES) {
                     throw e
                 }
                 completedStepsAtLastRendererDeath = completed
