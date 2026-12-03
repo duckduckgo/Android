@@ -2975,7 +2975,7 @@ class BrowserTabFragment :
             }
 
             is Command.LaunchSyncSetup -> {
-                globalActivityStarter.start(requireContext(), SyncActivityStartSyncFlow(source = null))
+                globalActivityStarter.start(requireContext(), SyncActivityStartSyncFlow(source = "promotion_device_transfer"))
             }
 
             is Command.LaunchSyncPairing -> {

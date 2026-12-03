@@ -43,8 +43,9 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPeerOutcome
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TimeoutStage
-import com.duckduckgo.sync.impl.pixels.toKnownLaunchSource
+import com.duckduckgo.sync.impl.pixels.toLaunchSource
 import com.duckduckgo.sync.impl.pixels.toSetupFailureReason
+import com.duckduckgo.sync.impl.pixels.toUnifiedLaunchSource
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
 import com.duckduckgo.sync.impl.ui.pairing.read.camera.CameraAccess
 import com.duckduckgo.sync.store.SyncStore
@@ -530,7 +531,7 @@ class SyncSetupWideEventImpl @Inject constructor(
         finishOpenEvent()
         if (!isEventEnabled()) return
 
-        val flowId = startFlow(launchSource) ?: return
+        val flowId = startFlow(if (isUnified) launchSource.toUnifiedLaunchSource() else launchSource.toLaunchSource()) ?: return
         val unified = if (isUnified) createUnifiedData(setupMode) else null
         currentData = EventData(flowId = flowId, unified = unified)
         if (unified != null) {
@@ -542,7 +543,7 @@ class SyncSetupWideEventImpl @Inject constructor(
 
     private suspend fun startFlow(launchSource: String): Long? = wideEventClient.flowStart(
         name = FLOW_NAME,
-        flowEntryPoint = launchSource.toKnownLaunchSource(),
+        flowEntryPoint = launchSource,
         metadata = mapOf(
             KEY_USER_AUTH_REQUIRED to buildConfig.isAuthRequired.toString(),
             SYNC_SETUP_UI_VERSION to UI_VERSION_V2,

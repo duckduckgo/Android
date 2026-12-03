@@ -183,6 +183,51 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
+    fun `onFlowStarted sends entry points without a promo value as other`(
+        @TestParameter("settings_page", "deep_link", "promotion_device_transfer", "ai_chat", "unknown") launchSource: String,
+    ) = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any()))
+            .thenReturn(Result.success(1L))
+
+        startSelectedFlow(launchSource = launchSource, setupMode = SetupMode.SINGLE_DEVICE)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowStart(eq("sync-setup"), eq("other"), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `unified attempt sends its entry point as context name`(
+        @TestParameter(
+            "settings_page",
+            "deep_link",
+            "promotion_device_transfer",
+            "promotion_passwords",
+            "typed_url_duck_com",
+            "typed_url_duck_ai",
+            "ai_chat",
+        ) launchSource: String,
+    ) = runTest {
+        enableUnifiedEvent()
+
+        startSelectedFlow(launchSource = launchSource, setupMode = SetupMode.MULTI_DEVICE)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowStart(eq("sync-setup"), eq(launchSource), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `unified attempt sends unknown for a source without its own value`(
+        @TestParameter("other", "duckai_card", "") launchSource: String,
+    ) = runTest {
+        enableUnifiedEvent()
+
+        startSelectedFlow(launchSource = launchSource, setupMode = SetupMode.MULTI_DEVICE)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowStart(eq("sync-setup"), eq("unknown"), any(), any(), any(), any())
+    }
+
+    @Test
     fun `onFlowStarted finishes existing flow with Unknown before starting new one`() = runTest {
         startFlow(flowId = 99L)
 
