@@ -1629,6 +1629,21 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenImageAttachedThenPromptIsMeasuredAgainstTheModelImageLimit() = runTest {
+        enablePastedText()
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(images = ImageLimits(maxInputCharsWithAttachments = 4_200)))
+        viewModel.onTextInserted("a".repeat(4_000))
+        addImages(1)
+
+        viewModel.setTypedLength(201)
+        advanceUntilIdle()
+
+        val promptLength = viewModel.attachmentState.value.promptLength!!
+        assertEquals(PromptLength(count = 4_201, limit = 4_200), promptLength)
+        assertTrue(promptLength.isOverLimit)
+    }
+
+    @Test
     fun whenTypedTextAloneExceedsLimitThenPromptIsOverLimit() = runTest {
         enablePastedText()
 

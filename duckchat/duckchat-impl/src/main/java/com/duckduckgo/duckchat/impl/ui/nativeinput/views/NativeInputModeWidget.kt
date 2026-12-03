@@ -335,6 +335,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private var isStreaming: Boolean = false
     private var attachmentLimitExceeded: Boolean = false
     private var hasStandaloneAttachments: Boolean = false
+    private var hasUploadAttachments: Boolean = false
 
     // Set by the manager; the toggle-row back arrow is the inverse of this (fills in while the nav bar is hidden).
     private var navBarVisible: Boolean = false
@@ -1557,7 +1558,11 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // instance is shared across tabs).
     private fun publishGatingSnapshot() {
         viewModel.setHasText(inputField.text?.isNotEmpty() == true)
-        viewModel.setAttachmentState(hasAttachments = hasStandaloneAttachments, limitExceeded = attachmentLimitExceeded)
+        viewModel.setAttachmentState(
+            hasAttachments = hasStandaloneAttachments,
+            hasUploadAttachments = hasUploadAttachments,
+            limitExceeded = attachmentLimitExceeded,
+        )
         viewModel.setVoiceSearchAvailable(voiceSearchAvailable)
         viewModel.setVoiceChatAvailable(voiceChatAvailable)
     }
@@ -1966,12 +1971,20 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun attachmentChanged(
         hasStandaloneAttachments: Boolean,
+        hasUploadAttachments: Boolean,
         limitExceeded: Boolean,
         supportsUpload: Boolean,
     ) {
         attachmentLimitExceeded = limitExceeded
         this.hasStandaloneAttachments = hasStandaloneAttachments
-        if (isAttachedToWindow) viewModel.setAttachmentState(hasAttachments = hasStandaloneAttachments, limitExceeded = limitExceeded)
+        this.hasUploadAttachments = hasUploadAttachments
+        if (isAttachedToWindow) {
+            viewModel.setAttachmentState(
+                hasAttachments = hasStandaloneAttachments,
+                hasUploadAttachments = hasUploadAttachments,
+                limitExceeded = limitExceeded,
+            )
+        }
         updateNewLineButtonVisibility()
     }
 
@@ -2070,6 +2083,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
     override fun openSubscriptionPurchase(origin: String) {
         globalActivityStarter.start(context, SubscriptionPurchase(origin = origin, featurePage = DUCK_AI_FEATURE_PAGE))
     }
+
+    internal val isInputBlocked: Boolean
+        get() = nativeInputBlock.isBlocked
 
     internal fun setFooterInputBlocked(blocked: Boolean) {
         nativeInputBlock.set(blocked)

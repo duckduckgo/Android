@@ -112,6 +112,7 @@ class AttachmentView(
     private var pastedTextsContainer: LinearLayout? = null
     private var renderedPastedTexts: List<PastedText>? = null
     private var inputField: EditText? = null
+    private var inputWidget: NativeInputModeWidget? = null
     private var typedLengthWatcher: TextWatcher? = null
     private var textActionMode: ActionMode? = null
     private val textActionModeTracker = object : ActionMode.Callback {
@@ -129,7 +130,7 @@ class AttachmentView(
     private val pasteFilter = InputFilter { source, start, end, dest, dstart, dend ->
         if (dest is Editable && acceptsPastedText() && viewModel?.onTextInserted(source.subSequence(start, end)) == true) {
             post { textActionMode?.finish() }
-            dest.subSequence(dstart, dend)
+            ""
         } else {
             null
         }
@@ -174,7 +175,9 @@ class AttachmentView(
     }
 
     private fun bindInputField(vm: AttachmentViewModel) {
-        val field = generateSequence(parent) { it.parent }.filterIsInstance<NativeInputModeWidget>().firstOrNull()?.inputField ?: return
+        val widget = generateSequence(parent) { it.parent }.filterIsInstance<NativeInputModeWidget>().firstOrNull() ?: return
+        val field = widget.inputField
+        inputWidget = widget
         inputField = field
         if (pasteFilter !in field.filters) field.filters += pasteFilter
         field.customInsertionActionModeCallback = textActionModeTracker
@@ -184,7 +187,8 @@ class AttachmentView(
         typedLengthWatcher = field.doAfterTextChanged { vm.setTypedLength(it?.length ?: 0) }
     }
 
-    private fun acceptsPastedText(): Boolean = !isEditMode && isDuckAiInput && lastNativeInputState?.isChatStreaming != true
+    private fun acceptsPastedText(): Boolean =
+        !isEditMode && isDuckAiInput && lastNativeInputState?.isChatStreaming != true && inputWidget?.isInputBlocked != true
 
     private fun updateButtonVisibility() {
         val show = shouldShowAttachButton(
@@ -348,7 +352,6 @@ class AttachmentView(
 
     private fun buildPastedTextChip(parent: LinearLayout, paste: PastedText): View =
         LayoutInflater.from(context).inflate(R.layout.view_file_attachment_item, parent, false).apply {
-            contentDescription = context.getString(R.string.duckAiPastedTextContentDescription)
             findViewById<ImageView>(R.id.fileIcon).setImageResource(R.drawable.file_txt_color_24)
             findViewById<DaxTextView>(R.id.fileName).apply {
                 ellipsize = TextUtils.TruncateAt.END
@@ -403,6 +406,7 @@ class AttachmentView(
         updateButtonVisibility()
         host?.attachmentChanged(
             hasStandaloneAttachments = state.hasStandaloneAttachments,
+            hasUploadAttachments = state.images.isNotEmpty() || state.files.isNotEmpty(),
             limitExceeded = state.promptLength?.isOverLimit == true || !isEditMode && (
                 state.imageLimitError != null ||
                     state.fileLimitError != null ||
@@ -430,6 +434,7 @@ class AttachmentView(
             typedLengthWatcher?.let { field.removeTextChangedListener(it) }
         }
         inputField = null
+        inputWidget = null
         typedLengthWatcher = null
         dismissPopup()
     }
