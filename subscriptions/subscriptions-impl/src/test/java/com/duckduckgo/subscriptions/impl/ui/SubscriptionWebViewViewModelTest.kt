@@ -1246,19 +1246,21 @@ class SubscriptionWebViewViewModelTest {
     }
 
     @Test
-    fun whenShowFeatureInfoAndFeatureIsUnknownThenNoCommand() = runTest {
+    fun whenShowFeatureInfoAndFeatureIsUnknownThenFailurePixelSentAndNoCommand() = runTest {
         viewModel.commands().test {
             viewModel.processJsCallbackMessage("useSubscription", "showFeatureInfo", null, JSONObject("""{"feature":"Bogus"}"""))
             ensureAllEventsConsumed()
         }
+        verify(pixelSender).reportCancellationFlowFeatureInfoFailure()
     }
 
     @Test
-    fun whenShowFeatureInfoWithoutDataThenNoCommand() = runTest {
+    fun whenShowFeatureInfoWithoutDataThenFailurePixelSentAndNoCommand() = runTest {
         viewModel.commands().test {
             viewModel.processJsCallbackMessage("useSubscription", "showFeatureInfo", null, null)
             ensureAllEventsConsumed()
         }
+        verify(pixelSender).reportCancellationFlowFeatureInfoFailure()
     }
 
     @Test

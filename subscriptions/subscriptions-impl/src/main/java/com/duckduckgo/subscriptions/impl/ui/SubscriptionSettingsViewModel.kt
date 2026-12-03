@@ -19,6 +19,8 @@ package com.duckduckgo.subscriptions.impl.ui
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.icu.text.DateFormat
+import android.os.Bundle
+import androidx.core.os.bundleOf
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
@@ -43,6 +45,8 @@ import com.duckduckgo.subscriptions.impl.SubscriptionsManager
 import com.duckduckgo.subscriptions.impl.UndoCancellationResult
 import com.duckduckgo.subscriptions.impl.onboarding.SubscriptionOnboardingProgress
 import com.duckduckgo.subscriptions.impl.onboarding.experiment.SubscriptionOnboardingExperiments
+import com.duckduckgo.subscriptions.impl.pixels.CancellationEntry
+import com.duckduckgo.subscriptions.impl.pixels.DaysSincePurchaseBucket
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelSender
 import com.duckduckgo.subscriptions.impl.repository.PendingPlan
 import com.duckduckgo.subscriptions.impl.repository.Subscription
@@ -111,6 +115,8 @@ class SubscriptionSettingsViewModel @Inject constructor(
     private var undoCancellationInProgress = false
     private var undoCancellationShownReported = false
     private var cancellationFlowOpen = false
+    private var pendingPlayStoreReturn: PendingPlayStoreReturn? = null
+    private var leftForPlayStore = false
 
     override fun onCreate(owner: LifecycleOwner) {
         super.onCreate(owner)
@@ -127,34 +133,79 @@ class SubscriptionSettingsViewModel @Inject constructor(
     }
 
     override fun onResume(owner: LifecycleOwner) {
+        val returnedFromPlayStore = pendingPlayStoreReturn?.takeIf { leftForPlayStore }
+        if (returnedFromPlayStore != null) pendingPlayStoreReturn = null
         viewModelScope.launch {
             emitChanges()
-            refreshIfCancelled()
+            if (returnedFromPlayStore != null) {
+                refreshAndReportCancellation(returnedFromPlayStore)
+            } else {
+                refreshIfCancelled()
+            }
         }
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        if (pendingPlayStoreReturn != null) leftForPlayStore = true
+    }
+
+    fun pendingPlayStoreReturn(): PendingPlayStoreReturn? = pendingPlayStoreReturn
+
+    fun onPendingPlayStoreReturnRestored(pending: PendingPlayStoreReturn) {
+        if (pendingPlayStoreReturn != null) return
+        pendingPlayStoreReturn = pending
+        leftForPlayStore = true
     }
 
     fun onCancelSubscriptionClicked() {
         if (cancellationFlowOpen) return
         cancellationFlowOpen = true
+        pixelSender.reportCancellationFlowCancelClick()
         viewModelScope.launch { command.send(LaunchCancellationFlow) }
     }
 
     fun onCancellationFlowFinished(storeCancellationRequested: Boolean) {
         cancellationFlowOpen = false
-        if (storeCancellationRequested) openPlayStoreSubscription()
+        if (storeCancellationRequested) openPlayStoreSubscription(CancellationEntry.CANCELLATION)
     }
 
     fun onManagePlayStoreSubscriptionClicked() {
-        openPlayStoreSubscription()
+        openPlayStoreSubscription(CancellationEntry.MANAGE)
     }
 
-    private fun openPlayStoreSubscription() {
-        viewModelScope.launch { goToPlayStoreSubscription() }
+    private fun openPlayStoreSubscription(entry: CancellationEntry) {
+        viewModelScope.launch {
+            val subscription = subscriptionsManager.getSubscription()
+            if (subscription?.status == AUTO_RENEWABLE) {
+                pendingPlayStoreReturn = PendingPlayStoreReturn(
+                    entry = entry,
+                    isFreeTrial = subscription.activeOffers.contains(ActiveOfferType.TRIAL),
+                    startedAt = subscription.startedAt,
+                )
+                leftForPlayStore = false
+            }
+            command.send(GoToPlayStoreSubscription(subscription?.tier ?: SubscriptionTier.PLUS))
+        }
     }
 
     private suspend fun goToPlayStoreSubscription() {
         val tier = subscriptionsManager.getSubscription()?.tier ?: SubscriptionTier.PLUS
         command.send(GoToPlayStoreSubscription(tier))
+    }
+
+    private suspend fun refreshAndReportCancellation(pending: PendingPlayStoreReturn) {
+        val refreshed = runCatching { subscriptionsManager.refreshSubscriptionData() }.isSuccess
+        if (pendingPlayStoreReturn == null) {
+            if (refreshed) leftForPlayStore = false else pendingPlayStoreReturn = pending
+        }
+        if (refreshed && subscriptionsManager.getSubscription()?.status == NOT_AUTO_RENEWABLE) {
+            pixelSender.reportCancellationFlowPlayStoreCancelled(
+                entry = pending.entry,
+                isFreeTrial = pending.isFreeTrial,
+                daysSincePurchase = DaysSincePurchaseBucket.from(pending.startedAt, currentTimeProvider.currentTimeMillis()),
+            )
+        }
+        emitChanges()
     }
 
     private fun isCancellationFlowAvailable(subscription: Subscription): Boolean {
@@ -487,6 +538,35 @@ class SubscriptionSettingsViewModel @Inject constructor(
     }
 
     data class OnboardingEntryPoint(val percentage: Int)
+
+    data class PendingPlayStoreReturn(
+        val entry: CancellationEntry,
+        val isFreeTrial: Boolean,
+        val startedAt: Long,
+    ) {
+        fun toBundle(): Bundle = bundleOf(
+            KEY_ENTRY to entry.name,
+            KEY_IS_FREE_TRIAL to isFreeTrial,
+            KEY_STARTED_AT to startedAt,
+        )
+
+        companion object {
+            private const val KEY_ENTRY = "entry"
+            private const val KEY_IS_FREE_TRIAL = "isFreeTrial"
+            private const val KEY_STARTED_AT = "startedAt"
+
+            fun fromBundle(bundle: Bundle): PendingPlayStoreReturn? {
+                val entry = bundle.getString(KEY_ENTRY)
+                    ?.let { name -> CancellationEntry.entries.firstOrNull { it.name == name } }
+                    ?: return null
+                return PendingPlayStoreReturn(
+                    entry = entry,
+                    isFreeTrial = bundle.getBoolean(KEY_IS_FREE_TRIAL),
+                    startedAt = bundle.getLong(KEY_STARTED_AT),
+                )
+            }
+        }
+    }
 
     data class CompletedWithdrawalState(
         val date: String,

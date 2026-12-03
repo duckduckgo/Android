@@ -400,9 +400,12 @@ class SubscriptionWebViewViewModel @Inject constructor(
             DUCK_AI -> SubscriptionOnboardingFeature.DUCK_AI
             else -> null
         }
-        if (feature == null) return
         viewModelScope.launch {
-            command.send(ShowFeatureInfo(feature))
+            if (feature == null) {
+                pixelSender.reportCancellationFlowFeatureInfoFailure()
+            } else {
+                command.send(ShowFeatureInfo(feature))
+            }
         }
     }
 

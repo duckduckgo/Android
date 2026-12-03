@@ -26,6 +26,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.duckduckgo.app.browser.SpecialUrlDetector
+import com.duckduckgo.subscriptions.impl.pixels.CancellationFlowLoadFailureReason
 import com.duckduckgo.subscriptions.impl.wideevents.SubscriptionRestoreWideEvent
 
 class SubscriptionsWebViewClient(
@@ -33,7 +34,7 @@ class SubscriptionsWebViewClient(
     private val context: Context,
     private val onRenderProcessCrash: () -> Boolean,
     private val subscriptionRestoreWideEvent: SubscriptionRestoreWideEvent,
-    private val onMainFrameLoadError: (() -> Unit)? = null,
+    private val onMainFrameLoadError: ((reason: CancellationFlowLoadFailureReason, errorCode: Int) -> Unit)? = null,
 ) : WebViewClient() {
 
     override fun onReceivedHttpError(
@@ -43,7 +44,7 @@ class SubscriptionsWebViewClient(
     ) {
         val statusCode = errorResponse?.statusCode ?: return
         if (request?.isForMainFrame == true && statusCode >= 400) {
-            onMainFrameLoadError?.invoke()
+            onMainFrameLoadError?.invoke(CancellationFlowLoadFailureReason.HTTP, statusCode)
         }
     }
 
@@ -53,7 +54,7 @@ class SubscriptionsWebViewClient(
         error: WebResourceError?,
     ) {
         if (request?.isForMainFrame == true) {
-            onMainFrameLoadError?.invoke()
+            onMainFrameLoadError?.invoke(CancellationFlowLoadFailureReason.NETWORK, error?.errorCode ?: ERROR_UNKNOWN)
         }
     }
 
