@@ -20,7 +20,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.duckduckgo.app.browser.SpecialUrlDetector
@@ -31,7 +33,29 @@ class SubscriptionsWebViewClient(
     private val context: Context,
     private val onRenderProcessCrash: () -> Boolean,
     private val subscriptionRestoreWideEvent: SubscriptionRestoreWideEvent,
+    private val onMainFrameLoadError: (() -> Unit)? = null,
 ) : WebViewClient() {
+
+    override fun onReceivedHttpError(
+        view: WebView?,
+        request: WebResourceRequest?,
+        errorResponse: WebResourceResponse?,
+    ) {
+        val statusCode = errorResponse?.statusCode ?: return
+        if (request?.isForMainFrame == true && statusCode >= 400) {
+            onMainFrameLoadError?.invoke()
+        }
+    }
+
+    override fun onReceivedError(
+        view: WebView?,
+        request: WebResourceRequest?,
+        error: WebResourceError?,
+    ) {
+        if (request?.isForMainFrame == true) {
+            onMainFrameLoadError?.invoke()
+        }
+    }
 
     override fun shouldOverrideUrlLoading(
         view: WebView,

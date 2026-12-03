@@ -23,11 +23,13 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.subscriptions.api.ActiveOfferType
 import com.duckduckgo.subscriptions.api.SubscriptionStatus
+import com.duckduckgo.subscriptions.api.SubscriptionStatus.AUTO_RENEWABLE
 import com.duckduckgo.subscriptions.api.SubscriptionStatus.NOT_AUTO_RENEWABLE
 import com.duckduckgo.subscriptions.api.SubscriptionUnifiedFeedback
 import com.duckduckgo.subscriptions.api.SubscriptionUnifiedFeedback.SubscriptionFeedbackSource.SUBSCRIPTION_SETTINGS
@@ -53,6 +55,7 @@ import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Comman
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Command.GoToPlayStoreSubscription
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Command.GoToPortal
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Command.GoToWithdrawalHelp
+import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Command.LaunchCancellationFlow
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Command.LaunchOnboarding
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Command.ShowWithdrawalDialog
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionSettingsViewModel.Command.ShowWithdrawalDialogError
@@ -78,6 +81,7 @@ import java.math.BigDecimal
 import java.text.NumberFormat
 import java.util.Currency
 import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 
 @SuppressLint("NoLifecycleObserver") // we don't observe app lifecycle
@@ -92,6 +96,7 @@ class SubscriptionSettingsViewModel @Inject constructor(
     private val subscriptionOnboardingExperiments: SubscriptionOnboardingExperiments,
     private val currentTimeProvider: CurrentTimeProvider,
     private val subscriptionWithdrawal: SubscriptionWithdrawal,
+    private val appBuildConfig: AppBuildConfig,
 ) : ViewModel(), DefaultLifecycleObserver {
 
     private val command = Channel<Command>(1, DROP_OLDEST)
@@ -105,6 +110,7 @@ class SubscriptionSettingsViewModel @Inject constructor(
     private var withdrawalInProgress = false
     private var undoCancellationInProgress = false
     private var undoCancellationShownReported = false
+    private var cancellationFlowOpen = false
 
     override fun onCreate(owner: LifecycleOwner) {
         super.onCreate(owner)
@@ -125,6 +131,38 @@ class SubscriptionSettingsViewModel @Inject constructor(
             emitChanges()
             refreshIfCancelled()
         }
+    }
+
+    fun onCancelSubscriptionClicked() {
+        if (cancellationFlowOpen) return
+        cancellationFlowOpen = true
+        viewModelScope.launch { command.send(LaunchCancellationFlow) }
+    }
+
+    fun onCancellationFlowFinished(storeCancellationRequested: Boolean) {
+        cancellationFlowOpen = false
+        if (storeCancellationRequested) openPlayStoreSubscription()
+    }
+
+    fun onManagePlayStoreSubscriptionClicked() {
+        openPlayStoreSubscription()
+    }
+
+    private fun openPlayStoreSubscription() {
+        viewModelScope.launch { goToPlayStoreSubscription() }
+    }
+
+    private suspend fun goToPlayStoreSubscription() {
+        val tier = subscriptionsManager.getSubscription()?.tier ?: SubscriptionTier.PLUS
+        command.send(GoToPlayStoreSubscription(tier))
+    }
+
+    private fun isCancellationFlowAvailable(subscription: Subscription): Boolean {
+        val locale = appBuildConfig.deviceLocale
+        return subscription.platform == "google" &&
+            locale.language == Locale.US.language &&
+            locale.country == Locale.US.country &&
+            subscriptionsFeature.subscriptionCancellationFlow().isEnabled()
     }
 
     private suspend fun refreshIfCancelled() {
@@ -149,7 +187,7 @@ class SubscriptionSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             if (subscriptionsManager.undoSubscriptionCancellation(activity) == UndoCancellationResult.NotEligible) {
                 undoCancellationInProgress = false
-                command.send(GoToPlayStoreSubscription)
+                goToPlayStoreSubscription()
             }
         }
     }
@@ -159,7 +197,7 @@ class SubscriptionSettingsViewModel @Inject constructor(
         when (purchase) {
             is CurrentPurchase.Failure -> {
                 undoCancellationInProgress = false
-                command.send(GoToPlayStoreSubscription)
+                goToPlayStoreSubscription()
             }
             is CurrentPurchase.Success, CurrentPurchase.Canceled, CurrentPurchase.Waiting -> undoCancellationInProgress = false
             else -> Unit
@@ -215,6 +253,7 @@ class SubscriptionSettingsViewModel @Inject constructor(
             subscription.tier
         }
 
+        val cancellationFlowAvailable = isCancellationFlowAvailable(subscription)
         _viewState.emit(
             Ready(
                 date = date,
@@ -236,6 +275,8 @@ class SubscriptionSettingsViewModel @Inject constructor(
                 onboardingEntryPoint = onboardingEntryPoint(subscription),
                 withdrawal = withdrawalOption.takeIf { subscriptionWithdrawal.isWithdrawable(subscription) },
                 showUndoCancellation = canUndoCancellation(subscription),
+                isCancellationFlowAvailable = cancellationFlowAvailable,
+                showCancelSubscription = cancellationFlowAvailable && subscription.status == AUTO_RENEWABLE,
             ),
         )
 
@@ -441,7 +482,8 @@ class SubscriptionSettingsViewModel @Inject constructor(
         data object GoToWithdrawalHelp : Command()
         data object DismissWithdrawalDialog : Command()
         data object ShowWithdrawalDialogError : Command()
-        data object GoToPlayStoreSubscription : Command()
+        data class GoToPlayStoreSubscription(val tier: SubscriptionTier) : Command()
+        data object LaunchCancellationFlow : Command()
     }
 
     data class OnboardingEntryPoint(val percentage: Int)
@@ -481,6 +523,8 @@ class SubscriptionSettingsViewModel @Inject constructor(
             val withdrawal: WithdrawalOption? = null,
             val completedWithdrawal: CompletedWithdrawalState? = null,
             val showUndoCancellation: Boolean = false,
+            val isCancellationFlowAvailable: Boolean = false,
+            val showCancelSubscription: Boolean = false,
         ) : ViewState()
     }
 
