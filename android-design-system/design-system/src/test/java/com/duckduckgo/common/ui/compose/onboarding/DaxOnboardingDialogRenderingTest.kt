@@ -204,6 +204,42 @@ class DaxOnboardingDialogRenderingTest {
     }
 
     @Test
+    @Config(qualifiers = "land-mdpi")
+    fun landscapeHeadingStaysAtTheTopWhenActionsGrow() {
+        compose.setContent {
+            DuckDuckGoTheme(isDarkTheme = false) {
+                OnboardingTheme {
+                    DaxContextualOnboardingDialog(
+                        contentKey = "first",
+                        title = "Heading",
+                        modifier = Modifier.width(420.dp).testTag("dialog"),
+                        animate = false,
+                    ) {
+                        Box(Modifier.height(contentHeight.value))
+                    }
+                }
+            }
+        }
+        frames()
+
+        val heading = compose.onNodeWithText("Heading")
+        val initialCard = cardBounds()
+        val initialHeadingTop = heading.fetchSemanticsNode().boundsInRoot.top - initialCard.top
+
+        compose.runOnIdle { contentHeight.value = 160.dp }
+        frames()
+
+        val expandedCard = cardBounds()
+        assertTrue("The taller actions should grow the card", expandedCard.height > initialCard.height)
+        assertEquals(
+            "The heading should stay at the same offset from the top of the card",
+            initialHeadingTop,
+            heading.fetchSemanticsNode().boundsInRoot.top - expandedCard.top,
+            1f,
+        )
+    }
+
+    @Test
     fun settledCardFollowsParentHeightChanges() {
         parentHeight.value = 150.dp
         contentHeight.value = 300.dp

@@ -464,7 +464,7 @@ internal fun DaxOnboardingDialogCore(
                                 )
                                 val height = maxOf(text.height, actions.height)
                                 layout(constraints.constrainWidth(text.width + gap + actions.width), constraints.constrainHeight(height)) {
-                                    text.placeRelative(0, (height - text.height) / 2)
+                                    text.placeRelative(0, 0)
                                     actions.placeRelative(text.width + gap, (height - actions.height) / 2)
                                 }
                             } else {
