@@ -1102,6 +1102,7 @@ class PirEndToEndTest {
         override suspend fun onOptOutStarted(executionType: PirExecutionType) = Unit
         override suspend fun onOptOutCompleted(executionType: PirExecutionType, totalOptOutJobs: Int) = Unit
         override suspend fun onOptOutSkipped(executionType: PirExecutionType) = Unit
+        override suspend fun onRendererGoneRecovered(executionType: PirExecutionType, didCrash: Boolean) = Unit
         override suspend fun onRunFailed(executionType: PirExecutionType, reason: PirScanWideEvent.FailureReason, didCrash: Boolean?) = Unit
         override suspend fun onRunCancelled(executionType: PirExecutionType, reason: PirScanWideEvent.CancellationReason) = Unit
         override suspend fun onWorkCancelled(reason: PirScanWideEvent.CancellationReason) = Unit

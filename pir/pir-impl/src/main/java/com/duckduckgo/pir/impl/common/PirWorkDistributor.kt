@@ -29,8 +29,11 @@ import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import logcat.logcat
+import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 /**
@@ -52,6 +55,7 @@ interface PirWorkDistributor {
         runners: List<PirActionsRunner>,
         work: List<Pair<ProfileQuery, BrokerStep>>,
         onStepCompleted: suspend () -> Unit = {},
+        onRendererGone: suspend (didCrash: Boolean) -> Unit = {},
     )
 }
 
@@ -65,6 +69,7 @@ class RealPirWorkDistributor @Inject constructor(
         runners: List<PirActionsRunner>,
         work: List<Pair<ProfileQuery, BrokerStep>>,
         onStepCompleted: suspend () -> Unit,
+        onRendererGone: suspend (didCrash: Boolean) -> Unit,
     ) {
         if (work.isEmpty() || runners.isEmpty()) {
             logcat { "PIR-DISTRIBUTOR: Nothing to distribute (work=${work.size}, runners=${runners.size})" }
@@ -72,7 +77,11 @@ class RealPirWorkDistributor @Inject constructor(
         }
 
         if (pirRemoteFeatures.workQueueScheduling().isEnabled()) {
-            executeQueued(runners, work, onStepCompleted)
+            if (pirRemoteFeatures.rendererGoneRecovery().isEnabled()) {
+                executeQueuedWithRecovery(runners, work, onStepCompleted, onRendererGone)
+            } else {
+                executeQueued(runners, work, onStepCompleted)
+            }
         } else {
             executeStaticallyPartitioned(runners, work, onStepCompleted)
         }
@@ -95,6 +104,67 @@ class RealPirWorkDistributor @Inject constructor(
                         while (true) {
                             val (profileQuery, brokerStep) = queue.poll() ?: break
                             runner.execute(profileQuery, brokerStep)
+                            onStepCompleted()
+                        }
+                    } finally {
+                        runner.stop()
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    private suspend fun executeQueuedWithRecovery(
+        runners: List<PirActionsRunner>,
+        work: List<Pair<ProfileQuery, BrokerStep>>,
+        onStepCompleted: suspend () -> Unit,
+        onRendererGone: suspend (didCrash: Boolean) -> Unit,
+    ) {
+        val queue = ConcurrentLinkedDeque(work.orderedForDispatch(gatedActionDelayProvider.getGatedActionDelayMs()))
+        val completedSteps = AtomicInteger(0)
+        var completedStepsAtLastRendererDeath: Int? = null
+        var recoveries = 0
+
+        while (true) {
+            try {
+                drainQueue(runners, queue, completedSteps, onStepCompleted)
+                return
+            } catch (e: PirRendererGoneException) {
+                val completed = completedSteps.get()
+                if (completed == completedStepsAtLastRendererDeath || recoveries == MAX_RENDERER_GONE_RECOVERIES) {
+                    throw e
+                }
+                completedStepsAtLastRendererDeath = completed
+                recoveries++
+                logcat { "PIR-DISTRIBUTOR: Renderer gone (didCrash=${e.didCrash}), ${queue.size} steps resume in ${RENDERER_GONE_RESUME_DELAY_MS}ms" }
+                onRendererGone(e.didCrash)
+                delay(RENDERER_GONE_RESUME_DELAY_MS)
+            }
+        }
+    }
+
+    private suspend fun drainQueue(
+        runners: List<PirActionsRunner>,
+        queue: ConcurrentLinkedDeque<Pair<ProfileQuery, BrokerStep>>,
+        completedSteps: AtomicInteger,
+        onStepCompleted: suspend () -> Unit,
+    ) {
+        val workers = minOf(runners.size, queue.size)
+        logcat { "PIR-DISTRIBUTOR: Distributing ${queue.size} steps across $workers runners" }
+
+        coroutineScope {
+            runners.take(workers).map { runner ->
+                async {
+                    try {
+                        while (true) {
+                            val next = queue.pollFirst() ?: break
+                            try {
+                                runner.execute(next.first, next.second)
+                            } catch (e: Throwable) {
+                                queue.offerFirst(next)
+                                throw e
+                            }
+                            completedSteps.incrementAndGet()
                             onStepCompleted()
                         }
                     } finally {
@@ -156,6 +226,8 @@ class RealPirWorkDistributor @Inject constructor(
 
     companion object {
         private const val ACTION_BASE_COST_MS = 1_000L
+        private const val RENDERER_GONE_RESUME_DELAY_MS = 15_000L
+        private const val MAX_RENDERER_GONE_RECOVERIES = 3
 
         // Estimated cost SolveCaptcha actions since the latency is network- and service-dependent.
         private const val CAPTCHA_SOLVE_COST_MS = 15_000L

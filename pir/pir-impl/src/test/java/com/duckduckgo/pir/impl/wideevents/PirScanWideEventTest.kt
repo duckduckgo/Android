@@ -52,6 +52,7 @@ import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_LAS
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_NOTIFICATIONS_PERMISSION_GRANTED
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_POWER_SAVING
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_PROFILE_QUERIES_COUNT
+import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_RENDERER_GONE_RECOVERY_STATE
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_SCAN_WEBVIEW_SIZE_STATE
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_SCHEDULING
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_TOTAL_OPT_OUT_JOBS
@@ -188,10 +189,11 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "disabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
-            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2)),
+            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3)),
         )
     }
 
@@ -207,7 +209,7 @@ class PirScanWideEventTest {
             metadata = argThat { this[KEY_FREE_SCAN] == "true" },
             cleanupPolicy = any(),
             samplingProbability = any(),
-            definition = eq(WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2))),
+            definition = eq(WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3))),
         )
     }
 
@@ -224,6 +226,24 @@ class PirScanWideEventTest {
             name = any(),
             flowEntryPoint = any(),
             metadata = argThat { this[KEY_SCHEDULING] == SCHEDULING_QUEUE },
+            cleanupPolicy = any(),
+            samplingProbability = any(),
+            definition = any(),
+        )
+    }
+
+    @SuppressLint("DenyListedApi")
+    @Test
+    fun whenRunStartedWithRendererGoneRecoveryEnabledThenRendererGoneRecoveryStateIsEnabled() = runTest {
+        pirRemoteFeatures.rendererGoneRecovery().setRawStoredState(Toggle.State(true))
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(14L))
+
+        runStarted(PirExecutionType.MANUAL_INITIAL, 1, 5, 5)
+
+        verify(wideEventClient).flowStart(
+            name = any(),
+            flowEntryPoint = any(),
+            metadata = argThat { this[KEY_RENDERER_GONE_RECOVERY_STATE] == "enabled" },
             cleanupPolicy = any(),
             samplingProbability = any(),
             definition = any(),
@@ -340,10 +360,11 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "enabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
-            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2)),
+            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3)),
         )
         verify(wideEventClient).flowStep(
             wideEventId = 123L,
@@ -393,10 +414,11 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "disabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
-            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2)),
+            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3)),
         )
     }
 
@@ -425,10 +447,11 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "disabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
-            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2)),
+            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3)),
         )
     }
 
@@ -1130,9 +1153,10 @@ class PirScanWideEventTest {
                 KEY_WEB_VIEW_COUNT to "0",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
-            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2)),
+            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3)),
         )
         order.verify(wideEventClient).flowStep(
             wideEventId = 90L,
@@ -1378,6 +1402,78 @@ class PirScanWideEventTest {
             status = FlowStatus.Failure(reason = "renderer_gone"),
             metadata = mapOf("did_crash" to "false"),
         )
+    }
+
+    @Test
+    fun whenRendererGoneRecoveredThenRendererGoneStepRecordedWithDidCrash() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(52L))
+        timeProvider.elapsed = 1_000
+        runStarted(PirExecutionType.SCHEDULED, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 10)
+
+        timeProvider.elapsed = 41_000
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.SCHEDULED, didCrash = true)
+
+        verify(wideEventClient).flowStep(
+            wideEventId = 52L,
+            stepName = "renderer_gone",
+            success = true,
+            metadata = mapOf(KEY_LAST_STEP to "renderer_gone", KEY_LAST_STEP_ELAPSED to "30000", "did_crash" to "true"),
+        )
+    }
+
+    @Test
+    fun whenRendererGoneRecoveredTwiceThenRendererGoneStepRecordedOnce() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(53L))
+        runStarted(PirExecutionType.MANUAL_INITIAL, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 10)
+
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = true)
+
+        verify(wideEventClient, times(1)).flowStep(eq(53L), eq("renderer_gone"), any(), any())
+    }
+
+    @Test
+    fun whenRendererGoneRecoveredInANewRunThenRendererGoneStepRecordedAgain() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any()))
+            .thenReturn(Result.success(54L), Result.success(55L))
+        runStarted(PirExecutionType.MANUAL_INITIAL, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 1)
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
+        testee.onScanCompleted(PirExecutionType.MANUAL_INITIAL)
+        testee.onOptOutSkipped(PirExecutionType.MANUAL_INITIAL)
+
+        runStarted(PirExecutionType.MANUAL_INITIAL, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 1)
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
+
+        verify(wideEventClient).flowStep(eq(55L), eq("renderer_gone"), any(), any())
+    }
+
+    @Test
+    fun whenRunFailsWithRendererGoneAfterARecoveryThenTheFailureDidCrashIsSentLast() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(56L))
+        runStarted(PirExecutionType.MANUAL_INITIAL, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 10)
+
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
+        testee.onRunFailed(
+            executionType = PirExecutionType.MANUAL_INITIAL,
+            reason = PirScanWideEvent.FailureReason.RENDERER_GONE,
+            didCrash = true,
+        )
+
+        inOrder(wideEventClient) {
+            verify(wideEventClient).flowStep(eq(56L), eq("renderer_gone"), any(), argThat { this["did_crash"] == "false" })
+            verify(wideEventClient).flowFinish(
+                wideEventId = 56L,
+                status = FlowStatus.Failure(reason = "renderer_gone"),
+                metadata = mapOf("did_crash" to "true"),
+            )
+        }
+    }
+
+    @Test
+    fun whenRendererGoneRecoveredWithNoOpenFlowThenNothingRecorded() = runTest {
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
+
+        verify(wideEventClient, never()).flowStep(any(), any(), any(), any())
     }
 
     @Test
