@@ -125,6 +125,7 @@ class SyncSetupWideEventImplTest {
     @Before
     fun setup() {
         syncFeature.sendSyncSetupWideEvent().setRawStoredState(State(true))
+        syncFeature.sendUnifiedSyncSetupWideEvent().setRawStoredState(State(false))
 
         wideEvent = SyncSetupWideEventImpl(
             wideEventClient = wideEventClient,

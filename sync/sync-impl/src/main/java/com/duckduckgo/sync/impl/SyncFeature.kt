@@ -54,7 +54,7 @@ interface SyncFeature {
     /**
      * Gates the unified Sync setup wide event. No effect unless [sendSyncSetupWideEvent] is also enabled.
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun sendUnifiedSyncSetupWideEvent(): Toggle
 
     /**
