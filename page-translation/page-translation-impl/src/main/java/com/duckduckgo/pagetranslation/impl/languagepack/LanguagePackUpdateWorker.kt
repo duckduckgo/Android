@@ -17,6 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.languagepack
 
 import android.content.Context
+import android.net.ConnectivityManager
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.duckduckgo.codegen.annotations.ContributesWorker
@@ -85,9 +86,16 @@ internal class LanguagePackUpdateWorker(
     private suspend fun update(pair: LanguagePair): Boolean {
         if (!feature.self().isEnabled() || !feature.translation().isEnabled()) return true
 
-        // a pack deleted or removed after the update was queued must stay uninstalled
         val packDirectory = directories.getPackDirectory(pair)
+        val replacedDirectory = directories.getReplacedDirectory(pair)
+        // a process killed between the swap's renames leaves only the replaced pack
+        if (!packDirectory.exists() && replacedDirectory.exists()) replacedDirectory.renameTo(packDirectory)
+
+        // a pack deleted or removed after the update was queued must stay uninstalled
         if (!packDirectory.exists()) return true
+
+        // the next manifest fetch queues the update again
+        if (isNetworkMetered()) return true
 
         val manifest = store.readManifest() ?: return true
         val model = manifest.getModel(pair) ?: return true
@@ -96,19 +104,23 @@ internal class LanguagePackUpdateWorker(
         val stagingDirectory = directories.getStagingDirectory(pair)
         if (fetcher.value.fetch(manifest.baseUrl, model, stagingDirectory) {} != SUCCESS) return false
 
-        val oldDirectory = directories.getOldDirectory(pair)
         return installer.value.install(pair, model, stagingDirectory) {
-            engine.value.replacePack(pair) { swap(stagingDirectory, packDirectory, oldDirectory) }.also { oldDirectory.deleteRecursively() }
+            engine.value.replacePack(pair) { swap(stagingDirectory, packDirectory, replacedDirectory) }
         }
     }
 
-    private fun swap(stagingDirectory: File, packDirectory: File, oldDirectory: File): Boolean {
-        oldDirectory.deleteRecursively()
-        if (!packDirectory.renameTo(oldDirectory)) return false
-        if (stagingDirectory.renameTo(packDirectory)) return true
+    private fun isNetworkMetered(): Boolean = applicationContext.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
 
-        oldDirectory.renameTo(packDirectory)
-        return false
+    private fun swap(stagingDirectory: File, packDirectory: File, replacedDirectory: File): Boolean {
+        replacedDirectory.deleteRecursively()
+        if (!packDirectory.renameTo(replacedDirectory)) return false
+        if (!stagingDirectory.renameTo(packDirectory)) {
+            replacedDirectory.renameTo(packDirectory)
+            return false
+        }
+
+        replacedDirectory.deleteRecursively()
+        return true
     }
 
     private companion object {

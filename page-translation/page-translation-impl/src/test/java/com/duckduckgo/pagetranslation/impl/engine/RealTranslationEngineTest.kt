@@ -66,6 +66,7 @@ class RealTranslationEngineTest {
         override fun getStagingDirectory(pair: LanguagePair) = error("unused")
         override fun getPackDirectory(pair: LanguagePair): File = temporaryFolder.root.resolve(pair.key)
         override fun getOldDirectory(pair: LanguagePair) = error("unused")
+        override fun getReplacedDirectory(pair: LanguagePair) = error("unused")
         override fun getInstalledPairs() = error("unused")
         override fun getPairsWithOldDirectory() = error("unused")
     }

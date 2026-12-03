@@ -34,6 +34,9 @@ interface LanguagePackDirectories {
     /** Where [pair]'s pack waits after it was deleted, until it's restored or removed. */
     fun getOldDirectory(pair: LanguagePair): File
 
+    /** Where [pair]'s pack waits while an update replaces it, so an interrupted update can restore it. */
+    fun getReplacedDirectory(pair: LanguagePair): File
+
     fun getInstalledPairs(): Set<LanguagePair>
 
     fun getPairsWithOldDirectory(): Set<LanguagePair>
@@ -48,6 +51,8 @@ class RealLanguagePackDirectories @Inject constructor(
     override fun getPackDirectory(pair: LanguagePair): File = getPacksDirectory().resolve(pair.key)
 
     override fun getOldDirectory(pair: LanguagePair): File = getPacksDirectory().resolve(pair.key + OLD_SUFFIX)
+
+    override fun getReplacedDirectory(pair: LanguagePair): File = getPacksDirectory().resolve(pair.key + REPLACED_SUFFIX)
 
     override fun getInstalledPairs(): Set<LanguagePair> = getDirectoryNames().filter { '.' !in it }.mapNotNullTo(
         mutableSetOf(),
@@ -65,5 +70,6 @@ class RealLanguagePackDirectories @Inject constructor(
         const val PACKS_DIRECTORY = "page-translation/packs"
         const val STAGING_SUFFIX = ".tmp"
         const val OLD_SUFFIX = ".old"
+        const val REPLACED_SUFFIX = ".replaced"
     }
 }

@@ -417,13 +417,13 @@ class LanguagePackSchedulerTest {
     }
 
     @Test
-    fun updateOnlyOnUnmeteredNetworks() = runTest {
+    fun queueAnUpdateThatDoesNotHoldTheChainForANetwork() = runTest {
         install(PAIR, "2.0")
 
         scheduler.updateOutdated(manifestOf(PAIR))
 
         val update = getEnqueuedRequests().single { it.workSpec.workerClassName == LanguagePackUpdateWorker::class.java.name }
-        assertEquals(NetworkType.UNMETERED, update.workSpec.constraints.requiredNetworkType)
+        assertEquals(NetworkType.NOT_REQUIRED, update.workSpec.constraints.requiredNetworkType)
     }
 
     @Test

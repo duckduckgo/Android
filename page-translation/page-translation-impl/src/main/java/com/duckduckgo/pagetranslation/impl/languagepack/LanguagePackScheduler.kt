@@ -16,9 +16,7 @@
 
 package com.duckduckgo.pagetranslation.impl.languagepack
 
-import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
@@ -204,9 +202,15 @@ class RealLanguagePackScheduler @Inject constructor(
             // a rolled back version counts too, so a bad pack is replaced either way
             val version = manifest.getModel(pair)?.version ?: return@forEach
             if (installer.getInstalledVersion(directories.getPackDirectory(pair)) == version) return@forEach
-            if (getWorkInfos(pair).any { it.isUpdate() && !it.state.isFinished }) return@forEach
+            try {
+                if (getWorkInfos(pair).any { it.isUpdate() && !it.state.isFinished }) return@forEach
 
-            enqueue(pair, createUpdateRequest(pair))
+                enqueue(pair, createUpdateRequest(pair))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RuntimeException) {
+                logcat(ERROR) { "Page translation language pack update couldn't be queued: ${e.asLog()}" }
+            }
         }
     }
 
@@ -251,8 +255,8 @@ class RealLanguagePackScheduler @Inject constructor(
         .addTag("$ORDER_TAG_PREFIX${nextOrder()}")
         .build()
 
+    // no network constraint: it would hold every later operation in the pair's chain until the network matches
     private fun createUpdateRequest(pair: LanguagePair) = OneTimeWorkRequestBuilder<LanguagePackUpdateWorker>()
-        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build())
         .setInputData(workDataOf(PAIR_KEY to pair.key))
         .addTag(UPDATE_TAG)
         .addTag("$ORDER_TAG_PREFIX${nextOrder()}")

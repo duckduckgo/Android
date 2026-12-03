@@ -17,6 +17,8 @@
 package com.duckduckgo.pagetranslation.impl.languagepack
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ListenableWorker.Result
@@ -47,6 +49,8 @@ import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowNetworkInfo
 import java.io.File
 
 @RunWith(AndroidJUnit4::class)
@@ -72,6 +76,7 @@ class LanguagePackUpdateWorkerTest {
     fun setUp() = runTest {
         feature.self().setRawStoredState(State(enable = true))
         feature.translation().setRawStoredState(State(enable = true))
+        useNetwork(ConnectivityManager.TYPE_WIFI)
         whenever(store.readManifest()).thenReturn(MANIFEST)
         whenever(installer.getInstalledVersion(any())).doSuspendableAnswer {
             (it.getArgument<File>(0).resolve(VERSION_FILE).takeIf(File::exists))?.readText()
@@ -95,7 +100,38 @@ class LanguagePackUpdateWorkerTest {
 
         assertEquals(NEW_MODEL.version, packDirectory.resolve(VERSION_FILE).readText())
         assertFalse(directories.getStagingDirectory(PAIR).exists())
-        assertFalse(directories.getOldDirectory(PAIR).exists())
+        assertFalse(directories.getReplacedDirectory(PAIR).exists())
+    }
+
+    @Test
+    fun restoreThePackAnInterruptedSwapLeftReplacedAndUpdateIt() = runTest {
+        packDirectory.renameTo(directories.getReplacedDirectory(PAIR))
+
+        assertEquals(Result.success(), createWorker().doWork())
+
+        assertEquals(NEW_MODEL.version, packDirectory.resolve(VERSION_FILE).readText())
+        assertFalse(directories.getReplacedDirectory(PAIR).exists())
+    }
+
+    @Test
+    fun keepTheInstalledPackWhenTheNewPackCannotBeMovedIntoPlace() = runTest {
+        // no staging directory to rename into place
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.SUCCESS)
+
+        assertEquals(Result.retry(), createWorker().doWork())
+
+        assertEquals("2.0", packDirectory.resolve(VERSION_FILE).readText())
+        assertFalse(directories.getReplacedDirectory(PAIR).exists())
+    }
+
+    @Test
+    fun skipTheUpdateOnAMeteredNetwork() = runTest {
+        useNetwork(ConnectivityManager.TYPE_MOBILE)
+
+        assertEquals(Result.success(), createWorker().doWork())
+
+        assertEquals("2.0", packDirectory.resolve(VERSION_FILE).readText())
+        verifyNoInteractions(fetcher)
     }
 
     @Test
@@ -186,6 +222,12 @@ class LanguagePackUpdateWorkerTest {
         whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.FAILURE)
 
         assertEquals(Result.success(), createWorker(runAttemptCount = 2).doWork())
+    }
+
+    private fun useNetwork(type: Int) {
+        shadowOf(context.getSystemService(ConnectivityManager::class.java)).setActiveNetworkInfo(
+            ShadowNetworkInfo.newInstance(NetworkInfo.DetailedState.CONNECTED, type, 0, true, NetworkInfo.State.CONNECTED),
+        )
     }
 
     private fun createWorker(runAttemptCount: Int = 0) = TestListenableWorkerBuilder<LanguagePackUpdateWorker>(context)
