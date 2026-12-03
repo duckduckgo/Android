@@ -191,6 +191,7 @@ class PirScanWideEventImpl @Inject constructor(
             isFreeScan = isFreeScan,
             scheduling = schedulingMetadataValue(),
             scanWebViewSizeState = scanWebViewSizeMetadataValue(),
+            rendererGoneRecoveryState = rendererGoneRecoveryMetadataValue(),
         )
     }
 
@@ -269,6 +270,7 @@ class PirScanWideEventImpl @Inject constructor(
                 KEY_WEB_VIEW_COUNT to "0",
                 KEY_SCHEDULING to schedulingMetadataValue(),
                 KEY_SCAN_WEBVIEW_SIZE_STATE to scanWebViewSizeMetadataValue(),
+                KEY_RENDERER_GONE_RECOVERY_STATE to rendererGoneRecoveryMetadataValue(),
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(
                 duration = TIMEOUT_DURATION,
@@ -305,6 +307,10 @@ class PirScanWideEventImpl @Inject constructor(
 
     private suspend fun scanWebViewSizeMetadataValue(): String = withContext(dispatchers.io()) {
         if (pirRemoteFeatures.scanWebViewSize().isEnabled()) STATE_ENABLED else STATE_DISABLED
+    }
+
+    private suspend fun rendererGoneRecoveryMetadataValue(): String = withContext(dispatchers.io()) {
+        if (pirRemoteFeatures.rendererGoneRecovery().isEnabled()) STATE_ENABLED else STATE_DISABLED
     }
 
     /**
@@ -383,6 +389,7 @@ class PirScanWideEventImpl @Inject constructor(
             isFreeScan: Boolean,
             scheduling: String,
             scanWebViewSizeState: String,
+            rendererGoneRecoveryState: String,
         ) {
             mutex.withLock {
                 // Finish any stale in-memory flow with Cancelled so we don't leave two open flows of
@@ -427,6 +434,7 @@ class PirScanWideEventImpl @Inject constructor(
                         KEY_TRACKER_BLOCKING_STATE to isTrackerBlockingEnabled.toTrackerBlockingState(),
                         KEY_SCHEDULING to scheduling,
                         KEY_SCAN_WEBVIEW_SIZE_STATE to scanWebViewSizeState,
+                        KEY_RENDERER_GONE_RECOVERY_STATE to rendererGoneRecoveryState,
                         KEY_FREE_SCAN to isFreeScan.toString(),
                     ),
                     cleanupPolicy = CleanupPolicy.OnTimeout(
@@ -736,6 +744,7 @@ class PirScanWideEventImpl @Inject constructor(
         const val KEY_NOTIFICATIONS_PERMISSION_GRANTED = "notifications_permission_granted"
         const val KEY_TRACKER_BLOCKING_STATE = "tracker_blocking_state"
         const val KEY_SCAN_WEBVIEW_SIZE_STATE = "scan_webview_size_state"
+        const val KEY_RENDERER_GONE_RECOVERY_STATE = "renderer_gone_recovery_state"
         const val KEY_FREE_SCAN = "free_scan"
         const val KEY_SCHEDULING = "scheduling"
         const val KEY_LAST_STEP = "last_step"

@@ -53,6 +53,7 @@ import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_LAS
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_NOTIFICATIONS_PERMISSION_GRANTED
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_POWER_SAVING
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_PROFILE_QUERIES_COUNT
+import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_RENDERER_GONE_RECOVERY_STATE
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_SCAN_WEBVIEW_SIZE_STATE
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_SCHEDULING
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_TOTAL_OPT_OUT_JOBS
@@ -233,6 +234,7 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "disabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
@@ -269,6 +271,24 @@ class PirScanWideEventTest {
             name = any(),
             flowEntryPoint = any(),
             metadata = argThat { this[KEY_SCHEDULING] == SCHEDULING_QUEUE },
+            cleanupPolicy = any(),
+            samplingProbability = any(),
+            definition = any(),
+        )
+    }
+
+    @SuppressLint("DenyListedApi")
+    @Test
+    fun whenRunStartedWithRendererGoneRecoveryEnabledThenRendererGoneRecoveryStateIsEnabled() = runTest {
+        pirRemoteFeatures.rendererGoneRecovery().setRawStoredState(Toggle.State(true))
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(14L))
+
+        runStarted(PirExecutionType.MANUAL_INITIAL, 1, 5, 5)
+
+        verify(wideEventClient).flowStart(
+            name = any(),
+            flowEntryPoint = any(),
+            metadata = argThat { this[KEY_RENDERER_GONE_RECOVERY_STATE] == "enabled" },
             cleanupPolicy = any(),
             samplingProbability = any(),
             definition = any(),
@@ -384,6 +404,7 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "enabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
@@ -437,6 +458,7 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "disabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
@@ -469,6 +491,7 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "disabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
@@ -1186,6 +1209,7 @@ class PirScanWideEventTest {
                 KEY_WEB_VIEW_COUNT to "0",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
             definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3)),
