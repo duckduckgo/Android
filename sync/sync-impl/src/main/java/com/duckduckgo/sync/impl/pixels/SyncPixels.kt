@@ -274,7 +274,6 @@ interface SyncPixels {
         PREPARING_SYNC("preparing_sync"),
         HOST_AWAITING_JOINER("host_awaiting_joiner"),
         ACCOUNT_CREATED("account_created"),
-        SYNC_THIS_DEVICE_OFFER("sync_this_device_offer"),
         RESTORE_OFFER("restore_offer"),
         ERROR_SCREEN("error_screen"),
         RECOVERY_CODE_SHOWN("recovery_code_shown"),
@@ -283,7 +282,6 @@ interface SyncPixels {
 
     enum class SetupCancellationReason(val value: String) {
         USER_CLOSED("user_closed"),
-        USER_CLOSED_SYNC_THIS_DEVICE_FALLBACK("user_closed_sync_this_device_fallback"),
         DEVICE_AUTH_CANCELLED("device_auth_cancelled"),
         DEVICE_AUTH_UNAVAILABLE("device_auth_unavailable"),
         CODE_REJECTED("code_rejected"),
@@ -293,6 +291,7 @@ interface SyncPixels {
         PEER_LEFT("peer_left"),
         ALREADY_PAIRED("already_paired"),
         ALREADY_UPGRADED("already_upgraded"),
+        ALREADY_SIGNED_IN("already_signed_in"),
     }
 
     /**

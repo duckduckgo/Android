@@ -127,6 +127,7 @@ interface SyncSetupWideEvent {
     fun onUnifiedSyncPreparationStarted()
     fun onUnifiedAccountCreated()
     fun onUnifiedAccountCreationFailed()
+    fun onUnifiedAlreadySignedIn()
     fun onUnifiedLoginSucceeded(entryPoint: SyncEntryPoint)
     fun onUnifiedConnectedDeviceMissing(entryPoint: SyncEntryPoint)
 
@@ -349,6 +350,8 @@ class SyncSetupWideEventImpl @Inject constructor(
     override fun onUnifiedAccountCreated() = recordUnifiedStep(SetupStep.ACCOUNT_CREATED)
 
     override fun onUnifiedAccountCreationFailed() = enqueue { fail(SetupFailureReason.ACCOUNT_CREATION_FAILED) }
+
+    override fun onUnifiedAlreadySignedIn() = enqueue { cancel(SetupCancellationReason.ALREADY_SIGNED_IN) }
 
     override fun onUnifiedLoginSucceeded(entryPoint: SyncEntryPoint) = enqueue {
         if (entryPoint == SyncEntryPoint.ADD_DEVICE) finishAfterLogin()

@@ -1294,6 +1294,134 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
+    fun `closing the choice screen after pairing cancels as user closed`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val viewModel = syncThisDeviceViewModel(accounts = mock())
+
+        viewModel.onSyncWithAnotherDeviceClicked()
+        wideEvent.onUnifiedCodeEntryShown()
+        viewModel.onPairingDismissed()
+        viewModel.onCloseClicked()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Cancelled), any())
+        assertEquals("user_closed", payload["status_reason"])
+        assertEquals("single_device", payload["setup_mode"])
+        assertEquals("started,choice_screen,code_entry,choice_screen", payload["steps"])
+        assertFalse(payload.containsKey("sync_this_device_fallback"))
+    }
+
+    @Test
+    fun `closing the back up intro before pairing cancels as user closed`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val viewModel = syncThisDeviceViewModel(accounts = mock())
+
+        viewModel.onCloseClicked()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Cancelled), any())
+        assertEquals("user_closed", payload["status_reason"])
+    }
+
+    @Test
+    fun `backing up after closing pairing succeeds as a single device setup`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val accounts = mock<SyncAccountRepository> {
+            on { createAccount() } doAnswer { AccountResult.Success(true) }
+            on { getThisConnectedDevice() } doAnswer { mock() }
+        }
+        val viewModel = syncThisDeviceViewModel(accounts)
+
+        viewModel.onSyncWithAnotherDeviceClicked()
+        viewModel.onPairingDismissed()
+        viewModel.syncThisDevice(launchSource = "settings_page")
+        advanceUntilIdle()
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Success), any())
+        assertEquals("single_device", payload["setup_mode"])
+        assertEquals("started,choice_screen,preparing_sync,recovery_code_shown", payload["steps"])
+    }
+
+    @Test
+    fun `back up that loses a sign in race cancels as already signed in`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val accounts = mock<SyncAccountRepository> {
+            on { createAccount() } doAnswer { AccountResult.Error(code = AccountErrorCodes.ALREADY_SIGNED_IN.code) }
+        }
+
+        syncThisDeviceViewModel(accounts).syncThisDevice(launchSource = "settings_page")
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Cancelled), any())
+        assertEquals("already_signed_in", payload["status_reason"])
+        assertFalse(payload.containsKey("failure_reason"))
+    }
+
+    @Test
+    fun `back up on a device that is already signed in cancels as already signed in`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val accounts = mock<SyncAccountRepository> {
+            on { isSignedIn() } doAnswer { true }
+            on { getThisConnectedDevice() } doAnswer { mock() }
+        }
+
+        syncThisDeviceViewModel(accounts).syncThisDevice(launchSource = "settings_page")
+        advanceUntilIdle()
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Cancelled), any())
+        verify(wideEventClient, never()).flowFinish(eq(1L), eq(FlowStatus.Success), any())
+        assertEquals("already_signed_in", payload["status_reason"])
+        assertEquals("preparing_sync", payload["last_step"])
+    }
+
+    @Test
+    fun `legacy back up event reports an already signed in device as account creation failed`() = runTest {
+        startFlow(flowId = 1L)
+        val accounts = mock<SyncAccountRepository> {
+            on { createAccount() } doAnswer { AccountResult.Error(code = AccountErrorCodes.ALREADY_SIGNED_IN.code) }
+        }
+        val viewModel = syncThisDeviceViewModel(accounts)
+
+        viewModel.onSyncWithAnotherDeviceClicked()
+        viewModel.onPairingDismissed()
+        viewModel.syncThisDevice(launchSource = "settings_page")
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Failure(reason = "account_creation_failed"))
+        verify(wideEventClient, never()).flowAppendToPath(any(), any(), any())
+    }
+
+    @Test
+    fun `back up that fails to create an account fails as account creation failed`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val accounts = mock<SyncAccountRepository> {
+            on { createAccount() } doAnswer { AccountResult.Error(code = AccountErrorCodes.CREATE_ACCOUNT_FAILED.code) }
+        }
+
+        syncThisDeviceViewModel(accounts).syncThisDevice(launchSource = "settings_page")
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Failure("account_creation_failed")), any())
+        assertEquals("account_creation_failed", payload["status_reason"])
+    }
+
+    @Test
     fun `v2 session sends role and peer only when the attempt finishes`() = runTest {
         enableUnifiedEvent()
         val payload = captureMergedMetadata()
@@ -1686,6 +1814,15 @@ class SyncSetupWideEventImplTest {
             setupEvent = wideEvent,
         )
     }
+
+    private fun syncThisDeviceViewModel(accounts: SyncAccountRepository) = SyncThisDeviceViewModel(
+        isAuthRequired = false,
+        deviceAuthenticator = mock(),
+        syncAccountRepository = accounts,
+        syncPixels = mock(),
+        dispatchers = coroutineRule.testDispatcherProvider,
+        syncSetupWideEvent = wideEvent,
+    )
 
     private suspend fun enableUnifiedEvent() {
         syncFeature.sendUnifiedSyncSetupWideEvent().setRawStoredState(State(true))
