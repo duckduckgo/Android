@@ -115,7 +115,7 @@ class OmnibarLayoutViewModel @Inject constructor(
     private val standardizedLeadingIconToggle: StandardizedLeadingIconFeatureToggle,
     private val omnibarPreFillKillSwitch: OmnibarPreFillKillSwitch,
     private val progressBarUpgradeFeature: ProgressBarUpgradeFeature,
-    private val duckAiHomeButtonFeature: DuckAiHomeButtonFeature,
+    private val duckAiBackButtonFeature: DuckAiBackButtonFeature,
     appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles,
 ) : ViewModel() {
 
@@ -242,7 +242,7 @@ class OmnibarLayoutViewModel @Inject constructor(
         val showFindInPage: Boolean = false,
         val showDuckAIHeader: Boolean = false,
         val showDuckAISidebar: Boolean = false,
-        val showDuckAiHome: Boolean = false,
+        val showDuckAiBack: Boolean = false,
         val isNativeChatInputEnabled: Boolean = false,
         val useSoftwareRenderingMode: Boolean = false,
         val isProgressBarUpgradeEnabled: Boolean = false,
@@ -356,7 +356,7 @@ class OmnibarLayoutViewModel @Inject constructor(
             _viewState.update {
                 it.copy(
                     showDuckAISidebar = shouldShowDuckAiSidebar(it.viewMode, voiceActive),
-                    showDuckAiHome = shouldShowDuckAiHome(it.viewMode, voiceActive),
+                    showDuckAiBack = shouldShowDuckAiBack(it.viewMode, voiceActive),
                 )
             }
         }.launchIn(viewModelScope)
@@ -479,10 +479,10 @@ class OmnibarLayoutViewModel @Inject constructor(
         voiceActive: Boolean = voiceActiveOnSelectedTab.value,
     ): Boolean = shouldShowDuckAiHeader(viewMode) && !voiceActive
 
-    private fun shouldShowDuckAiHome(
+    private fun shouldShowDuckAiBack(
         viewMode: ViewMode,
         voiceActive: Boolean = voiceActiveOnSelectedTab.value,
-    ): Boolean = shouldShowDuckAiSidebar(viewMode, voiceActive) && duckAiHomeButtonFeature.self().isEnabled()
+    ): Boolean = shouldShowDuckAiSidebar(viewMode, voiceActive) && duckAiBackButtonFeature.self().isEnabled()
 
     fun onViewModeChanged(viewMode: ViewMode) {
         val currentViewMode = _viewState.value.viewMode
@@ -516,7 +516,7 @@ class OmnibarLayoutViewModel @Inject constructor(
                             updateOmnibarText = true,
                             showDuckAIHeader = shouldShowDuckAiHeader(viewMode),
                             showDuckAISidebar = shouldShowDuckAiSidebar(viewMode),
-                            showDuckAiHome = shouldShowDuckAiHome(viewMode),
+                            showDuckAiBack = shouldShowDuckAiBack(viewMode),
                         )
                     }
                 }
@@ -546,7 +546,7 @@ class OmnibarLayoutViewModel @Inject constructor(
                             showShadows = false,
                             showDuckAIHeader = shouldShowDuckAiHeader(viewMode),
                             showDuckAISidebar = shouldShowDuckAiSidebar(viewMode),
-                            showDuckAiHome = shouldShowDuckAiHome(viewMode),
+                            showDuckAiBack = shouldShowDuckAiBack(viewMode),
                         )
                     }
                 }

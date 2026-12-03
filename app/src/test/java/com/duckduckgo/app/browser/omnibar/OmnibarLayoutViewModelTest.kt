@@ -115,7 +115,7 @@ class OmnibarLayoutViewModelTest {
     }
     private val fakeProgressBarUpgradeFeature = FakeFeatureToggleFactory.create(ProgressBarUpgradeFeature::class.java)
     private val fakeAppBrandDesignUpdateToggles = FakeFeatureToggleFactory.create(AppBrandDesignUpdateToggles::class.java)
-    private val fakeDuckAiHomeButtonFeature = FakeFeatureToggleFactory.create(DuckAiHomeButtonFeature::class.java).apply {
+    private val fakeDuckAiBackButtonFeature = FakeFeatureToggleFactory.create(DuckAiBackButtonFeature::class.java).apply {
         self().setRawStoredState(State(enable = false))
     }
 
@@ -200,7 +200,7 @@ class OmnibarLayoutViewModelTest {
             standardizedLeadingIconToggle = fakeStandardizedLeadingIconToggle,
             omnibarPreFillKillSwitch = fakeOmnibarPreFillKillSwitch,
             progressBarUpgradeFeature = fakeProgressBarUpgradeFeature,
-            duckAiHomeButtonFeature = fakeDuckAiHomeButtonFeature,
+            duckAiBackButtonFeature = fakeDuckAiBackButtonFeature,
             appBrandDesignUpdateToggles = fakeAppBrandDesignUpdateToggles,
         )
     }
@@ -1757,44 +1757,44 @@ class OmnibarLayoutViewModelTest {
     }
 
     @Test
-    fun whenDuckAILoadedAndHomeButtonEnabledThenHomeShown() = runTest {
-        fakeDuckAiHomeButtonFeature.self().setRawStoredState(State(enable = true))
+    fun whenDuckAILoadedAndBackButtonEnabledThenBackShown() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = true))
         initializeViewModel()
 
         givenDuckAILoaded()
 
         testee.viewState.test {
-            assertTrue(expectMostRecentItem().showDuckAiHome)
+            assertTrue(expectMostRecentItem().showDuckAiBack)
         }
     }
 
     @Test
-    fun whenDuckAILoadedAndHomeButtonDisabledThenHomeHidden() = runTest {
-        fakeDuckAiHomeButtonFeature.self().setRawStoredState(State(enable = false))
+    fun whenDuckAILoadedAndBackButtonDisabledThenBackHidden() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = false))
         initializeViewModel()
 
         givenDuckAILoaded()
 
         testee.viewState.test {
-            assertFalse(expectMostRecentItem().showDuckAiHome)
+            assertFalse(expectMostRecentItem().showDuckAiBack)
         }
     }
 
     @Test
-    fun whenSiteLoadedAndHomeButtonEnabledThenHomeHidden() = runTest {
-        fakeDuckAiHomeButtonFeature.self().setRawStoredState(State(enable = true))
+    fun whenSiteLoadedAndBackButtonEnabledThenBackHidden() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = true))
         initializeViewModel()
 
         givenSiteLoaded(RANDOM_URL)
 
         testee.viewState.test {
-            assertFalse(expectMostRecentItem().showDuckAiHome)
+            assertFalse(expectMostRecentItem().showDuckAiBack)
         }
     }
 
     @Test
-    fun whenDuckAILoadedAndVoiceSessionActiveOnSelectedTabThenHomeHidden() = runTest {
-        fakeDuckAiHomeButtonFeature.self().setRawStoredState(State(enable = true))
+    fun whenDuckAILoadedAndVoiceSessionActiveOnSelectedTabThenBackHidden() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = true))
         selectedTabFlow.value = TabEntity(tabId = "tab1", position = 0)
         activeVoiceSessionsFlow.value = setOf("tab1")
         initializeViewModel()
@@ -1802,7 +1802,7 @@ class OmnibarLayoutViewModelTest {
         givenDuckAILoaded()
 
         testee.viewState.test {
-            assertFalse(expectMostRecentItem().showDuckAiHome)
+            assertFalse(expectMostRecentItem().showDuckAiBack)
         }
     }
 

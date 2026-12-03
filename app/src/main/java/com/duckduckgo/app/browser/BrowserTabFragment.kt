@@ -4249,7 +4249,7 @@ class BrowserTabFragment :
                     viewModel.onDuckChatSidebarButtonPressed()
                 }
 
-                override fun onDuckAiHomeButtonPressed() {
+                override fun onDuckAiBackButtonPressed() {
                     browserActivity?.openSearchNewTabPage()
                 }
             },

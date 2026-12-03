@@ -21,12 +21,12 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.feature.toggles.api.Toggle.DefaultFeatureValue
 
-/** Gates the Home button in Duck.ai chat tabs, which opens the New Tab Page on Search. */
+/** Gates the back button in Duck.ai chat tabs, which opens the New Tab Page on Search. */
 @ContributesRemoteFeature(
     scope = AppScope::class,
-    featureName = "duckAiHomeButton",
+    featureName = "duckAiBackButton",
 )
-interface DuckAiHomeButtonFeature {
+interface DuckAiBackButtonFeature {
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun self(): Toggle
 }
