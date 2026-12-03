@@ -1,15 +1,16 @@
 name: Code review assistant
 
-# Runs android:code-review-assistant without a reviewer: on the code-review label or a
-# /code-review comment, on demand, and once a day to reconcile earlier reviews with the
-# comments on merged PRs.
+# Runs android:code-review-assistant without a reviewer: on a sample of
+# new PRs, on the code-review label or a /code-review comment, on demand, and once a day to
+# reconcile earlier reviews with the comments on merged PRs. PRs from dstack's
+# auto skill carry the `auto` label and are reviewed even when a bot opened them.
 # This repo is public, so the review's output goes to the internal records branch
 # of duckduckgo/claude-skills-factory-android. Only comment text filtered for
 # internal content leaves the review job, for the post job's log and the PR.
 
 on:
   pull_request:
-    types: [labeled, synchronize]
+    types: [opened, ready_for_review, labeled, synchronize]
     paths-ignore:
       - "**/res/values*/**"
       - "**/*.md"
@@ -66,6 +67,8 @@ jobs:
       post: ${{ steps.pick.outputs.post }}
       trigger: ${{ steps.pick.outputs.trigger }}
     steps:
+      # CODE_REVIEW_SAMPLE reviews one new PR in N by number; 0 turns automatic
+      # reviews off without touching reconcile or manual runs.
       - id: pick
         env:
           EVENT: ${{ github.event_name }}
@@ -73,10 +76,14 @@ jobs:
           INPUT_PR: ${{ inputs.pr }}
           INPUT_POST: ${{ inputs.post }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          DRAFT: ${{ github.event.pull_request.draft }}
           ACTION: ${{ github.event.action }}
           ADDED_LABEL: ${{ github.event.label.name }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          SAMPLE: ${{ vars.CODE_REVIEW_SAMPLE || '4' }}
+          POST_ALL: ${{ vars.CODE_REVIEW_POST_ALL || 'false' }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           IS_PR: ${{ github.event.issue.pull_request.url }}
           COMMENT_BODY: ${{ github.event.comment.body }}
@@ -94,15 +101,34 @@ jobs:
               ;;
             pull_request)
               mode=review; pr="$PR_NUMBER"
-              # GitHub skips pull_request events while a PR has conflicts, so a label added then
-              # never fires. The label stays on the PR until a review removes it, and the push
-              # that resolves the conflicts picks it up.
-              if { [ "$ACTION" = labeled ] && [ "$ADDED_LABEL" = code-review ]; } \
-                || { [ "$ACTION" = synchronize ] && grep -q '"code-review"' <<< "$LABELS"; }; then
+              if [ "$ACTION" = labeled ] && [ "$ADDED_LABEL" = code-review ]; then
                 trigger=label
                 post=true
+              elif [ "$ACTION" = synchronize ]; then
+                # GitHub skips pull_request events while a PR has conflicts, so a label added then
+                # never fires. The label stays until a review removes it, so the push that resolves
+                # the conflicts picks it up.
+                if grep -q '"code-review"' <<< "$LABELS"; then
+                  trigger=label
+                  post=true
+                else
+                  run=false
+                fi
               else
-                run=false
+                bot=false
+                if [ "$AUTHOR" = daxmobile ] || [[ "$AUTHOR" == *"[bot]" ]]; then bot=true; fi
+                # dstack labels its PRs a few seconds after opening them, so a
+                # bot's PR is reviewed on that label (or when it leaves draft with it), and
+                # every other PR when it opens.
+                if [ "$ACTION" = labeled ]; then
+                  if [ "$ADDED_LABEL" != auto ] || [ "$bot" = false ]; then run=false; fi
+                elif [ "$bot" = true ]; then
+                  if [ "$ACTION" != ready_for_review ] || ! grep -q '"auto"' <<< "$LABELS"; then run=false; fi
+                fi
+                if [ "$DRAFT" = true ] || [ "$SAMPLE" -eq 0 ] || [ $((pr % SAMPLE)) -ne 0 ]; then
+                  run=false
+                fi
+                if [ "$POST_ALL" = true ]; then post=true; fi
               fi
               if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then run=false; fi
               ;;
