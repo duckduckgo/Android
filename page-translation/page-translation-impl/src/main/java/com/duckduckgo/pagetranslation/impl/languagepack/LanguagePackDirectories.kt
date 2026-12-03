@@ -40,6 +40,8 @@ interface LanguagePackDirectories {
     fun getInstalledPairs(): Set<LanguagePair>
 
     fun getPairsWithOldDirectory(): Set<LanguagePair>
+
+    fun getPairsWithReplacedDirectory(): Set<LanguagePair>
 }
 
 @ContributesBinding(AppScope::class)
@@ -61,6 +63,13 @@ class RealLanguagePackDirectories @Inject constructor(
 
     override fun getPairsWithOldDirectory(): Set<LanguagePair> =
         getDirectoryNames().filter { it.endsWith(OLD_SUFFIX) }.mapNotNullTo(mutableSetOf()) { LanguagePair.fromKey(it.removeSuffix(OLD_SUFFIX)) }
+
+    override fun getPairsWithReplacedDirectory(): Set<LanguagePair> =
+        getDirectoryNames().filter {
+            it.endsWith(
+                REPLACED_SUFFIX,
+            )
+        }.mapNotNullTo(mutableSetOf()) { LanguagePair.fromKey(it.removeSuffix(REPLACED_SUFFIX)) }
 
     private fun getDirectoryNames(): List<String> = getPacksDirectory().listFiles()?.filter { it.isDirectory }?.map { it.name }.orEmpty()
 

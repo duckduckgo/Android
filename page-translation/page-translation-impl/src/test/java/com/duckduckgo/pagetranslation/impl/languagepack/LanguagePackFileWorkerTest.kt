@@ -63,6 +63,7 @@ class LanguagePackFileWorkerTest {
         packDirectory.createWithFile("current")
         oldDirectory.createWithFile("leftover")
         stagingDirectory.createWithFile("partial")
+        directories.getReplacedDirectory(PAIR).createWithFile("replaced")
 
         assertEquals(Result.success(), run(DELETE))
 

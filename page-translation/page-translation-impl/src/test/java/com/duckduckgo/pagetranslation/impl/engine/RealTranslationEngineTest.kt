@@ -69,6 +69,7 @@ class RealTranslationEngineTest {
         override fun getReplacedDirectory(pair: LanguagePair) = error("unused")
         override fun getInstalledPairs() = error("unused")
         override fun getPairsWithOldDirectory() = error("unused")
+        override fun getPairsWithReplacedDirectory() = error("unused")
     }
 
     private val engine = RealTranslationEngine(

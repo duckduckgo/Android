@@ -192,7 +192,8 @@ class RealLanguagePackScheduler @Inject constructor(
     override fun confirmDelete(pair: LanguagePair) = enqueueFileOperation(pair, REMOVE_OLD)
 
     override fun removeUnlisted(listedPairs: Set<LanguagePair>) {
-        (directories.getInstalledPairs() + directories.getPairsWithOldDirectory() - listedPairs).forEach { enqueueFileOperation(it, REMOVE) }
+        val pairsOnDisk = directories.getInstalledPairs() + directories.getPairsWithOldDirectory() + directories.getPairsWithReplacedDirectory()
+        (pairsOnDisk - listedPairs).forEach { enqueueFileOperation(it, REMOVE) }
     }
 
     override suspend fun updateOutdated(manifest: ModelsManifest) {

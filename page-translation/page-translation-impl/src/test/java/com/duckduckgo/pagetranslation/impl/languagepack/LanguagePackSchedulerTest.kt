@@ -366,6 +366,16 @@ class LanguagePackSchedulerTest {
     }
 
     @Test
+    fun removeAPackAnInterruptedUpdateLeftAsideWhenItsPairIsMissingFromTheList() {
+        directories.getReplacedDirectory(OTHER_PAIR).mkdirs()
+        directories.getReplacedDirectory(PAIR).mkdirs()
+
+        scheduler.removeUnlisted(setOf(PAIR))
+
+        assertEquals(listOf(OTHER_PAIR to REMOVE), getQueuedOperations())
+    }
+
+    @Test
     fun removeLeftoverDeletedPacks() {
         directories.getPackDirectory(PAIR).mkdirs()
         directories.getOldDirectory(DELETED_PAIR).mkdirs()
