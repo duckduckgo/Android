@@ -1701,7 +1701,7 @@ class RealPirJobsRunnerTest {
     }
 
     @Test
-    fun whenScanRecoversFromRendererDeathThenFiresPixelAndCompletesRun() = runTest {
+    fun whenScanRecoversFromRendererDeathThenRecordsTheDeathAndCompletesRun() = runTest {
         // Given
         whenever(mockPirRepository.getAllActiveBrokers()).thenReturn(listOf(testBrokerName))
         whenever(mockPirRepository.getAllUserProfileQueries()).thenReturn(testUserProfileQueries)
@@ -1729,6 +1729,7 @@ class RealPirJobsRunnerTest {
         // Then
         assertTrue(result.isSuccess)
         verify(mockPixelSender).reportRendererGone(executionType = MANUAL_INITIAL, didCrash = false)
+        verify(mockPirScanWideEvent).onRendererGoneRecovered(executionType = MANUAL_INITIAL, didCrash = false)
         verify(mockPirScanWideEvent).onScanCompleted(MANUAL_INITIAL)
         verify(mockPirScanWideEvent, never()).onRunFailed(any(), any(), anyOrNull())
     }

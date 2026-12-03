@@ -74,6 +74,8 @@ interface PirScanWideEvent {
 
     suspend fun onOptOutSkipped(executionType: PirExecutionType)
 
+    suspend fun onRendererGoneRecovered(executionType: PirExecutionType, didCrash: Boolean)
+
     suspend fun onRunFailed(executionType: PirExecutionType, reason: FailureReason, didCrash: Boolean? = null)
 
     suspend fun onRunCancelled(executionType: PirExecutionType, reason: CancellationReason)
@@ -222,6 +224,11 @@ class PirScanWideEventImpl @Inject constructor(
         stateFor(executionType).onOptOutSkipped()
     }
 
+    override suspend fun onRendererGoneRecovered(executionType: PirExecutionType, didCrash: Boolean) {
+        if (!isFeatureEnabled()) return
+        stateFor(executionType).onRendererGoneRecovered(didCrash)
+    }
+
     override suspend fun onRunFailed(
         executionType: PirExecutionType,
         reason: PirScanWideEvent.FailureReason,
@@ -314,12 +321,18 @@ class PirScanWideEventImpl @Inject constructor(
      * signal); the field therefore being absent on a flow means it was killed before the first
      * progress decile.
      */
-    private suspend fun recordStep(flowId: Long, stepName: String, elapsedMs: Long? = null) {
+    private suspend fun recordStep(
+        flowId: Long,
+        stepName: String,
+        elapsedMs: Long? = null,
+        extraMetadata: Map<String, String> = emptyMap(),
+    ) {
         val metadata = buildMap {
             put(KEY_LAST_STEP, stepName)
             // the permission prompt is shown after the scan starts, so the start value is stale for users who grant it
             put(KEY_NOTIFICATIONS_PERMISSION_GRANTED, areNotificationsEnabled().toString())
             elapsedMs?.let { put(KEY_LAST_STEP_ELAPSED, bucketedElapsedMs(it)) }
+            putAll(extraMetadata)
         }
         wideEventClient.flowStep(
             wideEventId = flowId,
@@ -354,6 +367,7 @@ class PirScanWideEventImpl @Inject constructor(
         private var optOutIntervalOpen: Boolean = false
         private var totalScanIntervalOpen: Boolean = false
         private var totalFlowIntervalOpen: Boolean = false
+        private var rendererGoneRecorded: Boolean = false
         private var runStartElapsedMs: Long = 0
 
         suspend fun onRunStarted(
@@ -559,6 +573,15 @@ class PirScanWideEventImpl @Inject constructor(
             }
         }
 
+        suspend fun onRendererGoneRecovered(didCrash: Boolean) {
+            mutex.withLock {
+                val flowId = cachedFlowId ?: return@withLock
+                if (rendererGoneRecorded) return@withLock
+                rendererGoneRecorded = true
+                recordStep(flowId, STEP_RENDERER_GONE, elapsedSinceStart(), mapOf(KEY_DID_CRASH to didCrash.toString()))
+            }
+        }
+
         suspend fun onRunFailed(reason: PirScanWideEvent.FailureReason, didCrash: Boolean?) {
             mutex.withLock {
                 val flowId = cachedFlowId ?: return@withLock
@@ -652,6 +675,7 @@ class PirScanWideEventImpl @Inject constructor(
             optOutIntervalOpen = false
             totalScanIntervalOpen = false
             totalFlowIntervalOpen = false
+            rendererGoneRecorded = false
             runStartElapsedMs = 0
         }
     }
@@ -685,7 +709,7 @@ class PirScanWideEventImpl @Inject constructor(
 
     companion object {
         private val TIMEOUT_DURATION = 8.hours
-        val DEFINITION_VERSION = WideEventDefinition.Version(minor = 0, patch = 2)
+        val DEFINITION_VERSION = WideEventDefinition.Version(minor = 0, patch = 3)
 
         const val WIDE_EVENT_NAME_MANUAL = "pir-initial-scan"
         const val WIDE_EVENT_NAME_SCHEDULED = "pir-scheduled-scan"
@@ -730,6 +754,7 @@ class PirScanWideEventImpl @Inject constructor(
         const val STEP_OPT_OUT_STARTED = "opt_out_started"
         const val STEP_OPT_OUT_COMPLETED = "opt_out_completed"
         const val STEP_OPT_OUT_SKIPPED = "opt_out_skipped"
+        const val STEP_RENDERER_GONE = "renderer_gone"
 
         const val INTERVAL_OPT_OUT_DURATION = "opt_out_duration_ms_bucketed"
         const val INTERVAL_TOTAL_SCAN_DURATION = "total_scan_duration_ms_bucketed"

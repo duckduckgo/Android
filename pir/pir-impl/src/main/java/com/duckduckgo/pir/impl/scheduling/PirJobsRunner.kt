@@ -258,6 +258,7 @@ class RealPirJobsRunner @Inject constructor(
                 pirScanWideEvent.onScanJobsResolved(executionType, actual)
             }
             val onRendererGoneCallback: suspend (Boolean) -> Unit = { didCrash ->
+                pirScanWideEvent.onRendererGoneRecovered(executionType = executionType, didCrash = didCrash)
                 pixelSender.reportRendererGone(executionType = executionType, didCrash = didCrash)
             }
             val totalScanJobs = executeScanJobs(

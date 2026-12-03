@@ -4,7 +4,7 @@
         "owners": ["karlenDimla", "landomen"],
         "meta": {
             "type": "android-pir-scheduled-scan",
-            "version": "0.2"
+            "version": "0.3"
         },
         "feature": {
             "name": "pir-scheduled-scan",
@@ -98,7 +98,8 @@
                             "scan_completed",
                             "opt_out_started",
                             "opt_out_completed",
-                            "opt_out_skipped"
+                            "opt_out_skipped",
+                            "renderer_gone"
                         ]
                     },
                     "last_step_elapsed_ms_bucketed": {
@@ -137,7 +138,7 @@
                     },
                     "did_crash": {
                         "type": "string",
-                        "description": "Only present on renderer_gone failures. true = the WebView renderer actually crashed; false = the system reclaimed it (e.g. low memory).",
+                        "description": "Present on renderer_gone failures and on runs with the renderer_gone step. true = the WebView renderer actually crashed; false = the system reclaimed it (e.g. low memory). When both apply, holds the value from the failure.",
                         "enum": ["true", "false"]
                     },
                     "cancellation_reason": "pirCancellationReason",
@@ -209,6 +210,11 @@
                     "step.opt_out_skipped": {
                         "type": "string",
                         "description": "Parameter present when the opt-out scheduling phase is skipped because there are no eligible form-opt-out brokers",
+                        "enum": ["true"]
+                    },
+                    "step.renderer_gone": {
+                        "type": "string",
+                        "description": "Parameter present when the shared WebView renderer died during the run and the run paused and resumed on new WebViews instead of failing. Recorded once per run, on the first recovered death. The run's status tells whether the recovery finished (SUCCESS), the renderer died again before any step completed (FAILURE renderer_gone), or the process was killed afterwards (UNKNOWN).",
                         "enum": ["true"]
                     },
                     "decile_0_10_duration_ms_bucketed": {
