@@ -23,9 +23,11 @@ import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.browsermode.api.BrowserModeStateHolder
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.AskAboutImageResult
+import com.duckduckgo.duckchat.api.AskAboutTabsResult
 import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.duckchat.api.toChatIdOrNull
@@ -65,6 +67,7 @@ class RealDuckAiAskActions @Inject constructor(
     private val browserNav: BrowserNav,
     private val context: Context,
     private val browserMode: BrowserMode,
+    private val browserModeStateHolder: BrowserModeStateHolder,
     private val dispatchers: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : DuckAiAskActions {
@@ -101,26 +104,43 @@ class RealDuckAiAskActions @Inject constructor(
         return AskAboutImageResult.AttachedToContextualChat
     }
 
-    override fun canAskAboutTabs(): Boolean =
-        duckChat.isEnabled() &&
-            duckChat.isNativeChatInputEnabled() &&
-            duckChatFeature.chatTabAttachments().isEnabled() &&
-            duckChatFeature.askDuckAiTabs().isEnabled()
-
-    override fun maxTabsPerChat(): Int = tabAttachmentRepository.limit()
-
-    override suspend fun askableTabs(tabIds: List<String>): List<String> =
-        withContext(dispatchers.io()) { tabAttachmentResolver.attachable(tabIds, browserMode).map { it.tabId } }
+    override suspend fun canAskAboutTabs(tabIds: List<String>): Boolean {
+        val limit = tabAttachmentRepository.limit()
+        return attachableTabs(tabIds, limit).size in 1..limit
+    }
 
     override suspend fun askAboutTabs(
         tabIds: List<String>,
         entryPoint: DuckChatEntryPoint,
-    ): Int {
-        val tabs = askableTabs(tabIds).take(maxTabsPerChat())
-        if (tabs.isEmpty()) return 0
-        openChat(pendingAttachments.put(PendingChatAttachment.Tabs(tabs, browserMode)), entryPoint)
-        return tabs.size
+    ): AskAboutTabsResult {
+        val limit = tabAttachmentRepository.limit()
+        val tabs = attachableTabs(tabIds, limit)
+        return when {
+            tabs.isEmpty() -> AskAboutTabsResult.NothingAttachable
+            tabs.size > limit -> AskAboutTabsResult.TooMany
+            // The chat would open in the mode that is active now, which drops tabs looked up in this one.
+            browserModeStateHolder.currentMode.value != browserMode -> AskAboutTabsResult.NothingAttachable
+            else -> {
+                openChat(pendingAttachments.put(PendingChatAttachment.Tabs(tabs, browserMode)), entryPoint)
+                AskAboutTabsResult.Opened
+            }
+        }
     }
+
+    // One tab past the limit is enough to tell the selection is too big, so the pages of the rest are not read.
+    private suspend fun attachableTabs(
+        tabIds: List<String>,
+        limit: Int,
+    ): List<String> {
+        if (!isAskAboutTabsEnabled()) return emptyList()
+        return withContext(dispatchers.io()) { tabAttachmentResolver.firstAttachable(tabIds, limit + 1, browserMode).map { it.tabId } }
+    }
+
+    private fun isAskAboutTabsEnabled(): Boolean =
+        duckChat.isEnabled() &&
+            duckChat.isNativeChatInputEnabled() &&
+            duckChatFeature.chatTabAttachments().isEnabled() &&
+            duckChatFeature.askDuckAiTabs().isEnabled()
 
     private suspend fun openChat(
         token: String,

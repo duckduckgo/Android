@@ -114,10 +114,6 @@
     <string name="searchBoxWidgetLabel">Search Bar</string>
 
     <!-- Ask Duck.ai about open tabs, from the tab switcher -->
-    <plurals name="askAboutPagesLimitMessage">
-        <item quantity="one" instruction="%1$d is the most pages that can be attached to one Duck.ai chat">You can ask about up to %1$d page at a time</item>
-        <item quantity="other" instruction="%1$d is the most pages that can be attached to one Duck.ai chat">You can ask about up to %1$d pages at a time</item>
-    </plurals>
     <string name="askAboutPagesNotAttachableMessage" instruction="Shown when none of the pages the user chose could be attached to a new Duck.ai chat">These pages can’t be attached yet</string>
 
 </resources>

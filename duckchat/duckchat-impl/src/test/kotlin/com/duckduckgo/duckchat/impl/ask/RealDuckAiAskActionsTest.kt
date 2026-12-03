@@ -25,8 +25,10 @@ import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
+import com.duckduckgo.browsermode.api.BrowserModeStateHolder
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.AskAboutImageResult
+import com.duckduckgo.duckchat.api.AskAboutTabsResult
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.clienttools.CachedTabPages
@@ -103,6 +105,9 @@ class RealDuckAiAskActionsTest {
     private val contextualChatInProgress: ContextualChatInProgress = mock()
     private val chatStore: DuckAiChatStore = mock()
 
+    private val activeMode = MutableStateFlow(BrowserMode.FIRE)
+    private val browserModeStateHolder: BrowserModeStateHolder = mock { on { currentMode } doReturn activeMode }
+
     private val testee = RealDuckAiAskActions(
         duckChat = duckChat,
         duckChatFeature = duckChatFeature,
@@ -117,6 +122,7 @@ class RealDuckAiAskActionsTest {
         browserNav = browserNav,
         context = context,
         browserMode = BrowserMode.FIRE,
+        browserModeStateHolder = browserModeStateHolder,
         dispatchers = coroutineRule.testDispatcherProvider,
         appCoroutineScope = coroutineRule.testScope,
     )
@@ -414,66 +420,75 @@ class RealDuckAiAskActionsTest {
     private fun pendingImage() = pendingAttachments.take(openedLaunch().token, BrowserMode.FIRE) as PendingChatAttachment.Image
 
     @Test
-    fun whenEverythingIsEnabledThenCanAskAboutTabs() {
-        assertTrue(testee.canAskAboutTabs())
-    }
-
-    @Test
-    fun whenDuckAiIsDisabledThenCannotAskAboutTabs() {
-        whenever(duckChat.isEnabled()).thenReturn(false)
-
-        assertFalse(testee.canAskAboutTabs())
-    }
-
-    @Test
-    fun whenNativeChatInputIsDisabledThenCannotAskAboutTabs() {
-        whenever(duckChat.isNativeChatInputEnabled()).thenReturn(false)
-
-        assertFalse(testee.canAskAboutTabs())
-    }
-
-    @Test
-    fun whenTabAttachmentsAreDisabledThenCannotAskAboutTabs() {
-        duckChatFeature.chatTabAttachments().setRawStoredState(State(enable = false))
-
-        assertFalse(testee.canAskAboutTabs())
-    }
-
-    @Test
-    fun whenTabsFlagIsDisabledThenCannotAskAboutTabs() {
-        duckChatFeature.askDuckAiTabs().setRawStoredState(State(enable = false))
-
-        assertFalse(testee.canAskAboutTabs())
-    }
-
-    @Test
-    fun whenTabsHaveCachedPagesThenTheyAreAskableInTheGivenOrder() = runTest {
-        givenTabsOnCachedPages(fireTabs, "tab-a", "tab-b")
-
-        assertEquals(listOf("tab-b", "tab-a"), testee.askableTabs(listOf("tab-b", "tab-a")))
-    }
-
-    @Test
-    fun whenTabHasNoCachedPageThenItIsNotAskable() = runTest {
+    fun whenATabHasACachedPageThenCanAskAboutTabs() = runTest {
         givenTabsOnCachedPages(fireTabs, "tab-a")
+
+        assertTrue(testee.canAskAboutTabs(listOf("tab-uncached", "tab-a")))
+    }
+
+    @Test
+    fun whenMoreTabsCanBeAttachedThanOneChatTakesThenCannotAskAboutTabs() = runTest {
+        duckChatFeature.chatTabAttachments().setRawStoredState(State(enable = true, settings = """{"maxTabs":2}"""))
+        givenTabsOnCachedPages(fireTabs, "tab-a", "tab-b", "tab-c")
+
+        assertTrue(testee.canAskAboutTabs(listOf("tab-a", "tab-b")))
+        assertFalse(testee.canAskAboutTabs(listOf("tab-a", "tab-b", "tab-c")))
+    }
+
+    @Test
+    fun whenNoTabHasACachedPageThenCannotAskAboutTabs() = runTest {
         whenever(fireTabs.getTab("tab-uncached")).thenReturn(TabEntity(tabId = "tab-uncached", url = "https://example.com/tab-uncached"))
 
-        assertEquals(listOf("tab-a"), testee.askableTabs(listOf("tab-uncached", "tab-a")))
+        assertFalse(testee.canAskAboutTabs(listOf("tab-uncached")))
     }
 
     @Test
-    fun whenTabIsOpenInAnotherBrowserModeThenItIsNotAskable() = runTest {
-        givenTabsOnCachedPages(fireTabs, "tab-a")
+    fun whenTabIsOpenInAnotherBrowserModeThenCannotAskAboutIt() = runTest {
         givenTabsOnCachedPages(regularTabs, "tab-regular")
 
-        assertEquals(listOf("tab-a"), testee.askableTabs(listOf("tab-regular", "tab-a")))
+        assertFalse(testee.canAskAboutTabs(listOf("tab-regular")))
     }
 
     @Test
-    fun whenAskingAboutTabsThenNewChatOpensWithATokenForTheAskableOnes() = runTest {
+    fun whenDuckAiIsDisabledThenCannotAskAboutTabs() = runTest {
+        givenTabsOnCachedPages(fireTabs, "tab-a")
+        whenever(duckChat.isEnabled()).thenReturn(false)
+
+        assertFalse(testee.canAskAboutTabs(listOf("tab-a")))
+    }
+
+    @Test
+    fun whenNativeChatInputIsDisabledThenCannotAskAboutTabs() = runTest {
+        givenTabsOnCachedPages(fireTabs, "tab-a")
+        whenever(duckChat.isNativeChatInputEnabled()).thenReturn(false)
+
+        assertFalse(testee.canAskAboutTabs(listOf("tab-a")))
+    }
+
+    @Test
+    fun whenTabAttachmentsAreDisabledThenCannotAskAboutTabs() = runTest {
+        givenTabsOnCachedPages(fireTabs, "tab-a")
+        duckChatFeature.chatTabAttachments().setRawStoredState(State(enable = false))
+
+        assertFalse(testee.canAskAboutTabs(listOf("tab-a")))
+    }
+
+    @Test
+    fun whenTabsFlagIsDisabledThenCannotAskAboutTabs() = runTest {
+        givenTabsOnCachedPages(fireTabs, "tab-a")
+        duckChatFeature.askDuckAiTabs().setRawStoredState(State(enable = false))
+
+        assertFalse(testee.canAskAboutTabs(listOf("tab-a")))
+    }
+
+    @Test
+    fun whenAskingAboutTabsThenNewChatOpensWithATokenForTheAttachableOnesInTheGivenOrder() = runTest {
         givenTabsOnCachedPages(fireTabs, "tab-a", "tab-b")
 
-        assertEquals(2, testee.askAboutTabs(listOf("tab-b", "tab-uncached", "tab-a"), DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE))
+        assertEquals(
+            AskAboutTabsResult.Opened,
+            testee.askAboutTabs(listOf("tab-b", "tab-uncached", "tab-a"), DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE),
+        )
 
         val launch = openedLaunch()
         assertEquals(PendingChatAttachment.Tabs(listOf("tab-b", "tab-a"), BrowserMode.FIRE), pendingAttachments.take(launch.token, BrowserMode.FIRE))
@@ -482,16 +497,26 @@ class RealDuckAiAskActionsTest {
     }
 
     @Test
-    fun whenAskingAboutMoreTabsThanOneChatTakesThenOnlyTheFirstOnesAreAttached() = runTest {
+    fun whenMoreTabsCanBeAttachedThanOneChatTakesThenTooManyAndNothingOpens() = runTest {
         duckChatFeature.chatTabAttachments().setRawStoredState(State(enable = true, settings = """{"maxTabs":2}"""))
         givenTabsOnCachedPages(fireTabs, "tab-a", "tab-b", "tab-c")
 
-        assertEquals(2, testee.maxTabsPerChat())
-        assertEquals(2, testee.askAboutTabs(listOf("tab-a", "tab-b", "tab-c"), DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE))
+        assertEquals(
+            AskAboutTabsResult.TooMany,
+            testee.askAboutTabs(listOf("tab-a", "tab-b", "tab-c"), DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE),
+        )
+
+        verifyNoInteractions(browserNav, context)
+    }
+
+    @Test
+    fun whenOnlyTabsThatCannotBeAttachedGoPastTheLimitThenTheChatOpens() = runTest {
+        duckChatFeature.chatTabAttachments().setRawStoredState(State(enable = true, settings = """{"maxTabs":2}"""))
+        givenTabsOnCachedPages(fireTabs, "tab-a", "tab-b")
 
         assertEquals(
-            PendingChatAttachment.Tabs(listOf("tab-a", "tab-b"), BrowserMode.FIRE),
-            pendingAttachments.take(openedLaunch().token, BrowserMode.FIRE),
+            AskAboutTabsResult.Opened,
+            testee.askAboutTabs(listOf("tab-a", "tab-uncached", "tab-b"), DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE),
         )
     }
 
@@ -505,13 +530,37 @@ class RealDuckAiAskActionsTest {
     }
 
     @Test
-    fun whenNoTabIsAskableThenZeroAndNothingOpens() = runTest {
+    fun whenNoTabCanBeAttachedThenNothingAttachableAndNothingOpens() = runTest {
         givenTabsOnCachedPages(regularTabs, "tab-regular")
 
-        assertEquals(0, testee.askAboutTabs(listOf("tab-regular", "tab-unknown"), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS))
+        assertEquals(
+            AskAboutTabsResult.NothingAttachable,
+            testee.askAboutTabs(listOf("tab-regular", "tab-unknown"), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS),
+        )
 
         verifyNoInteractions(browserNav, context)
         verify(duckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenTheBrowserModeChangedBeforeTheLaunchThenNothingAttachableAndNothingOpens() = runTest {
+        givenTabsOnCachedPages(fireTabs, "tab-a")
+        activeMode.value = BrowserMode.REGULAR
+
+        assertEquals(AskAboutTabsResult.NothingAttachable, testee.askAboutTabs(listOf("tab-a"), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS))
+
+        verifyNoInteractions(browserNav, context)
+        verify(duckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenAskingAboutTabsIsOffThenNothingAttachableAndNothingOpens() = runTest {
+        givenTabsOnCachedPages(fireTabs, "tab-a")
+        duckChatFeature.askDuckAiTabs().setRawStoredState(State(enable = false))
+
+        assertEquals(AskAboutTabsResult.NothingAttachable, testee.askAboutTabs(listOf("tab-a"), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS))
+
+        verifyNoInteractions(browserNav, context)
     }
 
     private suspend fun givenTabsOnCachedPages(

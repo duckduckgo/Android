@@ -30,23 +30,31 @@ interface DuckAiAskActions {
      */
     suspend fun askAboutImage(imageUrl: String, isDesktop: Boolean, tabId: String): AskAboutImageResult
 
-    /** Whether a new chat about open tabs can be offered at all. Cheap and synchronous. */
-    fun canAskAboutTabs(): Boolean
-
-    /** The most tabs one chat takes. */
-    fun maxTabsPerChat(): Int
+    /**
+     * Whether "Ask Duck.ai" can be offered for [tabIds]: true when at least one of them can be attached right now, and no more of
+     * them than one chat takes.
+     * Only tabs open in the host activity's browser mode qualify. False when asking about tabs is turned off.
+     */
+    suspend fun canAskAboutTabs(tabIds: List<String>): Boolean
 
     /**
-     * Of [tabIds], in the same order, the tabs whose page can be attached right now.
-     * Only tabs open in the host activity's browser mode qualify.
+     * Opens a new chat, in the host activity's browser mode, with the ones of [tabIds] that can be attached.
+     * Opens nothing when none can, when more can than one chat takes, or when that mode stopped being the active one while the
+     * tabs were looked up.
      */
-    suspend fun askableTabs(tabIds: List<String>): List<String>
+    suspend fun askAboutTabs(tabIds: List<String>, entryPoint: DuckChatEntryPoint): AskAboutTabsResult
+}
 
-    /**
-     * Opens a new chat with the askable ones of [tabIds] attached, up to [maxTabsPerChat], in the host activity's browser mode.
-     * Returns how many tabs it attached; 0 means nothing was opened.
-     */
-    suspend fun askAboutTabs(tabIds: List<String>, entryPoint: DuckChatEntryPoint): Int
+/** What [DuckAiAskActions.askAboutTabs] did. */
+sealed interface AskAboutTabsResult {
+    /** A new chat opened with the tabs attached. */
+    data object Opened : AskAboutTabsResult
+
+    /** Nothing opened: more tabs can be attached than one chat takes. */
+    data object TooMany : AskAboutTabsResult
+
+    /** Nothing opened: none of the tabs can be attached, or the host activity's browser mode is no longer the active one. */
+    data object NothingAttachable : AskAboutTabsResult
 }
 
 /** The result of [DuckAiAskActions.askAboutImage]. */

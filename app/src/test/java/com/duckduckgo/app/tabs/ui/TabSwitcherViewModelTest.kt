@@ -75,6 +75,7 @@ import com.duckduckgo.common.test.blockingObserve
 import com.duckduckgo.common.ui.DuckDuckGoTheme
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeature
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
+import com.duckduckgo.duckchat.api.AskAboutTabsResult
 import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiSessionCallback
@@ -1348,7 +1349,7 @@ class TabSwitcherViewModelTest {
     @Test
     fun whenAskAboutPageTappedThenChatOpenedAboutThatTabAndSwitcherClosed() = runTest {
         givenTabsCanBeAskedAbout(askableTabIds = listOf("1"))
-        whenever(mockDuckAiAskActions.askAboutTabs(listOf("1"), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS)).thenReturn(1)
+        whenever(mockDuckAiAskActions.askAboutTabs(listOf("1"), DuckChatEntryPoint.TAB_SWITCHER_LONG_PRESS)).thenReturn(AskAboutTabsResult.Opened)
 
         testee.onTabContextMenuItemClicked("1", TabContextMenuAction.ASK_ABOUT_PAGE)
 
@@ -1360,7 +1361,7 @@ class TabSwitcherViewModelTest {
     @Test
     fun whenAskAboutPageTappedAndNoTabAttachedThenMessageShownAndSwitcherStaysOpen() = runTest {
         givenTabsCanBeAskedAbout(askableTabIds = listOf("1"))
-        whenever(mockDuckAiAskActions.askAboutTabs(any(), any())).thenReturn(0)
+        whenever(mockDuckAiAskActions.askAboutTabs(any(), any())).thenReturn(AskAboutTabsResult.NothingAttachable)
 
         testee.onTabContextMenuItemClicked("1", TabContextMenuAction.ASK_ABOUT_PAGE)
 
@@ -1379,9 +1380,8 @@ class TabSwitcherViewModelTest {
         // Each activity's actions only know the tabs of that activity's browser mode.
         givenTabsCanBeAskedAbout(askableTabIds = listOf("1"))
         val fireAskActions: DuckAiAskActions = mock()
-        whenever(fireAskActions.canAskAboutTabs()).thenReturn(true)
-        whenever(fireAskActions.askableTabs(listOf("fire"))).thenReturn(listOf("fire"))
-        whenever(fireAskActions.askAboutTabs(any(), any())).thenReturn(1)
+        whenever(fireAskActions.canAskAboutTabs(listOf("fire"))).thenReturn(true)
+        whenever(fireAskActions.askAboutTabs(any(), any())).thenReturn(AskAboutTabsResult.Opened)
 
         currentModeFlow.value = BrowserMode.FIRE
         advanceUntilIdle()
@@ -1407,35 +1407,42 @@ class TabSwitcherViewModelTest {
     }
 
     @Test
-    fun whenWebPageTabSelectedThenAskAboutSelectedTabsIsVisibleOnlyWhileAskingAboutTabsIsEnabled() {
-        val tabItems = listOf(
-            SelectableTab(TabEntity("1", "http://cnn.com"), true),
-            SelectableTab(TabEntity("2"), true),
-        )
-        val viewState = ViewState(tabItems = TabItems.Loaded(tabItems), mode = Selection(listOf("1", "2")), isAskAboutTabsEnabled = true)
+    fun whenSelectedTabsCanBeAskedAboutThenAskAboutSelectedTabsIsVisible() {
+        val tabItems = listOf(SelectableTab(TabEntity("1", "http://cnn.com"), true))
+        val viewState = ViewState(tabItems = TabItems.Loaded(tabItems), mode = Selection(listOf("1")), canAskAboutSelectedTabs = true)
 
         assertTrue(viewState.dynamicInterface.isAskAboutSelectedTabsVisible)
-        assertFalse(viewState.copy(isAskAboutTabsEnabled = false).dynamicInterface.isAskAboutSelectedTabsVisible)
+        assertFalse(viewState.copy(canAskAboutSelectedTabs = false).dynamicInterface.isAskAboutSelectedTabsVisible)
     }
 
     @Test
-    fun whenNoTabSelectedThenAskAboutSelectedTabsIsHidden() {
-        val tabItems = listOf(SelectableTab(TabEntity("1", "http://cnn.com"), false))
-        val viewState = ViewState(tabItems = TabItems.Loaded(tabItems), mode = Selection(emptyList()), isAskAboutTabsEnabled = true)
+    fun whenSelectionChangesThenAskAboutSelectedTabsFollowsWhetherItCanBeAttached() = runTest {
+        givenTabsCanBeAskedAbout(askableTabIds = listOf("1"))
+        testee.onSelectionModeRequested()
 
-        assertFalse(viewState.dynamicInterface.isAskAboutSelectedTabsVisible)
+        testee.onTabSelected("2")
+        assertFalse(testee.viewState.value.dynamicInterface.isAskAboutSelectedTabsVisible)
+
+        testee.onTabSelected("1")
+        assertTrue(testee.viewState.value.dynamicInterface.isAskAboutSelectedTabsVisible)
+
+        testee.onTabSelected("1")
+        assertFalse(testee.viewState.value.dynamicInterface.isAskAboutSelectedTabsVisible)
+        verify(mockDuckAiAskActions).canAskAboutTabs(listOf("2", "1"))
     }
 
     @Test
-    fun whenOnlyNewTabPagesSelectedThenAskAboutSelectedTabsIsHidden() {
-        val tabItems = listOf(
-            SelectableTab(TabEntity("1"), true),
-            SelectableTab(TabEntity("2"), true),
-            SelectableTab(TabEntity("3", "http://cnn.com"), false),
-        )
-        val viewState = ViewState(tabItems = TabItems.Loaded(tabItems), mode = Selection(listOf("1", "2")), isAskAboutTabsEnabled = true)
+    fun whenSelectionMenuOpensThenAskAboutSelectedTabsPicksUpAPageSavedSinceTheSelection() = runTest {
+        val askableTabIds = mutableListOf<String>()
+        givenTabsCanBeAskedAbout(askableTabIds = askableTabIds)
+        testee.onSelectionModeRequested()
+        testee.onTabSelected("1")
+        assertFalse(testee.viewState.value.dynamicInterface.isAskAboutSelectedTabsVisible)
 
-        assertFalse(viewState.dynamicInterface.isAskAboutSelectedTabsVisible)
+        askableTabIds += "1"
+        testee.onMenuOpened()
+
+        assertTrue(testee.viewState.value.dynamicInterface.isAskAboutSelectedTabsVisible)
     }
 
     @Test
@@ -1461,8 +1468,7 @@ class TabSwitcherViewModelTest {
     @Test
     fun whenAskAboutSelectedTabsTappedThenChatOpenedAboutSelectedWebPageTabsAndSwitcherClosed() = runTest {
         givenTabsCanBeAskedAbout(askableTabIds = listOf("1", "2"))
-        whenever(mockDuckAiAskActions.maxTabsPerChat()).thenReturn(2)
-        whenever(mockDuckAiAskActions.askAboutTabs(any(), any())).thenReturn(2)
+        whenever(mockDuckAiAskActions.askAboutTabs(any(), any())).thenReturn(AskAboutTabsResult.Opened)
         testee.onSelectionModeRequested()
         testee.onSelectAllTabs()
 
@@ -1474,25 +1480,22 @@ class TabSwitcherViewModelTest {
     }
 
     @Test
-    fun whenMoreWebPageTabsSelectedThanOneChatTakesThenLimitMessageShownAndSelectionKept() = runTest {
+    fun whenMoreTabsCanBeAttachedThanOneChatTakesThenNothingShownAndSelectionKept() = runTest {
         givenTabsCanBeAskedAbout(askableTabIds = listOf("1", "2"))
-        whenever(mockDuckAiAskActions.maxTabsPerChat()).thenReturn(1)
+        whenever(mockDuckAiAskActions.askAboutTabs(any(), any())).thenReturn(AskAboutTabsResult.TooMany)
         testee.onSelectionModeRequested()
         testee.onSelectAllTabs()
 
         testee.onAskAboutSelectedTabs()
 
-        verify(mockCommandObserver).onChanged(commandCaptor.capture())
-        assertEquals(listOf<Command>(Command.ShowAskAboutTabsLimitMessage(limit = 1)), commandCaptor.allValues)
-        verify(mockDuckAiAskActions, never()).askAboutTabs(any(), any())
+        verify(mockCommandObserver, never()).onChanged(any())
         assertEquals(Selection(tabList.map { it.tabId }), testee.viewState.value.mode)
     }
 
     @Test
     fun whenAskAboutSelectedTabsTappedAndNoTabAttachedThenMessageShownAndSelectionKept() = runTest {
         givenTabsCanBeAskedAbout(askableTabIds = emptyList())
-        whenever(mockDuckAiAskActions.maxTabsPerChat()).thenReturn(2)
-        whenever(mockDuckAiAskActions.askAboutTabs(any(), any())).thenReturn(0)
+        whenever(mockDuckAiAskActions.askAboutTabs(any(), any())).thenReturn(AskAboutTabsResult.NothingAttachable)
         testee.onSelectionModeRequested()
         testee.onTabSelected("1")
 
@@ -3395,9 +3398,8 @@ class TabSwitcherViewModelTest {
         askableTabIds: List<String>,
         available: Boolean = true,
     ) {
-        whenever(mockDuckAiAskActions.canAskAboutTabs()).thenReturn(available)
-        whenever(mockDuckAiAskActions.askableTabs(any())).thenAnswer { invocation ->
-            invocation.getArgument<List<String>>(0).filter { it in askableTabIds }
+        whenever(mockDuckAiAskActions.canAskAboutTabs(any())).thenAnswer { invocation ->
+            available && invocation.getArgument<List<String>>(0).any { it in askableTabIds }
         }
         givenTabLongPressMenuEnabled(true)
         testee.onDuckAiAskActionsAvailable(mockDuckAiAskActions)

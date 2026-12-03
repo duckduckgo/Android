@@ -70,6 +70,7 @@ import com.duckduckgo.common.utils.SingleLiveEvent
 import com.duckduckgo.common.utils.baseHost
 import com.duckduckgo.common.utils.extensions.combine
 import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.duckchat.api.AskAboutTabsResult
 import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiSessionCallback
@@ -86,6 +87,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -173,8 +175,7 @@ class TabSwitcherViewModel @Inject constructor(
     // Not injected: the actions are bound to one activity's browser mode, and this view model outlives the activity
     // that a mode toggle recreates, so it would keep asking in the mode the tab manager opened in.
     private val duckAiAskActions = MutableStateFlow<DuckAiAskActions?>(null)
-
-    private var askableTabIds = emptySet<String>()
+    private val selectionMenuOpens = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     init {
         viewModelScope.launch {
@@ -205,15 +206,14 @@ class TabSwitcherViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            duckAiAskActions.filterNotNull().collectLatest { askActions ->
-                val canAskAboutTabs = askActions.canAskAboutTabs()
-                askableTabIds = emptySet()
-                _viewState.update { it.copy(isAskAboutTabsEnabled = canAskAboutTabs) }
-                if (!canAskAboutTabs) return@collectLatest
-                tabRepositoryFlow.flatMapLatest { it.flowTabs.debounce(100.milliseconds) }.collectLatest { tabs ->
-                    askableTabIds = askActions.askableTabs(tabs.map { it.tabId }).toSet()
+            val selectedTabs = _viewState.map { (it.mode as? Selection)?.selectedTabs.orEmpty() }.distinctUntilChanged()
+            // Page saves don't emit, so opening the menu checks again for a page saved since the selection last changed.
+            val menuOpens = selectionMenuOpens.onStart { emit(Unit) }
+            combine(duckAiAskActions.filterNotNull(), selectedTabs, menuOpens) { askActions, tabIds, _ -> askActions to tabIds }
+                .collectLatest { (askActions, tabIds) ->
+                    val canAsk = tabIds.isNotEmpty() && askActions.canAskAboutTabs(tabIds)
+                    _viewState.update { it.copy(canAskAboutSelectedTabs = canAsk) }
                 }
-            }
         }
     }
 
@@ -296,7 +296,6 @@ class TabSwitcherViewModel @Inject constructor(
         data object SwitchToRegularModeAndClose : Command()
         data object ShowDuckAiChatsMenu : Command()
         data object ShowTabsNotAttachableMessage : Command()
-        data class ShowAskAboutTabsLimitMessage(val limit: Int) : Command()
 
         /**
          * Closes the tab manager and shows [tabId], growing it in with [motion].
@@ -463,17 +462,11 @@ class TabSwitcherViewModel @Inject constructor(
         pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI)
         pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_ASK_DUCK_AI_DAILY, type = Daily())
 
-        val limit = duckAiAskActions.value?.maxTabsPerChat() ?: return
         val selectedTabIds = tabs
             .filterIsInstance<SelectableTab>()
             .filter { it.isSelected && !it.isNewTabPage }
             .map { it.id }
-
-        if (selectedTabIds.size > limit) {
-            command.value = Command.ShowAskAboutTabsLimitMessage(limit)
-        } else {
-            askAboutTabs(selectedTabIds, DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE)
-        }
+        askAboutTabs(selectedTabIds, DuckChatEntryPoint.TAB_SWITCHER_SELECT_MODE)
     }
 
     fun undoBookmarkAction() {
@@ -560,8 +553,11 @@ class TabSwitcherViewModel @Inject constructor(
         duckAiAskActions.value = askActions
     }
 
-    fun tabContextMenu(tabId: String): TabContextMenu? {
-        if (!isTabLongPressMenuEnabled || viewState.value.mode is Selection) return null
+    fun hasTabContextMenu(tabId: String): Boolean =
+        isTabLongPressMenuEnabled && viewState.value.mode !is Selection && tabs.any { it.id == tabId }
+
+    suspend fun tabContextMenu(tabId: String): TabContextMenu? {
+        if (!hasTabContextMenu(tabId)) return null
         val tab = tabs.firstOrNull { it.id == tabId } ?: return null
         return TabContextMenu(
             tabId = tabId,
@@ -569,7 +565,7 @@ class TabSwitcherViewModel @Inject constructor(
             showShare = !tab.isNewTabPage,
             showBookmark = !tab.isNewTabPage,
             showCloseOthers = tabs.size > 1,
-            showAskAboutPage = tabId in askableTabIds,
+            showAskAboutPage = duckAiAskActions.value?.canAskAboutTabs(listOf(tabId)) == true,
         )
     }
 
@@ -611,7 +607,12 @@ class TabSwitcherViewModel @Inject constructor(
     ) {
         val askActions = duckAiAskActions.value ?: return
         viewModelScope.launch {
-            command.value = if (askActions.askAboutTabs(tabIds, entryPoint) > 0) Command.Close else Command.ShowTabsNotAttachableMessage
+            when (askActions.askAboutTabs(tabIds, entryPoint)) {
+                AskAboutTabsResult.Opened -> command.value = Command.Close
+                // The menu only offers the row up to the limit, so going past it means the pages changed since it opened.
+                AskAboutTabsResult.TooMany -> Unit
+                AskAboutTabsResult.NothingAttachable -> command.value = Command.ShowTabsNotAttachableMessage
+            }
         }
     }
 
@@ -755,6 +756,7 @@ class TabSwitcherViewModel @Inject constructor(
 
     fun onMenuOpened() {
         if (viewState.value.mode is Selection) {
+            selectionMenuOpens.tryEmit(Unit)
             pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_PRESSED)
         } else {
             pixel.fire(AppPixelName.TAB_MANAGER_MENU_PRESSED)
@@ -1017,7 +1019,7 @@ class TabSwitcherViewModel @Inject constructor(
         val isBrowserModeToggleVisible: Boolean = false,
         val isFireTabsPromoVisible: Boolean = false,
         val isDuckAiChatsMenuEnabled: Boolean = false,
-        val isAskAboutTabsEnabled: Boolean = false,
+        val canAskAboutSelectedTabs: Boolean = false,
     ) {
         val tabSwitcherItems: List<TabSwitcherItem> = tabItems.itemsOrEmpty
         val tabs: List<Tab> = tabSwitcherItems.filterIsInstance<Tab>()
@@ -1078,8 +1080,7 @@ class TabSwitcherViewModel @Inject constructor(
                     backButtonType = BackButtonType.CLOSE,
                     layoutMenuMode = LayoutMode.HIDDEN,
                     isBottomBarVisible = false,
-                    isAskAboutSelectedTabsVisible = isAskAboutTabsEnabled &&
-                        tabs.any { it is SelectableTab && it.isSelected && !it.isNewTabPage },
+                    isAskAboutSelectedTabsVisible = canAskAboutSelectedTabs,
                 )
             }
         }
