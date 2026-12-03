@@ -73,7 +73,7 @@ sealed interface BatchTranslation {
  * A caller that's canceled while its call waits drops it. A call that's already running finishes and its result is dropped.
  */
 interface TranslationEngine {
-    /** Returns null when page translation is off, translate-kit isn't loaded or it detects no language. */
+    /** Returns null when page translation is off, translate-kit isn't loaded, or it detects no language or fails. */
     suspend fun detectLanguage(text: String, isVisible: () -> Boolean): Detection?
 
     /** Translates [units] with [pair]'s installed language pack, replacing another pair's loaded translator. */
@@ -121,7 +121,13 @@ class RealTranslationEngine @Inject constructor(
     override suspend fun detectLanguage(text: String, isVisible: () -> Boolean): Detection? = runCall(isVisible) {
         if (!library.init()) return@runCall null
 
-        val result = library.detectLanguage(text)
+        // runs on every page load with the page's own text, so a failure must only cost that page its offer
+        val result = try {
+            library.detectLanguage(text)
+        } catch (e: RuntimeException) {
+            logcat(ERROR) { "Page translation language detection failed: ${e.asLog()}" }
+            return@runCall null
+        }
         result.language?.let { Detection(it, result.isReliable) }
     }
 
@@ -145,7 +151,7 @@ class RealTranslationEngine @Inject constructor(
     }
 
     private fun getTranslator(pair: LanguagePair): Translator? {
-        val packDirectory = directories.getPackDirectory(pair.key)
+        val packDirectory = directories.getPackDirectory(pair)
 
         // a loaded translator must stop translating once page translation is turned off or its pack is deleted
         val canTranslate = library.init() && packDirectory.exists()
@@ -162,7 +168,10 @@ class RealTranslationEngine @Inject constructor(
         } catch (e: IllegalArgumentException) {
             logcat(ERROR) { "Page translation language pack failed to load: ${e.asLog()}" }
             failedPackVersion = packVersion
-            scheduler.removeIfCorrupted(pair.key)
+            scheduler.removeIfCorrupted(pair)
+            null
+        } catch (e: RuntimeException) {
+            logcat(ERROR) { "Page translation language pack couldn't be loaded: ${e.asLog()}" }
             null
         }
     }

@@ -23,6 +23,7 @@ import android.content.IntentFilter
 import com.duckduckgo.common.utils.extensions.registerNotExportedReceiver
 import com.duckduckgo.di.scopes.VpnScope
 import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.service.VpnServiceCallbacks
 import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor
 import com.duckduckgo.networkprotection.impl.NetPVpnFeature
@@ -66,7 +67,7 @@ class NetPTimezoneMonitor @Inject constructor(
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 val pendingResult = goAsync()
                 execAsync(pendingResult) {
-                    vpnFeaturesRegistry.refreshFeature(NetPVpnFeature.NETP_VPN)
+                    vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.TIMEZONE_CHANGE)
                 }
             }
         }

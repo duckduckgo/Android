@@ -14,14 +14,12 @@ Without AI".
 - `ai-duckai-off` the Duck.ai switch off hides the mode choice, the shortcuts, the start-chat button and every Duck.ai browser menu item.
 - `ai-shortcuts` Duck.ai Shortcuts: Browser Menu, Address Bar, Voice Search, Voice Chat.
 - `ai-without-ai` "Use DuckDuckGo Without AI" turns Duck.ai off, sets Search Assist to Never and hides AI images in one tap.
-- `ai-picker-sheet` the one-time address-bar picker sheet offers the same Search Only / Search & Duck.ai choice.
 
 ## How to get to it (user POV)
 
 - Settings hub row `includeDuckChatSetting` "AI Features" (browser menu > `settingsMenuItem`, then swipe once; it sits under Other Settings).
 - Duck.ai paid settings (`duckai.paid-settings`): "Manage in AI Features Settings" / "Enable in AI Features Settings" (`duckAiPaidSettingsEnableInSettings`), subscribers only.
 - The SERP settings page and the duck.ai page link here (`openNativeSettings` with `aiFeatures`, JS `openAIChatSettings`); not driven.
-- The address-bar picker sheet ("Adjust in Settings > AI Features."), shown once when Duck.ai is on, onboarding is complete and Search & Duck.ai was never enabled (`NewAddressBarPickerManager.kt:79-84`).
 - Note: the browser menu's "Duck.ai Settings" (`duckAiChatSettingsMenuItem`) opens duck.ai's web settings, not this screen.
 
 Controls on the screen (ids as `$V ui` lists them): Duck.ai switch `trailingSwitch` index 1; `showDuckChatSearchSettingsLink` "Search Assist"; `duckAiHideAiGeneratedImagesLink`; the two mode cards `duckAiInputScreenWithoutAiContainer` "Search Only" and `duckAiInputScreenWithAiContainer` "Toggle between Search and Duck.ai"; `duckAiDefaultTogglePosition` "New Tab Toggle Position" (Search & Duck.ai only); `duckAiShortcuts`; `duckAiWebSettings` "Duck.ai Settings"; "Automatically Send Page Content" switch `trailingSwitch` index 2; `duckAINoAiItem` "Use DuckDuckGo Without AI".
@@ -49,7 +47,6 @@ Recipes, all inside `$V record start ai-<name>.mp4` / `$V record stop`:
 - The mode cards have no text for their check marks: read switches with `$V checked`, and prove the chosen card by its effect (the New Tab Toggle Position row, the New Tab Page) and a screenshot.
 - The New Tab Toggle Position dialog's buttons are "Cancel" and "Save"; nothing is stored until Save.
 - New Tab on a blank New Tab Page reuses that tab instead of opening one (the tab count stays the same), so it keeps whichever input tab it had and the New Tab Toggle Position is not applied. Open a page first, then New Tab (seen 2026-11-17).
-- The address-bar picker sheet only appears under its own conditions (see How to get to it) and can't be opened on demand, so `ai-picker-sheet` was not driven.
 - On a fresh emulator a "Set As Default Browser" sheet can cover the New Tab Page; `$V tap "text:Not Now"`.
 - Not covered here: Search Assist and Hide AI-Generated Images dialogs (values only read), Voice Search and Voice Chat shortcuts, "Automatically Send Page Content" (flag `aiChat.automaticContextAttachment`), the SERP and duck.ai entry points. Flags that gate the screen: `aiChat.self` (screen and hub row), `aiChat.duckAiInputScreen` (the mode choice), `aiChat.aiFeaturesNativeControls` (this layout), `aiChat.nativeInputNavBar` (the nav bar).
-- Driven with the android CLI on 2026-11-17 (ddg_verify_api34, API 34, `$V build` of `725af5b466`): `ai-open`, `ai-search-only`, `ai-search-and-duckai`, `ai-toggle-position`, `ai-duckai-off`, `ai-shortcuts` (Browser Menu, Address Bar), `ai-without-ai`, as 33 checks in a proof that all passed. Not driven: `ai-picker-sheet`.
+- Driven with the android CLI on 2026-11-17 (ddg_verify_api34, API 34, `$V build` of `725af5b466`): `ai-open`, `ai-search-only`, `ai-search-and-duckai`, `ai-toggle-position`, `ai-duckai-off`, `ai-shortcuts` (Browser Menu, Address Bar), `ai-without-ai`, as 33 checks in a proof that all passed.

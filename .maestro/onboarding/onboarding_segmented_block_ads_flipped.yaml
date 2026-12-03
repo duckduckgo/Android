@@ -1,0 +1,65 @@
+appId: com.duckduckgo.mobile.android
+name: "Onboarding: segmented Block ads path, changed choices applied"
+tags:
+  - onboardingTest
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow:
+          file: steps/start_segmented.yaml
+          env:
+            OPTION: BlockAds
+      - runFlow: steps/default_browser_prompt.yaml
+      - assertVisible:
+          id: "preferenceSelectorTitle"
+      - runFlow:
+          file: steps/toggle_preference.yaml
+          env:
+            LABEL: "Block video ads on YouTube"
+            CHECKED: false
+      - runFlow:
+          file: steps/toggle_preference.yaml
+          env:
+            LABEL: "Accept some cookies"
+            CHECKED: true
+      - tapOn: "next"
+      - runFlow: steps/widget_not_now.yaml
+      - runFlow: steps/skip_password_import.yaml
+      - assertVisible:
+          id: "inputScreenTitle"
+      - tapOn:
+          id: "inputScreenSearchOnlyContainer"
+      - tapOn: "next"
+      - runFlow:
+          file: steps/address_bar.yaml
+          env:
+            POSITION: bottom
+      - assertVisible:
+          id: "inputScreenPreviewTitle"
+      - assertNotVisible:
+          id: "inputModeToggle"
+      - tapOn:
+          id: "suggestion1"
+      - assertVisible:
+          text: ".*That's DuckDuckGo Search!.*"
+      - tapOn: "Got it!"
+      - runFlow:
+          file: steps/assert_address_bar_position.yaml
+          env:
+            POSITION: bottom
+      - runFlow:
+          file: steps/assert_duck_ai_settings.yaml
+          env:
+            INPUT_WITH_AI: false
+      - runFlow:
+          file: steps/assert_ad_blocking_settings.yaml
+          env:
+            ENABLED: false
+      - runFlow:
+          file: steps/assert_cookie_settings.yaml
+          env:
+            REJECT: true
+            ACCEPT_NON_OPT_OUT: true

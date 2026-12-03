@@ -31,11 +31,15 @@ import com.duckduckgo.sync.impl.auditlog.DecodedAuditLogEntry.Decoded
 import com.duckduckgo.sync.impl.auditlog.DecodedAuditLogEntry.Skipped
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Instant
 
@@ -47,9 +51,12 @@ class RealPendingLoginsUpdaterTest {
     private val deviceFieldDecryptor: DeviceFieldDecryptor = mock()
     private val deviceInfoDecryptor = FakeDeviceInfoDecryptor()
 
+    private val auditLogPixels: AuditLogPixels = mock()
+
     private val testee = RealPendingLoginsUpdater(
-        RealAuditLogDeviceNameResolver(deviceInfoDecryptor, deviceFieldDecryptor, coroutineTestRule.testDispatcherProvider),
+        RealAuditLogDeviceNameResolver(deviceInfoDecryptor, deviceFieldDecryptor, mock(), mock(), coroutineTestRule.testDispatcherProvider),
         deviceInfoDecryptor,
+        auditLogPixels,
         coroutineTestRule.testDispatcherProvider,
     )
 
@@ -122,6 +129,25 @@ class RealPendingLoginsUpdaterTest {
     }
 
     @Test
+    fun whenLateNameInfosDoNotDecryptThenDeviceInfoPixelFiredOnce() = runTest {
+        val entries = listOf(
+            infoAdded("e4", THIRD_DEVICE, info = "undecryptable-2"),
+            infoAdded("e3", OTHER_DEVICE, info = "undecryptable-1"),
+        )
+
+        testee.prepare(entries, OWN_DEVICE, listOf(fallback("e1", OTHER_DEVICE), fallback("e2", THIRD_DEVICE)))
+
+        verify(auditLogPixels, times(1)).fireUndecryptable(AuditLogUndecryptableReason.DEVICE_INFO_DECRYPT_ERROR)
+    }
+
+    @Test
+    fun whenLateNameDecryptsThenNoPixel() = runTest {
+        testee.prepare(listOf(infoAdded("e2", OTHER_DEVICE, info = "info:Laptop")), OWN_DEVICE, listOf(fallback("e1", OTHER_DEVICE)))
+
+        verify(auditLogPixels, never()).fireUndecryptable(any())
+    }
+
+    @Test
     fun whenDeviceInfoAddedFollowsLoginOfSameDeviceThenItGivesNoLateName() = runTest {
         val entries = listOf(infoAdded("e3", OTHER_DEVICE, info = "info:Laptop", at = 3), login("e2", OTHER_DEVICE, at = 2))
 
@@ -163,6 +189,26 @@ class RealPendingLoginsUpdaterTest {
         assertEquals(listOf(pending("e1", OTHER_DEVICE, "Laptop", 1), pending("e2", THIRD_DEVICE, "Tablet", 2)), applied.pendingLogins)
         assertEquals(1, applied.added)
         assertEquals(0, applied.renamed)
+    }
+
+    @Test
+    fun whenAppliedThenOldestAddedLoginTimeIgnoresLoginsAlreadyInList() = runTest {
+        val current = listOf(pending("e1", OTHER_DEVICE, "Laptop", 1))
+        val newLogins =
+            listOf(pending("e1", OTHER_DEVICE, "Laptop", 1), pending("e2", THIRD_DEVICE, "Tablet", 2), pending("e3", OTHER_DEVICE, "Laptop", 3))
+
+        val applied = PendingLoginsUpdate(newLogins, lateNames = emptyMap()).applyTo(current)
+
+        assertEquals(Instant.ofEpochSecond(2), applied.oldestAddedAt)
+    }
+
+    @Test
+    fun whenAppliedWithNothingAddedThenNoOldestAddedLoginTime() = runTest {
+        val current = listOf(pending("e1", OTHER_DEVICE, "Laptop", 1))
+
+        val applied = PendingLoginsUpdate(newLogins = current, lateNames = emptyMap()).applyTo(current)
+
+        assertNull(applied.oldestAddedAt)
     }
 
     private fun login(id: String, deviceId: String, info: String? = null, at: Long = 0) =

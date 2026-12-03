@@ -87,6 +87,8 @@ import com.duckduckgo.history.api.NavigationHistory
 import com.duckduckgo.subscriptions.api.Product
 import com.duckduckgo.subscriptions.api.Subscriptions
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,6 +126,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -542,7 +545,7 @@ class NativeInputModeWidgetViewModelTest {
         whenever(subscriptions.getSubscriptionStatus()).thenReturn(com.duckduckgo.subscriptions.api.SubscriptionStatus.INACTIVE)
         val manager = com.duckduckgo.duckchat.impl.models.RealDuckAiModelManager(
             service, dataStore, subscriptions, host, lazy { duckChatFeature }, lazy { duckChatPixels }, mock(),
-            mock(), mock(), coroutineRule.testDispatcherProvider, coroutineRule.testScope,
+            mock(), mock(), mock(), coroutineRule.testDispatcherProvider, coroutineRule.testScope,
         )
         whenever(modelManager.modelState).thenReturn(manager.modelState)
         modelManager.stub { onBlocking { ensureImageCapableModelSelected() } doSuspendableAnswer { manager.ensureImageCapableModelSelected() } }
@@ -915,6 +918,29 @@ class NativeInputModeWidgetViewModelTest {
         val job = launch(UnconfinedTestDispatcher(testScheduler)) { vm.chatState.collect { seen += it } }
         vm.configureContextual(tabId = "probe-tab")
         job.cancel()
+        assertEquals(listOf(ChatState.STREAMING), seen)
+    }
+
+    @Test
+    fun `contextual widget collecting on an immediate main dispatcher never sees the tab chat state`() = runTest {
+        // Mirrors Dispatchers.Main.immediate: resumptions run inline, while yield() is posted for later.
+        val posted = ArrayDeque<Runnable>()
+        val immediateMain = object : CoroutineDispatcher() {
+            override fun isDispatchNeeded(context: CoroutineContext) = false
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                posted += block
+            }
+        }
+        val vm = createViewModel()
+        chatStateStore.update("probe-tab", ChatState.READY)
+        chatStateStore.update(ChatStateStore.contextualKey("probe-tab"), ChatState.STREAMING)
+        val seen = mutableListOf<ChatState>()
+        val job = CoroutineScope(immediateMain).launch { vm.chatState.collect { seen += it } }
+
+        vm.configureContextual(tabId = "probe-tab")
+        while (posted.isNotEmpty()) posted.removeFirst().run()
+        job.cancel()
+
         assertEquals(listOf(ChatState.STREAMING), seen)
     }
 
@@ -2358,9 +2384,43 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.DUCK_AI,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
         verify(duckChatPixels).fireImageGenerationSubmitted(any())
         verify(duckChatPixels, never()).fireWebSearchSubmitted(any())
+    }
+
+    @Test
+    fun whenPromptSubmittedInFireModeThenPromptSubmittedPixelReportsFireMode() = runTest {
+        whenever(termsRepository.observeTermsAccepted(BrowserMode.FIRE)).thenReturn(termsAccepted)
+        val viewModel = createViewModel(browserMode = BrowserMode.FIRE)
+        viewModel.configure(tabId = "tab-A", isDuckAiMode = true, isBottom = false)
+        advanceUntilIdle()
+
+        viewModel.fireSubmissionPixels(
+            hasText = true,
+            hasImageAttachment = false,
+            hasFileAttachment = false,
+            addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
+            submitMethod = InputSubmitMethod.BUTTON,
+            isContextualEntry = false,
+        )
+
+        verify(duckChatPixels).firePromptSubmitted(
+            selectedTool = any(),
+            modelId = anyOrNull(),
+            reasoningEffort = anyOrNull(),
+            hasImageAttachment = any(),
+            hasFileAttachment = any(),
+            hasText = any(),
+            surface = any(),
+            defaultMode = anyOrNull(),
+            tabId = anyOrNull(),
+            pageType = any(),
+            addressBarEntryPoint = anyOrNull(),
+            modelSource = anyOrNull(),
+            browserMode = eq(BrowserMode.FIRE),
+        )
     }
 
     @Test
@@ -2467,6 +2527,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.DUCK_AI,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
         verify(duckChatPixels, never()).fireImageGenerationSubmitted(any())
         verify(duckChatPixels, never()).fireWebSearchSubmitted(any())
@@ -2503,6 +2564,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.NTP,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
     }
 
@@ -2533,6 +2595,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.NTP,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
     }
 
@@ -2568,6 +2631,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.DUCK_AI,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
         verify(duckChatPixels).fireWebSearchSubmitted(any())
         verify(duckChatPixels, never()).fireImageGenerationSubmitted(any())
@@ -2581,7 +2645,19 @@ class NativeInputModeWidgetViewModelTest {
 
         viewModel.fireSentPromptInChat()
 
-        verify(duckChatPixels).fireSentPromptInChat(DuckChatPixelSurface.DUCK_AI)
+        verify(duckChatPixels).fireSentPromptInChat(DuckChatPixelSurface.DUCK_AI, BrowserMode.REGULAR)
+    }
+
+    @Test
+    fun whenSentPromptInChatInFireModeThenReportsFireMode() = runTest {
+        whenever(termsRepository.observeTermsAccepted(BrowserMode.FIRE)).thenReturn(termsAccepted)
+        val viewModel = createViewModel(browserMode = BrowserMode.FIRE)
+        viewModel.configure(tabId = "tab-A", isDuckAiMode = true, isBottom = false)
+        advanceUntilIdle()
+
+        viewModel.fireSentPromptInChat()
+
+        verify(duckChatPixels).fireSentPromptInChat(DuckChatPixelSurface.DUCK_AI, BrowserMode.FIRE)
     }
 
     @Test
@@ -2592,7 +2668,7 @@ class NativeInputModeWidgetViewModelTest {
 
         viewModel.fireSentPromptInChat()
 
-        verify(duckChatPixels).fireSentPromptInChat(DuckChatPixelSurface.CONTEXTUAL_CHAT)
+        verify(duckChatPixels).fireSentPromptInChat(DuckChatPixelSurface.CONTEXTUAL_CHAT, BrowserMode.REGULAR)
     }
 
     // endregion
@@ -2778,6 +2854,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = DuckChatPixelPageType.DUCK_AI,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
     }
 
@@ -2970,6 +3047,7 @@ class NativeInputModeWidgetViewModelTest {
             pageType = any(),
             addressBarEntryPoint = anyOrNull(),
             modelSource = if (expected == null) isNull() else eq(expected),
+            browserMode = any(),
         )
     }
 

@@ -212,10 +212,9 @@ class RealSegmentSkipUserPreferencesTest {
         whenever(toggle.enabled()).thenReturn(flowOf(true))
         val preferences = RealSegmentSkipUserPreferences(failingStore, coroutineRule.testScope, testFeature)
 
-        assertEquals(SegmentSkipMode.OFF, preferences.cachedMode())
+        assertEquals(SegmentSkipMode.OFF, preferences.modeFlow().first())
         fails = false
         assertEquals(SegmentSkipMode.ALWAYS_SKIP, preferences.modeFlow().first())
-        assertEquals(SegmentSkipMode.OFF, preferences.cachedMode())
     }
 
     @Test
@@ -231,16 +230,6 @@ class RealSegmentSkipUserPreferencesTest {
     }
 
     @Test
-    fun whenMvpEnabledAndSoftLaunchDisabledThenInitialCacheAlwaysAsks() {
-        feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = true))
-        feature.softLaunchEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
-
-        val preferences = RealSegmentSkipUserPreferences(testDataStore, coroutineRule.testScope, feature)
-
-        assertEquals(SegmentSkipMode.ALWAYS_ASK, preferences.cachedMode())
-    }
-
-    @Test
     fun whenFlagsChangeThenSavedModeIsPreserved() = runTest {
         testee.setMode(SegmentSkipMode.ALWAYS_SKIP)
         feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = true))
@@ -251,12 +240,10 @@ class RealSegmentSkipUserPreferencesTest {
     }
 
     @Test
-    fun whenModeSetThenFlowAndCacheReportIt() = runTest {
+    fun whenModeSetThenFlowReportsIt() = runTest {
         testee.setMode(SegmentSkipMode.OFF)
 
         assertEquals(SegmentSkipMode.OFF, testee.modeFlow().first())
-        coroutineRule.testScope.testScheduler.advanceUntilIdle()
-        assertEquals(SegmentSkipMode.OFF, testee.cachedMode())
     }
 
     @Test

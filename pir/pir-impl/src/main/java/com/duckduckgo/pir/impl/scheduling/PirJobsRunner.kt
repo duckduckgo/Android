@@ -193,7 +193,6 @@ class RealPirJobsRunner @Inject constructor(
         val isPowerSavingEnabled = context.isPowerSavingModeEnabled()
         val isVpnConnected = networkProtectionState.safeIsVpnRunning()
         val batteryOptimizationsEnabled = !context.isIgnoringBatteryOptimizations()
-        val notificationsPermissionGranted = context.areNotificationsPermissionGranted()
         val isTrackerBlockingEnabled = pirRemoteFeatures.trackerBlocking().isEnabled()
         val webViewCount = minOf(eligibleJobs.size, pirWebViewCountProvider.getMaxWebViewCount())
 
@@ -206,7 +205,6 @@ class RealPirJobsRunner @Inject constructor(
             isPowerSavingEnabled = isPowerSavingEnabled,
             isVpnConnected = isVpnConnected,
             batteryOptimizationsEnabled = batteryOptimizationsEnabled,
-            notificationsPermissionGranted = notificationsPermissionGranted,
             isTrackerBlockingEnabled = isTrackerBlockingEnabled,
             isFreeScan = isFreeScan,
         )
@@ -220,7 +218,6 @@ class RealPirJobsRunner @Inject constructor(
             isPowerSavingEnabled = isPowerSavingEnabled,
             isVpnConnected = isVpnConnected,
             batteryOptimizationsEnabled = batteryOptimizationsEnabled,
-            notificationsPermissionGranted = notificationsPermissionGranted,
             isTrackerBlockingEnabled = isTrackerBlockingEnabled,
             isFreeScan = isFreeScan,
         )

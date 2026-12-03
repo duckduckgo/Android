@@ -5,6 +5,7 @@
         "triggers": ["other"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": [
+            "pirGatedActionDelayMs",
             "pirScanWebViewSizeState",
             "appVersion",
             {
@@ -58,6 +59,7 @@
         "triggers": ["other"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": [
+            "pirGatedActionDelayMs",
             "pirScanWebViewSizeState",
             "appVersion",
             {
@@ -519,6 +521,7 @@
         "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": [
+            "pirGatedActionDelayMs",
             "pirScanWebViewSizeState",
             "appVersion",
             "pirIsAuthenticated",
@@ -574,6 +577,7 @@
         "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": [
+            "pirGatedActionDelayMs",
             "pirScanWebViewSizeState",
             "appVersion",
             "pirIsAuthenticated",
@@ -653,6 +657,7 @@
         "triggers": ["feature_lifecycle"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": [
+            "pirGatedActionDelayMs",
             "pirScanWebViewSizeState",
             "appVersion",
             "pirIsAuthenticated",
@@ -1999,6 +2004,7 @@
         "triggers": ["other"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": [
+            "pirGatedActionDelayMs",
             "pirScanWebViewSizeState",
             "appVersion",
             {
@@ -2040,6 +2046,7 @@
         "triggers": ["other"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": [
+            "pirGatedActionDelayMs",
             "pirScanWebViewSizeState",
             "appVersion",
             {
@@ -3147,7 +3154,7 @@
             },
             {
                 "key": "feature.data.ext.notifications_permission_granted",
-                "description": "Whether the user had granted the POST_NOTIFICATIONS runtime permission at the moment the flow started",
+                "description": "Whether the user had granted the POST_NOTIFICATIONS runtime permission, as read at the most recent run start (or at completion on Success events). The dashboard asks for the permission after the first scan starts, so this can differ from the value at the moment the flow started.",
                 "enum": ["true", "false"]
             },
             {
@@ -3172,13 +3179,25 @@
             },
             {
                 "key": "feature.data.ext.foreground_run_count",
-                "description": "Number of foreground service runs (MANUAL_INITIAL or MANUAL_EDIT_PROFILE) that contributed to the journey. Higher counts indicate the user re-opened the app multiple times to make progress. Only present on Success events.",
+                "description": "Number of foreground service runs (MANUAL_INITIAL, MANUAL_INITIAL_RESUME or MANUAL_EDIT_PROFILE) that started while the journey was open. Higher counts indicate the user re-opened the app multiple times to make progress. Updated at every run start, so UNKNOWN events carry the count reached before the timeout.",
                 "type": "integer"
             },
             {
                 "key": "feature.data.ext.scheduled_run_count",
-                "description": "Number of scheduled WorkManager runs that contributed to the journey. Higher counts indicate the foreground service was killed by the system and the work was picked up by background workers. Only present on Success events.",
+                "description": "Number of scheduled WorkManager runs that started while the journey was open. Higher counts indicate the foreground service was killed by the system and the work was picked up by background workers. Updated at every run start, so UNKNOWN events carry the count reached before the timeout.",
                 "type": "integer"
+            },
+            {
+                "key": "feature.data.ext.steps",
+                "type": "string",
+                "description": "Run types that started while the journey was open, in order: manual_initial (the run that opened the journey), manual_initial_resume, manual_edit_profile, scheduled. Consecutive runs of the same type appear once. At most 20 entries; a longer path keeps its first 19 and ends with truncated.",
+                "pattern": "^(manual_initial|manual_initial_resume|manual_edit_profile|scheduled)((,(manual_initial|manual_initial_resume|manual_edit_profile|scheduled)){0,19}|(,(manual_initial|manual_initial_resume|manual_edit_profile|scheduled)){18},truncated)$"
+            },
+            {
+                "key": "feature.data.ext.last_step",
+                "type": "string",
+                "description": "Type of the most recent run that started while the journey was open.",
+                "enum": ["manual_initial", "manual_initial_resume", "manual_edit_profile", "scheduled"]
             },
             {
                 "key": "feature.data.ext.total_duration_ms_bucketed",

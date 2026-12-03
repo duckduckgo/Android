@@ -22,6 +22,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.cookies.api.CookieManagerProvider
+import com.duckduckgo.user.agent.api.UserAgentProvider
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -56,6 +57,9 @@ class InlinePdfHandlerPreApi31Test {
             okHttpClient = OkHttpClient(),
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
+            userAgentProvider = object : UserAgentProvider {
+                override fun userAgent(url: String?, isDesktop: Boolean): String = "test-user-agent"
+            },
         )
     }
 

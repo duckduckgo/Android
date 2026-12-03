@@ -397,6 +397,7 @@ class NativeInputModeWidgetViewModel @Inject constructor(
             pageType = resolvePageType(surface, latestTabUrl),
             addressBarEntryPoint = addressBarEntryPoint,
             modelSource = modelSource?.takeIf { isNewChatFirstPrompt },
+            browserMode = browserMode,
         )
         when (tool) {
             Tool.IMAGE_GENERATION -> duckChatPixels.fireImageGenerationSubmitted(surface)
@@ -410,7 +411,7 @@ class NativeInputModeWidgetViewModel @Inject constructor(
         }
     }
 
-    fun fireSentPromptInChat() = duckChatPixels.fireSentPromptInChat(currentSurface())
+    fun fireSentPromptInChat() = duckChatPixels.fireSentPromptInChat(currentSurface(), browserMode)
 
     fun fireVoiceTapped() {
         duckChatPixels.fireVoiceTapped(currentSurface())
@@ -591,9 +592,10 @@ class NativeInputModeWidgetViewModel @Inject constructor(
         .distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val chatState: Flow<ChatState> = combine(activeTabId.filterNotNull(), widgetConfig) { tabId, config ->
-        if (config.inputContext == NativeInputState.InputContext.DUCK_AI_CONTEXTUAL) ChatStateStore.contextualKey(tabId) else tabId
-    }
+    val chatState: Flow<ChatState> = activeTabId.filterNotNull()
+        // Read the context when the tab id arrives: combining it as a flow can lag a frame on Main.immediate, which briefly
+        // subscribes the contextual sheet to the tab's key. configureContextual sets the context before the tab id.
+        .map { tabId -> if (isContextualSurface()) ChatStateStore.contextualKey(tabId) else tabId }
         .distinctUntilChanged()
         .flatMapLatest { key -> chatStateStore.stateFor(key) }
 

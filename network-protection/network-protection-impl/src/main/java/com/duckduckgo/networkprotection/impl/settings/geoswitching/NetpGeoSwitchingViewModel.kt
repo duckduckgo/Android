@@ -21,14 +21,19 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.networkprotection.api.NetworkProtectionState
 import com.duckduckgo.networkprotection.impl.configuration.WgServerDebugProvider
+import com.duckduckgo.networkprotection.impl.configuration.WgTunnelConfig
 import com.duckduckgo.networkprotection.impl.pixels.NetworkProtectionPixels
 import com.duckduckgo.networkprotection.store.NetPGeoswitchingRepository
 import com.duckduckgo.networkprotection.store.NetPGeoswitchingRepository.UserPreferredLocation
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,7 +49,10 @@ class NetpGeoSwitchingViewModel @Inject constructor(
     private val dispatcherProvider: DispatcherProvider,
     private val wgServerDebugProvider: WgServerDebugProvider,
     private val networkProtectionState: NetworkProtectionState,
+    private val vpnFeaturesRegistry: VpnFeaturesRegistry,
+    private val wgTunnelConfig: WgTunnelConfig,
     private val networkProtectionPixels: NetworkProtectionPixels,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ViewModel(), DefaultLifecycleObserver {
     private val viewState = MutableStateFlow(ViewState())
     internal fun viewState(): Flow<ViewState> = viewState.asStateFlow()
@@ -98,7 +106,12 @@ class NetpGeoSwitchingViewModel @Inject constructor(
             val newPreferredLocation = netPGeoswitchingRepository.getUserPreferredLocation()
             if (networkProtectionState.isEnabled()) {
                 if (initialPreferredLocation != newPreferredLocation) {
-                    networkProtectionState.clearVPNConfigurationAndRestart()
+                    // Leaving the screen runs onStop then onDestroy, which cancels viewModelScope.
+                    // A new location needs a new server, so drop the current tunnel config before restarting.
+                    appCoroutineScope.launch(dispatcherProvider.io()) {
+                        wgTunnelConfig.clearWgConfig()
+                        vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.USER_ACTION)
+                    }
                 }
             }
 
