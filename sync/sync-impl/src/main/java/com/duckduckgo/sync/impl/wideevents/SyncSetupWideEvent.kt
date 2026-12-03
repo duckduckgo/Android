@@ -20,6 +20,7 @@ import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy.OnProcessStart
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
+import com.duckduckgo.app.statistics.wideevents.WideEventClient.Companion.DEFAULT_INTERVAL_BUCKETS
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.sync.impl.AccountErrorCodes
@@ -176,17 +177,13 @@ class SyncSetupWideEventImpl @Inject constructor(
 
     override fun onSyncEnabled() = recordStep(STEP_SYNC_ENABLED)
 
-    override fun onAccountCreationApiStarted() = withFlowId { flowId ->
-        wideEventClient.intervalStart(wideEventId = flowId, key = KEY_ACCOUNT_CREATION_LATENCY)
-    }
+    override fun onAccountCreationApiStarted() = startLatency(KEY_ACCOUNT_CREATION_LATENCY)
 
     override fun onAccountCreationApiFinished() = withFlowId { flowId ->
         wideEventClient.intervalEnd(wideEventId = flowId, key = KEY_ACCOUNT_CREATION_LATENCY)
     }
 
-    override fun onInitialSyncStarted() = withFlowId { flowId ->
-        wideEventClient.intervalStart(wideEventId = flowId, key = KEY_INITIAL_SYNC_LATENCY)
-    }
+    override fun onInitialSyncStarted() = startLatency(KEY_INITIAL_SYNC_LATENCY)
 
     override fun onInitialSyncFinished() = withFlowId { flowId ->
         wideEventClient.intervalEnd(wideEventId = flowId, key = KEY_INITIAL_SYNC_LATENCY)
@@ -589,6 +586,14 @@ class SyncSetupWideEventImpl @Inject constructor(
                 }
             }
         }
+    }
+
+    // The original event's definition lists the client's default buckets for these two latencies, so we keep them there and
+    // give the unified event the buckets its other latencies use.
+    private fun startLatency(key: String) = enqueue {
+        val attempt = currentData ?: return@enqueue
+        val buckets = if (attempt.unified != null) SHARED_LATENCY_BUCKETS else DEFAULT_INTERVAL_BUCKETS
+        wideEventClient.intervalStart(wideEventId = attempt.flowId, key = key, buckets = buckets)
     }
 
     private fun withFlowId(block: suspend (Long) -> Unit) = enqueue {
