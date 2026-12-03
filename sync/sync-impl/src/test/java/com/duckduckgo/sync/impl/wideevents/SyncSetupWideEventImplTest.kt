@@ -797,6 +797,24 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
+    fun `legacy pairing failure finishes the unified attempt as cancelled with the reason when another app or device caused it`(
+        @TestParameter(valuesProvider = OtherDeviceFailureReasonsProvider::class) reason: SetupFailureReason,
+    ) = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onUnifiedLegacyPairingFailed(reason)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(
+            wideEventId = 1L,
+            status = FlowStatus.Cancelled,
+            metadata = mapOf("status_reason" to reason.value),
+        )
+    }
+
+    @Test
     fun `legacy pairing failure finishes the unified attempt as cancelled when the code was rejected`(
         @TestParameter(valuesProvider = CodeRejectingFailureReasonsProvider::class) reason: SetupFailureReason,
     ) = runTest {
@@ -881,6 +899,40 @@ class SyncSetupWideEventImplTest {
             wideEventId = 1L,
             status = FlowStatus.Failure(reason = "transport_failure"),
             metadata = mapOf("status_reason" to "transport_failure"),
+        )
+    }
+
+    @Test
+    fun `peer protocol too new cancels with needs_upgrade`() = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.MULTI_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onUnifiedPeerProtocolUnsupported()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(
+            wideEventId = 1L,
+            status = FlowStatus.Cancelled,
+            metadata = mapOf("status_reason" to "needs_upgrade"),
+        )
+    }
+
+    @Test
+    fun `host unable to deliver the recovery code cancels the joiner with peer_recovery_code_unavailable`() = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.MULTI_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onUnifiedPairingOutcome(
+            DispatchOutcome.Failed("peer_recovery_code_unavailable", AccountErrorCodes.PEER_RECOVERY_CODE_UNAVAILABLE.code),
+        )
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(
+            wideEventId = 1L,
+            status = FlowStatus.Cancelled,
+            metadata = mapOf("status_reason" to "peer_recovery_code_unavailable"),
         )
     }
 
@@ -1242,14 +1294,14 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
-    fun `nonretryable protocol upgrade dialog finishes with needs_upgrade before dismissal`() = runTest {
+    fun `nonretryable protocol upgrade dialog cancels with needs_upgrade before dismissal`() = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.MULTI_DEVICE)
         val vm = process(RouteDecision.V2InProgress(SyncCodeType.LINKING, flowOf(DispatchOutcome.UpgradeRequired(3))))
         advanceUntilIdle()
         verify(wideEventClient).flowFinish(
             wideEventId = 1L,
-            status = FlowStatus.Failure("needs_upgrade"),
+            status = FlowStatus.Cancelled,
             metadata = mapOf("status_reason" to "needs_upgrade"),
         )
 
@@ -2003,7 +2055,8 @@ class SyncSetupWideEventImplTest {
 
     private class FailureReasonsProvider : TestParameterValuesProvider() {
         override fun provideValues(context: Context) =
-            SetupFailureReason.entries - CANCELLING_FAILURE_REASONS - CODE_REJECTING_FAILURE_REASONS - SetupFailureReason.SESSION_TIMEOUT
+            SetupFailureReason.entries - CANCELLING_FAILURE_REASONS - CODE_REJECTING_FAILURE_REASONS - OTHER_DEVICE_FAILURE_REASONS -
+                SetupFailureReason.SESSION_TIMEOUT
     }
 
     private class CodeRejectingFailureReasonsProvider : TestParameterValuesProvider() {
@@ -2022,8 +2075,13 @@ class SyncSetupWideEventImplTest {
         override fun provideValues(context: Context) = CANCELLING_FAILURE_REASONS.toList()
     }
 
+    private class OtherDeviceFailureReasonsProvider : TestParameterValuesProvider() {
+        override fun provideValues(context: Context) = OTHER_DEVICE_FAILURE_REASONS.toList()
+    }
+
     private companion object {
         val CANCELLING_FAILURE_REASONS = setOf(SetupFailureReason.ALREADY_PAIRED, SetupFailureReason.ALREADY_UPGRADED)
+        val OTHER_DEVICE_FAILURE_REASONS = setOf(SetupFailureReason.NEEDS_UPGRADE, SetupFailureReason.PEER_RECOVERY_CODE_UNAVAILABLE)
         val CODE_REJECTING_FAILURE_REASONS = setOf(SetupFailureReason.UNRECOGNIZED_CODE, SetupFailureReason.INCOMPATIBLE_CODE)
         val PERSON_TIMEOUT_STAGES = setOf(TimeoutStage.WAITING_FOR_PEER_HELLO, TimeoutStage.WAITING_FOR_CONFIRMATION)
     }
