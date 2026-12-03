@@ -387,6 +387,7 @@ import com.duckduckgo.savedsites.impl.dialogs.EditSavedSiteDialogFragment
 import com.duckduckgo.serp.logos.api.SerpLogo
 import com.duckduckgo.serp.logos.api.SerpLogoScreens.EasterEggLogoScreen
 import com.duckduckgo.serp.logos.api.SerpLogos
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import com.duckduckgo.site.permissions.api.SitePermissionsDialogLauncher
 import com.duckduckgo.site.permissions.api.SitePermissionsGrantedListener
 import com.duckduckgo.site.permissions.api.SitePermissionsManager.SitePermissions
@@ -543,6 +544,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var browserMode: BrowserMode
+
+    @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
 
     @Inject
     lateinit var userAgentProvider: UserAgentProvider
@@ -4133,6 +4137,7 @@ class BrowserTabFragment :
                     onFindInPageInputChanged(query)
                 }
             },
+            isIncognitoKeyboardEnabled = { incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode) },
         )
     }
 

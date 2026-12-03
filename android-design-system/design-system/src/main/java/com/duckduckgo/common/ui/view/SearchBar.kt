@@ -88,6 +88,10 @@ class SearchBarView @JvmOverloads constructor(
         }
     }
 
+    fun bindIncognitoKeyboard(isEnabled: () -> Boolean) {
+        binding.omnibarTextInput.bindIncognitoKeyboard(isEnabled)
+    }
+
     private fun clearText() {
         binding.omnibarTextInput.text?.clear()
     }
