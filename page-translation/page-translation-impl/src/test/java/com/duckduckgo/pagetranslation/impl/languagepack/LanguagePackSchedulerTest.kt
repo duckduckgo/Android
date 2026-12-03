@@ -57,6 +57,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -361,6 +364,26 @@ class LanguagePackSchedulerTest {
 
         assertEquals(listOf(BLOCKED), getActiveWork(PAIR).filterNot { it.isDownload() }.map { it.state })
         assertEquals(listOf(PAIR to REMOVE_IF_CORRUPTED), getQueuedOperations())
+    }
+
+    @Test
+    fun installedPairsFlowStartsWithTheInstalledPacks() = runTest {
+        directories.getPackDirectory(PAIR).mkdirs()
+
+        assertEquals(setOf(PAIR), scheduler.getInstalledPairsFlow().first())
+    }
+
+    @Test
+    fun installedPairsFlowReadsTheDiskAgainWhenAnOperationOnAPackChangesState() = runTest {
+        directories.getPackDirectory(PAIR).mkdirs()
+        val installedPairs = mutableListOf<Set<LanguagePair>>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { scheduler.getInstalledPairsFlow().toList(installedPairs) }
+
+        directories.getPackDirectory(OTHER_PAIR).mkdirs()
+        scheduler.confirmDelete(DELETED_PAIR)
+
+        assertEquals(setOf(PAIR, OTHER_PAIR), installedPairs.last())
+        job.cancel()
     }
 
     private fun getActiveWork(pair: LanguagePair): List<WorkInfo> = getAllWork(pair).filterNot { it.state.isFinished }

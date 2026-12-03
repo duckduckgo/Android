@@ -28,6 +28,7 @@ import androidx.work.WorkInfo.State.FAILED
 import androidx.work.WorkInfo.State.RUNNING
 import androidx.work.WorkInfo.State.SUCCEEDED
 import androidx.work.WorkManager
+import androidx.work.WorkQuery
 import androidx.work.await
 import androidx.work.workDataOf
 import com.duckduckgo.di.scopes.AppScope
@@ -127,6 +128,12 @@ interface LanguagePackScheduler {
      * and a failure when WorkManager can't report it.
      */
     fun getDownloadStateFlow(downloadId: UUID): Flow<LanguagePackDownloadState>
+
+    /**
+     * The pairs whose pack is installed, emitted again whenever a download or an operation on any pack changes state.
+     * Reads the disk on every emission, so collect it off the main thread.
+     */
+    fun getInstalledPairsFlow(): Flow<Set<LanguagePair>>
 }
 
 @ContributesBinding(AppScope::class)
@@ -198,6 +205,12 @@ class RealLanguagePackScheduler @Inject constructor(
         workManager.getWorkInfosForUniqueWorkFlow(getWorkName(pair)).map { infos ->
             infos.getNewestDownload()?.toLanguagePackDownloadState() ?: LanguagePackDownloadState.Idle
         }
+
+    override fun getInstalledPairsFlow(): Flow<Set<LanguagePair>> =
+        workManager.getWorkInfosFlow(
+            // WorkManager tags every request with its worker class name
+            WorkQuery.fromTags(LanguagePackDownloadWorker::class.java.name, LanguagePackFileWorker::class.java.name),
+        ).map { directories.getInstalledPairs() }
 
     private suspend fun getWorkInfos(pair: LanguagePair) = workManager.getWorkInfosForUniqueWorkFlow(getWorkName(pair)).firstOrNull().orEmpty()
 
