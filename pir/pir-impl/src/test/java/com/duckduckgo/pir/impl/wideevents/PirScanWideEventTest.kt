@@ -1424,6 +1424,28 @@ class PirScanWideEventTest {
     }
 
     @Test
+    fun whenRunFailsWithRendererGoneAfterARecoveryThenTheFailureDidCrashIsSentLast() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(56L))
+        runStarted(PirExecutionType.MANUAL_INITIAL, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 10)
+
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
+        testee.onRunFailed(
+            executionType = PirExecutionType.MANUAL_INITIAL,
+            reason = PirScanWideEvent.FailureReason.RENDERER_GONE,
+            didCrash = true,
+        )
+
+        inOrder(wideEventClient) {
+            verify(wideEventClient).flowStep(eq(56L), eq("renderer_gone"), any(), argThat { this["did_crash"] == "false" })
+            verify(wideEventClient).flowFinish(
+                wideEventId = 56L,
+                status = FlowStatus.Failure(reason = "renderer_gone"),
+                metadata = mapOf("did_crash" to "true"),
+            )
+        }
+    }
+
+    @Test
     fun whenRendererGoneRecoveredWithNoOpenFlowThenNothingRecorded() = runTest {
         testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
 

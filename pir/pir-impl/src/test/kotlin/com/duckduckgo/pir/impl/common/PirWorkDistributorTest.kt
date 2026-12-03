@@ -31,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -195,6 +196,21 @@ class PirWorkDistributorTest {
 
         assertEquals(work.map { it.second }.toSet(), runner.executed.toSet())
         assertEquals(2, reported)
+    }
+
+    @Test
+    fun whenTheRendererDiesAFourthTimeThenExecuteAllThrowsEvenIfStepsCompleted() = runTest {
+        val runner = FakeRunner(
+            stepDurationMs = 100,
+            rendererDeathsByBroker = mapOf("broker-1" to 1, "broker-2" to 1, "broker-3" to 1, "broker-4" to 1),
+        )
+        var reported = 0
+
+        val thrown = runCatching { testee.executeAll(listOf(runner), work(5), onRendererGone = { reported++ }) }.exceptionOrNull()
+
+        assertTrue(thrown is PirRendererGoneException)
+        assertEquals(3, reported)
+        assertFalse(runner.executed.any { it.broker.name == "broker-5" })
     }
 
     @Test

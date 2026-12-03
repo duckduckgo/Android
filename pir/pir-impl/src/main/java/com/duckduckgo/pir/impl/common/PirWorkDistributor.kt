@@ -91,6 +91,7 @@ class RealPirWorkDistributor @Inject constructor(
         val queue = ConcurrentLinkedDeque(work.orderedForDispatch(gatedActionDelayProvider.getGatedActionDelayMs()))
         val completedSteps = AtomicInteger(0)
         var completedStepsAtLastRendererDeath: Int? = null
+        var recoveries = 0
 
         while (true) {
             try {
@@ -98,10 +99,14 @@ class RealPirWorkDistributor @Inject constructor(
                 return
             } catch (e: PirRendererGoneException) {
                 val completed = completedSteps.get()
-                if (completed == completedStepsAtLastRendererDeath || !pirRemoteFeatures.rendererGoneRecovery().isEnabled()) {
+                if (completed == completedStepsAtLastRendererDeath ||
+                    recoveries == MAX_RENDERER_GONE_RECOVERIES ||
+                    !pirRemoteFeatures.rendererGoneRecovery().isEnabled()
+                ) {
                     throw e
                 }
                 completedStepsAtLastRendererDeath = completed
+                recoveries++
                 logcat { "PIR-DISTRIBUTOR: Renderer gone (didCrash=${e.didCrash}), ${queue.size} steps resume in ${RENDERER_GONE_RESUME_DELAY_MS}ms" }
                 onRendererGone(e.didCrash)
                 delay(RENDERER_GONE_RESUME_DELAY_MS)
@@ -193,6 +198,7 @@ class RealPirWorkDistributor @Inject constructor(
     companion object {
         private const val ACTION_BASE_COST_MS = 1_000L
         private const val RENDERER_GONE_RESUME_DELAY_MS = 15_000L
+        private const val MAX_RENDERER_GONE_RECOVERIES = 3
 
         // Estimated cost SolveCaptcha actions since the latency is network- and service-dependent.
         private const val CAPTCHA_SOLVE_COST_MS = 15_000L
