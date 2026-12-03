@@ -26,6 +26,9 @@ import com.duckduckgo.common.utils.baseHost
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.privacy.config.api.PrivacyConfigCallbackPlugin
 import com.duckduckgo.request.interception.api.RequestBlocklist
+import com.duckduckgo.url.DaxDomain
+import com.duckduckgo.url.DaxUrl
+import com.duckduckgo.url.DaxUrlProvider
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Moshi
 import dev.zacsweers.metro.ContributesBinding
@@ -48,12 +51,16 @@ class RealRequestBlocklist @Inject constructor(
     @IsMainProcess private val isMainProcess: Boolean,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     moshi: Moshi,
+    private val daxUrlProvider: DaxUrlProvider,
 ) : RequestBlocklist, PrivacyConfigCallbackPlugin {
 
     private val blockedRequests = ConcurrentHashMap<String, List<BlocklistRuleEntity>>()
 
     @Volatile
     private var exceptions = listOf<Domain>()
+
+    @Volatile
+    private var exceptionDomains = listOf<DaxDomain>()
 
     private val blockListSettingsJsonAdapter: JsonAdapter<RequestBlocklistSettings> =
         moshi.adapter(RequestBlocklistSettings::class.java)
@@ -92,6 +99,30 @@ class RealRequestBlocklist @Inject constructor(
         }
     }
 
+    override fun containedInBlocklist(
+        document: DaxUrl,
+        requestUrl: Uri,
+    ): Boolean {
+        if (!requestBlocklistFeature.self().isEnabled()) {
+            return false
+        }
+
+        val documentDomain = document.domain
+
+        if (documentDomain != null && exceptionDomains.any { it.sameOrSubdomain(documentDomain) }) return false
+
+        val httpUrl = requestUrl.toString().toHttpUrlOrNull() ?: return false
+        val requestDomain = httpUrl.topPrivateDomain() ?: return false
+
+        val rules = blockedRequests[requestDomain] ?: return false
+
+        val normalizedUrl = httpUrl.toString()
+
+        return rules.any { rule ->
+            rule.rule.containsMatchIn(normalizedUrl) && domainMatches(documentDomain, rule)
+        }
+    }
+
     private fun loadToMemory() {
         appCoroutineScope.launch(dispatchers.io()) {
             val newBlockedRequests = ConcurrentHashMap<String, List<BlocklistRuleEntity>>()
@@ -106,7 +137,7 @@ class RealRequestBlocklist @Inject constructor(
                         if (topPrivateDomain != null && topPrivateDomain == domain) {
                             val validRules = entry.value.rules?.mapNotNull { BlocklistRuleEntity.fromJson(it) } ?: emptyList()
                             if (validRules.isNotEmpty()) {
-                                newBlockedRequests[domain] = validRules
+                                newBlockedRequests[domain] = validRules.map { it.withResolvedDomains(daxUrlProvider::getDomain) }
                             }
                         }
                     }
@@ -118,6 +149,7 @@ class RealRequestBlocklist @Inject constructor(
             blockedRequests.clear()
             blockedRequests.putAll(newBlockedRequests)
             exceptions = requestBlocklistFeature.self().getExceptions().map { Domain(it.domain) }
+            exceptionDomains = exceptions.mapNotNull { daxUrlProvider.getDomain(it.value) }
         }
     }
 
@@ -134,6 +166,15 @@ class RealRequestBlocklist @Inject constructor(
         if (documentHost.isEmpty()) return false
         if (rule.applyToAllDomains) return true
         return rule.domains.any { domain -> UriString.sameOrSubdomain(documentHost.toDomain(), domain) }
+    }
+
+    private fun domainMatches(
+        documentDomain: DaxDomain?,
+        rule: BlocklistRuleEntity,
+    ): Boolean {
+        if (documentDomain == null) return false
+        if (rule.applyToAllDomains) return true
+        return rule.resolvedDomains.any { it.sameOrSubdomain(documentDomain) }
     }
 
     private fun String.toDomain() = Domain(this)

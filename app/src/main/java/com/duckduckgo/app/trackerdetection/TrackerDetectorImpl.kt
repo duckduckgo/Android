@@ -20,7 +20,6 @@ import android.net.Uri
 import androidx.annotation.VisibleForTesting
 import com.duckduckgo.adclick.api.AdClickManager
 import com.duckduckgo.app.browser.UriString.Companion.removePort
-import com.duckduckgo.app.browser.UriString.Companion.sameOrSubdomainPair
 import com.duckduckgo.app.privacy.db.UserAllowListRepository
 import com.duckduckgo.app.trackerdetection.Client.ClientType.BLOCKING
 import com.duckduckgo.app.trackerdetection.model.Entity
@@ -31,6 +30,7 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.privacy.config.api.ContentBlocking
 import com.duckduckgo.privacy.config.api.TrackerAllowlist
 import com.duckduckgo.tracker.detection.api.TrackerDetector
+import com.duckduckgo.url.DaxDomain
 import com.duckduckgo.url.DaxUrl
 import com.duckduckgo.url.DaxUrlProvider
 import dev.zacsweers.metro.ContributesBinding
@@ -83,63 +83,83 @@ class TrackerDetectorImpl @Inject constructor(
         documentUrl: Uri,
         checkFirstParty: Boolean,
         requestHeaders: Map<String, String>,
-    ): TrackingEvent? {
-        val cleanedUrl = removePortFromUrl(url)
-        val urlString = url.toString()
-        val documentUrlString = documentUrl.toString()
-
-        if (checkFirstParty && firstParty(cleanedUrl, documentUrl)) {
-            logcat(VERBOSE) { "$url is a first party url" }
-            return null
-        }
-
-        val result = blockingClients
-            .firstNotNullOfOrNull { it.matches(cleanedUrl, documentUrl, requestHeaders) } ?: Client.Result.NO_MATCH
-
-        val urlNetwork = entityLookup.entityForUrl(url)
-        val sameEntity = sameNetwork(urlNetwork, documentUrl)
-        val entity = if (result.entityName != null) entityLookup.entityForName(result.entityName) else urlNetwork
-        val isDocumentInAllowedList = userAllowListRepository.isDocumentAllowListed(documentUrl)
-
-        return evaluate(documentUrlString, urlString, result, sameEntity, isDocumentInAllowedList, entity)
-    }
+    ): TrackingEvent? = evaluate(url, documentUrl, resolveDocument(documentUrl.toString()), checkFirstParty, requestHeaders)
 
     override fun evaluate(
         url: String,
         documentUrl: Uri,
         checkFirstParty: Boolean,
         requestHeaders: Map<String, String>,
-    ): TrackingEvent? {
-        val cleanedUrl = removePort(url)
-        val documentUrlString = documentUrl.toString()
+    ): TrackingEvent? = evaluate(url, documentUrl, resolveDocument(documentUrl.toString()), checkFirstParty, requestHeaders)
 
-        if (checkFirstParty && firstParty(documentUrl, cleanedUrl)) {
+    override fun evaluate(
+        url: Uri,
+        documentUrl: Uri,
+        document: DaxUrl,
+        checkFirstParty: Boolean,
+        requestHeaders: Map<String, String>,
+    ): TrackingEvent? {
+        val cleanedUrl = removePortFromUrl(url)
+        val urlString = url.toString()
+        val requestDomain = cleanedUrl.host?.let(daxUrlProvider::getDomain)
+
+        if (checkFirstParty && firstParty(requestDomain, document)) {
             logcat(VERBOSE) { "$url is a first party url" }
             return null
         }
 
         val result = blockingClients
-            .firstNotNullOfOrNull { it.matches(cleanedUrl, documentUrl, requestHeaders) } ?: Client.Result.NO_MATCH
+            .firstNotNullOfOrNull { it.matches(cleanedUrl, requestDomain, document, requestHeaders) } ?: Client.Result.NO_MATCH
 
         val urlNetwork = entityLookup.entityForUrl(url)
         val sameEntity = sameNetwork(urlNetwork, documentUrl)
         val entity = if (result.entityName != null) entityLookup.entityForName(result.entityName) else urlNetwork
         val isDocumentInAllowedList = userAllowListRepository.isDocumentAllowListed(documentUrl)
 
-        return evaluate(documentUrlString, url, result, sameEntity, isDocumentInAllowedList, entity)
+        return evaluate(
+            documentUrl.toString(), urlString, cleanedUrl.toString(), requestDomain, document, result, sameEntity, isDocumentInAllowedList, entity,
+        )
+    }
+
+    override fun evaluate(
+        url: String,
+        documentUrl: Uri,
+        document: DaxUrl,
+        checkFirstParty: Boolean,
+        requestHeaders: Map<String, String>,
+    ): TrackingEvent? {
+        val cleanedUrl = removePort(url)
+        val requestDomain = daxUrlProvider.getUrl(cleanedUrl).domain
+
+        if (checkFirstParty && firstParty(requestDomain, document)) {
+            logcat(VERBOSE) { "$url is a first party url" }
+            return null
+        }
+
+        val result = blockingClients
+            .firstNotNullOfOrNull { it.matches(cleanedUrl, requestDomain, document, requestHeaders) } ?: Client.Result.NO_MATCH
+
+        val urlNetwork = entityLookup.entityForUrl(url)
+        val sameEntity = sameNetwork(urlNetwork, documentUrl)
+        val entity = if (result.entityName != null) entityLookup.entityForName(result.entityName) else urlNetwork
+        val isDocumentInAllowedList = userAllowListRepository.isDocumentAllowListed(documentUrl)
+
+        return evaluate(documentUrl.toString(), url, cleanedUrl, requestDomain, document, result, sameEntity, isDocumentInAllowedList, entity)
     }
 
     private fun evaluate(
         documentUrlString: String,
         urlString: String,
+        cleanedUrl: String,
+        requestDomain: DaxDomain?,
+        document: DaxUrl,
         result: Client.Result,
         sameEntity: Boolean,
         isDocumentInAllowedList: Boolean,
         entity: Entity?,
     ): TrackingEvent {
-        val document = resolveDocument(documentUrlString)
-        val isInAdClickAllowList = adClickManager.isExemption(documentUrlString, urlString)
-        val isInTrackerAllowList = trackerAllowlist.isAnException(document, urlString)
+        val isInAdClickAllowList = adClickManager.isExemption(document, urlString, requestDomain)
+        val isInTrackerAllowList = trackerAllowlist.isAnException(document, requestDomain, cleanedUrl)
         val isATrackerAllowed = result.isATracker && !result.matches
         val shouldBlock = result.matches &&
             !sameEntity &&
@@ -179,16 +199,13 @@ class TrackerDetectorImpl @Inject constructor(
     }
 
     private fun firstParty(
-        firstUrl: Uri,
-        secondUrl: String,
-    ): Boolean =
-        sameOrSubdomainPair(firstUrl, secondUrl)
-
-    private fun firstParty(
-        firstUrl: Uri,
-        secondUrl: Uri,
-    ): Boolean =
-        sameOrSubdomainPair(firstUrl, secondUrl)
+        requestDomain: DaxDomain?,
+        document: DaxUrl,
+    ): Boolean {
+        if (requestDomain == null) return false
+        val documentDomain = document.domain ?: return false
+        return documentDomain.sameOrSubdomain(requestDomain) || requestDomain.sameOrSubdomain(documentDomain)
+    }
 
     private fun sameNetwork(
         urlNetwork: Entity?,

@@ -30,6 +30,7 @@ import com.duckduckgo.app.trackerdetection.model.TrackerType
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.privacy.config.api.ContentBlocking
 import com.duckduckgo.privacy.config.api.TrackerAllowlist
+import com.duckduckgo.url.DaxDomain
 import com.duckduckgo.url.DaxUrl
 import org.junit.Assert.*
 import org.junit.Test
@@ -37,6 +38,7 @@ import org.junit.runner.RunWith
 import org.mockito.ArgumentMatchers.anyMap
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
@@ -518,7 +520,7 @@ class TrackerDetectorTest {
 
     @Test
     fun whenRequestIsInAllowlistAndSomeClientsMatchThenEvaluateReturnsUnblockedTrackingEvent() {
-        whenever(mockTrackerAllowlist.isAnException(any<DaxUrl>(), anyString())).thenReturn(true)
+        whenever(mockTrackerAllowlist.isAnException(any<DaxUrl>(), anyOrNull<DaxDomain>(), anyString())).thenReturn(true)
         trackerDetector.addClient(alwaysMatchingClient(CLIENT_A))
         val expected = TrackingEvent(
             documentUrl = "http://example.com/index.com",
@@ -539,7 +541,7 @@ class TrackerDetectorTest {
 
     @Test
     fun whenRequestIsInAllowlistAndSomeClientsMatchThenEvaluateReturnsUnblockedTrackingEvent2() {
-        whenever(mockTrackerAllowlist.isAnException(any<DaxUrl>(), anyString())).thenReturn(true)
+        whenever(mockTrackerAllowlist.isAnException(any<DaxUrl>(), anyOrNull<DaxDomain>(), anyString())).thenReturn(true)
         trackerDetector.addClient(alwaysMatchingClient(CLIENT_A))
         val expected = TrackingEvent(
             documentUrl = "http://example.com/index.com",
@@ -560,7 +562,7 @@ class TrackerDetectorTest {
 
     @Test
     fun whenRequestIsInAdClickAllowListAndSomeClientsMatchThenEvaluateReturnsUnblockedTrackingEvent() {
-        whenever(mockAdClickManager.isExemption(anyString(), anyString())).thenReturn(true)
+        whenever(mockAdClickManager.isExemption(any<DaxUrl>(), anyString(), anyOrNull())).thenReturn(true)
         trackerDetector.addClient(alwaysMatchingClient(CLIENT_A))
         val expected = TrackingEvent(
             documentUrl = "http://example.com/index.com",
@@ -581,7 +583,7 @@ class TrackerDetectorTest {
 
     @Test
     fun whenRequestIsInAdClickAllowListAndSomeClientsMatchThenEvaluateReturnsUnblockedTrackingEvent2() {
-        whenever(mockAdClickManager.isExemption(anyString(), anyString())).thenReturn(true)
+        whenever(mockAdClickManager.isExemption(any<DaxUrl>(), anyString(), anyOrNull())).thenReturn(true)
         trackerDetector.addClient(alwaysMatchingClient(CLIENT_A))
         val expected = TrackingEvent(
             documentUrl = "http://example.com/index.com",
@@ -669,17 +671,21 @@ class TrackerDetectorTest {
     private fun alwaysMatchingClient(name: ClientName): Client {
         val client: Client = mock()
         whenever(client.name).thenReturn(name)
-        whenever(client.matches(anyString(), any<Uri>(), anyMap())).thenReturn(Client.Result(matches = true, isATracker = true))
-        whenever(client.matches(any<Uri>(), any<Uri>(), anyMap())).thenReturn(Client.Result(matches = true, isATracker = true))
+        whenever(
+            client.matches(anyString(), anyOrNull<DaxDomain>(), any<DaxUrl>(), anyMap()),
+        ).thenReturn(Client.Result(matches = true, isATracker = true))
+        whenever(
+            client.matches(any<Uri>(), anyOrNull<DaxDomain>(), any<DaxUrl>(), anyMap()),
+        ).thenReturn(Client.Result(matches = true, isATracker = true))
         return client
     }
 
     private fun alwaysMatchingClientWithSurrogate(name: ClientName): Client {
         val client: Client = mock()
         whenever(client.name).thenReturn(name)
-        whenever(client.matches(anyString(), any<Uri>(), anyMap()))
+        whenever(client.matches(anyString(), anyOrNull<DaxDomain>(), any<DaxUrl>(), anyMap()))
             .thenReturn(Client.Result(matches = true, surrogate = "testId", isATracker = true))
-        whenever(client.matches(any<Uri>(), any<Uri>(), anyMap()))
+        whenever(client.matches(any<Uri>(), anyOrNull<DaxDomain>(), any<DaxUrl>(), anyMap()))
             .thenReturn(Client.Result(matches = true, surrogate = "testId", isATracker = true))
         return client
     }
@@ -687,14 +693,18 @@ class TrackerDetectorTest {
     private fun nonMatchingClientNoTracker(name: ClientName): Client {
         val client: Client = mock()
         whenever(client.name).thenReturn(name)
-        whenever(client.matches(anyString(), any<Uri>(), anyMap())).thenReturn(Client.Result(matches = false, isATracker = false))
+        whenever(
+            client.matches(anyString(), anyOrNull<DaxDomain>(), any<DaxUrl>(), anyMap()),
+        ).thenReturn(Client.Result(matches = false, isATracker = false))
         return client
     }
 
     private fun matchingClientTrackerIgnored(name: ClientName): Client {
         val client: Client = mock()
         whenever(client.name).thenReturn(name)
-        whenever(client.matches(anyString(), any<Uri>(), anyMap())).thenReturn(Client.Result(matches = false, isATracker = true))
+        whenever(
+            client.matches(anyString(), anyOrNull<DaxDomain>(), any<DaxUrl>(), anyMap()),
+        ).thenReturn(Client.Result(matches = false, isATracker = true))
         return client
     }
     companion object {

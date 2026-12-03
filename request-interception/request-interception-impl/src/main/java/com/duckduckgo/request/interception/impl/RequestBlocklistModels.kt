@@ -17,6 +17,7 @@
 package com.duckduckgo.request.interception.impl
 
 import com.duckduckgo.app.browser.Domain
+import com.duckduckgo.url.DaxDomain
 
 data class BlockedRequestEntry(
     val rules: List<Map<String, @JvmSuppressWildcards Any>>?,
@@ -27,7 +28,12 @@ class BlocklistRuleEntity(
     val applyToAllDomains: Boolean,
     val domains: List<Domain>,
     val reason: String?,
+    /** [domains] resolved once at load, for matching without re-parsing each entry. */
+    val resolvedDomains: List<DaxDomain> = emptyList(),
 ) {
+    fun withResolvedDomains(domainResolver: (String) -> DaxDomain?): BlocklistRuleEntity =
+        BlocklistRuleEntity(rule, applyToAllDomains, domains, reason, domains.mapNotNull { domainResolver(it.value) })
+
     companion object {
         private const val PROPERTY_RULE = "rule"
         private const val PROPERTY_DOMAINS = "domains"

@@ -17,6 +17,8 @@
 package com.duckduckgo.app.trackerdetection
 
 import android.net.Uri
+import com.duckduckgo.url.DaxDomain
+import com.duckduckgo.url.DaxUrl
 
 interface Client {
 
@@ -58,6 +60,22 @@ interface Client {
     fun matches(
         url: Uri,
         documentUrl: Uri,
+        requestHeaders: Map<String, String>,
+    ): Result
+
+    /** Same as the [String] overload, for a [requestDomain] and [document] the caller already resolved. */
+    fun matches(
+        url: String,
+        requestDomain: DaxDomain?,
+        document: DaxUrl,
+        requestHeaders: Map<String, String>,
+    ): Result
+
+    /** Same as the [Uri] overload, for a [requestDomain] and [document] the caller already resolved. */
+    fun matches(
+        url: Uri,
+        requestDomain: DaxDomain?,
+        document: DaxUrl,
         requestHeaders: Map<String, String>,
     ): Result
 }

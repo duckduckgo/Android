@@ -18,6 +18,7 @@ package com.duckduckgo.request.filterer.store
 
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.FeatureException
+import com.duckduckgo.url.DaxDomain
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
@@ -26,6 +27,9 @@ interface RequestFiltererRepository {
     fun updateAll(exceptions: List<RequestFiltererExceptionEntity>, settings: SettingsEntity)
     var settings: SettingsEntity
     val exceptions: List<FeatureException>
+
+    /** [exceptions] resolved once per load, for matching without re-parsing each entry. */
+    val exceptionDomains: List<DaxDomain>
 }
 
 class RealRequestFiltererRepository(
@@ -33,12 +37,17 @@ class RealRequestFiltererRepository(
     coroutineScope: CoroutineScope,
     dispatcherProvider: DispatcherProvider,
     isMainProcess: Boolean,
+    private val domainResolver: (String) -> DaxDomain?,
 ) : RequestFiltererRepository {
 
     private val requestFiltererDao: RequestFiltererDao = database.requestFiltererDao()
 
     override val exceptions = CopyOnWriteArrayList<FeatureException>()
     override var settings = SettingsEntity(windowInMs = DEFAULT_WINDOW_IN_MS)
+
+    @Volatile
+    override var exceptionDomains: List<DaxDomain> = emptyList()
+        private set
 
     init {
         coroutineScope.launch(dispatcherProvider.io()) {
@@ -61,6 +70,7 @@ class RealRequestFiltererRepository(
         requestFiltererDao.getAllRequestFiltererExceptions().map {
             exceptions.add(it.toFeatureException())
         }
+        exceptionDomains = exceptions.mapNotNull { domainResolver(it.domain) }
         settings = requestFiltererDao.getSettings() ?: SettingsEntity(windowInMs = DEFAULT_WINDOW_IN_MS)
     }
 

@@ -18,6 +18,7 @@ package com.duckduckgo.tracker.detection.api
 
 import android.net.Uri
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
+import com.duckduckgo.url.DaxUrl
 
 interface TrackerDetector {
     /**
@@ -48,6 +49,30 @@ interface TrackerDetector {
     fun evaluate(
         url: String,
         documentUrl: Uri,
+        checkFirstParty: Boolean = true,
+        requestHeaders: Map<String, String>,
+    ): TrackingEvent?
+
+    /**
+     * Same as the [Uri] overload, with [document] being [documentUrl] already resolved by the caller, so the
+     * per-request checks read its domain instead of re-parsing [documentUrl].
+     */
+    fun evaluate(
+        url: Uri,
+        documentUrl: Uri,
+        document: DaxUrl,
+        checkFirstParty: Boolean = true,
+        requestHeaders: Map<String, String>,
+    ): TrackingEvent?
+
+    /**
+     * Same as the [String] overload, with [document] being [documentUrl] already resolved by the caller, so the
+     * per-request checks read its domain instead of re-parsing [documentUrl].
+     */
+    fun evaluate(
+        url: String,
+        documentUrl: Uri,
+        document: DaxUrl,
         checkFirstParty: Boolean = true,
         requestHeaders: Map<String, String>,
     ): TrackingEvent?

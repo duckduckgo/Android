@@ -22,6 +22,7 @@ import com.duckduckgo.adclick.impl.remoteconfig.AdClickAttributionRepository
 import com.duckduckgo.adclick.impl.store.AdClickAttributionLinkFormatEntity
 import com.duckduckgo.app.browser.UriString
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.url.DaxDomain
 import dev.zacsweers.metro.ContributesBinding
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -29,6 +30,7 @@ import javax.inject.Inject
 interface AdClickAttribution {
 
     fun isAllowed(url: String): Boolean
+    fun isAllowed(requestDomain: DaxDomain?): Boolean
     fun isAdClick(url: String): Pair<Boolean, String?>
     fun getNavigationExpirationMillis(): Long
     fun getTotalExpirationMillis(): Long
@@ -43,14 +45,17 @@ class RealAdClickAttribution @Inject constructor(
 ) : AdClickAttribution {
 
     override fun isAllowed(url: String): Boolean {
-        if (!adClickAttributionFeature.self().isEnabled()) {
-            return false
-        }
-        if (!isHeuristicDetectionEnabled() && !isDomainDetectionEnabled()) {
-            return false
-        }
+        if (!isAllowListActive()) return false
         return adClickAttributionRepository.allowList.any { UriString.sameOrSubdomain(url, it.host) }
     }
+
+    override fun isAllowed(requestDomain: DaxDomain?): Boolean {
+        if (requestDomain == null || !isAllowListActive()) return false
+        return adClickAttributionRepository.allowListDomains.any { it.sameOrSubdomain(requestDomain) }
+    }
+
+    private fun isAllowListActive(): Boolean =
+        adClickAttributionFeature.self().isEnabled() && (isHeuristicDetectionEnabled() || isDomainDetectionEnabled())
 
     override fun isAdClick(url: String): Pair<Boolean, String?> {
         val noMatch = Pair(false, null)

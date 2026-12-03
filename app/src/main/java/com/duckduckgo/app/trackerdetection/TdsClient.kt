@@ -23,6 +23,7 @@ import com.duckduckgo.app.trackerdetection.model.Action.IGNORE
 import com.duckduckgo.app.trackerdetection.model.Rule
 import com.duckduckgo.app.trackerdetection.model.TdsTracker
 import com.duckduckgo.url.DaxDomain
+import com.duckduckgo.url.DaxUrl
 import logcat.logcat
 
 class TdsClient(
@@ -32,8 +33,9 @@ class TdsClient(
     private val domainResolver: (String) -> DaxDomain?,
 ) : Client {
 
-    private val compiledTrackerByDomain: Map<String, CompiledTracker> = trackers.associate { tracker ->
-        tracker.domain.value to CompiledTracker(
+    private val compiledTrackerByDomain: Map<DaxDomain, CompiledTracker> = trackers.mapNotNull { tracker ->
+        val domain = domainResolver(tracker.domain.value) ?: return@mapNotNull null
+        domain to CompiledTracker(
             tracker = tracker,
             rules = tracker.rules.mapNotNull { rule ->
                 runCatching { ".*${rule.rule}.*".toRegex() }
@@ -49,31 +51,42 @@ class TdsClient(
                     }
             },
         )
-    }
+    }.toMap()
 
     override fun matches(
         url: String,
         documentUrl: Uri,
         requestHeaders: Map<String, String>,
-    ): Client.Result {
-        val compiled = findCompiledTracker(host(url)) ?: return Client.Result.NO_MATCH
-        val matches = matchesTrackerEntry(compiled, url, documentUrl, requestHeaders)
-        return Client.Result(
-            matches = matches.shouldBlock,
-            entityName = compiled.tracker.ownerName,
-            categories = compiled.tracker.categories,
-            surrogate = matches.surrogate,
-            isATracker = matches.isATracker,
-        )
-    }
+    ): Client.Result = result(host(url)?.let(domainResolver), { url }, requestHeaders) { documentUrl.host?.let(domainResolver) }
 
     override fun matches(
         url: Uri,
         documentUrl: Uri,
         requestHeaders: Map<String, String>,
+    ): Client.Result = result(url.host?.let(domainResolver), { url.toString() }, requestHeaders) { documentUrl.host?.let(domainResolver) }
+
+    override fun matches(
+        url: String,
+        requestDomain: DaxDomain?,
+        document: DaxUrl,
+        requestHeaders: Map<String, String>,
+    ): Client.Result = result(requestDomain, { url }, requestHeaders) { document.domain }
+
+    override fun matches(
+        url: Uri,
+        requestDomain: DaxDomain?,
+        document: DaxUrl,
+        requestHeaders: Map<String, String>,
+    ): Client.Result = result(requestDomain, { url.toString() }, requestHeaders) { document.domain }
+
+    private inline fun result(
+        requestDomain: DaxDomain?,
+        url: () -> String,
+        requestHeaders: Map<String, String>,
+        noinline documentDomain: () -> DaxDomain?,
     ): Client.Result {
-        val compiled = findCompiledTracker(url.host) ?: return Client.Result.NO_MATCH
-        val matches = matchesTrackerEntry(compiled, url.toString(), documentUrl, requestHeaders)
+        val compiled = findCompiledTracker(requestDomain) ?: return Client.Result.NO_MATCH
+        val matches = matchesTrackerEntry(compiled, url(), documentDomain, requestHeaders)
         return Client.Result(
             matches = matches.shouldBlock,
             entityName = compiled.tracker.ownerName,
@@ -83,28 +96,26 @@ class TdsClient(
         )
     }
 
-    private fun findCompiledTracker(host: String?): CompiledTracker? {
-        if (host.isNullOrEmpty()) return null
-        var candidate: String = host
-        while (true) {
+    private fun findCompiledTracker(requestDomain: DaxDomain?): CompiledTracker? {
+        var candidate = requestDomain
+        while (candidate != null) {
             compiledTrackerByDomain[candidate]?.let { return it }
-            val dot = candidate.indexOf('.')
-            if (dot < 0) return null
-            candidate = candidate.substring(dot + 1)
+            candidate = candidate.parent()
         }
+        return null
     }
 
     private fun matchesTrackerEntry(
         compiled: CompiledTracker,
         url: String,
-        documentUrl: Uri,
+        resolveDocumentDomain: () -> DaxDomain?,
         requestHeaders: Map<String, String>,
     ): MatchedResult {
         // The request type depends only on (url, requestHeaders), so it is invariant across rules. Computing it once.
         var type: String? = null
         var typeResolved = false
         // Resolved at most once per request, and only if a matching rule restricts by domain.
-        val documentDomain by lazy(LazyThreadSafetyMode.NONE) { documentUrl.host?.let(domainResolver) }
+        val documentDomain by lazy(LazyThreadSafetyMode.NONE, resolveDocumentDomain)
         compiled.rules.forEach { compiledRule ->
             val rule = compiledRule.rule
             if (url.matches(compiledRule.regex)) {

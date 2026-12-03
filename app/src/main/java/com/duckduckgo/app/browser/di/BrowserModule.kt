@@ -95,6 +95,7 @@ import com.duckduckgo.request.interception.impl.RequestExemptions
 import com.duckduckgo.request.interception.impl.RequestRewriteDecision
 import com.duckduckgo.subscriptions.api.Subscriptions
 import com.duckduckgo.tracker.detection.api.TrackerDetector
+import com.duckduckgo.url.DaxUrlProvider
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.IntoSet
@@ -192,6 +193,7 @@ class BrowserModule {
         @AppCoroutineScope appCoroutineScope: CoroutineScope,
         @IsMainProcess isMainProcess: Boolean,
         trackerStatsWriter: TrackerStatsWriter,
+        daxUrlProvider: DaxUrlProvider,
     ): RequestInterceptor =
         WebViewRequestInterceptor(
             resourceSurrogates,
@@ -210,6 +212,7 @@ class BrowserModule {
             appCoroutineScope,
             isMainProcess,
             trackerStatsWriter,
+            daxUrlProvider,
         )
 
     @Provides

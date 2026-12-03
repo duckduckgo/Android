@@ -48,6 +48,12 @@ private class FakeDaxDomain(private val value: String) : DaxDomain {
 
     override fun toTldPlusOneOrSelf(): DaxDomain = toTldPlusOne() ?: this
 
+    override fun parent(): DaxDomain? {
+        val dot = value.indexOf('.')
+        if (dot < 0) return null
+        return value.substring(dot + 1).removePrefix("www.").takeIf { it.isNotEmpty() }?.let(::FakeDaxDomain)
+    }
+
     override val type: DaxDomainType
         get() = when {
             value.isIpv4Literal() -> DaxDomainType.IP

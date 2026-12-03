@@ -55,6 +55,12 @@ internal class RealDaxDomain(
 
     override fun toTldPlusOneOrSelf(): DaxDomain = toTldPlusOne() ?: this
 
+    override fun parent(): DaxDomain? {
+        val dot = value.indexOf('.')
+        if (dot < 0) return null
+        return value.substring(dot + 1).removePrefix("www.").takeIf { it.isNotEmpty() }?.let { RealDaxDomain(it, memoize) }
+    }
+
     override fun equals(other: Any?): Boolean = other is RealDaxDomain && other.value == value
 
     override fun hashCode(): Int = value.hashCode()

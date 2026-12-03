@@ -31,5 +31,6 @@ kotlin {
 }
 
 dependencies {
+    api project(':unified-url-model-api')
     implementation KotlinX.coroutines.core
 }

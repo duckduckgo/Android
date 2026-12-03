@@ -239,6 +239,7 @@ class RequestBlocklistReferenceTest(private val testCase: TestCase) {
                 contentBlocking = contentBlocking,
                 trackerAllowlist = trackerAllowlist,
                 userAllowListRepository = userAllowListRepository,
+                daxUrlProvider = testDaxUrlProvider(),
             ),
             duckPlayer = mockDuckPlayer,
             maliciousSiteBlockerWebViewIntegration = mockMaliciousSiteProtection,
@@ -247,6 +248,7 @@ class RequestBlocklistReferenceTest(private val testCase: TestCase) {
             appCoroutineScope = coroutinesTestRule.testScope,
             isMainProcess = true,
             trackerStatsWriter = mockTrackerStatsWriter,
+            daxUrlProvider = testDaxUrlProvider(),
         )
     }
 
@@ -297,6 +299,7 @@ class RequestBlocklistReferenceTest(private val testCase: TestCase) {
             isMainProcess = true,
             appCoroutineScope = coroutinesTestRule.testScope,
             moshi = moshi,
+            daxUrlProvider = testDaxUrlProvider(),
         )
         coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
         return requestBlocklist

@@ -17,6 +17,7 @@
 package com.duckduckgo.request.interception.api
 
 import android.net.Uri
+import com.duckduckgo.url.DaxUrl
 
 interface RequestBlocklist {
     /**
@@ -28,4 +29,7 @@ interface RequestBlocklist {
      * @return true if the request matches a blocklist rule
      */
     fun containedInBlocklist(documentUrl: Uri, requestUrl: Uri): Boolean
+
+    /** Same as [containedInBlocklist], for a [document] the caller already resolved, so it isn't re-parsed per request. */
+    fun containedInBlocklist(document: DaxUrl, requestUrl: Uri): Boolean
 }

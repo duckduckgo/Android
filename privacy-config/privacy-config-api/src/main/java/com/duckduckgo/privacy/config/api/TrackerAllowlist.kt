@@ -16,6 +16,7 @@
 
 package com.duckduckgo.privacy.config.api
 
+import com.duckduckgo.url.DaxDomain
 import com.duckduckgo.url.DaxUrl
 
 /** Public interface for the Tracker Allowlist feature */
@@ -36,6 +37,16 @@ interface TrackerAllowlist {
      */
     fun isAnException(
         documentUrl: DaxUrl,
+        url: String,
+    ): Boolean
+
+    /**
+     * Same as [isAnException], for a request whose [requestDomain] the caller already resolved. [url] must already
+     * have its port removed.
+     */
+    fun isAnException(
+        documentUrl: DaxUrl,
+        requestDomain: DaxDomain?,
         url: String,
     ): Boolean
 }

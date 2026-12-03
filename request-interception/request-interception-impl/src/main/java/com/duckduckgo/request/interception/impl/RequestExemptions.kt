@@ -21,6 +21,8 @@ import com.duckduckgo.app.privacy.db.UserAllowListRepository
 import com.duckduckgo.privacy.config.api.ContentBlocking
 import com.duckduckgo.privacy.config.api.TrackerAllowlist
 import com.duckduckgo.request.interception.api.RequestBlocklist
+import com.duckduckgo.url.DaxUrl
+import com.duckduckgo.url.DaxUrlProvider
 import logcat.logcat
 import javax.inject.Inject
 
@@ -31,9 +33,33 @@ class RequestExemptions @Inject constructor(
     private val contentBlocking: ContentBlocking,
     private val trackerAllowlist: TrackerAllowlist,
     private val userAllowListRepository: UserAllowListRepository,
+    private val daxUrlProvider: DaxUrlProvider,
 ) {
 
+    private val trustedDomains by lazy { TrustedSites.trusted.mapNotNull(daxUrlProvider::getDomain) }
+
     fun isTrusted(documentUri: Uri): Boolean = TrustedSites.isTrusted(documentUri)
+
+    fun isTrusted(document: DaxUrl): Boolean = trustedDomains.any { document.matches(it) }
+
+    fun blocklistVerdict(
+        isForMainFrame: Boolean,
+        documentUri: Uri,
+        document: DaxUrl,
+        url: Uri,
+    ): BlocklistVerdict {
+        if (isForMainFrame || !requestBlocklist.containedInBlocklist(document, url)) return BlocklistVerdict.NOT_LISTED
+
+        val isContentBlockingException = contentBlocking.isAnException(document)
+        val isInTrackerAllowList = trackerAllowlist.isAnException(document, url.toString())
+        val isUserAllowlisted = userAllowListRepository.isUriInUserAllowList(documentUri)
+
+        if (!isContentBlockingException && !isInTrackerAllowList && !isUserAllowlisted) {
+            logcat { "Blocking request $url by request blocklist" }
+            return BlocklistVerdict.BLOCKED
+        }
+        return BlocklistVerdict.EXEMPTED
+    }
 
     fun blocklistVerdict(
         isForMainFrame: Boolean,

@@ -16,7 +16,6 @@
 
 package com.duckduckgo.app.trackerdetection
 
-import android.net.Uri
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.adclick.api.AdClickManager
@@ -26,12 +25,15 @@ import com.duckduckgo.app.trackerdetection.model.TrackerType
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.privacy.config.api.ContentBlocking
 import com.duckduckgo.privacy.config.api.TrackerAllowlist
+import com.duckduckgo.url.DaxDomain
+import com.duckduckgo.url.DaxUrl
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.ArgumentMatchers.anyMap
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
@@ -59,8 +61,12 @@ class TrackerDetectorClientTypeTest {
     fun before() {
         whenever(mockUserAllowListRepository.isDomainInUserAllowList(any())).thenReturn(false)
 
-        whenever(mockBlockingClient.matches(eq(Url.BLOCKED), any<Uri>(), anyMap())).thenReturn(Client.Result(matches = true, isATracker = true))
-        whenever(mockBlockingClient.matches(eq(Url.UNLISTED), any<Uri>(), anyMap())).thenReturn(Client.Result(matches = false, isATracker = false))
+        whenever(
+            mockBlockingClient.matches(eq(Url.BLOCKED), anyOrNull<DaxDomain>(), any<DaxUrl>(), anyMap()),
+        ).thenReturn(Client.Result(matches = true, isATracker = true))
+        whenever(
+            mockBlockingClient.matches(eq(Url.UNLISTED), anyOrNull<DaxDomain>(), any<DaxUrl>(), anyMap()),
+        ).thenReturn(Client.Result(matches = false, isATracker = false))
         whenever(mockBlockingClient.name).thenReturn(Client.ClientName.TDS)
         testee.addClient(mockBlockingClient)
     }

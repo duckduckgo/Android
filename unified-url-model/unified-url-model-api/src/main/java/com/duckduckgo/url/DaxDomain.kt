@@ -46,4 +46,10 @@ interface DaxDomain {
 
     /** The registrable domain (eTLD+1), or this domain itself when there is none. */
     fun toTldPlusOneOrSelf(): DaxDomain
+
+    /**
+     * This domain without its leftmost label (`a.b.example.com` → `b.example.com`), or null for a single label.
+     * Walking [parent] until null visits every suffix, which is how per-domain rule maps are looked up.
+     */
+    fun parent(): DaxDomain?
 }

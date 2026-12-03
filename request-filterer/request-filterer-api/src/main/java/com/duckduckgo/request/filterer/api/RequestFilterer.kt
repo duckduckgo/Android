@@ -17,6 +17,7 @@
 package com.duckduckgo.request.filterer.api
 
 import android.webkit.WebResourceRequest
+import com.duckduckgo.url.DaxUrl
 
 /** Public interface for the Request Filterer feature */
 interface RequestFilterer {
@@ -25,6 +26,12 @@ interface RequestFilterer {
      * @return `true` if the request should be filtered or `false` if it shouldn't
      */
     fun shouldFilterOutRequest(request: WebResourceRequest, documentUrl: String?): Boolean
+
+    /**
+     * Same as [shouldFilterOutRequest], with [document] being [documentUrl] already resolved by the caller, so the
+     * exception check doesn't re-parse it.
+     */
+    fun shouldFilterOutRequest(request: WebResourceRequest, documentUrl: String?, document: DaxUrl?): Boolean
 
     /**
      * This method takes a [url] and registers it internally. This method must be used before using `shouldFilterOutRequest`

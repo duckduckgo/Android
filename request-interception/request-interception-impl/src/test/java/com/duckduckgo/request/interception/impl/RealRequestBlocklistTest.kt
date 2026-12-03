@@ -58,6 +58,7 @@ class RealRequestBlocklistTest {
             isMainProcess = isMainProcess,
             appCoroutineScope = coroutineTestRule.testScope,
             moshi = moshi,
+            daxUrlProvider = mock(),
         )
     }
 
@@ -251,6 +252,7 @@ class RealRequestBlocklistTest {
             isMainProcess = false,
             appCoroutineScope = coroutineTestRule.testScope,
             moshi = moshi,
+            daxUrlProvider = mock(),
         )
 
         assertFalse(testee.containedInBlocklist(Uri.parse("https://example.com"), Uri.parse("https://testing.com/image.jpg")))

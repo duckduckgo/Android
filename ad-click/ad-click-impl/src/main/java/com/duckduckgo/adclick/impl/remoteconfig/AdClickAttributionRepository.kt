@@ -23,6 +23,7 @@ import com.duckduckgo.adclick.impl.store.AdClickAttributionLinkFormatEntity
 import com.duckduckgo.adclick.impl.store.AdClickDao
 import com.duckduckgo.adclick.impl.store.AdClickDatabase
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.url.DaxDomain
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.CopyOnWriteArrayList
@@ -38,6 +39,9 @@ interface AdClickAttributionRepository {
     )
     val linkFormats: List<AdClickAttributionLinkFormatEntity>
     val allowList: List<AdClickAttributionAllowlistEntity>
+
+    /** [allowList] hosts resolved at load; unresolvable hosts are left out. */
+    val allowListDomains: List<DaxDomain>
     val expirations: List<AdClickAttributionExpirationEntity>
     val detections: List<AdClickAttributionDetectionEntity>
 }
@@ -47,12 +51,17 @@ class RealAdClickAttributionRepository(
     coroutineScope: CoroutineScope,
     dispatcherProvider: DispatcherProvider,
     isMainProcess: Boolean,
+    private val domainResolver: (String) -> DaxDomain?,
 ) : AdClickAttributionRepository {
 
     private val adClickAttributionDao: AdClickDao = database.adClickDao()
 
     override val linkFormats = CopyOnWriteArrayList<AdClickAttributionLinkFormatEntity>()
     override val allowList = CopyOnWriteArrayList<AdClickAttributionAllowlistEntity>()
+
+    @Volatile
+    override var allowListDomains: List<DaxDomain> = emptyList()
+        private set
     override val expirations = CopyOnWriteArrayList<AdClickAttributionExpirationEntity>()
     override val detections = CopyOnWriteArrayList<AdClickAttributionDetectionEntity>()
 
@@ -97,6 +106,7 @@ class RealAdClickAttributionRepository(
 
         allowList.clear()
         allowList.addAll(adClickAttributionDao.getAllowList())
+        allowListDomains = allowList.mapNotNull { domainResolver(it.host) }
 
         expirations.clear()
         expirations.addAll(adClickAttributionDao.getExpirations())

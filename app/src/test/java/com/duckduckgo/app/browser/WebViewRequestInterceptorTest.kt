@@ -41,6 +41,7 @@ import com.duckduckgo.app.trackerdetection.model.TdsEntity
 import com.duckduckgo.app.trackerdetection.model.TrackerStatus
 import com.duckduckgo.app.trackerdetection.model.TrackerType
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
+import com.duckduckgo.app.trackerdetection.testDaxUrlProvider
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -56,6 +57,7 @@ import com.duckduckgo.request.interception.api.RequestBlocklist
 import com.duckduckgo.request.interception.impl.RequestExemptions
 import com.duckduckgo.request.interception.impl.RequestRewriteDecision
 import com.duckduckgo.tracker.detection.api.TrackerDetector
+import com.duckduckgo.url.DaxUrl
 import com.duckduckgo.user.agent.api.UserAgentProvider
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -128,6 +130,7 @@ class WebViewRequestInterceptorTest {
                 contentBlocking = mockContentBlocking,
                 trackerAllowlist = mockTrackerAllowlist,
                 userAllowListRepository = mockUserAllowListRepository,
+                daxUrlProvider = testDaxUrlProvider(),
             ),
             duckPlayer = mockDuckPlayer,
             maliciousSiteBlockerWebViewIntegration = mockMaliciousSiteBlockerWebViewIntegration,
@@ -136,6 +139,7 @@ class WebViewRequestInterceptorTest {
             androidBrowserConfigFeature = fakeAndroidBrowserConfigFeature,
             isMainProcess = true,
             trackerStatsWriter = mockTrackerStatsWriter,
+            daxUrlProvider = testDaxUrlProvider(),
         )
     }
 
@@ -163,7 +167,9 @@ class WebViewRequestInterceptorTest {
         whenever(mockRequest.isForMainFrame).thenReturn(false)
         whenever(mockRequest.requestHeaders).thenReturn(emptyMap())
         whenever(mockResourceSurrogates.get(any())).thenReturn(SurrogateResponse(responseAvailable = false))
-        whenever(mockTrackerDetector.evaluate(eq("tracker.com".toUri()), eq("foo.com".toUri()), eq(true), any())).thenReturn(blockedTrackingEvent())
+        whenever(
+            mockTrackerDetector.evaluate(eq("tracker.com".toUri()), eq("foo.com".toUri()), any<DaxUrl>(), eq(true), any()),
+        ).thenReturn(blockedTrackingEvent())
 
         testee.shouldInterceptFromServiceWorker(
             request = mockRequest,
@@ -180,7 +186,7 @@ class WebViewRequestInterceptorTest {
         whenever(mockRequest.isForMainFrame).thenReturn(false)
         whenever(mockRequest.requestHeaders).thenReturn(emptyMap())
         whenever(mockResourceSurrogates.get(any())).thenReturn(SurrogateResponse(responseAvailable = false))
-        whenever(mockTrackerDetector.evaluate(eq("tracker.com".toUri()), eq("foo.com".toUri()), eq(true), any()))
+        whenever(mockTrackerDetector.evaluate(eq("tracker.com".toUri()), eq("foo.com".toUri()), any<DaxUrl>(), eq(true), any()))
             .thenReturn(blockedTrackingEvent())
 
         testee.shouldInterceptFromServiceWorker(
@@ -219,7 +225,7 @@ class WebViewRequestInterceptorTest {
     @Test
     fun whenUrlShouldBeFilteredThenResponseIsCancelled() = runTest {
         whenever(mockRequest.url).thenReturn("foo.com".toUri())
-        whenever(mockRequestFilterer.shouldFilterOutRequest(mockRequest, "foo.com")).thenReturn(true)
+        whenever(mockRequestFilterer.shouldFilterOutRequest(eq(mockRequest), eq("foo.com"), any())).thenReturn(true)
 
         val response = testee.shouldIntercept(
             request = mockRequest,
@@ -280,6 +286,7 @@ class WebViewRequestInterceptorTest {
                 contentBlocking = mockContentBlocking,
                 trackerAllowlist = mockTrackerAllowlist,
                 userAllowListRepository = mockUserAllowListRepository,
+                daxUrlProvider = testDaxUrlProvider(),
             ),
             duckPlayer = mockDuckPlayer,
             maliciousSiteBlockerWebViewIntegration = mockMaliciousSiteBlockerWebViewIntegration,
@@ -288,6 +295,7 @@ class WebViewRequestInterceptorTest {
             androidBrowserConfigFeature = fakeAndroidBrowserConfigFeature,
             isMainProcess = true,
             trackerStatsWriter = mockTrackerStatsWriter,
+            daxUrlProvider = testDaxUrlProvider(),
         )
         testee.shouldIntercept(
             request = mockRequest,
@@ -932,7 +940,7 @@ class WebViewRequestInterceptorTest {
         configureShouldNotUpgrade()
         configureSubframeRequest()
         configureRequestInBlocklist()
-        whenever(mockContentBlocking.isAnException(anyString())).thenReturn(true)
+        whenever(mockContentBlocking.isAnException(any<DaxUrl>())).thenReturn(true)
         val response = testee.shouldIntercept(
             request = mockRequest,
             documentUri = "foo.com".toUri(),
@@ -948,7 +956,7 @@ class WebViewRequestInterceptorTest {
         configureShouldNotUpgrade()
         configureSubframeRequest()
         configureRequestInBlocklist()
-        whenever(mockTrackerAllowlist.isAnException(anyString(), anyString())).thenReturn(true)
+        whenever(mockTrackerAllowlist.isAnException(any<DaxUrl>(), anyString())).thenReturn(true)
         val response = testee.shouldIntercept(
             request = mockRequest,
             documentUri = "foo.com".toUri(),
@@ -979,7 +987,7 @@ class WebViewRequestInterceptorTest {
     fun whenRequestIsNotInBlocklistThenContinueToLoad() = runTest {
         configureShouldNotUpgrade()
         configureSubframeRequest()
-        whenever(mockRequestBlocklist.containedInBlocklist(any(), any())).thenReturn(false)
+        whenever(mockRequestBlocklist.containedInBlocklist(any<DaxUrl>(), any())).thenReturn(false)
         val response = testee.shouldIntercept(
             request = mockRequest,
             documentUri = "foo.com".toUri(),
@@ -999,7 +1007,7 @@ class WebViewRequestInterceptorTest {
     }
 
     private fun configureRequestInBlocklist() {
-        whenever(mockRequestBlocklist.containedInBlocklist(any(), any())).thenReturn(true)
+        whenever(mockRequestBlocklist.containedInBlocklist(any<DaxUrl>(), any())).thenReturn(true)
     }
 
     private fun configureShouldBlock() {
@@ -1025,13 +1033,13 @@ class WebViewRequestInterceptorTest {
             surrogateId = "testId",
         )
         whenever(mockRequest.isForMainFrame).thenReturn(false)
-        whenever(mockTrackerDetector.evaluate(anyString(), any<Uri>(), eq(true), anyMap())).thenReturn(trackingEvent)
-        whenever(mockTrackerDetector.evaluate(any<Uri>(), any<Uri>(), eq(true), anyMap())).thenReturn(trackingEvent)
+        whenever(mockTrackerDetector.evaluate(anyString(), any<Uri>(), any<DaxUrl>(), eq(true), anyMap())).thenReturn(trackingEvent)
+        whenever(mockTrackerDetector.evaluate(any<Uri>(), any<Uri>(), any<DaxUrl>(), eq(true), anyMap())).thenReturn(trackingEvent)
     }
 
     private fun configureNull() {
         whenever(mockRequest.isForMainFrame).thenReturn(false)
-        whenever(mockTrackerDetector.evaluate(anyString(), any<Uri>(), eq(true), anyMap())).thenReturn(null)
+        whenever(mockTrackerDetector.evaluate(anyString(), any<Uri>(), any<DaxUrl>(), eq(true), anyMap())).thenReturn(null)
     }
 
     private fun configureBlockedCnameTrackingEvent(trackerUrl: String = "", entity: Entity? = null) {
@@ -1053,7 +1061,7 @@ class WebViewRequestInterceptorTest {
             surrogateId = null,
         )
         whenever(mockRequest.isForMainFrame).thenReturn(false)
-        whenever(mockTrackerDetector.evaluate(anyString(), any<Uri>(), eq(false), anyMap())).thenReturn(trackingEvent)
+        whenever(mockTrackerDetector.evaluate(anyString(), any<Uri>(), any<DaxUrl>(), eq(false), anyMap())).thenReturn(trackingEvent)
     }
 
     private fun configureUrlExistsInTheStack(uri: Uri = validUri()) {

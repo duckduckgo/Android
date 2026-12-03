@@ -23,6 +23,7 @@ import com.duckduckgo.adclick.impl.store.AdClickAttributionLinkFormatEntity
 import com.duckduckgo.adclick.impl.store.AdClickDao
 import com.duckduckgo.adclick.impl.store.AdClickDatabase
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.feature.toggles.api.fakeDaxDomainResolver
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -55,6 +56,7 @@ class RealAdClickAttributionRepositoryTest {
             coroutineScope = TestScope(),
             dispatcherProvider = coroutineRule.testDispatcherProvider,
             isMainProcess = true,
+            domainResolver = ::fakeDaxDomainResolver,
         )
     }
 

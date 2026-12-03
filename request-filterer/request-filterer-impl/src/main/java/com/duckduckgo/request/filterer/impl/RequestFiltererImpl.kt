@@ -26,6 +26,7 @@ import com.duckduckgo.privacy.config.api.UnprotectedTemporary
 import com.duckduckgo.request.filterer.api.RequestFilterer
 import com.duckduckgo.request.filterer.api.RequestFiltererFeatureName
 import com.duckduckgo.request.filterer.store.RequestFiltererRepository
+import com.duckduckgo.url.DaxUrl
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -51,11 +52,21 @@ class RequestFiltererImpl @Inject constructor(
     private var currentPage: String? = null
     private var hasTimeElapsed: Boolean = true
 
-    override fun shouldFilterOutRequest(request: WebResourceRequest, documentUrl: String?): Boolean {
+    override fun shouldFilterOutRequest(request: WebResourceRequest, documentUrl: String?): Boolean =
+        shouldFilterOut(request, documentUrl) { isAnException(it) }
+
+    override fun shouldFilterOutRequest(request: WebResourceRequest, documentUrl: String?, document: DaxUrl?): Boolean =
+        shouldFilterOut(request, documentUrl) { if (document != null) isAnException(document) else isAnException(it) }
+
+    private inline fun shouldFilterOut(
+        request: WebResourceRequest,
+        documentUrl: String?,
+        isException: (String) -> Boolean,
+    ): Boolean {
         if (documentUrl.isNullOrEmpty()) return false
         if (!isFeatureEnabled()) return false
         if (hasTimeElapsed) return false
-        if (isAnException(documentUrl)) return false
+        if (isException(documentUrl)) return false
 
         val origin = request.requestHeaders[ORIGIN]
         val referer = request.requestHeaders[REFERER]
@@ -103,6 +114,10 @@ class RequestFiltererImpl @Inject constructor(
 
     private fun isAnException(url: String): Boolean {
         return unprotectedTemporary.isAnException(url) || matches(url)
+    }
+
+    private fun isAnException(document: DaxUrl): Boolean {
+        return unprotectedTemporary.isAnException(document) || repository.exceptionDomains.any { document.matches(it) }
     }
 
     private fun matches(url: String): Boolean {

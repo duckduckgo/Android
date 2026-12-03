@@ -24,6 +24,7 @@ import com.duckduckgo.privacy.config.api.TrackerAllowlist
 import com.duckduckgo.privacy.config.store.features.trackerallowlist.ALL_DOMAINS
 import com.duckduckgo.privacy.config.store.features.trackerallowlist.CompiledRule
 import com.duckduckgo.privacy.config.store.features.trackerallowlist.TrackerAllowlistRepository
+import com.duckduckgo.url.DaxDomain
 import com.duckduckgo.url.DaxUrl
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -50,21 +51,50 @@ class RealTrackerAllowlist @Inject constructor(
         compiledRule.domains.any { documentUrl.matches(it) }
     }
 
+    override fun isAnException(
+        documentUrl: DaxUrl,
+        requestDomain: DaxDomain?,
+        url: String,
+    ): Boolean {
+        if (!isEnabled()) return false
+        val rules = findRulesForDomain(requestDomain, trackerAllowlistRepository.rulesByDaxDomain) ?: return false
+        return anyRuleMatches(rules, url) { compiledRule -> compiledRule.domains.any { documentUrl.matches(it) } }
+    }
+
+    private fun isEnabled(): Boolean = featureToggle.isFeatureEnabled(PrivacyFeatureName.TrackerAllowlistFeatureName.value, true)
+
     private inline fun matchesRule(
         url: String,
         documentMatches: (CompiledRule) -> Boolean,
     ): Boolean {
-        if (!featureToggle.isFeatureEnabled(PrivacyFeatureName.TrackerAllowlistFeatureName.value, true)) {
-            return false
-        }
+        if (!isEnabled()) return false
         val host = UriString.host(url) ?: return false
         val rules = findRulesForHost(host, trackerAllowlistRepository.rulesByDomain) ?: return false
-        val cleanedUrl = UriString.removePort(url)
+        return anyRuleMatches(rules, UriString.removePort(url), documentMatches)
+    }
+
+    private inline fun anyRuleMatches(
+        rules: List<CompiledRule>,
+        cleanedUrl: String,
+        documentMatches: (CompiledRule) -> Boolean,
+    ): Boolean {
         return rules.any { compiledRule ->
             val regex = compiledRule.regex ?: return@any false
             if (!cleanedUrl.matches(regex)) return@any false
             compiledRule.rule.domains.contains(ALL_DOMAINS) || documentMatches(compiledRule)
         }
+    }
+
+    private fun findRulesForDomain(
+        requestDomain: DaxDomain?,
+        rulesByDomain: Map<DaxDomain, List<CompiledRule>>,
+    ): List<CompiledRule>? {
+        var candidate = requestDomain
+        while (candidate != null) {
+            rulesByDomain[candidate]?.let { return it }
+            candidate = candidate.parent()
+        }
+        return null
     }
 
     private fun findRulesForHost(

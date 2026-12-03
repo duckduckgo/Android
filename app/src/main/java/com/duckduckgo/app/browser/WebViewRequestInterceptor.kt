@@ -51,6 +51,8 @@ import com.duckduckgo.request.interception.impl.BlocklistVerdict
 import com.duckduckgo.request.interception.impl.RequestExemptions
 import com.duckduckgo.request.interception.impl.RequestRewriteDecision
 import com.duckduckgo.tracker.detection.api.TrackerDetector
+import com.duckduckgo.url.DaxUrl
+import com.duckduckgo.url.DaxUrlProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,9 +103,17 @@ class WebViewRequestInterceptor(
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     @IsMainProcess private val isMainProcess: Boolean,
     private val trackerStatsWriter: TrackerStatsWriter,
+    private val daxUrlProvider: DaxUrlProvider,
 ) : RequestInterceptor {
 
     private var checkMaliciousAfterHttpsUpgrade = false
+
+    /**
+     * Every subresource request of a page carries the same document URL, so it is resolved once and passed to
+     * each check, until a request for another document arrives.
+     */
+    @Volatile
+    private var lastDocument: Pair<String, DaxUrl>? = null
 
     init {
         if (isMainProcess) {
@@ -141,6 +151,7 @@ class WebViewRequestInterceptor(
         val url: Uri = request.url
         val documentUrlString = documentUri.toString()
         val urlString = url.toString()
+        val document = documentUri?.let { resolveDocument(documentUrlString) }
 
         if (!checkMaliciousAfterHttpsUpgrade) {
             maliciousSiteBlockerWebViewIntegration.shouldIntercept(request, documentUri) { isMalicious ->
@@ -150,7 +161,7 @@ class WebViewRequestInterceptor(
             }
         }
 
-        if (requestFilterer.shouldFilterOutRequest(request, documentUrlString)) return WebResourceResponse(null, null, null)
+        if (requestFilterer.shouldFilterOutRequest(request, documentUrlString, document)) return WebResourceResponse(null, null, null)
 
         adClickManager.detectAdClick(urlString, request.isForMainFrame)
 
@@ -197,9 +208,9 @@ class WebViewRequestInterceptor(
             return WebResourceResponse(null, null, null)
         }
 
-        if (documentUri == null) return null
+        if (documentUri == null || document == null) return null
 
-        if (requestExemptions.isTrusted(documentUri)) {
+        if (requestExemptions.isTrusted(document)) {
             return null
         }
 
@@ -207,13 +218,13 @@ class WebViewRequestInterceptor(
             webViewClientListener?.pageHasHttpResources(documentUri)
         }
 
-        when (requestExemptions.blocklistVerdict(request.isForMainFrame, documentUri, url)) {
+        when (requestExemptions.blocklistVerdict(request.isForMainFrame, documentUri, document, url)) {
             BlocklistVerdict.BLOCKED -> return WebResourceResponse(null, null, null)
             BlocklistVerdict.EXEMPTED -> return null
             BlocklistVerdict.NOT_LISTED -> Unit
         }
 
-        return getWebResourceResponse(request, documentUri, webViewClientListener)
+        return getWebResourceResponse(request, documentUri, document, webViewClientListener)
     }
 
     override fun shouldOverrideUrlLoading(
@@ -239,11 +250,17 @@ class WebViewRequestInterceptor(
         if (documentUrl == null) return null
         if (request == null) return null
 
-        if (requestExemptions.isTrusted(documentUrl)) {
+        val document = resolveDocument(documentUrl.toString())
+        if (requestExemptions.isTrusted(document)) {
             return null
         }
 
-        return getWebResourceResponse(request, documentUrl, null)
+        return getWebResourceResponse(request, documentUrl, document, null)
+    }
+
+    private fun resolveDocument(documentUrlString: String): DaxUrl {
+        lastDocument?.let { (raw, resolved) -> if (raw == documentUrlString) return resolved }
+        return daxUrlProvider.getUrl(documentUrlString).also { lastDocument = documentUrlString to it }
     }
 
     private fun shouldBlock(
@@ -334,9 +351,10 @@ class WebViewRequestInterceptor(
     private fun getWebResourceResponse(
         request: WebResourceRequest,
         documentUrl: Uri,
+        document: DaxUrl,
         webViewClientListener: WebViewClientListener?,
     ): WebResourceResponse? {
-        val trackingEvent = trackingEvent(request, documentUrl, webViewClientListener)
+        val trackingEvent = trackingEvent(request, documentUrl, document, webViewClientListener)
         if (trackingEvent?.status == TrackerStatus.BLOCKED) {
             recordTrackerBlocked(trackingEvent)
             return blockRequest(trackingEvent, request, webViewClientListener)
@@ -345,7 +363,7 @@ class WebViewRequestInterceptor(
             trackingEvent.status == TrackerStatus.SAME_ENTITY_ALLOWED
         ) {
             cloakedCnameDetector.detectCnameCloakedHost(documentUrl.toString(), request.url)?.let { uncloakedHost ->
-                trackingEvent(request, documentUrl, webViewClientListener, false, uncloakedHost)?.let { cloakedTrackingEvent ->
+                trackingEvent(request, documentUrl, document, webViewClientListener, false, uncloakedHost)?.let { cloakedTrackingEvent ->
                     if (cloakedTrackingEvent.status == TrackerStatus.BLOCKED) {
                         recordTrackerBlocked(cloakedTrackingEvent)
                         return blockRequest(cloakedTrackingEvent, request, webViewClientListener)
@@ -412,6 +430,7 @@ class WebViewRequestInterceptor(
     private fun trackingEvent(
         request: WebResourceRequest,
         documentUrl: Uri?,
+        document: DaxUrl,
         webViewClientListener: WebViewClientListener?,
         checkFirstParty: Boolean = true,
         uncloakedHost: String? = null,
@@ -421,9 +440,9 @@ class WebViewRequestInterceptor(
         }
 
         val trackingEvent = if (uncloakedHost != null) {
-            trackerDetector.evaluate(uncloakedHost, documentUrl, checkFirstParty, request.requestHeaders)
+            trackerDetector.evaluate(uncloakedHost, documentUrl, document, checkFirstParty, request.requestHeaders)
         } else {
-            trackerDetector.evaluate(request.url, documentUrl, checkFirstParty, request.requestHeaders)
+            trackerDetector.evaluate(request.url, documentUrl, document, checkFirstParty, request.requestHeaders)
         } ?: return null
         webViewClientListener?.trackerDetected(trackingEvent)
         return trackingEvent

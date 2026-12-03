@@ -52,6 +52,7 @@ class RealRequestFiltererRepositoryTest {
             TestScope(),
             coroutineRule.testDispatcherProvider,
             true,
+            domainResolver = { null },
         )
 
         assertEquals(requestFiltererExceptionEntity.toFeatureException(), testee.exceptions.first())
@@ -67,6 +68,7 @@ class RealRequestFiltererRepositoryTest {
             TestScope(),
             coroutineRule.testDispatcherProvider,
             true,
+            domainResolver = { null },
         )
 
         assertEquals(DEFAULT_WINDOW_IN_MS, testee.settings.windowInMs)
@@ -81,6 +83,7 @@ class RealRequestFiltererRepositoryTest {
             TestScope(),
             coroutineRule.testDispatcherProvider,
             true,
+            domainResolver = { null },
         )
 
         testee.updateAll(listOf(), policy)
@@ -97,6 +100,7 @@ class RealRequestFiltererRepositoryTest {
             TestScope(),
             coroutineRule.testDispatcherProvider,
             true,
+            domainResolver = { null },
         )
         assertEquals(1, testee.exceptions.size)
         assertEquals(WINDOW_IN_MS, testee.settings.windowInMs)

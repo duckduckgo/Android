@@ -29,6 +29,9 @@ interface TrackerAllowlistRepository {
     fun updateAll(exceptions: List<TrackerAllowlistEntity>)
     fun loadToMemory()
     val rulesByDomain: Map<String, List<CompiledRule>>
+
+    /** [rulesByDomain] keyed by resolved domain, for callers that already hold the request's [DaxDomain]. */
+    val rulesByDaxDomain: Map<DaxDomain, List<CompiledRule>>
 }
 
 data class CompiledRule(
@@ -52,6 +55,10 @@ class RealTrackerAllowlistRepository(
     override var rulesByDomain: Map<String, List<CompiledRule>> = emptyMap()
         private set
 
+    @Volatile
+    override var rulesByDaxDomain: Map<DaxDomain, List<CompiledRule>> = emptyMap()
+        private set
+
     init {
         coroutineScope.launch(dispatcherProvider.io()) {
             if (isMainProcess) {
@@ -66,7 +73,11 @@ class RealTrackerAllowlistRepository(
     }
 
     override fun loadToMemory() {
-        rulesByDomain = buildRulesByDomain(trackerAllowlistDao.getAll(), domainResolver)
+        val byHost = buildRulesByDomain(trackerAllowlistDao.getAll(), domainResolver)
+        rulesByDaxDomain = HashMap<DaxDomain, List<CompiledRule>>(byHost.size).apply {
+            byHost.forEach { (host, rules) -> domainResolver(host)?.let { merge(it, rules) { existing, new -> existing + new } } }
+        }
+        rulesByDomain = byHost
     }
 }
 

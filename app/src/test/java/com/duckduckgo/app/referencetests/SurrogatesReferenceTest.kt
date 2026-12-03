@@ -193,6 +193,7 @@ class SurrogatesReferenceTest(private val testCase: TestCase) {
                 contentBlocking = mockContentBlocking,
                 trackerAllowlist = mockTrackerAllowlist,
                 userAllowListRepository = mockUserAllowListRepository,
+                daxUrlProvider = testDaxUrlProvider(),
             ),
             duckPlayer = mockDuckPlayer,
             maliciousSiteBlockerWebViewIntegration = mockMaliciousSiteProtection,
@@ -201,6 +202,7 @@ class SurrogatesReferenceTest(private val testCase: TestCase) {
             androidBrowserConfigFeature = fakeAndroidBrowserConfigFeature,
             isMainProcess = true,
             trackerStatsWriter = mockTrackerStatsWriter,
+            daxUrlProvider = testDaxUrlProvider(),
         )
     }
 

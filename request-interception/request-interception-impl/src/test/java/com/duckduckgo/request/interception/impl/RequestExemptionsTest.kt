@@ -44,6 +44,7 @@ class RequestExemptionsTest {
         mockContentBlocking,
         mockTrackerAllowlist,
         mockUserAllowListRepository,
+        mock(),
     )
 
     private val documentUri: Uri = "https://example.com/page".toUri()

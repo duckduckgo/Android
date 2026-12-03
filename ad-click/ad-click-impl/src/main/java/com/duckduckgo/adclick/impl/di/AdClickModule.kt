@@ -30,6 +30,7 @@ import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.di.IsMainProcess
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.url.DaxUrlProvider
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
@@ -56,8 +57,9 @@ class AdClickModule {
         @AppCoroutineScope appCoroutineScope: CoroutineScope,
         dispatcherProvider: DispatcherProvider,
         @IsMainProcess isMainProcess: Boolean,
+        daxUrlProvider: DaxUrlProvider,
     ): AdClickAttributionRepository {
-        return RealAdClickAttributionRepository(database, appCoroutineScope, dispatcherProvider, isMainProcess)
+        return RealAdClickAttributionRepository(database, appCoroutineScope, dispatcherProvider, isMainProcess, daxUrlProvider::getDomain)
     }
 
     @Provides

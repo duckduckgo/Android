@@ -24,7 +24,7 @@ internal class TrustedSites {
 
     companion object {
 
-        private val trusted = listOf(
+        internal val trusted = listOf(
             AppUrl.Url.HOST,
             "duckduckgo.com",
             "donttrack.us",

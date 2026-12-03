@@ -22,6 +22,9 @@ import com.duckduckgo.adclick.impl.pixels.AdClickPixelName
 import com.duckduckgo.adclick.impl.pixels.AdClickPixels
 import com.duckduckgo.app.browser.UriString
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.url.DaxDomain
+import com.duckduckgo.url.DaxUrl
+import com.duckduckgo.url.DaxUrlProvider
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import logcat.logcat
@@ -35,7 +38,10 @@ class DuckDuckGoAdClickManager @Inject constructor(
     private val adClickAttribution: AdClickAttribution,
     private val adClickPixels: AdClickPixels,
     private val adClickCollector: AdClickCollector,
+    private val daxUrlProvider: DaxUrlProvider,
 ) : AdClickManager {
+
+    private val duckDuckGoDomain by lazy { daxUrlProvider.getDomain(DUCKDUCKGO_HOST) }
 
     override fun detectAdClick(url: String?, isMainFrame: Boolean) {
         if (url == null) return
@@ -103,6 +109,22 @@ class DuckDuckGoAdClickManager @Inject constructor(
             return false
         }
 
+        return isExemptedRequest(url) { adClickAttribution.isAllowed(url) }
+    }
+
+    override fun isExemption(document: DaxUrl, url: String, requestDomain: DaxDomain?): Boolean {
+        val documentDomain = document.domain?.takeIf { it != duckDuckGoDomain } ?: return false
+        val documentTldPlusOne = documentDomain.toTldPlusOne() ?: return false
+
+        val exemptedDomain = adClickData.getExemption()?.hostTldPlusOne?.let(daxUrlProvider::getDomain) ?: return false
+        if (exemptedDomain != documentDomain && exemptedDomain != documentTldPlusOne) {
+            return false
+        }
+
+        return isExemptedRequest(url) { adClickAttribution.isAllowed(requestDomain) }
+    }
+
+    private inline fun isExemptedRequest(url: String, isAllowed: () -> Boolean): Boolean {
         val expired = adClickData.getExemption()?.isExpired() ?: false
         if (expired) {
             logcat { "isExemption: Url $url is EXPIRED." }
@@ -110,7 +132,7 @@ class DuckDuckGoAdClickManager @Inject constructor(
             return false
         }
 
-        if (adClickAttribution.isAllowed(url)) {
+        if (isAllowed()) {
             logcat { "isExemption: Url $url MATCHES the allow list" }
             val exemption = adClickData.getExemption()
             if (adClickData.getCurrentPage().isNotEmpty()) {

@@ -30,6 +30,7 @@ import com.duckduckgo.request.filterer.store.RequestFiltererDatabase
 import com.duckduckgo.request.filterer.store.RequestFiltererFeatureToggleRepository
 import com.duckduckgo.request.filterer.store.RequestFiltererFeatureToggleStore
 import com.duckduckgo.request.filterer.store.RequestFiltererRepository
+import com.duckduckgo.url.DaxUrlProvider
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
@@ -56,8 +57,9 @@ object RequestFiltererModule {
         @AppCoroutineScope appCoroutineScope: CoroutineScope,
         dispatcherProvider: DispatcherProvider,
         @IsMainProcess isMainProcess: Boolean,
+        daxUrlProvider: DaxUrlProvider,
     ): RequestFiltererRepository {
-        return RealRequestFiltererRepository(database, appCoroutineScope, dispatcherProvider, isMainProcess)
+        return RealRequestFiltererRepository(database, appCoroutineScope, dispatcherProvider, isMainProcess, daxUrlProvider::getDomain)
     }
 
     @SingleIn(AppScope::class)

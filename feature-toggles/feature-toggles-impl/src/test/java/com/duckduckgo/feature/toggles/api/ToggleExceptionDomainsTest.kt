@@ -109,6 +109,7 @@ class ToggleExceptionDomainsTest {
         override val type = DaxDomainType.REGISTRABLE_DOMAIN
         override fun sameOrSubdomain(child: DaxDomain) = child == this
         override fun toTldPlusOne() = this
+        override fun parent(): DaxDomain? = null
         override fun toTldPlusOneOrSelf() = this
     }
 }

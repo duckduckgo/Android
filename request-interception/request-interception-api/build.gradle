@@ -20,6 +20,10 @@ plugins {
 
 apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
+dependencies {
+    api project(':unified-url-model-api')
+}
+
 android {
     namespace 'com.duckduckgo.request.interception.api'
 }

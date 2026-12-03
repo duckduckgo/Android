@@ -16,6 +16,9 @@
 
 package com.duckduckgo.adclick.api
 
+import com.duckduckgo.url.DaxDomain
+import com.duckduckgo.url.DaxUrl
+
 /** Public interface for the Ad Click feature which helps to measure ad conversions only when they are required */
 interface AdClickManager {
 
@@ -64,4 +67,10 @@ interface AdClickManager {
      * @return `true` if there is an existing exemption for this combination of [documentUrl] and [url], false otherwise.
      */
     fun isExemption(documentUrl: String, url: String): Boolean
+
+    /**
+     * Same as [isExemption], for a [document] and [requestDomain] (the domain of [url]) the caller already resolved,
+     * so per-request checks don't re-parse them.
+     */
+    fun isExemption(document: DaxUrl, url: String, requestDomain: DaxDomain?): Boolean
 }
