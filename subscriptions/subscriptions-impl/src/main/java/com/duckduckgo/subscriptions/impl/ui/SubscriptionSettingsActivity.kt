@@ -450,7 +450,7 @@ class SubscriptionSettingsActivity : DuckDuckGoActivity() {
             LaunchOnboarding -> globalActivityStarter.start(this, SubscriptionOnboardingScreenWithEmptyParams)
             is ShowWithdrawalDialog -> withdrawalDialog.show(getString(command.tierNameResId), command.refundAmount)
             DismissWithdrawalDialog -> withdrawalDialog.dismiss()
-            GoToPlayStoreSubscription -> (viewModel.viewState.value as? ViewState.Ready)?.let { goToPlayStoreSubscription(it.subscriptionTier) }
+            is GoToPlayStoreSubscription -> goToPlayStoreSubscription(command.tier)
             ShowWithdrawalDialogError -> withdrawalDialog.showError()
             GoToWithdrawalHelp -> goToWithdrawalHelp()
             LaunchCancellationFlow -> launchCancellationFlow()

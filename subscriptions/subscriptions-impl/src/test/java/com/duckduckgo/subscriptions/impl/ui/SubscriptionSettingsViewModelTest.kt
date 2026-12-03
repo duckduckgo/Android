@@ -1295,7 +1295,7 @@ class SubscriptionSettingsViewModelTest {
 
         viewModel.commands().test {
             viewModel.onKeepSubscriptionClicked(mock())
-            assertEquals(GoToPlayStoreSubscription, awaitItem())
+            assertEquals(GoToPlayStoreSubscription(SubscriptionTier.PLUS), awaitItem())
         }
     }
 
@@ -1308,7 +1308,7 @@ class SubscriptionSettingsViewModelTest {
         viewModel.commands().test {
             viewModel.onKeepSubscriptionClicked(mock())
             currentPurchaseState.emit(CurrentPurchase.Failure("error"))
-            assertEquals(GoToPlayStoreSubscription, awaitItem())
+            assertEquals(GoToPlayStoreSubscription(SubscriptionTier.PLUS), awaitItem())
         }
     }
 
@@ -1454,7 +1454,7 @@ class SubscriptionSettingsViewModelTest {
 
         viewModel.commands().test {
             viewModel.onCancellationFlowFinished(storeCancellationRequested = true)
-            assertEquals(GoToPlayStoreSubscription, awaitItem())
+            assertEquals(GoToPlayStoreSubscription(SubscriptionTier.PLUS), awaitItem())
         }
     }
 
@@ -1478,12 +1478,23 @@ class SubscriptionSettingsViewModelTest {
     }
 
     @Test
+    fun whenCancellationFlowFinishesBeforeStateLoadedThenGoToPlayStoreWithSubscriptionTier() = runTest {
+        stubReadySubscription(status = AUTO_RENEWABLE, platform = "google", productId = SubscriptionsConstants.MONTHLY_PRO_PLAN_US)
+        assertEquals(SubscriptionSettingsViewModel.ViewState.Loading, viewModel.viewState.value)
+
+        viewModel.commands().test {
+            viewModel.onCancellationFlowFinished(storeCancellationRequested = true)
+            assertEquals(GoToPlayStoreSubscription(SubscriptionTier.PRO), awaitItem())
+        }
+    }
+
+    @Test
     fun whenManagePlayStoreSubscriptionClickedThenGoToPlayStore() = runTest {
         stubReadySubscription(status = AUTO_RENEWABLE, platform = "google")
 
         viewModel.commands().test {
             viewModel.onManagePlayStoreSubscriptionClicked()
-            assertEquals(GoToPlayStoreSubscription, awaitItem())
+            assertEquals(GoToPlayStoreSubscription(SubscriptionTier.PLUS), awaitItem())
         }
     }
 
@@ -1500,11 +1511,12 @@ class SubscriptionSettingsViewModelTest {
         status: SubscriptionStatus = AUTO_RENEWABLE,
         platform: String = "android",
         activeOffers: List<ActiveOfferType> = listOf(),
+        productId: String = SubscriptionsConstants.MONTHLY_PLAN_US,
     ) {
         whenever(subscriptionUnifiedFeedback.shouldUseUnifiedFeedback(any())).thenReturn(false)
         whenever(subscriptionsManager.getSubscription()).thenReturn(
             Subscription(
-                productId = SubscriptionsConstants.MONTHLY_PLAN_US,
+                productId = productId,
                 billingPeriod = "Monthly",
                 startedAt = startedAt,
                 expiresOrRenewsAt = 1701694623000,

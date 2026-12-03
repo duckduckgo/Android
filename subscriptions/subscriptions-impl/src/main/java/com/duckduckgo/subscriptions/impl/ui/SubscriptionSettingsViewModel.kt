@@ -149,7 +149,12 @@ class SubscriptionSettingsViewModel @Inject constructor(
     }
 
     private fun openPlayStoreSubscription() {
-        viewModelScope.launch { command.send(GoToPlayStoreSubscription) }
+        viewModelScope.launch { goToPlayStoreSubscription() }
+    }
+
+    private suspend fun goToPlayStoreSubscription() {
+        val tier = subscriptionsManager.getSubscription()?.tier ?: SubscriptionTier.PLUS
+        command.send(GoToPlayStoreSubscription(tier))
     }
 
     private fun isCancellationFlowAvailable(subscription: Subscription): Boolean {
@@ -182,7 +187,7 @@ class SubscriptionSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             if (subscriptionsManager.undoSubscriptionCancellation(activity) == UndoCancellationResult.NotEligible) {
                 undoCancellationInProgress = false
-                command.send(GoToPlayStoreSubscription)
+                goToPlayStoreSubscription()
             }
         }
     }
@@ -192,7 +197,7 @@ class SubscriptionSettingsViewModel @Inject constructor(
         when (purchase) {
             is CurrentPurchase.Failure -> {
                 undoCancellationInProgress = false
-                command.send(GoToPlayStoreSubscription)
+                goToPlayStoreSubscription()
             }
             is CurrentPurchase.Success, CurrentPurchase.Canceled, CurrentPurchase.Waiting -> undoCancellationInProgress = false
             else -> Unit
@@ -477,7 +482,7 @@ class SubscriptionSettingsViewModel @Inject constructor(
         data object GoToWithdrawalHelp : Command()
         data object DismissWithdrawalDialog : Command()
         data object ShowWithdrawalDialogError : Command()
-        data object GoToPlayStoreSubscription : Command()
+        data class GoToPlayStoreSubscription(val tier: SubscriptionTier) : Command()
         data object LaunchCancellationFlow : Command()
     }
 
