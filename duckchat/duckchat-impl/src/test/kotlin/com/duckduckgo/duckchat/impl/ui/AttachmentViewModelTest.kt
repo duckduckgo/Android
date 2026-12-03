@@ -17,6 +17,7 @@
 package com.duckduckgo.duckchat.impl.ui
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
@@ -94,7 +95,9 @@ class AttachmentViewModelTest {
     private val modelManager: DuckAiModelManager = mock<DuckAiModelManager>().also {
         whenever(it.modelState).thenReturn(modelStateFlow)
     }
+    private val resources: Resources = mock()
     private val context: Context = mock<Context>().also {
+        whenever(it.resources).thenReturn(resources)
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatImageAttachmentLimitPerConversation, 5))
             .thenReturn("Conversation limit reached")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckAiTextSelectionLimitReached, TextSelectionRepository.MAX_SELECTIONS))
@@ -1613,7 +1616,7 @@ class AttachmentViewModelTest {
 
     @Test
     fun whenTypedAndPastedTextExceedLimitThenPromptIsOverLimitWithError() = runTest {
-        whenever(context.getString(com.duckduckgo.duckchat.impl.R.string.duckAiPromptTooLong, 16_001, 16_000)).thenReturn("Too long")
+        whenever(resources.getQuantityString(com.duckduckgo.duckchat.impl.R.plurals.duckAiPromptTooLong, 1, 1)).thenReturn("Too long")
         enablePastedText()
         viewModel.onTextInserted("a".repeat(12_000))
 

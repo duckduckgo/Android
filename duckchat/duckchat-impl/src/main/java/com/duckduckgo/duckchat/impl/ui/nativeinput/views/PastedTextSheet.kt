@@ -62,9 +62,15 @@ private fun ViewPastedTextSheetBinding.bindCounter(paste: PastedText, promptLeng
     val normalColor = pastedTextCounter.currentTextColor
     val overLimitColor = root.context.getColorFromAttr(CommonR.attr.daxColorDestructive)
     val render = {
-        val count = otherLength + pastedTextContent.text.length
-        pastedTextCounter.text = root.context.getString(R.string.duckAiPastedTextCounter, count, promptLength.limit)
-        pastedTextCounter.setTextColor(if (count > promptLength.limit) overLimitColor else normalColor)
+        val pasteLength = pastedTextContent.text.length
+        val count = otherLength + pasteLength
+        val excess = count - promptLength.limit
+        pastedTextCounter.text = if (excess > 0) {
+            root.context.resources.getQuantityString(R.plurals.duckAiPastedTextOverLimit, pasteLength, pasteLength, excess)
+        } else {
+            root.context.getString(R.string.duckAiPastedTextCounter, count, promptLength.limit)
+        }
+        pastedTextCounter.setTextColor(if (excess > 0) overLimitColor else normalColor)
     }
     render()
     pastedTextContent.doAfterTextChanged { render() }

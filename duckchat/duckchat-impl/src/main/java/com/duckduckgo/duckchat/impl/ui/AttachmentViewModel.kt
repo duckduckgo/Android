@@ -197,7 +197,8 @@ class AttachmentViewModel @Inject constructor(
             pastedTexts = pastes,
             promptLength = promptLength,
             promptLengthError = promptLength?.takeIf { it.isOverLimit }?.let {
-                context.getString(R.string.duckAiPromptTooLong, it.count, it.limit)
+                val excess = it.count - it.limit
+                context.resources.getQuantityString(R.plurals.duckAiPromptTooLong, excess, excess)
             },
             textSelectionLimitError = computeTextSelectionLimitError(selectionLimitReached),
             imageLimitError = computeImageLimitError(currentImageCount, totalImages, imageLimits),
