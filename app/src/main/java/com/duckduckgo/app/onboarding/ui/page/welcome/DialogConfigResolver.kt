@@ -34,7 +34,7 @@ class DialogConfigResolver @Inject constructor(
         dialog: NewUserOnboardingActivityDialog,
         isCustomAiFlow: Boolean,
     ): DialogConfig? = when (dialog) {
-        NewUserOnboardingActivityDialog.ComparisonChart -> comparisonChart(ComparisonChartConfig.Browser(isCustomAiCopy = isCustomAiFlow))
+        NewUserOnboardingActivityDialog.ComparisonChart -> comparisonChart(ComparisonChartConfig.Browser)
 
         NewUserOnboardingActivityDialog.AiComparisonChart -> comparisonChart(ComparisonChartConfig.Ai)
 
