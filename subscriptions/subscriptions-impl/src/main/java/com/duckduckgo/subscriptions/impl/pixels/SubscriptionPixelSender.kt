@@ -24,6 +24,8 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.FUNNEL_ORIGIN_ALLOWLIST
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.ORIGIN_APP_SETTINGS
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.ORIGIN_QUERY_PARAM_KEY
+import com.duckduckgo.subscriptions.impl.billing.PlayProductsUnavailableReason
+import com.duckduckgo.subscriptions.impl.billing.PlayStoreInstaller
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.ACTIVATE_SUBSCRIPTION_ENTER_EMAIL_CLICK
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.ACTIVATE_SUBSCRIPTION_RESTORE_PURCHASE_CLICK
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.APP_SETTINGS_GET_SUBSCRIPTION_CLICK
@@ -56,6 +58,7 @@ import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SE
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SEEN_D30
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SEEN_D7
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_SHOWN_FIRST_TIME
+import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PLAY_PRODUCTS_UNAVAILABLE
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PURCHASE_FAILURE_ACCOUNT_CREATION
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PURCHASE_FAILURE_BACKEND
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PURCHASE_FAILURE_OTHER
@@ -165,6 +168,7 @@ interface SubscriptionPixelSender {
     fun reportExpirationReminderSchedulingError()
     fun reportExpirationReminderNotFiredInactiveSubscription()
     fun reportExpirationReminderNotFiredPermissionsRejected()
+    fun reportPlayProductsUnavailable(installer: PlayStoreInstaller, reason: PlayProductsUnavailableReason)
 }
 
 @ContributesBinding(AppScope::class)
@@ -432,6 +436,15 @@ class SubscriptionPixelSenderImpl @Inject constructor(
 
     override fun reportExpirationReminderNotFiredPermissionsRejected() =
         fire(SUBSCRIPTION_EXPIRATION_REMINDER_NOT_FIRED_PERMISSIONS_REJECTED)
+
+    override fun reportPlayProductsUnavailable(installer: PlayStoreInstaller, reason: PlayProductsUnavailableReason) =
+        fire(
+            PLAY_PRODUCTS_UNAVAILABLE,
+            mapOf(
+                SubscriptionPixelParameter.INSTALLER to installer.pixelValue,
+                SubscriptionPixelParameter.REASON to reason.pixelValue,
+            ),
+        )
 
     override fun reportOnboardingStepShown(step: SubscriptionOnboardingStepPixels.Step, isFreeTrial: Boolean) =
         fireOnboardingStep(SubscriptionOnboardingStepPixels.Action.SHOWN, step, isFreeTrial)
