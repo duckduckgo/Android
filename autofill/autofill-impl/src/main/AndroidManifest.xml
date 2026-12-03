@@ -19,6 +19,7 @@
             android:exported="false" />
         <activity
             android:name=".importing.ImportPasswordsHostActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|navigation|keyboard"
             android:exported="false"
             android:theme="@style/Theme.AppCompat.Transparent.NoActionBar" />
         <activity

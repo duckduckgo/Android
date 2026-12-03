@@ -88,12 +88,12 @@ class ImportPasswordsHostViewModel @Inject constructor(
             when (credentialExchangeImportHandler.handle(result, source)) {
                 CredentialExchangeImportOutcome.Imported -> finish(ImportPasswordsHostResult.Success)
                 CredentialExchangeImportOutcome.UserCancelled -> {
-                    passwordImportExperimentMetrics.fireImportCancelledMetric()
+                    if (source.isInExperiment()) passwordImportExperimentMetrics.fireImportCancelledMetric()
                     finish(ImportPasswordsHostResult.UserCancelled)
                 }
                 CredentialExchangeImportOutcome.FallBackToWebFlow -> startWebFlow()
                 CredentialExchangeImportOutcome.Failed -> {
-                    passwordImportExperimentMetrics.fireImportFailedMetric()
+                    if (source.isInExperiment()) passwordImportExperimentMetrics.fireImportFailedMetric()
                     finish(ImportPasswordsHostResult.PermanentError)
                 }
             }
@@ -132,7 +132,7 @@ class ImportPasswordsHostViewModel @Inject constructor(
             credentialImportWideEvent.onImportStarted(source, usesCredentialExchange)
             if (usesCredentialExchange) {
                 // The web flow fires its own experiment metrics, so only the exchange path fires them here.
-                passwordImportExperimentMetrics.fireImportStartedMetric()
+                if (source.isInExperiment()) passwordImportExperimentMetrics.fireImportStartedMetric()
                 stage = Stage.CredentialExchange
                 commands.send(Command.StartCredentialExchange)
             } else {
@@ -145,6 +145,9 @@ class ImportPasswordsHostViewModel @Inject constructor(
         stage = Stage.Running
         commands.send(Command.StartWebFlow)
     }
+
+    // The onboarding experiment measures the exchange only when onboarding starts it.
+    private fun AutofillImportLaunchSource.isInExperiment() = this == AutofillImportLaunchSource.Onboarding
 
     private fun finish(result: ImportPasswordsHostResult) {
         stage = Stage.Finished

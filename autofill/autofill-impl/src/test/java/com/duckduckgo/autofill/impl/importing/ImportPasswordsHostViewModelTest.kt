@@ -166,6 +166,42 @@ class ImportPasswordsHostViewModelTest {
     }
 
     @Test
+    fun whenCredentialExchangeStartedOutsideOnboardingThenNoExperimentMetricFired() = runTest {
+        whenever(credentialExchangePasswordImporter.isSupported()).thenReturn(true)
+
+        testee.commands().test {
+            testee.onCreated(NON_ONBOARDING_SOURCE, isRestored = false)
+
+            assertEquals(Command.StartCredentialExchange, awaitItem())
+        }
+        verifyNoInteractions(passwordImportExperimentMetrics)
+    }
+
+    @Test
+    fun whenCredentialExchangeCancelledOutsideOnboardingThenNoExperimentMetricFired() = runTest {
+        givenExchangeHandledAs(CredentialExchangeImportOutcome.UserCancelled)
+
+        testee.commands().test {
+            testee.onCredentialExchangeResult(CredentialExchangeResult.Cancelled, NON_ONBOARDING_SOURCE)
+
+            assertEquals(Command.Finish(ImportPasswordsHostResult.UserCancelled), awaitItem())
+        }
+        verifyNoInteractions(passwordImportExperimentMetrics)
+    }
+
+    @Test
+    fun whenCredentialExchangeFailsOutsideOnboardingThenNoExperimentMetricFired() = runTest {
+        givenExchangeHandledAs(CredentialExchangeImportOutcome.Failed)
+
+        testee.commands().test {
+            testee.onCredentialExchangeResult(EXCHANGE_FAILURE, NON_ONBOARDING_SOURCE)
+
+            assertEquals(Command.Finish(ImportPasswordsHostResult.PermanentError), awaitItem())
+        }
+        verifyNoInteractions(passwordImportExperimentMetrics)
+    }
+
+    @Test
     fun whenCredentialExchangeFallsBackThenWebFlowStartsWithinTheSameImport() = runTest {
         whenever(credentialExchangePasswordImporter.isSupported()).thenReturn(true)
         givenExchangeHandledAs(CredentialExchangeImportOutcome.FallBackToWebFlow)
@@ -249,6 +285,7 @@ class ImportPasswordsHostViewModelTest {
 
     private companion object {
         val SOURCE = AutofillImportLaunchSource.Onboarding
+        val NON_ONBOARDING_SOURCE = AutofillImportLaunchSource.PasswordManagementOverflow
         val EXCHANGE_SUCCESS = CredentialExchangeResult.Success(emptyList(), exporterPackageName = null)
         val EXCHANGE_FAILURE = CredentialExchangeResult.Failure(CredentialExchangeFailure.NO_EXPORTER_AVAILABLE)
     }
