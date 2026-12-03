@@ -52,9 +52,11 @@ permissions:
 
 jobs:
   select:
+    # A push only matters while the code-review label is on the PR, so skip the runner otherwise.
     if: >-
-      github.event_name != 'issue_comment' || (github.event.issue.pull_request &&
-      (contains(github.event.comment.body, '/code-review') || contains(github.event.comment.body, '@ddg-android-code-review')))
+      (github.event_name != 'issue_comment' || (github.event.issue.pull_request &&
+      (contains(github.event.comment.body, '/code-review') || contains(github.event.comment.body, '@ddg-android-code-review'))))
+      && (github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'code-review'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -107,13 +109,9 @@ jobs:
               elif [ "$ACTION" = synchronize ]; then
                 # GitHub skips pull_request events while a PR has conflicts, so a label added then
                 # never fires. The label stays until a review removes it, so the push that resolves
-                # the conflicts picks it up.
-                if grep -q '"code-review"' <<< "$LABELS"; then
-                  trigger=label
-                  post=true
-                else
-                  run=false
-                fi
+                # the conflicts picks it up. The job's if: only lets a push through with the label.
+                trigger=label
+                post=true
               else
                 bot=false
                 if [ "$AUTHOR" = daxmobile ] || [[ "$AUTHOR" == *"[bot]" ]]; then bot=true; fi
