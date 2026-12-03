@@ -16,7 +16,9 @@
 
 package com.duckduckgo.pagetranslation.impl.languagepack
 
+import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
@@ -47,6 +49,7 @@ import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFileOperatio
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFileOperation.REMOVE_OLD
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFileOperation.UNDO_DELETE
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFileWorker.Companion.OPERATION_KEY
+import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -114,6 +117,12 @@ interface LanguagePackScheduler {
     /** Removes every installed or deleted pack whose pair isn't in [listedPairs]. Reads the disk, so call it off the main thread. */
     fun removeUnlisted(listedPairs: Set<LanguagePair>)
 
+    /**
+     * Updates, in the background on an unmetered network, every installed pack whose saved version differs from the one [manifest]
+     * lists for its pair, unless an update of it is already queued. Reads the disk, so call it off the main thread.
+     */
+    suspend fun updateOutdated(manifest: ModelsManifest)
+
     /** Removes the pair's installed pack if its files no longer match the manifest entry saved with it, e.g. after it failed to load. */
     fun removeIfCorrupted(pair: LanguagePair)
 
@@ -142,6 +151,7 @@ class RealLanguagePackScheduler @Inject constructor(
     private val feature: PageTranslationFeature,
     private val deviceSupport: PageTranslationDeviceSupport,
     private val directories: LanguagePackDirectories,
+    private val installer: LanguagePackInstaller,
 ) : LanguagePackScheduler {
     override suspend fun download(pair: LanguagePair): DownloadRequest {
         if (!canDownload()) return DownloadRequest.Unavailable
@@ -187,6 +197,19 @@ class RealLanguagePackScheduler @Inject constructor(
         (directories.getInstalledPairs() + directories.getPairsWithOldDirectory() - listedPairs).forEach { enqueueFileOperation(it, REMOVE) }
     }
 
+    override suspend fun updateOutdated(manifest: ModelsManifest) {
+        if (!canDownload()) return
+
+        directories.getInstalledPairs().forEach { pair ->
+            // a rolled back version counts too, so a bad pack is replaced either way
+            val version = manifest.getModel(pair)?.version ?: return@forEach
+            if (installer.getInstalledVersion(directories.getPackDirectory(pair)) == version) return@forEach
+            if (getWorkInfos(pair).any { it.isUpdate() && !it.state.isFinished }) return@forEach
+
+            enqueue(pair, createUpdateRequest(pair))
+        }
+    }
+
     override fun removeIfCorrupted(pair: LanguagePair) = enqueueFileOperation(pair, REMOVE_IF_CORRUPTED)
 
     override fun removeLeftoverOldDirectories() {
@@ -219,12 +242,19 @@ class RealLanguagePackScheduler @Inject constructor(
     private fun List<WorkInfo>.hasUninstallAfter(download: WorkInfo) = any { it.isUninstall() && it.order > download.order }
 
     // before Android 12 a queued job would show its download notification before the worker sees the feature is off
-    private fun canDownload() = feature.translation().isEnabled() && deviceSupport.isSupported()
+    private fun canDownload() = feature.self().isEnabled() && feature.translation().isEnabled() && deviceSupport.isSupported()
 
     private fun createDownloadRequest(pair: LanguagePair) = OneTimeWorkRequestBuilder<LanguagePackDownloadWorker>()
         .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         .setInputData(workDataOf(PAIR_KEY to pair.key))
         .addTag(DOWNLOAD_TAG)
+        .addTag("$ORDER_TAG_PREFIX${nextOrder()}")
+        .build()
+
+    private fun createUpdateRequest(pair: LanguagePair) = OneTimeWorkRequestBuilder<LanguagePackUpdateWorker>()
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build())
+        .setInputData(workDataOf(PAIR_KEY to pair.key))
+        .addTag(UPDATE_TAG)
         .addTag("$ORDER_TAG_PREFIX${nextOrder()}")
         .build()
 
@@ -245,6 +275,8 @@ class RealLanguagePackScheduler @Inject constructor(
 
     private fun WorkInfo.isDownload() = DOWNLOAD_TAG in tags
 
+    private fun WorkInfo.isUpdate() = UPDATE_TAG in tags
+
     private fun WorkInfo.isUninstall() = listOf(DELETE, REMOVE, REMOVE_IF_CORRUPTED).any { "$OPERATION_TAG_PREFIX${it.name}" in tags }
 
     // a chain's infos come in no particular order
@@ -256,6 +288,7 @@ class RealLanguagePackScheduler @Inject constructor(
     private companion object {
         const val WORK_NAME_PREFIX = "pageTranslationLanguagePack-"
         const val DOWNLOAD_TAG = "pageTranslationLanguagePackDownload"
+        const val UPDATE_TAG = "pageTranslationLanguagePackUpdate"
         const val OPERATION_TAG_PREFIX = "pageTranslationLanguagePackOperation-"
         const val ORDER_TAG_PREFIX = "pageTranslationLanguagePackOrder-"
 

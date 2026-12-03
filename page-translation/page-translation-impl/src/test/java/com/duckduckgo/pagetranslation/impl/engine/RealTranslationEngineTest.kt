@@ -35,6 +35,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -348,6 +349,30 @@ class RealTranslationEngineTest {
 
         assertEquals(BatchTranslation.Translated(listOf("adiós [es-en]")), result)
         assertEquals(listOf(true, false), library.translators.map { it.isClosed })
+    }
+
+    @Test
+    fun replaceAPackWhoseModelIsNotLoadedAtOnce() = runEngineTest {
+        install(ES_EN)
+        install(DE_EN)
+        call { engine.translate(DE_EN, listOf(plain("hallo")), visible) }
+
+        assertTrue(call { engine.replacePack(ES_EN) { true } })
+    }
+
+    @Test
+    fun replaceAPackOnlyOnceItsModelIsUnloaded() = runEngineTest {
+        install(ES_EN)
+        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+
+        val replacement = async { engine.replacePack(ES_EN) { library.translators.all { it.isClosed } } }
+        advanceTimeBy(59.seconds)
+        runCurrent()
+        assertFalse(replacement.isCompleted)
+
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        assertTrue(replacement.await())
     }
 
     private fun runEngineTest(block: suspend TestScope.() -> Unit) = coroutineRule.testScope.runTest { block() }
