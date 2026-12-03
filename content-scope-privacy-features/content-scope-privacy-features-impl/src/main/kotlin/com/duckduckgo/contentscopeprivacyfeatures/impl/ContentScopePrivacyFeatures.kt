@@ -27,3 +27,6 @@ interface DetectorPerfContentScopePrivacyFeature
 
 @ContentScopePrivacyFeature(featureName = "segmentSkip")
 interface SegmentSkipContentScopePrivacyFeature
+
+@ContentScopePrivacyFeature(featureName = "webDetectionMainWorld")
+interface WebDetectionMainWorldContentScopePrivacyFeature
