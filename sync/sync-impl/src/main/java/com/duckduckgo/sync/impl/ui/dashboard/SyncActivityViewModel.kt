@@ -57,6 +57,7 @@ import com.duckduckgo.sync.impl.pixels.SyncAccountOperation
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ConnectMethod
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TurnOffOption
 import com.duckduckgo.sync.impl.promotion.SyncGetOnOtherPlatformsLaunchSource
@@ -465,6 +466,7 @@ class SyncActivityViewModel @AssistedInject constructor(
                         errorCode = result.code.toString(),
                         errorMessage = result.reason,
                     )
+                    syncSetupWideEvent.onUnifiedSessionRestoreFailed(SetupFailureReason.LOCAL_STORAGE_FAILED)
                     command.send(ShowError(R.string.sync_general_error, result.reason))
                 }
             }

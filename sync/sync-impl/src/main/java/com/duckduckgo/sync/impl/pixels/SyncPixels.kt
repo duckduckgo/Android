@@ -63,6 +63,8 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.CancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.CodeVersion
 import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_AI_CHAT
 import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_DEEP_LINK
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_DEVICE_TRANSFER_RESTORE
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_ONBOARDING_RESTORE
 import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_OTHER
 import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_AI_CHAT
 import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_BOOKMARKS
@@ -398,6 +400,8 @@ interface SyncPixels {
     companion object {
         const val LAUNCH_SOURCE_SETTINGS_PAGE = "settings_page"
         const val LAUNCH_SOURCE_DEEP_LINK = "deep_link"
+        const val LAUNCH_SOURCE_ONBOARDING_RESTORE = "onboarding_restore"
+        const val LAUNCH_SOURCE_DEVICE_TRANSFER_RESTORE = "device_transfer_restore"
         const val LAUNCH_SOURCE_PROMOTION_BOOKMARKS = "promotion_bookmarks"
         const val LAUNCH_SOURCE_PROMOTION_BOOKMARKS_MULTI_DEVICE = "promotion_bookmarks_multi_device"
         const val LAUNCH_SOURCE_PROMOTION_PASSWORDS = "promotion_passwords"
@@ -1456,6 +1460,8 @@ internal fun String.toLaunchSource(): String = takeIf { it in LAUNCH_SOURCES } ?
 private val UNIFIED_LAUNCH_SOURCES = LAUNCH_SOURCES + setOf(
     LAUNCH_SOURCE_SETTINGS_PAGE,
     LAUNCH_SOURCE_DEEP_LINK,
+    LAUNCH_SOURCE_ONBOARDING_RESTORE,
+    LAUNCH_SOURCE_DEVICE_TRANSFER_RESTORE,
     LAUNCH_SOURCE_PROMOTION_DEVICE_TRANSFER,
     LAUNCH_SOURCE_AI_CHAT,
 )

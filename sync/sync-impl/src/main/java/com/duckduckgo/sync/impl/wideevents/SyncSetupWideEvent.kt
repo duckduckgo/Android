@@ -85,6 +85,7 @@ interface SyncSetupWideEvent {
     // Flow entry and exit
     fun onUnifiedFlowStarted(launchSource: String, setupMode: SetupMode)
     fun onUnifiedChoiceScreenShown()
+    fun onUnifiedRestoreOfferShown()
     fun onUnifiedSetupModeSelected(setupMode: SetupMode)
     fun onUnifiedUserClosed()
 
@@ -130,6 +131,10 @@ interface SyncSetupWideEvent {
     fun onUnifiedAlreadySignedIn()
     fun onUnifiedLoginSucceeded(entryPoint: SyncEntryPoint)
     fun onUnifiedConnectedDeviceMissing(entryPoint: SyncEntryPoint)
+
+    // Restoring a previous session without Settings
+    fun onUnifiedSessionRestored()
+    fun onUnifiedSessionRestoreFailed(reason: SetupFailureReason)
 
     // Recovery code presentation
     fun onUnifiedRecoveryCodeShown()
@@ -224,6 +229,8 @@ class SyncSetupWideEventImpl @Inject constructor(
     }
 
     override fun onUnifiedChoiceScreenShown() = recordUnifiedStep(SetupStep.CHOICE_SCREEN)
+
+    override fun onUnifiedRestoreOfferShown() = recordUnifiedStep(SetupStep.RESTORE_OFFER)
 
     override fun onUnifiedSetupModeSelected(setupMode: SetupMode) = updateUnifiedFields { current ->
         current.copy(setupMode = setupMode)
@@ -361,6 +368,11 @@ class SyncSetupWideEventImpl @Inject constructor(
         // Pairing succeeded despite missing device details; finish before the caller can report cancellation.
         if (entryPoint != SyncEntryPoint.ADD_DEVICE) finishAfterLogin()
     }
+
+    // Restoring without Settings has no success screen, so we succeed as soon as Sync turns on.
+    override fun onUnifiedSessionRestored() = enqueue { finishUnifiedAttempt(FlowStatus.Success, metadata = emptyMap()) }
+
+    override fun onUnifiedSessionRestoreFailed(reason: SetupFailureReason) = enqueue { fail(reason) }
 
     override fun onUnifiedRecoveryCodeShown() = enqueue {
         val attempt = currentData ?: return@enqueue

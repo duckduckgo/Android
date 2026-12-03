@@ -184,7 +184,16 @@ class SyncSetupWideEventImplTest {
 
     @Test
     fun `onFlowStarted sends entry points without a promo value as other`(
-        @TestParameter("settings_page", "deep_link", "promotion_device_transfer", "ai_chat", "unknown") launchSource: String,
+        @TestParameter(
+            "settings_page",
+            "deep_link",
+            "onboarding_restore",
+            "device_transfer_restore",
+            "promotion_device_transfer",
+            "ai_chat",
+            "unknown",
+        ) launchSource:
+        String,
     ) = runTest {
         whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any()))
             .thenReturn(Result.success(1L))
@@ -200,6 +209,8 @@ class SyncSetupWideEventImplTest {
         @TestParameter(
             "settings_page",
             "deep_link",
+            "onboarding_restore",
+            "device_transfer_restore",
             "promotion_device_transfer",
             "promotion_passwords",
             "typed_url_duck_com",
@@ -1419,6 +1430,111 @@ class SyncSetupWideEventImplTest {
 
         verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Failure("account_creation_failed")), any())
         assertEquals("account_creation_failed", payload["status_reason"])
+    }
+
+    @Test
+    fun `restoring from the restore offer continues the Settings attempt as recovery`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+
+        wideEvent.onUnifiedRestoreOfferShown()
+        wideEvent.onSyncRestoreStarted()
+        wideEvent.onUnifiedSetupModeSelected(SetupMode.RECOVERY)
+        wideEvent.onUnifiedPairingSessionReset()
+        wideEvent.onUnifiedSyncPreparationStarted()
+        wideEvent.onUnifiedLoginSucceeded(SyncEntryPoint.RECOVER_SYNCED_DATA)
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient, times(1)).flowStart(eq("sync-setup"), eq("settings_page"), any(), any(), any(), any())
+        verify(wideEventClient, never()).flowAbort(any())
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Success), any())
+        assertEquals("started,restore_offer,preparing_sync,recovery_code_shown", payload["steps"])
+        assertEquals("recovery", payload["setup_mode"])
+        assertEquals("single_device", payload["initial_setup_mode"])
+    }
+
+    @Test
+    fun `closing the restore offer cancels the Settings attempt as user closed`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.MULTI_DEVICE)
+
+        wideEvent.onUnifiedRestoreOfferShown()
+        wideEvent.onUnifiedUserClosed()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Cancelled), any())
+        assertEquals("user_closed", payload["status_reason"])
+        assertEquals("restore_offer", payload["last_step"])
+        assertEquals("multi_device", payload["setup_mode"])
+    }
+
+    @Test
+    fun `legacy back up event is still aborted when the restore offer resumes a session`() = runTest {
+        startFlow(flowId = 1L)
+
+        wideEvent.onUnifiedRestoreOfferShown()
+        wideEvent.onSyncRestoreStarted()
+        wideEvent.onUnifiedSetupModeSelected(SetupMode.RECOVERY)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowAbort(wideEventId = 1L)
+        verify(wideEventClient, never()).flowAppendToPath(any(), any(), any())
+    }
+
+    @Test
+    fun `session restore without Settings succeeds once Sync turns on`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+
+        wideEvent.onUnifiedFlowStarted("onboarding_restore", SetupMode.RECOVERY)
+        wideEvent.onUnifiedSyncPreparationStarted()
+        wideEvent.onUnifiedSessionRestored()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowStart(eq("sync-setup"), eq("onboarding_restore"), any(), any(), any(), any())
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Success), any())
+        assertEquals("started,preparing_sync", payload["steps"])
+        assertEquals("recovery", payload["setup_mode"])
+        assertEquals("recovery", payload["initial_setup_mode"])
+    }
+
+    @Test
+    fun `session restore without Settings fails with the login reason`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+
+        wideEvent.onUnifiedFlowStarted("onboarding_restore", SetupMode.RECOVERY)
+        wideEvent.onUnifiedSyncPreparationStarted()
+        wideEvent.onUnifiedSessionRestoreFailed(SetupFailureReason.INVALID_CREDENTIALS)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Failure("invalid_credentials")), any())
+        assertEquals("invalid_credentials", payload["status_reason"])
+    }
+
+    @Test
+    fun `session restore without Settings sends nothing while the unified event is off`() = runTest {
+        wideEvent.onUnifiedFlowStarted("onboarding_restore", SetupMode.RECOVERY)
+        wideEvent.onUnifiedSyncPreparationStarted()
+        wideEvent.onUnifiedSessionRestored()
+        advanceUntilIdle()
+
+        verifyNoInteractions(wideEventClient)
+    }
+
+    @Test
+    fun `session restore does not end an open legacy back up event`() = runTest {
+        startFlow(flowId = 1L)
+
+        wideEvent.onUnifiedFlowStarted("onboarding_restore", SetupMode.RECOVERY)
+        wideEvent.onUnifiedSessionRestored()
+        wideEvent.onUnifiedSessionRestoreFailed(SetupFailureReason.INVALID_CREDENTIALS)
+        advanceUntilIdle()
+
+        verify(wideEventClient, never()).flowFinish(any(), any(), any())
     }
 
     @Test
