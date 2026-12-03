@@ -1036,16 +1036,24 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private fun updateSelectedTab(toggle: TabLayout, state: NativeInputState) {
         val targetIndex = if (state.toggleSelection == NativeInputState.ToggleSelection.DUCK_AI) 1 else 0
         if (toggle.selectedTabPosition != targetIndex) {
-            toggle.getTabAt(targetIndex)?.select()
+            syncingTabFromState = true
+            try {
+                toggle.getTabAt(targetIndex)?.select()
+            } finally {
+                syncingTabFromState = false
+            }
         }
     }
+
+    // A selection copied from state must not be written back to it. The state can be a stale replay from this tab's
+    // previous input (a new widget reads it before configure()'s reset lands), and writing it back would make that
+    // stale selection win over the reset and over an explicit pick.
+    private var syncingTabFromState = false
 
     private fun updateToggleVisibility(toggle: TabLayout, state: NativeInputState) {
         // Always sync the TabLayout selection to state.toggleSelection so a tab switch (which
         // resets the stored selection via configure()) doesn't leave the previous tab's position
-        // showing. updateSelectedTab is a no-op when current and target match; the resulting
-        // onTabSelected listener call is gated by pushToggleSelectionIfUserDriven which guards
-        // against feedback loops.
+        // showing. updateSelectedTab is a no-op when current and target match.
         updateSelectedTab(toggle, state)
         updateToggleVisibilityForState()
     }
@@ -1171,7 +1179,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // would make the chat-tab selection sticky in state and prevent updateSelectedTab() from
     // reverting it to the context-derived default when applyState() next fires.
     private fun pushToggleSelectionIfUserDriven() {
-        if (nativeInputState?.toggleVisible != true) return
+        if (syncingTabFromState || nativeInputState?.toggleVisible != true) return
         val selection = if (isChatTabSelected()) {
             NativeInputState.ToggleSelection.DUCK_AI
         } else {
