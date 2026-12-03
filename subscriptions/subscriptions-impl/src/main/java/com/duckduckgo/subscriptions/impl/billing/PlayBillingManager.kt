@@ -203,12 +203,15 @@ class RealPlayBillingManager @Inject constructor(
         }
     }
 
-    /** Returns the last connect attempt's result, or null if the client was already connected. */
-    private suspend fun connect(retryPolicy: RetryPolicy? = null): BillingInitResult? {
-        var lastResult: BillingInitResult? = null
+    /** Returns the last attempt's result: Success when the client is connected, even if an earlier attempt failed. */
+    private suspend fun connect(retryPolicy: RetryPolicy? = null): BillingInitResult {
+        var lastResult: BillingInitResult = Success
         retry(retryPolicy) {
             connectionMutex.withLock {
-                if (billingClient.ready) return@withLock true
+                if (billingClient.ready) {
+                    lastResult = Success
+                    return@withLock true
+                }
 
                 val result = billingClient.connect(
                     purchasesListener = { result -> onPurchasesUpdated(result) },

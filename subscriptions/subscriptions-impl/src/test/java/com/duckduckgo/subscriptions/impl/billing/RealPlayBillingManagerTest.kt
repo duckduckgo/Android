@@ -332,6 +332,21 @@ class RealPlayBillingManagerTest {
     }
 
     @Test
+    fun `when another caller connects during a retry delay then the retry does not report connect failed`() = runTest {
+        billingClientAdapter.subscriptions = emptyList()
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(NETWORK_ERROR)
+        processLifecycleOwner.currentState = CREATED
+
+        billingClientAdapter.billingInitResult = BillingInitResult.Success
+        subject.launchBillingFlow(activity = mock(), planId = MONTHLY_PLAN_US, externalId = "external_id", offerId = null)
+        advanceTimeBy(1.seconds)
+        runCurrent()
+
+        billingClientAdapter.verifyConnectInvoked(times = 2)
+        verify(playProductsUnavailableReporter, never()).report(PlayProductsUnavailableReason.CONNECT_FAILED)
+    }
+
+    @Test
     fun `when product query returns no products then reports no products`() = runTest {
         billingClientAdapter.subscriptions = emptyList()
 
