@@ -117,7 +117,7 @@ runs:
     # The calling job must grant id-token: write.
     - name: Mint Develocity credential
       id: develocity-credential
-      uses: actions/github-script@v8
+      uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
       with:
         script: |
           const token = await core.getIDToken('https://duckduckgo.develocity.cloud')
@@ -125,10 +125,10 @@ runs:
           core.setOutput('access-key', `duckduckgo.develocity.cloud=${token}`)
 
     - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@v5
+      uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
       with:
         develocity-access-key: ${{ steps.develocity-credential.outputs.access-key }}
-        develocity-token-expiry: 6
+        develocity-token-expiry: 1
         cache-encryption-key: ${{ inputs.gradle_encryption_key }}
         # Cleanup prunes dependencies a job did not use before saving the cache, which can drop the
         # internal-only artifacts while the saved configuration cache still points at them. The

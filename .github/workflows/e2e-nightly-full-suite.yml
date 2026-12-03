@@ -74,6 +74,8 @@ jobs:
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     name: ${{ matrix.name }}
     strategy:
       fail-fast: ${{ inputs.fail_fast == true }}
@@ -187,6 +189,8 @@ jobs:
     # One task for the whole run rather than one per failed suite.
     if: ${{ always() && needs.instrumentation_tests.result == 'failure' && inputs.create_asana_tasks == true && github.event_name != 'workflow_dispatch' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     name: Report failure
 
     steps:
