@@ -362,10 +362,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Dejavnost naprave</string>
     <string name="syncAuditLogListLabel">Najnovejše sinhronizirane ali odstranjene naprave:</string>
-    <string name="syncAuditLogError">Dejavnost naprave trenutno ni na voljo</string>
+    <string name="syncAuditLogErrorV2">Dejavnost naprave trenutno ni na voljo.</string>
     <string name="syncAuditLogLoadMoreError">Starejša dejavnost trenutno ni na voljo. Tapnite za ponovni poskus.</string>
     <string name="syncAuditLogEmpty">Nimate nedavne dejavnosti</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sinhronizirana je samo ta naprava</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sinhronizirana je samo ta naprava.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Sinhronizirano</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Odstranjeno</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -384,12 +384,12 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nove sinhronizirane naprave</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Nova sinhronizirana naprava</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nove sinhronizirane naprave</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Ta telefon se je sinhroniziral z drugo napravo</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Ta telefon se je sinhroniziral z %1$d napravo</item>
-        <item quantity="two">Ta telefon se je sinhroniziral z %1$d napravama</item>
-        <item quantity="few">Ta telefon se je sinhroniziral s %1$d napravami</item>
-        <item quantity="other">Ta telefon se je sinhroniziral s toliko napravami: %1$d</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Ta telefon se je sinhroniziral z drugo napravo.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Ta telefon se je sinhroniziral z %1$d napravo.</item>
+        <item quantity="two">Ta telefon se je sinhroniziral z %1$d napravama.</item>
+        <item quantity="few">Ta telefon se je sinhroniziral s %1$d napravami.</item>
+        <item quantity="other">Ta telefon se je sinhroniziral s %1$d napravami.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Pravkar</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

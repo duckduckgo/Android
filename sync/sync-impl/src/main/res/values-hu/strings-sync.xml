@@ -362,10 +362,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Eszköztevékenység</string>
     <string name="syncAuditLogListLabel">Legutóbb szinkronizált vagy eltávolított eszközök:</string>
-    <string name="syncAuditLogError">Az eszköztevékenység átmenetileg nem érhető el</string>
+    <string name="syncAuditLogErrorV2">Az eszköztevékenységek átmenetileg nem érhetők el.</string>
     <string name="syncAuditLogLoadMoreError">A régebbi tevékenység átmenetileg nem érhető el. Koppints az újrapróbálkozáshoz.</string>
     <string name="syncAuditLogEmpty">Nincs legutóbbi tevékenységed</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Csak ez az eszköz van szinkronizálva</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Csak ez az eszköz van szinkronizálva.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Szinkronizálva</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Eltávolítva</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -382,10 +382,10 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Új szinkronizált eszközök</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Új szinkronizált eszköz</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Új szinkronizált eszközök</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Ez a telefon egy másik eszközzel szinkronizált</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Ez a telefon %1$d eszközzel szinkronizált</item>
-        <item quantity="other">Ez a telefon %1$d eszközzel szinkronizált</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Ez a telefon egy másik eszközzel szinkronizálódott.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Ez a telefon %1$d eszközzel szinkronizálódott.</item>
+        <item quantity="other">Ez a telefon %1$d eszközzel szinkronizálódott.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Épp most</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

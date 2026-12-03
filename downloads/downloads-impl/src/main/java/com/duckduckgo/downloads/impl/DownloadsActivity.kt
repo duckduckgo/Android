@@ -27,6 +27,7 @@ import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
@@ -51,6 +52,7 @@ import com.duckduckgo.downloads.impl.DownloadsViewModel.ViewState
 import com.duckduckgo.downloads.impl.databinding.ActivityDownloadsBinding
 import com.duckduckgo.pdfviewer.api.PdfViewer
 import com.duckduckgo.pdfviewer.api.PdfViewerSource
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.collectLatest
@@ -77,6 +79,12 @@ class DownloadsActivity : DuckDuckGoActivity() {
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
 
+    @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
+
+    @Inject
+    lateinit var browserMode: BrowserMode
+
     private val toolbar
         get() = binding.toolbar
 
@@ -91,6 +99,7 @@ class DownloadsActivity : DuckDuckGoActivity() {
         enableTransparentEdgeToEdge()
         setContentView(binding.root)
         setupToolbar(toolbar)
+        searchBar.bindIncognitoKeyboard { incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode) }
         setupRecyclerView()
         configureEdgeToEdgeInsets()
 

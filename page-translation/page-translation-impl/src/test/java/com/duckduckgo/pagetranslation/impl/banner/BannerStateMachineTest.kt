@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.banner
 
 import com.duckduckgo.pagetranslation.impl.banner.BannerEvent.Dismiss
 import com.duckduckgo.pagetranslation.impl.banner.BannerEvent.OfferChanged
+import com.duckduckgo.pagetranslation.impl.banner.BannerEvent.PhaseChanged
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import org.junit.Assert.assertEquals
@@ -29,11 +30,13 @@ class BannerStateMachineTest {
     private val second = BannerOffer(LanguagePair("es", "en"), document = 2)
     private val noOffer = BannerState.Hidden(HiddenReason.NoOffer())
 
+    private fun showing(offer: BannerOffer) = BannerState.Showing(BannerContent.Offer(offer))
+
     private fun reduce(state: BannerState, vararg events: BannerEvent) = events.fold(state) { s, e -> BannerStateMachine.reduce(s, e) }
 
     @Test
     fun whenOfferArrivesThenShowing() {
-        assertEquals(BannerState.Showing(first), reduce(noOffer, OfferChanged(first)))
+        assertEquals(showing(first), reduce(noOffer, OfferChanged(first)))
     }
 
     @Test
@@ -76,19 +79,19 @@ class BannerStateMachineTest {
     fun whenShowingThenOfferGoesAwayAndNewDocumentArrivesThenShowingAgain() {
         val hidden = reduce(noOffer, OfferChanged(first), OfferChanged(null))
 
-        assertEquals(BannerState.Showing(second), reduce(hidden, OfferChanged(second)))
+        assertEquals(showing(second), reduce(hidden, OfferChanged(second)))
     }
 
     @Test
     fun whenDismissedAndNewDocumentArrivesThenShowingAgain() {
         val dismissed = reduce(noOffer, OfferChanged(first), Dismiss(Dismissal.Swipe))
 
-        assertEquals(BannerState.Showing(second), reduce(dismissed, OfferChanged(second)))
+        assertEquals(showing(second), reduce(dismissed, OfferChanged(second)))
     }
 
     @Test
     fun whenSameOfferIsEmittedWhileShowingThenUnchanged() {
-        val showing = BannerState.Showing(first)
+        val showing = showing(first)
 
         assertEquals(showing, reduce(showing, OfferChanged(first)))
     }
@@ -104,5 +107,99 @@ class BannerStateMachineTest {
             BannerState.Hidden(HiddenReason.Dismissed(1, Dismissal.Swipe)),
             reduce(noOffer, OfferChanged(first), Dismiss(Dismissal.Swipe), Dismiss(Dismissal.Timeout)),
         )
+    }
+
+    private val pair = LanguagePair("es", "en")
+    private val downloading = BannerPhase.Downloading(pair, sizeBytes = 100)
+    private val translating = BannerPhase.Translating(pair)
+    private val offerThenDownloading = BannerState.Showing(BannerContent.Downloading(pair, 100, offerDocument = 1, latestOffer = first))
+    private val offerThenTranslating = BannerState.Showing(BannerContent.Translating(pair, offerDocument = 1, latestOffer = first))
+
+    @Test
+    fun whenOfferThenDownloadingThenTranslatingThenIdleThenHidden() {
+        val offered = reduce(noOffer, OfferChanged(first))
+
+        assertEquals(offerThenDownloading, reduce(offered, PhaseChanged(downloading)))
+        assertEquals(offerThenTranslating, reduce(offered, PhaseChanged(downloading), PhaseChanged(translating)))
+        assertEquals(
+            BannerState.Hidden(HiddenReason.NoOffer(lastShown = 1)),
+            reduce(offered, PhaseChanged(downloading), PhaseChanged(translating), PhaseChanged(BannerPhase.Idle)),
+        )
+    }
+
+    @Test
+    fun whenTranslatingStartsWithoutOfferThenProgressShows() {
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair)), reduce(noOffer, PhaseChanged(translating)))
+    }
+
+    @Test
+    fun whenOfferWasDismissedThenMenuStartedProgressShowsAndOfferStaysHandledAfterwards() {
+        val dismissed = reduce(noOffer, OfferChanged(first), Dismiss(Dismissal.Timeout))
+
+        val result = reduce(dismissed, PhaseChanged(translating), PhaseChanged(BannerPhase.Idle), OfferChanged(first))
+
+        assertEquals(BannerState.Hidden(HiddenReason.NoOffer(lastShown = 1)), result)
+    }
+
+    @Test
+    fun whenOfferForANewDocumentArrivesDuringProgressThenItShowsAfterIdle() {
+        val offered = reduce(noOffer, OfferChanged(first), PhaseChanged(translating))
+
+        val during = reduce(offered, OfferChanged(second))
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair, offerDocument = 1, latestOffer = second)), during)
+        assertEquals(showing(second), reduce(during, PhaseChanged(BannerPhase.Idle)))
+    }
+
+    @Test
+    fun whenOfferForANewDocumentArrivesDuringDismissedProgressThenItShowsAfterIdle() {
+        val dismissed = reduce(noOffer, OfferChanged(first), PhaseChanged(downloading), Dismiss(Dismissal.Swipe))
+
+        assertEquals(showing(second), reduce(dismissed, OfferChanged(second), PhaseChanged(translating), PhaseChanged(BannerPhase.Idle)))
+    }
+
+    @Test
+    fun whenOfferOfTheRunDocumentIsEmittedDuringProgressThenItIsNotOfferedAfterIdle() {
+        val result = reduce(noOffer, OfferChanged(first), PhaseChanged(translating), OfferChanged(first.copy()), PhaseChanged(BannerPhase.Idle))
+
+        assertEquals(BannerState.Hidden(HiddenReason.NoOffer(lastShown = 1)), result)
+    }
+
+    @Test
+    fun whenOfferGoesAwayDuringProgressThenNothingIsOfferedAfterIdle() {
+        val result = reduce(noOffer, PhaseChanged(translating), OfferChanged(second), OfferChanged(null), PhaseChanged(BannerPhase.Idle))
+
+        assertEquals(BannerState.Hidden(HiddenReason.NoOffer(lastShown = null)), result)
+    }
+
+    @Test
+    fun whenProgressIsDismissedThenItStaysHiddenAcrossPhasesUntilIdle() {
+        val dismissed = reduce(noOffer, OfferChanged(first), PhaseChanged(downloading), Dismiss(Dismissal.Swipe))
+
+        assertEquals(BannerState.Hidden(HiddenReason.ProgressDismissed(1, first, Dismissal.Swipe)), dismissed)
+        assertEquals(dismissed, reduce(dismissed, PhaseChanged(translating), OfferChanged(first), PhaseChanged(downloading)))
+        assertEquals(
+            BannerState.Hidden(HiddenReason.NoOffer(lastShown = 1)),
+            reduce(dismissed, PhaseChanged(translating), PhaseChanged(BannerPhase.Idle)),
+        )
+    }
+
+    @Test
+    fun whenNewRunStartsAfterDismissedRunThenShowsAgain() {
+        val ended = reduce(noOffer, PhaseChanged(translating), Dismiss(Dismissal.Swipe), PhaseChanged(BannerPhase.Idle))
+
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair)), reduce(ended, PhaseChanged(translating)))
+    }
+
+    @Test
+    fun whenSamePhaseIsEmittedAgainThenUnchanged() {
+        assertEquals(offerThenTranslating, reduce(offerThenTranslating, PhaseChanged(translating)))
+    }
+
+    @Test
+    fun whenIdleWithoutProgressThenUnchanged() {
+        val offered = reduce(noOffer, OfferChanged(first))
+
+        assertEquals(offered, reduce(offered, PhaseChanged(BannerPhase.Idle)))
+        assertEquals(noOffer, reduce(noOffer, PhaseChanged(BannerPhase.Idle)))
     }
 }

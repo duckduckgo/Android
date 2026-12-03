@@ -44,6 +44,7 @@ dependencies {
     implementation project(path: ':navigation-api')
     implementation project(path: ':new-tab-page-api')
     implementation project(path: ':pdf-viewer-api')
+    implementation project(path: ':settings-api')
     implementation project(path: ':statistics-api')
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.appCompat

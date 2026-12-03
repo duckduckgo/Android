@@ -103,7 +103,7 @@ class RealNewLoginNotifierTest {
         val notification = postedNotification()
         assertNotNull(notification)
         assertEquals("New synced device", notification!!.extras.getString(Notification.EXTRA_TITLE))
-        assertEquals("This phone has synced with another device", notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("This phone has synced with another device.", notification.extras.getString(Notification.EXTRA_TEXT))
         assertEquals(SYNC_NEW_LOGIN_NOTIFICATION_CHANNEL_ID, notification.channelId)
     }
 
@@ -138,7 +138,7 @@ class RealNewLoginNotifierTest {
         assertEquals(1, notificationManager.activeNotifications.size)
         val notification = postedNotification()!!
         assertEquals("New synced devices", notification.extras.getString(Notification.EXTRA_TITLE))
-        assertEquals("This phone has synced with 2 devices", notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("This phone has synced with 2 devices.", notification.extras.getString(Notification.EXTRA_TEXT))
     }
 
     @Test
@@ -147,7 +147,7 @@ class RealNewLoginNotifierTest {
 
         notifier.onCheckFinished(AuditLogCheckResult.Checked(newLogins = 2, renamedLogins = 0))
 
-        assertEquals("This phone has synced with another device", postedNotification()!!.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("This phone has synced with another device.", postedNotification()!!.extras.getString(Notification.EXTRA_TEXT))
     }
 
     @Test
@@ -168,7 +168,7 @@ class RealNewLoginNotifierTest {
         notifier.onCheckFinished(AuditLogCheckResult.Checked(newLogins = 0, renamedLogins = 1))
 
         val notification = postedNotification()!!
-        assertEquals("This phone has synced with 2 devices", notification.extras.getString(Notification.EXTRA_TEXT))
+        assertEquals("This phone has synced with 2 devices.", notification.extras.getString(Notification.EXTRA_TEXT))
         assertTrue(notification.alertsOnlyOnce())
     }
 

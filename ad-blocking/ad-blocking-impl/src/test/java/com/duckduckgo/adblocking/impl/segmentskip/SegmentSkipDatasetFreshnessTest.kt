@@ -16,6 +16,8 @@
 package com.duckduckgo.adblocking.impl.segmentskip
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.common.test.CoroutineTestRule
@@ -46,17 +48,19 @@ class SegmentSkipDatasetFreshnessTest {
         val hour = TimeUnit.HOURS.toMillis(1)
         whenever(binary.revision()).thenReturn(1L)
         whenever(clock.currentTimeMillis()).thenReturn(hour * 2)
-        assertTrue(freshness.isStale(binary))
-        freshness.recordSuccess()
-        assertFalse(SegmentSkipDatasetFreshness(dataStore, clock).isStale(binary))
+        assertTrue(freshness.isStale(freshness.read(), binary))
+        dataStore.edit { it[longPreferencesKey("sponsor_dataset_last_check")] = hour * 2 }
+        assertFalse(freshness.isStale(SegmentSkipDatasetFreshness(dataStore, clock).read(), binary))
         whenever(clock.currentTimeMillis()).thenReturn(hour * 3 - 1)
-        assertFalse(freshness.isStale(binary))
+        assertFalse(freshness.isStale(freshness.read(), binary))
         whenever(clock.currentTimeMillis()).thenReturn(hour * 3)
-        assertTrue(freshness.isStale(binary))
+        assertFalse(freshness.isStale(freshness.read(), binary))
+        whenever(clock.currentTimeMillis()).thenReturn(hour * 3 + 1)
+        assertTrue(freshness.isStale(freshness.read(), binary))
         whenever(clock.currentTimeMillis()).thenReturn(hour)
-        assertTrue(freshness.isStale(binary))
+        assertTrue(freshness.isStale(freshness.read(), binary))
         whenever(clock.currentTimeMillis()).thenReturn(hour * 2)
         whenever(binary.revision()).thenReturn(0L)
-        assertTrue(freshness.isStale(binary))
+        assertTrue(freshness.isStale(freshness.read(), binary))
     }
 }

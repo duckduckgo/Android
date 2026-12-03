@@ -18,6 +18,7 @@ package com.duckduckgo.app.generalsettings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.duckduckgo.app.generalsettings.keyboard.RealIncognitoKeyboard
 import com.duckduckgo.app.generalsettings.showonapplaunch.ShowOnAppLaunchFeature
 import com.duckduckgo.app.generalsettings.showonapplaunch.model.ShowOnAppLaunchOption
 import com.duckduckgo.app.generalsettings.showonapplaunch.store.ShowOnAppLaunchOptionDataStore
@@ -74,6 +75,7 @@ class GeneralSettingsViewModel @Inject constructor(
     private val androidBrowserConfigFeature: AndroidBrowserConfigFeature,
     private val maliciousSiteProtection: MaliciousSiteProtection,
     private val duckChat: DuckChat,
+    private val incognitoKeyboard: RealIncognitoKeyboard,
 ) : ViewModel() {
 
     data class ViewState(
@@ -89,6 +91,8 @@ class GeneralSettingsViewModel @Inject constructor(
         val showChatSuggestionsToggle: Boolean = false,
         val chatSuggestionsEnabled: Boolean = true,
         val showNTPAfterIdleReturn: Boolean = false,
+        val showIncognitoKeyboardSetting: Boolean,
+        val incognitoKeyboardEnabled: Boolean,
     )
 
     sealed class Command {
@@ -126,6 +130,8 @@ class GeneralSettingsViewModel @Inject constructor(
                     duckChat.observeInputScreenUserSettingEnabled().firstOrNull() == true,
                 chatSuggestionsEnabled = duckChat.observeChatSuggestionsUserSettingEnabled().firstOrNull() ?: true,
                 showNTPAfterIdleReturn = androidBrowserConfigFeature.showNTPAfterIdleReturn().isEnabled(),
+                showIncognitoKeyboardSetting = incognitoKeyboard.isSettingAvailable,
+                incognitoKeyboardEnabled = incognitoKeyboard.isUserEnabled,
             )
         }
 
@@ -211,6 +217,14 @@ class GeneralSettingsViewModel @Inject constructor(
                 pixel.fire(CHAT_SUGGESTIONS_GENERAL_SETTINGS_TOGGLED_OFF_DAILY, type = Daily())
             }
             _viewState.value = _viewState.value?.copy(chatSuggestionsEnabled = enabled)
+        }
+    }
+
+    fun onIncognitoKeyboardSettingChanged(enabled: Boolean) {
+        logcat(INFO) { "User changed incognito keyboard setting, is now enabled: $enabled" }
+        viewModelScope.launch(dispatcherProvider.io()) {
+            incognitoKeyboard.isUserEnabled = enabled
+            _viewState.value = _viewState.value?.copy(incognitoKeyboardEnabled = enabled)
         }
     }
 

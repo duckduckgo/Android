@@ -95,7 +95,7 @@ P=.agents/skills/verify-android/prove.py
 $P [--evidence-dir <dir>] .agents/skills/verify-android/proofs/<name>.py   # exit 0 PASS, 1 FAIL (a check failed), 2 ERROR
 $V build --base origin/develop                     # the "before" build (git fetch first for the latest)
 $P compare [--evidence-dir <dir>] .agents/skills/verify-android/proofs/<name>.py   # base build, then this checkout's
-$P publish <attempt or compare folder> [--into <dir>]   # uploads a copy to a fresh auto evidence folder; prints the Evidence URL
+$P publish <attempt or compare folder> [--into <dir>]   # uploads a copy to a fresh dstack evidence folder; prints the Evidence URL
 $P pr-summary <attempt or compare folder>          # the PR's Verification scenario (or <before> <after> folders)
 $P selftest                                        # after changing prove.py: the harness still tells pass from fail
 $P selftest --offline                              # only the cases that need no device
@@ -140,8 +140,8 @@ and its own `compare.json`, `report.md`, `index.html` and `before-after.png`. Ev
 relative to the folder, so it works wherever the whole folder is copied or published.
 
 **Where evidence goes.** Without a flag, attempt folders go in `build/verify/evidence/`. `--evidence-dir <dir>`
-puts them in any directory outside the checkout (use the one auto's `new-evidence.ts` printed, so `publish`
-uploads in place), and `--decision-log <decisions.tsv>` puts them in `proofs/` beside auto's decision log, so the
+puts them in any directory outside the checkout (use the one dstack's `new-evidence.ts` printed, so `publish`
+uploads in place), and `--decision-log <decisions.tsv>` puts them in `proofs/` beside dstack's decision log, so the
 log can link them. Either one inside the checkout is refused: evidence there could be committed.
 
 **`report.md`** is one verification scenario, in the order a PR presents it: **Verified** (the proof's
@@ -163,33 +163,33 @@ details. For a compare it shows both runs side by side, `before-after.png`, and 
 ones first. It loads nothing from elsewhere and runs no script. The artifacts viewer renders `report.md`
 without `<video>`, so link `index.html` when a video matters.
 
-**Publishing it in a PR.** `publish` needs auto installed and signed in to its store (`upload-evidence.ts
---check` from auto's show-me-your-work scripts says `ready`). auto uploads a whole evidence folder, so
+**Publishing it in a PR.** `publish` needs the `dstack` plugin installed and signed in to its store (`upload-evidence.ts
+--check` from dstack's show-me-your-work scripts says `ready`). dstack uploads a whole evidence folder, so
 `publish` copies the attempt or compare folder into a fresh one from `new-evidence.ts` and uploads that: only
-the run you pass ever leaves the machine. `--into <auto evidence folder>` copies it into that folder instead
-(the one auto opened for this change), and everything already in it goes up too. It records each
+the run you pass ever leaves the machine. `--into <dstack evidence folder>` copies it into that folder instead
+(the one dstack opened for this change), and everything already in it goes up too. It records each
 `index.html`'s served URL as `evidence_url` in `proof.json` and `compare.json` (in the copy and the original),
 uploads, and prints the URLs, ending with `Evidence URL:`. The store never replaces a file, so publish a folder
 once and rerun the proof for new evidence. The URLs need DuckDuckGo sign-in and point at internal storage only.
 Look at a run's screenshots and video before publishing it. `shot` collapses the notification shade first, but
 on the user's phone a notification can still appear in the video, so turn on Do Not Disturb there.
 
-`pr-summary <attempt or compare folder>` then prints the scenario in auto's PR format: `### <claim>`,
+`pr-summary <attempt or compare folder>` then prints the scenario in dstack's PR format: `### <claim>`,
 **Verified**, an evidence table (Before | After for a compare, else the run's own column) with a 200 px
 thumbnail per screenshot and the poster linking the video, `[▶ Watch video]` links, the key frames, then
 **Outcome**, **Details** with a `[Full report]` link to `index.html`, **Unverified**, and collapsed tables of
 every check, the proof source, and the rerun commands. Published runs link
-their served URLs; an unpublished one links local relative paths and says so on stderr, and auto's PR gate
+their served URLs; an unpublished one links local relative paths and says so on stderr, and dstack's PR gate
 rejects those. It carries no local paths, logs or device serials, so it's safe for a public PR. A run that
 stopped at `doctor` never read the device or the build, so its summary leaves those out rather than guessing.
 
-When auto opens the PR, its body is the repo template's header fields (`Task/Issue URL:` first, then
+When dstack's auto skill opens the PR, its body is the repo template's header fields (`Task/Issue URL:` first, then
 `Tech Design URL`, `API Proposals URL(s)` and `Evidence URL (if applicable):` set to the published `index.html`
-URL) followed by auto's own sections; auto writes `## Verification` from the attempt folder, so give it the
+URL) followed by dstack's own sections; dstack writes `## Verification` from the attempt folder, so give it the
 folder and the `index.html` URL rather than `pr-summary` output (`.claude/docs/contributions.md`, PR body). It
-publishes through `publish-pr.ts <body.md> --evidence-directory <auto evidence folder> -- create|edit ...`,
+publishes through `publish-pr.ts <body.md> --evidence-directory <dstack evidence folder> -- create|edit ...`,
 which turns `artifacts.go.duckduckgo.com` thumbnails into GitHub attachments, because github.com can't load
-images behind DuckDuckGo sign-in. Without auto, fill the template and paste `pr-summary` under its Description,
+images behind DuckDuckGo sign-in. Without dstack, fill the template and paste `pr-summary` under its Description,
 and drag the images into the PR in the browser.
 
 ## Drive
