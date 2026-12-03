@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Senkronize etmek için QR kodunu tara</string>
     <string name="sync_simplified_scanner_camera_header_body"><annotation type="icon">￼</annotation> <b><annotation type="highlight">Masaüstü için DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>uygulamasını açın ve <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Başka Bir Cihazla Senkronize Et</annotation>bölümüne gidin</string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair"><annotation type="icon">￼</annotation> <b><annotation type="highlight">Masaüstü için DuckDuckGo</annotation></b> uygulamasını aç ve<annotation type="gap">\n</annotation><b><annotation type="url">%1$s</annotation></b> adresine git</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair"><annotation type="icon">￼</annotation> <b><annotation type="highlight">Masaüstü için DuckDuckGo</annotation></b> uygulamasını aç,\n<annotation type="gap">\n</annotation> <b><annotation type="url">%1$s</annotation></b> adresine git ve QR kodunu al.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Anladım</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo\'nun kamerana erişmesi gerekiyor.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">QR kodunu taramak için kamera izinleri gerekiyor.</string>
