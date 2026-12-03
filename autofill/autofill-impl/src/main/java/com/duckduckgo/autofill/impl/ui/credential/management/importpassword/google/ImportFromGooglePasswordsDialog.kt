@@ -568,6 +568,8 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
                 val result = importResult.await()
                 // the result can arrive before the host restarts; staying in the block until resumed keeps the suppression available to its onStart
                 viewLifecycleOwner.lifecycle.withResumed {
+                    // a cancelled import leaves the dialog open, so closing it from here is a real cancellation again
+                    if (result == ImportPasswordsResult.UserCancelled) ignoreCancellationEvents = false
                     viewModel.onImportFinished(result, canShowPreImportDialog(getLaunchSource()))
                 }
             }
