@@ -317,7 +317,7 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
 
     private fun processCommand(command: Command) {
         when (command) {
-            Command.StartImport -> startImport()
+            is Command.StartImport -> startImport(command.usesCredentialExchange)
         }
     }
 
@@ -556,23 +556,29 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
         importPasswordsPixelSender.onImportPasswordsDialogImportButtonClicked(getLaunchSource())
     }
 
-    private fun startImport() {
-        // we don't want the eventual dismissal of this dialog to count as a cancellation
-        ignoreCancellationEvents = true
+    private fun startImport(usesCredentialExchange: Boolean) {
+        if (!usesCredentialExchange) {
+            // we don't want the eventual dismissal of this dialog to count as a cancellation
+            ignoreCancellationEvents = true
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             val importResult = CompletableDeferred<ImportPasswordsResult>()
             pendingImportResult = importResult
-            externalImportAuthSuppressor.suppressAuthPromptWhileRunning {
-                importPasswords.launchImport(ImportPasswordsParams(launchSource = getLaunchSource()), importLauncher)
-                val result = importResult.await()
-                // the result can arrive before the host restarts; staying in the block until resumed keeps the suppression available to its onStart
-                viewLifecycleOwner.lifecycle.withResumed {
-                    // a cancelled import leaves the dialog open, so closing it from here is a real cancellation again
-                    if (result == ImportPasswordsResult.UserCancelled) ignoreCancellationEvents = false
-                    viewModel.onImportFinished(result, canShowPreImportDialog(getLaunchSource()))
-                }
+            if (usesCredentialExchange) {
+                externalImportAuthSuppressor.suppressAuthPromptWhileRunning { runImport(importResult) }
+            } else {
+                runImport(importResult)
             }
+        }
+    }
+
+    private suspend fun runImport(importResult: CompletableDeferred<ImportPasswordsResult>) {
+        importPasswords.launchImport(ImportPasswordsParams(launchSource = getLaunchSource()), importLauncher)
+        val result = importResult.await()
+        // the result can arrive before the host restarts; staying in the block until resumed keeps the suppression available to its onStart
+        viewLifecycleOwner.lifecycle.withResumed {
+            viewModel.onImportFinished(result, canShowPreImportDialog(getLaunchSource()))
         }
     }
 

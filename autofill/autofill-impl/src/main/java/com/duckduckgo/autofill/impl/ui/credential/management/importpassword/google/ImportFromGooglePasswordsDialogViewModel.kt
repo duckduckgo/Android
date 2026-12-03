@@ -77,7 +77,7 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
             if (canShowPreImportDialog) {
                 shouldShowInitialInstructionalPrompt(launchSource)
             } else {
-                requestImport()
+                requestImport(usesCredentialExchange = credentialExchangePasswordImporter.isSupported())
             }
         }
     }
@@ -121,13 +121,13 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
     }
 
     fun onImportButtonClicked() {
-        requestImport()
+        requestImport(viewState.value.usesCredentialExchange)
     }
 
-    private fun requestImport() {
+    private fun requestImport(usesCredentialExchange: Boolean) {
         if (importInProgress) return
         importInProgress = true
-        command.trySend(StartImport)
+        command.trySend(StartImport(usesCredentialExchange))
     }
 
     fun onImportFinished(result: ImportPasswordsResult, canShowPreImportDialog: Boolean) {
@@ -193,7 +193,11 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
     )
 
     sealed interface Command {
-        data object StartImport : Command
+        /**
+         * @param usesCredentialExchange whether the import starts with the credential exchange; the passwords screen only
+         * skips its auth prompt for the exchange, as the web flow relies on the auth grace period instead
+         */
+        data class StartImport(val usesCredentialExchange: Boolean) : Command
     }
 
     sealed interface ViewMode {

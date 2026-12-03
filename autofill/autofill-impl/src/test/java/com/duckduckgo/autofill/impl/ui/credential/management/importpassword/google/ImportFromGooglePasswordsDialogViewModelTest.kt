@@ -239,7 +239,28 @@ class ImportFromGooglePasswordsDialogViewModelTest {
 
         testee.commands().test {
             testee.onImportButtonClicked()
-            assertEquals(Command.StartImport, awaitItem())
+            assertEquals(Command.StartImport(usesCredentialExchange = false), awaitItem())
+        }
+    }
+
+    @Test
+    fun whenImportClickedWithCredentialExchangeSupportedThenImportStartedWithCredentialExchange() = runTest {
+        whenever(credentialExchangePasswordImporter.isSupported()).thenReturn(true)
+        showPreImportPrompt()
+
+        testee.commands().test {
+            testee.onImportButtonClicked()
+            assertEquals(Command.StartImport(usesCredentialExchange = true), awaitItem())
+        }
+    }
+
+    @Test
+    fun whenInitialUiDeterminedWithoutPreImportDialogAndCredentialExchangeSupportedThenImportStartedWithCredentialExchange() = runTest {
+        whenever(credentialExchangePasswordImporter.isSupported()).thenReturn(true)
+
+        testee.commands().test {
+            testee.determineInitialUi(TEST_SOURCE, canShowPreImportDialog = false)
+            assertEquals(Command.StartImport(usesCredentialExchange = true), awaitItem())
         }
     }
 
@@ -250,7 +271,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         testee.commands().test {
             testee.onImportButtonClicked()
             testee.onImportButtonClicked()
-            assertEquals(Command.StartImport, awaitItem())
+            assertEquals(Command.StartImport(usesCredentialExchange = false), awaitItem())
             expectNoEvents()
         }
     }
@@ -261,10 +282,10 @@ class ImportFromGooglePasswordsDialogViewModelTest {
 
         testee.commands().test {
             testee.onImportButtonClicked()
-            assertEquals(Command.StartImport, awaitItem())
+            assertEquals(Command.StartImport(usesCredentialExchange = false), awaitItem())
             testee.onImportFinished(ImportPasswordsResult.UserCancelled, canShowPreImportDialog = true)
             testee.onImportButtonClicked()
-            assertEquals(Command.StartImport, awaitItem())
+            assertEquals(Command.StartImport(usesCredentialExchange = false), awaitItem())
         }
     }
 
@@ -428,7 +449,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     fun whenInitialUiDeterminedWithoutPreImportDialogThenImportStarted() = runTest {
         testee.commands().test {
             testee.determineInitialUi(TEST_SOURCE, canShowPreImportDialog = false)
-            assertEquals(Command.StartImport, awaitItem())
+            assertEquals(Command.StartImport(usesCredentialExchange = false), awaitItem())
         }
         testee.viewState.value.assertIsDeterminingFirstViewToShow()
     }
