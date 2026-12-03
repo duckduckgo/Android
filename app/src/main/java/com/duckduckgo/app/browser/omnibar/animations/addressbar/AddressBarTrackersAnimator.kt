@@ -61,8 +61,9 @@ class AddressBarTrackersAnimator @Inject constructor(
     private var sceneRoot: ViewGroup? = null
     private var animatedIconBackgroundView: View? = null
     private var addressBarTrackersBlockedAnimationShieldIcon: LottieAnimationView? = null
-    private var onAnimationComplete: (() -> Unit)? = null
-    private var customBackgroundColor: Int? = null
+    private var runViews: List<View> = emptyList()
+    private var currentRun = 0
+    private var restingScene: Scene? = null
 
     fun startAnimation(
         context: Context,
@@ -84,12 +85,13 @@ class AddressBarTrackersAnimator @Inject constructor(
         }
 
         isAnimationRunning = true
+        val run = ++currentRun
+        runningAnimators.clear()
 
         this.sceneRoot = sceneRoot
         this.animatedIconBackgroundView = animatedIconBackgroundView
         this.addressBarTrackersBlockedAnimationShieldIcon = addressBarTrackersBlockedAnimationShieldIcon
-        this.onAnimationComplete = onAnimationComplete
-        this.customBackgroundColor = customBackgroundColor
+        this.runViews = omnibarViews + shieldViews
 
         val addressBarRebrandEnabled = appBrandDesignUpdateToggles.addressBar().isEnabled()
         val sceneContext = addressBarAnimationContext(sceneRoot.context, addressBarRebrandEnabled)
@@ -158,9 +160,11 @@ class AddressBarTrackersAnimator @Inject constructor(
 
         val scene1 = Scene(sceneRoot, scene1Layout)
         val scene2 = Scene(sceneRoot, scene2Layout)
+        restingScene = scene1
 
         slideInTrackersTransition.addListener(
-            onStart = {
+            onStart = onStart@{
+                if (run != currentRun) return@onStart
                 AnimatorSet().apply {
                     play((commonAddressBarAnimationHelper.animateFadeIn(trackersBlockedTextViewScene2, TRACKERS_ANIMATION_TEXT_FADE_IN_DURATION)))
                         .with(
@@ -179,17 +183,19 @@ class AddressBarTrackersAnimator @Inject constructor(
                     start()
                 }
             },
-            onEnd = {
+            onEnd = onEnd@{
+                if (run != currentRun) return@onEnd
                 trackerCountAnimator.animateTrackersBlockedCountView(
                     context = context,
                     totalTrackerCount = entities.size,
                     trackerTextView = trackersBlockedCountTextViewScene2,
-                    onAnimationEnd = {
+                    onAnimationEnd = onCountEnd@{
+                        if (run != currentRun) return@onCountEnd
                         AnimatorSet().apply {
                             startDelay = TRACKERS_ANIMATION_SLIDE_OUT_DELAY
                             addListener(
                                 onEnd = {
-                                    TransitionManager.go(scene1, slideOutTrackersTransition)
+                                    if (run == currentRun) TransitionManager.go(scene1, slideOutTrackersTransition)
                                 },
                             )
                             runningAnimators.add(this)
@@ -201,7 +207,8 @@ class AddressBarTrackersAnimator @Inject constructor(
         )
 
         slideOutTrackersTransition.addListener(
-            onStart = {
+            onStart = onStart@{
+                if (run != currentRun) return@onStart
                 AnimatorSet().apply {
                     play(commonAddressBarAnimationHelper.animateFadeOut(trackersBlockedTextViewScene2, TRACKERS_ANIMATION_TEXT_FADE_OUT_DURATION))
                         .with(
@@ -220,16 +227,20 @@ class AddressBarTrackersAnimator @Inject constructor(
                     start()
                 }
             },
-            onEnd = {
+            onEnd = onEnd@{
+                if (run != currentRun) return@onEnd
                 AnimatorSet().apply {
                     play(commonAddressBarAnimationHelper.animateViewsIn(omnibarViews + shieldViews))
                     addListener(
-                        onEnd = {
+                        onEnd = onFadeInEnd@{
+                            if (run != currentRun) return@onFadeInEnd
+                            addressBarTrackersBlockedAnimationShieldIcon.removeAllAnimatorListeners()
                             addressBarTrackersBlockedAnimationShieldIcon.addAnimatorListener(
                                 object : Animator.AnimatorListener {
                                     override fun onAnimationStart(p0: Animator) {}
 
                                     override fun onAnimationEnd(p0: Animator) {
+                                        if (run != currentRun) return
                                         addressBarTrackersBlockedAnimationShieldIcon.gone()
                                         addressBarTrackersBlockedAnimationShieldIcon.progress = 0F
                                         isAnimationRunning = false
@@ -254,7 +265,8 @@ class AddressBarTrackersAnimator @Inject constructor(
         AnimatorSet().apply {
             play(commonAddressBarAnimationHelper.animateViewsOut(omnibarViews))
             addListener(
-                onEnd = {
+                onEnd = onEnd@{
+                    if (run != currentRun) return@onEnd
                     sceneRoot.show()
                     sceneRoot.alpha = 1F
                     TransitionManager.go(scene2, slideInTrackersTransition)
@@ -268,6 +280,7 @@ class AddressBarTrackersAnimator @Inject constructor(
     fun cancelAnimation() {
         if (!isAnimationRunning) return
 
+        currentRun++
         trackerCountAnimator.cancelAnimation()
         runningAnimators.forEach { animator ->
             animator.cancel()
@@ -276,6 +289,7 @@ class AddressBarTrackersAnimator @Inject constructor(
 
         sceneRoot?.let {
             TransitionManager.endTransitions(it)
+            restingScene?.let { scene -> TransitionManager.go(scene, null) }
             it.gone()
         }
 
@@ -290,13 +304,14 @@ class AddressBarTrackersAnimator @Inject constructor(
             it.progress = 0F
         }
 
+        runViews.forEach { it.alpha = 1f }
+
         isAnimationRunning = false
 
         sceneRoot = null
         animatedIconBackgroundView = null
         addressBarTrackersBlockedAnimationShieldIcon = null
-        onAnimationComplete = null
-        customBackgroundColor = null
+        runViews = emptyList()
     }
 
     private fun createSlideTransition(): Transition {

@@ -19,6 +19,8 @@ package com.duckduckgo.app.browser.omnibar
 import android.animation.ObjectAnimator
 import android.content.Context
 import android.graphics.Color
+import android.graphics.PointF
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.text.Editable
 import android.transition.ChangeBounds
@@ -26,7 +28,9 @@ import android.transition.Fade
 import android.transition.TransitionManager
 import android.transition.TransitionSet
 import android.util.AttributeSet
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.view.animation.OvershootInterpolator
@@ -132,6 +136,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import logcat.logcat
 import javax.inject.Inject
+import kotlin.math.hypot
 import com.duckduckgo.app.global.model.PrivacyShield as PrivacyShieldState
 import com.duckduckgo.mobile.android.R as CommonR
 
@@ -232,6 +237,7 @@ class OmnibarLayout @JvmOverloads constructor(
     private var customTabToolbarColor: Int = 0
     private var lastAnimatedLogoUrl: String? = null
     private var easterEggLogoAnimator: ObjectAnimator? = null
+    private var animationCancellingTouch: PointF? = null
     private val playEasterEggLogoWiggle = Runnable {
         easterEggLogoAnimator = SerpEasterEggLogoAnimator.playWiggle(daxIcon)
     }
@@ -455,6 +461,46 @@ class OmnibarLayout @JvmOverloads constructor(
 
         animatorHelper.setListener(this)
         findInPage.findInPageContainer.viewTreeObserver.addOnGlobalLayoutListener(findInPageLayoutVisibilityChangeListener)
+    }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            animationCancellingTouch = null
+            if (this::animatorHelper.isInitialized && animatorHelper.isAnimationRunning) {
+                val isOnAnimation = isInside(sceneRoot, ev)
+                cancelAddressBarAnimations()
+                if (isOnAnimation) {
+                    animationCancellingTouch = PointF(ev.x, ev.y)
+                    return true
+                }
+            }
+        }
+        return super.onInterceptTouchEvent(ev)
+    }
+
+    private fun isInside(
+        descendant: View,
+        ev: MotionEvent,
+    ): Boolean {
+        if (!descendant.isShown) return false
+        val bounds = Rect()
+        descendant.getDrawingRect(bounds)
+        offsetDescendantRectToMyCoords(descendant, bounds)
+        return bounds.contains(ev.x.toInt(), ev.y.toInt())
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val down = animationCancellingTouch ?: return super.onTouchEvent(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_UP -> {
+                animationCancellingTouch = null
+                if (hypot(event.x - down.x, event.y - down.y) < ViewConfiguration.get(context).scaledTouchSlop) {
+                    omnibarTextInputClickCatcher.performClick()
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> animationCancellingTouch = null
+        }
+        return true
     }
 
     override fun onDetachedFromWindow() {
