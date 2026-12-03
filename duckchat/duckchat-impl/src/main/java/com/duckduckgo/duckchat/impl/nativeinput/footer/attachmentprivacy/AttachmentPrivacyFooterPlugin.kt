@@ -24,6 +24,7 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterCategory
+import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterType
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooter
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterContext
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterHost
@@ -88,7 +89,7 @@ class AttachmentPrivacyFooterPlugin @Inject constructor(
                 shownThisPrompt = false
             }
             val active = enabled && footerContext.isDuckAiSelected && !footerContext.isEditing && footerContext.isInputFocused && hasAttachments
-            NativeInputFooterState(visible = active && (shownThisPrompt || !shownBefore))
+            NativeInputFooterState(visible = active && (shownThisPrompt || !shownBefore), type = FooterType.REQUIRED)
         }.distinctUntilChanged()
 
         return object : NativeInputFooter {

@@ -373,4 +373,11 @@ interface DuckChatFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
     fun unifiedToggleInputSimplifiedPromptBox(): Toggle
+
+    /**
+     * @return `true` when native input errors show as a row in the input footer.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun nativeInputErrorFooter(): Toggle
 }

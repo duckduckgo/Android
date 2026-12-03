@@ -467,6 +467,7 @@ class NativeInputModeWidgetViewModel @Inject constructor(
             isInputFocused = inputFocused,
             inputContext = config.inputContext,
             promptSubmissions = promptSubmissions,
+            tabId = tabId,
         )
     }.stateIn(
         scope = viewModelScope,
