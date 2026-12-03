@@ -381,6 +381,7 @@ internal fun DaxOnboardingDialogCore(
                         Modifier.animatedCardSize(
                             shell.cardSize,
                             cardSizeTracker,
+                            ::hostMaximumCardHeight,
                             { intro.settled },
                             { replacingEnteredShell && sampledAnimate },
                             { boundsAnimationDuration == Duration.ZERO },
@@ -818,17 +819,20 @@ private fun Modifier.bubbleStroke(shape: () -> Shape, stroke: Color, strokeWidth
 private fun Modifier.animatedCardSize(
     animatable: Animatable<IntSize, AnimationVector2D>,
     tracker: CardSizeTracker,
+    hostMaximumCardHeight: () -> Int?,
     settled: () -> Boolean,
     holdingForMorph: () -> Boolean,
     followContent: () -> Boolean,
 ): Modifier = layout { measurable, constraints ->
     tracker.measuredMaxHeight = constraints.maxHeight
-    // View hosts may probe the natural height with an unspecified spec; the card scroller then takes its content height.
-    val scrollConstraints = if (constraints.hasBoundedHeight) {
-        constraints
-    } else {
-        Constraints.fitPrioritizingHeight(constraints.minWidth, constraints.maxWidth, constraints.minHeight, Int.MAX_VALUE - 1)
-    }
+    val maximum = hostMaximumCardHeight()?.let { constraints.constrainHeight(it) } ?: constraints.maxHeight
+    // A View host can probe with an unspecified height, but verticalScroll requires a finite viewport.
+    val scrollConstraints = Constraints.fitPrioritizingHeight(
+        constraints.minWidth,
+        constraints.maxWidth,
+        constraints.minHeight,
+        maximum.coerceAtMost(Constraints.Infinity - 1),
+    )
     val placeable = measurable.measure(scrollConstraints)
     val animatedSize = animatable.value
     val useAnimated = animatedSize != IntSize.Zero &&

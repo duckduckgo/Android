@@ -47,6 +47,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -179,6 +181,26 @@ class DaxOnboardingDialogRenderingTest {
         compose.runOnIdle { state.availableHeightPx = 2_000 }
 
         assertMorphGrowsWithoutJumping(small)
+    }
+
+    @Test
+    fun swipingRevealsPrimaryButtonUnderHostHeightCap() {
+        var clicks = 0
+        contentHeight.value = 160.dp
+        showDialog(primaryCta = DaxOnboardingDialogCta("Continue") { clicks++ })
+        val button = compose.onNodeWithText("Continue")
+        button.assertIsDisplayed()
+
+        compose.runOnIdle { state.availableHeightPx = 140 }
+        frames()
+
+        repeat(3) {
+            compose.onNodeWithTag("dialog").performTouchInput { swipeUp() }
+            frames()
+        }
+
+        button.performTouchInput { click() }
+        compose.runOnIdle { assertEquals("Swiping should reveal a tappable Continue button", 1, clicks) }
     }
 
     @Test
@@ -760,7 +782,7 @@ class DaxOnboardingDialogRenderingTest {
         return spans[1].count().toFloat()
     }
 
-    private fun showDialog() {
+    private fun showDialog(primaryCta: DaxOnboardingDialogCta? = null) {
         compose.setContent {
             DuckDuckGoTheme(isDarkTheme = false) {
                 OnboardingTheme {
@@ -784,6 +806,7 @@ class DaxOnboardingDialogRenderingTest {
                                     title = title.value,
                                     modifier = Modifier.width(280.dp).testTag("dialog"),
                                     state = state,
+                                    primaryCta = primaryCta,
                                     animate = animate.value,
                                     tail = tail.value,
                                     tailExtended = tailExtended.value,
