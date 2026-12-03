@@ -21,6 +21,8 @@ import com.duckduckgo.app.statistics.wideevents.CleanupPolicy.OnProcessStart
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
 import com.duckduckgo.app.statistics.wideevents.WideEventClient.Companion.DEFAULT_INTERVAL_BUCKETS
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition.Version
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.sync.impl.AccountErrorCodes
@@ -565,6 +567,7 @@ class SyncSetupWideEventImpl @Inject constructor(
             SYNC_SETUP_FLOW_VERSION to FLOW_VERSION_V2_1,
         ),
         cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+        definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
     ).getOrNull()
 
     private suspend fun finishOpenEvent() {
