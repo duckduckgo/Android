@@ -362,10 +362,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Aktywność urządzeń</string>
     <string name="syncAuditLogListLabel">Ostatnio zsynchronizowane lub usunięte urządzenia:</string>
-    <string name="syncAuditLogError">Aktywność urządzeń jest tymczasowo niedostępna</string>
+    <string name="syncAuditLogErrorV2">Aktywność urządzeń jest tymczasowo niedostępna.</string>
     <string name="syncAuditLogLoadMoreError">Wcześniejsza aktywność jest tymczasowo niedostępna. Dotknij, aby spróbować ponownie.</string>
     <string name="syncAuditLogEmpty">Brak ostatniej aktywności</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Synchronizowane jest tylko to urządzenie</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Synchronizowane jest tylko to urządzenie.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Zsynchronizowano</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Usunięto</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -384,12 +384,12 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nowe zsynchronizowane urządzenia</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Nowe zsynchronizowane urządzenie</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nowe zsynchronizowane urządzenia</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Ten telefon zsynchronizował się z innym urządzeniem</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Ten telefon zsynchronizował się z %1$d urządzeniem</item>
-        <item quantity="few">Ten telefon zsynchronizował się z %1$d urządzeniami</item>
-        <item quantity="many">Ten telefon zsynchronizował się z %1$d urządzeniami</item>
-        <item quantity="other">Ten telefon zsynchronizował się z %1$d urządzenia</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Ten telefon zsynchronizował się z innym urządzeniem.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Ten telefon zsynchronizował się z %1$d urządzeniem.</item>
+        <item quantity="few">Ten telefon zsynchronizował się z %1$d urządzeniami.</item>
+        <item quantity="many">Ten telefon zsynchronizował się z %1$d urządzeniami.</item>
+        <item quantity="other">Ten telefon zsynchronizował się z %1$d urządzenia.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Teraz</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

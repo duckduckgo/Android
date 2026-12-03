@@ -362,10 +362,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Δραστηριότητα συσκευής</string>
     <string name="syncAuditLogListLabel">Συσκευές που συγχρονίστηκαν ή αφαιρέθηκαν πιο πρόσφατα:</string>
-    <string name="syncAuditLogError">Η δραστηριότητα συσκευής δεν είναι διαθέσιμη προσωρινά</string>
+    <string name="syncAuditLogErrorV2">Η δραστηριότητα συσκευής δεν είναι διαθέσιμη προσωρινά.</string>
     <string name="syncAuditLogLoadMoreError">Η παλαιότερη δραστηριότητα δεν είναι διαθέσιμη προσωρινά. Πατήστε για επανάληψη.</string>
     <string name="syncAuditLogEmpty">Δεν έχετε πρόσφατη δραστηριότητα</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Μόνο αυτή η συσκευή είναι συγχρονισμένη</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Μόνο αυτή η συσκευή είναι συγχρονισμένη.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Συγχρονισμένη</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Αφαιρέθηκε</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -382,10 +382,10 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Νέες συγχρονισμένες συσκευές</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Νέα συγχρονισμένη συσκευή</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Νέες συγχρονισμένες συσκευές</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Αυτό το τηλέφωνο συγχρονίστηκε με άλλη συσκευή</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Αυτό το τηλέφωνο έχει συγχρονιστεί με %1$d συσκευές</item>
-        <item quantity="other">Αυτό το τηλέφωνο έχει συγχρονιστεί με %1$d συσκευές</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Αυτό το τηλέφωνο συγχρονίστηκε με άλλη συσκευή.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Αυτό το τηλέφωνο συγχρονίστηκε με %1$d συσκευή.</item>
+        <item quantity="other">Αυτό το τηλέφωνο έχει συγχρονιστεί με %1$d συσκευές.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Ακριβώς τώρα</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

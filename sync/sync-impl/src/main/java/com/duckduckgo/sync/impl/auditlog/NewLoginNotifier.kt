@@ -143,9 +143,9 @@ class RealNewLoginNotifier @Inject constructor(
             .build()
 
     private fun notificationBody(deviceCount: Int): String = if (deviceCount == 1) {
-        context.getString(R.string.syncNewLoginNotificationBodyOne)
+        context.getString(R.string.syncNewLoginNotificationBodyOneV2)
     } else {
-        context.resources.getQuantityString(R.plurals.syncNewLoginNotificationBodyMany, deviceCount, deviceCount)
+        context.resources.getQuantityString(R.plurals.syncNewLoginNotificationBodyManyV2, deviceCount, deviceCount)
     }
 
     private fun deviceActivityIntent(): PendingIntent? {
