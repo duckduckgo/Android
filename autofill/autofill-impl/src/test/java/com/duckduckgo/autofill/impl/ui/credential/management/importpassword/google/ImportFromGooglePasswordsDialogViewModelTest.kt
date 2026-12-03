@@ -6,16 +6,13 @@ import app.cash.turbine.TurbineTestContext
 import app.cash.turbine.test
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.InBrowserPromo
+import com.duckduckgo.autofill.api.ImportPasswords.ImportPasswordsResult
 import com.duckduckgo.autofill.api.promotion.PasswordsImportScreenPromotionPlugin
 import com.duckduckgo.autofill.impl.importing.AutofillImportRedesignFeature
 import com.duckduckgo.autofill.impl.importing.CredentialImporter
 import com.duckduckgo.autofill.impl.importing.CredentialImporter.ImportResult.Finished
 import com.duckduckgo.autofill.impl.importing.CredentialImporter.ImportResult.InProgress
-import com.duckduckgo.autofill.impl.importing.credentialtransfer.CredentialExchangeImportHandler
-import com.duckduckgo.autofill.impl.importing.credentialtransfer.CredentialExchangeImportOutcome
 import com.duckduckgo.autofill.impl.importing.credentialtransfer.CredentialExchangePasswordImporter
-import com.duckduckgo.autofill.impl.importing.gpm.webflow.ImportGooglePasswordsWebFlowViewModel.UserCannotImportReason.ErrorParsingCsv
-import com.duckduckgo.autofill.impl.importing.wideevents.CredentialImportWideEvent
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
 import com.duckduckgo.autofill.impl.time.TimeProvider
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.ImportPasswordsPixelSender
@@ -29,8 +26,6 @@ import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.goog
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.common.utils.plugins.PluginPoint
-import com.duckduckgo.credentialexchange.api.CredentialExchangeFailure
-import com.duckduckgo.credentialexchange.api.CredentialExchangeResult
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.promptscoordinator.api.PromptExposureReporter
@@ -53,7 +48,6 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -71,8 +65,6 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     private val autofillStore: InternalAutofillStore = mock()
     private val promptExposureReporter: PromptExposureReporter = mock()
     private val credentialExchangePasswordImporter: CredentialExchangePasswordImporter = mock()
-    private val credentialExchangeImportHandler: CredentialExchangeImportHandler = mock()
-    private val credentialImportWideEvent: CredentialImportWideEvent = mock()
     private val importRedesignFeature = FakeFeatureToggleFactory.create(AutofillImportRedesignFeature::class.java)
     private val appBrandDesignUpdateToggles = FakeFeatureToggleFactory.create(AppBrandDesignUpdateToggles::class.java)
     private val promotionPlugins = mutableListOf<PasswordsImportScreenPromotionPlugin>()
@@ -83,8 +75,6 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         autofillStore = autofillStore,
         promptExposureReporter = promptExposureReporter,
         credentialExchangePasswordImporter = credentialExchangePasswordImporter,
-        credentialExchangeImportHandler = credentialExchangeImportHandler,
-        credentialImportWideEvent = credentialImportWideEvent,
         importRedesignFeature = importRedesignFeature,
         appBrandDesignUpdateToggles = appBrandDesignUpdateToggles,
         importScreenPromotionPlugins = object : PluginPoint<PasswordsImportScreenPromotionPlugin> {
@@ -141,7 +131,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
 
     @Test
     fun whenParsingErrorOnImportThenViewModeUpdatedToError() = runTest {
-        testee.onWebFlowFinishedWithError(ErrorParsingCsv)
+        testee.onImportFinished(ImportPasswordsResult.Error.Permanent, canShowPreImportDialog = true)
         testee.viewState.test {
             assertTrue(awaitItem().viewMode is ViewMode.ImportError)
         }
@@ -151,7 +141,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     fun whenSuccessfulImportThenViewModeUpdatedToInProgress() = runTest {
         configureImportInProgress()
         showPreImportPrompt()
-        testee.onImportFlowFinishedSuccessfully()
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         testee.viewState.test {
             awaitImportInProgress()
         }
@@ -161,7 +151,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     fun whenSuccessfulImportFlowThenImportFinishesNothingImportedThenViewModeUpdatedToResults() = runTest {
         configureImportFinished(savedCredentials = 0, numberSkipped = 0)
         showPreImportPrompt()
-        testee.onImportFlowFinishedSuccessfully()
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         testee.viewState.test {
             awaitImportSuccess()
         }
@@ -171,7 +161,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     fun whenSuccessfulImportFlowThenImportFinishesCredentialsImportedNoDuplicatesThenViewModeUpdatedToResults() = runTest {
         configureImportFinished(savedCredentials = 10, numberSkipped = 0)
         showPreImportPrompt()
-        testee.onImportFlowFinishedSuccessfully()
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         testee.viewState.test {
             val result = awaitImportSuccess()
             assertEquals(10, result.importResult.savedCredentials)
@@ -183,7 +173,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     fun whenSuccessfulImportFlowThenImportFinishesOnlyDuplicatesThenViewModeUpdatedToResults() = runTest {
         configureImportFinished(savedCredentials = 0, numberSkipped = 2)
         showPreImportPrompt()
-        testee.onImportFlowFinishedSuccessfully()
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         testee.viewState.test {
             val result = awaitImportSuccess()
             assertEquals(0, result.importResult.savedCredentials)
@@ -194,7 +184,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     @Test
     fun whenSuccessfulImportNoUpdatesThenThenViewModeFirstInitialisedToPreImport() = runTest {
         showPreImportPrompt()
-        testee.onImportFlowFinishedSuccessfully()
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         testee.viewState.test {
             awaitItem().assertIsPreImport()
         }
@@ -244,41 +234,37 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     }
 
     @Test
-    fun whenImportClickedWithCredentialExchangeThenCredentialExchangeStarted() = runTest {
-        whenever(credentialExchangePasswordImporter.isSupported()).thenReturn(true)
+    fun whenImportClickedThenImportStarted() = runTest {
         showPreImportPrompt()
 
         testee.commands().test {
-            testee.onImportButtonClicked(TEST_SOURCE)
-            assertEquals(Command.StartCredentialExchange, awaitItem())
+            testee.onImportButtonClicked()
+            assertEquals(Command.StartImport, awaitItem())
         }
     }
 
     @Test
-    fun whenImportClickedTwiceDuringCredentialExchangeThenOnlyOneExchangeStarted() = runTest {
-        whenever(credentialExchangePasswordImporter.isSupported()).thenReturn(true)
+    fun whenImportClickedTwiceDuringImportThenOnlyOneImportStarted() = runTest {
         showPreImportPrompt()
 
         testee.commands().test {
-            testee.onImportButtonClicked(TEST_SOURCE)
-            testee.onImportButtonClicked(TEST_SOURCE)
-            assertEquals(Command.StartCredentialExchange, awaitItem())
+            testee.onImportButtonClicked()
+            testee.onImportButtonClicked()
+            assertEquals(Command.StartImport, awaitItem())
             expectNoEvents()
         }
     }
 
     @Test
-    fun whenCredentialExchangeFinishedThenImportCanStartAgain() = runTest {
-        whenever(credentialExchangePasswordImporter.isSupported()).thenReturn(true)
-        givenExchangeHandledAs(CredentialExchangeImportOutcome.UserCancelled)
+    fun whenImportFinishedThenImportCanStartAgain() = runTest {
         showPreImportPrompt()
 
         testee.commands().test {
-            testee.onImportButtonClicked(TEST_SOURCE)
-            assertEquals(Command.StartCredentialExchange, awaitItem())
-            testee.onCredentialExchangeFinished(CredentialExchangeResult.Cancelled, TEST_SOURCE, canShowPreImportDialog = true)
-            testee.onImportButtonClicked(TEST_SOURCE)
-            assertEquals(Command.StartCredentialExchange, awaitItem())
+            testee.onImportButtonClicked()
+            assertEquals(Command.StartImport, awaitItem())
+            testee.onImportFinished(ImportPasswordsResult.UserCancelled, canShowPreImportDialog = true)
+            testee.onImportButtonClicked()
+            assertEquals(Command.StartImport, awaitItem())
         }
     }
 
@@ -288,39 +274,11 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         configureImportInProgress()
         showPreImportPrompt()
 
-        testee.onImportFlowFinishedSuccessfully()
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         advanceUntilIdle()
 
         testee.viewState.value.assertIsImporting()
         assertTrue(testee.viewState.value.usesCredentialExchange)
-    }
-
-    @Test
-    fun whenImportClickedWithoutCredentialExchangeThenWebFlowStarted() = runTest {
-        showPreImportPrompt()
-
-        testee.commands().test {
-            testee.onImportButtonClicked(TEST_SOURCE)
-            assertEquals(Command.StartWebFlow, awaitItem())
-        }
-    }
-
-    @Test
-    fun whenDirectImportRequestedAndCredentialExchangeSupportedThenCredentialExchangeStarted() = runTest {
-        whenever(credentialExchangePasswordImporter.isSupported()).thenReturn(true)
-
-        testee.commands().test {
-            testee.onDirectImportRequested(TEST_SOURCE)
-            assertEquals(Command.StartCredentialExchange, awaitItem())
-        }
-    }
-
-    @Test
-    fun whenDirectImportRequestedAndCredentialExchangeNotSupportedThenWebFlowStarted() = runTest {
-        testee.commands().test {
-            testee.onDirectImportRequested(TEST_SOURCE)
-            assertEquals(Command.StartWebFlow, awaitItem())
-        }
     }
 
     @Test
@@ -331,7 +289,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         configureImportFinished(savedCredentials = 10, numberSkipped = 2)
         showRedesignedPreImportPrompt()
 
-        testee.onImportFlowFinishedSuccessfully()
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         runCurrent()
 
         testee.viewState.value.assertIsImporting()
@@ -352,7 +310,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         configureImportFinished(savedCredentials = 10, numberSkipped = 0)
         showRedesignedPreImportPrompt()
 
-        testee.onImportFlowFinishedSuccessfully()
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         runCurrent()
 
         assertEquals(ImportSuccess(finished(savedCredentials = 10, numberSkipped = 0), promo = first), testee.viewState.value.viewMode)
@@ -365,7 +323,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         configureImportFinished(savedCredentials = 10, numberSkipped = 0)
         showRedesignedPreImportPrompt()
 
-        testee.onImportFlowFinishedSuccessfully()
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         runCurrent()
 
         assertEquals(ImportSuccess(finished(savedCredentials = 10, numberSkipped = 0), promo = null), testee.viewState.value.viewMode)
@@ -377,7 +335,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         configureImportFinished(savedCredentials = 10, numberSkipped = 0)
         showRedesignedPreImportPrompt()
 
-        testee.onImportFlowFinishedSuccessfully()
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         runCurrent()
         testee.viewState.value.assertIsImporting()
 
@@ -393,7 +351,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         configureImportFinished(savedCredentials = 10, numberSkipped = 0)
         showPreImportPrompt()
 
-        testee.onImportFlowFinishedSuccessfully()
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         runCurrent()
 
         assertEquals(ImportSuccess(finished(savedCredentials = 10, numberSkipped = 0), promo = null), testee.viewState.value.viewMode)
@@ -467,150 +425,58 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     }
 
     @Test
-    fun whenInitialUiDeterminedWithoutPreImportDialogThenWebFlowStarted() = runTest {
+    fun whenInitialUiDeterminedWithoutPreImportDialogThenImportStarted() = runTest {
         testee.commands().test {
             testee.determineInitialUi(TEST_SOURCE, canShowPreImportDialog = false)
-            assertEquals(Command.StartWebFlow, awaitItem())
+            assertEquals(Command.StartImport, awaitItem())
         }
         testee.viewState.value.assertIsDeterminingFirstViewToShow()
     }
 
     @Test
-    fun whenCredentialExchangeCancelledWithPreImportDialogThenDialogStays() = runTest {
-        givenExchangeHandledAs(CredentialExchangeImportOutcome.UserCancelled)
+    fun whenImportCancelledWithPreImportDialogThenDialogStays() = runTest {
         showPreImportPrompt()
 
-        testee.onCredentialExchangeFinished(CredentialExchangeResult.Cancelled, TEST_SOURCE, canShowPreImportDialog = true)
+        testee.onImportFinished(ImportPasswordsResult.UserCancelled, canShowPreImportDialog = true)
         advanceUntilIdle()
 
         testee.viewState.value.assertIsPreImport()
     }
 
     @Test
-    fun whenCredentialExchangeCancelledWithoutPreImportDialogThenFlowTerminated() = runTest {
-        givenExchangeHandledAs(CredentialExchangeImportOutcome.UserCancelled)
-
-        testee.onCredentialExchangeFinished(CredentialExchangeResult.Cancelled, TEST_SOURCE, canShowPreImportDialog = false)
+    fun whenImportCancelledWithoutPreImportDialogThenFlowTerminated() = runTest {
+        testee.onImportFinished(ImportPasswordsResult.UserCancelled, canShowPreImportDialog = false)
         advanceUntilIdle()
 
         assertTrue(testee.viewState.value.viewMode is ViewMode.FlowTerminated)
     }
 
     @Test
-    fun whenCredentialExchangeImportedThenImportProgressShown() = runTest {
-        givenExchangeHandledAs(CredentialExchangeImportOutcome.Imported)
-        whenever(credentialImporter.getImportStatus()).thenReturn(listOf(InProgress).asFlow())
+    fun whenImportSucceededThenImportProgressShown() = runTest {
+        configureImportInProgress()
 
-        testee.onCredentialExchangeFinished(EXCHANGE_SUCCESS, TEST_SOURCE, canShowPreImportDialog = true)
+        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         advanceUntilIdle()
 
         assertTrue(testee.viewState.value.viewMode is Importing)
     }
 
     @Test
-    fun whenCredentialExchangeImportedThenResultPassedToHandlerWithSource() = runTest {
-        givenExchangeHandledAs(CredentialExchangeImportOutcome.Imported)
+    fun whenImportFailedTransientlyThenErrorShown() = runTest {
+        showPreImportPrompt()
 
-        testee.onCredentialExchangeFinished(EXCHANGE_SUCCESS, TEST_SOURCE, canShowPreImportDialog = true)
-        advanceUntilIdle()
+        testee.onImportFinished(ImportPasswordsResult.Error.Transient, canShowPreImportDialog = true)
 
-        verify(credentialExchangeImportHandler).handle(EXCHANGE_SUCCESS, TEST_SOURCE)
-    }
-
-    @Test
-    fun whenCredentialExchangeFallsBackToWebFlowThenWebFlowStarted() = runTest {
-        givenExchangeHandledAs(CredentialExchangeImportOutcome.FallBackToWebFlow)
-
-        testee.commands().test {
-            testee.onCredentialExchangeFinished(EXCHANGE_FAILURE, TEST_SOURCE, canShowPreImportDialog = true)
-            assertEquals(Command.StartWebFlow, awaitItem())
-        }
-    }
-
-    @Test
-    fun whenCredentialExchangeFailsWithoutFallbackThenErrorShownAndNoWebFlow() = runTest {
-        givenExchangeHandledAs(CredentialExchangeImportOutcome.Failed)
-
-        testee.commands().test {
-            testee.onCredentialExchangeFinished(EXCHANGE_FAILURE, TEST_SOURCE, canShowPreImportDialog = true)
-            advanceUntilIdle()
-            expectNoEvents()
-        }
         assertTrue(testee.viewState.value.viewMode is ViewMode.ImportError)
     }
 
     @Test
-    fun whenImportClickedWithCredentialExchangeThenWideEventStartedWithCredentialExchange() = runTest {
-        whenever(credentialExchangePasswordImporter.isSupported()).thenReturn(true)
+    fun whenImportUnavailableThenErrorShown() = runTest {
         showPreImportPrompt()
 
-        testee.onImportButtonClicked(TEST_SOURCE)
-        advanceUntilIdle()
+        testee.onImportFinished(ImportPasswordsResult.Unavailable, canShowPreImportDialog = true)
 
-        verify(credentialImportWideEvent).onImportStarted(TEST_SOURCE, usesCredentialExchange = true)
-    }
-
-    @Test
-    fun whenImportClickedWithoutCredentialExchangeThenWideEventStartedWithWebFlow() = runTest {
-        showPreImportPrompt()
-
-        testee.onImportButtonClicked(TEST_SOURCE)
-        advanceUntilIdle()
-
-        verify(credentialImportWideEvent).onImportStarted(TEST_SOURCE, usesCredentialExchange = false)
-    }
-
-    @Test
-    fun whenImportClickedTwiceDuringCredentialExchangeThenWideEventStartedOnce() = runTest {
-        whenever(credentialExchangePasswordImporter.isSupported()).thenReturn(true)
-        showPreImportPrompt()
-
-        testee.onImportButtonClicked(TEST_SOURCE)
-        testee.onImportButtonClicked(TEST_SOURCE)
-        advanceUntilIdle()
-
-        verify(credentialImportWideEvent, times(1)).onImportStarted(any(), any())
-    }
-
-    @Test
-    fun whenDirectImportRequestedThenWideEventStarted() = runTest {
-        whenever(credentialExchangePasswordImporter.isSupported()).thenReturn(true)
-
-        testee.onDirectImportRequested(TEST_SOURCE)
-        advanceUntilIdle()
-
-        verify(credentialImportWideEvent).onImportStarted(TEST_SOURCE, usesCredentialExchange = true)
-    }
-
-    @Test
-    fun whenWebFlowFinishedSuccessfullyThenWideEventRecordsWebFlowSuccess() = runTest {
-        testee.onWebFlowFinishedSuccessfully()
-        advanceUntilIdle()
-
-        verify(credentialImportWideEvent).onWebFlowSucceeded()
-    }
-
-    @Test
-    fun whenWebFlowCancelledThenWideEventGetsStage() = runTest {
-        testee.onWebFlowCancelled(canShowPreImportDialog = true)
-        advanceUntilIdle()
-
-        verify(credentialImportWideEvent).onWebFlowCancelled()
-    }
-
-    @Test
-    fun whenWebFlowCancelledWithoutPreImportDialogThenFlowTerminated() = runTest {
-        testee.onWebFlowCancelled(canShowPreImportDialog = false)
-
-        assertTrue(testee.viewState.value.viewMode is ViewMode.FlowTerminated)
-    }
-
-    @Test
-    fun whenWebFlowFailedThenWideEventGetsReason() = runTest {
-        testee.onWebFlowFinishedWithError(ErrorParsingCsv)
-        advanceUntilIdle()
-
-        verify(credentialImportWideEvent).onWebFlowFailed(ErrorParsingCsv)
+        assertTrue(testee.viewState.value.viewMode is ViewMode.ImportError)
     }
 
     private fun TestScope.showPreImportPrompt() {
@@ -673,18 +539,12 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         assertTrue(viewMode is Importing)
     }
 
-    private suspend fun givenExchangeHandledAs(outcome: CredentialExchangeImportOutcome) {
-        whenever(credentialExchangeImportHandler.handle(any(), any())).thenReturn(outcome)
-    }
-
     private fun ViewState.assertIsDeterminingFirstViewToShow() {
         assertTrue(viewMode is DeterminingFirstView)
     }
 
     companion object {
         private val TEST_SOURCE = AutofillImportLaunchSource.PasswordManagementEmptyState
-        private val EXCHANGE_SUCCESS = CredentialExchangeResult.Success(emptyList(), exporterPackageName = null)
-        private val EXCHANGE_FAILURE = CredentialExchangeResult.Failure(CredentialExchangeFailure.NO_EXPORTER_AVAILABLE)
         private const val NOW = 1_700_000_000_000L
     }
 }

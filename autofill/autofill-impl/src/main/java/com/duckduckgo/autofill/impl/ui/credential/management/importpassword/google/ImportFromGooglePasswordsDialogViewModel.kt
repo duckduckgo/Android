@@ -20,20 +20,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.InBrowserPromo
+import com.duckduckgo.autofill.api.ImportPasswords.ImportPasswordsResult
 import com.duckduckgo.autofill.api.promotion.PasswordsImportScreenPromotionPlugin
 import com.duckduckgo.autofill.impl.importing.AutofillImportRedesignFeature
 import com.duckduckgo.autofill.impl.importing.CredentialImporter
 import com.duckduckgo.autofill.impl.importing.CredentialImporter.ImportResult
-import com.duckduckgo.autofill.impl.importing.credentialtransfer.CredentialExchangeImportHandler
-import com.duckduckgo.autofill.impl.importing.credentialtransfer.CredentialExchangeImportOutcome
 import com.duckduckgo.autofill.impl.importing.credentialtransfer.CredentialExchangePasswordImporter
-import com.duckduckgo.autofill.impl.importing.gpm.webflow.ImportGooglePasswordsWebFlowViewModel.UserCannotImportReason
-import com.duckduckgo.autofill.impl.importing.wideevents.CredentialImportWideEvent
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
 import com.duckduckgo.autofill.impl.time.TimeProvider
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.ImportPasswordsPixelSender
-import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialogViewModel.Command.StartCredentialExchange
-import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialogViewModel.Command.StartWebFlow
+import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialogViewModel.Command.StartImport
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialogViewModel.ViewMode.BrowserPromoPreImport
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialogViewModel.ViewMode.DeterminingFirstView
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialogViewModel.ViewMode.Importing
@@ -42,7 +38,6 @@ import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.plugins.PluginPoint
-import com.duckduckgo.credentialexchange.api.CredentialExchangeResult
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.promptscoordinator.api.PromptExposureReporter
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
@@ -67,8 +62,6 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
     private val autofillStore: InternalAutofillStore,
     private val promptExposureReporter: PromptExposureReporter,
     private val credentialExchangePasswordImporter: CredentialExchangePasswordImporter,
-    private val credentialExchangeImportHandler: CredentialExchangeImportHandler,
-    private val credentialImportWideEvent: CredentialImportWideEvent,
     private val importRedesignFeature: AutofillImportRedesignFeature,
     private val appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles,
     private val importScreenPromotionPlugins: PluginPoint<PasswordsImportScreenPromotionPlugin>,
@@ -84,12 +77,12 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
             if (canShowPreImportDialog) {
                 shouldShowInitialInstructionalPrompt(launchSource)
             } else {
-                onDirectImportRequested(launchSource)
+                requestImport()
             }
         }
     }
 
-    fun onImportFlowFinishedSuccessfully() {
+    private fun onImportFlowFinishedSuccessfully() {
         viewModelScope.launch(dispatchers.main()) {
             observeImportJob()
         }
@@ -127,57 +120,26 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
         }
     }
 
-    fun onWebFlowFinishedSuccessfully() {
-        credentialImportWideEvent.onWebFlowSucceeded()
-        onImportFlowFinishedSuccessfully()
+    fun onImportButtonClicked() {
+        requestImport()
     }
 
-    fun onWebFlowFinishedWithError(reason: UserCannotImportReason) {
-        credentialImportWideEvent.onWebFlowFailed(reason)
-        _viewState.value = viewState.value.copy(viewMode = ViewMode.ImportError)
+    private fun requestImport() {
+        if (importInProgress) return
+        importInProgress = true
+        command.trySend(StartImport)
     }
 
-    fun onWebFlowCancelled(canShowPreImportDialog: Boolean) {
-        credentialImportWideEvent.onWebFlowCancelled()
-        onImportFlowCancelledByUser(canShowPreImportDialog)
-    }
-
-    fun onImportButtonClicked(importSource: AutofillImportLaunchSource) {
-        sendStartImportCommand(viewState.value.usesCredentialExchange, importSource)
-    }
-
-    fun onDirectImportRequested(importSource: AutofillImportLaunchSource) {
-        viewModelScope.launch {
-            sendStartImportCommand(credentialExchangePasswordImporter.isSupported(), importSource)
+    fun onImportFinished(result: ImportPasswordsResult, canShowPreImportDialog: Boolean) {
+        importInProgress = false
+        when (result) {
+            ImportPasswordsResult.Success -> onImportFlowFinishedSuccessfully()
+            ImportPasswordsResult.UserCancelled -> onImportFlowCancelledByUser(canShowPreImportDialog)
+            is ImportPasswordsResult.Error, ImportPasswordsResult.Unavailable -> _viewState.update { it.copy(viewMode = ViewMode.ImportError) }
         }
     }
 
-    private fun sendStartImportCommand(useCredentialExchange: Boolean, importSource: AutofillImportLaunchSource) {
-        if (useCredentialExchange) {
-            if (credentialExchangeInProgress) return
-            credentialExchangeInProgress = true
-        }
-        credentialImportWideEvent.onImportStarted(importSource, useCredentialExchange)
-        command.trySend(if (useCredentialExchange) StartCredentialExchange else StartWebFlow)
-    }
-
-    fun onCredentialExchangeFinished(
-        result: CredentialExchangeResult,
-        importSource: AutofillImportLaunchSource,
-        canShowPreImportDialog: Boolean,
-    ) {
-        credentialExchangeInProgress = false
-        viewModelScope.launch {
-            when (credentialExchangeImportHandler.handle(result, importSource)) {
-                CredentialExchangeImportOutcome.Imported -> onImportFlowFinishedSuccessfully()
-                CredentialExchangeImportOutcome.UserCancelled -> onImportFlowCancelledByUser(canShowPreImportDialog)
-                CredentialExchangeImportOutcome.FallBackToWebFlow -> command.trySend(StartWebFlow)
-                CredentialExchangeImportOutcome.Failed -> _viewState.value = viewState.value.copy(viewMode = ViewMode.ImportError)
-            }
-        }
-    }
-
-    fun onImportFlowCancelledByUser(canShowPreImportDialog: Boolean) {
+    private fun onImportFlowCancelledByUser(canShowPreImportDialog: Boolean) {
         if (!canShowPreImportDialog) {
             _viewState.value = viewState.value.copy(viewMode = ViewMode.FlowTerminated)
         }
@@ -220,7 +182,7 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
     val viewState: StateFlow<ViewState> = _viewState
 
     private val command = Channel<Command>(1, DROP_OLDEST)
-    private var credentialExchangeInProgress = false
+    private var importInProgress = false
     fun commands(): Flow<Command> = command.receiveAsFlow()
 
     data class ViewState(
@@ -231,8 +193,7 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
     )
 
     sealed interface Command {
-        data object StartWebFlow : Command
-        data object StartCredentialExchange : Command
+        data object StartImport : Command
     }
 
     sealed interface ViewMode {
