@@ -2636,7 +2636,7 @@
             },
             {
                 "key": "feature.data.ext.step.renderer_gone",
-                "description": "Parameter present when the shared WebView renderer died during the run and the run paused and resumed on new WebViews instead of failing. Recorded once per run, on the first recovered death. The run's status tells whether the recovery finished (SUCCESS), the renderer died again before any step completed (FAILURE renderer_gone), or the process was killed afterwards (UNKNOWN).",
+                "description": "Parameter present when the shared WebView renderer died during the run and the run paused and resumed on new WebViews instead of failing. Recorded once per run, on the first recovered death. The run's status tells whether the recovery finished (SUCCESS), recovery gave up because the renderer died again before any step completed or for the fourth time in the scan or opt-out phase (FAILURE renderer_gone), or the process was killed afterwards (UNKNOWN).",
                 "type": "boolean"
             },
             {
@@ -2984,7 +2984,7 @@
             },
             {
                 "key": "feature.data.ext.step.renderer_gone",
-                "description": "Parameter present when the shared WebView renderer died during the run and the run paused and resumed on new WebViews instead of failing. Recorded once per run, on the first recovered death. The run's status tells whether the recovery finished (SUCCESS), the renderer died again before any step completed (FAILURE renderer_gone), or the process was killed afterwards (UNKNOWN).",
+                "description": "Parameter present when the shared WebView renderer died during the run and the run paused and resumed on new WebViews instead of failing. Recorded once per run, on the first recovered death. The run's status tells whether the recovery finished (SUCCESS), recovery gave up because the renderer died again before any step completed or for the fourth time in the scan or opt-out phase (FAILURE renderer_gone), or the process was killed afterwards (UNKNOWN).",
                 "type": "boolean"
             },
             {
