@@ -214,7 +214,7 @@
                     },
                     "step.renderer_gone": {
                         "type": "string",
-                        "description": "Parameter present when the shared WebView renderer died during the run and the run paused and resumed on new WebViews instead of failing. Recorded once per run, on the first recovered death. The run's status tells whether the recovery finished (SUCCESS), the renderer died again before any step completed (FAILURE renderer_gone), or the process was killed afterwards (UNKNOWN).",
+                        "description": "Parameter present when the shared WebView renderer died during the run and the run paused and resumed on new WebViews instead of failing. Recorded once per run, on the first recovered death. The run's status tells whether the recovery finished (SUCCESS), recovery gave up because the renderer died again before any step completed or for the fourth time in the scan or opt-out phase (FAILURE renderer_gone), or the process was killed afterwards (UNKNOWN).",
                         "enum": ["true"]
                     },
                     "decile_0_10_duration_ms_bucketed": {
