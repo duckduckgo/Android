@@ -93,6 +93,9 @@ class Android:
     def scroll(self, direction, times=1):
         verify("scroll", direction, times)
 
+    def swipe(self, selector, direction, ms=80):
+        verify("swipe", selector, direction, ms)
+
     def open(self, url):
         verify("open", url)
 

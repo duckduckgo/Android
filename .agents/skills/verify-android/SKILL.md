@@ -110,7 +110,7 @@ names them.
 
 The `android` handle a proof gets:
 
-- **Act:** `tap`, `type`, `key`, `scroll`, `open`, `launch`, `reset`, `shot(name)`; a step that fails raises `Error` (ERROR).
+- **Act:** `tap`, `type`, `key`, `scroll`, `swipe(selector, direction, ms)`, `open`, `launch`, `reset`, `shot(name)`; a step that fails raises `Error` (ERROR).
 - **Read:** `where`, `text`, `lines`, `checked`, `rows(label_id, control_id)` (each list row's label with the control in that same row, for a switch beside an app's name), `windows`, `ui`, `web_targets`, `visible`, `wait`, `web_eval`, `poll(read, until, timeout)`.
 - **Check:** `check(what, ok, detail)`; `mark()` right before the action under test, then `expect_pixel(name)` / `expect_no_pixel(name)` (the pixels the debug build logs, independently of the screen) and `expect_log(what, pattern)` (a logcat line matching the regex since the mark).
 - **Report:** `note(text)`, `section(title, markdown)`, and `unverified(what, why)` for something the proof couldn't check: listed in the report and `pr-summary`, never a pass and never a fail (a proof with only those is FAIL, as with no checks).
@@ -205,6 +205,7 @@ screen with its text, interactions and state (checked, focused, selected), tappa
 | `$V key back\|home\|enter\|tab` / `$V scroll up\|down [times]` | Keys; a slow swipe (up shows content further down) |
 | `$V assert visible\|not-visible <selector>`, `assert text <selector> <expected>`, `assert where <Activity>` | Exit code 15 when false |
 | `$V wait <selector> [secs]` | Polls until the element is on screen |
+| `$V swipe <selector> left\|right [ms]` | A horizontal fling across the element's width, 80 ms by default (a quick swipe on a banner or a card) |
 | `$V where` | The resumed activity, for example `SettingsActivity`; `-` when the app is not in front |
 | `$V ui` | Tappable elements, one per line: top, id, text, description, interactions and state |
 | `$V layout` | The raw element tree from `android layout`, as JSON |
@@ -298,3 +299,6 @@ did not boot. Run `$V cleanup` after a failed run too, before retrying.
 - `$V web type` escapes spaces only; avoid `&`, quotes and parentheses.
 - An AVD can run once at a time. If the user's chosen AVD is already running, it shows up in `devices` as attached; select it with `use` rather than booting it again.
 - Selection lives in `build/verify/state/devices` per checkout. Two checkouts driving the same device at once will fight over it; finish one run first.
+- OnePlus OxygenOS denies the shell user `screenrecord` ("inaccessible or not found", exit 127). `$V record` then films the screen from the host with `scrcpy --record` (needs `scrcpy` on the Mac; stopped with SIGTERM, since a background job ignores SIGINT); every other device keeps `screenrecord`. The same phone also refuses `settings put secure ...` (`WRITE_SECURE_SETTINGS`), so accessibility timeouts can't be changed from adb.
+- `prove.py --evidence-dir` refuses any directory inside the checkout, git-ignored or not (`specs/` included): run into a directory outside it and copy the attempt folders where they are wanted.
+- On a slow device `android layout` takes about 4 s, so a UI that lives for seconds (a banner, a snackbar) is gone by the time a selector-based `tap` or `wait` reads the layout; detect it with a single layout read or a screencap pixel and tap by coordinates.
