@@ -346,6 +346,7 @@
                 "deep_link",
                 "onboarding_restore",
                 "device_transfer_restore",
+                "ai_chat",
                 "other",
                 "unknown"
             ]
