@@ -31,6 +31,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
@@ -146,5 +147,72 @@ class ClipboardImageInjectorImplTest {
         testee.injectLegacyPolyfill(mockWebView)
 
         verify(mockWebView, never()).evaluateJavascript(any(), any())
+    }
+
+    @Test
+    fun whenLegacyMessagingDocumentStartScriptsSupportedThenPolyfillIsDeliveredAtDocumentStartAndBridgeIsAvailable() = runTest {
+        givenDocumentStartScripts(supported = true)
+
+        legacyMessagingPageIsCreated()
+
+        verify(mockWebViewCompatWrapper).addDocumentStartJavaScript(eq(mockWebView), eq("legacy polyfill script"), eq(setOf("*")))
+        assertBridgeIsAvailableToPage()
+        testee.injectLegacyPolyfill(mockWebView)
+        verify(mockWebView, never()).evaluateJavascript(any(), anyOrNull())
+    }
+
+    @Test
+    fun whenLegacyMessagingDocumentStartScriptsNotSupportedThenPolyfillIsDeliveredOnPageStartAndBridgeIsAvailable() = runTest {
+        givenDocumentStartScripts(supported = false)
+
+        legacyMessagingPageIsCreated()
+        testee.injectLegacyPolyfill(mockWebView)
+
+        verify(mockWebView).evaluateJavascript(argThat { contains("legacy polyfill script") }, isNull())
+        verify(mockWebViewCompatWrapper, never()).addDocumentStartJavaScript(any(), any(), any())
+        assertBridgeIsAvailableToPage()
+    }
+
+    @Test
+    fun whenLegacyMessagingDocumentStartScriptsNotSupportedThenPolyfillIsNotDeliveredBeforePageStart() = runTest {
+        givenDocumentStartScripts(supported = false)
+
+        legacyMessagingPageIsCreated()
+
+        verify(mockWebView, never()).evaluateJavascript(any(), anyOrNull())
+    }
+
+    @Test
+    fun whenLegacyMessagingEnabledThenNoWebMessageListenerIsAdded() = runTest {
+        givenDocumentStartScripts(supported = true)
+        whenever(mockWebViewCapabilityChecker.isSupported(WebViewCapability.WebMessageListener)).thenReturn(true)
+
+        legacyMessagingPageIsCreated()
+
+        verify(mockWebViewCompatWrapper, never()).addWebMessageListener(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenLegacyMessagingDisabledThenOnlyTheWebMessageListenerIsAddedAndNoBridgeIsExposed() = runTest {
+        whenever(mockWebViewCapabilityChecker.isSupported(WebViewCapability.WebMessageListener)).thenReturn(true)
+        givenDocumentStartScripts(supported = true)
+
+        testee.configureWebViewForClipboard(mockWebView)
+
+        verify(mockWebViewCompatWrapper).addWebMessageListener(eq(mockWebView), eq("ddgClipboardObj"), any(), any())
+        verify(mockWebView, never()).addJavascriptInterface(any(), any())
+    }
+
+    private suspend fun legacyMessagingPageIsCreated() {
+        testee.addJavascriptInterface(mockWebView)
+        testee.addPolyfillScript(mockWebView)
+    }
+
+    private suspend fun givenDocumentStartScripts(supported: Boolean) {
+        whenever(mockWebViewCapabilityChecker.isSupported(WebViewCapability.DocumentStartJavaScript)).thenReturn(supported)
+    }
+
+    private fun assertBridgeIsAvailableToPage() {
+        verify(mockWebView).addJavascriptInterface(any<ClipboardImageBridge>(), eq(ClipboardImageBridge.JAVASCRIPT_INTERFACE_NAME))
     }
 }

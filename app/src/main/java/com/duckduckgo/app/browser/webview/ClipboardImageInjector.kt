@@ -43,6 +43,7 @@ import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import logcat.logcat
 import org.json.JSONObject
@@ -56,6 +57,18 @@ interface ClipboardImageInjector {
      * Uses modern WebMessageListener API if supported, otherwise falls back to legacy JavascriptInterface.
      */
     suspend fun configureWebViewForClipboard(webView: WebView)
+
+    /**
+     * Legacy messaging only. Exposes the clipboard bridge to the page. The object only shows up in JavaScript on the
+     * next page load, so call it synchronously when the WebView is created, before anything is loaded.
+     */
+    fun addJavascriptInterface(webView: WebView)
+
+    /**
+     * Legacy messaging only. Delivers the bridge polyfill to every frame at document start when supported.
+     * Otherwise [injectLegacyPolyfill] provides it to the main frame after the page starts.
+     */
+    suspend fun addPolyfillScript(webView: WebView)
 
     /**
      * Injects the legacy polyfill script into the WebView.
@@ -104,6 +117,24 @@ class ClipboardImageInjectorImpl @Inject constructor(
         return withContext(dispatcherProvider.io()) {
             webViewCapabilityChecker.isSupported(WebViewCapability.WebMessageListener) &&
                 webViewCapabilityChecker.isSupported(WebViewCapability.DocumentStartJavaScript)
+        }
+    }
+
+    @SuppressLint("JavascriptInterface")
+    override fun addJavascriptInterface(webView: WebView) {
+        val bridge = ClipboardImageBridge { dataUrl, mimeType -> copyImageDataUrl(dataUrl, mimeType) }
+        webView.addJavascriptInterface(bridge, ClipboardImageBridge.JAVASCRIPT_INTERFACE_NAME)
+    }
+
+    @SuppressLint("RequiresFeature")
+    override suspend fun addPolyfillScript(webView: WebView) {
+        val (script, supported) = withContext(dispatcherProvider.io()) {
+            val script = legacyPolyfillScript ?: readLegacyPolyfillScript().also { legacyPolyfillScript = it }
+            script to webViewCapabilityChecker.isSupported(WebViewCapability.DocumentStartJavaScript)
+        }
+        requiresLegacyPolyfillInjection = !supported
+        if (supported) {
+            webViewCompatWrapper.addDocumentStartJavaScript(webView, script, setOf("*"))
         }
     }
 
@@ -161,6 +192,21 @@ class ClipboardImageInjectorImpl @Inject constructor(
             )
         }
     }
+
+    private fun copyImageDataUrl(
+        dataUrl: String,
+        mimeType: String,
+    ): Boolean {
+        return runCatching {
+            runBlocking(dispatcherProvider.io()) {
+                val imageData = extractBase64Data(dataUrl) ?: return@runBlocking false
+                copyImageToClipboard(imageData, mimeType)
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun readLegacyPolyfillScript(): String =
+        context.resources.openRawResource(R.raw.clipboard_polyfill_legacy).bufferedReader().use { it.readText() }
 
     private fun handleLegacyClipboardRequest(
         dataUrl: String,

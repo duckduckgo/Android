@@ -414,6 +414,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
+import org.json.JSONTokener
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -17251,5 +17252,105 @@ class BrowserTabViewModelTest {
         testee.processJsCallbackMessage(PAGE_CONTEXT_FEATURE_NAME, "collectionResult", "contextId", JSONObject(), false) { "someUrl" }
 
         assertCommandIssued<Command.PageContextReceived> { assertEquals("markdown", pageContext) }
+    }
+
+    @Test
+    fun whenLegacyMessagingEnabledAndBlobDownloadRequestedThenPageIsAskedForTheBlob() = runTest {
+        val blobUrl = "blob:https://example.com/some-blob-id"
+
+        requestBlobDownload(blobUrl, featureEnabled = true, legacyMessaging = true)
+
+        verify(mockWebView).evaluateJavascript(argThat { asksForBlob(blobUrl) }, anyOrNull())
+        assertCommandNotIssued<Command.ConvertBlobToDataUri>()
+    }
+
+    @Test
+    fun whenLegacyMessagingEnabledAndBlobDownloadRequestedAfterSameOriginNavigationThenPageIsStillAskedForTheBlob() = runTest {
+        val blobUrl = "blob:https://example.com/some-blob-id"
+        loadUrl("https://example.com/page")
+        loadUrl("https://example.com/another-page")
+
+        requestBlobDownload(blobUrl, featureEnabled = true, legacyMessaging = true)
+
+        verify(mockWebView).evaluateJavascript(argThat { asksForBlob(blobUrl) }, anyOrNull())
+    }
+
+    @Test
+    fun whenLegacyMessagingEnabledAndBlobDownloadRequestedAfterCrossOriginNavigationThenPageIsStillAskedForTheBlob() = runTest {
+        val blobUrl = "blob:https://different-site.com/some-blob-id"
+        loadUrl("https://example.com/page")
+        loadUrl("https://different-site.com/page")
+
+        requestBlobDownload(blobUrl, featureEnabled = true, legacyMessaging = true)
+
+        verify(mockWebView).evaluateJavascript(argThat { asksForBlob(blobUrl) }, anyOrNull())
+    }
+
+    @Test
+    fun whenLegacyMessagingEnabledAndBlobFeatureDisabledThenConverterIsUsedAndPageIsNotAsked() = runTest {
+        val blobUrl = "blob:https://example.com/some-blob-id"
+
+        requestBlobDownload(blobUrl, featureEnabled = false, legacyMessaging = true)
+
+        assertCommandIssued<Command.ConvertBlobToDataUri> { assertEquals(blobUrl, url) }
+        verify(mockWebView, never()).evaluateJavascript(any(), anyOrNull())
+    }
+
+    @Test
+    fun whenLegacyMessagingEnabledAndBlobDataUrlDeliveredBackThenDownloadIsRequested() = runTest {
+        val dataUrl = "data:application/pdf;base64,AAAA"
+
+        requestBlobDownload(dataUrl, featureEnabled = true, legacyMessaging = true)
+
+        assertCommandIssued<Command.RequestFileDownload> {
+            assertEquals(dataUrl, url)
+            assertTrue(requestUserConfirmation)
+        }
+        verify(mockWebView, never()).evaluateJavascript(any(), anyOrNull())
+    }
+
+    @Test
+    fun whenLegacyMessagingDisabledThenBlobRequestReachesPageThroughReplyProxyOnly() = runTest {
+        val blobUrl = "blob:https://example.com/some-blob-id"
+        val mockReplyProxy: JavaScriptReplyProxy = mock()
+        testee.saveReplyProxyForBlobDownload("https://example.com", mockReplyProxy)
+
+        requestBlobDownload(blobUrl, featureEnabled = true, legacyMessaging = false)
+
+        verify(mockWebViewCompatWrapper).postMessage(eq(mockWebView), eq(mockReplyProxy), eq(blobUrl))
+        verify(mockWebView, never()).evaluateJavascript(any(), anyOrNull())
+    }
+
+    @Test
+    fun whenLegacyMessagingEnabledThenBlobRequestReachesPageThroughScriptOnly() = runTest {
+        val blobUrl = "blob:https://example.com/some-blob-id"
+        val mockReplyProxy: JavaScriptReplyProxy = mock()
+        testee.saveReplyProxyForBlobDownload("https://example.com", mockReplyProxy)
+
+        requestBlobDownload(blobUrl, featureEnabled = true, legacyMessaging = true)
+
+        verify(mockWebView).evaluateJavascript(argThat { asksForBlob(blobUrl) }, anyOrNull())
+        verify(mockWebViewCompatWrapper, never()).postMessage(any(), any(), any())
+    }
+
+    private fun String.asksForBlob(blobUrl: String): Boolean {
+        val quoted = Regex("\"(?:[^\"\\\\]|\\\\.)*\"").findAll(this).map { JSONTokener(it.value).nextValue() as String }
+        return quoted.any { it.contains(blobUrl) }
+    }
+
+    private fun requestBlobDownload(
+        url: String,
+        featureEnabled: Boolean,
+        legacyMessaging: Boolean,
+    ) {
+        testee.requestFileDownload(
+            webView = mockWebView,
+            url = url,
+            contentDisposition = null,
+            mimeType = "application/octet-stream",
+            requestUserConfirmation = true,
+            isBlobDownloadWebViewFeatureEnabled = featureEnabled,
+            useLegacyMessaging = legacyMessaging,
+        )
     }
 }

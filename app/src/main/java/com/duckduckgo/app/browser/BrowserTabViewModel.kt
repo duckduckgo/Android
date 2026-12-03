@@ -257,6 +257,7 @@ import com.duckduckgo.app.browser.viewstate.LoadingViewState
 import com.duckduckgo.app.browser.viewstate.OmnibarViewState
 import com.duckduckgo.app.browser.viewstate.PrivacyShieldViewState
 import com.duckduckgo.app.browser.viewstate.SavedSiteChangedViewState
+import com.duckduckgo.app.browser.webview.BlobDownloadJavascriptInterface
 import com.duckduckgo.app.browser.webview.MaliciousSiteBlockedWarningLayout
 import com.duckduckgo.app.browser.webview.MaliciousSiteBlockedWarningLayout.Action.LearnMore
 import com.duckduckgo.app.browser.webview.MaliciousSiteBlockedWarningLayout.Action.LeaveSite
@@ -4631,10 +4632,13 @@ class BrowserTabViewModel @Inject constructor(
         mimeType: String,
         requestUserConfirmation: Boolean,
         isBlobDownloadWebViewFeatureEnabled: Boolean,
+        useLegacyMessaging: Boolean = false,
     ) {
         onNavigationAbandoned()
         if (url.startsWith("blob:")) {
-            if (isBlobDownloadWebViewFeatureEnabled) {
+            if (isBlobDownloadWebViewFeatureEnabled && useLegacyMessaging) {
+                requestBlobFromFrames(webView, url)
+            } else if (isBlobDownloadWebViewFeatureEnabled) {
                 postMessageToConvertBlobToDataUri(webView, url)
             } else {
                 command.value = ConvertBlobToDataUri(url, mimeType)
@@ -4808,6 +4812,15 @@ class BrowserTabViewModel @Inject constructor(
     ) {
         viewModelScope.launch(dispatchers.main()) {
             command.value = RequestFileDownload(url, contentDisposition, mimeType, requestUserConfirmation)
+        }
+    }
+
+    private fun requestBlobFromFrames(
+        webView: WebView,
+        url: String,
+    ) {
+        viewModelScope.launch(dispatchers.main()) {
+            webView.evaluateJavascript(BlobDownloadJavascriptInterface.requestScript(url), null)
         }
     }
 

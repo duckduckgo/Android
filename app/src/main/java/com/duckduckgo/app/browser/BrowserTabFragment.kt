@@ -211,9 +211,11 @@ import com.duckduckgo.app.browser.viewstate.SavedSiteChangedViewState
 import com.duckduckgo.app.browser.webauthn.WebViewPasskeyInitializer
 import com.duckduckgo.app.browser.webshare.WebShareChooser
 import com.duckduckgo.app.browser.webshare.WebViewCompatWebShareChooser
+import com.duckduckgo.app.browser.webview.BlobDownloadJavascriptInterface
 import com.duckduckgo.app.browser.webview.ClipboardImageInjector
 import com.duckduckgo.app.browser.webview.WebContentDebugging
 import com.duckduckgo.app.browser.webview.WebViewBlobDownloadFeature
+import com.duckduckgo.app.browser.webview.WebViewLegacyMessaging
 import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.app.cta.ui.BrokenSitePromptDialogCta
 import com.duckduckgo.app.cta.ui.ContextualDaxDialogCta
@@ -673,6 +675,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var webViewBlobDownloadFeature: WebViewBlobDownloadFeature
+
+    @Inject
+    lateinit var webViewLegacyMessaging: WebViewLegacyMessaging
 
     @Inject
     lateinit var newTabPageProvider: NewTabPageProvider
@@ -4447,7 +4452,15 @@ class BrowserTabFragment :
             it.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
                 webViewClient.onDownloadStarted()
                 lifecycleScope.launch(dispatchers.main()) {
-                    viewModel.requestFileDownload(it, url, contentDisposition, mimeType, true, isBlobDownloadWebViewFeatureEnabled(it))
+                    viewModel.requestFileDownload(
+                        it,
+                        url,
+                        contentDisposition,
+                        mimeType,
+                        true,
+                        isBlobDownloadWebViewFeatureEnabled(it),
+                        webViewLegacyMessaging.isEnabled(),
+                    )
                 }
             }
 
@@ -4500,7 +4513,7 @@ class BrowserTabFragment :
             lifecycleScope.launch {
                 webViewCompatTestHelper.configureWebViewForWebViewCompatTest(
                     it,
-                    isBlobDownloadWebViewFeatureEnabled(it),
+                    isBlobDownloadWebViewFeatureEnabled(it) && !webViewLegacyMessaging.isEnabled(),
                 )
             }
             configureWebViewForAutofill(it)
@@ -4619,10 +4632,29 @@ class BrowserTabFragment :
         if (cta is DaxBubbleCta) hideDaxBubbleCta(cta)
     }
 
-    @SuppressLint("AddDocumentStartJavaScriptUsage")
+    @SuppressLint("AddDocumentStartJavaScriptUsage", "JavascriptInterface")
     private fun configureWebViewForBlobDownload(webView: DuckDuckGoWebView) {
+        if (webViewLegacyMessaging.isEnabled()) {
+            // Registered synchronously, before the first load, so no bridge is ever added to a live page
+            webView.addJavascriptInterface(
+                BlobDownloadJavascriptInterface { dataUrl ->
+                    if (webViewBlobDownloadFeature.self().isEnabled()) {
+                        lifecycleScope.launch(dispatchers.main()) { requestFileDownload(dataUrl, null, "", true) }
+                    }
+                },
+                BlobDownloadJavascriptInterface.JAVASCRIPT_INTERFACE_NAME,
+            )
+        }
         lifecycleScope.launch(dispatchers.main()) {
             if (isBlobDownloadWebViewFeatureEnabled(webView)) {
+                if (webViewLegacyMessaging.isEnabled()) {
+                    webViewCompatWrapper.addDocumentStartJavaScript(
+                        webView,
+                        BlobDownloadJavascriptInterface.frameScript(blobDownloadScript()),
+                        setOf("*"),
+                    )
+                    return@launch
+                }
                 val webViewCompatUsesBlobDownloadsMessageListener = webViewCompatTestHelper.useBlobDownloadsMessageListener()
 
                 val script = if (!webViewCompatUsesBlobDownloadsMessageListener) {
@@ -4730,10 +4762,17 @@ class BrowserTabFragment :
 
     private suspend fun isBlobDownloadWebViewFeatureEnabled(webView: DuckDuckGoWebView): Boolean =
         withContext(dispatchers.io()) { webViewBlobDownloadFeature.self().isEnabled() } &&
-            webViewCapabilityChecker.isSupported(WebViewCapability.WebMessageListener) &&
+            (webViewLegacyMessaging.isEnabled() || webViewCapabilityChecker.isSupported(WebViewCapability.WebMessageListener)) &&
             webViewCapabilityChecker.isSupported(WebViewCapability.DocumentStartJavaScript)
 
     private fun configureWebViewForClipboard(webView: DuckDuckGoWebView) {
+        if (webViewLegacyMessaging.isEnabled()) {
+            clipboardImageInjector.addJavascriptInterface(webView)
+            lifecycleScope.launch(dispatchers.main()) {
+                clipboardImageInjector.addPolyfillScript(webView)
+            }
+            return
+        }
         lifecycleScope.launch(dispatchers.main()) {
             clipboardImageInjector.configureWebViewForClipboard(webView)
         }

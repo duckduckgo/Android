@@ -63,7 +63,9 @@
                                 const captureToUse = mostRecentCapture;
                                 mostRecentCapture = null;
 
-                                DDGClipboard.copyImageToClipboard(captureToUse.dataUrl, type);
+                                if (DDGClipboard.copyImageToClipboard(captureToUse.dataUrl, type) === false) {
+                                    return Promise.reject(new Error('Clipboard write failed'));
+                                }
                                 return Promise.resolve();
                             } else {
                                 mostRecentCapture = null;
@@ -74,7 +76,9 @@
                         const arrayBuffer = await blob.arrayBuffer();
                         const base64Data = arrayBufferToBase64DataUrl(arrayBuffer, type);
 
-                        DDGClipboard.copyImageToClipboard(base64Data, type);
+                        if (DDGClipboard.copyImageToClipboard(base64Data, type) === false) {
+                            return Promise.reject(new Error('Clipboard write failed'));
+                        }
                         return Promise.resolve();
                     } catch (e) {
                         // Error processing image
