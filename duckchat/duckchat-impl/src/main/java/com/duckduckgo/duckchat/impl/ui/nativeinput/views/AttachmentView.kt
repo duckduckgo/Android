@@ -56,6 +56,7 @@ import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintCommand
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintCommands
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
 import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel
@@ -105,6 +106,8 @@ class AttachmentView(
     private var pageContextContainer: PageContextAttachmentView? = null
     private var textSelectionsContainer: TextSelectionAttachmentsContainerView? = null
     private var limitErrorView: TextView? = null
+    private var footerError: String? = null
+    private var footerErrorTabId: String? = null
     private val attachButton: ImageView = buildAttachButton()
 
     init {
@@ -128,7 +131,8 @@ class AttachmentView(
             }.launchIn(scope)
         attachmentStateJob?.cancel()
         attachmentStateJob = scope.launch {
-            vm.attachmentState.collect { state -> applyState(state, container) }
+            combine(vm.attachmentState, vm.errorFooterEnabled) { state, footerErrors -> state to footerErrors }
+                .collect { (state, footerErrors) -> applyState(state, footerErrors, container) }
         }
         val editTabId = host?.takeIf { it.isEditSurface() }?.tabId()
         val nativeInputState = editTabId?.let { nativeInputStateProvider.stateForTab(it) } ?: nativeInputStateProvider.state
@@ -137,6 +141,8 @@ class AttachmentView(
                 lastNativeInputState = state
                 updateButtonVisibility()
                 updateContainerVisibility(container)
+                // The tab id arrives with configure, which can come after the first attachment state.
+                if (host?.tabId() != footerErrorTabId) reportFooterError()
             }
             .launchIn(scope)
         mergedMenuJob?.cancel()
@@ -247,10 +253,14 @@ class AttachmentView(
         }.also { parent.addView(it) }
     }
 
-    private fun applyState(state: AttachmentViewModel.AttachmentState, container: FrameLayout) {
+    private fun applyState(
+        state: AttachmentViewModel.AttachmentState,
+        footerErrors: Boolean,
+        container: FrameLayout,
+    ) {
         val imagesView = imageAttachmentsContainer ?: return
         syncImages(imagesView, state)
-        syncFiles(state)
+        syncFiles(state, footerErrors)
         syncPageContext(state)
         syncTextSelections(state)
         val errorMessage = effectiveLimitError(
@@ -262,9 +272,12 @@ class AttachmentView(
                 ?: state.textSelectionLimitError,
             isEditMode = isEditMode,
         )
-        hasAttachmentsOrError = state.hasAttachments || errorMessage != null
+        val inCardError = errorMessage.takeUnless { footerErrors }
+        hasAttachmentsOrError = state.hasAttachments || inCardError != null
         updateContainerVisibility(container)
-        updateLimitError(errorMessage)
+        updateLimitError(inCardError)
+        footerError = errorMessage.takeIf { footerErrors }
+        reportFooterError()
         notifyStateChanged(state)
     }
 
@@ -282,7 +295,16 @@ class AttachmentView(
         }
     }
 
-    private fun syncFiles(state: AttachmentViewModel.AttachmentState) {
+    private fun reportFooterError() {
+        footerErrorTabId = host?.tabId()
+        val scope = footerErrorTabId?.let { NativeInputErrorScope(it, contextual = isContextual) }
+        viewModel?.reportLimitError(scope, footerError)
+    }
+
+    private fun syncFiles(
+        state: AttachmentViewModel.AttachmentState,
+        footerErrors: Boolean,
+    ) {
         val filesView = fileAttachmentsContainer ?: return
         val stateFileIds = state.files.map { it.id }.toSet()
         val containerFileIds = filesView.getAttachments().map { it.id }.toSet()
@@ -292,7 +314,9 @@ class AttachmentView(
         (stateFileIds - containerFileIds).forEach { id ->
             state.files.find { it.id == id }?.let { filesView.addAttachment(it) }
         }
-        filesView.updateOversizedFiles(if (isEditMode) emptySet() else state.oversizedFileIds)
+        val oversized = if (isEditMode) emptySet() else state.oversizedFileIds
+        val atFault = if (footerErrors && !isEditMode) oversized + state.tooManyPagesFileIds else oversized
+        filesView.updateFilesAtFault(atFaultFileIds = atFault, oversizedFileIds = oversized)
     }
 
     private fun syncTextSelections(state: AttachmentViewModel.AttachmentState) {
@@ -362,6 +386,9 @@ class AttachmentView(
         mergedMenuJob?.cancel()
         mergedMenuJob = null
         lastNativeInputState = null
+        footerError = null
+        footerErrorTabId = null
+        viewModel?.reportLimitError(null, null)
         dismissPopup()
     }
 
