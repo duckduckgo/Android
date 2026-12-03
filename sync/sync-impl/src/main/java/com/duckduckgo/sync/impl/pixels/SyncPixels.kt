@@ -61,6 +61,7 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationResult
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
 import com.duckduckgo.sync.impl.pixels.SyncPixels.CancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.CodeVersion
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_AI_CHAT
 import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_DEEP_LINK
 import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_OTHER
 import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_AI_CHAT
@@ -410,6 +411,7 @@ interface SyncPixels {
         const val LAUNCH_SOURCE_PROMOTION_DEVICE_TRANSFER = "promotion_device_transfer"
         const val LAUNCH_SOURCE_TYPED_URL_DUCK_COM = "typed_url_duck_com"
         const val LAUNCH_SOURCE_TYPED_URL_DUCK_AI = "typed_url_duck_ai"
+        const val LAUNCH_SOURCE_AI_CHAT = "ai_chat"
         const val LAUNCH_SOURCE_OTHER = "other"
         const val LAUNCH_SOURCE_UNKNOWN = "unknown"
     }
@@ -1456,6 +1458,7 @@ private val UNIFIED_LAUNCH_SOURCES = LAUNCH_SOURCES + setOf(
     LAUNCH_SOURCE_SETTINGS_PAGE,
     LAUNCH_SOURCE_DEEP_LINK,
     LAUNCH_SOURCE_PROMOTION_DEVICE_TRANSFER,
+    LAUNCH_SOURCE_AI_CHAT,
 )
 
 internal fun String.toUnifiedLaunchSource(): String = takeIf { it in UNIFIED_LAUNCH_SOURCES } ?: LAUNCH_SOURCE_UNKNOWN

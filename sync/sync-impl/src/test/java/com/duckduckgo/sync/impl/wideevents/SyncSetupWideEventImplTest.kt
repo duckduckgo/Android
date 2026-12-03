@@ -184,7 +184,7 @@ class SyncSetupWideEventImplTest {
 
     @Test
     fun `onFlowStarted sends entry points without a promo value as other`(
-        @TestParameter("settings_page", "deep_link", "promotion_device_transfer", "unknown") launchSource: String,
+        @TestParameter("settings_page", "deep_link", "promotion_device_transfer", "ai_chat", "unknown") launchSource: String,
     ) = runTest {
         whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any()))
             .thenReturn(Result.success(1L))
@@ -204,6 +204,7 @@ class SyncSetupWideEventImplTest {
             "promotion_passwords",
             "typed_url_duck_com",
             "typed_url_duck_ai",
+            "ai_chat",
         ) launchSource: String,
     ) = runTest {
         enableUnifiedEvent()

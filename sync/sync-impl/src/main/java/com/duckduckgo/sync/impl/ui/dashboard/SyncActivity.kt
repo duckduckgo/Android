@@ -56,6 +56,7 @@ import com.duckduckgo.settings.api.SettingsWebViewScreenWithParams
 import com.duckduckgo.sync.api.SyncActivityFromSetupUrl
 import com.duckduckgo.sync.api.SyncActivityStartSyncFlow
 import com.duckduckgo.sync.api.SyncActivityWithEmptyParams
+import com.duckduckgo.sync.api.SyncActivityWithSource
 import com.duckduckgo.sync.api.SyncMessagePlugin
 import com.duckduckgo.sync.api.SyncSettingsPlugin
 import com.duckduckgo.sync.impl.ConnectedDevice
@@ -120,6 +121,7 @@ import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
 @ContributeToActivityStarter(SyncActivityWithEmptyParams::class, screenName = "sync")
+@ContributeToActivityStarter(SyncActivityWithSource::class)
 @ContributeToActivityStarter(SyncActivityStartSyncFlow::class)
 @ContributeToActivityStarter(SyncActivityStartSyncFlowInternal::class)
 @ContributeToActivityStarter(SyncActivityFromSetupUrl::class)
@@ -166,8 +168,10 @@ class SyncActivity : DuckDuckGoActivity() {
     private val launchSource: String
         get() {
             val startSyncFlow = startSyncFlowParams
+            val settingsSource = intent.getActivityParams(SyncActivityWithSource::class.java)?.source
             return when {
                 startSyncFlow != null -> startSyncFlow.source ?: LAUNCH_SOURCE_UNKNOWN
+                settingsSource != null -> settingsSource
                 syncSetupUrl != null -> LAUNCH_SOURCE_DEEP_LINK
                 else -> LAUNCH_SOURCE_SETTINGS_PAGE
             }
