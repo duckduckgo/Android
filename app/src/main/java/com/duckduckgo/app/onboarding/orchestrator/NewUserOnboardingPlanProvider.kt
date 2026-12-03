@@ -29,6 +29,7 @@ import com.duckduckgo.app.onboarding.CustomAiOnboardingPixelName
 import com.duckduckgo.app.onboarding.CustomAiOnboardingResolver
 import com.duckduckgo.app.onboarding.DuckAiOnboardingAvailability
 import com.duckduckgo.app.onboarding.DuckAiOnboardingDemo
+import com.duckduckgo.app.onboarding.OnboardingExperimentMetrics
 import com.duckduckgo.app.onboarding.OnboardingInputScreenLaunchTarget
 import com.duckduckgo.app.onboarding.OnboardingPasswordImportExperimentManager
 import com.duckduckgo.app.onboarding.OnboardingPasswordImportExperimentManager.OnboardingPasswordImportVariant
@@ -36,7 +37,6 @@ import com.duckduckgo.app.onboarding.OnboardingPreference
 import com.duckduckgo.app.onboarding.OnboardingPreferenceCatalog
 import com.duckduckgo.app.onboarding.OnboardingPrivacyConfigPersistedGate
 import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentManager
-import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentMetrics
 import com.duckduckgo.app.onboarding.orchestrator.DeviceMigrationPlanProvider.Companion.MIGRATION_FLOW_ENDED_KEY
 import com.duckduckgo.app.onboarding.store.OnboardingStore
 import com.duckduckgo.app.onboarding.ui.page.ComparisonChartConfig
@@ -120,7 +120,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
     private val customAiOnboardingResolver: CustomAiOnboardingResolver,
     private val duckAiOnboardingDemo: DuckAiOnboardingDemo,
     private val segmentedOnboardingExperimentManager: SegmentedOnboardingExperimentManager,
-    private val segmentedOnboardingExperimentMetrics: SegmentedOnboardingExperimentMetrics,
+    private val onboardingExperimentMetrics: OnboardingExperimentMetrics,
     private val nextSteps: NextSteps,
     private val onboardingPrivacyConfigPersistedGate: OnboardingPrivacyConfigPersistedGate,
     private val onboardingPasswordImportExperimentManager: OnboardingPasswordImportExperimentManager,
@@ -561,7 +561,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                         // carries the reason as its `variant_download_reason` param.
                         onboardingStore.setDownloadReason(selection)
                         onboardingPixelSender.fire(pixelName, OnboardingPixelAction.DownloadReasonClicked(selection))
-                        segmentedOnboardingExperimentMetrics.fireDownloadReasonSelectedMetric(selection)
+                        onboardingExperimentMetrics.fireDownloadReasonSelectedMetric(selection)
 
                         when (selection) {
                             DownloadReasonSelection.SEARCH -> SwitchTo(segmentedSearchPlan(ctx, showPasswordImport))
@@ -866,6 +866,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                         OnboardingPixelName.ONBOARDING_SET_DEFAULT,
                         OnboardingPixelAction.SetDefaultConfirmed(isDdgDefault = event.isDefaultBrowser),
                     )
+                    if (event.isDefaultBrowser) onboardingExperimentMetrics.fireDefaultBrowserSetMetric()
                     Advance
                 }
 

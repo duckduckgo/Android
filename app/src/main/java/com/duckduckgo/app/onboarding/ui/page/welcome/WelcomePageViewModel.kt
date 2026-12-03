@@ -26,6 +26,7 @@ import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.global.DefaultRoleBrowserDialog
 import com.duckduckgo.app.global.install.AppInstallStore
 import com.duckduckgo.app.onboarding.CustomAiOnboardingStore
+import com.duckduckgo.app.onboarding.OnboardingExperimentMetrics
 import com.duckduckgo.app.onboarding.orchestrator.DeviceMigrationPlanProvider.Companion.MIGRATION_PLAN_ID
 import com.duckduckgo.app.onboarding.orchestrator.NewUserOnboardingActivityDialog
 import com.duckduckgo.app.onboarding.orchestrator.NewUserOnboardingActivityStep
@@ -89,6 +90,7 @@ class WelcomePageViewModel @Inject constructor(
     private val appInstallStore: AppInstallStore,
     private val customAiOnboardingStore: CustomAiOnboardingStore,
     private val importPasswords: ImportPasswords,
+    private val onboardingExperimentMetrics: OnboardingExperimentMetrics,
 ) : ViewModel() {
 
     data class ViewState(
@@ -324,6 +326,7 @@ class WelcomePageViewModel @Inject constructor(
     /** Quick setup's own default-browser prompt: it never advances the step, which only moves on confirmation. */
     fun onQuickSetupDefaultBrowserSet() {
         recordDefaultBrowserDialogResult(isSet = true, fireTelemetry = false)
+        viewModelScope.launch { onboardingExperimentMetrics.fireDefaultBrowserSetMetric() }
     }
 
     fun onQuickSetupDefaultBrowserNotSet() {

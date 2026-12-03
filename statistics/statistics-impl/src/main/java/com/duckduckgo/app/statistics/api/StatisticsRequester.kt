@@ -136,7 +136,7 @@ class StatisticsRequester @Inject constructor(
         }
 
         appCoroutineScope.launch(dispatchers.io()) {
-            refreshSearchAtb()
+            refreshSearchAtb(isWebSearch = true)
         }
     }
 
@@ -171,11 +171,11 @@ class StatisticsRequester @Inject constructor(
                 },
             )
 
-            refreshSearchAtb()
+            refreshSearchAtb(isWebSearch = false)
         }
     }
 
-    private suspend fun refreshSearchAtb() = searchRefreshLock.withLock {
+    private suspend fun refreshSearchAtb(isWebSearch: Boolean) = searchRefreshLock.withLock {
         val atb = store.atb ?: return@withLock
         val oldSearchAtb = store.searchRetentionAtb ?: atb.version
         val fullAtb = atb.formatWithVariant(variantManager.getVariantKey())
@@ -192,6 +192,9 @@ class StatisticsRequester @Inject constructor(
             logcat(VERBOSE) { "Search atb refresh succeeded, latest atb is ${updatedAtb.version}" }
             store.searchRetentionAtb = updatedAtb.version
             plugins.getPlugins().forEach { plugin -> plugin.onSearchRetentionAtbRefreshed(oldSearchAtb, updatedAtb.version) }
+            if (isWebSearch) {
+                plugins.getPlugins().forEach { plugin -> plugin.onWebSearchRetentionAtbRefreshed(oldSearchAtb, updatedAtb.version) }
+            }
             storeUpdateVersionIfPresent(updatedAtb)
         } catch (e: CancellationException) {
             throw e

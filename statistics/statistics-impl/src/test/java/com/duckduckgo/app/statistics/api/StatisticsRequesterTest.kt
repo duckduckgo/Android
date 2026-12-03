@@ -260,6 +260,7 @@ class StatisticsRequesterTest {
 
         verify(mockPlugin, times(1)).onDuckAiRetentionAtbRefreshed(ATB.version, NEW_ATB, metadata)
         verify(mockPlugin, times(1)).onSearchRetentionAtbRefreshed(ATB.version, NEW_ATB)
+        verify(mockPlugin, never()).onWebSearchRetentionAtbRefreshed(any(), any())
     }
 
     @Test
@@ -323,6 +324,7 @@ class StatisticsRequesterTest {
         testee.refreshSearchRetentionAtb()
 
         verify(mockPlugin).onSearchRetentionAtbRefreshed(ATB.version, NEW_ATB)
+        verify(mockPlugin).onWebSearchRetentionAtbRefreshed(ATB.version, NEW_ATB)
         verifyBlocking(mockUsageHistory, times(1)) { addSearchUsage(NEW_ATB) }
         verify(mockService, never()).updateDuckAiAtb(any(), any(), any(), any(), any())
     }

@@ -1154,32 +1154,6 @@
                 }
             ]
         },
-        "segmentedOnboarding": {
-            "state": "enabled",
-            "features": {
-                "onboardingFlowByDownloadReasonExperiment": {
-                    "state": "enabled",
-                    "minSupportedVersion": 52970000,
-                    "targets": [
-                        {
-                            "localeCountry": "us",
-                            "localeLanguage": "en",
-                            "isReturningUser": false
-                        }
-                    ],
-                    "cohorts": [
-                        {
-                            "name": "control",
-                            "weight": 0
-                        },
-                        {
-                            "name": "treatment",
-                            "weight": 0
-                        }
-                    ]
-                }
-            }
-        },
         "onboardingPasswordImport": {
             "state": "enabled",
             "features": {
