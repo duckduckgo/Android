@@ -25,12 +25,14 @@ import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import javax.inject.Inject
 
 class TranslationBannerFactory @Inject constructor(
+    private val progressSource: BannerProgressSource,
     private val tabTranslation: TabTranslation,
     private val deviceLanguages: DeviceLanguages,
     private val dispatchers: DispatcherProvider,
 ) {
     fun create(context: Context): TranslationBannerView {
         val controller = BannerController(
+            progressSource = progressSource,
             tabTranslation = tabTranslation,
             timeoutMillis = recommendedTimeoutMillis(context),
         )

@@ -41,8 +41,15 @@ class BannerControllerTest {
     private val first = BannerOffer(pair, document = 1)
     private val second = BannerOffer(pair, document = 2)
     private val offers = MutableStateFlow<BannerOffer?>(null)
+    private val phases = MutableStateFlow<BannerPhase>(BannerPhase.Idle)
+    private val progresses = MutableStateFlow(0f)
+    private val progressSource = object : BannerProgressSource {
+        override val phase = phases
+        override val progress = progresses
+    }
     private val tabTranslation: TabTranslation = mock { on { bannerOffer } doReturn offers }
-    private val testee = BannerController(tabTranslation, TIMEOUT)
+
+    private val testee = BannerController(progressSource, tabTranslation, TIMEOUT)
 
     private fun TestScope.showFirst() {
         start()
@@ -64,7 +71,7 @@ class BannerControllerTest {
         offers.value = first
         runCurrent()
 
-        assertEquals(BannerState.Showing(first), testee.state.value)
+        assertEquals(BannerState.Showing(BannerContent.Offer(first)), testee.state.value)
     }
 
     @Test
@@ -147,7 +154,12 @@ class BannerControllerTest {
 
     @Test
     fun whenTimeoutIsInfiniteThenNeverDismissed() = runTest {
-        val noAutoDismiss = BannerController(tabTranslation, Long.MAX_VALUE)
+        val noAutoDismiss =
+            BannerController(
+                progressSource,
+                tabTranslation,
+                Long.MAX_VALUE,
+            )
         backgroundScope.launch { noAutoDismiss.run() }
         noAutoDismiss.setOnScreen(true)
         offers.value = first
@@ -155,7 +167,7 @@ class BannerControllerTest {
 
         advanceTimeBy(TIMEOUT * 1_000)
 
-        assertEquals(BannerState.Showing(first), noAutoDismiss.state.value)
+        assertEquals(BannerState.Showing(BannerContent.Offer(first)), noAutoDismiss.state.value)
     }
 
     @Test
@@ -169,7 +181,7 @@ class BannerControllerTest {
         runCurrent()
         advanceTimeBy(TIMEOUT - 1)
 
-        assertEquals(BannerState.Showing(second), testee.state.value)
+        assertEquals(BannerState.Showing(BannerContent.Offer(second)), testee.state.value)
     }
 
     @Test
@@ -200,9 +212,7 @@ class BannerControllerTest {
 
     @Test
     fun whenTranslateTappedThenTranslatesThePair() = runTest {
-        start()
-        offers.value = first
-        runCurrent()
+        showFirst()
 
         testee.onTranslate()
 
@@ -210,14 +220,149 @@ class BannerControllerTest {
     }
 
     @Test
-    fun whenTranslateTappedThenBannerIsDismissed() = runTest {
-        start()
-        offers.value = first
-        runCurrent()
+    fun whenTranslateTappedThenOfferIsDismissed() = runTest {
+        showFirst()
 
         testee.onTranslate()
 
         assertEquals(BannerState.Hidden(HiddenReason.Dismissed(1, Dismissal.Translate)), testee.state.value)
+    }
+
+    @Test
+    fun whenTranslateTappedThenTheOfferGoesAwayAndProgressShowsUntilTheRunEnds() = runTest {
+        showFirst()
+        testee.onTranslate()
+        offers.value = null
+        runCurrent()
+
+        phases.value = BannerPhase.Downloading(pair, sizeBytes = 23)
+        runCurrent()
+        assertEquals(BannerState.Showing(BannerContent.Downloading(pair, 23, offerDocument = 1)), testee.state.value)
+
+        phases.value = translating
+        runCurrent()
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair, offerDocument = 1)), testee.state.value)
+
+        phases.value = BannerPhase.Idle
+        runCurrent()
+        assertEquals(BannerState.Hidden(HiddenReason.NoOffer(lastShown = 1)), testee.state.value)
+    }
+
+    @Test
+    fun whenInstalledPackIsTranslatedThenGoesStraightToTranslatingThenHides() = runTest {
+        showFirst()
+
+        phases.value = translating
+        runCurrent()
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair, offerDocument = 1, latestOffer = first)), testee.state.value)
+
+        phases.value = BannerPhase.Idle
+        runCurrent()
+        assertEquals(BannerState.Hidden(HiddenReason.NoOffer(lastShown = 1)), testee.state.value)
+    }
+
+    @Test
+    fun whenPackIsDownloadedThenBannerGoesThroughDownloadingAndTranslatingThenHides() = runTest {
+        showFirst()
+
+        phases.value = BannerPhase.Downloading(pair, sizeBytes = 23)
+        runCurrent()
+        assertEquals(BannerState.Showing(BannerContent.Downloading(pair, 23, offerDocument = 1, latestOffer = first)), testee.state.value)
+
+        phases.value = translating
+        runCurrent()
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair, offerDocument = 1, latestOffer = first)), testee.state.value)
+
+        phases.value = BannerPhase.Idle
+        runCurrent()
+        assertEquals(false, showing)
+    }
+
+    @Test
+    fun whenTranslationStartsFromMenuWithoutOfferThenProgressShows() = runTest {
+        start()
+
+        phases.value = translating
+        runCurrent()
+
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair)), testee.state.value)
+    }
+
+    @Test
+    fun whenProgressIsSwipedThenItStaysHiddenForTheRunAndShowsForANewRun() = runTest {
+        start()
+        phases.value = BannerPhase.Downloading(pair, sizeBytes = null)
+        runCurrent()
+
+        testee.onDismiss(Dismissal.Swipe)
+        phases.value = translating
+        runCurrent()
+        assertEquals(false, showing)
+
+        phases.value = BannerPhase.Idle
+        runCurrent()
+        phases.value = translating
+        runCurrent()
+        assertEquals(true, showing)
+    }
+
+    @Test
+    fun whenProgressIsShowingThenTimeoutDoesNotDismissIt() = runTest {
+        start()
+        phases.value = translating
+        runCurrent()
+
+        advanceTimeBy(TIMEOUT * 3)
+
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair)), testee.state.value)
+    }
+
+    @Test
+    fun whenOfferShowsBeforeProgressThenTimeoutStillDismissesIt() = runTest {
+        showFirst()
+
+        advanceTimeBy(TIMEOUT + 1)
+
+        assertEquals(BannerState.Hidden(HiddenReason.Dismissed(1, Dismissal.Timeout)), testee.state.value)
+    }
+
+    @Test
+    fun whenProgressIsSwipedThenALaterTranslatingStaysHiddenAndTheOfferDoesNotComeBack() = runTest {
+        showFirst()
+        phases.value = BannerPhase.Downloading(pair, sizeBytes = 23)
+        runCurrent()
+
+        testee.onDismiss(Dismissal.Swipe)
+        advanceTimeBy(2_000)
+        phases.value = translating
+        runCurrent()
+        advanceTimeBy(TIMEOUT * 3)
+        assertEquals(false, showing)
+
+        phases.value = BannerPhase.Idle
+        runCurrent()
+        assertEquals(BannerState.Hidden(HiddenReason.NoOffer(lastShown = 1)), testee.state.value)
+    }
+
+    @Test
+    fun whenOfferForANewDocumentArrivesDuringProgressThenItShowsWhenTheRunEnds() = runTest {
+        showFirst()
+        phases.value = translating
+        runCurrent()
+
+        offers.value = second
+        runCurrent()
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair, offerDocument = 1, latestOffer = second)), testee.state.value)
+        phases.value = BannerPhase.Idle
+        runCurrent()
+
+        assertEquals(BannerState.Showing(BannerContent.Offer(second)), testee.state.value)
+    }
+
+    private val translating = BannerPhase.Translating(pair)
+
+    private companion object {
+        const val TIMEOUT = 5_000L
     }
 
     @Test
@@ -229,7 +374,34 @@ class BannerControllerTest {
         verify(tabTranslation, never()).translate(any())
     }
 
-    private companion object {
-        const val TIMEOUT = 5_000L
+    @Test
+    fun whenProgressTicksThenStateDoesNotChange() = runTest {
+        start()
+        phases.value = BannerPhase.Translating(pair)
+        runCurrent()
+        val before = testee.state.value
+
+        progresses.value = 0.5f
+        runCurrent()
+
+        assertEquals(before, testee.state.value)
+        assertEquals(0.5f, testee.progress.value)
+    }
+
+    @Test
+    fun whenSwipedDuringRunThenStaysHiddenWhileProgressTicks() = runTest {
+        start()
+        phases.value = BannerPhase.Translating(pair)
+        runCurrent()
+        testee.onDismiss(Dismissal.Swipe)
+        val dismissed = testee.state.value
+
+        progresses.value = 0.4f
+        runCurrent()
+        progresses.value = 0.9f
+        runCurrent()
+
+        assertEquals(dismissed, testee.state.value)
+        assertEquals(0.9f, testee.progress.value)
     }
 }
