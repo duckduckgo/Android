@@ -504,7 +504,7 @@ class TabDataRepository(
     override suspend fun deleteAll() = withContext(dispatchers.io()) {
         when (browserMode) {
             BrowserMode.REGULAR -> deleteAllTabsAndSharedData()
-            BrowserMode.FIRE -> deleteAllTabsAndTheirData()
+            BrowserMode.FIRE -> deleteAllFireTabsAndTheirData()
         }
     }
 
@@ -512,7 +512,7 @@ class TabDataRepository(
      * The shared stores also hold Regular tabs' entries, so Fire clears only its own tabs' entries.
      * File and DB deletes are awaited because several callers kill the process right afterwards.
      */
-    private suspend fun deleteAllTabsAndTheirData() {
+    private suspend fun deleteAllFireTabsAndTheirData() {
         val tabIds = (tabsDao.tabs().map { it.tabId } + tabsDao.getDeletableTabIds()).distinct()
         logcat(INFO) { "Deleting ${tabIds.size} $browserMode tabs right now" }
         tabsDao.deleteAllTabs()
