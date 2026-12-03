@@ -198,7 +198,7 @@ class RealPlayBillingManager @Inject constructor(
                 ),
             )
             if (result is Failure) {
-                playProductsUnavailableReporter.report(PlayProductsUnavailableReason.fromConnectError(result.billingError))
+                reportIfNoProducts(PlayProductsUnavailableReason.fromConnectError(result.billingError))
             }
         }
     }
@@ -475,16 +475,20 @@ class RealPlayBillingManager @Inject constructor(
                 _products.value = result.products
                 if (result.products.isEmpty()) {
                     logcat { "No products found" }
-                    playProductsUnavailableReporter.report(PlayProductsUnavailableReason.NO_PRODUCTS)
+                    reportIfNoProducts(PlayProductsUnavailableReason.NO_PRODUCTS)
                 }
             }
 
             is SubscriptionsResult.Failure -> {
                 lastLoadProductsOutcome = LastLoadProductsOutcome.Failure(result.billingError.toString())
                 logcat { "onProductDetailsResponse: ${result.billingError} ${result.debugMessage}" }
-                playProductsUnavailableReporter.report(PlayProductsUnavailableReason.QUERY_FAILED)
+                reportIfNoProducts(PlayProductsUnavailableReason.QUERY_FAILED)
             }
         }
+    }
+
+    private suspend fun reportIfNoProducts(reason: PlayProductsUnavailableReason) {
+        if (products.isEmpty()) playProductsUnavailableReporter.report(reason)
     }
 
     private suspend fun loadPurchases() {

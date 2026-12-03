@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.lifecycle.Lifecycle.State.CREATED
 import androidx.lifecycle.Lifecycle.State.INITIALIZED
 import androidx.lifecycle.Lifecycle.State.RESUMED
+import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.testing.TestLifecycleOwner
 import app.cash.turbine.test
 import com.android.billingclient.api.ProductDetails
@@ -315,6 +316,19 @@ class RealPlayBillingManagerTest {
         processLifecycleOwner.currentState = CREATED
 
         verify(playProductsUnavailableReporter).report(PlayProductsUnavailableReason.QUERY_FAILED)
+    }
+
+    @Test
+    fun `when products loaded and a later refresh fails then does not report products unavailable`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+
+        billingClientAdapter.getSubscriptionsFailure = SubscriptionsResult.Failure()
+        processLifecycleOwner.currentState = STARTED
+        processLifecycleOwner.currentState = RESUMED
+
+        billingClientAdapter.verifyGetSubscriptionsInvoked(times = 2)
+        assertEquals(1, subject.products.size)
+        verify(playProductsUnavailableReporter, never()).report(any())
     }
 
     @Test
