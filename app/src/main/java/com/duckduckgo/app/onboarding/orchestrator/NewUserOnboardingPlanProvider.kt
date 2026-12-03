@@ -212,7 +212,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                     ),
                 )
                 add(duckAiDemoStep(ctx))
-                add(comparisonChartStep())
+                add(comparisonChartStep(NewUserOnboardingActivityDialog.ComparisonChart))
                 add(defaultBrowserPromptStep())
                 addAll(widgetSteps(ctx))
                 add(addressBarPositionStep())
@@ -768,9 +768,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         )
     }
 
-    private fun comparisonChartStep(
-        dialog: NewUserOnboardingActivityDialog = NewUserOnboardingActivityDialog.ComparisonChart,
-    ): NewUserOnboardingActivityStep {
+    private fun comparisonChartStep(dialog: NewUserOnboardingActivityDialog): NewUserOnboardingActivityStep {
         val pixelName = OnboardingPixelName.ONBOARDING_SET_DEFAULT
         return NewUserOnboardingActivityStep(
             id = NewUserOnboardingStepIds.COMPARISON_CHART,

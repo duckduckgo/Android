@@ -496,7 +496,7 @@ class DialogRenderEngineTest {
             cardArrow = CardArrowConfig.AtEnd,
             content = ContentConfig.ComparisonChart(
                 title = TextConfig.Literal("comparison"),
-                config = ComparisonChartConfig.Browser(isCustomAiCopy = false),
+                config = ComparisonChartConfig.Browser,
             ),
             primaryCta = CtaConfig(
                 text = TextConfig.Literal("next"),
