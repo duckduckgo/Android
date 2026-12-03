@@ -362,7 +362,7 @@ class WebViewRequestInterceptor(
             trackingEvent.status == TrackerStatus.ALLOWED ||
             trackingEvent.status == TrackerStatus.SAME_ENTITY_ALLOWED
         ) {
-            cloakedCnameDetector.detectCnameCloakedHost(documentUrl.toString(), request.url)?.let { uncloakedHost ->
+            cloakedCnameDetector.detectCnameCloakedHost(document, request.url)?.let { uncloakedHost ->
                 trackingEvent(request, documentUrl, document, webViewClientListener, false, uncloakedHost)?.let { cloakedTrackingEvent ->
                     if (cloakedTrackingEvent.status == TrackerStatus.BLOCKED) {
                         recordTrackerBlocked(cloakedTrackingEvent)

@@ -791,7 +791,7 @@ class WebViewRequestInterceptorTest {
 
         val uri = "host.com".toUri()
         whenever(mockRequest.url).thenReturn(uri)
-        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(anyString(), any())).thenReturn("uncloaked-host.com")
+        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(any<com.duckduckgo.url.DaxUrl>(), any())).thenReturn("uncloaked-host.com")
 
         testee.shouldInterceptFromServiceWorker(
             request = mockRequest,
@@ -844,7 +844,7 @@ class WebViewRequestInterceptorTest {
 
         val uri = "host.com".toUri()
         whenever(mockRequest.url).thenReturn(uri)
-        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(anyString(), any())).thenReturn(null)
+        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(any<com.duckduckgo.url.DaxUrl>(), any())).thenReturn(null)
 
         val response = testee.shouldIntercept(
             request = mockRequest,
@@ -853,7 +853,7 @@ class WebViewRequestInterceptorTest {
             webViewClientListener = null,
         )
 
-        verify(mockCloakedCnameDetector).detectCnameCloakedHost("foo.com", uri)
+        verify(mockCloakedCnameDetector).detectCnameCloakedHost(any<com.duckduckgo.url.DaxUrl>(), eq(uri))
         assertRequestCanContinueToLoad(response)
     }
 
@@ -865,7 +865,7 @@ class WebViewRequestInterceptorTest {
 
         val uri = "host.com".toUri()
         whenever(mockRequest.url).thenReturn(uri)
-        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(anyString(), any())).thenReturn("uncloaked-host.com")
+        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(any<com.duckduckgo.url.DaxUrl>(), any())).thenReturn("uncloaked-host.com")
 
         val response = testee.shouldIntercept(
             request = mockRequest,
@@ -874,7 +874,7 @@ class WebViewRequestInterceptorTest {
             webViewClientListener = null,
         )
 
-        verify(mockCloakedCnameDetector).detectCnameCloakedHost("foo.com", uri)
+        verify(mockCloakedCnameDetector).detectCnameCloakedHost(any<com.duckduckgo.url.DaxUrl>(), eq(uri))
         assertRequestCanContinueToLoad(response)
     }
 
@@ -884,7 +884,7 @@ class WebViewRequestInterceptorTest {
 
         val uri = "host.com".toUri()
         whenever(mockRequest.url).thenReturn(uri)
-        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(anyString(), any())).thenReturn("uncloaked-host.com")
+        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(any<com.duckduckgo.url.DaxUrl>(), any())).thenReturn("uncloaked-host.com")
 
         val response = testee.shouldIntercept(
             request = mockRequest,
@@ -893,7 +893,7 @@ class WebViewRequestInterceptorTest {
             webViewClientListener = null,
         )
 
-        verify(mockCloakedCnameDetector).detectCnameCloakedHost("foo.com", uri)
+        verify(mockCloakedCnameDetector).detectCnameCloakedHost(any<com.duckduckgo.url.DaxUrl>(), eq(uri))
         assertCancelledResponse(response)
     }
 
@@ -905,7 +905,7 @@ class WebViewRequestInterceptorTest {
 
         val uri = "host.com".toUri()
         whenever(mockRequest.url).thenReturn(uri)
-        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(anyString(), any())).thenReturn("uncloaked-host.com")
+        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(any<com.duckduckgo.url.DaxUrl>(), any())).thenReturn("uncloaked-host.com")
 
         testee.shouldIntercept(
             request = mockRequest,
@@ -1154,7 +1154,7 @@ class WebViewRequestInterceptorTest {
         configureShouldNotUpgrade()
         configureShouldAllow()
         configureBlockedCnameTrackingEvent()
-        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(anyString(), any())).thenReturn("uncloaked-host.com")
+        whenever(mockCloakedCnameDetector.detectCnameCloakedHost(any<com.duckduckgo.url.DaxUrl>(), any())).thenReturn("uncloaked-host.com")
         val mockWebViewClientListener: WebViewClientListener = mock()
 
         testee.shouldIntercept(

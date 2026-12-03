@@ -17,6 +17,7 @@
 package com.duckduckgo.app.trackerdetection
 
 import android.net.Uri
+import com.duckduckgo.url.DaxUrl
 
 interface CloakedCnameDetector {
     /**
@@ -29,4 +30,6 @@ interface CloakedCnameDetector {
      * @return the uncloaked URL, or null if [url] is not CNAME-cloaked or is allowlisted.
      */
     fun detectCnameCloakedHost(documentUrl: String?, url: Uri): String?
+
+    fun detectCnameCloakedHost(document: DaxUrl, url: Uri): String?
 }

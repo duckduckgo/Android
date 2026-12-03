@@ -24,6 +24,7 @@ import com.duckduckgo.app.trackerdetection.flags.OptimizeCnameDetectionRCWrapper
 import com.duckduckgo.common.utils.UrlScheme
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.privacy.config.api.TrackerAllowlist
+import com.duckduckgo.url.DaxUrl
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
@@ -57,16 +58,18 @@ class CloakedCnameDetectorImpl @Inject constructor(
         cnames = loadCnames()
     }
 
-    override fun detectCnameCloakedHost(documentUrl: String?, url: Uri): String? {
+    override fun detectCnameCloakedHost(documentUrl: String?, url: Uri): String? =
+        detectCnameCloakedHost(url) { documentUrl != null && trackerAllowlist.isAnException(documentUrl, url.toString()) }
+
+    override fun detectCnameCloakedHost(document: DaxUrl, url: Uri): String? =
+        detectCnameCloakedHost(url) { trackerAllowlist.isAnException(document, url.toString()) }
+
+    private inline fun detectCnameCloakedHost(url: Uri, isException: () -> Boolean): String? {
         val host = url.host ?: return null
         val uncloakedHostName = uncloakedHostFor(host) ?: return null
-
-        if (documentUrl != null && trackerAllowlist.isAnException(documentUrl, url.toString()) ||
-            userAllowListRepository.isUriInUserAllowList(url)
-        ) { return null }
+        if (isException() || userAllowListRepository.isUriInUserAllowList(url)) return null
 
         logcat(VERBOSE) { "$host is a CNAME cloaked host. Uncloaked host name: $uncloakedHostName" }
-
         val scheme = url.scheme ?: UrlScheme.http
         return "$scheme://$uncloakedHostName${url.path.orEmpty()}"
     }

@@ -22,6 +22,7 @@ import com.duckduckgo.app.trackerdetection.db.TdsCnameEntityDao
 import com.duckduckgo.app.trackerdetection.flags.OptimizeCnameDetectionRCWrapper
 import com.duckduckgo.app.trackerdetection.model.TdsCnameEntity
 import com.duckduckgo.privacy.config.api.TrackerAllowlist
+import com.duckduckgo.url.DaxUrl
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertNull
 import org.junit.Before
@@ -52,6 +53,18 @@ class CloakedCnameDetectorImplTest {
             mockUserAllowListRepository,
             mockOptimizeCnameDetectionRCWrapper,
         )
+    }
+
+    @Test
+    fun whenCloakedRequestIsAllowlistedForResolvedDocumentThenReturnNull() {
+        val document: DaxUrl = mock()
+        whenever(mockUri.host).thenReturn("host.com")
+        whenever(mockUri.toString()).thenReturn("https://host.com/path")
+        whenever(mockCnameEntityDao.getAll()).thenReturn(listOf(TdsCnameEntity("host.com", "uncloaked-host.com")))
+        whenever(mockTrackerAllowList.isAnException(document, "https://host.com/path")).thenReturn(true)
+
+        assertNull(testee.detectCnameCloakedHost(document, mockUri))
+        verify(mockTrackerAllowList).isAnException(document, "https://host.com/path")
     }
 
     @Test
