@@ -22,8 +22,10 @@ interface DuckAiAskActions {
     fun canAskAboutImage(): Boolean
 
     /**
-     * Fetches the image at [imageUrl] (network or `data:` URL) and opens a new chat with it attached, in the host activity's browser mode.
-     * Returns false, opening nothing, when the image could not be fetched.
+     * Opens a new Duck.ai chat with the image at [imageUrl] attached.
+     *
+     * @param isDesktop whether the image's tab is in desktop mode.
+     * @return false when no chat opened.
      */
-    suspend fun askAboutImage(imageUrl: String): Boolean
+    suspend fun askAboutImage(imageUrl: String, isDesktop: Boolean): Boolean
 }

@@ -244,12 +244,12 @@ class AppBrowserNavTest {
     }
 
     @Test
-    fun whenOpenDuckChatWithAttachmentsThenIntentCarriesTheTokenAndTheOverrideModel() {
-        val intent = testee.openDuckChat(context, launch = DuckChatLaunch.Attachments("token", overrideModelId = "plus1"))
+    fun whenOpenDuckChatWithAttachmentsThenIntentCarriesTheTokenAndNoOverrideModel() {
+        val intent = testee.openDuckChat(context, launch = DuckChatLaunch.Attachments("token"))
 
         assertTrue(intent.getBooleanExtra("OPEN_DUCK_CHAT_EXTRA", false))
         assertEquals("token", intent.getStringExtra("DUCK_CHAT_ATTACHMENTS_TOKEN"))
-        assertEquals("plus1", intent.getStringExtra("DUCK_CHAT_OVERRIDE_MODEL_ID"))
+        assertNull(intent.getStringExtra("DUCK_CHAT_OVERRIDE_MODEL_ID"))
     }
 
     @Test

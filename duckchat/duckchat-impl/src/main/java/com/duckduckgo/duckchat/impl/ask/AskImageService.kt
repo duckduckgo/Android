@@ -16,25 +16,70 @@
 
 package com.duckduckgo.duckchat.impl.ask
 
-import com.duckduckgo.codegen.annotations.ContributesServiceApi
+import android.annotation.SuppressLint
 import com.duckduckgo.di.scopes.AppScope
+import dev.zacsweers.metro.BindingContainer
+import dev.zacsweers.metro.ContributesTo
+import dev.zacsweers.metro.Provides
+import dev.zacsweers.metro.SingleIn
+import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
-import retrofit2.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import retrofit2.Call
+import retrofit2.Retrofit
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Headers
 import retrofit2.http.Streaming
 import retrofit2.http.Url
+import java.util.concurrent.TimeUnit
+import javax.inject.Named
 
-@ContributesServiceApi(AppScope::class)
 interface AskImageService {
 
     // The HTTP cache is kept when the user clears their browsing data, so the image must stay out of it.
     @Headers("Cache-Control: no-store")
     @Streaming
     @GET
-    suspend fun getImage(
+    fun getImage(
         @Header("Cookie") cookie: String?,
+        @Header("User-Agent") userAgent: String?,
         @Url url: String,
-    ): Response<ResponseBody>
+    ): Call<ResponseBody>
+}
+
+@BindingContainer
+@ContributesTo(AppScope::class)
+object AskImageServiceModule {
+    @SuppressLint("NoRetrofitCreateMethodCallDetector")
+    @Provides
+    @SingleIn(AppScope::class)
+    fun provideAskImageService(
+        @Named("api") okHttpClient: () -> OkHttpClient,
+        @Named("api") retrofit: Retrofit,
+    ): AskImageService {
+        // OkHttp keeps a Cookie header set on the request across a redirect to another site, so AskImageFetcher follows redirects itself.
+        val withoutRedirects = lazy {
+            okHttpClient().newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                // Covers reading the body too, so a server that trickles bytes cannot hold the download open.
+                .callTimeout(30, TimeUnit.SECONDS)
+                // Retrofit reads a non-2xx body whole into memory, past the fetcher's byte cap. Only the status and headers are used.
+                .addInterceptor { chain ->
+                    val response = chain.proceed(chain.request())
+                    if (response.isSuccessful) {
+                        response
+                    } else {
+                        response.close()
+                        response.newBuilder().body(ByteArray(0).toResponseBody()).build()
+                    }
+                }
+                .build()
+        }
+        return retrofit.newBuilder()
+            .callFactory { withoutRedirects.value.newCall(it) }
+            .build()
+            .create(AskImageService::class.java)
+    }
 }

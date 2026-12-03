@@ -471,6 +471,7 @@ class NativeInputModeWidgetViewModel @Inject constructor(
             inputContext = config.inputContext,
             promptSubmissions = promptSubmissions,
             hasUploadAttachments = hasUploadAttachments,
+            tabId = tabId,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -788,8 +789,6 @@ class NativeInputModeWidgetViewModel @Inject constructor(
             pickNewChatModel(overrideModelId)
             onboardingModelId = overrideModelId
         }
-        // Not recorded as the onboarding model, which would report this chat's `model_source` as onboarding.
-        if (isDuckAiMode && launch is DuckChatLaunch.Attachments) launch.overrideModelId?.let(::pickNewChatModel)
         // The selected model can change after a launch (a widget tap) was built, so the tool is only preselected
         // once an image-capable model is selected; otherwise the options clear it again. When new chats start on
         // the default model, the global selection stays put and the tab picks the image-capable model instead.

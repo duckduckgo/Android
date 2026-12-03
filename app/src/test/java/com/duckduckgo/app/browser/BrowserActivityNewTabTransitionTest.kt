@@ -449,8 +449,8 @@ class BrowserActivityNewTabTransitionTest {
     }
 
     @Test
-    fun attachmentsLaunchIsStoredWithItsModelForTheNewTabAndConsumedOnce() {
-        val launch = DuckChatLaunch.Attachments("token", overrideModelId = "model")
+    fun attachmentsLaunchIsStoredForTheNewTabAndConsumedOnce() {
+        val launch = DuckChatLaunch.Attachments("token")
 
         processIntentWhileOnScreen(duckAiIntent(launch = launch))
 
@@ -461,9 +461,9 @@ class BrowserActivityNewTabTransitionTest {
     }
 
     @Test
-    fun attachmentsLaunchIsStoredWithItsModelForTheNewTabWithSwipingOff() {
+    fun attachmentsLaunchIsStoredForTheNewTabWithSwipingOff() {
         swiping = false
-        val launch = DuckChatLaunch.Attachments("token", overrideModelId = "model")
+        val launch = DuckChatLaunch.Attachments("token")
 
         processIntentWhileOnScreen(duckAiIntent(launch = launch))
 

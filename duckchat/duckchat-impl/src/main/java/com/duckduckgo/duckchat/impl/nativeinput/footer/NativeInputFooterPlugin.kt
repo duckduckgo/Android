@@ -35,6 +35,8 @@ data class NativeInputFooterContext(
     /** Grows by one per Duck.ai prompt the widget submits, so footers can attribute a prompt to the message that was up. */
     val promptSubmissions: Int = 0,
     val hasUploadAttachments: Boolean = false,
+    /** The tab the input is showing; null until the widget is configured. */
+    val tabId: String? = null,
 )
 
 data class NativeInputFooterState(

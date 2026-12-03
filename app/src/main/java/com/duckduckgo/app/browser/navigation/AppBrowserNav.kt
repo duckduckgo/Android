@@ -86,7 +86,7 @@ class AppBrowserNav @Inject constructor() : BrowserNav {
             duckChatUrl = duckChatUrl,
             duckChatSessionActive = hasSessionActive,
             duckChatForceImageGeneration = launch is DuckChatLaunch.ImageGeneration,
-            duckChatOverrideModelId = (launch as? DuckChatLaunch.Open)?.overrideModelId ?: attachments?.overrideModelId,
+            duckChatOverrideModelId = (launch as? DuckChatLaunch.Open)?.overrideModelId,
             duckChatAttachmentsToken = attachments?.token,
             duckChatVoice = launch is DuckChatLaunch.Voice,
             openDuckChatHistory = launch is DuckChatLaunch.ChatHistory,

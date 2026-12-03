@@ -1620,7 +1620,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
             publishGatingSnapshot()
             if (isDuckAiMode) selectChatTab()
             if (shouldLaunchCameraCapture(isDuckAiMode, launch, viewModel.supportsImageUpload())) launchCameraCapture()
-            if (isDuckAiMode && launch is DuckChatLaunch.Attachments) attachmentViewModel?.addPendingAttachments(launch.token)
+            if (isDuckAiMode && launch is DuckChatLaunch.Attachments) attachmentViewModel?.addPendingAttachments(tabId, launch.token)
         }
     }
 

@@ -1118,9 +1118,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             val sourceTabId = intent.getStringExtra(SOURCE_TAB_ID_EXTRA)
             pendingDuckChatForceImageGeneration = intent.getBooleanExtra(DUCK_CHAT_FORCE_IMAGE_GENERATION, false)
             pendingDuckChatOverrideModelId = intent.getStringExtra(DUCK_CHAT_OVERRIDE_MODEL_ID)
-            // The model travels with the token, so the tab that takes the attachments is the one that picks it.
-            val attachments = intent.getStringExtra(DUCK_CHAT_ATTACHMENTS_TOKEN)
-                ?.let { token -> DuckChatLaunch.Attachments(token, consumeDuckChatOverrideModelId()) }
+            val attachments = intent.getStringExtra(DUCK_CHAT_ATTACHMENTS_TOKEN)?.let { token -> DuckChatLaunch.Attachments(token) }
             val entryPoint = intent.getStringExtra(DUCK_CHAT_ENTRY_POINT_EXTRA)?.let { runCatching { DuckChatEntryPoint.valueOf(it) }.getOrNull() }
             val duckChatUrl = intent.getStringExtra(DUCK_CHAT_URL)
             // Only in-app launches animate, so a widget or another app beside the browser doesn't.

@@ -2873,21 +2873,6 @@ class NativeInputModeWidgetViewModelTest {
     }
 
     @Test
-    fun whenOpenedWithAttachmentsOnAnOverrideModelThenTabPicksItAndModelSourceIsPicked() = runTest {
-        givenResetOnWithTierDefaultSelected()
-        givenCountedNewChatFirstPrompt()
-        val viewModel = createViewModel()
-        val launch = DuckChatLaunch.Attachments("token", overrideModelId = "other-model")
-        viewModel.configure(tabId = "tab-A", isDuckAiMode = true, isBottom = false, launch = launch)
-        advanceUntilIdle()
-
-        viewModel.fireNewChatSubmission()
-
-        assertEquals("other-model", viewModel.getSelectedModelId())
-        verifyUnifiedModelSource(ModelSource.PICKED)
-    }
-
-    @Test
     fun whenOnboardingModelReplacedByAManualPickOfTheTierDefaultThenModelSourceIsPicked() = runTest {
         givenResetOnWithTierDefaultSelected()
         givenCountedNewChatFirstPrompt()

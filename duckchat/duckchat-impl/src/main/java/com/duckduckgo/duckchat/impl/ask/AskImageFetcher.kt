@@ -16,65 +16,109 @@
 
 package com.duckduckgo.duckchat.impl.ask
 
-import android.content.Context
-import android.graphics.BitmapFactory
 import android.util.Base64
 import android.webkit.URLUtil
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.common.utils.extensions.takeIfValidHeaderValue
 import com.duckduckgo.cookies.api.CookieManagerProvider
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachmentProcessor
+import com.duckduckgo.user.agent.api.UserAgentProvider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority.WARN
 import logcat.logcat
-import java.io.File
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.ResponseBody
+import retrofit2.Call
+import retrofit2.awaitResponse
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
-/** Copies a web image into the app's cache, so a new Duck.ai chat can attach it. */
+/** Downloads a web image in memory and processes it into what a new Duck.ai chat attaches. Nothing is written to disk. */
 class AskImageFetcher @Inject constructor(
-    private val context: Context,
     private val service: AskImageService,
     private val cookieManagerProvider: CookieManagerProvider,
+    private val imageProcessor: ImageAttachmentProcessor,
     private val dispatchers: DispatcherProvider,
+    private val userAgentProvider: UserAgentProvider,
 ) {
 
-    /**
-     * Returns the image at [url] (network or `data:` URL), requested with [browserMode]'s cookies. Returns null, keeping no file,
-     * when it cannot be fetched or decoded as an image. Each call first deletes the image an earlier call left behind.
-     */
-    suspend fun fetch(url: String, browserMode: BrowserMode): File? = withContext(dispatchers.io()) {
-        val directory = File(context.cacheDir, DIRECTORY_NAME)
-        directory.deleteRecursively()
-        directory.mkdirs()
-        // A file of its own, so a fetch that is cancelled for a newer one cannot delete the newer one's image.
-        val file = File.createTempFile(FILE_PREFIX, null, directory)
-        val isImage = try {
-            val isWritten = when {
-                URLUtil.isDataUrl(url) -> decode(url, file)
-                // Anything else would be resolved against the API's base URL.
-                URLUtil.isNetworkUrl(url) -> download(url, browserMode, file)
-                else -> false
+    /** Returns the image at [url] (network or `data:` URL), or null when it can't be fetched. */
+    suspend fun fetch(url: String, browserMode: BrowserMode, isDesktop: Boolean): ImageAttachment? = withContext(dispatchers.io()) {
+        try {
+            withTimeoutOrNull(TIMEOUT) {
+                val bytes = when {
+                    URLUtil.isDataUrl(url) -> decode(url)
+                    // Anything else would be resolved against the API's base URL.
+                    URLUtil.isNetworkUrl(url) -> download(url, browserMode, isDesktop)
+                    else -> null
+                }
+                bytes?.let { imageProcessor.process(it, MAX_PIXELS) }
             }
-            // The copy never suspends, so a cancel that arrived during it only shows up here, in time to delete the file.
-            ensureActive()
-            isWritten && file.isImage()
         } catch (e: CancellationException) {
-            file.delete()
             throw e
         } catch (e: Exception) {
             // The message can carry the image URL, so only the type is logged.
             logcat(WARN) { "Duck.ai: could not fetch the image to ask about: ${e.javaClass.simpleName}" }
-            false
+            null
         }
-        if (!isImage) file.delete()
-        file.takeIf { isImage }
     }
 
-    private suspend fun download(url: String, browserMode: BrowserMode, file: File): Boolean {
-        val body = service.getImage(cookie(url, browserMode), url).body() ?: return false
-        body.byteStream().use { input -> file.outputStream().use { input.copyTo(it) } }
-        return true
+    // Each hop asks for its own URL's cookies, so a redirect to another site never carries the first site's cookies.
+    private suspend fun download(url: String, browserMode: BrowserMode, isDesktop: Boolean): ByteArray? {
+        var location = url
+        repeat(MAX_REDIRECTS + 1) {
+            val userAgent = userAgentProvider.userAgent(location, isDesktop).takeIfValidHeaderValue()
+            val call = service.getImage(cookie(location, browserMode), userAgent, location)
+            val response = call.awaitResponse()
+            if (!response.raw().isRedirect) return response.body()?.use { it.readCapped(call) }
+            response.errorBody()?.close()
+            location = response.headers()[LOCATION]?.let { location.toHttpUrlOrNull()?.resolve(it) }?.toString() ?: return null
+        }
+        return null
+    }
+
+    private suspend fun ResponseBody.readCapped(call: Call<*>): ByteArray? = coroutineScope {
+        if (contentLength() > MAX_BYTES) return@coroutineScope null
+        // A read stuck on a slow server ignores the timeout; cancelling the call ends it.
+        val cancelOnCancel = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                call.cancel()
+            }
+        }
+        try {
+            readUpToCap(byteStream())
+        } finally {
+            cancelOnCancel.cancel()
+        }
+    }
+
+    private suspend fun readUpToCap(input: InputStream): ByteArray? {
+        val bytes = ByteArrayOutputStream()
+        val chunk = ByteArray(CHUNK_BYTES)
+        input.use {
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val read = input.read(chunk)
+                if (read == -1) break
+                if (bytes.size() + read > MAX_BYTES) return null
+                bytes.write(chunk, 0, read)
+            }
+        }
+        return bytes.toByteArray()
     }
 
     private suspend fun cookie(url: String, browserMode: BrowserMode): String? {
@@ -84,19 +128,19 @@ class AskImageFetcher @Inject constructor(
         return cookieManager?.getCookie(url)
     }
 
-    private fun decode(dataUrl: String, file: File): Boolean {
-        file.writeBytes(Base64.decode(dataUrl.substringAfter(','), Base64.DEFAULT))
-        return true
-    }
-
-    private fun File.isImage(): Boolean {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path, bounds)
-        return bounds.outWidth > 0 && bounds.outHeight > 0
+    private fun decode(dataUrl: String): ByteArray? {
+        val encoded = dataUrl.substringAfter(',')
+        // Every 4 characters decode to at most 3 bytes, so an image over the cap is refused before it is decoded.
+        if (encoded.length / 4L * 3 > MAX_BYTES) return null
+        return Base64.decode(encoded, Base64.DEFAULT).takeIf { it.size <= MAX_BYTES }
     }
 
     private companion object {
-        const val DIRECTORY_NAME = "duckai-ask"
-        const val FILE_PREFIX = "image"
+        val TIMEOUT = 30.seconds
+        const val MAX_BYTES = 20 * 1024 * 1024
+        const val MAX_PIXELS = 50_000_000L
+        const val MAX_REDIRECTS = 5
+        const val CHUNK_BYTES = 8 * 1024
+        const val LOCATION = "Location"
     }
 }

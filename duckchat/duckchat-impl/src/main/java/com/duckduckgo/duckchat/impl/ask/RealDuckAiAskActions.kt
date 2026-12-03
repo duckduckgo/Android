@@ -18,6 +18,7 @@ package com.duckduckgo.duckchat.impl.ask
 
 import android.content.Context
 import android.content.Intent
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -33,6 +34,8 @@ import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.models.capableModel
 import dev.zacsweers.metro.ContributesBinding
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -48,32 +51,29 @@ class RealDuckAiAskActions @Inject constructor(
     private val context: Context,
     private val browserMode: BrowserMode,
     private val dispatchers: DispatcherProvider,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : DuckAiAskActions {
 
     override fun canAskAboutImage(): Boolean {
         val models = modelManager.modelState.value
-        return duckChat.isEnabled() &&
-            duckChat.isNativeChatInputEnabled() &&
-            duckChat.isImageUploadEnabled() &&
-            duckChatFeature.askDuckAiLongPress().isEnabled() &&
+        return isAskAboutImageEnabled() &&
             // The models only load once Duck.ai is used, so until then the action is offered and askAboutImage loads them.
             (models.models.isEmpty() || models.imageModel() != null)
     }
 
-    override suspend fun askAboutImage(imageUrl: String): Boolean {
-        if (modelManager.modelState.value.models.isEmpty()) modelManager.fetchModels()
-        val models = modelManager.modelState.value
-        val model = models.imageModel() ?: return false
-        val image = imageFetcher.fetch(imageUrl, browserMode) ?: return false
-        var overrideModelId: String? = null
-        if (model.id != models.selectedModelId) {
-            if (duckChatFeature.resetModelForNewChats().isEnabled()) overrideModelId = model.id else modelManager.selectModel(model)
+    override suspend fun askAboutImage(imageUrl: String, isDesktop: Boolean): Boolean {
+        if (!isAskAboutImageEnabled()) return false
+        // The chat opens without waiting for the model list; its input picks the model, or drops the image when none takes it.
+        val model = appCoroutineScope.async {
+            if (modelManager.modelState.value.models.isEmpty()) modelManager.fetchModels()
+            modelManager.modelState.value.imageModel()
         }
-        val token = pendingAttachments.put(PendingChatAttachment.Image(image))
+        val image = appCoroutineScope.async { imageFetcher.fetch(imageUrl, browserMode, isDesktop) }
+        val token = pendingAttachments.put(PendingChatAttachment.Image(image, model, browserMode))
         withContext(dispatchers.main()) {
             duckChat.reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = true, hasPrompt = false)
             browserNav
-                .openDuckChat(context, launch = DuckChatLaunch.Attachments(token, overrideModelId))
+                .openDuckChat(context, launch = DuckChatLaunch.Attachments(token))
                 .apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK
                     context.startActivity(this)
@@ -81,6 +81,12 @@ class RealDuckAiAskActions @Inject constructor(
         }
         return true
     }
+
+    private fun isAskAboutImageEnabled(): Boolean =
+        duckChat.isEnabled() &&
+            duckChat.isNativeChatInputEnabled() &&
+            duckChat.isImageUploadEnabled() &&
+            duckChatFeature.askDuckAiLongPress().isEnabled()
 
     private fun ModelState.imageModel() = capableModel { it.supportsImageUpload }
 }

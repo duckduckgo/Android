@@ -31,8 +31,10 @@ import com.duckduckgo.duckchat.impl.helper.RealPendingChatAttachmentsStore
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ModelState
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -47,12 +49,12 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
-import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class RealDuckAiAskActionsTest {
@@ -70,7 +72,7 @@ class RealDuckAiAskActionsTest {
     private val imageModel = model("image", supportsImageUpload = true)
     private val models = MutableStateFlow(ModelState(models = listOf(textModel, imageModel), selectedModelId = imageModel.id))
     private val modelManager: DuckAiModelManager = mock { on { modelState } doReturn models }
-    private val image = File("image")
+    private val image = ImageAttachment(id = "image", bitmap = mock(), base64Data = "", format = "png")
     private val imageFetcher: AskImageFetcher = mock()
     private val pendingAttachments = RealPendingChatAttachmentsStore()
     private val launchIntent = Intent()
@@ -87,13 +89,13 @@ class RealDuckAiAskActionsTest {
         context = context,
         browserMode = BrowserMode.FIRE,
         dispatchers = coroutineRule.testDispatcherProvider,
+        appCoroutineScope = coroutineRule.testScope,
     )
 
     @Before
     fun setUp() = runTest {
         duckChatFeature.askDuckAiLongPress().setRawStoredState(State(enable = true))
-        duckChatFeature.resetModelForNewChats().setRawStoredState(State(enable = true))
-        whenever(imageFetcher.fetch(IMAGE_URL, BrowserMode.FIRE)).thenReturn(image)
+        whenever(imageFetcher.fetch(IMAGE_URL, BrowserMode.FIRE, isDesktop = false)).thenReturn(image)
     }
 
     @Test
@@ -151,89 +153,114 @@ class RealDuckAiAskActionsTest {
     }
 
     @Test
-    fun whenImageIsFetchedThenNewChatOpensWithATokenForIt() = runTest {
-        assertTrue(testee.askAboutImage(IMAGE_URL))
+    fun whenAskedThenNewChatOpensWithATokenForTheDownloadAndTheModel() = runTest {
+        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
 
-        assertEquals(PendingChatAttachment.Image(image), pendingAttachments.take(openedLaunch().token))
+        val pending = pendingImage()
+        assertEquals(BrowserMode.FIRE, pending.mode)
+        assertEquals(image, pending.image.await())
+        assertEquals(imageModel, pending.model.await())
         verify(context).startActivity(launchIntent)
         assertTrue(launchIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
     }
 
     @Test
-    fun whenImageIsFetchedThenTheEntryIsReported() = runTest {
-        testee.askAboutImage(IMAGE_URL)
+    fun whenAskedFromADesktopTabThenTheImageIsFetchedAsDesktop() = runTest {
+        whenever(imageFetcher.fetch(IMAGE_URL, BrowserMode.FIRE, isDesktop = true)).thenReturn(image)
+
+        testee.askAboutImage(IMAGE_URL, isDesktop = true)
+
+        assertEquals(image, pendingImage().image.await())
+    }
+
+    @Test
+    fun whenAskedThenNewChatOpensBeforeTheImageIsFetched() = runTest {
+        whenever(imageFetcher.fetch(IMAGE_URL, BrowserMode.FIRE, isDesktop = false)).doSuspendableAnswer { awaitCancellation() }
+
+        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
+
+        val pending = pendingImage()
+        assertTrue(pending.image.isActive)
+        pending.image.cancel()
+    }
+
+    @Test
+    fun whenAskedThenNewChatOpensBeforeTheModelsAreLoaded() = runTest {
+        models.value = ModelState()
+        whenever(modelManager.fetchModels()).doSuspendableAnswer { awaitCancellation() }
+
+        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
+
+        val pending = pendingImage()
+        assertTrue(pending.model.isActive)
+        pending.model.cancel()
+    }
+
+    @Test
+    fun whenAskedThenTheEntryIsReported() = runTest {
+        testee.askAboutImage(IMAGE_URL, isDesktop = false)
 
         verify(duckChat).reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = true, hasPrompt = false)
     }
 
     @Test
-    fun whenImageCannotBeFetchedThenFalseAndNothingOpens() = runTest {
-        whenever(imageFetcher.fetch(IMAGE_URL, BrowserMode.FIRE)).thenReturn(null)
+    fun whenImageCannotBeFetchedThenTheChatStillOpensAndItsDownloadEndsEmpty() = runTest {
+        whenever(imageFetcher.fetch(IMAGE_URL, BrowserMode.FIRE, isDesktop = false)).thenReturn(null)
 
-        assertFalse(testee.askAboutImage(IMAGE_URL))
+        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
 
-        verifyNoInteractions(browserNav, context)
-        verify(duckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
-        verify(modelManager, never()).selectModel(any())
+        assertNull(pendingImage().image.await())
     }
 
     @Test
-    fun whenNoModelAcceptsImagesThenFalseAndNothingIsFetchedOrOpened() = runTest {
-        models.value = ModelState(models = listOf(textModel), selectedModelId = textModel.id)
+    fun whenAskingAboutImagesIsOffThenFalseAndNothingIsFetchedOrOpened() = runTest {
+        duckChatFeature.askDuckAiLongPress().setRawStoredState(State(enable = false))
 
-        assertFalse(testee.askAboutImage(IMAGE_URL))
+        assertFalse(testee.askAboutImage(IMAGE_URL, isDesktop = false))
 
         verifyNoInteractions(imageFetcher, browserNav, context)
     }
 
     @Test
     fun whenModelsAreNotLoadedThenTheyAreLoadedBeforeTheModelIsPicked() = runTest {
-        val loaded = models.value.copy(selectedModelId = textModel.id)
+        val loaded = models.value
         models.value = ModelState()
         whenever(modelManager.fetchModels()).thenAnswer { models.value = loaded }
 
-        assertTrue(testee.askAboutImage(IMAGE_URL))
+        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
 
-        assertEquals(imageModel.id, openedLaunch().overrideModelId)
+        assertEquals(imageModel, pendingImage().model.await())
     }
 
     @Test
-    fun whenModelsCannotBeLoadedThenFalseAndNothingIsFetchedOrOpened() = runTest {
+    fun whenModelsCannotBeLoadedThenTheChatOpensWithNoModelForTheImage() = runTest {
         models.value = ModelState()
 
-        assertFalse(testee.askAboutImage(IMAGE_URL))
+        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
 
-        verifyNoInteractions(imageFetcher, browserNav, context)
+        assertNull(pendingImage().model.await())
     }
 
     @Test
-    fun whenSelectedModelAcceptsImagesThenTheModelIsLeftAlone() = runTest {
-        testee.askAboutImage(IMAGE_URL)
+    fun whenNoModelAcceptsImagesThenTheChatOpensWithNoModelForTheImage() = runTest {
+        models.value = ModelState(models = listOf(textModel), selectedModelId = textModel.id)
 
-        assertNull(openedLaunch().overrideModelId)
+        assertTrue(testee.askAboutImage(IMAGE_URL, isDesktop = false))
+
+        assertNull(pendingImage().model.await())
+        verify(context).startActivity(launchIntent)
+    }
+
+    @Test
+    fun whenAskedThenTheModelIsLeftToTheChatsInput() = runTest {
+        models.value = models.value.copy(selectedModelId = textModel.id)
+
+        testee.askAboutImage(IMAGE_URL, isDesktop = false)
+
         verify(modelManager, never()).selectModel(any())
     }
 
-    @Test
-    fun whenSelectedModelRejectsImagesAndNewChatsResetTheModelThenTheLaunchOverridesTheModel() = runTest {
-        models.value = models.value.copy(selectedModelId = textModel.id)
-
-        testee.askAboutImage(IMAGE_URL)
-
-        assertEquals(imageModel.id, openedLaunch().overrideModelId)
-        verify(modelManager, never()).selectModel(any())
-    }
-
-    @Test
-    fun whenSelectedModelRejectsImagesAndNewChatsKeepTheModelThenTheModelIsSelected() = runTest {
-        duckChatFeature.resetModelForNewChats().setRawStoredState(State(enable = false))
-        models.value = models.value.copy(selectedModelId = textModel.id)
-
-        testee.askAboutImage(IMAGE_URL)
-
-        assertNull(openedLaunch().overrideModelId)
-        verify(modelManager).selectModel(imageModel)
-    }
+    private fun pendingImage() = pendingAttachments.take(openedLaunch().token, BrowserMode.FIRE) as PendingChatAttachment.Image
 
     private fun openedLaunch(): DuckChatLaunch.Attachments {
         val launch = argumentCaptor<DuckChatLaunch>()

@@ -16,54 +16,92 @@
 
 package com.duckduckgo.duckchat.impl.helper
 
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.duckchat.impl.models.AIChatModel
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class RealPendingChatAttachmentsStoreTest {
 
     private val testee = RealPendingChatAttachmentsStore()
 
-    private val image = PendingChatAttachment.Image(File("image"))
+    private val download = CompletableDeferred<ImageAttachment?>()
+    private val model = CompletableDeferred<AIChatModel?>()
+    private val image = PendingChatAttachment.Image(download, model, BrowserMode.REGULAR)
 
     @Test
     fun whenAttachmentPutThenItsTokenTakesIt() {
         val token = testee.put(image)
 
-        assertEquals(image, testee.take(token))
+        assertEquals(image, testee.take(token, BrowserMode.REGULAR))
+        assertFalse(download.isCancelled || model.isCancelled)
     }
 
     @Test
     fun whenAttachmentTakenThenTakingAgainReturnsNull() {
         val token = testee.put(image)
-        testee.take(token)
+        testee.take(token, BrowserMode.REGULAR)
 
-        assertNull(testee.take(token))
+        assertNull(testee.take(token, BrowserMode.REGULAR))
     }
 
     @Test
     fun whenTokenUnknownThenTakeReturnsNullAndLeavesTheAttachment() {
         val token = testee.put(image)
 
-        assertNull(testee.take("forged"))
-        assertEquals(image, testee.take(token))
+        assertNull(testee.take("forged", BrowserMode.REGULAR))
+        assertEquals(image, testee.take(token, BrowserMode.REGULAR))
     }
 
     @Test
     fun whenNothingPutThenTakeReturnsNull() {
-        assertNull(testee.take("forged"))
+        assertNull(testee.take("forged", BrowserMode.REGULAR))
     }
 
     @Test
-    fun whenAnotherAttachmentPutThenOnlyTheNewTokenTakesOne() {
-        val other = PendingChatAttachment.Image(File("other"))
+    fun whenTakenFromAnotherModeThenNullAndTheAttachmentIsDroppedAndItsDownloadCancelled() {
+        val token = testee.put(image)
+
+        assertNull(testee.take(token, BrowserMode.FIRE))
+        assertNull(testee.take(token, BrowserMode.REGULAR))
+        assertTrue(download.isCancelled && model.isCancelled)
+    }
+
+    @Test
+    fun whenAnotherAttachmentPutThenOnlyTheNewTokenTakesOneAndTheReplacedDownloadIsCancelled() {
+        val other = PendingChatAttachment.Image(CompletableDeferred(), CompletableDeferred(), BrowserMode.REGULAR)
         val first = testee.put(image)
         val second = testee.put(other)
 
         assertNotEquals(first, second)
-        assertNull(testee.take(first))
-        assertEquals(other, testee.take(second))
+        assertNull(testee.take(first, BrowserMode.REGULAR))
+        assertEquals(other, testee.take(second, BrowserMode.REGULAR))
+        assertTrue(download.isCancelled && model.isCancelled)
+    }
+
+    @Test
+    fun whenItsModeIsClearedThenTheAttachmentIsDroppedAndItsDownloadCancelled() {
+        val token = testee.put(PendingChatAttachment.Image(download, model, BrowserMode.FIRE))
+
+        testee.clear(setOf(BrowserMode.FIRE))
+
+        assertNull(testee.take(token, BrowserMode.FIRE))
+        assertTrue(download.isCancelled && model.isCancelled)
+    }
+
+    @Test
+    fun whenAnotherModeIsClearedThenTheAttachmentStays() {
+        val token = testee.put(image)
+
+        testee.clear(setOf(BrowserMode.FIRE))
+
+        assertEquals(image, testee.take(token, BrowserMode.REGULAR))
+        assertFalse(download.isCancelled || model.isCancelled)
     }
 }

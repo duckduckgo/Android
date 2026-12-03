@@ -25,33 +25,38 @@ import android.net.Uri
 import android.os.Environment
 import android.util.Base64
 import androidx.annotation.VisibleForTesting
-import androidx.core.graphics.scale
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.duckduckgo.appbuildconfig.api.AppBuildConfig
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributesViewModel
+import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
+import com.duckduckgo.duckchat.api.nativeinput.NativeInputStatePublisher
 import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.PendingChatAttachment
 import com.duckduckgo.duckchat.impl.helper.PendingChatAttachmentsStore
+import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ImageLimits
 import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.models.forTab
+import com.duckduckgo.duckchat.impl.nativeinput.footer.imagefailure.ImageAttachmentFailures
 import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachmentProcessor
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PageContextAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PastedText
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PendingImageAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PromptLength
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PromptLimits
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.TextSelectionAttachment
@@ -78,11 +83,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
 import javax.inject.Inject
-import kotlin.math.max
 
 @SuppressLint("StaticFieldLeak")
 @ContributesViewModel(ViewScope::class)
@@ -93,8 +96,8 @@ class AttachmentViewModel @Inject constructor(
     private val limitsHandler: LimitsHandler,
     private val fileAttachmentProcessor: FileAttachmentProcessor,
     private val context: Context,
-    private val appBuildConfig: AppBuildConfig,
     nativeInputStateProvider: NativeInputStateProvider,
+    private val nativeInputStatePublisher: NativeInputStatePublisher,
     private val duckChatPixels: DuckChatPixels,
     private val textSelectionRepository: TextSelectionRepository,
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder,
@@ -102,6 +105,9 @@ class AttachmentViewModel @Inject constructor(
     private val duckChatFeature: DuckChatFeature,
     availableTools: AvailableTools,
     private val pendingChatAttachmentsStore: PendingChatAttachmentsStore,
+    private val imageAttachmentProcessor: ImageAttachmentProcessor,
+    private val browserMode: BrowserMode,
+    private val imageAttachmentFailures: ImageAttachmentFailures,
 ) : ViewModel() {
 
     var textSelectionsTabId: String? = null
@@ -116,6 +122,7 @@ class AttachmentViewModel @Inject constructor(
 
     data class AttachmentState(
         val images: List<ImageAttachment> = emptyList(),
+        val pendingImage: PendingImageAttachment? = null,
         val files: List<FileAttachment> = emptyList(),
         val pageContext: PageContextAttachment? = null,
         val textSelections: List<TextSelectionAttachment> = emptyList(),
@@ -133,8 +140,11 @@ class AttachmentViewModel @Inject constructor(
         val supportsImageUpload: Boolean = false,
         val supportedFileTypes: List<String> = emptyList(),
     ) {
-        val hasAttachments: Boolean get() = hasStandaloneAttachments || pageContext != null || textSelections.isNotEmpty()
-        val hasStandaloneAttachments: Boolean get() = images.isNotEmpty() || files.isNotEmpty() || pastedTexts.isNotEmpty()
+        val hasAttachments: Boolean get() = hasStandaloneAttachments || pendingImage != null || pageContext != null || textSelections.isNotEmpty()
+        val hasStandaloneAttachments: Boolean get() = images.isNotEmpty() || isImageLoading || files.isNotEmpty() || pastedTexts.isNotEmpty()
+
+        /** A loading image blocks sending. */
+        val isImageLoading: Boolean get() = pendingImage != null
         val acceptedMimeTypes: List<String> get() {
             val types = mutableListOf<String>()
             if (supportedFileTypes.isNotEmpty()) types.addAll(supportedFileTypes)
@@ -145,6 +155,8 @@ class AttachmentViewModel @Inject constructor(
 
     @VisibleForTesting
     internal val imageAttachments = MutableStateFlow<List<ImageAttachment>>(emptyList())
+    private val pendingImage = MutableStateFlow<PendingImageAttachment?>(null)
+    private val pendingImageJob = ConflatedJob()
     private val _fileAttachments = MutableStateFlow<List<FileAttachment>>(emptyList())
     private val _pageContextAttachment = MutableStateFlow<PageContextAttachment?>(null)
     private val _textSelections = MutableStateFlow<List<TextSelectionAttachment>>(emptyList())
@@ -175,13 +187,13 @@ class AttachmentViewModel @Inject constructor(
 
     val attachmentState: StateFlow<AttachmentState> = combine(
         combine(
-            imageAttachments,
+            combine(imageAttachments, pendingImage, ::Pair),
             _fileAttachments,
             _pageContextAttachment,
             _textSelections,
             _textSelectionLimitReached,
-        ) { images, files, pageContext, selections, limitReached ->
-            AttachmentLists(images, files, pageContext, selections, limitReached)
+        ) { (images, pending), files, pageContext, selections, limitReached ->
+            AttachmentLists(images, pending, files, pageContext, selections, limitReached)
         },
         // Starts from the global selection so attachments work before a tab has published any state.
         combine(modelManager.modelState, nativeInputStateProvider.state.onStart<NativeInputState?> { emit(null) }) { modelState, inputState ->
@@ -190,8 +202,12 @@ class AttachmentViewModel @Inject constructor(
         combine(limitsHandler.conversationImagesSent, limitsHandler.conversationFilesUsed) { imgSent, filesUsed -> Pair(imgSent, filesUsed) },
         isDuckAiModeFlow,
         combine(_pastedTexts, typedLength, pastedTextEnabled, ::Triple),
-    ) { (images, files, pageContext, selections, selectionLimitReached), modelState, (conversationImagesSent, conversationFilesUsed), isDuckAiMode,
-        (pastes, typed, pasteEnabled),
+    ) {
+            (images, pending, files, pageContext, selections, selectionLimitReached),
+            modelState,
+            (conversationImagesSent, conversationFilesUsed),
+            isDuckAiMode,
+            (pastes, typed, pasteEnabled),
         ->
         val conversationFilesSent = conversationFilesUsed.count
         val conversationFileSizeSentBytes = conversationFilesUsed.sizeBytes
@@ -211,6 +227,7 @@ class AttachmentViewModel @Inject constructor(
         }
         AttachmentState(
             images = images,
+            pendingImage = pending,
             files = files,
             pageContext = pageContext,
             textSelections = selections,
@@ -254,7 +271,7 @@ class AttachmentViewModel @Inject constructor(
     fun onImagesPicked(uris: List<Uri>, source: ImageSource) {
         viewModelScope.launch {
             uris.forEach { uri ->
-                val attachment = withContext(dispatchers.io()) { processImage(uri) }
+                val attachment = withContext(dispatchers.io()) { imageAttachmentProcessor.process(uri) }
                 if (attachment == null) {
                     duckChatPixels.fireImageValidationFailed(IMAGE_VALIDATION_OTHER, surface.value)
                     return@forEach
@@ -337,7 +354,7 @@ class AttachmentViewModel @Inject constructor(
             }
             val fileUris = uris - imageUris.toSet()
             imageUris.forEach { uri ->
-                val attachment = withContext(dispatchers.io()) { processImage(uri) }
+                val attachment = withContext(dispatchers.io()) { imageAttachmentProcessor.process(uri) }
                 if (attachment == null) {
                     duckChatPixels.fireImageValidationFailed(IMAGE_VALIDATION_OTHER, surface.value)
                     return@forEach
@@ -429,6 +446,11 @@ class AttachmentViewModel @Inject constructor(
         viewModelScope.launch { toRecycle?.recycle() }
     }
 
+    fun removePendingImage() {
+        pendingImageJob.cancel()
+        pendingImage.value = null
+    }
+
     fun removeFileAttachment(id: String, isEditMode: Boolean = false) {
         var removed = false
         _fileAttachments.update { list ->
@@ -443,6 +465,7 @@ class AttachmentViewModel @Inject constructor(
 
     private data class AttachmentLists(
         val images: List<ImageAttachment>,
+        val pendingImage: PendingImageAttachment?,
         val files: List<FileAttachment>,
         val pageContext: PageContextAttachment?,
         val textSelections: List<TextSelectionAttachment>,
@@ -477,15 +500,47 @@ class AttachmentViewModel @Inject constructor(
      * Attaches what the app stored under [token] for this chat. The source and model checks in [addAttachments] guard
      * files that other apps hand over, so they are not applied to it.
      */
-    fun addPendingAttachments(token: String) {
-        when (val attachment = pendingChatAttachmentsStore.take(token)) {
-            is PendingChatAttachment.Image -> viewModelScope.launch {
-                val image = withContext(dispatchers.io()) {
-                    processImage(Uri.fromFile(attachment.file)).also { attachment.file.delete() }
-                }
-                if (image != null) imageAttachments.update { it + image }
-            }
+    fun addPendingAttachments(tabId: String, token: String) {
+        when (val attachment = pendingChatAttachmentsStore.take(token, browserMode)) {
+            is PendingChatAttachment.Image -> loadPendingImage(tabId, attachment)
             null -> Unit
+        }
+    }
+
+    // The input owns the download from here: the input going away, or the user removing the image, cancels it. The pill shows, and blocks sending, from the start
+    // so a prompt cannot go out before the image; with no model that takes images it goes and the chat stays without the image.
+    private fun loadPendingImage(tabId: String, attachment: PendingChatAttachment.Image) {
+        pendingImageJob += viewModelScope.launch {
+            imageAttachmentFailures.clear(tabId)
+            pendingImage.value = PendingImageAttachment(id = UUID.randomUUID().toString())
+            val model = attachment.model.await()
+            if (model == null) {
+                pendingImage.value = null
+                return@launch
+            }
+            startNewChatOn(tabId, model)
+            val image = attachment.image.await()
+            pendingImage.value = null
+            if (image == null) {
+                imageAttachmentFailures.report(tabId)
+            } else {
+                imageAttachments.update { it + image }
+            }
+        }.also { job ->
+            job.invokeOnCompletion {
+                attachment.image.cancel()
+                attachment.model.cancel()
+            }
+        }
+    }
+
+    // With new chats starting on the default model, only this tab's next chat moves to the model; otherwise the user's selection does.
+    private suspend fun startNewChatOn(tabId: String, model: AIChatModel) {
+        if (model.id == modelManager.modelState.value.selectedModelId) return
+        if (duckChatFeature.resetModelForNewChats().isEnabled()) {
+            nativeInputStatePublisher.update(tabId) { it.copy(newChatModelId = model.id) }
+        } else {
+            modelManager.selectModel(model)
         }
     }
 
@@ -668,66 +723,7 @@ class AttachmentViewModel @Inject constructor(
         return context.getString(R.string.duckChatFileAttachmentTotalSizeLimitExceeded, maxTotalFileSizeMb)
     }
 
-    private fun processImage(uri: Uri): ImageAttachment? {
-        val original = decodeBitmap(uri) ?: return null
-        val resized = resizeIfNeeded(original, MAX_DIMENSION_PX)
-        val format = resolveFormat(uri)
-        val compressFormat = getCompressFormat(format)
-        val base64 = encodeBitmapToBase64(resized, compressFormat)
-        if (resized !== original) original.recycle()
-        return ImageAttachment(
-            id = UUID.randomUUID().toString(),
-            bitmap = resized,
-            base64Data = base64,
-            format = format,
-        )
-    }
-
-    @SuppressLint("NewApi")
-    private fun getCompressFormat(format: String): Bitmap.CompressFormat = when (format) {
-        "jpeg" -> Bitmap.CompressFormat.JPEG
-        "webp" -> if (appBuildConfig.sdkInt >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
-        else -> Bitmap.CompressFormat.PNG
-    }
-
-    private fun decodeBitmap(uri: Uri): Bitmap? = runCatching {
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-    }.getOrNull()
-
-    private fun resizeIfNeeded(bitmap: Bitmap, maxDimension: Int): Bitmap {
-        val maxSide = max(bitmap.width, bitmap.height)
-        if (maxSide <= maxDimension) return bitmap
-        val scale = maxDimension.toFloat() / maxSide
-        val scaledWidth = (bitmap.width * scale).toInt().coerceAtLeast(1)
-        val scaledHeight = (bitmap.height * scale).toInt().coerceAtLeast(1)
-        return bitmap.scale(scaledWidth, scaledHeight)
-    }
-
-    private fun resolveFormat(uri: Uri): String {
-        val mimeType = context.contentResolver.getType(uri) ?: uri.headerMimeType() ?: return "png"
-        return when {
-            mimeType.contains("jpeg") || mimeType.contains("jpg") -> "jpeg"
-            mimeType.contains("webp") -> "webp"
-            else -> "png"
-        }
-    }
-
-    // A file URI has no content type to ask for, and encoding a photo as PNG makes it several times larger.
-    private fun Uri.headerMimeType(): String? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        runCatching { context.contentResolver.openInputStream(this)?.use { BitmapFactory.decodeStream(it, null, bounds) } }
-        return bounds.outMimeType
-    }
-
-    private fun encodeBitmapToBase64(bitmap: Bitmap, format: Bitmap.CompressFormat): String {
-        val stream = ByteArrayOutputStream()
-        bitmap.compress(format, COMPRESSION_QUALITY, stream)
-        return Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
-    }
-
     companion object {
-        private const val COMPRESSION_QUALITY = 85
-        private const val MAX_DIMENSION_PX = 512
         private const val PLACEHOLDER_BITMAP_SIZE_PX = 96
         private const val FILE_VALIDATION_SIZE_EXCEEDED = "size_exceeded"
         private const val FILE_VALIDATION_COUNT_EXCEEDED = "count_exceeded"
