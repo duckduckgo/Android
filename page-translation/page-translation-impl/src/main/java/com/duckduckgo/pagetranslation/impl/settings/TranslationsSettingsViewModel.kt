@@ -58,7 +58,7 @@ class TranslationsSettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            scheduler.getInstalledPairsFlow().collect { installed ->
+            scheduler.getInstalledPairsFlow().flowOn(dispatchers.io()).collect { installed ->
                 hiddenPairs.update { hidden -> hidden.filterTo(mutableSetOf()) { it in installed } }
             }
         }
