@@ -353,7 +353,7 @@ class RealDuckChatJSHelper @Inject constructor(
                     } else {
                         source
                     }
-                    duckChatPixels.sendReportMetricPixel(it, modelTier, entrySource)
+                    duckChatPixels.sendReportMetricPixel(it, browserMode, modelTier, entrySource)
                     if (isPrompt) {
                         browserInteractionsPlugins.getPlugins().forEach { plugin -> plugin.onAiPromptSubmitted(entrySource) }
                         if (mode == Mode.FULL && tabId.isNotEmpty()) {

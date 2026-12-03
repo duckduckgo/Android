@@ -2597,7 +2597,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2617,7 +2617,20 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT, BrowserMode.REGULAR)
+    }
+
+    @Test
+    fun whenReportMetricWithPromptInFireModeThenPixelReportsFireMode() = runTest {
+        testee.processJsCallbackMessage(
+            featureName = "aiChat",
+            method = "reportMetric",
+            id = "123",
+            data = JSONObject(mapOf("metricName" to "userDidSubmitPrompt")),
+            browserMode = BrowserMode.FIRE,
+        )
+
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.FIRE)
     }
 
     @Test
@@ -2648,7 +2661,7 @@ class RealDuckChatJSHelperTest {
             tabId = "tab",
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, source = "onboarding_completion_promo")
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.REGULAR, source = "onboarding_completion_promo")
         verify(mockBrowserInteractionsPlugin).onAiPromptSubmitted("onboarding_completion_promo")
     }
 
@@ -2791,7 +2804,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_OPEN_HISTORY)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_OPEN_HISTORY, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2811,7 +2824,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SELECT_FIRST_HISTORY_ITEM)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SELECT_FIRST_HISTORY_ITEM, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2831,7 +2844,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_CREATE_NEW_CHAT)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_CREATE_NEW_CHAT, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2883,7 +2896,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_TAP_KEYBOARD_RETURN_KEY)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_TAP_KEYBOARD_RETURN_KEY, BrowserMode.REGULAR)
     }
 
     @Test
