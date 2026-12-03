@@ -28,13 +28,14 @@ import androidx.core.view.children
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Unique
-import com.duckduckgo.app.tabs.BrowserNav
+import com.duckduckgo.browser.api.ui.BrowserScreens.BrowserScreenNoParams
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.navigation.api.getActivityParams
 import com.duckduckgo.pdfviewer.api.PdfViewerSource
 import com.duckduckgo.pdfviewer.impl.databinding.ActivityPdfViewerBinding
@@ -51,7 +52,7 @@ class PdfViewerActivity : DuckDuckGoActivity() {
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
 
     @Inject
-    lateinit var browserNav: BrowserNav
+    lateinit var globalActivityStarter: GlobalActivityStarter
 
     private val binding: ActivityPdfViewerBinding by viewBinding()
 
@@ -139,9 +140,9 @@ class PdfViewerActivity : DuckDuckGoActivity() {
     // already have their launching screen beneath, so just finish() back to it.
     private fun navigateUp() {
         if (source == PdfViewerSource.EXTERNAL_APP) {
-            TaskStackBuilder.create(this)
-                .addNextIntentWithParentStack(browserNav.openBrowser(this))
-                .startActivities()
+            globalActivityStarter.startIntent(this, BrowserScreenNoParams)?.let { browser ->
+                TaskStackBuilder.create(this).addNextIntentWithParentStack(browser).startActivities()
+            }
         }
         finish()
     }

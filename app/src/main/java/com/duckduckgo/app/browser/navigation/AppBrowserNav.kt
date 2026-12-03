@@ -116,8 +116,4 @@ class AppBrowserNav @Inject constructor() : BrowserNav {
     ): Intent {
         return BrowserActivity.intent(context = context, launchSource = InAppNavigation, openExistingTabId = tabId)
     }
-
-    override fun openBrowser(context: Context): Intent {
-        return BrowserActivity.intent(context = context, launchSource = InAppNavigation)
-    }
 }

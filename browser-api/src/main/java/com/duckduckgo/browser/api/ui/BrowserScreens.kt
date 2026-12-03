@@ -64,4 +64,9 @@ sealed class BrowserScreens {
      * to open in the current mode.
      */
     data class TabSwitcherScreenWithParams(val browserMode: BrowserMode) : GlobalActivityStarter.ActivityParams
+
+    /**
+     * Use this model to bring the browser to the foreground on its current tab
+     */
+    data object BrowserScreenNoParams : GlobalActivityStarter.ActivityParams
 }

@@ -23,7 +23,6 @@
     <application>
         <activity
             android:name="com.duckduckgo.pdfviewer.impl.PdfViewerActivity"
-            android:exported="false"
-            android:parentActivityName="com.duckduckgo.app.browser.BrowserActivity" />
+            android:exported="false" />
     </application>
 </manifest>

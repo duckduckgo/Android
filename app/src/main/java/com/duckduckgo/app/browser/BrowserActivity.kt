@@ -119,10 +119,12 @@ import com.duckduckgo.app.tabs.ui.DefaultSnackbar
 import com.duckduckgo.app.tabs.ui.TabSwitcherActivity
 import com.duckduckgo.autofill.api.emailprotection.EmailProtectionLinkVerifier
 import com.duckduckgo.browser.api.ui.BrowserScreens.BookmarksScreenNoParams
+import com.duckduckgo.browser.api.ui.BrowserScreens.BrowserScreenNoParams
 import com.duckduckgo.browser.api.ui.BrowserScreens.SettingsScreenNoParams
 import com.duckduckgo.browser.api.ui.BrowserScreens.TabSwitcherScreenWithParams
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
@@ -187,6 +189,7 @@ private fun BrowserLaunchSource.toDuckChatEntryPoint(): DuckChatEntryPoint? = wh
 // open class so that we can test BrowserApplicationStateInfo
 @HasMemberInjections
 @InjectWith(ActivityScope::class)
+@ContributeToActivityStarter(BrowserScreenNoParams::class)
 open class BrowserActivity : DuckDuckGoActivity() {
 
     @Inject
