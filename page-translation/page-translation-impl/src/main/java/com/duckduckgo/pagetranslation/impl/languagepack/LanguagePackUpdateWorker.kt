@@ -84,12 +84,14 @@ internal class LanguagePackUpdateWorker(
 
     /** Returns false when the update should be tried again. */
     private suspend fun update(pair: LanguagePair): Boolean {
-        if (!feature.self().isEnabled() || !feature.translation().isEnabled()) return true
-
         val packDirectory = directories.getPackDirectory(pair)
         val replacedDirectory = directories.getReplacedDirectory(pair)
-        // a process killed between the swap's renames leaves only the replaced pack
-        if (!packDirectory.exists() && replacedDirectory.exists()) replacedDirectory.renameTo(packDirectory)
+        // a process killed mid-swap leaves the replaced pack, before or after the new one moved into place
+        if (replacedDirectory.exists()) {
+            if (packDirectory.exists()) replacedDirectory.deleteRecursively() else replacedDirectory.renameTo(packDirectory)
+        }
+
+        if (!feature.self().isEnabled() || !feature.translation().isEnabled()) return true
 
         // a pack deleted or removed after the update was queued must stay uninstalled
         if (!packDirectory.exists()) return true

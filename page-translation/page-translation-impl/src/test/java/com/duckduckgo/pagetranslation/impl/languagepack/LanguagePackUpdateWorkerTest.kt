@@ -114,6 +114,29 @@ class LanguagePackUpdateWorkerTest {
     }
 
     @Test
+    fun restoreThePackAnInterruptedSwapLeftReplacedWhilePageTranslationIsOff() = runTest {
+        packDirectory.renameTo(directories.getReplacedDirectory(PAIR))
+        feature.self().setRawStoredState(State(enable = false))
+
+        assertEquals(Result.success(), createWorker().doWork())
+
+        assertEquals("2.0", packDirectory.resolve(VERSION_FILE).readText())
+        assertFalse(directories.getReplacedDirectory(PAIR).exists())
+    }
+
+    @Test
+    fun removeTheReplacedPackAnInterruptedSwapLeftAfterTheNewPackMovedIntoPlace() = runTest {
+        packDirectory.resolve(VERSION_FILE).writeText(NEW_MODEL.version)
+        directories.getReplacedDirectory(PAIR).apply { mkdirs() }.resolve(VERSION_FILE).writeText("2.0")
+
+        assertEquals(Result.success(), createWorker().doWork())
+
+        assertEquals(NEW_MODEL.version, packDirectory.resolve(VERSION_FILE).readText())
+        assertFalse(directories.getReplacedDirectory(PAIR).exists())
+        verifyNoInteractions(fetcher)
+    }
+
+    @Test
     fun keepTheInstalledPackWhenTheNewPackCannotBeMovedIntoPlace() = runTest {
         // no staging directory to rename into place
         whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.SUCCESS)
