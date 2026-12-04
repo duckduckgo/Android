@@ -156,6 +156,9 @@ interface DuckChatFeature {
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun supportsSyncChatsDeletion(): Toggle
 
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun syncChatsPatchBatching(): Toggle
+
     /**
      * @return `true` when the tab attachment feature (@-mention tabs in chat) is enabled
      * If the remote feature is not present defaults to `false`
