@@ -64,8 +64,8 @@ import com.duckduckgo.mobile.android.R
  * @param enabled Whether the button is enabled for interaction.
  * @param typography The label typeface.
  * @param leadingIconPainter Optional icon [Painter] displayed before the button text.
- *   When non-null, renders a 16dp ([DaxButtonSize.Small]) or 24dp ([DaxButtonSize.Large])
- *   icon tinted with the button's content color.
+ *   When non-null, renders the icon at the painter's intrinsic size, whatever the button size,
+ *   tinted with the button's content color.
  *   Pass `null` (default) for a text-only button.
  */
 @Composable
