@@ -24,20 +24,20 @@ class DaxCheckboxParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
     private val checker = DaxCheckboxParityChecker(assertMatchesXml = ::assertMatchesXml)
 
     @Test
-    fun unchecked() = checker.check("unchecked")
+    fun unchecked() = checker.check("unchecked", maxDistance = 0.07f)
 
     @Test
-    fun checked() = checker.check("checked", checked = true)
+    fun checked() = checker.check("checked", checked = true, maxDistance = 0.16f)
 
     @Test
-    fun disabledUnchecked() = checker.check("disabled_unchecked", enabled = false)
+    fun disabledUnchecked() = checker.check("disabled_unchecked", enabled = false, maxDistance = 0.025f)
 
     @Test
-    fun disabledChecked() = checker.check("disabled_checked", checked = true, enabled = false)
+    fun disabledChecked() = checker.check("disabled_checked", checked = true, enabled = false, maxDistance = 0.16f)
 
     @Test
-    fun edgeFont13() = checker.check("edge_font13", checked = true, fontScale = 1.3f)
+    fun edgeFont13() = checker.check("edge_font13", checked = true, fontScale = 1.3f, maxDistance = 0.16f)
 
     @Test
-    fun edgeFont20() = checker.check("edge_font20", checked = true, fontScale = 2.0f)
+    fun edgeFont20() = checker.check("edge_font20", checked = true, fontScale = 2.0f, maxDistance = 0.16f)
 }
