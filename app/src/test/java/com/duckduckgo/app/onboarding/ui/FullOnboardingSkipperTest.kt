@@ -2,9 +2,6 @@ package com.duckduckgo.app.onboarding.ui
 
 import app.cash.turbine.test
 import com.duckduckgo.app.browser.newaddressbaroption.NewAddressBarPickerDataStore
-import com.duckduckgo.app.cta.db.DismissedCtaDao
-import com.duckduckgo.app.cta.model.CtaId.ADD_WIDGET
-import com.duckduckgo.app.cta.model.DismissedCta
 import com.duckduckgo.app.onboarding.store.AppStage.DAX_ONBOARDING
 import com.duckduckgo.app.onboarding.store.UserStageStore
 import com.duckduckgo.app.settings.db.SettingsDataStore
@@ -25,7 +22,6 @@ class FullOnboardingSkipperTest {
     @get:Rule
     val coroutineTestRule: CoroutineTestRule = CoroutineTestRule()
 
-    private val dismissedCtaDao: DismissedCtaDao = mock()
     private val userStageStore: UserStageStore = mock()
     private val settingsDataStore: SettingsDataStore = mock()
     private val newAddressBarPickerDataStore: NewAddressBarPickerDataStore = mock()
@@ -33,7 +29,6 @@ class FullOnboardingSkipperTest {
     private val testee = FullOnboardingSkipper(
         dispatchers = coroutineTestRule.testDispatcherProvider,
         settingsDataStore = settingsDataStore,
-        dismissedCtaDao = dismissedCtaDao,
         userStageStore = userStageStore,
         newAddressBarPickerDataStore = newAddressBarPickerDataStore,
     )
@@ -70,7 +65,6 @@ class FullOnboardingSkipperTest {
         val verificationMode = if (expectingToBeCalled) times(1) else never()
 
         verify(settingsDataStore, verificationMode).hideTips = true
-        verify(dismissedCtaDao, verificationMode).insert(DismissedCta(ADD_WIDGET))
         verify(userStageStore, verificationMode).stageCompleted(DAX_ONBOARDING)
     }
 }

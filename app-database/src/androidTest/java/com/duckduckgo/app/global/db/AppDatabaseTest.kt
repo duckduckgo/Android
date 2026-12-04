@@ -472,6 +472,89 @@ class AppDatabaseTest {
         verify(legacyFireproofSettingsMigration).updateFireproofSettingType()
     }
 
+    @Test
+    fun whenMigratingFromVersion66To67ThenValidationSucceeds() {
+        createDatabaseAndMigrate(66, 67, migrationsProvider.MIGRATION_66_TO_67)
+    }
+
+    @Test
+    fun whenMigratingFromVersion66To67IfUserStageIsDaxOnboardingAndAddWidgetDismissedThenMigrateToEstablishedAndDeleteCta() {
+        testHelper.createDatabase(TEST_DB_NAME, 66).use {
+            givenUserStageIs(it, AppStage.DAX_ONBOARDING)
+            givenDismissedCta(it, "ADD_WIDGET")
+
+            testHelper.runMigrationsAndValidate(TEST_DB_NAME, 67, true, migrationsProvider.MIGRATION_66_TO_67)
+
+            assertEquals(AppStage.ESTABLISHED.name, getUserStage(it))
+            assertFalse(dismissedCtaExists(it, "ADD_WIDGET"))
+        }
+    }
+
+    @Test
+    fun whenMigratingFromVersion66To67IfUserStageIsDaxOnboardingAndAddWidgetNotDismissedThenUserStageUnchanged() {
+        testHelper.createDatabase(TEST_DB_NAME, 66).use {
+            givenUserStageIs(it, AppStage.DAX_ONBOARDING)
+
+            testHelper.runMigrationsAndValidate(TEST_DB_NAME, 67, true, migrationsProvider.MIGRATION_66_TO_67)
+
+            assertEquals(AppStage.DAX_ONBOARDING.name, getUserStage(it))
+        }
+    }
+
+    @Test
+    fun whenMigratingFromVersion66To67IfUserStageIsNewAndAddWidgetDismissedThenUserStageUnchangedAndCtaDeleted() {
+        testHelper.createDatabase(TEST_DB_NAME, 66).use {
+            givenUserStageIs(it, AppStage.NEW)
+            givenDismissedCta(it, "ADD_WIDGET")
+
+            testHelper.runMigrationsAndValidate(TEST_DB_NAME, 67, true, migrationsProvider.MIGRATION_66_TO_67)
+
+            assertEquals(AppStage.NEW.name, getUserStage(it))
+            assertFalse(dismissedCtaExists(it, "ADD_WIDGET"))
+        }
+    }
+
+    @Test
+    fun whenMigratingFromVersion66To67IfNoUserStageAndAddWidgetDismissedThenNoUserStageCreatedAndCtaDeleted() {
+        testHelper.createDatabase(TEST_DB_NAME, 66).use {
+            givenDismissedCta(it, "ADD_WIDGET")
+
+            testHelper.runMigrationsAndValidate(TEST_DB_NAME, 67, true, migrationsProvider.MIGRATION_66_TO_67)
+
+            val userStageCount = it.query("select count(*) from userStage").run {
+                moveToFirst()
+                getInt(0)
+            }
+            assertEquals(0, userStageCount)
+            assertFalse(dismissedCtaExists(it, "ADD_WIDGET"))
+        }
+    }
+
+    @Test
+    fun whenMigratingFromVersion66To67IfUserStageIsEstablishedAndAddWidgetDismissedThenUserStageUnchangedAndCtaDeleted() {
+        testHelper.createDatabase(TEST_DB_NAME, 66).use {
+            givenUserStageIs(it, AppStage.ESTABLISHED)
+            givenDismissedCta(it, "ADD_WIDGET")
+
+            testHelper.runMigrationsAndValidate(TEST_DB_NAME, 67, true, migrationsProvider.MIGRATION_66_TO_67)
+
+            assertEquals(AppStage.ESTABLISHED.name, getUserStage(it))
+            assertFalse(dismissedCtaExists(it, "ADD_WIDGET"))
+        }
+    }
+
+    @Test
+    fun whenMigratingFromVersion66To67ThenOtherDismissedCtasAreKept() {
+        testHelper.createDatabase(TEST_DB_NAME, 66).use {
+            givenDismissedCta(it, "ADD_WIDGET")
+            givenDismissedCta(it, "DAX_INTRO")
+
+            testHelper.runMigrationsAndValidate(TEST_DB_NAME, 67, true, migrationsProvider.MIGRATION_66_TO_67)
+
+            assertTrue(dismissedCtaExists(it, "DAX_INTRO"))
+        }
+    }
+
     private fun givenUserStageIs(
         database: SupportSQLiteDatabase,
         appStage: AppStage,
@@ -484,6 +567,23 @@ class AppDatabaseTest {
         appStage: String,
     ) {
         database.execSQL("INSERT INTO `userStage` values (1, '$appStage') ")
+    }
+
+    private fun givenDismissedCta(
+        database: SupportSQLiteDatabase,
+        ctaId: String,
+    ) {
+        database.execSQL("INSERT INTO `dismissed_cta` values ('$ctaId') ")
+    }
+
+    private fun dismissedCtaExists(
+        database: SupportSQLiteDatabase,
+        ctaId: String,
+    ): Boolean {
+        return database.query("select count(*) from dismissed_cta where ctaId = '$ctaId'").run {
+            moveToFirst()
+            getInt(0) > 0
+        }
     }
 
     private fun getUserStage(database: SupportSQLiteDatabase): String {
