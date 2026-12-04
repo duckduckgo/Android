@@ -129,6 +129,8 @@ fun DaxContextualOnboardingDialog(
  * String-body overload of [DaxContextualOnboardingDialog]; see it for the other parameters.
  *
  * @param body Plain body text.
+ * @param animateContentSizeChanges Whether the settled card animates changes to its content height.
+ * Pass false when the content already animates its height. The intro and tail still animate.
  */
 @Composable
 fun DaxContextualOnboardingDialog(
@@ -147,6 +149,7 @@ fun DaxContextualOnboardingDialog(
     primaryCta: DaxOnboardingDialogCta? = null,
     onIntroFinished: (contentKey: String) -> Unit = {},
     dismiss: DaxOnboardingDialogDismiss? = null,
+    animateContentSizeChanges: Boolean = true,
     content: (@Composable DaxOnboardingDialogContentScope.() -> Unit)? = null,
 ) {
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -169,6 +172,7 @@ fun DaxContextualOnboardingDialog(
         dismiss = dismiss,
         content = content,
         landscapeLayout = landscape,
+        animateContentSizeChanges = animateContentSizeChanges,
         topPadding = if (landscape) {
             DaxOnboardingDialogDefaults.ContextualLandscapeVerticalPadding
         } else {

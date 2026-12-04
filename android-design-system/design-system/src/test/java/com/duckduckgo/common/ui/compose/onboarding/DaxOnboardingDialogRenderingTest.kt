@@ -498,6 +498,65 @@ class DaxOnboardingDialogRenderingTest {
     }
 
     @Test
+    fun collapsingContentKeepsTheTailRetractingAndThePrimaryButtonOnTheCard() {
+        animate.value = true
+        tail.value = DaxOnboardingDialogTail.BottomStart
+        contentHeight.value = 140.dp
+        compose.setContent {
+            DuckDuckGoTheme(isDarkTheme = false) {
+                OnboardingTheme {
+                    surface = DaxOnboardingDialogDefaults.SurfaceColor
+                    drawingView = LocalView.current
+                    Box(Modifier.fillMaxSize().background(Color.Magenta)) {
+                        DaxContextualOnboardingDialog(
+                            contentKey = "first",
+                            title = "",
+                            body = "",
+                            modifier = Modifier.width(280.dp).testTag("dialog"),
+                            state = state,
+                            primaryCta = DaxOnboardingDialogCta("Continue") {},
+                            tail = tail.value,
+                            animateContentSizeChanges = false,
+                        ) {
+                            Box(Modifier.height(contentHeight.value))
+                        }
+                    }
+                }
+            }
+        }
+        frames()
+        compose.runOnIdle { state.skip() }
+        advance(1_000)
+
+        fun tailDepth(): Int {
+            val pixels = capturePixels()
+            val x = cardBounds().center.x.toInt()
+            val bodyBottom = (0 until pixels.height).last { matchesSurface(pixels[x, it]) }
+            return paintedBottom(pixels) - bodyBottom
+        }
+
+        val button = compose.onNodeWithText("Continue")
+        val startingButtonTop = button.fetchSemanticsNode().boundsInRoot.top
+        val fullDepth = tailDepth()
+        compose.runOnIdle { tail.value = DaxOnboardingDialogTail.None }
+        frames()
+        advance(80)
+        val retractingDepth = tailDepth()
+        assertTrue(retractingDepth in 1 until fullDepth)
+
+        compose.runOnIdle { contentHeight.value = 110.dp }
+        frames()
+        val overlappingDepth = tailDepth()
+        assertTrue("The tail should still be retracting during collapse, had depth $overlappingDepth", overlappingDepth in 1..retractingDepth)
+        assertEquals(startingButtonTop - 30f, button.fetchSemanticsNode().boundsInRoot.top, 1f)
+
+        compose.runOnIdle { contentHeight.value = 48.dp }
+        advance(1_000)
+        assertEquals(0, tailDepth())
+        assertPaintMatchesLayout()
+    }
+
+    @Test
     fun readdingTailWithInstantBoundsStartsAtTheNewPosition() {
         animate.value = true
         tail.value = DaxOnboardingDialogTail.BottomEnd
