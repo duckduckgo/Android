@@ -19,15 +19,18 @@ package com.duckduckgo.app.browser.menu
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Plugin that contributes a highlight source for the browser menu icon blue dot.
+ * Plugin that contributes to the highlight of the browser menu icon blue dot.
  *
  * Implementations are collected via [PluginPoint] and aggregated by [BrowserMenuHighlight].
  */
 interface BrowserMenuHighlightPlugin {
     /**
-     * Flow that emits `true` when this source wants the blue dot shown.
+     * Emits `true` when this plugin wants the menu icon highlighted for the given [mode].
      *
+     * Plugins for app-wide features ignore [tabId] and answer the same for every tab.
+     *
+     * @param tabId the tab that owns the menu icon
      * @param mode the current browser view mode
      */
-    fun isHighlighted(mode: BrowserViewMode): Flow<Boolean>
+    fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean>
 }

@@ -41,6 +41,7 @@ import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.pagetranslation.impl.PageTranslationDeviceSupport
 import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
+import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState.Failed.Reason.DOWNLOAD_ERROR
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.FAILURE_REASON_KEY
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.PAIR_KEY
@@ -54,7 +55,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -66,9 +71,12 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class LanguagePackSchedulerTest {
@@ -111,6 +119,48 @@ class LanguagePackSchedulerTest {
         scheduler.download(PAIR)
 
         assertEquals(listOf(running), getActiveWork(PAIR).map { it.id })
+    }
+
+    @Test
+    fun returnTheIdOfTheDownloadItQueuesOrJoins() = runTest {
+        val queued = scheduler.download(PAIR)
+        val joined = scheduler.download(PAIR)
+
+        assertEquals(DownloadRequest.Queued(getActiveWork(PAIR).single().id), queued)
+        assertEquals(queued, joined)
+    }
+
+    @Test
+    fun returnUnavailableWhenItCannotDownload() = runTest {
+        feature.translation().setRawStoredState(State(enable = false))
+
+        assertEquals(DownloadRequest.Unavailable, scheduler.download(PAIR))
+    }
+
+    @Test
+    fun returnFailedWhenWorkManagerCannotQueueTheDownload() = runTest {
+        doThrow(IllegalStateException("database is locked")).whenever(workManager)
+            .enqueueUniqueWork(any<String>(), any<ExistingWorkPolicy>(), any<OneTimeWorkRequest>())
+
+        assertEquals(DownloadRequest.Failed, scheduler.download(PAIR))
+    }
+
+    @Test
+    fun reportAFailedDownloadWhenWorkManagerCannotReportItsState() = runTest {
+        doReturn(flow<WorkInfo?> { throw IllegalStateException("database is locked") }).whenever(workManager).getWorkInfoByIdFlow(any())
+
+        assertEquals(LanguagePackDownloadState.Failed(DOWNLOAD_ERROR), scheduler.getDownloadStateFlow(UUID.randomUUID()).first())
+    }
+
+    @Test
+    fun reportTheStateOfTheGivenDownloadOnly() = runTest {
+        isWorkFinishing = true
+        val finished = (scheduler.download(PAIR) as DownloadRequest.Queued).id
+        isWorkFinishing = false
+        val running = (scheduler.download(PAIR) as DownloadRequest.Queued).id
+
+        assertEquals(LanguagePackDownloadState.Downloaded, scheduler.getDownloadStateFlow(finished).first())
+        assertEquals(LanguagePackDownloadState.InProgress(0, 0), scheduler.getDownloadStateFlow(running).first())
     }
 
     @Test
@@ -163,7 +213,7 @@ class LanguagePackSchedulerTest {
 
         runningWorkResult.complete(ListenableWorker.Result.success(workDataOf(FAILURE_REASON_KEY to DOWNLOAD_ERROR.name)))
 
-        val work = workManager.getWorkInfosForUniqueWorkFlow("$WORK_NAME_PREFIX$PAIR").first { infos -> infos.all { it.state.isFinished } }
+        val work = workManager.getWorkInfosForUniqueWorkFlow("$WORK_NAME_PREFIX${PAIR.key}").first { infos -> infos.all { it.state.isFinished } }
         assertEquals(listOf(SUCCEEDED, SUCCEEDED), work.map { it.state })
         assertEquals(LanguagePackDownloadState.Failed(DOWNLOAD_ERROR), scheduler.getDownloadStateFlow(PAIR).first())
     }
@@ -316,16 +366,39 @@ class LanguagePackSchedulerTest {
         assertEquals(listOf(PAIR to REMOVE_IF_CORRUPTED), getQueuedOperations())
     }
 
-    private fun getActiveWork(pair: String): List<WorkInfo> = getAllWork(pair).filterNot { it.state.isFinished }
+    @Test
+    fun installedPairsFlowStartsWithTheInstalledPacks() = runTest {
+        directories.getPackDirectory(PAIR).mkdirs()
 
-    private fun getAllWork(pair: String): List<WorkInfo> = workManager.getWorkInfosForUniqueWork("$WORK_NAME_PREFIX$pair").get()
+        assertEquals(setOf(PAIR), scheduler.getInstalledPairsFlow().first())
+    }
+
+    @Test
+    fun installedPairsFlowReadsTheDiskAgainWhenAnOperationOnAPackChangesState() = runTest {
+        directories.getPackDirectory(PAIR).mkdirs()
+        val installedPairs = mutableListOf<Set<LanguagePair>>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { scheduler.getInstalledPairsFlow().toList(installedPairs) }
+
+        directories.getPackDirectory(OTHER_PAIR).mkdirs()
+        scheduler.confirmDelete(DELETED_PAIR)
+
+        assertEquals(setOf(PAIR, OTHER_PAIR), installedPairs.last())
+        job.cancel()
+    }
+
+    private fun getActiveWork(pair: LanguagePair): List<WorkInfo> = getAllWork(pair).filterNot { it.state.isFinished }
+
+    private fun getAllWork(pair: LanguagePair): List<WorkInfo> = workManager.getWorkInfosForUniqueWork("$WORK_NAME_PREFIX${pair.key}").get()
 
     private fun WorkInfo.isDownload() = LanguagePackDownloadWorker::class.java.name in tags
 
-    private fun getQueuedOperations(): List<Pair<String?, LanguagePackFileOperation>> =
+    private fun getQueuedOperations(): List<Pair<LanguagePair?, LanguagePackFileOperation>> =
         getEnqueuedRequests()
             .filter { it.workSpec.workerClassName == LanguagePackFileWorker::class.java.name }
-            .map { it.workSpec.input.getString(PAIR_KEY) to LanguagePackFileOperation.valueOf(it.workSpec.input.getString(OPERATION_KEY)!!) }
+            .map { request ->
+                val input = request.workSpec.input
+                LanguagePair.fromKey(input.getString(PAIR_KEY)!!) to LanguagePackFileOperation.valueOf(input.getString(OPERATION_KEY)!!)
+            }
 
     private fun getEnqueuedRequests(): List<OneTimeWorkRequest> {
         val requests = argumentCaptor<OneTimeWorkRequest>()
@@ -352,10 +425,10 @@ class LanguagePackSchedulerTest {
     }
 
     private companion object {
-        const val PAIR = "fr-en"
-        const val OTHER_PAIR = "de-en"
-        const val STAGED_PAIR = "es-en"
-        const val DELETED_PAIR = "it-en"
+        val PAIR = LanguagePair("fr", "en")
+        val OTHER_PAIR = LanguagePair("de", "en")
+        val STAGED_PAIR = LanguagePair("es", "en")
+        val DELETED_PAIR = LanguagePair("it", "en")
         const val WORK_NAME_PREFIX = "pageTranslationLanguagePack-"
     }
 }

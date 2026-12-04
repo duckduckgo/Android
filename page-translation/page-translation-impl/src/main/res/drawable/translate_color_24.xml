@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  ~ Copyright (c) 2026 DuckDuckGo
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#F05F2B"
+        android:pathData="M8.182 19H6.625c-2.071 0-3.75-1.679-3.75-3.75V7.375c0-2.071 1.679-3.75 3.75-3.75h9.312c.284 0 .465.305.329.555z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8.625 4.25c.345 0 .625.28.625.625V6h3.125c.345 0 .625.28.625.625s-.28.625-.625.625h-.38c.069 1.883-.49 3.743-1.6 5.294q-.382.535-.838 1.005c.766.514 1.628.893 2.55 1.112.335.08.543.417.463.752-.08.336-.416.544-.752.464-1.173-.278-2.267-.783-3.222-1.474-.976.748-2.108 1.293-3.328 1.59-.336.082-.674-.124-.755-.46-.082-.335.124-.673.459-.755.96-.233 1.854-.645 2.64-1.203q-.496-.483-.914-1.042C5.554 10.996 4.96 9.14 5.002 7.25h-.377C4.28 7.25 4 6.97 4 6.625S4.28 6 4.625 6H8V4.875c0-.345.28-.625.625-.625m-2.373 3c-.042 1.62.464 3.213 1.449 4.536q.395.53.873.979.44-.439.805-.948c.958-1.34 1.434-2.945 1.364-4.567z" />
+    <path
+        android:fillColor="#9E2B08"
+        android:pathData="M16.227 4.25H7C4.929 4.25 3.25 5.929 3.25 8v7c0 2.071 1.679 3.75 3.75 3.75h1.318L7.636 20H7c-2.761 0-5-2.239-5-5V8c0-2.761 2.239-5 5-5h8.646c.569 0 .93.61.658 1.11z" />
+    <path
+        android:fillColor="#4397E0"
+        android:pathData="M17.375 4.875c2.071 0 3.75 1.679 3.75 3.75v7.5c0 2.071-1.679 3.75-3.75 3.75h-9.67l8.181-15z" />
+    <path
+        android:fillColor="#E6F6FF"
+        android:pathData="M16 8c.246 0 .47.145.57.37l4.375 9.75c.142.314 0 .684-.314.825-.315.142-.685 0-.826-.314l-1.526-3.4q-.074.019-.154.019h-4.413l-1.517 3.38c-.141.316-.51.457-.826.315-.315-.141-.455-.51-.314-.826l4.375-9.75.02-.041c.11-.201.32-.328.55-.328m-1.727 6h3.454L16 10.152z" />
+    <path
+        android:fillColor="#045EB2"
+        android:pathData="M17 4c2.761 0 5 2.239 5 5v7c0 2.761-2.239 5-5 5H8.354c-.57 0-.93-.61-.658-1.11l.077-.14H17c2.07 0 3.75-1.679 3.75-3.75V9c0-2.071-1.68-3.75-3.75-3.75h-1.318L16.363 4z" />
+</vector>

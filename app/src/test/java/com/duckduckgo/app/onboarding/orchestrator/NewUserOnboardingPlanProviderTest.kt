@@ -25,7 +25,9 @@ import com.duckduckgo.app.onboarding.CustomAiOnboardingPixelName
 import com.duckduckgo.app.onboarding.CustomAiOnboardingResolver
 import com.duckduckgo.app.onboarding.DuckAiOnboardingAvailability
 import com.duckduckgo.app.onboarding.DuckAiOnboardingDemo
+import com.duckduckgo.app.onboarding.FakeOnboardingDuckAiModelChoice
 import com.duckduckgo.app.onboarding.FakeOnboardingSingleChoiceDataPlugin
+import com.duckduckgo.app.onboarding.OnboardingExperimentMetrics
 import com.duckduckgo.app.onboarding.OnboardingInputScreenLaunchTarget
 import com.duckduckgo.app.onboarding.OnboardingPasswordImportExperimentManager
 import com.duckduckgo.app.onboarding.OnboardingPasswordImportExperimentManager.OnboardingPasswordImportVariant
@@ -33,14 +35,13 @@ import com.duckduckgo.app.onboarding.OnboardingPreference
 import com.duckduckgo.app.onboarding.OnboardingPreferenceCatalog
 import com.duckduckgo.app.onboarding.OnboardingPrivacyConfigPersistedGate
 import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentManager
-import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentManager.SegmentedOnboardingExperimentVariant
-import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentMetrics
 import com.duckduckgo.app.onboarding.TestOption
 import com.duckduckgo.app.onboarding.store.OnboardingStore
 import com.duckduckgo.app.onboarding.ui.page.ComparisonChartConfig
 import com.duckduckgo.app.onboarding.ui.page.OnboardingPixelAction
 import com.duckduckgo.app.onboarding.ui.page.OnboardingPixelSender
 import com.duckduckgo.app.onboarding.ui.page.PasswordImportErrorAction
+import com.duckduckgo.app.onboarding.ui.page.extendedonboarding.ExtendedOnboardingFeatureToggles
 import com.duckduckgo.app.onboarding.ui.page.welcome.ContentConfig
 import com.duckduckgo.app.onboarding.ui.page.welcome.DownloadReasonSelection
 import com.duckduckgo.app.onboarding.ui.page.welcome.TextConfig
@@ -62,7 +63,6 @@ import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_AI_M
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_AI_SEARCH
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_AI_TOGGLE_MODE
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_DUCK_AI
-import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_SERP
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_QUICK_SETUP
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_SEARCH_CHAT_TOGGLE
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_SEARCH_EXPERIENCE
@@ -80,7 +80,9 @@ import com.duckduckgo.common.utils.plugins.ActivePluginPoint
 import com.duckduckgo.devicemigration.api.DeviceMigration
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.impl.wideevents.InputScreenOnboardingWideEvent
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
+import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.nextsteps.api.NextSteps
 import com.duckduckgo.onboarding.api.LinearOnboardingState
 import com.duckduckgo.onboarding.api.LinearOnboardingState.Completed
@@ -133,14 +135,15 @@ class NewUserOnboardingPlanProviderTest {
     private val customAiOnboardingResolver: CustomAiOnboardingResolver = mock()
     private val duckAiOnboardingDemo: DuckAiOnboardingDemo = mock()
     private val segmentedOnboardingExperiment: SegmentedOnboardingExperimentManager = mock()
-    private val segmentedOnboardingMetrics: SegmentedOnboardingExperimentMetrics = mock()
+    private val onboardingExperimentMetrics: OnboardingExperimentMetrics = mock()
     private val nextSteps: NextSteps = mock()
     private val privacyConfigPersistedGate: OnboardingPrivacyConfigPersistedGate = mock()
     private val onboardingPreferenceCatalog: OnboardingPreferenceCatalog = mock {
         onBlocking { offer(any()) } doReturn emptyList()
     }
-    private val providerOptions = listOf(TestOption("openai"), TestOption("anthropic"), TestOption("mistral"))
-    private val modelProviderPlugin = FakeOnboardingSingleChoiceDataPlugin(options = providerOptions)
+    private val providerOptions = listOf(TestOption("openai"), TestOption("anthropic"), TestOption("gemma"))
+    private val duckAiModelChoice = FakeOnboardingDuckAiModelChoice(options = providerOptions)
+    private val extendedOnboardingFeatureToggles = FakeFeatureToggleFactory.create(ExtendedOnboardingFeatureToggles::class.java)
     private val togglePositionOptions = listOf(TestOption("duckAI"), TestOption("lastUsed"))
     private val togglePositionPlugin = FakeOnboardingSingleChoiceDataPlugin(
         id = OnboardingSingleChoiceDataPlugin.Id.DuckAiNewTabTogglePosition,
@@ -152,7 +155,7 @@ class NewUserOnboardingPlanProviderTest {
         options = duckAiStateOptions,
     )
     private var singleChoicePlugins: List<OnboardingSingleChoiceDataPlugin> =
-        listOf(modelProviderPlugin, togglePositionPlugin, duckAiStatePlugin)
+        listOf(togglePositionPlugin, duckAiStatePlugin)
     private val singleChoiceDataPlugins = object : ActivePluginPoint<OnboardingSingleChoiceDataPlugin> {
         override suspend fun getPlugins(): Collection<OnboardingSingleChoiceDataPlugin> = singleChoicePlugins
     }
@@ -180,7 +183,7 @@ class NewUserOnboardingPlanProviderTest {
             whenever(appBuildConfig.isAppReinstall()).thenReturn(false)
             whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(false)
             whenever(customAiOnboardingResolver.resolve()).thenReturn(false)
-            whenever(segmentedOnboardingExperiment.enroll()).thenReturn(null)
+            whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(false)
             whenever(passwordImportExperiment.enroll()).thenReturn(null)
             whenever(privacyConfigPersistedGate.awaitPersisted()).thenReturn(true)
         }
@@ -204,12 +207,14 @@ class NewUserOnboardingPlanProviderTest {
             customAiOnboardingResolver = customAiOnboardingResolver,
             duckAiOnboardingDemo = duckAiOnboardingDemo,
             segmentedOnboardingExperimentManager = segmentedOnboardingExperiment,
-            segmentedOnboardingExperimentMetrics = segmentedOnboardingMetrics,
+            onboardingExperimentMetrics = onboardingExperimentMetrics,
             nextSteps = nextSteps,
             onboardingPrivacyConfigPersistedGate = privacyConfigPersistedGate,
             onboardingPasswordImportExperimentManager = passwordImportExperiment,
             onboardingPreferenceCatalog = onboardingPreferenceCatalog,
             singleChoiceDataPlugins = singleChoiceDataPlugins,
+            duckAiModelChoice = duckAiModelChoice,
+            extendedOnboardingFeatureToggles = extendedOnboardingFeatureToggles,
             deviceMigration = deviceMigration,
             appCoroutineScope = coroutineRule.testScope,
         )
@@ -320,6 +325,7 @@ class NewUserOnboardingPlanProviderTest {
         verify(pixel).fire(PREONBOARDING_CHOOSE_BROWSER_PRESSED, mapOf(PixelParameter.DEFAULT_BROWSER to "false"))
         assertStep(NewUserOnboardingStepIds.DEFAULT_BROWSER_PROMPT)
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
+        verify(onboardingExperimentMetrics, never()).fireDefaultBrowserSetMetric()
         assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
         orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_BOTTOM))
         verify(settingsDataStore).omnibarType = OmnibarType.SINGLE_BOTTOM
@@ -344,7 +350,7 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when enrolled in the segmented treatment then reaches the download reason step`() = runTest {
-        whenever(segmentedOnboardingExperiment.enroll()).thenReturn(SegmentedOnboardingExperimentVariant.TREATMENT)
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
         start()
         assertStep(NewUserOnboardingStepIds.INTRO_ANIMATION)
         orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
@@ -377,7 +383,7 @@ class NewUserOnboardingPlanProviderTest {
 
         orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.AI_CHAT))
 
-        verify(segmentedOnboardingMetrics).fireDownloadReasonSelectedMetric(DownloadReasonSelection.AI_CHAT)
+        verify(onboardingExperimentMetrics).fireDownloadReasonSelectedMetric(DownloadReasonSelection.AI_CHAT)
     }
 
     @Test
@@ -386,7 +392,7 @@ class NewUserOnboardingPlanProviderTest {
 
         orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(selection = null))
 
-        verify(segmentedOnboardingMetrics).fireDownloadReasonSelectedMetric(DownloadReasonSelection.SEARCH)
+        verify(onboardingExperimentMetrics).fireDownloadReasonSelectedMetric(DownloadReasonSelection.SEARCH)
     }
 
     private suspend fun startSegmentedAtAiProviderChoice() {
@@ -403,7 +409,7 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     private suspend fun startSegmentedAtDownloadReason() {
-        whenever(segmentedOnboardingExperiment.enroll()).thenReturn(SegmentedOnboardingExperimentVariant.TREATMENT)
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
         start()
         orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
         orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
@@ -495,7 +501,7 @@ class NewUserOnboardingPlanProviderTest {
         assertEquals(
             Completed(
                 rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID,
-                result = NewUserOnboardingResult.LaunchChat(prompt = "why is privacy hard"),
+                result = NewUserOnboardingResult.LaunchChat(prompt = "why is privacy hard", model = providerOptions.first()),
             ),
             orchestrator.state.value,
         )
@@ -504,16 +510,16 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when the segmented plan is built then the single choice options are prefetched`() = runTest {
-        whenever(segmentedOnboardingExperiment.enroll()).thenReturn(SegmentedOnboardingExperimentVariant.TREATMENT)
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
 
         start()
 
-        assertEquals(1, modelProviderPlugin.prefetchCount)
+        assertEquals(1, duckAiModelChoice.prefetchCount)
         assertEquals(1, togglePositionPlugin.prefetchCount)
     }
 
     @Test
-    fun `when the provider step is reached then it offers the plugin options`() = runTest {
+    fun `when the provider step is reached then it offers the model choice options`() = runTest {
         startSegmentedAtAiProviderChoice()
 
         val step = (orchestrator.state.value as InProgress).currentStep as NewUserOnboardingActivityStep
@@ -528,30 +534,55 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when a provider is confirmed then it is applied to the plugin that offered it`() = runTest {
+    fun `when a model is confirmed then the chat the run finishes on carries it`() = runTest {
         startSegmentedAtAiProviderChoice()
 
-        orchestrator.onEvent(NewUserOnboardingEvent.SingleChoiceConfirmed(providerOptions[1]))
-
-        assertEquals(listOf(providerOptions[1]), modelProviderPlugin.applied)
+        orchestrator.onEvent(NewUserOnboardingEvent.SingleChoiceConfirmed(providerOptions[2]))
         assertStep(NewUserOnboardingStepIds.TOGGLE_POSITION)
-    }
+        orchestrator.onEvent(NewUserOnboardingEvent.SingleChoiceConfirmed(togglePositionOptions.first()))
+        orchestrator.onEvent(NewUserOnboardingEvent.AddressBarConfirmed(OmnibarType.SINGLE_TOP))
+        orchestrator.onEvent(NewUserOnboardingEvent.InputDemoQuerySubmitted(query = "hi", isChat = true, fromSuggestion = false))
 
-    @Test
-    fun `when no plugin offers the provider choice then the step is skipped`() = runTest {
-        singleChoicePlugins = listOf(togglePositionPlugin)
-
-        startSegmentedAtAiProviderChoice()
-
-        assertStep(NewUserOnboardingStepIds.TOGGLE_POSITION)
-    }
-
-    @Test
-    fun `when only one provider is offered then the step is skipped`() = runTest {
-        singleChoicePlugins = listOf(
-            FakeOnboardingSingleChoiceDataPlugin(options = listOf(TestOption("openai"))),
-            togglePositionPlugin,
+        assertEquals(
+            Completed(
+                rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID,
+                result = NewUserOnboardingResult.LaunchChat(prompt = "hi", model = providerOptions[2]),
+            ),
+            orchestrator.state.value,
         )
+    }
+
+    @Test
+    fun `when the model choice is turned off remotely then the step is skipped`() = runTest {
+        extendedOnboardingFeatureToggles.duckAiModelChoice().setRawStoredState(State(enable = false))
+
+        startSegmentedAtAiProviderChoice()
+
+        assertStep(NewUserOnboardingStepIds.TOGGLE_POSITION)
+    }
+
+    @Test
+    fun `when the model choice is turned off remotely then its options are not prefetched`() = runTest {
+        extendedOnboardingFeatureToggles.duckAiModelChoice().setRawStoredState(State(enable = false))
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
+
+        start()
+
+        assertEquals(0, duckAiModelChoice.prefetchCount)
+    }
+
+    @Test
+    fun `when no model choice is offered then the step is skipped`() = runTest {
+        duckAiModelChoice.options = emptyList()
+
+        startSegmentedAtAiProviderChoice()
+
+        assertStep(NewUserOnboardingStepIds.TOGGLE_POSITION)
+    }
+
+    @Test
+    fun `when only one model is offered then the step is skipped`() = runTest {
+        duckAiModelChoice.options = listOf(TestOption("openai"))
 
         startSegmentedAtAiProviderChoice()
 
@@ -581,7 +612,7 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when no plugin offers the toggle position choice then the step is skipped`() = runTest {
-        singleChoicePlugins = listOf(modelProviderPlugin)
+        singleChoicePlugins = emptyList()
 
         startSegmentedAtAiProviderChoice()
         orchestrator.onEvent(NewUserOnboardingEvent.SingleChoiceConfirmed(providerOptions.first()))
@@ -768,7 +799,7 @@ class NewUserOnboardingPlanProviderTest {
 
     @Test
     fun `when no plugin offers the duck ai state choice then the step is skipped`() = runTest {
-        singleChoicePlugins = listOf(modelProviderPlugin, togglePositionPlugin)
+        singleChoicePlugins = listOf(togglePositionPlugin)
 
         startSegmentedAtDuckAiState()
 
@@ -794,7 +825,7 @@ class NewUserOnboardingPlanProviderTest {
         assertEquals(
             Completed(
                 rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID,
-                result = NewUserOnboardingResult.LaunchChat(prompt = "why is privacy hard"),
+                result = NewUserOnboardingResult.LaunchChat(prompt = "why is privacy hard", model = providerOptions.first()),
             ),
             orchestrator.state.value,
         )
@@ -813,11 +844,9 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when on the segmented search path then walks the full plan to completed`() = runTest {
         whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(true)
-        val offeredRows = listOf(
-            preferenceRow(OnboardingPreference.SEARCH_HISTORY, initiallyEnabled = false),
-            preferenceRow(OnboardingPreference.SAFE_SEARCH, initiallyEnabled = true),
+        whenever(onboardingPreferenceCatalog.offer(any())).thenReturn(
+            listOf(preferenceRow(OnboardingPreference.SEARCH_ASSIST, initiallyEnabled = false)),
         )
-        whenever(onboardingPreferenceCatalog.offer(any())).thenReturn(offeredRows)
         startSegmentedAtDownloadReason()
 
         orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
@@ -825,24 +854,6 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
         assertStep(NewUserOnboardingStepIds.DEFAULT_BROWSER_PROMPT)
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        assertStep(NewUserOnboardingStepIds.PREFERENCE_SELECTOR)
-        val selectorStep = (orchestrator.state.value as InProgress).currentStep as NewUserOnboardingActivityStep
-        assertEquals(
-            NewUserOnboardingActivityDialog.PreferenceSelector(
-                titleRes = R.string.searchPathPreferenceSelectorTitle,
-                rows = offeredRows,
-            ),
-            selectorStep.resolveDialog(),
-        )
-        orchestrator.onEvent(
-            NewUserOnboardingEvent.PreferenceSelectorConfirmed(
-                mapOf(
-                    OnboardingPreference.SEARCH_HISTORY to true,
-                    OnboardingPreference.SAFE_SEARCH to true,
-                ),
-            ),
-        )
-        verify(onboardingPreferenceCatalog, never()).apply(any())
         assertStep(NewUserOnboardingStepIds.INPUT_SCREEN)
         orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = false))
         verify(onboardingStore).setDownloadReason(DownloadReasonSelection.SEARCH)
@@ -863,26 +874,7 @@ class NewUserOnboardingPlanProviderTest {
             Completed(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID, result = NewUserOnboardingResult.LaunchSearch(query = "weather")),
             orchestrator.state.value,
         )
-        verify(onboardingPreferenceCatalog).apply(
-            mapOf(
-                OnboardingPreference.SEARCH_HISTORY to true,
-                OnboardingPreference.SAFE_SEARCH to true,
-            ),
-        )
-    }
-
-    @Test
-    fun `when no preference is available then the selector is skipped and the search path is persisted`() = runTest {
-        startSegmentedAtDownloadReason()
-
-        orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
-        orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        assertStep(NewUserOnboardingStepIds.INPUT_SCREEN)
-        orchestrator.onEvent(NewUserOnboardingEvent.InputModeConfirmed(withAi = true))
-
-        verify(onboardingStore).setDownloadReason(DownloadReasonSelection.SEARCH)
-        assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
+        verify(onboardingPreferenceCatalog, never()).apply(any())
     }
 
     @Test
@@ -960,8 +952,8 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when the segmented control variant then builds the default plan`() = runTest {
-        whenever(segmentedOnboardingExperiment.enroll()).thenReturn(SegmentedOnboardingExperimentVariant.CONTROL)
+    fun `when segmented onboarding is disabled then builds the default plan`() = runTest {
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(false)
         start()
         orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
         orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
@@ -970,11 +962,54 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when custom ai path wins then the segmented experiment is never enrolled`() = runTest {
+    fun `when custom ai path wins then segmented onboarding is never checked`() = runTest {
         whenever(customAiOnboardingResolver.resolve()).thenReturn(true)
         start()
 
-        verify(segmentedOnboardingExperiment, never()).enroll()
+        verify(segmentedOnboardingExperiment, never()).isEnabled()
+    }
+
+    @Test
+    fun `when segmented onboarding and can restore then restoring advances to the download reason step`() = runTest {
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
+        whenever(syncAutoRestore.canRestore()).thenReturn(true)
+        start()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.SYNC_RESTORE)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.RestoreRequested)
+
+        verify(syncAutoRestore).restoreSyncAccount()
+        assertStep(NewUserOnboardingStepIds.DOWNLOAD_REASON)
+    }
+
+    @Test
+    fun `when segmented onboarding and sync restore is skipped then switches to quick setup`() = runTest {
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
+        whenever(syncAutoRestore.canRestore()).thenReturn(true)
+        start()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.SYNC_RESTORE)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.SkipRequested)
+
+        assertStep(NewUserOnboardingStepIds.QUICK_SETUP)
+    }
+
+    @Test
+    fun `when segmented onboarding and reinstall user then continuing advances to the download reason step`() = runTest {
+        whenever(segmentedOnboardingExperiment.isEnabled()).thenReturn(true)
+        whenever(appBuildConfig.isAppReinstall()).thenReturn(true)
+        start()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.INITIAL_REINSTALL_USER)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+
+        assertStep(NewUserOnboardingStepIds.DOWNLOAD_REASON)
     }
 
     @Test
@@ -1181,6 +1216,7 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // initial
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         verify(pixel).fire(PREONBOARDING_CHOOSE_BROWSER_PRESSED, mapOf(PixelParameter.DEFAULT_BROWSER to "true"))
+        verify(onboardingExperimentMetrics, never()).fireDefaultBrowserSetMetric()
         // default_browser_prompt precondition false -> skipped -> address bar still shown.
         assertStep(NewUserOnboardingStepIds.ADDRESS_BAR_POSITION)
     }
@@ -1623,6 +1659,7 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked) // comparison_chart
         orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = true))
         verify(onboardingPixelSender).fire(ONBOARDING_SET_DEFAULT, OnboardingPixelAction.SetDefaultConfirmed(isDdgDefault = true))
+        verify(onboardingExperimentMetrics).fireDefaultBrowserSetMetric()
     }
 
     @Test
@@ -1823,9 +1860,9 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun whenSegmentedSearchPlanAndNoWidgetThenWidgetStepsBetweenPreferencesAndInputScreen() = runTest {
+    fun whenSegmentedSearchPlanAndNoWidgetThenWidgetStepsBetweenDefaultBrowserAndInputScreen() = runTest {
         val ids = segmentedPlanStepIds(DownloadReasonSelection.SEARCH)
-        assertWidgetStepsBetween(ids, NewUserOnboardingStepIds.PREFERENCE_SELECTOR, NewUserOnboardingStepIds.INPUT_SCREEN)
+        assertWidgetStepsBetween(ids, NewUserOnboardingStepIds.DEFAULT_BROWSER_PROMPT, NewUserOnboardingStepIds.INPUT_SCREEN)
     }
 
     @Test
@@ -1844,6 +1881,110 @@ class NewUserOnboardingPlanProviderTest {
     fun whenSegmentedBlockAdsPlanAndNoWidgetThenWidgetStepsBetweenPreferencesAndInputScreen() = runTest {
         val ids = segmentedPlanStepIds(DownloadReasonSelection.BLOCK_ADS)
         assertWidgetStepsBetween(ids, NewUserOnboardingStepIds.PREFERENCE_SELECTOR, NewUserOnboardingStepIds.INPUT_SCREEN)
+    }
+
+    private val passwordImportStepIds = listOf(
+        NewUserOnboardingStepIds.PASSWORD_IMPORT,
+        NewUserOnboardingStepIds.PASSWORD_IMPORT_LAUNCH,
+        NewUserOnboardingStepIds.PASSWORD_IMPORT_COMPLETE,
+    )
+
+    private fun assertPasswordImportStepsRightAfterWidgetSteps(ids: List<String>) {
+        val afterWidget = ids.indexOf(NewUserOnboardingStepIds.ADD_WIDGET) + 1
+        assertEquals(passwordImportStepIds, ids.subList(afterWidget, afterWidget + passwordImportStepIds.size))
+    }
+
+    private suspend fun segmentedPlanStepIds(reason: DownloadReasonSelection, variant: OnboardingPasswordImportVariant?): List<String> {
+        whenever(passwordImportExperiment.enroll()).thenReturn(variant)
+        return segmentedPlanStepIds(reason)
+    }
+
+    private fun assertNoPasswordImportSteps(ids: List<String>) {
+        assertTrue(ids.toString(), ids.none { it in passwordImportStepIds })
+    }
+
+    @Test
+    fun whenDefaultPlanInPasswordImportTreatmentThenNoImportSteps() = runTest {
+        whenever(passwordImportExperiment.enroll()).thenReturn(OnboardingPasswordImportVariant.TREATMENT)
+        assertNoPasswordImportSteps(stepIds())
+    }
+
+    @Test
+    fun whenSegmentedSearchPathInPasswordImportTreatmentThenImportStepsFollowWidgetSteps() = runTest {
+        assertPasswordImportStepsRightAfterWidgetSteps(
+            segmentedPlanStepIds(DownloadReasonSelection.SEARCH, OnboardingPasswordImportVariant.TREATMENT),
+        )
+    }
+
+    @Test
+    fun whenSegmentedSearchPathInPasswordImportControlThenNoImportSteps() = runTest {
+        assertNoPasswordImportSteps(segmentedPlanStepIds(DownloadReasonSelection.SEARCH, OnboardingPasswordImportVariant.CONTROL))
+    }
+
+    @Test
+    fun whenSegmentedSearchPathNotEnrolledInPasswordImportThenNoImportSteps() = runTest {
+        assertNoPasswordImportSteps(segmentedPlanStepIds(DownloadReasonSelection.SEARCH, variant = null))
+    }
+
+    @Test
+    fun whenSegmentedAiPathInPasswordImportTreatmentThenImportStepsFollowWidgetSteps() = runTest {
+        assertPasswordImportStepsRightAfterWidgetSteps(
+            segmentedPlanStepIds(DownloadReasonSelection.AI_CHAT, OnboardingPasswordImportVariant.TREATMENT),
+        )
+    }
+
+    @Test
+    fun whenSegmentedAiPathInPasswordImportControlThenNoImportSteps() = runTest {
+        assertNoPasswordImportSteps(segmentedPlanStepIds(DownloadReasonSelection.AI_CHAT, OnboardingPasswordImportVariant.CONTROL))
+    }
+
+    @Test
+    fun whenSegmentedAiPathNotEnrolledInPasswordImportThenNoImportSteps() = runTest {
+        assertNoPasswordImportSteps(segmentedPlanStepIds(DownloadReasonSelection.AI_CHAT, variant = null))
+    }
+
+    @Test
+    fun whenSegmentedNoAiPathInPasswordImportTreatmentThenImportStepsFollowWidgetSteps() = runTest {
+        assertPasswordImportStepsRightAfterWidgetSteps(
+            segmentedPlanStepIds(DownloadReasonSelection.NO_AI, OnboardingPasswordImportVariant.TREATMENT),
+        )
+    }
+
+    @Test
+    fun whenSegmentedNoAiPathInPasswordImportControlThenNoImportSteps() = runTest {
+        assertNoPasswordImportSteps(segmentedPlanStepIds(DownloadReasonSelection.NO_AI, OnboardingPasswordImportVariant.CONTROL))
+    }
+
+    @Test
+    fun whenSegmentedNoAiPathNotEnrolledInPasswordImportThenNoImportSteps() = runTest {
+        assertNoPasswordImportSteps(segmentedPlanStepIds(DownloadReasonSelection.NO_AI, variant = null))
+    }
+
+    @Test
+    fun whenSegmentedBlockAdsPathInPasswordImportTreatmentThenImportStepsFollowWidgetSteps() = runTest {
+        assertPasswordImportStepsRightAfterWidgetSteps(
+            segmentedPlanStepIds(DownloadReasonSelection.BLOCK_ADS, OnboardingPasswordImportVariant.TREATMENT),
+        )
+    }
+
+    @Test
+    fun whenSegmentedBlockAdsPathInPasswordImportControlThenNoImportSteps() = runTest {
+        assertNoPasswordImportSteps(segmentedPlanStepIds(DownloadReasonSelection.BLOCK_ADS, OnboardingPasswordImportVariant.CONTROL))
+    }
+
+    @Test
+    fun whenSegmentedBlockAdsPathNotEnrolledInPasswordImportThenNoImportSteps() = runTest {
+        assertNoPasswordImportSteps(segmentedPlanStepIds(DownloadReasonSelection.BLOCK_ADS, variant = null))
+    }
+
+    @Test
+    fun whenSegmentedPlanBuiltThenPasswordImportEnrolledOnceBeforeAnyPathIsChosen() = runTest {
+        startSegmentedAtDownloadReason()
+        verify(passwordImportExperiment, times(1)).enroll()
+
+        orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
+
+        verify(passwordImportExperiment, times(1)).enroll()
     }
 
     @Test
@@ -1890,15 +2031,15 @@ class NewUserOnboardingPlanProviderTest {
 
     // endregion
 
-    private suspend fun startAtPasswordImportLaunch() {
+    private suspend fun startAtPasswordImport() {
         whenever(passwordImportExperiment.enroll()).thenReturn(OnboardingPasswordImportVariant.TREATMENT)
-        start()
-        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
-        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
-        orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
+        startSegmentedAtTogglePosition()
+        orchestrator.onEvent(NewUserOnboardingEvent.SingleChoiceConfirmed(togglePositionOptions.first()))
         assertStep(NewUserOnboardingStepIds.PASSWORD_IMPORT)
+    }
+
+    private suspend fun startAtPasswordImportLaunch() {
+        startAtPasswordImport()
         orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportRequested)
         assertStep(NewUserOnboardingStepIds.PASSWORD_IMPORT_LAUNCH)
     }
@@ -1907,7 +2048,7 @@ class NewUserOnboardingPlanProviderTest {
     fun `when the password import fails transiently then goes back to the import step`() = runTest {
         startAtPasswordImportLaunch()
 
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.TRANSIENT_ERROR))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.TRANSIENT_ERROR))
 
         assertStep(NewUserOnboardingStepIds.PASSWORD_IMPORT)
         verify(onboardingPixelSender).fire(
@@ -1920,7 +2061,7 @@ class NewUserOnboardingPlanProviderTest {
     fun `when the import is cancelled from the web flow then reports nothing`() = runTest {
         startAtPasswordImportLaunch()
 
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.CANCELLED))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.CANCELLED))
 
         assertStep(NewUserOnboardingStepIds.PASSWORD_IMPORT)
         verify(onboardingPixelSender, never()).fire(eq(ONBOARDING_PASSWORD_IMPORT_ERROR), any())
@@ -1929,7 +2070,7 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when the retry alert is retried then reports it to the error pixel and returns to the launch step`() = runTest {
         startAtPasswordImportLaunch()
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.TRANSIENT_ERROR))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.TRANSIENT_ERROR))
 
         orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportErrorRetryRequested)
 
@@ -1945,7 +2086,7 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when the retry alert is cancelled then reports it to the error pixel and skips past the import`() = runTest {
         startAtPasswordImportLaunch()
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.TRANSIENT_ERROR))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.TRANSIENT_ERROR))
 
         orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportErrorCancelled)
 
@@ -1960,7 +2101,7 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when the import is requested again after a transient failure then returns to the launch step`() = runTest {
         startAtPasswordImportLaunch()
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.TRANSIENT_ERROR))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.TRANSIENT_ERROR))
 
         orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportRequested)
 
@@ -1970,7 +2111,7 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when the import is skipped after a transient failure then skips past the import and its outcome step`() = runTest {
         startAtPasswordImportLaunch()
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.TRANSIENT_ERROR))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.TRANSIENT_ERROR))
 
         orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportSkipped)
 
@@ -1981,7 +2122,7 @@ class NewUserOnboardingPlanProviderTest {
     fun `when the password import fails permanently then advances to the outcome step`() = runTest {
         startAtPasswordImportLaunch()
 
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.PERMANENT_ERROR))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.PERMANENT_ERROR))
 
         assertStep(NewUserOnboardingStepIds.PASSWORD_IMPORT_COMPLETE)
     }
@@ -1989,7 +2130,7 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when the import outcome is reported more than once then reports it to telemetry once`() = runTest {
         startAtPasswordImportLaunch()
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.SUCCESS))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.SUCCESS))
         assertStep(NewUserOnboardingStepIds.PASSWORD_IMPORT_COMPLETE)
 
         // The outcome card resolves itself every time it is presented, so it can report an outcome it already reported.
@@ -2002,7 +2143,7 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when the outcome step is presented before the import is parsed then reports nothing yet`() = runTest {
         startAtPasswordImportLaunch()
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.SUCCESS))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.SUCCESS))
 
         orchestrator.onEvent(NewUserOnboardingEvent.Presented)
 
@@ -2013,7 +2154,7 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when the import completed screen is continued then reports the click to the complete pixel`() = runTest {
         startAtPasswordImportLaunch()
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.SUCCESS))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.SUCCESS))
         orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportParsed(PasswordImportResult.Terminal.Imported(imported = 3, skipped = 1)))
 
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
@@ -2025,7 +2166,7 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when the import is parsed as failed then reports a permanent error`() = runTest {
         startAtPasswordImportLaunch()
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.SUCCESS))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.SUCCESS))
 
         orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportParsed(PasswordImportResult.Terminal.Failed))
 
@@ -2038,7 +2179,7 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when the failed screen is presented and continued then both are reported to the error pixel`() = runTest {
         startAtPasswordImportLaunch()
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.PERMANENT_ERROR))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.PERMANENT_ERROR))
 
         orchestrator.onEvent(NewUserOnboardingEvent.Presented)
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
@@ -2056,7 +2197,7 @@ class NewUserOnboardingPlanProviderTest {
     @Test
     fun `when the import outcome is reported then the outcome step seeds its card with it`() = runTest {
         startAtPasswordImportLaunch()
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.SUCCESS))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.SUCCESS))
         assertEquals(
             NewUserOnboardingActivityDialog.ImportComplete(PasswordImportResult.InProgress),
             currentDialog(),
@@ -2075,7 +2216,7 @@ class NewUserOnboardingPlanProviderTest {
     fun `when the password import fails permanently then the outcome step seeds its card as failed`() = runTest {
         startAtPasswordImportLaunch()
 
-        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportWebFlowFinished(PasswordImportOutcome.PERMANENT_ERROR))
+        orchestrator.onEvent(NewUserOnboardingEvent.PasswordImportFinished(PasswordImportOutcome.PERMANENT_ERROR))
 
         assertEquals(NewUserOnboardingActivityDialog.ImportComplete(PasswordImportResult.Terminal.Failed), currentDialog())
     }
@@ -2113,31 +2254,6 @@ class NewUserOnboardingPlanProviderTest {
                 OnboardingPixelAction.DownloadReasonClicked(DownloadReasonSelection.BLOCK_ADS),
             )
         }
-    }
-
-    @Test
-    fun `when the search path preferences are confirmed then fires the serp preferences pixel`() = runTest {
-        val selections = mapOf(
-            OnboardingPreference.SEARCH_HISTORY to true,
-            OnboardingPreference.SAFE_SEARCH to false,
-        )
-        whenever(onboardingPreferenceCatalog.offer(any())).thenReturn(
-            listOf(
-                preferenceRow(OnboardingPreference.SEARCH_HISTORY, initiallyEnabled = true),
-                preferenceRow(OnboardingPreference.SAFE_SEARCH, initiallyEnabled = true),
-            ),
-        )
-        startSegmentedAtDownloadReason()
-        orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
-        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
-        orchestrator.onEvent(NewUserOnboardingEvent.DefaultBrowserPromptFinished(isDefaultBrowser = false))
-        assertStep(NewUserOnboardingStepIds.PREFERENCE_SELECTOR)
-        orchestrator.onEvent(NewUserOnboardingEvent.Presented)
-
-        orchestrator.onEvent(NewUserOnboardingEvent.PreferenceSelectorConfirmed(selections))
-
-        verify(onboardingPixelSender).fire(ONBOARDING_PREFERENCES_SERP, OnboardingPixelAction.Shown)
-        verify(onboardingPixelSender).fire(ONBOARDING_PREFERENCES_SERP, OnboardingPixelAction.PreferencesClicked(selections))
     }
 
     @Test

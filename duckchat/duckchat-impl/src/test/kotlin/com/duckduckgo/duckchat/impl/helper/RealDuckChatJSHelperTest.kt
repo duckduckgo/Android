@@ -48,6 +48,8 @@ import com.duckduckgo.duckchat.impl.attention.DuckAiResponseAttentionTracker
 import com.duckduckgo.duckchat.impl.clienttools.AiChatBrowserToolsFeature
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionDecision
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionGate
+import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionPath
+import com.duckduckgo.duckchat.impl.clienttools.ClientToolPixels
 import com.duckduckgo.duckchat.impl.clienttools.FakeClientTool
 import com.duckduckgo.duckchat.impl.clienttools.FakeClientToolPluginPoint
 import com.duckduckgo.duckchat.impl.clienttools.FakeDuckAiHostProvider
@@ -57,6 +59,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckAiChatHistoryFeature
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.DUCK_CHAT_FEATURE_NAME
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.METHOD_GET_PAGE_CONTEXT
+import com.duckduckgo.duckchat.impl.models.UserDefaultModelRepository
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
@@ -164,13 +167,15 @@ class RealDuckChatJSHelperTest {
 
     private val fakeClientTool = FakeClientTool(name = "listOpenTabs", enabled = false)
     private val allowingPermissionGate: ClientToolPermissionGate = mock {
-        onBlocking { decide(any(), any(), anyOrNull()) } doReturn ClientToolPermissionDecision.ALLOWED
+        onBlocking { decide(any(), any(), anyOrNull()) } doReturn ClientToolPermissionDecision.Allowed(ClientToolPermissionPath.AUTO)
     }
     private val clientToolsExecutor = RealClientToolsExecutor(
         tools = FakeClientToolPluginPoint(fakeClientTool),
         permissionGate = allowingPermissionGate,
         duckAiHostProvider = FakeDuckAiHostProvider(),
         browserToolsFeature = FakeFeatureToggleFactory.create(AiChatBrowserToolsFeature::class.java),
+        pixels = ClientToolPixels(mock()),
+        timeProvider = mock(),
     )
 
     private val testee = RealDuckChatJSHelper(
@@ -206,6 +211,7 @@ class RealDuckChatJSHelperTest {
         tabSessions = tabSessions,
         newChatHintsUsage = newChatHintsUsage,
         clientToolsExecutor = clientToolsExecutor,
+        userDefaultModelSetting = UserDefaultModelRepository(lazy { mock() }, mockDuckChatFeature),
     )
 
     init {
@@ -608,6 +614,36 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
+    fun whenGetAIChatNativeConfigValuesAndSimplifiedPromptBoxEnabledThenSupportsCustomizeResponsesInSettings() = runTest {
+        mockDuckChatFeature.unifiedToggleInputSimplifiedPromptBox().setRawStoredState(Toggle.State(enable = true))
+
+        val result = testee.processJsCallbackMessage(
+            "aiChat",
+            "getAIChatNativeConfigValues",
+            "123",
+            null,
+            pageContext = viewModel.updatedPageContext,
+        )
+
+        assertTrue(result!!.params.getBoolean("supportsCustomizeResponsesInSettings"))
+    }
+
+    @Test
+    fun whenGetAIChatNativeConfigValuesAndSimplifiedPromptBoxDisabledThenCustomizeResponsesCapabilityIsOmitted() = runTest {
+        mockDuckChatFeature.unifiedToggleInputSimplifiedPromptBox().setRawStoredState(Toggle.State(enable = false))
+
+        val result = testee.processJsCallbackMessage(
+            "aiChat",
+            "getAIChatNativeConfigValues",
+            "123",
+            null,
+            pageContext = viewModel.updatedPageContext,
+        )
+
+        assertFalse(result!!.params.has("supportsCustomizeResponsesInSettings"))
+    }
+
+    @Test
     fun whenGetAIChatNativeConfigValuesAndAllUsageWarningGatesPassThenSupportsNativeUsageWarningsIsTrue() = runTest {
         mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
@@ -674,6 +710,50 @@ class RealDuckChatJSHelperTest {
         )
 
         assertFalse(result!!.params.getBoolean("supportsNativeUsageWarnings"))
+    }
+
+    @Test
+    fun whenUserDefaultIsEnabledInRegularModeThenSendDefaultModelSettingCapability() = runTest {
+        assertTrue(defaultModelSettingConfig().getBoolean("supportsDefaultModelSetting"))
+    }
+
+    @Test
+    fun whenUserDefaultToggleIsOffThenOmitDefaultModelSettingCapability() = runTest {
+        assertFalse(defaultModelSettingConfig(userDefaultEnabled = false).has("supportsDefaultModelSetting"))
+    }
+
+    @Test
+    fun whenResetModelForNewChatsToggleIsOffThenOmitDefaultModelSettingCapability() = runTest {
+        assertFalse(defaultModelSettingConfig(resetEnabled = false).has("supportsDefaultModelSetting"))
+    }
+
+    @Test
+    fun whenNativeStorageIsOffThenOmitDefaultModelSettingCapability() = runTest {
+        assertFalse(defaultModelSettingConfig(nativeStorageEnabled = false).has("supportsDefaultModelSetting"))
+    }
+
+    @Test
+    fun whenInFireModeThenOmitDefaultModelSettingCapability() = runTest {
+        assertFalse(defaultModelSettingConfig(browserMode = BrowserMode.FIRE).has("supportsDefaultModelSetting"))
+    }
+
+    private suspend fun defaultModelSettingConfig(
+        userDefaultEnabled: Boolean = true,
+        resetEnabled: Boolean = true,
+        nativeStorageEnabled: Boolean = true,
+        browserMode: BrowserMode = BrowserMode.REGULAR,
+    ): JSONObject {
+        mockDuckChatFeature.userDefaultModel().setRawStoredState(Toggle.State(enable = userDefaultEnabled))
+        mockDuckChatFeature.resetModelForNewChats().setRawStoredState(Toggle.State(enable = resetEnabled))
+        mockDuckChatFeature.duckAiNativeStorage().setRawStoredState(Toggle.State(enable = nativeStorageEnabled))
+
+        return testee.processJsCallbackMessage(
+            "aiChat",
+            "getAIChatNativeConfigValues",
+            "123",
+            null,
+            browserMode = browserMode,
+        )!!.params
     }
 
     @Test
@@ -2521,7 +2601,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2541,7 +2621,20 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT, BrowserMode.REGULAR)
+    }
+
+    @Test
+    fun whenReportMetricWithPromptInFireModeThenPixelReportsFireMode() = runTest {
+        testee.processJsCallbackMessage(
+            featureName = "aiChat",
+            method = "reportMetric",
+            id = "123",
+            data = JSONObject(mapOf("metricName" to "userDidSubmitPrompt")),
+            browserMode = BrowserMode.FIRE,
+        )
+
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.FIRE)
     }
 
     @Test
@@ -2572,7 +2665,7 @@ class RealDuckChatJSHelperTest {
             tabId = "tab",
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, source = "onboarding_completion_promo")
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.REGULAR, source = "onboarding_completion_promo")
         verify(mockBrowserInteractionsPlugin).onAiPromptSubmitted("onboarding_completion_promo")
     }
 
@@ -2715,7 +2808,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_OPEN_HISTORY)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_OPEN_HISTORY, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2735,7 +2828,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SELECT_FIRST_HISTORY_ITEM)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SELECT_FIRST_HISTORY_ITEM, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2755,7 +2848,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_CREATE_NEW_CHAT)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_CREATE_NEW_CHAT, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2807,7 +2900,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_TAP_KEYBOARD_RETURN_KEY)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_TAP_KEYBOARD_RETURN_KEY, BrowserMode.REGULAR)
     }
 
     @Test

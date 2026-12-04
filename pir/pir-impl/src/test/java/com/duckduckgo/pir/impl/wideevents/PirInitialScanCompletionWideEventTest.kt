@@ -17,6 +17,7 @@
 package com.duckduckgo.pir.impl.wideevents
 
 import android.annotation.SuppressLint
+import androidx.core.app.NotificationManagerCompat
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
@@ -63,10 +64,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -77,6 +81,9 @@ class PirInitialScanCompletionWideEventTest {
     val coroutineRule = CoroutineTestRule()
 
     private val wideEventClient: WideEventClient = mock()
+    private val notificationManagerCompat: NotificationManagerCompat = mock {
+        on { areNotificationsEnabled() } doReturn true
+    }
     private val pirSchedulingRepository: PirSchedulingRepository = mock()
     private val pirRepository: PirRepository = mock()
     private val brokerStepsParser: BrokerStepsParser = mock()
@@ -100,6 +107,7 @@ class PirInitialScanCompletionWideEventTest {
             pirRepository = pirRepository,
             brokerStepsParser = brokerStepsParser,
             dispatchers = coroutineRule.testDispatcherProvider,
+            notificationManagerCompat = notificationManagerCompat,
         )
     }
 
@@ -145,7 +153,6 @@ class PirInitialScanCompletionWideEventTest {
         isPowerSavingEnabled: Boolean = false,
         isVpnConnected: Boolean = false,
         batteryOptimizationsEnabled: Boolean = false,
-        notificationsPermissionGranted: Boolean = true,
         isTrackerBlockingEnabled: Boolean = false,
         isFreeScan: Boolean = false,
     ) {
@@ -158,7 +165,6 @@ class PirInitialScanCompletionWideEventTest {
             isPowerSavingEnabled = isPowerSavingEnabled,
             isVpnConnected = isVpnConnected,
             batteryOptimizationsEnabled = batteryOptimizationsEnabled,
-            notificationsPermissionGranted = notificationsPermissionGranted,
             isTrackerBlockingEnabled = isTrackerBlockingEnabled,
             isFreeScan = isFreeScan,
         )
@@ -190,7 +196,6 @@ class PirInitialScanCompletionWideEventTest {
             isPowerSavingEnabled = true,
             isVpnConnected = true,
             batteryOptimizationsEnabled = false,
-            notificationsPermissionGranted = true,
             isTrackerBlockingEnabled = true,
             isFreeScan = true,
         )
@@ -332,6 +337,7 @@ class PirInitialScanCompletionWideEventTest {
             wideEventId = 99L,
             status = FlowStatus.Success,
             metadata = mapOf(
+                KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true",
                 KEY_TOTAL_SCAN_JOBS_AT_FINISH to "2",
                 KEY_FOREGROUND_RUN_COUNT to "1",
                 KEY_SCHEDULED_RUN_COUNT to "1",
@@ -342,6 +348,76 @@ class PirInitialScanCompletionWideEventTest {
         assertEquals(0, dataStore.initialScanCompletionScheduledRunCount)
         // Flag remains set so we never start a second flow.
         assertTrue(dataStore.hasInitialScanEverStarted)
+    }
+
+    @Test
+    fun whenNotificationsEnabledAfterFlowStartedThenFinishReportsThemGranted() = runTest {
+        whenever(notificationManagerCompat.areNotificationsEnabled()).thenReturn(false)
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(99L))
+        runStarted(executionType = PirExecutionType.MANUAL_INITIAL)
+        whenever(pirSchedulingRepository.getAllValidScanJobRecords()).thenReturn(
+            listOf(ScanJobRecord(brokerName = "b1", userProfileId = 1, lastScanDateInMillis = 1000L)),
+        )
+        setupScannableBrokers(listOf("b1"))
+
+        whenever(notificationManagerCompat.areNotificationsEnabled()).thenReturn(true)
+        testee.onScanCompleted()
+
+        verify(wideEventClient).flowStart(
+            name = eq(WIDE_EVENT_NAME),
+            flowEntryPoint = any(),
+            metadata = argThat { this[KEY_NOTIFICATIONS_PERMISSION_GRANTED] == "false" },
+            cleanupPolicy = any(),
+            samplingProbability = any(),
+            definition = any(),
+        )
+        verify(wideEventClient).flowFinish(
+            wideEventId = eq(99L),
+            status = eq(FlowStatus.Success),
+            metadata = argThat { this[KEY_NOTIFICATIONS_PERMISSION_GRANTED] == "true" },
+        )
+    }
+
+    @Test
+    fun whenRunsStartWhileFlowOpenThenEachAppendsItsTypeToPathWithRunCounts() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(7L))
+
+        runStarted(executionType = PirExecutionType.MANUAL_INITIAL)
+        runStarted(executionType = PirExecutionType.SCHEDULED)
+        runStarted(executionType = PirExecutionType.MANUAL_INITIAL_RESUME)
+        runStarted(executionType = PirExecutionType.MANUAL_EDIT_PROFILE)
+
+        val steps = argumentCaptor<String>()
+        val metadata = argumentCaptor<Map<String, String>>()
+        verify(wideEventClient, times(4)).flowAppendToPath(eq(7L), steps.capture(), metadata.capture())
+        assertEquals(listOf("manual_initial", "scheduled", "manual_initial_resume", "manual_edit_profile"), steps.allValues)
+        assertEquals(
+            listOf("1" to "0", "1" to "1", "2" to "1", "3" to "1"),
+            metadata.allValues.map { it[KEY_FOREGROUND_RUN_COUNT] to it[KEY_SCHEDULED_RUN_COUNT] },
+        )
+    }
+
+    @Test
+    fun whenNotificationsEnabledBeforeLaterRunThenThatRunRefreshesThemGranted() = runTest {
+        whenever(notificationManagerCompat.areNotificationsEnabled()).thenReturn(false)
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(7L))
+        runStarted(executionType = PirExecutionType.MANUAL_INITIAL)
+
+        whenever(notificationManagerCompat.areNotificationsEnabled()).thenReturn(true)
+        runStarted(executionType = PirExecutionType.SCHEDULED)
+
+        val metadata = argumentCaptor<Map<String, String>>()
+        verify(wideEventClient, times(2)).flowAppendToPath(eq(7L), any(), metadata.capture())
+        assertEquals(listOf("false", "true"), metadata.allValues.map { it[KEY_NOTIFICATIONS_PERMISSION_GRANTED] })
+    }
+
+    @Test
+    fun whenFlowStartFailsThenNothingIsAppendedToPath() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.failure(Exception()))
+
+        runStarted(executionType = PirExecutionType.MANUAL_INITIAL)
+
+        verify(wideEventClient, never()).flowAppendToPath(any(), any(), any())
     }
 
     @Test
@@ -366,6 +442,7 @@ class PirInitialScanCompletionWideEventTest {
             wideEventId = 99L,
             status = FlowStatus.Success,
             metadata = mapOf(
+                KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true",
                 KEY_TOTAL_SCAN_JOBS_AT_FINISH to "2",
                 KEY_FOREGROUND_RUN_COUNT to "1",
                 KEY_SCHEDULED_RUN_COUNT to "0",
@@ -403,6 +480,7 @@ class PirInitialScanCompletionWideEventTest {
             wideEventId = 99L,
             status = FlowStatus.Success,
             metadata = mapOf(
+                KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true",
                 KEY_TOTAL_SCAN_JOBS_AT_FINISH to "2",
                 KEY_FOREGROUND_RUN_COUNT to "1",
                 KEY_SCHEDULED_RUN_COUNT to "0",
@@ -506,6 +584,7 @@ class PirInitialScanCompletionWideEventTest {
             wideEventId = 7L,
             status = FlowStatus.Success,
             metadata = mapOf(
+                KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true",
                 KEY_TOTAL_SCAN_JOBS_AT_FINISH to "3",
                 KEY_FOREGROUND_RUN_COUNT to "2",
                 KEY_SCHEDULED_RUN_COUNT to "3",

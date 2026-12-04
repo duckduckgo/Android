@@ -65,6 +65,8 @@ import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.common.ui.view.addBottomShadow
+import com.duckduckgo.common.ui.view.bindIncognitoKeyboard
+import com.duckduckgo.common.ui.view.setIncognitoKeyboardEnabled
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.ViewViewModelFactory
 import com.duckduckgo.common.utils.extensions.showKeyboard
@@ -99,6 +101,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.EditPromptScreenParams
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
 import com.duckduckgo.navigation.api.GlobalActivityStarter
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import com.duckduckgo.subscriptions.api.SubscriptionScreens.SubscriptionPurchase
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.tabs.TabLayout
@@ -301,6 +304,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
     lateinit var browserMode: BrowserMode
 
     @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
+
+    @Inject
     lateinit var appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles
 
     @Inject
@@ -335,6 +341,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private var isStreaming: Boolean = false
     private var attachmentLimitExceeded: Boolean = false
     private var hasStandaloneAttachments: Boolean = false
+    private var hasUploadAttachments: Boolean = false
 
     // Set by the manager; the toggle-row back arrow is the inverse of this (fills in while the nav bar is hidden).
     private var navBarVisible: Boolean = false
@@ -497,6 +504,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         configureInputBehavior()
         configureTabBehavior()
         applyModeSpecificInputBehaviour(isSearchTab = true)
+        inputField.bindIncognitoKeyboard { isIncognitoKeyboardEnabled() }
         configureShadow()
     }
 
@@ -575,7 +583,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
         inputField.apply {
             if (isSearchTab) {
                 hint = context.getString(R.string.input_screen_search_hint)
-                imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_ACTION_GO
+                imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_GO
+                setIncognitoKeyboardEnabled(isIncognitoKeyboardEnabled())
                 setRawInputType(
                     InputType.TYPE_CLASS_TEXT or
                         InputType.TYPE_TEXT_VARIATION_URI or
@@ -595,6 +604,12 @@ class NativeInputModeWidget @JvmOverloads constructor(
             }
         }
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).restartInput(inputField)
+    }
+
+    // init configures the input before injection, so it keeps the incognito keyboard until the input field attaches and reads it again.
+    private fun isIncognitoKeyboardEnabled(): Boolean {
+        if (!::incognitoKeyboard.isInitialized || !::browserMode.isInitialized) return true
+        return incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode)
     }
 
     private fun configureShadow() {
@@ -1178,7 +1193,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
         // value at tab-selection time gets corrected via `restartInput`.
         val newLineOnEnter = isDuckAiPageContext() || isWidgetBottom() || termsAreBlockingKeyboardSubmit()
         val actionFlag = if (newLineOnEnter) EditorInfo.IME_ACTION_NONE else EditorInfo.IME_ACTION_GO
-        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or actionFlag
+        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or actionFlag
+        setIncognitoKeyboardEnabled(isIncognitoKeyboardEnabled())
         val baseInputType = InputType.TYPE_CLASS_TEXT or
             InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         setRawInputType(
@@ -1557,7 +1573,11 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // instance is shared across tabs).
     private fun publishGatingSnapshot() {
         viewModel.setHasText(inputField.text?.isNotEmpty() == true)
-        viewModel.setAttachmentState(hasAttachments = hasStandaloneAttachments, limitExceeded = attachmentLimitExceeded)
+        viewModel.setAttachmentState(
+            hasAttachments = hasStandaloneAttachments,
+            hasUploadAttachments = hasUploadAttachments,
+            limitExceeded = attachmentLimitExceeded,
+        )
         viewModel.setVoiceSearchAvailable(voiceSearchAvailable)
         viewModel.setVoiceChatAvailable(voiceChatAvailable)
     }
@@ -1966,12 +1986,20 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun attachmentChanged(
         hasStandaloneAttachments: Boolean,
+        hasUploadAttachments: Boolean,
         limitExceeded: Boolean,
         supportsUpload: Boolean,
     ) {
         attachmentLimitExceeded = limitExceeded
         this.hasStandaloneAttachments = hasStandaloneAttachments
-        if (isAttachedToWindow) viewModel.setAttachmentState(hasAttachments = hasStandaloneAttachments, limitExceeded = limitExceeded)
+        this.hasUploadAttachments = hasUploadAttachments
+        if (isAttachedToWindow) {
+            viewModel.setAttachmentState(
+                hasAttachments = hasStandaloneAttachments,
+                hasUploadAttachments = hasUploadAttachments,
+                limitExceeded = limitExceeded,
+            )
+        }
         updateNewLineButtonVisibility()
     }
 
@@ -2070,6 +2098,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
     override fun openSubscriptionPurchase(origin: String) {
         globalActivityStarter.start(context, SubscriptionPurchase(origin = origin, featurePage = DUCK_AI_FEATURE_PAGE))
     }
+
+    internal val isInputBlocked: Boolean
+        get() = nativeInputBlock.isBlocked
 
     internal fun setFooterInputBlocked(blocked: Boolean) {
         nativeInputBlock.set(blocked)

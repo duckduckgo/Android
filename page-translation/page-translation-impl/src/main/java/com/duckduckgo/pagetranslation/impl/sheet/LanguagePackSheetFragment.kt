@@ -17,6 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.sheet
 
 import android.app.Dialog
+import android.content.DialogInterface
 import android.os.Bundle
 import android.text.format.Formatter
 import android.view.LayoutInflater
@@ -64,16 +65,33 @@ class LanguagePackSheetFragment : DuckDuckGoBottomSheetDialogFragment() {
                 text = sizeBytes?.let { getString(R.string.pageTranslationDownloadSheetSize, Formatter.formatShortFileSize(context, it)) }
                 visibility = if (sizeBytes == null) View.GONE else View.VISIBLE
             }
-            binding.languagePackSheetClose.setOnClickListener { dismiss() }
+            binding.languagePackSheetClose.setOnClickListener {
+                answer(confirmed = false)
+                dismiss()
+            }
             binding.languagePackSheetButton.setOnClickListener {
-                setFragmentResult(RESULT_KEY, bundleOf(ARG_SOURCE to pair.source, ARG_TARGET to pair.target))
+                answer(confirmed = true)
                 dismiss()
             }
         }.root
     }
 
+    override fun onCancel(dialog: DialogInterface) {
+        super.onCancel(dialog)
+        answer(confirmed = false)
+    }
+
+    private fun answer(confirmed: Boolean) {
+        val args = requireArguments()
+        setFragmentResult(
+            RESULT_KEY,
+            bundleOf(ARG_SOURCE to args.getString(ARG_SOURCE), ARG_TARGET to args.getString(ARG_TARGET), ARG_CONFIRMED to confirmed),
+        )
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
         // The default peek height is a screen ratio, which cuts the button off after a rotation to landscape.
         view.addOnLayoutChangeListener { sheet, _, _, _, _, _, _, _, _ ->
             (dialog as? BottomSheetDialog)?.behavior?.peekHeight = sheet.height
@@ -82,10 +100,11 @@ class LanguagePackSheetFragment : DuckDuckGoBottomSheetDialogFragment() {
 
     companion object {
         const val TAG = "LanguagePackSheet"
-        const val RESULT_KEY = "languagePackSheetConfirmed"
+        const val RESULT_KEY = "languagePackSheetAnswer"
         private const val ARG_SOURCE = "source"
         private const val ARG_TARGET = "target"
         private const val ARG_SIZE_BYTES = "sizeBytes"
+        private const val ARG_CONFIRMED = "confirmed"
         private const val UNKNOWN_SIZE = -1L
 
         fun newInstance(
@@ -100,5 +119,7 @@ class LanguagePackSheetFragment : DuckDuckGoBottomSheetDialogFragment() {
         }
 
         fun pairFromResult(result: Bundle) = LanguagePair(result.getString(ARG_SOURCE).orEmpty(), result.getString(ARG_TARGET).orEmpty())
+
+        fun isConfirmed(result: Bundle) = result.getBoolean(ARG_CONFIRMED)
     }
 }

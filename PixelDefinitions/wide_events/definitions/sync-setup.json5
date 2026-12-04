@@ -1,10 +1,10 @@
 {
     "android-sync-setup": {
-        "description": "User attempts to set up Sync via 'Sync and Back Up This Device'",
+        "description": "User attempts to set up Sync: back up this device, sync with another device, or recover or restore a Sync account",
         "owners": ["LukasPaczos"],
         "meta": {
             "type": "android-sync-setup",
-            "version": "0.0"
+            "version": "1.0"
         },
         "feature": {
             "name": "sync-setup",
@@ -18,28 +18,282 @@
                     },
                     "ui_version": {
                         "type": "string",
-                        "description": "Which sync setup UI the user is on: v2 when the simplified sync UI is enabled (useSimplifiedSync), v1 on the legacy setup screens",
+                        "description": "Which sync setup UI the user is on",
                         "enum": ["v1", "v2"]
                     },
                     "flow_version": {
                         "type": "string",
-                        "description": "Which sync setup protocol stack the device is on: always v2.1 in current app versions; v1 and v2 are only sent by older versions",
+                        "description": "Which sync setup protocol version the flow used",
                         "enum": ["v1", "v2", "v2.1"]
                     },
                     "account_creation_latency_ms_bucketed": {
                         "type": "string",
                         "description": "Latency of the account creation API call in milliseconds, bucketed",
-                        "enum": ["-1", "0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
+                        "enum": [
+                            "-1",
+                            "0",
+                            "1000",
+                            "2000",
+                            "3000",
+                            "5000",
+                            "10000",
+                            "30000",
+                            "60000",
+                            "120000",
+                            "180000",
+                            "300000",
+                            "600000"
+                        ]
                     },
                     "initial_sync_latency_ms_bucketed": {
                         "type": "string",
                         "description": "Latency of the initial sync in milliseconds, bucketed",
-                        "enum": ["-1", "0", "1000", "5000", "10000", "30000", "60000", "300000", "600000"]
+                        "enum": [
+                            "-1",
+                            "0",
+                            "1000",
+                            "2000",
+                            "3000",
+                            "5000",
+                            "10000",
+                            "30000",
+                            "60000",
+                            "120000",
+                            "180000",
+                            "300000",
+                            "600000"
+                        ]
+                    },
+                    "total_latency_ms_bucketed": {
+                        "type": "string",
+                        "description": "Duration of the whole flow in milliseconds, bucketed",
+                        "enum": [
+                            "-1",
+                            "0",
+                            "1000",
+                            "2000",
+                            "3000",
+                            "5000",
+                            "10000",
+                            "30000",
+                            "60000",
+                            "120000",
+                            "180000",
+                            "300000",
+                            "600000"
+                        ]
+                    },
+                    "last_step_latency_ms_bucketed": {
+                        "type": "string",
+                        "description": "Time spent on the last step in milliseconds, bucketed",
+                        "enum": [
+                            "-1",
+                            "0",
+                            "1000",
+                            "2000",
+                            "3000",
+                            "5000",
+                            "10000",
+                            "30000",
+                            "60000",
+                            "120000",
+                            "180000",
+                            "300000",
+                            "600000"
+                        ]
+                    },
+                    "preparing_sync_latency_ms_bucketed": {
+                        "type": "string",
+                        "description": "Time the Preparing sync screen was shown in milliseconds, bucketed",
+                        "enum": [
+                            "-1",
+                            "0",
+                            "1000",
+                            "2000",
+                            "3000",
+                            "5000",
+                            "10000",
+                            "30000",
+                            "60000",
+                            "120000",
+                            "180000",
+                            "300000",
+                            "600000"
+                        ]
                     },
                     "failure_reason": {
                         "type": "string",
                         "description": "Reason for failure. Only present on FAILURE events.",
-                        "enum": ["account_creation_failed", "recovery_code_generation_failed"]
+                        "enum": [
+                            "session_timeout",
+                            "transport_failure",
+                            "invalid_credentials",
+                            "account_creation_failed",
+                            "account_upgrade_failed",
+                            "recovery_code_preparation_failed",
+                            "recovery_code_generation_failed",
+                            "missing_3party_credential",
+                            "undecryptable_3party_credential",
+                            "account_extend_failed",
+                            "missing_3party_key",
+                            "local_storage_failed",
+                            "unexpected_second_hello",
+                            "unexpected_event",
+                            "pairing_session_not_ready",
+                            "relay_channel_unavailable",
+                            "protocol_error",
+                            "unexpected_failure",
+                            "device_auth_error"
+                        ]
+                    },
+                    "status_reason": {
+                        "type": "string",
+                        "description": "Why the flow ended",
+                        "enum": [
+                            "user_closed",
+                            "device_auth_cancelled",
+                            "device_auth_unavailable",
+                            "code_rejected",
+                            "sync_confirmation_denied",
+                            "account_switch_declined",
+                            "account_switch_blocked",
+                            "peer_left",
+                            "already_paired",
+                            "already_upgraded",
+                            "already_signed_in",
+                            "session_timeout",
+                            "transport_failure",
+                            "needs_upgrade",
+                            "invalid_credentials",
+                            "account_creation_failed",
+                            "account_upgrade_failed",
+                            "recovery_code_preparation_failed",
+                            "recovery_code_generation_failed",
+                            "missing_3party_credential",
+                            "undecryptable_3party_credential",
+                            "account_extend_failed",
+                            "missing_3party_key",
+                            "local_storage_failed",
+                            "peer_recovery_code_unavailable",
+                            "unexpected_second_hello",
+                            "unexpected_event",
+                            "pairing_session_not_ready",
+                            "relay_channel_unavailable",
+                            "protocol_error",
+                            "unexpected_failure",
+                            "device_auth_error",
+                            "duplicated"
+                        ]
+                    },
+                    "status_sub_reason": {
+                        "type": "string",
+                        "description": "Detail behind a device authentication status_reason",
+                        "enum": [
+                            "user_canceled",
+                            "no_screen_lock",
+                            "negative_button",
+                            "system_canceled",
+                            "lockout",
+                            "lockout_permanent",
+                            "no_biometrics",
+                            "no_device_credential",
+                            "hw_unavailable",
+                            "hw_not_present",
+                            "unable_to_process",
+                            "timeout",
+                            "no_space",
+                            "vendor",
+                            "security_update_required",
+                            "other"
+                        ]
+                    },
+                    "timeout_stage": {
+                        "type": "string",
+                        "description": "Where the pairing session timed out",
+                        "enum": [
+                            "waiting_for_peer_hello",
+                            "waiting_for_peer_status",
+                            "waiting_for_confirmation",
+                            "waiting_for_recovery_code",
+                            "logging_in",
+                            "unknown"
+                        ]
+                    },
+                    "steps": {
+                        "type": "string",
+                        "description": "Comma separated path of setup steps",
+                        "pattern": "^(started|choice_screen|restore_offer|device_auth|preparing_code|code_screen|code_entry|code_accepted_by_other_device|confirmation_screen|waiting_for_confirmation|sync_confirmation|preparing_sync|host_awaiting_joiner|account_created|recovery_code_shown)(,(started|choice_screen|restore_offer|device_auth|preparing_code|code_screen|code_entry|code_accepted_by_other_device|confirmation_screen|waiting_for_confirmation|sync_confirmation|preparing_sync|host_awaiting_joiner|account_created|recovery_code_shown))*(,truncated)?$"
+                    },
+                    "last_step": {
+                        "type": "string",
+                        "description": "Last setup step reached",
+                        "enum": [
+                            "started",
+                            "choice_screen",
+                            "restore_offer",
+                            "device_auth",
+                            "preparing_code",
+                            "code_screen",
+                            "code_entry",
+                            "code_accepted_by_other_device",
+                            "confirmation_screen",
+                            "waiting_for_confirmation",
+                            "sync_confirmation",
+                            "preparing_sync",
+                            "host_awaiting_joiner",
+                            "account_created",
+                            "recovery_code_shown"
+                        ]
+                    },
+                    "setup_mode": {
+                        "type": "string",
+                        "description": "Setup mode when the flow ended",
+                        "enum": ["single_device", "multi_device", "recovery"]
+                    },
+                    "initial_setup_mode": {
+                        "type": "string",
+                        "description": "Setup mode the flow started in",
+                        "enum": ["single_device", "multi_device", "recovery"]
+                    },
+                    "existing_account": {
+                        "type": "string",
+                        "description": "Whether the device was already signed in to Sync",
+                        "enum": ["true", "false"]
+                    },
+                    "account_switch": {
+                        "type": "string",
+                        "description": "Whether the user started switching to another Sync account",
+                        "enum": ["true", "false"]
+                    },
+                    "device_auth_shown": {
+                        "type": "string",
+                        "description": "Whether the device authentication prompt was shown",
+                        "enum": ["true", "false"]
+                    },
+                    "connect_method": {
+                        "type": "string",
+                        "description": "How the code was exchanged with the other device",
+                        "enum": ["show_code", "scan_code", "paste_code", "link"]
+                    },
+                    "role": {
+                        "type": "string",
+                        "description": "This device's role in the pairing",
+                        "enum": ["host", "joiner"]
+                    },
+                    "peer_kind": {
+                        "type": "string",
+                        "description": "The other device's credential kind",
+                        "enum": ["ddg", "3party"]
+                    },
+                    "peer_outcome": {
+                        "type": "string",
+                        "description": "Outcome reported by the other device after the host sent its code",
+                        "enum": ["success", "failure", "cancelled", "unknown"]
+                    },
+                    "camera_permission": {
+                        "type": "string",
+                        "description": "Camera permission state when the flow ended",
+                        "enum": ["granted", "denied"]
                     },
                     "step.device_auth_not_enrolled": {
                         "type": "string",
@@ -85,9 +339,16 @@
                 "promotion_bookmark_multi_device_added_dialog",
                 "promotion_bookmark_added_dialog",
                 "promotion_ai_chat",
+                "promotion_device_transfer",
                 "typed_url_duck_com",
                 "typed_url_duck_ai",
-                "other"
+                "settings_page",
+                "deep_link",
+                "onboarding_restore",
+                "device_transfer_restore",
+                "ai_chat",
+                "other",
+                "unknown"
             ]
         }
     }

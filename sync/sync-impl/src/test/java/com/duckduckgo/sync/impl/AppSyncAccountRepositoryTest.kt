@@ -69,7 +69,6 @@ import com.duckduckgo.sync.impl.crypto.RealSyncJweCrypto
 import com.duckduckgo.sync.impl.crypto.SyncJweCrypto
 import com.duckduckgo.sync.impl.pixels.SyncAccountOperation
 import com.duckduckgo.sync.impl.pixels.SyncPixels
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.pixels.UnifiedDeviceListPixel
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
@@ -184,7 +183,7 @@ class AppSyncAccountRepositoryTest {
 
         syncRepo.createAccount()
 
-        verify(syncSetupWideEvent).onStep(SetupStep.ACCOUNT_CREATED)
+        verify(syncSetupWideEvent).onUnifiedAccountCreated()
     }
 
     @Test
@@ -197,7 +196,7 @@ class AppSyncAccountRepositoryTest {
 
         syncRepo.createAccount()
 
-        verify(syncSetupWideEvent, never()).onStep(SetupStep.ACCOUNT_CREATED)
+        verify(syncSetupWideEvent, never()).onUnifiedAccountCreated()
     }
 
     @Test
@@ -541,6 +540,24 @@ class AppSyncAccountRepositoryTest {
             secretKey = secretKey,
             token = token,
         )
+    }
+
+    @Test
+    fun whenLogoutSucceedsAndJoinNewAccountFailsThenReturnLoginError() {
+        givenAuthenticatedDevice()
+        doAnswer {
+            givenUnauthenticatedDevice()
+            logoutSuccess
+        }.`when`(syncApi).logout(token, deviceId)
+        prepareForLoginSuccess()
+        whenever(syncApi.login(userId, hashedPassword, deviceId, deviceName, deviceFactor)).thenReturn(loginFailed)
+
+        val result = syncRepo.logoutAndJoinNewAccount(jsonRecoveryKeyEncoded) as Error
+
+        assertEquals(LOGIN_FAILED.code, result.code)
+        verify(syncApi).logout(token, deviceId)
+        verify(syncApi).login(userId, hashedPassword, deviceId, deviceName, deviceFactor)
+        verify(syncPixels).fireUserSwitchedLoginError()
     }
 
     @Test

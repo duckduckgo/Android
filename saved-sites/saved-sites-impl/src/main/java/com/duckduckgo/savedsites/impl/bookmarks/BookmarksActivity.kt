@@ -44,6 +44,7 @@ import com.duckduckgo.autofill.api.ImportFromGoogleLauncher.BookmarksImportParam
 import com.duckduckgo.autofill.api.ImportFromGoogleLauncher.BookmarksImportRequest
 import com.duckduckgo.autofill.api.ImportFromGoogleLauncher.ImportFromGoogleResult
 import com.duckduckgo.browser.api.ui.BrowserScreens.BookmarksScreenNoParams
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
@@ -101,6 +102,7 @@ import com.duckduckgo.savedsites.impl.importing.ImportFromGoogleBookmarksPreImpo
 import com.duckduckgo.savedsites.impl.store.SortingMode
 import com.duckduckgo.savedsites.impl.store.SortingMode.MANUAL
 import com.duckduckgo.savedsites.impl.store.SortingMode.NAME
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.filterNotNull
@@ -141,6 +143,12 @@ class BookmarksActivity : DuckDuckGoActivity(), BookmarksScreenPromotionPlugin.C
 
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
+
+    @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
+
+    @Inject
+    lateinit var browserMode: BrowserMode
 
     private lateinit var bookmarksAdapter: BookmarksAdapter
     private lateinit var searchListener: BookmarksQueryListener
@@ -199,6 +207,7 @@ class BookmarksActivity : DuckDuckGoActivity(), BookmarksScreenPromotionPlugin.C
         observeViewModel()
         observeItemsToDisplay()
         initializeSearchBar()
+        searchBar.bindIncognitoKeyboard { incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode) }
         configureImportBookmarksDialog()
 
         viewModel.fetchBookmarksAndFolders(getParentFolderId())

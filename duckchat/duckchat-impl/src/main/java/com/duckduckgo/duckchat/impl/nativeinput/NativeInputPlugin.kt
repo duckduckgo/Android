@@ -67,7 +67,7 @@ interface NativeInputHost {
     /** The voice chat button was tapped. */
     fun onVoiceChatClicked()
 
-    fun attachmentChanged(hasStandaloneAttachments: Boolean, limitExceeded: Boolean, supportsUpload: Boolean)
+    fun attachmentChanged(hasStandaloneAttachments: Boolean, hasUploadAttachments: Boolean, limitExceeded: Boolean, supportsUpload: Boolean)
 
     /**
      * Plugins call this whenever the user's tool selection changes. The widget routes this into

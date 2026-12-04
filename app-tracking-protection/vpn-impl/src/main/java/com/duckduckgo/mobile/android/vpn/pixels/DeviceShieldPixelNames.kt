@@ -213,8 +213,17 @@ enum class DeviceShieldPixelNames(override val pixelName: String, val enqueue: B
     ATP_REPORT_TUNNEL_THREAD_STOP_TIMEOUT("m_atp_ev_apptp_tunnel_thread_stop_timeout_c", enqueue = true),
     ATP_REPORT_TUNNEL_THREAD_STOP_TIMEOUT_DAILY("m_atp_ev_apptp_tunnel_thread_stop_timeout_d", enqueue = true),
 
+    ATP_REPORT_TUNNEL_THREAD_JOIN_BOUND_EXCEEDED("m_atp_ev_apptp_tunnel_thread_join_bound_exceeded_c", enqueue = true),
+    ATP_REPORT_TUNNEL_THREAD_JOIN_BOUND_EXCEEDED_DAILY("m_atp_ev_apptp_tunnel_thread_join_bound_exceeded_d", enqueue = true),
+
     ATP_REPORT_TUNNEL_THREAD_STOP_CRASH("m_atp_ev_apptp_tunnel_thread_crash_c", enqueue = true),
     ATP_REPORT_TUNNEL_THREAD_CRASH_DAILY("m_atp_ev_apptp_tunnel_thread_crash_d", enqueue = true),
+
+    ATP_REPORT_CONNECTIVITY_LOSS_RESTART("m_atp_ev_apptp_connectivity_loss_restart_c", enqueue = true),
+    ATP_REPORT_CONNECTIVITY_LOSS_RESTART_DAILY("m_atp_ev_apptp_connectivity_loss_restart_d", enqueue = true),
+
+    ATP_REPORT_CONNECTIVITY_LOSS_STOP("m_atp_ev_apptp_connectivity_loss_stop_c", enqueue = true),
+    ATP_REPORT_CONNECTIVITY_LOSS_STOP_DAILY("m_atp_ev_apptp_connectivity_loss_stop_d", enqueue = true),
 
     REPORT_VPN_ALWAYS_ON_TRIGGERED("m_vpn_ev_always_on_triggered_c"),
     REPORT_VPN_ALWAYS_ON_TRIGGERED_DAILY("m_vpn_ev_always_on_triggered_d"),

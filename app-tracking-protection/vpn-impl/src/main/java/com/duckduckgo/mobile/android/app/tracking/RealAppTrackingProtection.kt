@@ -51,12 +51,6 @@ class RealAppTrackingProtection @Inject constructor(
         return vpnFeaturesRegistry.isFeatureRunning(AppTpVpnFeature.APPTP_VPN)
     }
 
-    override fun restart() {
-        coroutineScope.launch(dispatcherProvider.io()) {
-            vpnFeaturesRegistry.refreshFeature(AppTpVpnFeature.APPTP_VPN)
-        }
-    }
-
     override fun stop() {
         coroutineScope.launch {
             vpnFeaturesRegistry.unregisterFeature(AppTpVpnFeature.APPTP_VPN)

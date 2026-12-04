@@ -36,14 +36,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,12 +56,6 @@ enum class SegmentSkipMode(val pixelValue: String) {
 
 interface SegmentSkipUserPreferences {
     fun modeFlow(): Flow<SegmentSkipMode>
-
-    /**
-     * The last mode read from storage, for callers that can't suspend. It holds the default until the first read completes, so
-     * callers that can suspend should read [modeFlow] instead.
-     */
-    fun cachedMode(): SegmentSkipMode
 
     fun consentFlow(): Flow<Boolean>
 
@@ -82,9 +73,6 @@ class RealSegmentSkipUserPreferences @Inject constructor(
     @AppCoroutineScope private val appScope: CoroutineScope,
     private val feature: SegmentSkipFeature,
 ) : SegmentSkipUserPreferences, MainProcessLifecycleObserver {
-
-    private val mode: StateFlow<SegmentSkipMode> =
-        modeFlow().stateIn(appScope, SharingStarted.Eagerly, defaultMode(feature.mvpEnabled().isEnabled()))
 
     private val setModeMutex = Mutex()
 
@@ -127,16 +115,13 @@ class RealSegmentSkipUserPreferences @Inject constructor(
         dataStore.data,
         feature.mvpEnabled().enabled(),
     ) { prefs, mvpEnabled ->
-        prefs[KEY_MODE]?.let { stored -> SegmentSkipMode.entries.firstOrNull { it.name == stored } }
-            ?: defaultMode(mvpEnabled)
+        prefs.segmentSkipMode(mvpEnabled)
     }
         .catch { cause ->
             if (cause !is IOException) throw cause
             emit(SegmentSkipMode.OFF)
         }
         .distinctUntilChanged()
-
-    override fun cachedMode(): SegmentSkipMode = mode.value
 
     override suspend fun setMode(mode: SegmentSkipMode, userConsent: Boolean): Boolean = setModeMutex.withLock {
         val previousConsent = consent.value
@@ -147,11 +132,12 @@ class RealSegmentSkipUserPreferences @Inject constructor(
             var changed = false
             val saved = try {
                 dataStore.edit { prefs ->
-                    val previous = prefs[KEY_MODE]?.let { stored ->
-                        SegmentSkipMode.entries.firstOrNull { it.name == stored }
-                    } ?: defaultMode(feature.mvpEnabled().isEnabled())
+                    val previous = prefs.segmentSkipMode(feature.mvpEnabled().isEnabled())
                     changed = previous != mode
                     prefs[KEY_MODE] = mode.name
+                    if ((previous == SegmentSkipMode.OFF) != (mode == SegmentSkipMode.OFF)) {
+                        prefs.resetSegmentSkipSchedule(enabled = mode != SegmentSkipMode.OFF)
+                    }
                     if (mode != SegmentSkipMode.OFF && previous == SegmentSkipMode.OFF) {
                         prefs[KEY_CONSENT] = userConsent
                     }
@@ -167,13 +153,15 @@ class RealSegmentSkipUserPreferences @Inject constructor(
 
     private fun Preferences.hasStoredConsent(): Boolean = this[KEY_CONSENT] == true && this[KEY_MODE] != SegmentSkipMode.OFF.name
 
-    private fun defaultMode(mvpEnabled: Boolean): SegmentSkipMode =
-        if (mvpEnabled) SegmentSkipMode.ALWAYS_ASK else SegmentSkipMode.OFF
-
     private companion object {
         const val CONSENT_READ_ATTEMPTS = 3
         const val CONSENT_READ_RETRY_MILLIS = 1_000L
         val KEY_CONSENT = booleanPreferencesKey("segment_skip_telemetry_consent")
-        val KEY_MODE = stringPreferencesKey("segment_skip_mode")
     }
 }
+
+internal fun Preferences.segmentSkipMode(mvpEnabled: Boolean): SegmentSkipMode =
+    this[KEY_MODE]?.let { stored -> SegmentSkipMode.entries.firstOrNull { it.name == stored } }
+        ?: if (mvpEnabled) SegmentSkipMode.ALWAYS_ASK else SegmentSkipMode.OFF
+
+private val KEY_MODE = stringPreferencesKey("segment_skip_mode")

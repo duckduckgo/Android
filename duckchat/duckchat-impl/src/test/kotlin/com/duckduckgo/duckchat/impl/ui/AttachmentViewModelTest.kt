@@ -17,6 +17,7 @@
 package com.duckduckgo.duckchat.impl.ui
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
@@ -37,9 +38,14 @@ import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.FileLimits
 import com.duckduckgo.duckchat.impl.models.ImageLimits
 import com.duckduckgo.duckchat.impl.models.ModelState
+import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
+import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModel
+import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModelProvider
 import com.duckduckgo.duckchat.impl.nativeinput.RealNativeInputStateStore
+import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ConversationFileUsage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
@@ -53,10 +59,11 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentProcessor
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.AvailableTools
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
-import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -94,7 +101,9 @@ class AttachmentViewModelTest {
     private val modelManager: DuckAiModelManager = mock<DuckAiModelManager>().also {
         whenever(it.modelState).thenReturn(modelStateFlow)
     }
+    private val resources: Resources = mock()
     private val context: Context = mock<Context>().also {
+        whenever(it.resources).thenReturn(resources)
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatImageAttachmentLimitPerConversation, 5))
             .thenReturn("Conversation limit reached")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckAiTextSelectionLimitReached, TextSelectionRepository.MAX_SELECTIONS))
@@ -139,14 +148,24 @@ class AttachmentViewModelTest {
     private lateinit var viewModel: AttachmentViewModel
 
     private val selectionJourney: DuckAiSelectionJourneyWideEvent = mock()
+    private val simplifiedPromptBox = MutableStateFlow(false)
+    private val pastedTextEnabled = MutableStateFlow(false)
+    private val duckChatFeature: DuckChatFeature = mock<DuckChatFeature>().also { feature ->
+        val toggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(simplifiedPromptBox) }
+        whenever(feature.unifiedToggleInputSimplifiedPromptBox()).thenReturn(toggle)
+        val pastedTextToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(pastedTextEnabled) }
+        whenever(feature.nativeInputPastedText()).thenReturn(pastedTextToggle)
+    }
+    private val effectiveModelProvider = object : EffectiveModelProvider {
+        override val effectiveModel: Flow<EffectiveModel> = MutableStateFlow(EffectiveModel.Unresolved)
+        override fun onRecoveryModelPicked(chatId: String?, modelId: String) = Unit
+        override fun clearRecoveryModelPick(chatId: String?) = Unit
+    }
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder = mock()
 
-    private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
-
     @Before
     fun setUp() {
-        duckChatFeature.nativeInputPastedText().setRawStoredState(Toggle.State(enable = false))
         viewModel = buildViewModel()
     }
 
@@ -165,10 +184,11 @@ class AttachmentViewModelTest {
             textSelectionPayloadBuilder = textSelectionPayloadBuilder,
             selectionJourney = selectionJourney,
             duckChatFeature = duckChatFeature,
+            availableTools = AvailableTools(nativeInputStateStore, modelManager, effectiveModelProvider),
         )
 
     private fun enablePastedText() {
-        duckChatFeature.nativeInputPastedText().setRawStoredState(Toggle.State(enable = true))
+        pastedTextEnabled.value = true
         viewModel = buildViewModel()
     }
 
@@ -178,6 +198,41 @@ class AttachmentViewModelTest {
             NativeInputState.zero().copy(inputContext = NativeInputState.InputContext.DUCK_AI),
         )
         selectedTabFlow.value = TabEntity(tabId = tabId, position = 0)
+    }
+
+    @Test
+    fun whenSimplifiedPromptBoxFlagChangesThenMergedMenuFollows() = runTest {
+        assertFalse(viewModel.isMergedMenu.value)
+
+        simplifiedPromptBox.value = true
+        advanceUntilIdle()
+        assertTrue(viewModel.isMergedMenu.value)
+
+        simplifiedPromptBox.value = false
+        advanceUntilIdle()
+        assertFalse(viewModel.isMergedMenu.value)
+    }
+
+    @Test
+    fun whenToolPickedFromMergedMenuThenItIsReportedAsSelectedAndPixelFires() = runTest {
+        selectDuckAiTab()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.onToolPickedFromMergedMenu(Tool.WEB_SEARCH))
+        verify(duckChatPixels).fireWebSearchSelected(DuckChatPixelSurface.DUCK_AI)
+    }
+
+    @Test
+    fun whenActiveToolPickedAgainFromMergedMenuThenNothingChanges() = runTest {
+        nativeInputStateStore.publish(
+            "tab-active",
+            NativeInputState.zero().copy(inputContext = NativeInputState.InputContext.DUCK_AI, selectedTool = Tool.WEB_SEARCH.rawValue),
+        )
+        selectedTabFlow.value = TabEntity(tabId = "tab-active", position = 0)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.onToolPickedFromMergedMenu(Tool.WEB_SEARCH))
+        verify(duckChatPixels, never()).fireWebSearchSelected(any())
     }
 
     @Test
@@ -1093,6 +1148,28 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenAttachMenuShownThenAttachMenuShownPixelFiredWithSurface() = runTest {
+        selectDuckAiTab()
+        advanceUntilIdle()
+
+        viewModel.onAttachMenuShown()
+
+        verify(duckChatPixels).fireAttachMenuShown(DuckChatPixelSurface.DUCK_AI)
+    }
+
+    @Test
+    fun whenAttachMenuItemSelectedThenItemSelectedPixelFiredWithItemAndSurface() = runTest {
+        selectDuckAiTab()
+        advanceUntilIdle()
+
+        AttachMenuItem.entries.forEach { viewModel.onAttachMenuItemSelected(it) }
+
+        AttachMenuItem.entries.forEach {
+            verify(duckChatPixels).fireAttachMenuItemSelected(it, DuckChatPixelSurface.DUCK_AI)
+        }
+    }
+
+    @Test
     fun whenImagePickedFromPhotoLibraryThenImageAttachedPixelFiredWithPhotoLibrarySource() = runTest {
         val uri = givenImageDecodes()
 
@@ -1329,7 +1406,8 @@ class AttachmentViewModelTest {
     }
 
     private fun givenPasteAttachments(enabled: Boolean) {
-        duckChatFeature.nativeInputPasteAttachments().setRawStoredState(Toggle.State(enable = enabled))
+        val toggle: Toggle = mock<Toggle>().also { whenever(it.isEnabled()).thenReturn(enabled) }
+        whenever(duckChatFeature.nativeInputPasteAttachments()).thenReturn(toggle)
         viewModel = buildViewModel()
     }
 
@@ -1668,7 +1746,7 @@ class AttachmentViewModelTest {
 
     @Test
     fun whenTypedAndPastedTextExceedLimitThenPromptIsOverLimitWithError() = runTest {
-        whenever(context.getString(com.duckduckgo.duckchat.impl.R.string.duckAiPromptTooLong, 16_001, 16_000)).thenReturn("Too long")
+        whenever(resources.getQuantityString(com.duckduckgo.duckchat.impl.R.plurals.duckAiPromptTooLong, 1, 1)).thenReturn("Too long")
         enablePastedText()
         viewModel.onTextInserted("a".repeat(12_000))
 
@@ -1678,6 +1756,21 @@ class AttachmentViewModelTest {
         val state = viewModel.attachmentState.value
         assertEquals(PromptLength(count = 16_001, limit = 16_000), state.promptLength)
         assertEquals("Too long", state.promptLengthError)
+    }
+
+    @Test
+    fun whenImageAttachedThenPromptIsMeasuredAgainstTheModelImageLimit() = runTest {
+        enablePastedText()
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(images = ImageLimits(maxInputCharsWithAttachments = 4_200)))
+        viewModel.onTextInserted("a".repeat(4_000))
+        addImages(1)
+
+        viewModel.setTypedLength(201)
+        advanceUntilIdle()
+
+        val promptLength = viewModel.attachmentState.value.promptLength!!
+        assertEquals(PromptLength(count = 4_201, limit = 4_200), promptLength)
+        assertTrue(promptLength.isOverLimit)
     }
 
     @Test

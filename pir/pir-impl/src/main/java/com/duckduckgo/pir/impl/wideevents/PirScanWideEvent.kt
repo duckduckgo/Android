@@ -18,6 +18,7 @@ package com.duckduckgo.pir.impl.wideevents
 
 import android.database.sqlite.SQLiteException
 import androidx.annotation.VisibleForTesting
+import androidx.core.app.NotificationManagerCompat
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
@@ -50,7 +51,6 @@ interface PirScanWideEvent {
         isPowerSavingEnabled: Boolean,
         isVpnConnected: Boolean,
         batteryOptimizationsEnabled: Boolean,
-        notificationsPermissionGranted: Boolean,
         isTrackerBlockingEnabled: Boolean,
         isFreeScan: Boolean,
     )
@@ -147,6 +147,7 @@ class PirScanWideEventImpl @Inject constructor(
     private val pirRemoteFeatures: PirRemoteFeatures,
     private val dispatchers: DispatcherProvider,
     private val currentTimeProvider: CurrentTimeProvider,
+    private val notificationManagerCompat: NotificationManagerCompat,
 ) : PirScanWideEvent {
 
     private val manualState = RunState(WIDE_EVENT_NAME_MANUAL)
@@ -169,7 +170,6 @@ class PirScanWideEventImpl @Inject constructor(
         isPowerSavingEnabled: Boolean,
         isVpnConnected: Boolean,
         batteryOptimizationsEnabled: Boolean,
-        notificationsPermissionGranted: Boolean,
         isTrackerBlockingEnabled: Boolean,
         isFreeScan: Boolean,
     ) {
@@ -185,7 +185,6 @@ class PirScanWideEventImpl @Inject constructor(
             isPowerSavingEnabled = isPowerSavingEnabled,
             isVpnConnected = isVpnConnected,
             batteryOptimizationsEnabled = batteryOptimizationsEnabled,
-            notificationsPermissionGranted = notificationsPermissionGranted,
             isTrackerBlockingEnabled = isTrackerBlockingEnabled,
             isFreeScan = isFreeScan,
             scheduling = schedulingMetadataValue(),
@@ -318,6 +317,8 @@ class PirScanWideEventImpl @Inject constructor(
     private suspend fun recordStep(flowId: Long, stepName: String, elapsedMs: Long? = null) {
         val metadata = buildMap {
             put(KEY_LAST_STEP, stepName)
+            // the permission prompt is shown after the scan starts, so the start value is stale for users who grant it
+            put(KEY_NOTIFICATIONS_PERMISSION_GRANTED, areNotificationsEnabled().toString())
             elapsedMs?.let { put(KEY_LAST_STEP_ELAPSED, bucketedElapsedMs(it)) }
         }
         wideEventClient.flowStep(
@@ -364,7 +365,6 @@ class PirScanWideEventImpl @Inject constructor(
             isPowerSavingEnabled: Boolean,
             isVpnConnected: Boolean,
             batteryOptimizationsEnabled: Boolean,
-            notificationsPermissionGranted: Boolean,
             isTrackerBlockingEnabled: Boolean,
             isFreeScan: Boolean,
             scheduling: String,
@@ -384,7 +384,10 @@ class PirScanWideEventImpl @Inject constructor(
                     wideEventClient.flowFinish(
                         wideEventId = staleId,
                         status = FlowStatus.Cancelled,
-                        metadata = mapOf(KEY_CANCELLATION_REASON to supersededReason.value),
+                        metadata = mapOf(
+                            KEY_CANCELLATION_REASON to supersededReason.value,
+                            KEY_NOTIFICATIONS_PERMISSION_GRANTED to areNotificationsEnabled().toString(),
+                        ),
                     )
                     clearStateLocked()
                 }
@@ -406,7 +409,7 @@ class PirScanWideEventImpl @Inject constructor(
                         KEY_POWER_SAVING to isPowerSavingEnabled.toString(),
                         KEY_BATTERY_OPTIMIZATIONS to batteryOptimizationsEnabled.toString(),
                         KEY_VPN_CONNECTION_STATE to isVpnConnected.toVpnConnectionState(),
-                        KEY_NOTIFICATIONS_PERMISSION_GRANTED to notificationsPermissionGranted.toString(),
+                        KEY_NOTIFICATIONS_PERMISSION_GRANTED to areNotificationsEnabled().toString(),
                         KEY_TRACKER_BLOCKING_STATE to isTrackerBlockingEnabled.toTrackerBlockingState(),
                         KEY_SCHEDULING to scheduling,
                         KEY_SCAN_WEBVIEW_SIZE_STATE to scanWebViewSizeState,
@@ -565,7 +568,10 @@ class PirScanWideEventImpl @Inject constructor(
                 wideEventClient.flowFinish(
                     wideEventId = flowId,
                     status = FlowStatus.Failure(reason = reason.value),
-                    metadata = didCrash?.let { mapOf(KEY_DID_CRASH to it.toString()) } ?: emptyMap(),
+                    metadata = buildMap {
+                        put(KEY_NOTIFICATIONS_PERMISSION_GRANTED, areNotificationsEnabled().toString())
+                        didCrash?.let { put(KEY_DID_CRASH, it.toString()) }
+                    },
                 )
                 clearStateLocked()
             }
@@ -590,7 +596,10 @@ class PirScanWideEventImpl @Inject constructor(
                 wideEventClient.flowFinish(
                     wideEventId = flowId,
                     status = FlowStatus.Cancelled,
-                    metadata = mapOf(KEY_CANCELLATION_REASON to reason.value),
+                    metadata = mapOf(
+                        KEY_CANCELLATION_REASON to reason.value,
+                        KEY_NOTIFICATIONS_PERMISSION_GRANTED to areNotificationsEnabled().toString(),
+                    ),
                 )
                 clearStateLocked()
                 true
@@ -667,6 +676,8 @@ class PirScanWideEventImpl @Inject constructor(
     }
 
     private fun decileIntervalKey(from: Int, to: Int): String = "decile_${from}_${to}_duration_ms_bucketed"
+
+    private fun areNotificationsEnabled(): Boolean = runCatching { notificationManagerCompat.areNotificationsEnabled() }.getOrDefault(false)
 
     private fun Boolean.toVpnConnectionState(): String = if (this) "connected" else "disconnected"
 

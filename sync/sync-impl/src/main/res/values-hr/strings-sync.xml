@@ -358,4 +358,74 @@
     <string name="sync_passwords_multi_device_promo_message">Sync &amp; Backup uključen je na ovom uređaju.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Poveži se</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Dohvati aplikaciju</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Aktivnost uređaja</string>
+    <string name="syncAuditLogListLabel">Nedavno sinkronizirani ili uklonjeni uređaji:</string>
+    <string name="syncAuditLogErrorV2">Aktivnost uređaja privremeno nije dostupna.</string>
+    <string name="syncAuditLogLoadMoreError">Starija aktivnost privremeno nije dostupna. Dodirni za ponovni pokušaj.</string>
+    <string name="syncAuditLogEmpty">Nemaš nedavnih aktivnosti</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sinkroniziran je samo ovaj uređaj.</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Sinkronizirano</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Uklonjeno</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Novi sinkronizirani uređaj</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Novi sinkronizirani uređaji</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">Ovaj se telefon sinkronizirao s %1$s.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s i %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s i %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s i još %2$d</item>
+        <item quantity="few">%1$s i još %2$d</item>
+        <item quantity="many">%1$s i još %2$d</item>
+        <item quantity="other">%1$s i još %2$d</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Pregledaj aktivnost</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Novi sinkronizirani uređaji</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Novi sinkronizirani uređaj</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Novi sinkronizirani uređaji</string>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Ovaj se telefon sinkronizirao s drugim uređajem.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Ovaj se telefon sinkronizirao s %1$d uređajem.</item>
+        <item quantity="few">Ovaj se telefon sinkronizirao s %1$d uređaja.</item>
+        <item quantity="many">Ovaj se telefon sinkronizirao s %1$d uređaja.</item>
+        <item quantity="other">Ovaj se telefon sinkronizirao s %1$d uređaja.</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Upravo sada</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">Prije %1$d minute</item>
+        <item quantity="few">Prije %1$d minute</item>
+        <item quantity="many">Prije %1$d minuta</item>
+        <item quantity="other">Prije %1$d minuta</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">Prije %1$d sat</item>
+        <item quantity="few">Prije %1$d sata</item>
+        <item quantity="many">Prije %1$d sati</item>
+        <item quantity="other">Prije %1$d sata</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">Prije %1$d dan</item>
+        <item quantity="few">Prije %1$d dana</item>
+        <item quantity="many">Prije %1$d dana</item>
+        <item quantity="other">Prije %1$d dana</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">Prije %1$d mjesec</item>
+        <item quantity="few">Prije %1$d mjeseca</item>
+        <item quantity="many">Prije %1$d mjeseci</item>
+        <item quantity="other">Prije %1$d mjeseca</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">Prije %1$d godinu</item>
+        <item quantity="few">Prije %1$d godine</item>
+        <item quantity="many">Prije %1$d godina</item>
+        <item quantity="other">Prije %1$d godine</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Obavijesti o novim povezivanjima</string>
+    <string name="syncNewLoginNotificationsDescription">Primi obavijest svaki put kada se novi uređaj doda u Sync &amp; Backup.</string>
+    <string name="syncNewLoginNotificationsEnable">Omogući obavijesti</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">Za DuckDuckGo je potrebno dopuštenje za obavijesti</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Uključi obavijesti za DuckDuckGo u postavkama sustava da uključiš obavijesti o novom uređaju.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Idi na Postavke…</string>
 </resources>

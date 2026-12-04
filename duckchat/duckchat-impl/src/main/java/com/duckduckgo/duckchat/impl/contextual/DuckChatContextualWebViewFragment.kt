@@ -358,10 +358,10 @@ class DuckChatContextualWebViewFragment :
                 setSupportZoom(false)
             }
 
-            it.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
+            it.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
                 appCoroutineScope.launch(dispatcherProvider.io()) {
                     if (aiChatDownloadFeature.self().isEnabled()) {
-                        requestFileDownload(url, contentDisposition, mimeType)
+                        requestFileDownload(url, userAgent, contentDisposition, mimeType)
                     }
                 }
             }
@@ -939,6 +939,7 @@ class DuckChatContextualWebViewFragment :
 
     private fun requestFileDownload(
         url: String,
+        userAgent: String?,
         contentDisposition: String?,
         mimeType: String,
     ) {
@@ -949,6 +950,7 @@ class DuckChatContextualWebViewFragment :
             subfolder = Environment.DIRECTORY_DOWNLOADS,
             fileName = "duck.ai_${System.currentTimeMillis()}",
             browserMode = browserMode,
+            userAgent = userAgent,
         )
 
         if (hasWriteStoragePermission()) {

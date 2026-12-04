@@ -42,7 +42,7 @@ import javax.inject.Inject
 class OnboardingCompletedMetricObserver @Inject constructor(
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val userStageStore: UserStageStore,
-    private val segmentedOnboardingExperimentMetrics: SegmentedOnboardingExperimentMetrics,
+    private val onboardingExperimentMetrics: OnboardingExperimentMetrics,
     private val onboardingPasswordImportExperimentMetrics: OnboardingPasswordImportExperimentMetrics,
     private val contextualOnboardingTimeLimit: ContextualOnboardingTimeLimit,
     private val onboardingPixelSender: OnboardingPixelSender,
@@ -52,7 +52,7 @@ class OnboardingCompletedMetricObserver @Inject constructor(
         userStageStore.userAppStageFlow()
             .filter { it == AppStage.ESTABLISHED && !contextualOnboardingTimeLimit.wasOnboardingEndedByTimeLimit() }
             .onEach {
-                segmentedOnboardingExperimentMetrics.fireOnboardingCompletedMetric()
+                onboardingExperimentMetrics.fireOnboardingCompletedMetric()
                 onboardingPasswordImportExperimentMetrics.fireOnboardingCompletedMetric()
             }
             .launchIn(appCoroutineScope)

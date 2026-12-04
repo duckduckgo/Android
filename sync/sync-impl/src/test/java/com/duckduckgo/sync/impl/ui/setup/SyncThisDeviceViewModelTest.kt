@@ -18,6 +18,7 @@ package com.duckduckgo.sync.impl.ui.setup
 
 import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.sync.impl.AccountErrorCodes
 import com.duckduckgo.sync.impl.ConnectedDevice
 import com.duckduckgo.sync.impl.DeviceType
 import com.duckduckgo.sync.impl.Result
@@ -28,9 +29,6 @@ import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
 import com.duckduckgo.sync.impl.auth.FakeSyncDeviceAuthenticator
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AnotherDevicePromptOption
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceViewModel.Command.AbortSyncing
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceViewModel.Command.FinishSyncing
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceViewModel.Command.ShowAuthError
@@ -44,8 +42,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -305,7 +303,7 @@ class SyncThisDeviceViewModelTest {
             testee.onCloseClicked()
             skipItems(1)
 
-            verify(syncSetupWideEvent).onCancelled(SetupCancellationReason.USER_CLOSED)
+            verify(syncSetupWideEvent).onUnifiedUserClosed()
 
             cancel()
         }
@@ -319,7 +317,7 @@ class SyncThisDeviceViewModelTest {
             testee.onErrorDismissed()
             skipItems(1)
 
-            verify(syncSetupWideEvent, never()).onCancelled(any())
+            verify(syncSetupWideEvent, never()).onUnifiedUserClosed()
 
             cancel()
         }
@@ -329,7 +327,7 @@ class SyncThisDeviceViewModelTest {
     fun `when the view model is created then the choice screen step is recorded`() = runTest {
         createTestee()
 
-        verify(syncSetupWideEvent).onStep(SetupStep.CHOICE_SCREEN)
+        verify(syncSetupWideEvent).onUnifiedChoiceScreenShown()
     }
 
     @Test
@@ -342,7 +340,7 @@ class SyncThisDeviceViewModelTest {
             testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
-            verify(syncSetupWideEvent).onStep(SetupStep.PREPARING_SYNC)
+            verify(syncSetupWideEvent).onUnifiedSyncPreparationStarted()
 
             cancel()
         }
@@ -358,7 +356,7 @@ class SyncThisDeviceViewModelTest {
             testee.syncThisDevice(launchSource = "other")
             expectNoEvents()
 
-            verify(syncSetupWideEvent, never()).onStep(SetupStep.PREPARING_SYNC)
+            verify(syncSetupWideEvent, never()).onUnifiedSyncPreparationStarted()
 
             cancel()
         }
@@ -375,7 +373,54 @@ class SyncThisDeviceViewModelTest {
             testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
-            verify(syncSetupWideEvent).onFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
+            verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when another sign in wins the race then the unified event ends as already signed in`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
+        whenever(syncAccountRepository.createAccount()).thenReturn(Result.Error(AccountErrorCodes.ALREADY_SIGNED_IN.code, ""))
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+            skipItems(1)
+
+            verify(syncSetupWideEvent).onUnifiedAlreadySignedIn()
+            verify(syncSetupWideEvent, never()).onUnifiedAccountCreationFailed()
+            verify(syncSetupWideEvent).onAccountCreationFailed()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when pairing is dismissed then the choice screen is recorded again`() = runTest {
+        val testee = createTestee()
+        clearInvocations(syncSetupWideEvent)
+
+        testee.onPairingDismissed()
+
+        verify(syncSetupWideEvent).onUnifiedChoiceScreenShown()
+    }
+
+    @Test
+    fun `when the device is signed in before the back up starts then the unified event ends as already signed in`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
+        whenever(syncAccountRepository.getThisConnectedDevice()).thenReturn(connectedDevice)
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+
+            assertEquals(FinishSyncing(connectedDevice), awaitItem())
+            verify(syncSetupWideEvent).onUnifiedAlreadySignedIn()
+            verify(syncAccountRepository, never()).createAccount()
 
             cancel()
         }
@@ -392,7 +437,7 @@ class SyncThisDeviceViewModelTest {
             testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
-            verify(syncSetupWideEvent).onFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
+            verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
 
             cancel()
         }

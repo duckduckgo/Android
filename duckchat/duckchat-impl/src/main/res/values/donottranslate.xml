@@ -32,30 +32,23 @@
     <!-- Page context attachment -->
     <string name="duckChatPageContextRemoveContentDescription">Remove page context</string>
 
-    <!-- Model provider names, shown in the onboarding provider choice -->
-    <string name="duckChatModelProviderOpenAi">ChatGPT</string>
-    <string name="duckChatModelProviderAnthropic">Claude</string>
-    <string name="duckChatModelProviderMistral">Mistral</string>
-
-    <!-- New tab toggle positions, shown in the onboarding toggle position choice -->
-    <string name="duckChatOnboardingNewTabTogglePositionDuckAi">Open tabs with AI chat</string>
-    <string name="duckChatOnboardingNewTabTogglePositionLastUsed">Not Now</string>
-
-    <!-- Duck.ai on/off, shown in the onboarding Duck.ai state choice -->
-    <string name="duckChatOnboardingDuckAiStateOn">Turn Duck.ai On</string>
-    <string name="duckChatOnboardingDuckAiStateOff">Keep Duck.ai Off</string>
-
     <!-- Foreground service notification shown while a response the user left is generating -->
     <string name="duckAiRespondingNotificationTitle">Duck.ai is responding…</string>
     <string name="duckAiRespondingNotificationChannelName">Duck.ai responses in progress</string>
 
     <!-- Duck.ai pasted text -->
-    <string name="duckAiPastedTextContentDescription">Pasted text</string>
     <string name="duckAiPastedTextRemoveContentDescription">Remove pasted text</string>
     <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Edit Text</string>
     <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Pasted Text</string>
     <string name="duckAiPastedTextCounter" instruction="Character counter. First placeholder is the characters used, second is the maximum allowed">%1$d/%2$d</string>
-    <string name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. First placeholder is the characters used, second is the maximum allowed">Please try a shorter message. %1$d/%2$d</string>
+    <plurals name="duckAiPastedTextOverLimit" instruction="Counter in the pasted text sheet when the whole message is too long. First placeholder is the pasted text's character count, second is how many characters the whole message is over the limit">
+        <item quantity="one">%1$d character — Message is %2$d over the limit.</item>
+        <item quantity="other">%1$d characters — Message is %2$d over the limit.</item>
+    </plurals>
+    <plurals name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. Placeholder is how many characters the message is over the limit">
+        <item quantity="one">%1$d character over the limit, including pasted text and files.</item>
+        <item quantity="other">%1$d characters over the limit, including pasted text and files.</item>
+    </plurals>
 
     <!-- Duck.ai client tool permission prompt -->
     <string name="duckAiClientToolPromptAllowInChat">Allow in This Chat</string>
@@ -115,4 +108,10 @@
     <string name="duckAiBrowserAccessResetAllDialogTitle">Reset browser access?</string>
     <string name="duckAiBrowserAccessResetAllDialogMessage">Duck.ai will go back to asking before it uses these features.</string>
     <string name="duckAiBrowserAccessResetAllDialogConfirm">Reset</string>
+
+    <!-- Content description for the circled-plus button that opens the merged attach and tools menu -->
+    <string name="duckChatAddButtonContentDescription">Add</string>
+    <!-- Merged attach menu rows; the button takes several images or files at once -->
+    <string name="attachmentAddImages">Add Images</string>
+    <string name="attachmentAddFiles">Add Files</string>
 </resources>

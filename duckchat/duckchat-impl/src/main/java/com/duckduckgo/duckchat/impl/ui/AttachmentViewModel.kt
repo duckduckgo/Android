@@ -40,7 +40,9 @@ import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ImageLimits
 import com.duckduckgo.duckchat.impl.models.ModelState
+import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.models.forTab
+import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
@@ -57,6 +59,8 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentProcessor
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.AvailableTools
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.fireToolSelected
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -94,6 +98,7 @@ class AttachmentViewModel @Inject constructor(
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder,
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
     private val duckChatFeature: DuckChatFeature,
+    availableTools: AvailableTools,
 ) : ViewModel() {
 
     var textSelectionsTabId: String? = null
@@ -143,6 +148,8 @@ class AttachmentViewModel @Inject constructor(
     private val _textSelectionLimitReached = MutableStateFlow(false)
     private val _pastedTexts = MutableStateFlow<List<PastedText>>(emptyList())
     private val typedLength = MutableStateFlow(0)
+    private val pastedTextEnabled: StateFlow<Boolean> = duckChatFeature.nativeInputPastedText().enabled()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val isDuckAiModeFlow: StateFlow<Boolean> = nativeInputStateProvider.state
         .map { it.inputContext != NativeInputState.InputContext.BROWSER }
@@ -151,6 +158,17 @@ class AttachmentViewModel @Inject constructor(
     private val surface: StateFlow<DuckChatPixelSurface> = nativeInputStateProvider.state
         .map { DuckChatPixelSurface.from(it.inputContext) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, DuckChatPixelSurface.ADDRESS_BAR)
+
+    /** The attach menu also holds the tools, behind the button's add icon. */
+    val isMergedMenu: StateFlow<Boolean> = duckChatFeature.unifiedToggleInputSimplifiedPromptBox().enabled()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val visibleTools: StateFlow<Set<Tool>> = availableTools.tools
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Tool.entries.toSet())
+
+    private val selectedTool: StateFlow<Tool?> = nativeInputStateProvider.state
+        .map { state -> state.selectedTool?.let { Tool.from(it) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val attachmentState: StateFlow<AttachmentState> = combine(
         combine(
@@ -168,9 +186,9 @@ class AttachmentViewModel @Inject constructor(
         },
         combine(limitsHandler.conversationImagesSent, limitsHandler.conversationFilesUsed) { imgSent, filesUsed -> Pair(imgSent, filesUsed) },
         isDuckAiModeFlow,
-        combine(_pastedTexts, typedLength, ::Pair),
+        combine(_pastedTexts, typedLength, pastedTextEnabled, ::Triple),
     ) { (images, files, pageContext, selections, selectionLimitReached), modelState, (conversationImagesSent, conversationFilesUsed), isDuckAiMode,
-        (pastes, typed),
+        (pastes, typed, pasteEnabled),
         ->
         val conversationFilesSent = conversationFilesUsed.count
         val conversationFileSizeSentBytes = conversationFilesUsed.sizeBytes
@@ -183,7 +201,7 @@ class AttachmentViewModel @Inject constructor(
         val totalImages = currentImageCount + if (isDuckAiMode) conversationImagesSent else 0
         val totalFiles = files.size + if (isDuckAiMode) conversationFilesSent else 0
         val totalFileSizeBytes = files.sumOf { it.sizeBytes } + if (isDuckAiMode) conversationFileSizeSentBytes else 0L
-        val promptLength = if (duckChatFeature.nativeInputPastedText().isEnabled()) {
+        val promptLength = if (pasteEnabled) {
             PromptLimits.evaluate(typed, pastes, hasImage = images.isNotEmpty(), maxCharactersWithImage = imageLimits.maxInputCharsWithAttachments)
         } else {
             null
@@ -196,7 +214,8 @@ class AttachmentViewModel @Inject constructor(
             pastedTexts = pastes,
             promptLength = promptLength,
             promptLengthError = promptLength?.takeIf { it.isOverLimit }?.let {
-                context.getString(R.string.duckAiPromptTooLong, it.count, it.limit)
+                val excess = it.count - it.limit
+                context.resources.getQuantityString(R.plurals.duckAiPromptTooLong, excess, excess)
             },
             textSelectionLimitError = computeTextSelectionLimitError(selectionLimitReached),
             imageLimitError = computeImageLimitError(currentImageCount, totalImages, imageLimits),
@@ -210,6 +229,24 @@ class AttachmentViewModel @Inject constructor(
             supportedFileTypes = supportedFileTypes,
         )
     }.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = AttachmentState())
+
+    /**
+     * The merged menu shows no selection and its rows only turn a tool on; the chip turns it off. Returns
+     * whether [tool] became selected, so picking the active tool again changes nothing.
+     */
+    fun onToolPickedFromMergedMenu(tool: Tool): Boolean {
+        if (tool == selectedTool.value) return false
+        duckChatPixels.fireToolSelected(tool, surface.value)
+        return true
+    }
+
+    fun onAttachMenuShown() {
+        duckChatPixels.fireAttachMenuShown(surface.value)
+    }
+
+    fun onAttachMenuItemSelected(item: AttachMenuItem) {
+        duckChatPixels.fireAttachMenuItemSelected(item, surface.value)
+    }
 
     fun onImagesPicked(uris: List<Uri>, source: ImageSource) {
         viewModelScope.launch {
@@ -481,7 +518,7 @@ class AttachmentViewModel @Inject constructor(
     }
 
     fun onTextInserted(text: CharSequence): Boolean {
-        if (!duckChatFeature.nativeInputPastedText().isEnabled() || !PromptLimits.convertsToPastedText(text)) return false
+        if (!pastedTextEnabled.value || !PromptLimits.convertsToPastedText(text)) return false
         _pastedTexts.update { it + PastedText(id = UUID.randomUUID().toString(), content = text.toString()) }
         return true
     }

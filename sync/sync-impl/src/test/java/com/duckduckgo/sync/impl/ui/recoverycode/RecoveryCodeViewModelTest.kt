@@ -20,6 +20,7 @@ import android.content.Context
 import app.cash.turbine.test
 import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.sync.impl.AccountErrorCodes
 import com.duckduckgo.sync.impl.AccountInfo
 import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.RecoveryCodePDF
@@ -30,7 +31,6 @@ import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.pixels.SyncAccountOperation
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
-import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupStep
 import com.duckduckgo.sync.impl.ui.recoverycode.RecoveryCodeViewModel.Command.CheckStoragePermission
 import com.duckduckgo.sync.impl.ui.recoverycode.RecoveryCodeViewModel.Command.Close
 import com.duckduckgo.sync.impl.ui.recoverycode.RecoveryCodeViewModel.Command.ShareRecoveryCodeFile
@@ -46,7 +46,6 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
-import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -114,9 +113,7 @@ class RecoveryCodeViewModelTest {
         givenRecoveryCodeAvailable()
 
         testee.viewState.test {
-            val inOrder = inOrder(syncSetupWideEvent)
-            inOrder.verify(syncSetupWideEvent).onStep(SetupStep.RECOVERY_CODE_SHOWN)
-            inOrder.verify(syncSetupWideEvent).onSucceeded()
+            verify(syncSetupWideEvent).onUnifiedRecoveryCodeShown()
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -155,8 +152,21 @@ class RecoveryCodeViewModelTest {
         whenever(syncAccountRepository.getRecoveryCode()).thenReturn(Result.Error(reason = "boom"))
 
         testee.viewState.test {
-            verify(syncSetupWideEvent).onFailed(SetupFailureReason.RECOVERY_CODE_GENERATION_FAILED)
-            verify(syncSetupWideEvent, never()).onSucceeded()
+            verify(syncSetupWideEvent).onUnifiedRecoveryCodeFailed(SetupFailureReason.RECOVERY_CODE_GENERATION_FAILED)
+            verify(syncSetupWideEvent, never()).onUnifiedRecoveryCodeShown()
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `when the device is already signed in then the unified event fails with already signed in`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
+        whenever(syncAccountRepository.createAccount()).thenReturn(Result.Error(code = AccountErrorCodes.ALREADY_SIGNED_IN.code))
+
+        testee.viewState.test {
+            verify(syncSetupWideEvent).onUnifiedAlreadySignedIn()
+            verify(syncSetupWideEvent, never()).onUnifiedAccountCreationFailed()
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -168,7 +178,7 @@ class RecoveryCodeViewModelTest {
         whenever(syncAccountRepository.createAccount()).thenReturn(Result.Error(reason = "boom"))
 
         testee.viewState.test {
-            verify(syncSetupWideEvent).onFailed(SetupFailureReason.ACCOUNT_CREATION_FAILED)
+            verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
 
             cancelAndIgnoreRemainingEvents()
         }
