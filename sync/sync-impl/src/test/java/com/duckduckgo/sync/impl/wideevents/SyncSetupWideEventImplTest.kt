@@ -2031,7 +2031,6 @@ class SyncSetupWideEventImplTest {
         else -> error("Unknown response $name")
     }
 
-    @Suppress("unused")
     enum class DeviceAuthDenial(
         val response: Response,
         val status: FlowStatus,
