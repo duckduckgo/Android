@@ -171,7 +171,7 @@ Read state with one `web eval` that works on both players:
   Switching it off gives `Disabled.Permanent` (`is_enabled=false`) and shows the consent notice. Getting back to the
   remote-default state needs cleared data.
 - **`android` on PATH.** If `which android` is the legacy SDK `tools/android`, `android layout` returns nothing and
-  every selector fails; put the android CLI (`/opt/homebrew/bin`) first on `PATH`.
+  every selector fails; put the android CLI (`~/.local/bin`, or `/opt/homebrew/bin` with Homebrew) first on `PATH`.
 - **Driven on 2026-12-01** on the `ddg_verify_api34` emulator (API 34) from cleared data, with a throwaway proof: every
   behaviour sub-feature, the defaults, the dataset, Duck Player, both-flags-off and the parent switch passed or behaved as
   written above on a build of `e3692a367f` plus uncommitted changes. `segment-skip-soft-launch` opt-in left videos
