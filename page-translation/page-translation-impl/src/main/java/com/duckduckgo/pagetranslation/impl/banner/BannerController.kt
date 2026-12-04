@@ -31,13 +31,15 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Drives one banner view. The timer of an offer or of a finished run only runs while the banner is on screen, so it waits while
- * the host hides the container. Progress stays until the work ends.
+ * the host hides the container. Progress stays until the work ends, and a finished phase holds a full ring for [fillMillis] so the
+ * indicator's animation visibly completes before the next phase replaces it.
  */
 class BannerController(
     private val progressSource: BannerProgressSource,
     private val tabTranslation: TabTranslation,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
     private val translatedMillis: Long = DEFAULT_TRANSLATED_MILLIS,
+    private val fillMillis: Long = DEFAULT_FILL_MILLIS,
 ) {
     private val _state = MutableStateFlow<BannerState>(BannerState.Hidden(HiddenReason.NoOffer()))
     val state: StateFlow<BannerState> = _state
@@ -48,6 +50,10 @@ class BannerController(
     private val onScreen = MutableStateFlow(false)
 
     private val interacting = MutableStateFlow(false)
+
+    private var filling = false
+
+    private var sourceProgress = 0f
 
     fun setOnScreen(value: Boolean) {
         onScreen.value = value
@@ -65,10 +71,24 @@ class BannerController(
             tabTranslation.bannerOffer.collect { offer -> reduce(BannerEvent.OfferChanged(offer)) }
         }
         launch {
-            progressSource.phase.collect { phase -> reduce(BannerEvent.PhaseChanged(phase)) }
+            progressSource.phase.collect { phase ->
+                if (isHandover(phase)) {
+                    filling = true
+                    _progress.value = 1f
+                    delay(fillMillis.milliseconds)
+                    filling = false
+                    reduce(BannerEvent.PhaseChanged(phase))
+                    _progress.value = sourceProgress
+                } else {
+                    reduce(BannerEvent.PhaseChanged(phase))
+                }
+            }
         }
         launch {
-            progressSource.progress.collect { _progress.value = it }
+            progressSource.progress.collect {
+                sourceProgress = it
+                if (!filling) _progress.value = it
+            }
         }
         launch {
             val timed = state.map { ((it as? BannerState.Showing)?.content)?.takeIf { content -> content !is BannerContent.Progress } }
@@ -95,6 +115,12 @@ class BannerController(
         reduce(BannerEvent.Dismiss(by))
     }
 
+    private fun isHandover(phase: BannerPhase): Boolean = when ((state.value as? BannerState.Showing)?.content) {
+        is BannerContent.Downloading -> phase is BannerPhase.Translating
+        is BannerContent.Translating -> phase is BannerPhase.Translated
+        else -> false
+    }
+
     private fun reduce(event: BannerEvent) {
         _state.update { BannerStateMachine.reduce(it, event) }
     }
@@ -102,5 +128,6 @@ class BannerController(
     private companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 5_000L
         const val DEFAULT_TRANSLATED_MILLIS = 2_000L
+        const val DEFAULT_FILL_MILLIS = 600L
     }
 }
