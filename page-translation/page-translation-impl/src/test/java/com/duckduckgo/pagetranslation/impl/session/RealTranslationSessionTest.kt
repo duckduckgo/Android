@@ -680,6 +680,8 @@ class RealTranslationSessionTest {
 
             return BatchTranslation.Translated(units.map { if (it.text == UNTRANSLATABLE) null else it.text.uppercase() })
         }
+
+        override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean) = error("unused")
     }
 
     private companion object {
