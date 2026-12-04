@@ -1155,7 +1155,10 @@ class BrowserWebViewClient @Inject constructor(
                 "net::ERR_INTERNET_DISCONNECTED" -> CONNECTION
                 else -> OMITTED
             }
-        } else if (error.errorCode == ERROR_CONNECT && error.description == "net::ERR_CONNECTION_REFUSED") {
+        } else if (
+            error.errorCode == ERROR_CONNECT && error.description == "net::ERR_CONNECTION_REFUSED" &&
+            pageLoadFeature.connectionRefusedErrorPage().isEnabled()
+        ) {
             CONNECTION_REFUSED
         } else if (error.errorCode == ERROR_FAILED_SSL_HANDSHAKE && error.description == "net::ERR_SSL_PROTOCOL_ERROR") {
             WebViewErrorResponse.SSL_PROTOCOL_ERROR
