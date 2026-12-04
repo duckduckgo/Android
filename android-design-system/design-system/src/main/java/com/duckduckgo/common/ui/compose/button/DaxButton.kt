@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -68,6 +69,7 @@ import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.compose.theme.asTextStyle
 import com.duckduckgo.common.ui.compose.tools.PreviewBox
 import com.duckduckgo.mobile.android.R
+import kotlin.math.roundToInt
 
 /**
  * DuckDuckGo base button with custom content.
@@ -236,9 +238,12 @@ private fun DaxButtonText(
     includeFontPadding: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val style = DuckDuckGoTheme.typography.button.asXmlButtonTextStyle(includeFontPadding)
+    // The XML textSize is read as a whole number of pixels, which Compose does not do for sp values.
+    val fontSize = with(LocalDensity.current) { style.asTextStyle.fontSize.toPx().roundToInt().toSp() }
     DaxText(
         text = text,
-        style = DuckDuckGoTheme.typography.button.asXmlButtonTextStyle(includeFontPadding),
+        style = DuckDuckGoTextStyle(style.asTextStyle.copy(fontSize = fontSize)),
         color = color,
         textAlign = TextAlign.Center,
         modifier = modifier,
