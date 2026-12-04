@@ -52,7 +52,7 @@ internal class DaxButtonParityChecker(
         compose: @Composable () -> Unit,
     ) -> Unit,
     private val xmlButton: (Context, AttributeSet?) -> DaxButton,
-    private val composeButton: @Composable (text: String, size: DaxButtonSize, modifier: Modifier, icon: Int?) -> Unit,
+    private val composeButton: @Composable (text: String, size: DaxButtonSize, modifier: Modifier, icon: Int?, enabled: Boolean) -> Unit,
 ) {
 
     fun check(
@@ -63,8 +63,9 @@ internal class DaxButtonParityChecker(
         width: Dp? = null,
         fillWidth: Boolean = false,
         fontScale: Float? = null,
+        enabled: Boolean = true,
     ) = assertMatchesXml(
-        "dax_${variantName}_button_edge_$case",
+        "dax_${variantName}_button_$case",
         width,
         fontScale,
         { ctx ->
@@ -75,10 +76,11 @@ internal class DaxButtonParityChecker(
             }
             xmlButton(ctx, attrs).apply {
                 this.text = text
+                isEnabled = enabled
                 if (icon != null) this.icon = AppCompatResources.getDrawable(ctx, icon)
                 layoutParams = FrameLayout.LayoutParams(if (fillWidth) MATCH_PARENT else WRAP_CONTENT, WRAP_CONTENT)
             }
         },
-        { composeButton(text, size, if (fillWidth) Modifier.fillMaxWidth() else Modifier, icon) },
+        { composeButton(text, size, if (fillWidth) Modifier.fillMaxWidth() else Modifier, icon, enabled) },
     )
 }

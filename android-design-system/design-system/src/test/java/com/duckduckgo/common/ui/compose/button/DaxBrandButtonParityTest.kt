@@ -23,7 +23,6 @@ import com.duckduckgo.common.ui.view.button.DaxButtonBrand
 import com.duckduckgo.mobile.android.R
 import org.junit.Ignore
 import org.junit.Test
-import org.robolectric.Robolectric
 
 class DaxBrandButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
 
@@ -31,84 +30,65 @@ class DaxBrandButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
         variantName = "brand",
         assertMatchesXml = ::assertMatchesXml,
         xmlButton = { context, attrs -> DaxButtonBrand(context, attrs) },
-        composeButton = { text, size, modifier, icon ->
+        composeButton = { text, size, modifier, icon, enabled ->
             DaxBrandButton(
                 text = text,
                 onClick = {},
                 modifier = modifier,
                 size = size,
+                enabled = enabled,
                 leadingIconPainter = icon?.let { painterResource(it) },
             )
         },
     )
 
     @Test
-    fun small() = assertMatchesXml(
-        name = "dax_brand_button_small",
-        xml = { DaxButtonBrand(it, null).apply { text = "Button" } },
-        compose = { DaxBrandButton(text = "Button", onClick = {}) },
-    )
+    fun small() = checker.check("small")
 
     @Test
-    fun large() = assertMatchesXml(
-        name = "dax_brand_button_large",
-        xml = {
-            val attrs = Robolectric.buildAttributeSet().addAttribute(R.attr.daxButtonSize, "large").build()
-            DaxButtonBrand(it, attrs).apply { text = "Button" }
-        },
-        compose = { DaxBrandButton(text = "Button", onClick = {}, size = DaxButtonSize.Large) },
-    )
+    fun large() = checker.check("large", size = DaxButtonSize.Large)
 
     @Test
-    fun disabled() = assertMatchesXml(
-        name = "dax_brand_button_disabled",
-        xml = {
-            DaxButtonBrand(it, null).apply {
-                text = "Button"
-                isEnabled = false
-            }
-        },
-        compose = { DaxBrandButton(text = "Button", onClick = {}, enabled = false) },
-    )
+    fun disabled() = checker.check("disabled", enabled = false)
 
     @Test
-    fun longTextSmall() = checker.check("long_small", text = LONG_TEXT, width = BOUNDED_WIDTH)
+    fun longTextSmall() = checker.check("edge_long_small", text = LONG_TEXT, width = BOUNDED_WIDTH)
 
     @Test
-    fun longTextLarge() = checker.check("long_large", text = LONG_TEXT, size = DaxButtonSize.Large, width = BOUNDED_WIDTH)
+    fun longTextLarge() = checker.check("edge_long_large", text = LONG_TEXT, size = DaxButtonSize.Large, width = BOUNDED_WIDTH)
 
     @Test
-    fun longTextWithIcon() = checker.check("long_icon", text = LONG_TEXT, icon = R.drawable.ic_add_16, width = BOUNDED_WIDTH)
+    fun longTextWithIcon() = checker.check("edge_long_icon", text = LONG_TEXT, icon = R.drawable.ic_add_16, width = BOUNDED_WIDTH)
 
     // Very short text hits the minimum width
     @Test
-    fun shortTextSmall() = checker.check("short_small", text = "OK")
+    fun shortTextSmall() = checker.check("edge_short_small", text = "OK")
 
     @Test
-    fun shortTextLarge() = checker.check("short_large", text = "OK", size = DaxButtonSize.Large)
+    fun shortTextLarge() = checker.check("edge_short_large", text = "OK", size = DaxButtonSize.Large)
 
     @Test
-    fun iconSmall() = checker.check("icon_small", icon = R.drawable.ic_add_16)
+    fun iconSmall() = checker.check("edge_icon_small", icon = R.drawable.ic_add_16)
 
     @Test
-    fun iconLarge() = checker.check("icon_large", size = DaxButtonSize.Large, icon = R.drawable.ic_add_24)
+    fun iconLarge() = checker.check("edge_icon_large", size = DaxButtonSize.Large, icon = R.drawable.ic_add_24)
 
     // XML draws the drawable at its intrinsic size whatever the button size
     @Test
-    fun iconLarge16() = checker.check("icon_large_16", size = DaxButtonSize.Large, icon = R.drawable.ic_device_desktop_16)
+    fun iconLarge16() = checker.check("edge_icon_large_16", size = DaxButtonSize.Large, icon = R.drawable.ic_device_desktop_16)
 
     @Test
-    fun iconSmall24() = checker.check("icon_small_24", icon = R.drawable.ic_add_24)
+    fun iconSmall24() = checker.check("edge_icon_small_24", icon = R.drawable.ic_add_24)
 
     @Test
-    fun fullWidthSmall() = checker.check("fill_small", width = BOUNDED_WIDTH, fillWidth = true)
+    fun fullWidthSmall() = checker.check("edge_fill_small", width = BOUNDED_WIDTH, fillWidth = true)
 
     @Test
-    fun fullWidthLarge() = checker.check("fill_large", size = DaxButtonSize.Large, width = BOUNDED_WIDTH, fillWidth = true)
+    fun fullWidthLarge() = checker.check("edge_fill_large", size = DaxButtonSize.Large, width = BOUNDED_WIDTH, fillWidth = true)
 
     @Test
     fun fullWidthIconSmall() = checker.check(
-        "fill_icon_small",
+        "edge_fill_icon_small",
         icon = R.drawable.ic_add_16,
         width = FULL_WIDTH_ICON_SMALL_WIDTH,
         fillWidth = true,
@@ -116,7 +96,7 @@ class DaxBrandButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
 
     @Test
     fun fullWidthIconLarge() = checker.check(
-        "fill_icon_large",
+        "edge_fill_icon_large",
         size = DaxButtonSize.Large,
         icon = R.drawable.ic_add_24,
         width = 132.dp,
@@ -125,14 +105,14 @@ class DaxBrandButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
 
     @Ignore("1px text baseline residual from per-edge ascent/descent rounding exceeds the comparator limit at 1.3x")
     @Test
-    fun fontScale13Small() = checker.check("font13_small", fontScale = 1.3f)
+    fun fontScale13Small() = checker.check("edge_font13_small", fontScale = 1.3f)
 
     @Test
-    fun fontScale20Small() = checker.check("font20_small", fontScale = 2.0f)
+    fun fontScale20Small() = checker.check("edge_font20_small", fontScale = 2.0f)
 
     @Test
-    fun fontScale20Large() = checker.check("font20_large", size = DaxButtonSize.Large, fontScale = 2.0f)
+    fun fontScale20Large() = checker.check("edge_font20_large", size = DaxButtonSize.Large, fontScale = 2.0f)
 
     @Test
-    fun fontScale20LongText() = checker.check("font20_long", text = LONG_TEXT, width = BOUNDED_WIDTH, fontScale = 2.0f)
+    fun fontScale20LongText() = checker.check("edge_font20_long", text = LONG_TEXT, width = BOUNDED_WIDTH, fontScale = 2.0f)
 }
