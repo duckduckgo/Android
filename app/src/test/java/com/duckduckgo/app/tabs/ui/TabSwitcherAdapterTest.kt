@@ -17,6 +17,8 @@
 package com.duckduckgo.app.tabs.ui
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -44,23 +46,30 @@ import com.duckduckgo.app.tabs.ui.TabSwitcherAdapter.TabSwitcherViewHolder.Compa
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.NormalTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
+import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemKey
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemRenderer
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemState
 import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
 class TabSwitcherAdapterTest {
+
+    @get:Rule
+    val coroutineRule = CoroutineTestRule()
 
     private val itemClickListener: TabSwitcherListener = mock()
     private val webViewPreviewPersister: WebViewPreviewPersister = mock()
@@ -278,6 +287,56 @@ class TabSwitcherAdapterTest {
         val field = RecyclerView.ViewHolder::class.java.getDeclaredField("mItemViewType")
         field.isAccessible = true
         field.setInt(holder, LIST_TAB)
+        return holder
+    }
+
+    @Test
+    fun whenPreviewIsInMemoryThenCardShowsItWithoutLoadingTheFile() {
+        val preview = Bitmap.createBitmap(480, 445, Bitmap.Config.ARGB_8888)
+        var requested: Pair<Int, Int>? = null
+        val holder = boundGridCard {
+            adapter.showPreviewFromMemory("1") { width, height -> preview.also { requested = width to height } }
+        }
+
+        assertSame(preview, (holder.tabPreview.drawable as BitmapDrawable).bitmap)
+        assertEquals(480 to 445, requested)
+        verify(webViewPreviewPersister, never()).fullPathForFile(any(), any())
+    }
+
+    @Test
+    fun whenPreviewHiddenThenReboundCardStaysHidden() {
+        val holder = boundGridCard { adapter.setPreviewHidden("1", hidden = true) }
+        assertEquals(0f, holder.tabPreview.alpha)
+
+        adapter.onBindViewHolder(holder, 0)
+        assertEquals(0f, holder.tabPreview.alpha)
+
+        adapter.setPreviewHidden("1", hidden = false)
+        adapter.onBindViewHolder(holder, 0)
+        assertEquals(1f, holder.tabPreview.alpha)
+    }
+
+    private fun boundGridCard(before: () -> Unit): TabSwitcherAdapter.TabSwitcherViewHolder.GridTabViewHolder {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        whenever(lifecycleOwner.lifecycle).thenReturn(LifecycleRegistry(lifecycleOwner))
+        whenever(dispatchers.io()).thenReturn(coroutineRule.testDispatcher)
+        whenever(webViewPreviewPersister.fullPathForFile(any(), any())).thenReturn("/missing/preview.jpg")
+        val entity = TabEntity("1", url = "https://example.com", position = 0, tabPreviewFile = "preview.jpg")
+        adapter.updateData(listOf(NormalTab(entity, isActive = true)))
+        adapter.onLayoutTypeChanged(GRID)
+        before()
+        val card = FrameLayout(context)
+        val close = ImageView(context).also { card.addView(it) }
+        val holder = TabSwitcherAdapter.TabSwitcherViewHolder.GridTabViewHolder(
+            rootView = card,
+            favicon = ImageView(context),
+            title = TextView(context),
+            close = close,
+            tabUnread = ImageView(context),
+            selectionIndicator = ImageView(context),
+            tabPreview = ImageView(context).also { it.layout(0, 0, 480, 445) },
+        )
+        adapter.onBindViewHolder(holder, 0)
         return holder
     }
 }

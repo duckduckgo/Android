@@ -30,6 +30,8 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.annotation.VisibleForTesting
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.doOnLayout
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.AsyncListDiffer
@@ -125,6 +127,13 @@ class TabSwitcherAdapter(
     private var onAnimationTileCloseClickListener: (() -> Unit)? = null
 
     private val differ = AsyncListDiffer(this, TabSwitcherItemDiffCallback(isDragging = { isDragging }))
+
+    var crossfadeFirstPreview: Boolean = true
+
+    private var recyclerView: RecyclerView? = null
+    private var previewInMemory: Pair<String, (Int, Int) -> Bitmap>? = null
+    private var fittedPreviewInMemory: Bitmap? = null
+    private var hiddenPreviewTabId: String? = null
 
     init {
         setHasStableIds(true)
@@ -278,6 +287,7 @@ class TabSwitcherAdapter(
         updateUnreadIndicator(holder, tab.tabEntity)
         loadFavicon(tab.tabEntity, glide, holder.favicon, holder)
         loadTabPreviewImage(tab.tabEntity, glide, holder.tabPreview, holder)
+        holder.tabPreview.alpha = if (tab.id == hiddenPreviewTabId) 0f else 1f
         loadSelectionState(holder, tab)
         attachTabClickListeners(
             tabViewHolder = holder,
@@ -592,7 +602,16 @@ class TabSwitcherAdapter(
         }
 
         val previewFile = tab.tabPreviewFile
-        if (tab.url.isNullOrBlank() && !tab.isAboutBlank) {
+        val inMemory = previewInMemory?.takeIf { it.first == tab.tabId && holder is TabSwitcherViewHolder.GridTabViewHolder }?.second
+        if (inMemory != null) {
+            glide.clear(tabPreview)
+            tabPreview.doOnLayout { view ->
+                if (previewInMemory?.first != tab.tabId) return@doOnLayout
+                val fitted = fittedPreviewInMemory?.takeIf { it.width == view.width && it.height == view.height }
+                    ?: inMemory(view.width, view.height).also { fittedPreviewInMemory = it }
+                tabPreview.setImageDrawable(fitted.toDrawable(tabPreview.resources))
+            }
+        } else if (tab.url.isNullOrBlank() && !tab.isAboutBlank) {
             val placeholder = tabPreview.resolveThemedDrawableAttr(CommonR.attr.daxDrawableTabPlaceholderPreview)
             glide.load(placeholder)
                 .into(tabPreview)
@@ -608,9 +627,14 @@ class TabSwitcherAdapter(
                         return@launch
                     }
 
+                    val transition = if (!crossfadeFirstPreview && tabPreview.drawable == null) {
+                        DrawableTransitionOptions()
+                    } else {
+                        DrawableTransitionOptions.withCrossFade()
+                    }
                     try {
                         glide.load(cachedWebViewPreview)
-                            .transition(DrawableTransitionOptions.withCrossFade()).transform(
+                            .transition(transition).transform(
                                 fitAndClipBottom(),
                                 RoundedCorners(tabPreview.context.resources.getDimensionPixelSize(CommonR.dimen.smallShapeCornerRadius)),
                             )
@@ -624,6 +648,33 @@ class TabSwitcherAdapter(
         } else {
             glide.clear(tabPreview)
         }
+    }
+
+    fun showPreviewFromMemory(
+        tabId: String,
+        preview: (width: Int, height: Int) -> Bitmap,
+    ) {
+        previewInMemory = tabId to preview
+        fittedPreviewInMemory = null
+    }
+
+    fun setPreviewHidden(
+        tabId: String,
+        hidden: Boolean,
+    ) {
+        hiddenPreviewTabId = if (hidden) tabId else hiddenPreviewTabId.takeIf { it != tabId }
+        val holder = recyclerView?.findViewHolderForItemId(tabId.hashCode().toLong()) as? TabSwitcherViewHolder.GridTabViewHolder
+        holder?.tabPreview?.alpha = if (hidden) 0f else 1f
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        this.recyclerView = recyclerView
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        super.onDetachedFromRecyclerView(recyclerView)
+        this.recyclerView = null
     }
 
     override fun onViewRecycled(holder: ViewHolder) {
