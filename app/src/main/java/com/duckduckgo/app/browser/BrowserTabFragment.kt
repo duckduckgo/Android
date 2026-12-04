@@ -18,6 +18,7 @@ package com.duckduckgo.app.browser
 
 import android.Manifest
 import android.animation.LayoutTransition
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity.RESULT_OK
 import android.content.ActivityNotFoundException
@@ -29,6 +30,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
@@ -193,6 +195,9 @@ import com.duckduckgo.app.browser.shortcut.ShortcutBuilder
 import com.duckduckgo.app.browser.suggestredirect.RedirectSuggestion
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewGenerator
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewPersister
+import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionConfigProvider
+import com.duckduckgo.app.browser.tabs.transition.SwitcherOpenCapturer
+import com.duckduckgo.app.browser.tabs.transition.SwitcherOpenMotion
 import com.duckduckgo.app.browser.ui.dialogs.AutomaticFireproofDialogOptions
 import com.duckduckgo.app.browser.ui.dialogs.LaunchInExternalAppOptions
 import com.duckduckgo.app.browser.urlextraction.DOMUrlExtractor
@@ -431,6 +436,7 @@ import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.CoroutineContext
 import kotlin.getValue
+import kotlin.time.Duration.Companion.seconds
 
 @InjectWith(FragmentScope::class)
 class BrowserTabFragment :
@@ -583,6 +589,12 @@ class BrowserTabFragment :
     @Inject
     @AppCoroutineScope
     lateinit var appCoroutineScope: CoroutineScope
+
+    @Inject
+    lateinit var switcherOpenCapturer: SwitcherOpenCapturer
+
+    @Inject
+    lateinit var newTabTransitionConfigProvider: NewTabTransitionConfigProvider
 
     @Inject
     lateinit var appBuildConfig: AppBuildConfig
@@ -843,6 +855,7 @@ class BrowserTabFragment :
 
     // Optimization to prevent against excessive work generating WebView previews; an existing job will be cancelled if a new one is launched
     private var bitmapGeneratorJob: Job? = null
+    private var tabSwitcherPreviewSaveJob: Job? = null
 
     private val browserActivity
         get() = activity as? BrowserActivity
@@ -891,6 +904,9 @@ class BrowserTabFragment :
     private var lastTouchY: Float = 0f
     private var lastLongPressUrl: String? = null
     private var hideNativeInputForTabSwitcher = false
+    private var switcherOpenMotion: SwitcherOpenMotion? = null
+    private var tabSwitcherLaunchJob: Job? = null
+    private var isTabSwitcherOpen = false
 
     private val tabSwitcherActivityResult =
         registerForActivityResult(StartActivityForResult()) { result ->
@@ -1315,11 +1331,12 @@ class BrowserTabFragment :
             @SuppressLint("NoLifecycleObserver") // we don't observe app lifecycle
             object : DefaultLifecycleObserver {
                 override fun onStop(owner: LifecycleOwner) {
-                    if (isVisible) {
+                    if (isVisible && !isTabSwitcherOpen) {
                         if (viewModel.browserViewState.value?.maliciousSiteBlocked != true) {
                             updateOrDeleteWebViewPreview()
                         }
                     }
+                    isTabSwitcherOpen = false
                 }
             },
         )
@@ -1409,6 +1426,7 @@ class BrowserTabFragment :
         val url = viewModel.url
         logcat { "Updating or deleting WebView preview for $url" }
         if (url == null) {
+            tabSwitcherPreviewSaveJob?.cancel()
             viewModel.deleteTabPreview(tabId)
         } else {
             generateWebViewPreviewImage()
@@ -2104,10 +2122,48 @@ class BrowserTabFragment :
 
     private fun launchTabSwitcher() {
         val activity = activity ?: return
+        if (tabSwitcherLaunchJob != null) return
         // Dismissed once the switcher covers this tab, so the input doesn't collapse on screen just before it opens.
         hideNativeInputForTabSwitcher = true
         val intent = TabSwitcherActivity.intent(activity)
-        tabSwitcherActivityResult.launch(intent)
+        val webView = webView
+        if (webView == null || !canZoomIntoTabSwitcher(webView)) {
+            tabSwitcherActivityResult.launch(intent)
+            return
+        }
+        tabSwitcherLaunchJob = launch {
+            val capture = switcherOpenCapturer.capture(activity.window, webView, tabId, isInputCoveringPage())
+            isTabSwitcherOpen = capture?.cardPreview != null
+            val options = if (capture != null) ActivityOptionsCompat.makeCustomAnimation(activity, 0, 0) else null
+            tabSwitcherActivityResult.launch(intent, options)
+            capture?.cardPreview?.let { saveTabPreviewLater(it) }
+        }
+    }
+
+    private fun canZoomIntoTabSwitcher(webView: DuckDuckGoWebView): Boolean =
+        switcherOpenMotion != null &&
+            ValueAnimator.areAnimatorsEnabled() &&
+            viewModel.url != null &&
+            !isPdfVisible() &&
+            omnibar.viewMode != ViewMode.DuckAI &&
+            viewModel.browserViewState.value?.maliciousSiteBlocked != true &&
+            webView.isShown
+
+    private fun isInputCoveringPage(): Boolean = binding.focusedView.isVisible || binding.autoCompleteSuggestionsList.isVisible
+
+    private fun saveTabPreviewLater(preview: Bitmap) {
+        val tabId = tabId
+        val viewModel = viewModel
+        tabSwitcherPreviewSaveJob?.cancel()
+        tabSwitcherPreviewSaveJob = appCoroutineScope.launch(dispatchers.main()) {
+            delay(TAB_SWITCHER_PREVIEW_SAVE_DELAY)
+            try {
+                val fileName = previewPersister.save(preview, tabId)
+                viewModel.updateTabPreview(tabId, fileName)
+            } catch (e: Exception) {
+                logcat { "Failed to save tab switcher preview: ${e.asLog()}" }
+            }
+        }
     }
 
     /**
@@ -2132,6 +2188,8 @@ class BrowserTabFragment :
         super.onResume()
         // Normally done in onStop. This covers the edge case where we come back from the tab switcher before onStop had a chance to run.
         hideNativeInputLeftForTabSwitcher()
+        isTabSwitcherOpen = false
+        launch { switcherOpenMotion = newTabTransitionConfigProvider.switcherOpenMotion() }
 
         // we need to prevent new tab initialization while clearing data, because it can mess up onboarding state after the process is restarted
         if (swipingTabsFeature.isEnabled && (requireActivity() as? BrowserActivity)?.isDataClearingInProgress == true) {
@@ -2163,6 +2221,11 @@ class BrowserTabFragment :
 
     override fun onPause() {
         // With swiping tabs, a tab is paused when another one shows.
+        if (tabSwitcherLaunchJob?.isActive == true) {
+            tabSwitcherLaunchJob?.cancel()
+            hideNativeInputForTabSwitcher = false
+        }
+        tabSwitcherLaunchJob = null
         removeContextualSheetIfWaitingForHide()
         if (view != null) binding.swipeUpNewChatIndicator.reset()
         nativeInputManager.onTabVisibilityChanged(false)
@@ -2593,6 +2656,7 @@ class BrowserTabFragment :
         maliciousWarningView.bind(feed) { action ->
             viewModel.onMaliciousSiteUserAction(action, siteUrl, feed, isActiveCustomTab())
         }
+        tabSwitcherPreviewSaveJob?.cancel()
         viewModel.deleteTabPreview(tabId)
         lifecycleScope.launch(dispatchers.main()) {
             viewModel.updateTabTitle(tabId, newTitle = SITE_SECURITY_WARNING)
@@ -3604,6 +3668,7 @@ class BrowserTabFragment :
         viewToCapture?.let { view ->
             // if there's an existing job for generating a preview, cancel that in favor of the new request
             bitmapGeneratorJob?.cancel()
+            tabSwitcherPreviewSaveJob?.cancel()
 
             bitmapGeneratorJob =
                 launch {
@@ -3613,6 +3678,10 @@ class BrowserTabFragment :
                             previewGenerator.generatePreview(view)
                         } else {
                             pdfPreviewGenerator.generatePreview(view)
+                        }
+                        if (preview == null) {
+                            logcat { "No preview captured, keeping the previous one" }
+                            return@launch
                         }
                         val fileName = previewPersister.save(preview, tabId)
                         viewModel.updateTabPreview(tabId, fileName)
@@ -5794,6 +5863,7 @@ class BrowserTabFragment :
 
         const val ADD_SAVED_SITE_FRAGMENT_TAG = "ADD_SAVED_SITE"
         private const val PDF_VIEWER_FRAGMENT_TAG = "PDF_VIEWER"
+        private val TAB_SWITCHER_PREVIEW_SAVE_DELAY = 1.seconds
         const val KEYBOARD_DELAY = 200L
         private const val NAVIGATION_DELAY = 100L
         private const val BOTTOM_SHEET_MENU_DELAY = 300L
