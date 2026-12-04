@@ -51,7 +51,6 @@ jobs:
 
       - name: Set up git config
         run: |
-          git remote set-url origin https://${{ secrets.GT_DAXMOBILE }}@github.com/duckduckgo/Android.git/
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
 
@@ -73,7 +72,6 @@ jobs:
         run: |
           echo "No new commits since the last tag. Skipping internal release."
           echo "No new commits since the last tag. Skipping internal release." >> "$GITHUB_STEP_SUMMARY"
-          exit 0   
 
       - name: Decode upload keys
         if: steps.check_for_changes.outputs.has_changes == 'true'
@@ -120,13 +118,6 @@ jobs:
           DUCKSANS_PACKAGE_AUTH_TOKEN: ${{ secrets.DAXMOBILE_GITHUB_PACKAGES_AUTOMATION }}
         if: steps.check_for_changes.outputs.has_changes == 'true'
         run: ./gradlew bundleInternalRelease writeInternalReleaseVersionName -PversionNameSuffix=-internal -PuseUploadSigning -PlatestTag=${{ steps.get_latest_tag.outputs.latest_tag }} -Pbuild-date-time
-
-      - name: Generate internal version name
-        if: steps.check_for_changes.outputs.has_changes == 'true'
-        id: generate_version_name
-        run: |
-          output=$(./gradlew --no-configuration-cache getBuildVersionName -PversionNameSuffix=-internal -PlatestTag=${{ steps.get_latest_tag.outputs.latest_tag }} --quiet | tail -n 1)
-          echo "version=$output" >> "$GITHUB_OUTPUT"
 
       - name: Capture App Bundle Path
         if: steps.check_for_changes.outputs.has_changes == 'true'
@@ -194,17 +185,18 @@ jobs:
 
       - name: Tag Internal Release
         if: steps.check_for_changes.outputs.has_changes == 'true'
-        id: tag_internal_release
+        env:
+          VERSION: ${{ steps.r8_mapping.outputs.version_name }}
         run: |
           git checkout develop
-          git tag -a ${{ steps.generate_version_name.outputs.version }} -m "Create tag ${{ steps.generate_version_name.outputs.version }} for internal release."
-          git push origin ${{ steps.generate_version_name.outputs.version }}
+          git tag -a "$VERSION" -m "Create tag $VERSION for internal release."
+          git push origin "refs/tags/$VERSION"
 
       - name: Upload APK as artifact
         if: steps.check_for_changes.outputs.has_changes == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: duckduckgo-${{ steps.generate_version_name.outputs.version }}.apk
+          name: duckduckgo-${{ steps.r8_mapping.outputs.version_name }}.apk
           path: duckduckgo.apk
 
       - name: Fail if R8 mapping upload failed
@@ -219,25 +211,25 @@ jobs:
           echo "### Internal release completed! :rocket:" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install dependencies for create-asana-internal-release task
+        if: steps.check_for_changes.outputs.has_changes == 'true'
         run: |
-          python -m pip install --upgrade pip
-          pip install -r scripts/release/requirements.txt
+          python -m pip install -r scripts/release/requirements.txt
 
       - name: Create Asana internal release task
         if: steps.check_for_changes.outputs.has_changes == 'true'
         env:
           ASANA_ACCESS_TOKEN: ${{ secrets.ASANA_ACCESS_TOKEN }}
+          VERSION: ${{ steps.r8_mapping.outputs.version_name }}
         shell: bash
         run: |
-          RELEASE_TASK_URL=$(python ./scripts/release/create-asana-internal-release.py \
+          python ./scripts/release/create-asana-internal-release.py \
           --android-repo-path . \
-          --tag "${{ steps.generate_version_name.outputs.version }}" \
+          --tag "$VERSION" \
           --trigger-phrase 'Task/Issue URL:' \
           --asana-project-id "${{ vars.GH_ANDROID_APP_RELEASES_PROJECT_ID }}" \
           --asana-section-id "${{ vars.GH_ANDROID_APP_RELEASES_NIGHTLY_SECTION_ID }}" \
           --asana-workspace-id "${{ secrets.GH_ASANA_WORKSPACE_ID }}" \
-          --asana-api-key-env-var ASANA_ACCESS_TOKEN)
-          echo "RELEASE_TASK_URL=$RELEASE_TASK_URL" >> "$GITHUB_ENV"
+          --asana-api-key-env-var ASANA_ACCESS_TOKEN > /dev/null
 
       - name: Fail if capturing the uploaded source failed
         if: ${{ !cancelled() && steps.capture_flags_source.outcome == 'failure' }}
