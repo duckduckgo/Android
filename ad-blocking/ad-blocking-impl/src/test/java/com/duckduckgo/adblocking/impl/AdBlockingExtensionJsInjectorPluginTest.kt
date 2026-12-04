@@ -20,8 +20,6 @@ import android.net.Uri
 import android.webkit.WebView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.adblocking.impl.domain.AdBlockingStatusChecker
-import com.duckduckgo.app.privacy.db.UserAllowListRepository
-import com.duckduckgo.privacy.config.api.UnprotectedTemporary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -37,7 +35,6 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
-import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -73,17 +70,15 @@ class AdBlockingExtensionJsInjectorPluginTest {
         on { matches(any<String>()) } doReturn true
     }
 
-    private val userAllowListRepository: UserAllowListRepository = mock()
-    private val unprotectedTemporary: UnprotectedTemporary = mock()
+    private val videoSites: AdBlockingVideoSites = mock()
 
     private val plugin by lazy {
         AdBlockingExtensionJsInjectorPlugin(
             statusChecker = statusChecker,
             repository = repository,
             domainMatcher = mockDomainMatcher,
+            videoSites = videoSites,
             contingencyMessageHandler = contingencyMessageHandler,
-            userAllowListRepository = userAllowListRepository,
-            unprotectedTemporary = unprotectedTemporary,
             appScope = testScope,
         )
     }
@@ -265,9 +260,10 @@ class AdBlockingExtensionJsInjectorPluginTest {
     }
 
     @Test
-    fun whenVideoSiteIsProtectedThenScriptIsInjected() {
+    fun whenVideoSiteShouldInjectThenScriptIsInjected() {
         scriptletsFlow.value = singleScriptlet
         whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
+        whenever(videoSites.shouldInject("https://www.pornhub.com/view_video.php")).thenReturn(true)
 
         plugin.onPageStarted(webView, url = "https://www.pornhub.com/view_video.php", isDesktopMode = null)
 
@@ -275,21 +271,10 @@ class AdBlockingExtensionJsInjectorPluginTest {
     }
 
     @Test
-    fun whenEachVideoSiteIsProtectedThenScriptIsInjected() {
+    fun whenVideoSiteShouldNotInjectThenScriptIsNotInjected() {
         scriptletsFlow.value = singleScriptlet
         whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
-        val urls = listOf("https://pornhub.com/", "https://www.xvideos.com/", "https://xhamster.com/", "https://www.xnxx.com/")
-
-        urls.forEach { plugin.onPageStarted(webView, url = it, isDesktopMode = null) }
-
-        verify(webView, times(urls.size)).evaluateJavascript(any(), isNull())
-    }
-
-    @Test
-    fun whenVideoSiteIsInUserAllowListThenScriptIsNotInjected() {
-        scriptletsFlow.value = singleScriptlet
-        whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
-        whenever(userAllowListRepository.isUrlInUserAllowList("https://www.pornhub.com/")).thenReturn(true)
+        whenever(videoSites.shouldInject(any())).thenReturn(false)
 
         plugin.onPageStarted(webView, url = "https://www.pornhub.com/", isDesktopMode = null)
 
@@ -297,21 +282,11 @@ class AdBlockingExtensionJsInjectorPluginTest {
     }
 
     @Test
-    fun whenVideoSiteIsUnprotectedTemporaryThenScriptIsNotInjected() {
-        scriptletsFlow.value = singleScriptlet
-        whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
-        whenever(unprotectedTemporary.isAnException("https://xhamster.com/")).thenReturn(true)
-
-        plugin.onPageStarted(webView, url = "https://xhamster.com/", isDesktopMode = null)
-
-        verify(webView, never()).evaluateJavascript(any(), isNull())
-    }
-
-    @Test
-    fun whenVideoSiteIsProtectedButStatusCheckerRejectsThenScriptIsNotInjected() {
+    fun whenVideoSiteShouldInjectButStatusCheckerRejectsThenScriptIsNotInjected() {
         canInject = false
         scriptletsFlow.value = singleScriptlet
         whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
+        whenever(videoSites.shouldInject(any())).thenReturn(true)
 
         plugin.onPageStarted(webView, url = "https://www.xvideos.com/", isDesktopMode = null)
 
@@ -319,20 +294,9 @@ class AdBlockingExtensionJsInjectorPluginTest {
     }
 
     @Test
-    fun whenLookalikeOfVideoSiteThenScriptIsNotInjected() {
+    fun whenYouTubeAndVideoSitesRejectsThenScriptIsStillInjected() {
         scriptletsFlow.value = singleScriptlet
-        whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
-
-        plugin.onPageStarted(webView, url = "https://notxnxx.com/", isDesktopMode = null)
-
-        verify(webView, never()).evaluateJavascript(any(), isNull())
-    }
-
-    @Test
-    fun whenYouTubeIsInUserAllowListThenScriptIsStillInjected() {
-        scriptletsFlow.value = singleScriptlet
-        whenever(userAllowListRepository.isUrlInUserAllowList(any())).thenReturn(true)
-        whenever(unprotectedTemporary.isAnException(any())).thenReturn(true)
+        whenever(videoSites.shouldInject(any())).thenReturn(false)
 
         plugin.onPageStarted(webView, url = "https://www.youtube.com/watch", isDesktopMode = null)
 
