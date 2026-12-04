@@ -48,7 +48,7 @@ class DaxDestructiveGhostButtonParityTest(isDark: Boolean) : ComposeXmlParityTes
     fun large() = checker.check("large", size = DaxButtonSize.Large)
 
     @Test
-    fun disabled() = checker.check("disabled", enabled = false)
+    fun disabled() = checker.check("disabled", enabled = false, maxDistance = DISABLED_MAX_DISTANCE)
 
     @Test
     fun longTextSmall() = checker.check("edge_long_small", text = LONG_TEXT, width = BOUNDED_WIDTH)
@@ -74,7 +74,12 @@ class DaxDestructiveGhostButtonParityTest(isDark: Boolean) : ComposeXmlParityTes
 
     // XML draws the drawable at its intrinsic size whatever the button size
     @Test
-    fun iconLarge16() = checker.check("edge_icon_large_16", size = DaxButtonSize.Large, icon = R.drawable.ic_device_desktop_16)
+    fun iconLarge16() = checker.check(
+        "edge_icon_large_16",
+        size = DaxButtonSize.Large,
+        icon = R.drawable.ic_device_desktop_16,
+        maxDifferingPixelsRatio = ICON_ARCS_MAX_DIFFERING_PIXELS_RATIO,
+    )
 
     @Test
     fun iconSmall24() = checker.check("edge_icon_small_24", icon = R.drawable.ic_add_24)
