@@ -15173,6 +15173,24 @@ class BrowserTabViewModelTest {
         }
 
     @Test
+    fun whenDefaultModelSettingsRequestedThenModelSelectionSettingsEventEmittedWithoutPixel() = runTest {
+        val expectedEvent = SubscriptionEventData(
+            featureName = "aiChat",
+            subscriptionName = "submitOpenSettingsAction",
+            params = JSONObject(),
+        )
+        whenever(mockDuckChatJSHelper.onNativeAction(NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS)).thenReturn(expectedEvent)
+
+        testee.onDefaultModelSettingsRequested()
+
+        testee.subscriptionEventDataFlow.test {
+            assertEquals("submitOpenSettingsAction", awaitItem().subscriptionName)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(mockPixel, never()).fire(DuckChatPixelName.DUCK_CHAT_DUCK_AI_SETTINGS_TAPPED)
+    }
+
+    @Test
     fun whenCustomizeResponsesClickedThenSubscriptionEventEmitted() = runTest {
         val expectedEvent = SubscriptionEventData(
             featureName = "aiChat",

@@ -6236,6 +6236,12 @@ class BrowserTabViewModel @Inject constructor(
         }
     }
 
+    fun onDefaultModelSettingsRequested() {
+        viewModelScope.launch {
+            _subscriptionEventDataChannel.send(duckChatJSHelper.onNativeAction(NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS))
+        }
+    }
+
     fun onCustomizeResponsesClicked() {
         viewModelScope.launch {
             val subscriptionEvent = duckChatJSHelper.onNativeAction(NativeAction.CUSTOMIZE_RESPONSES)
