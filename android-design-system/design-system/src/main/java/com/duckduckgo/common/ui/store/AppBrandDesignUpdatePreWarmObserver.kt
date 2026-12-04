@@ -53,6 +53,7 @@ class AppBrandDesignUpdatePreWarmObserver @Inject constructor(
             toggles.dialogSpacing().isEnabled()
             toggles.bottomSheets().isEnabled()
             toggles.rmfCards().isEnabled()
+            toggles.whatsNew().isEnabled()
         }
     }
 }

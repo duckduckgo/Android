@@ -42,6 +42,9 @@
     <attr name="daxColorRebrandButtonDestructiveGhostContainerPressed" format="color" />
     <attr name="daxColorRebrandButtonDestructiveGhostText" format="color" />
     <attr name="daxColorRebrandAccentBlue" format="color" />
+    <attr name="daxColorRebrandSurfaceSecondary" format="color" />
+    <attr name="daxColorRebrandTextPrimary" format="color" />
+    <attr name="daxColorRebrandSurfaceDecorationPrimary" format="color" />
     <attr name="daxColorStatusIndicatorOn" format="color" />
     <attr name="daxColorStatusIndicatorOff" format="color" />
     <attr name="daxColorRebrandStatusIndicatorOff" format="color" />
