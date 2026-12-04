@@ -304,6 +304,8 @@
     <string name="attachmentTakePhoto">Take Photo</string>
     <string name="attachmentAttachPhoto">Add Image</string>
     <string name="attachmentAttachFile">Add File</string>
+    <string name="attachmentAddImages" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more images to a message">Add Images</string>
+    <string name="attachmentAddFiles" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more files to a message">Add Files</string>
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Remove file</string>

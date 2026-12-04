@@ -305,6 +305,8 @@
     <string name="attachmentTakePhoto">Fotoğraf Çek</string>
     <string name="attachmentAttachPhoto">Görsel Ekle</string>
     <string name="attachmentAttachFile">Dosya Ekle</string>
+    <string name="attachmentAddImages" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more images to a message">Görsel Ekle</string>
+    <string name="attachmentAddFiles" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more files to a message">Dosya Ekle</string>
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Dosyayı kaldır</string>
