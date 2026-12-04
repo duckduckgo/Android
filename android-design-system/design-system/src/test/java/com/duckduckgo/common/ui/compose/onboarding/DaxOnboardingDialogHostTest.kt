@@ -17,11 +17,13 @@
 package com.duckduckgo.common.ui.compose.onboarding
 
 import android.content.Context
+import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.mutableStateOf
@@ -107,6 +109,26 @@ class DaxOnboardingDialogHostTest {
     }
 
     @Test
+    fun measuringAtAProvisionalWidthDoesNotPublishAnUnplacedContentHeight() {
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            lateinit var view: ComposeView
+            scenario.onActivity { view = showDialog(it, WidthAlternatingHost(it), widthSensitive = true) }
+            frames()
+            compose.runOnIdle {
+                val placedHeight = state.contentHeightPx
+                assertTrue(placedHeight > 0)
+
+                view.measure(
+                    MeasureSpec.makeMeasureSpec(view.width + 80, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                )
+
+                assertEquals(placedHeight, state.contentHeightPx)
+            }
+        }
+    }
+
+    @Test
     fun contentResizingMidMorphUnderAHeightProbingViewHostStillRevealsTheNewIntroWithoutASkip() {
         compose.mainClock.autoAdvance = false
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
@@ -150,6 +172,7 @@ class DaxOnboardingDialogHostTest {
         activity: ComponentActivity,
         host: FrameLayout,
         paletteReference: Boolean = false,
+        widthSensitive: Boolean = false,
     ): ComposeView {
         val view = ComposeView(activity).apply {
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -164,17 +187,23 @@ class DaxOnboardingDialogHostTest {
                             primaryCta = DaxOnboardingDialogCta(text = "Continue", onClick = {}),
                             onIntroFinished = { finished.add(it) },
                         ) {
-                            Box(
-                                Modifier.fillMaxWidth().height(contentHeight.value).then(
-                                    if (paletteReference) {
-                                        Modifier.background(
-                                            Mandarin50,
-                                        ).onGloballyPositioned { referenceBounds = it.boundsInRoot() }
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                            )
+                            if (widthSensitive) {
+                                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                    Box(Modifier.fillMaxWidth().height(contentHeight.value + (400.dp - maxWidth).coerceIn(0.dp, 160.dp)))
+                                }
+                            } else {
+                                Box(
+                                    Modifier.fillMaxWidth().height(contentHeight.value).then(
+                                        if (paletteReference) {
+                                            Modifier.background(
+                                                Mandarin50,
+                                            ).onGloballyPositioned { referenceBounds = it.boundsInRoot() }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                                )
+                            }
                         }
                     }
                 }
