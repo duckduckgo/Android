@@ -2211,6 +2211,24 @@ open class BrowserActivity : DuckDuckGoActivity() {
             }
     }
 
+    /**
+     * Leaves a Duck.ai chat for Search without closing it: lands on an open New Tab Page, or a new one, with the input on Search.
+     */
+    fun openSearchNewTabPage() {
+        lifecycleScope.launch {
+            val emptyTabId = viewModel.findEmptyNewTabPageTabId()
+            if (emptyTabId == null) {
+                launchNewTab(inputModeTarget = InputMode.SEARCH, animated = true)
+                return@launch
+            }
+            isDuckChatVisible = false
+            // Swiping tabs tag their fragments by adapter id, so the tab id is matched on the fragment itself.
+            val fragment = supportFragmentManager.fragments.filterIsInstance<BrowserTabFragment>().firstOrNull { it.tabId == emptyTabId }
+            if (fragment == null) pendingInputModeTargets[emptyTabId] = InputMode.SEARCH else fragment.armInputModeTarget(InputMode.SEARCH)
+            openExistingTab(emptyTabId)
+        }
+    }
+
     fun openExistingTab(tabId: String) =
         lifecycleScope.launch {
             if (swipingTabsFeature.isEnabled) {
@@ -2279,13 +2297,9 @@ open class BrowserActivity : DuckDuckGoActivity() {
     }
 
     private fun bindMockupToolbars() {
-        val mockupBrowserMenuIcon = com.duckduckgo.mobile.android.R.drawable.ic_menu_hamburger_24
         val isAddressBarRebrandEnabled = appBrandDesignUpdateToggles.addressBar().isEnabled()
         val rebrandInputRadius = resources.getDimension(CommonR.dimen.rebrandInputRadius)
         val legacyInputRadius = resources.getDimension(CommonR.dimen.largeShapeCornerRadius)
-        binding.topMockupToolbar.browserMenuImageView.setImageResource(mockupBrowserMenuIcon)
-        binding.bottomMockupToolbar.browserMenuImageView.setImageResource(mockupBrowserMenuIcon)
-        binding.navigationBarMockup.browserMenuImageView.setImageResource(mockupBrowserMenuIcon)
 
         when (settingsDataStore.omnibarType) {
             OmnibarType.SINGLE_TOP, OmnibarType.SPLIT -> {

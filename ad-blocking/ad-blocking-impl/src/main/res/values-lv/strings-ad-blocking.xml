@@ -18,15 +18,26 @@
 <!-- smartling.instruction_attributes = instruction -->
 <resources>
     <string name="segment_skip_settings_title">Izlaist sponsorēto saturu</string>
+    <string name="segment_skip_settings_description">Izlaiž sponsorēto saturu YouTube videoklipos.</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="segment_skip_settings_disclaimer" instruction="Shown in the Skip Sponsored Content settings. Translate the link text and preserve the annotation and its type attribute.">Kad šī funkcija ir ieslēgta, DuckDuckGo anonīmi noteiks sponsorētā satura bloķēšanas traucējumus, lai uzlabotu pieredzi visiem. <annotation type="learn_more_link">Uzzināt vairāk</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="segment_skip_mode_always_ask">Jautāt, vai izlaist</string>
     <string name="segment_skip_mode_always_skip">Vienmēr</string>
     <string name="segment_skip_mode_off">Nekad</string>
     <string name="ad_blocking_settings_title">YouTube reklāmu bloķēšana</string>
     <string name="ad_blocking_settings_toggle_title">Bloķēt reklāmas pakalpojumā YouTube</string>
+    <string name="ad_blocking_settings_youtube_header">YouTube</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_disclaimer" instruction="Shown below the YouTube Ad Blocking toggle. Translate the link text and preserve the annotation and its type attribute.">Kad šī funkcija ir ieslēgta, DuckDuckGo anonīmi noteiks YouTube kļūdas, lai uzlabotu pieredzi visiem. <annotation type="learn_more_link">Uzzināt vairāk</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="ad_blocking_settings_duck_player_header">Duck Player</string>
     <string name="ad_blocking_settings_duck_player_description">Atver videoklipus teātra režīmā bez uzmanības novēršanas, kas neļauj skatītajam ietekmēt tavu YouTube plūsmu.</string>
     <string name="ad_blocking_settings_duck_player_link">Meklē Duck Player?</string>
     <string name="ad_blocking_settings_title_v2">Reklāmu bloķēšana</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_header_description_v2" instruction="Shown below the Ad Blocking settings title. Translate the link text and preserve the annotation and its type attribute.">Bloķē izsekotājus, pirms tie tiek ielādēti, tādējādi efektīvi novēršot reklāmas, kuru pamatā ir izsekošana. DuckDuckGo nekad neredz videoklipus vai vietnes, ko tu skaties. <annotation type="learn_more_link">Uzzināt vairāk</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="contingencyMessageTitle">YouTube reklāmu bloķēšana nav pieejama</string>
     <string name="contingencyMessageContent">Reklāmu bloķēšanu ir ietekmējušas nesenās izmaiņas pakalpojumā YouTube. Mēs strādājam, lai novērstu šīs problēmas, un novērtējam tavu sapratni.</string>
     <string name="contingencyMessagePrimaryButton">Sapratu</string>

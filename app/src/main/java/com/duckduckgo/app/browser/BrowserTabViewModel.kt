@@ -66,6 +66,7 @@ import com.duckduckgo.app.browser.SpecialUrlDetector.UrlType.ShouldLaunchDuckCha
 import com.duckduckgo.app.browser.SpecialUrlDetector.UrlType.ShouldLaunchSubscriptionLink
 import com.duckduckgo.app.browser.WebViewErrorResponse.BAD_URL
 import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION
+import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION_REFUSED
 import com.duckduckgo.app.browser.WebViewErrorResponse.LOADING
 import com.duckduckgo.app.browser.WebViewErrorResponse.OMITTED
 import com.duckduckgo.app.browser.WebViewErrorResponse.SSL_PROTOCOL_ERROR
@@ -2972,7 +2973,7 @@ class BrowserTabViewModel @Inject constructor(
         }
         when (currentBrowserViewState().browserError) {
             OMITTED, LOADING -> badUrlErrorPageWideEvent.onPageLoadFinished(tabId)
-            BAD_URL, CONNECTION, SSL_PROTOCOL_ERROR, TIMEOUT -> Unit
+            BAD_URL, CONNECTION, CONNECTION_REFUSED, SSL_PROTOCOL_ERROR, TIMEOUT -> Unit
         }
         if (navigationState.isHeld) scheduleChallengeHoldCutoff()
         if (!currentBrowserViewState().maliciousSiteBlocked && site != null) {
@@ -4205,7 +4206,8 @@ class BrowserTabViewModel @Inject constructor(
     private fun showOrHideKeyboard(cta: Cta?, reportLandingFocus: Boolean = true) {
         val shouldHideKeyboard = cta?.shouldDropAddressBarFocusWhenShown() == true ||
             currentBrowserViewState().lastQueryOrigin == QueryOrigin.FromBookmark ||
-            (settingsDataStore.omnibarType == OmnibarType.SPLIT && alreadyShownKeyboard)
+            // A pending input mode target asks for the input, so it beats Split's show-once rule.
+            (settingsDataStore.omnibarType == OmnibarType.SPLIT && alreadyShownKeyboard && inputModeTarget == null)
 
         logcat { "shouldHideKeyboard: $shouldHideKeyboard" }
 
@@ -4221,13 +4223,19 @@ class BrowserTabViewModel @Inject constructor(
         }
     }
 
+    fun armInputModeTarget(target: InputMode) {
+        inputModeTarget = target
+    }
+
     /**
      * The input-screen mode the next auto-launched input screen on this tab should open in, cleared as
      * it is read. Prefers this tab's own launch target (e.g. "New Tab" → Search) and falls back to
      * the post-onboarding signal (→ Duck.ai). Returns `null` when neither is armed.
      */
+    fun consumeInputModeTarget(): InputMode? = inputModeTarget?.also { inputModeTarget = null }
+
     fun consumeInitialInputMode(): InputMode? =
-        inputModeTarget?.also { inputModeTarget = null }
+        consumeInputModeTarget()
             ?: if (onboardingInputScreenLaunchTarget.consumeOpenOnDuckAi()) InputMode.DUCK_AI else null
 
     fun onUserClickCtaOkButton(cta: Cta) {
@@ -5080,7 +5088,7 @@ class BrowserTabViewModel @Inject constructor(
         when (errorType) {
             BAD_URL -> badUrlErrorPageWideEvent.onBadUrlErrorPageDisplayed(tabId)
             CONNECTION -> badUrlErrorPageWideEvent.onConnectionErrorPageDisplayed(tabId)
-            SSL_PROTOCOL_ERROR -> badUrlErrorPageWideEvent.onOtherErrorPageDisplayed(tabId)
+            CONNECTION_REFUSED, SSL_PROTOCOL_ERROR -> badUrlErrorPageWideEvent.onOtherErrorPageDisplayed(tabId)
             OMITTED -> badUrlErrorPageWideEvent.onOmittedErrorReceived(tabId)
             LOADING, TIMEOUT -> Unit
         }

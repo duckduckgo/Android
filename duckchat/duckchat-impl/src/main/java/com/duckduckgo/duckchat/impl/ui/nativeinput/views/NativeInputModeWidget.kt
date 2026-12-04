@@ -600,6 +600,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
                 maxLines = CHAT_MIN_LINES
             }
             post {
+                // The line count changes between modes, and an unfocused field never scrolls its cursor back into
+                // view, so it would keep the old mode's vertical offset and draw its text under the toggle.
+                scrollTo(scrollX, 0)
                 requestLayout()
             }
         }
@@ -1036,16 +1039,24 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private fun updateSelectedTab(toggle: TabLayout, state: NativeInputState) {
         val targetIndex = if (state.toggleSelection == NativeInputState.ToggleSelection.DUCK_AI) 1 else 0
         if (toggle.selectedTabPosition != targetIndex) {
-            toggle.getTabAt(targetIndex)?.select()
+            syncingTabFromState = true
+            try {
+                toggle.getTabAt(targetIndex)?.select()
+            } finally {
+                syncingTabFromState = false
+            }
         }
     }
+
+    // A selection copied from state must not be written back to it. The state can be a stale replay from this tab's
+    // previous input (a new widget reads it before configure()'s reset lands), and writing it back would make that
+    // stale selection win over the reset and over an explicit pick.
+    private var syncingTabFromState = false
 
     private fun updateToggleVisibility(toggle: TabLayout, state: NativeInputState) {
         // Always sync the TabLayout selection to state.toggleSelection so a tab switch (which
         // resets the stored selection via configure()) doesn't leave the previous tab's position
-        // showing. updateSelectedTab is a no-op when current and target match; the resulting
-        // onTabSelected listener call is gated by pushToggleSelectionIfUserDriven which guards
-        // against feedback loops.
+        // showing. updateSelectedTab is a no-op when current and target match.
         updateSelectedTab(toggle, state)
         updateToggleVisibilityForState()
     }
@@ -1171,7 +1182,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // would make the chat-tab selection sticky in state and prevent updateSelectedTab() from
     // reverting it to the context-derived default when applyState() next fires.
     private fun pushToggleSelectionIfUserDriven() {
-        if (nativeInputState?.toggleVisible != true) return
+        if (syncingTabFromState || nativeInputState?.toggleVisible != true) return
         val selection = if (isChatTabSelected()) {
             NativeInputState.ToggleSelection.DUCK_AI
         } else {
@@ -1350,18 +1361,28 @@ class NativeInputModeWidget @JvmOverloads constructor(
     }
 
     override fun selectChatTab() {
-        if (inputModeSwitch.selectedTabPosition != 1) {
-            inputModeSwitch.getTabAt(1)?.select()
-        }
+        defaultTogglePositionRequest++
+        selectTab(1)
     }
 
     override fun selectSearchTab() {
-        if (inputModeSwitch.selectedTabPosition != 0) {
-            inputModeSwitch.getTabAt(0)?.select()
+        defaultTogglePositionRequest++
+        selectTab(0)
+    }
+
+    private fun selectTab(position: Int) {
+        if (inputModeSwitch.selectedTabPosition != position) {
+            inputModeSwitch.getTabAt(position)?.select()
         }
     }
 
+    // The default lands only once the widget is attached and its state has emitted, which can be after the host has
+    // already picked a tab, for example on a hidden tab that comes into view. An explicit pick bumps this so the
+    // late default doesn't override it.
+    private var defaultTogglePositionRequest = 0
+
     override fun applyDefaultTogglePosition() {
+        val request = ++defaultTogglePositionRequest
         doOnAttach {
             findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
                 // Wait for the first state emission so we know whether the toggle row is even shown.
@@ -1370,8 +1391,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
                 // into the search-only experience.
                 val state = viewModel.state.firstOrNull() ?: return@launch
                 if (!state.toggleVisible) return@launch
+                if (request != defaultTogglePositionRequest) return@launch
                 if (viewModel.resolvedTogglePosition() == NativeInputState.ToggleSelection.DUCK_AI) {
-                    selectChatTab()
+                    selectTab(1)
                 }
             }
         }

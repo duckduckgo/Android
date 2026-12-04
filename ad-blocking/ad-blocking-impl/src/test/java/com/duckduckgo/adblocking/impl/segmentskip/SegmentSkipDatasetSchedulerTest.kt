@@ -50,6 +50,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
@@ -212,11 +213,49 @@ class SegmentSkipDatasetSchedulerTest {
         assertNull(freshness.read().retryAt)
         assertTrue(activeEarlyWork().size <= 1)
 
-        service.onRevision = {}
         now = regularAt
         worker(generation, id = initial.id).doWork()
+        val nextRegularAt = regularAt + HOUR
+        assertEquals(initial.id, awaitRegular(nextRegularAt).id)
+        val scheduledRetries = activeEarlyWork()
+        assertEquals("Expected one retry after the hourly failure", 1, scheduledRetries.size)
+        val nextRetry = scheduledRetries.single()
+        assertTrue(nextRetry.nextScheduleTimeMillis - now in MINUTE..(MINUTE + MINUTE / 4))
+
+        service.onRevision = {}
+        now = nextRetry.nextScheduleTimeMillis
+        worker(generation, now, nextRetry.id).doWork()
+        workManager.cancelWorkById(nextRetry.id).await()
         assertEquals(now, freshness.read().lastSuccess)
         assertEquals(0, freshness.read().failures)
+        assertEquals(initial.id, awaitRegular(nextRegularAt).id)
+        assertTrue(activeEarlyWork().isEmpty())
+    }
+
+    @Test fun failedForegroundCatchUpRestartsRetryBackoff() = runBlocking {
+        setStoredModeAndSuccess(null)
+        service.onRevision = { throw IOException("offline") }
+        scheduler.onCreate(owner)
+        val started = now
+        val regular = awaitRegular(started)
+        val generation = freshness.read().generation
+        worker(generation, id = regular.id).doWork()
+        val pendingRetry = activeEarlyWork().single()
+
+        now += MINUTE / 2
+        scheduler.foreground()
+        val catchUp = activeEarlyWork().single()
+        assertNotEquals(pendingRetry.id, catchUp.id)
+        assertEquals(now, catchUp.nextScheduleTimeMillis)
+        assertEquals(regular.id, awaitRegular(started + HOUR).id)
+
+        worker(generation, now, catchUp.id).doWork()
+        workManager.cancelWorkById(catchUp.id).await()
+
+        assertEquals(2, service.requests)
+        val delay = activeEarlyWork().single().nextScheduleTimeMillis - now
+        assertTrue("Expected a 60–75 second retry after catch-up, got ${delay}ms", delay in MINUTE..(MINUTE + MINUTE / 4))
+        assertEquals(regular.id, awaitRegular(now + HOUR).id)
     }
 
     @Test fun retryAtExactlyTheRegularDeadlineIsNotEnqueued() = runBlocking {
@@ -300,11 +339,25 @@ class SegmentSkipDatasetSchedulerTest {
         assertEquals(0, service.requests)
     }
 
-    @Test fun disablingCancelsRetryAndRapidReenableRejectsPreviousOwner() = runBlocking {
+    @Test fun enablingAfterStartupSchedulesRegularWork() = runBlocking {
+        val previous = PeriodicWorkRequestBuilder<SegmentSkipDatasetWorker>(1, TimeUnit.HOURS)
+            .setInitialDelay(1, TimeUnit.HOURS)
+            .build()
+        workManager.enqueueUniquePeriodicWork(REGULAR, ExistingPeriodicWorkPolicy.KEEP, previous).await()
         scheduler.onCreate(owner)
-        val started = now
+        withTimeout(5_000) {
+            workManager.getWorkInfoByIdFlow(previous.id).first { it?.state == WorkInfo.State.CANCELLED }
+        }
+
         preferences.setMode(SegmentSkipMode.ALWAYS_ASK)
-        val first = awaitRegular(started)
+
+        assertNotEquals(previous.id, awaitRegular(now).id)
+    }
+
+    @Test fun disablingCancelsRetryAndRapidReenableRejectsPreviousOwner() = runBlocking {
+        setStoredModeAndSuccess(null)
+        scheduler.onCreate(owner)
+        val first = awaitRegular(now)
         val generation = freshness.read().generation
         val revisionStarted = CompletableDeferred<Unit>()
         val abandoned = CompletableDeferred<Unit>()
@@ -337,10 +390,10 @@ class SegmentSkipDatasetSchedulerTest {
         preferences.setMode(SegmentSkipMode.OFF)
         withTimeout(5_000) {
             workManager.getWorkInfosByTagFlow(EARLY).first { items -> items.none { !it.state.isFinished } }
+            workManager.getWorkInfosForUniqueWorkFlow(REGULAR).first { items -> items.none { !it.state.isFinished } }
         }
         assertNull(freshness.read().retryAt)
         assertNull(freshness.read().regularAt)
-        assertTrue(workManager.getWorkInfosForUniqueWork(REGULAR).get().all { it.state.isFinished })
     }
 
     @Test fun rapidOffOnDuringDownloadCannotPublishPreviousSnapshot() = runBlocking {
@@ -396,10 +449,18 @@ class SegmentSkipDatasetSchedulerTest {
         freshness.update(state.generation) { it.copy(lastSuccess = last, requestedAt = null) }
     }
 
-    private suspend fun awaitRegular(at: Long): WorkInfo = withTimeout(5_000) {
-        workManager.getWorkInfosForUniqueWorkFlow(REGULAR).first { items ->
-            items.any { !it.state.isFinished && it.nextScheduleTimeMillis == at }
-        }.single { !it.state.isFinished }
+    private suspend fun awaitRegular(at: Long): WorkInfo {
+        var observed = emptyList<WorkInfo>()
+        val regular = withTimeoutOrNull(5_000) {
+            workManager.getWorkInfosForUniqueWorkFlow(REGULAR).first { items ->
+                observed = items
+                items.any { !it.state.isFinished && it.nextScheduleTimeMillis == at }
+            }.single { !it.state.isFinished }
+        }
+        return regular ?: throw AssertionError(
+            "Expected regular work at $at. Persisted schedule: ${freshness.read()}. " +
+                "Observed regular work (state, timestamp): ${observed.map { it.state to it.nextScheduleTimeMillis }}",
+        )
     }
 
     private suspend fun activeEarlyWork() = workManager.getWorkInfosByTagFlow(EARLY).first().filter { !it.state.isFinished }

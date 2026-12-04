@@ -188,7 +188,6 @@ import com.duckduckgo.app.browser.print.CachedPdfPrintDocumentAdapter
 import com.duckduckgo.app.browser.print.PrintDocumentAdapterFactory
 import com.duckduckgo.app.browser.print.PrintInjector
 import com.duckduckgo.app.browser.progressbar.MainFrameCommitNavigationClient
-import com.duckduckgo.app.browser.session.WebViewSessionStorage
 import com.duckduckgo.app.browser.shortcut.ShortcutBuilder
 import com.duckduckgo.app.browser.suggestredirect.RedirectSuggestion
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewGenerator
@@ -487,9 +486,6 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var fileDownloader: FileDownloader
-
-    @Inject
-    lateinit var webViewSessionStorage: WebViewSessionStorage
 
     @Inject
     lateinit var shortcutBuilder: ShortcutBuilder
@@ -1813,9 +1809,6 @@ class BrowserTabFragment :
             serpLogoUrl = serpLogoUrl,
         )
         logcat { "BrowserMenu: viewMode ${omnibar.viewMode} render browseMenuState $browseMenuState" }
-        val resId = com.duckduckgo.mobile.android.R.drawable.ic_menu_hamburger_24
-        omnibar.configureBrowserMenuIcon(resId)
-        browserNavigationBarIntegration.configureBrowserMenuIcon(resId)
         bottomSheetMenu?.render(viewState = browseMenuState)
     }
 
@@ -2723,6 +2716,11 @@ class BrowserTabFragment :
         viewModel.onUserSubmittedQuery(url, QueryOrigin.FromBookmark)
     }
 
+    /** Makes the next input this tab opens land on [target], for a tab that is already loaded. */
+    fun armInputModeTarget(target: InputMode) {
+        viewModel.armInputModeTarget(target)
+    }
+
     fun applyNativeInputLaunch(launch: NativeInputLaunch) {
         if (nativeInputManager.isNativeInputShown()) {
             nativeInputManager.applyLaunch(tabId = tabId, launch = launch.toDuckChatLaunch())
@@ -3015,6 +3013,11 @@ class BrowserTabFragment :
                 // top-only check re-opened UTI on every swipe and stacked NTP content insets.
                 if (!nativeInputManager.isNativeInputShown()) {
                     showNativeInput()
+                } else {
+                    // A hidden tab can keep its input from the way back through the tab switcher. Apply a target armed
+                    // since then here, once the tab is showing: switching while it is off screen cuts the mode animation
+                    // short, and rebuilding the input leaves its enter morph stuck.
+                    viewModel.consumeInputModeTarget()?.let(nativeInputManager::selectInputMode)
                 }
             }
 
@@ -4240,6 +4243,10 @@ class BrowserTabFragment :
                 override fun onDuckAISidebarButtonPressed() {
                     pixel.fire(DuckChatPixelName.DUCK_CHAT_OMNIBAR_SIDEBAR_TAPPED)
                     viewModel.onDuckChatSidebarButtonPressed()
+                }
+
+                override fun onDuckAiBackButtonPressed() {
+                    browserActivity?.openSearchNewTabPage()
                 }
             },
         )

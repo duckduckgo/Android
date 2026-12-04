@@ -79,6 +79,7 @@ import com.duckduckgo.app.browser.SSLErrorType.UNTRUSTED_HOST
 import com.duckduckgo.app.browser.SSLErrorType.WRONG_HOST
 import com.duckduckgo.app.browser.WebViewErrorResponse.BAD_URL
 import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION
+import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION_REFUSED
 import com.duckduckgo.app.browser.WebViewErrorResponse.LOADING
 import com.duckduckgo.app.browser.WebViewErrorResponse.OMITTED
 import com.duckduckgo.app.browser.WebViewErrorResponse.SSL_PROTOCOL_ERROR
@@ -1319,6 +1320,21 @@ class BrowserTabViewModelTest {
 
             assertCommandIssued<Command.DropAddressBarFocus>()
             verify(mockReturnSessionLandingListener).onLandingFocusCaptured(focused = false)
+        }
+
+    @Test
+    fun whenOmnibarTypeSplitAndInputModeTargetArmedThenKeyboardShownAgain() =
+        runTest {
+            testee.browserViewState.value = browserViewState().copy(browserShowing = false)
+            whenever(mockSettingsDataStore.omnibarType).thenReturn(OmnibarType.SPLIT)
+            testee.onViewVisible()
+            testee.onViewVisible()
+
+            testee.armInputModeTarget(InputMode.SEARCH)
+            testee.onViewVisible()
+
+            // Shown the first time and again for the armed target; the visit in between dropped focus.
+            assertCommandIssuedTimes<ShowKeyboard>(2)
         }
 
     @Test
@@ -12020,6 +12036,16 @@ class BrowserTabViewModelTest {
         testee.onPageCommitVisible(WebViewNavigationState(mockStack, 50), NEW_SITE)
 
         assertEquals(CONNECTION, browserViewState().browserError)
+    }
+
+    @Test
+    fun whenConnectionRefusedErrorReceivedThenErrorPageIsShown() {
+        testee.onReceivedError(CONNECTION_REFUSED, NEW_SITE, "ERROR_CONNECT")
+
+        assertEquals(CONNECTION_REFUSED, browserViewState().browserError)
+        assertCommandIssued<Command.WebViewError> {
+            assertEquals(CONNECTION_REFUSED, errorType)
+        }
     }
 
     @Test
