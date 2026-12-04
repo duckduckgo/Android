@@ -11,16 +11,19 @@ on:
         required: true
   workflow_dispatch:
 
-env:
-  ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
-  GOOGLE_APPLICATION_CREDENTIALS: '#{ENV["HOME"]}/jenkins_static/com.duckduckgo.mobile.android/ddg-upload-firebase.json'
-  GH_TOKEN: ${{ secrets.GT_DAXMOBILE }}
-
 jobs:
   create-tag:
     name: Generate and upload bundle to Play Store Internal track
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      flags_sha: ${{ steps.capture_flags_source.outputs.sha }}
+      flags_version: ${{ steps.capture_flags_source.outputs.version }}
     env:
+      ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
+      GOOGLE_APPLICATION_CREDENTIALS: '#{ENV["HOME"]}/jenkins_static/com.duckduckgo.mobile.android/ddg-upload-firebase.json'
+      GH_TOKEN: ${{ secrets.GT_DAXMOBILE }}
       DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
 
     steps:
@@ -145,8 +148,28 @@ jobs:
       - name: Upload bundle to Play Store Internal track
         if: steps.check_for_changes.outputs.has_changes == 'true'
         id: create_app_bundle
+        env:
+          FLAGS_PLAY_UPLOAD_MARKER: ${{ runner.temp }}/flags-play-uploaded
         run: |
           bundle exec fastlane deploy_dogfood aab_path:${{ steps.capture_output.outputs.bundle_path }}
+
+      - name: Capture the uploaded source for flag indexing
+        if: ${{ !cancelled() && (steps.create_app_bundle.outcome == 'success' || steps.create_app_bundle.outcome == 'failure') }}
+        id: capture_flags_source
+        continue-on-error: true
+        shell: bash
+        env:
+          UPLOAD_OUTCOME: ${{ steps.create_app_bundle.outcome }}
+          VERSION: ${{ steps.r8_mapping.outputs.version_name }}
+        run: |
+          # A failed Firebase distribution can follow a successful Play upload.
+          if [[ "$UPLOAD_OUTCOME" != success && ! -f "$RUNNER_TEMP/flags-play-uploaded" ]]; then
+            exit 0
+          fi
+
+          sha=$(git rev-parse HEAD)
+          test -n "$VERSION"
+          printf 'sha=%s\nversion=%s\n' "$sha" "$VERSION" >> "$GITHUB_OUTPUT"
 
       # Failure is reported by "Fail if R8 mapping upload failed", after the release is tagged.
       - name: Upload R8 mapping file
@@ -219,6 +242,12 @@ jobs:
           --asana-api-key-env-var ASANA_ACCESS_TOKEN)
           echo "RELEASE_TASK_URL=$RELEASE_TASK_URL" >> "$GITHUB_ENV"
 
+      - name: Fail if capturing the uploaded source failed
+        if: ${{ !cancelled() && steps.capture_flags_source.outcome == 'failure' }}
+        run: |
+          echo "::error::Flag indexing could not capture the uploaded build version or SHA."
+          exit 1
+
       - name: Find GitHub actor's Asana ID
         if: ${{ failure() }}
         id: get-asana-user-id
@@ -239,3 +268,33 @@ jobs:
           asana-task-description: The Internal Release Task workflow has failed. See https://github.com/duckduckgo/Android/actions/runs/${{ github.run_id }}
           asana-task-assignee: ${{ steps.get-asana-user-id.outputs.asanaUserId }}
           action: 'create-asana-task'
+
+  publish-flags:
+    name: Publish Internal Release flag snapshot
+    needs: create-tag
+    if: ${{ !cancelled() && needs.create-tag.outputs.flags_sha != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the uploaded source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.create-tag.outputs.flags_sha }}
+
+      - name: Publish flag snapshot to flags-data
+        shell: bash
+        env:
+          VERSION: ${{ needs.create-tag.outputs.flags_version }}
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          exporter=$(mktemp -d)
+          git fetch --no-tags --depth=1 origin "$GITHUB_WORKFLOW_SHA"
+          git archive "$GITHUB_WORKFLOW_SHA" scripts/flags | tar -x -C "$exporter"
+          printf '%s\n' "$VERSION" > "$exporter/version.txt"
+          python -m venv "$exporter/venv"
+          python="$exporter/venv/bin/python"
+          "$python" -m pip install -r "$exporter/scripts/flags/requirements.txt"
+          "$python" "$exporter/scripts/flags/export.py" --version-file "$exporter/version.txt" --output "$exporter/snapshot.json"
+          "$python" "$exporter/scripts/flags/publish.py" --snapshot "$exporter/snapshot.json"
