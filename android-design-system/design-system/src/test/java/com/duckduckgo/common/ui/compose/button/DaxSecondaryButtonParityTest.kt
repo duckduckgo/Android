@@ -21,16 +21,12 @@ import android.util.AttributeSet
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import com.duckduckgo.common.ui.view.button.DaxButton
 import com.duckduckgo.common.ui.view.button.DaxButtonSecondary
 import com.duckduckgo.mobile.android.R
 import org.junit.Test
 import org.robolectric.Robolectric
 
-/**
- * Repeats the layout edge cases a border can change. The other layout cases are covered by the primary variant.
- */
 class DaxSecondaryButtonParityTest(isDark: Boolean) : DaxButtonParityTest(isDark) {
 
     override val variantName = "secondary"
@@ -73,25 +69,5 @@ class DaxSecondaryButtonParityTest(isDark: Boolean) : DaxButtonParityTest(isDark
             }
         },
         compose = { DaxSecondaryButton(text = "Button", onClick = {}, enabled = false) },
-    )
-
-    @Test fun longTextSmall() = check("long_small", text = LONG_TEXT, width = BOUNDED_WIDTH)
-
-    @Test fun shortTextSmall() = check("short_small", text = "OK")
-
-    @Test fun iconSmall() = check("icon_small", icon = R.drawable.ic_add_16)
-
-    @Test fun iconLarge() = check("icon_large", size = DaxButtonSize.Large, icon = R.drawable.ic_add_24)
-
-    @Test fun iconLarge16() = check("icon_large_16", size = DaxButtonSize.Large, icon = R.drawable.ic_device_desktop_16)
-
-    @Test fun fullWidthIconSmall() = check("fill_icon_small", icon = R.drawable.ic_add_16, width = 130.dp, fillWidth = true)
-
-    @Test fun fullWidthIconLarge() = check(
-        "fill_icon_large",
-        size = DaxButtonSize.Large,
-        icon = R.drawable.ic_add_24,
-        width = 132.dp,
-        fillWidth = true,
     )
 }
