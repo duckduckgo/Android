@@ -70,6 +70,7 @@ class DuckChatSyncDataManagerTest {
         whenever(duckChatFeatureRepository.isAIChatHistoryEnabled()).thenReturn(true)
         whenever(duckChatSyncRepository.getPendingChatDeletions()).thenReturn(emptySet())
         whenever(duckChatSyncRepository.getPendingChatUpdates()).thenReturn(emptySet())
+        whenever(duckAiChatStore.getChats()).thenReturn(emptyList())
         testee = DuckChatSyncDataManager(
             duckChatSyncRepository = duckChatSyncRepository,
             duckChatFeatureRepository = duckChatFeatureRepository,
@@ -358,7 +359,7 @@ class DuckChatSyncDataManagerTest {
     }
 
     @Test
-    fun whenOnPatchSuccessThenRemovesAcknowledgedUpdateIdsAlongsideDeletions() = runTest {
+    fun whenOnPatchSuccessWithUpdateEntriesThenOnlyUpdateQueueIsTrimmed() = runTest {
         val response = SyncChangesResponse(
             type = SyncableType.DUCK_AI_CHATS,
             jsonString = """{"ai_chats":{"entries":[{"id":"chat1"},{"id":"chat2"}],"last_modified":"2026-01-01T00:00:00Z"}}""",
@@ -366,12 +367,65 @@ class DuckChatSyncDataManagerTest {
 
         testee.onSuccess(response, SyncConflictResolution.DEDUPLICATION)
 
-        verify(duckChatSyncRepository).removePendingChatDeletions(setOf("chat1", "chat2"))
+        verify(duckChatSyncRepository, never()).removePendingChatDeletions(any())
         verify(duckChatSyncRepository).removePendingChatUpdates(setOf("chat1", "chat2"))
     }
 
     @Test
-    fun whenOnSuccessWithEntriesInRequestShapeThenSentIdsAreRemovedFromBothQueues() = runTest {
+    fun whenDeletionQueuedWhileUpdateWasInFlightThenAcknowledgedUpdateKeepsTheDeletion() = runTest {
+        whenever(duckAiChatStore.getChats()).thenReturn(listOf(stubChat(chatId = "a", pinned = true)))
+        val response = SyncChangesResponse(
+            type = SyncableType.DUCK_AI_CHATS,
+            jsonString = """{"ai_chats":{"entries":[{"id":"a","pinned":"pinned"}]}}""",
+        )
+
+        testee.onSuccess(response, SyncConflictResolution.TIMESTAMP)
+
+        verify(duckChatSyncRepository, never()).removePendingChatDeletions(any())
+        verify(duckChatSyncRepository).removePendingChatUpdates(setOf("a"))
+    }
+
+    @Test
+    fun whenUpdateQueuedWhileDeletionWasInFlightThenAcknowledgedDeletionKeepsTheUpdate() = runTest {
+        val response = SyncChangesResponse(
+            type = SyncableType.DUCK_AI_CHATS,
+            jsonString = """{"ai_chats":{"entries":[{"id":"a","deleted":"true"}]}}""",
+        )
+
+        testee.onSuccess(response, SyncConflictResolution.TIMESTAMP)
+
+        verify(duckChatSyncRepository).removePendingChatDeletions(setOf("a"))
+        verify(duckChatSyncRepository, never()).removePendingChatUpdates(any())
+    }
+
+    @Test
+    fun whenChatWasUnpinnedWhileItsPinWasInFlightThenUpdateStaysQueued() = runTest {
+        whenever(duckAiChatStore.getChats()).thenReturn(listOf(stubChat(chatId = "a", pinned = false)))
+        val response = SyncChangesResponse(
+            type = SyncableType.DUCK_AI_CHATS,
+            jsonString = """{"ai_chats":{"entries":[{"id":"a","pinned":"pinned"}]}}""",
+        )
+
+        testee.onSuccess(response, SyncConflictResolution.TIMESTAMP)
+
+        verify(duckChatSyncRepository, never()).removePendingChatUpdates(any())
+    }
+
+    @Test
+    fun whenChatWasPinnedWhileItsUnpinWasInFlightThenUpdateStaysQueued() = runTest {
+        whenever(duckAiChatStore.getChats()).thenReturn(listOf(stubChat(chatId = "a", pinned = true)))
+        val response = SyncChangesResponse(
+            type = SyncableType.DUCK_AI_CHATS,
+            jsonString = """{"ai_chats":{"entries":[{"id":"a","pinned":null}]}}""",
+        )
+
+        testee.onSuccess(response, SyncConflictResolution.TIMESTAMP)
+
+        verify(duckChatSyncRepository, never()).removePendingChatUpdates(any())
+    }
+
+    @Test
+    fun whenOnSuccessWithEntriesInRequestShapeThenEachIdLeavesItsOwnQueue() = runTest {
         val response = SyncChangesResponse(
             type = SyncableType.DUCK_AI_CHATS,
             jsonString = """{"ai_chats":{"entries":[{"id":"del1","deleted":"true"},
@@ -381,8 +435,8 @@ class DuckChatSyncDataManagerTest {
 
         testee.onSuccess(response, SyncConflictResolution.TIMESTAMP)
 
-        verify(duckChatSyncRepository).removePendingChatDeletions(setOf("del1", "upd1"))
-        verify(duckChatSyncRepository).removePendingChatUpdates(setOf("del1", "upd1"))
+        verify(duckChatSyncRepository).removePendingChatDeletions(setOf("del1"))
+        verify(duckChatSyncRepository).removePendingChatUpdates(setOf("upd1"))
     }
 
     @Test
