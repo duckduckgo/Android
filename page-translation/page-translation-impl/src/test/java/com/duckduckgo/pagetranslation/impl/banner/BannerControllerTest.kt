@@ -473,4 +473,67 @@ class BannerControllerTest {
         assertEquals(false, showing)
         assertEquals(0f, testee.progress.value)
     }
+
+    @Test
+    fun whenNextPhaseProgressArrivesBeforeThePhaseThenRingDoesNotDropWhileDownloadingShows() = runTest {
+        start()
+        phases.value = BannerPhase.Downloading(pair, sizeBytes = 23)
+        progresses.value = 0.9f
+        runCurrent()
+        val seen = mutableListOf<Float>()
+        backgroundScope.launch { testee.progress.collect { seen += it } }
+        runCurrent()
+
+        progresses.value = 0f
+        runCurrent()
+        phases.value = translating
+        runCurrent()
+        advanceTimeBy(FILL - 1)
+
+        assertEquals(BannerState.Showing(BannerContent.Downloading(pair, 23)), testee.state.value)
+        assertEquals(listOf(0.9f, 1f), seen)
+
+        advanceTimeBy(2)
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair)), testee.state.value)
+        assertEquals(0f, testee.progress.value)
+    }
+
+    @Test
+    fun whenTranslationFailsWithProgressBeforePhaseThenRingEndsEmpty() = runTest {
+        start()
+        phases.value = translating
+        progresses.value = 0.4f
+        runCurrent()
+
+        progresses.value = 0f
+        runCurrent()
+        phases.value = BannerPhase.Idle
+        runCurrent()
+
+        assertEquals(false, showing)
+        assertEquals(0f, testee.progress.value)
+    }
+
+    @Test
+    fun whenNewRunStartsAfterAFinishedOneThenRingShowsTheNewRunsProgress() = runTest {
+        start()
+        phases.value = translating
+        progresses.value = 0.97f
+        runCurrent()
+        progresses.value = 0f
+        runCurrent()
+        phases.value = BannerPhase.Translated(pair)
+        runCurrent()
+        advanceTimeBy(FILL + TRANSLATED + 2)
+        phases.value = BannerPhase.Idle
+        runCurrent()
+
+        progresses.value = 0.2f
+        runCurrent()
+        phases.value = BannerPhase.Downloading(pair, sizeBytes = 23)
+        runCurrent()
+
+        assertEquals(BannerState.Showing(BannerContent.Downloading(pair, 23)), testee.state.value)
+        assertEquals(0.2f, testee.progress.value)
+    }
 }

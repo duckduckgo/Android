@@ -62,6 +62,7 @@ class TranslationBannerView @JvmOverloads constructor(
     private var dragging = false
     private var dismissing = false
     private var velocityTracker: VelocityTracker? = null
+    private var shownContent: Class<out BannerContent>? = null
 
     init {
         visibility = GONE
@@ -163,6 +164,10 @@ class TranslationBannerView @JvmOverloads constructor(
         binding.translationBannerButton.visibility = if (isOffer) VISIBLE else INVISIBLE
         binding.translationBannerButton.isEnabled = isOffer
         binding.translationBannerProgress.isVisible = content is BannerContent.Progress
+
+        // a new kind of progress starts empty in this frame, not with the previous ring until its own value arrives
+        if (content is BannerContent.Progress && content.javaClass != shownContent) binding.translationBannerProgress.setProgressCompat(0, false)
+        shownContent = content.javaClass
         showTranslated(content is BannerContent.Translated)
         card.contentDescription = if (subtitle.isEmpty()) title else "$title $subtitle"
         val inGesture = dragging || dismissing
