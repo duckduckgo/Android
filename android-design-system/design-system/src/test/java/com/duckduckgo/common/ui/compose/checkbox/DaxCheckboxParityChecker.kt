@@ -29,8 +29,6 @@ import org.robolectric.Robolectric
  * The single implementation of the checkbox parity cases.
  *
  * The XML side is a [MaterialCheckBox] with `Widget.DuckDuckGo.CheckBox` set explicitly, as the layout `<CheckBox>` inflates.
- * [maxDistance] is set per case because the View checkbox is a bitmap and Compose draws vectors: the two anti-alias the rounded corners and
- * the check mark edges differently. Every other pixel is identical.
  * Not covered because [DaxCheckbox] has no counterpart: a label, wrapping text and a bounded width.
  */
 internal class DaxCheckboxParityChecker(
@@ -40,7 +38,6 @@ internal class DaxCheckboxParityChecker(
         fontScale: Float?,
         xml: (Context) -> View,
         compose: @Composable () -> Unit,
-        maxDistance: Float,
     ) -> Unit,
 ) {
 
@@ -49,7 +46,6 @@ internal class DaxCheckboxParityChecker(
         checked: Boolean = false,
         enabled: Boolean = true,
         fontScale: Float? = null,
-        maxDistance: Float,
     ) = assertMatchesXml(
         "dax_checkbox_$case",
         null,
@@ -64,6 +60,5 @@ internal class DaxCheckboxParityChecker(
             }
         },
         { DaxCheckbox(checked = checked, onCheckedChange = {}, enabled = enabled) },
-        maxDistance,
     )
 }
