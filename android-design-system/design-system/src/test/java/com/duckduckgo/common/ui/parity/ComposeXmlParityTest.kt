@@ -48,7 +48,10 @@ import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import javax.imageio.ImageIO
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 // A pixel differs when its RGBA distance is above this, about 3 out of 255 on one channel. That is how far the View and Compose rasterisers
 // round anti-aliased edges and disabled label alpha apart.
@@ -137,6 +140,36 @@ abstract class ComposeXmlParityTest(protected val isDark: Boolean) {
             resultValidator = ThresholdValidator(maxDifferingPixelsRatio),
         )
         val verify = RoborazziOptions(taskType = RoborazziTaskType.Verify, compareOptions = compareOptions)
-        composeRule.onNodeWithTag("parity").captureRoboImage(reference, verify)
+        try {
+            composeRule.onNodeWithTag("parity").captureRoboImage(reference, verify)
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}\n${differenceReport(reference, maxDistance, maxDifferingPixelsRatio)}", e)
+        }
+    }
+
+    // Roborazzi's failure carries no numbers and CI only keeps its HTML reports, so the message is the one place to read the residual from.
+    private fun differenceReport(reference: String, maxDistance: Float, maxDifferingPixelsRatio: Float): String {
+        val expected = ImageIO.read(File(reference))
+        val actual = ImageIO.read(File(reference.removeSuffix(".png") + "_actual.png"))
+        if (expected.width != actual.width || expected.height != actual.height) {
+            return "Parity size: expected ${expected.width}x${expected.height}, actual ${actual.width}x${actual.height}"
+        }
+        // Same formula as SimpleImageComparator: Euclidean distance over RGBA scaled to 0..1.
+        val distances = FloatArray(expected.width * expected.height) { i ->
+            val x = i % expected.width
+            val y = i / expected.width
+            val e = expected.getRGB(x, y)
+            val a = actual.getRGB(x, y)
+            var sum = 0f
+            for (shift in intArrayOf(0, 8, 16, 24)) {
+                val d = (((e ushr shift) and 0xFF) - ((a ushr shift) and 0xFF)) / 255f
+                sum += d * d
+            }
+            sqrt(sum)
+        }
+        fun ratioAbove(distance: Float) = distances.count { it > distance }.toFloat() / distances.size
+        val candidates = listOf(0.012f, 0.02f, 0.03f, 0.05f).joinToString(" ") { "$it=${ratioAbove(it)}" }
+        return "Parity ratio=${ratioAbove(maxDistance)} limit=$maxDifferingPixelsRatio at maxDistance=$maxDistance, " +
+            "maxPixelDistance=${distances.max()}, ratioAtDistance: $candidates"
     }
 }
