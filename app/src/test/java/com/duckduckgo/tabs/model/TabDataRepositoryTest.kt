@@ -588,11 +588,12 @@ class TabDataRepositoryTest {
             verify(mockWebViewPreviewPersister).deletePreviewsForTab(tabId, null)
             verify(mockFaviconManager).deleteOldTempFavicon(tabId, null)
             verify(mockAdClickManager).clearTabId(tabId)
-            verify(mockDuckChatContextualDataStore).clearTab(tabId)
             verify(mockTabVisitedSitesRepository).clearTab(tabId)
             verify(mockNativeInputStatePublisher).clearTab(tabId)
             verify(pageContextJSHelper).clearTab(tabId)
         }
+        verify(mockDuckChatContextualDataStore).clearTabs(listOf("live", "deletable"))
+        verify(mockDuckChatContextualDataStore, never()).clearTab(any())
         verify(mockWebViewSessionStorage).deleteAllSessions()
         verifyNoGlobalSharedStoreClears()
     }

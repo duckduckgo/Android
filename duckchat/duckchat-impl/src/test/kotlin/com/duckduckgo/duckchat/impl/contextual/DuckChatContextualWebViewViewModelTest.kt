@@ -1089,7 +1089,11 @@ class DuckChatContextualWebViewViewModelTest {
             closeTimestamps.remove(tabId)
         }
 
-        override fun clearAll() {
+        override suspend fun clearTabs(tabIds: Collection<String>) {
+            tabIds.forEach(::clearTab)
+        }
+
+        override suspend fun clearAll() {
             urls.clear()
             closeTimestamps.clear()
         }

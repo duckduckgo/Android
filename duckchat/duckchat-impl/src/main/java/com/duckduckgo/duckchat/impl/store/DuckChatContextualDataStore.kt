@@ -44,7 +44,12 @@ interface DuckChatContextualDataStore {
     fun clearTabChatUrl(tabId: String)
     fun clearTabClosedTimestamp(tabId: String)
     fun clearTab(tabId: String)
-    fun clearAll()
+
+    /** Returns once the entries are removed from disk. */
+    suspend fun clearTabs(tabIds: Collection<String>)
+
+    /** Returns once the entries are removed from disk. */
+    suspend fun clearAll()
 }
 
 @ContributesBinding(AppScope::class)
@@ -147,21 +152,29 @@ class RealDuckChatContextualDataStore @Inject constructor(
 
     override fun clearTab(tabId: String) {
         contextualEntryPromptStore.clear(tabId)
-        coroutineScope.launch(dispatchers.io()) {
-            store.edit { prefs ->
-                prefs[Keys.TAB_CHAT_URLS] = mapAdapter.toJson(load(prefs[Keys.TAB_CHAT_URLS]) - tabId)
-                prefs[Keys.TAB_CLOSE_TIMESTAMPS] = timestampMapAdapter.toJson(loadTimestamps(prefs[Keys.TAB_CLOSE_TIMESTAMPS]) - tabId)
-            }
-        }
+        coroutineScope.launch(dispatchers.io()) { removeTabs(listOf(tabId)) }
     }
 
-    override fun clearAll() {
+    override suspend fun clearTabs(tabIds: Collection<String>) {
+        if (tabIds.isEmpty()) return
+        tabIds.forEach(contextualEntryPromptStore::clear)
+        withContext(dispatchers.io()) { removeTabs(tabIds) }
+    }
+
+    override suspend fun clearAll() {
         contextualEntryPromptStore.clearAll()
-        coroutineScope.launch(dispatchers.io()) {
+        withContext(dispatchers.io()) {
             store.edit { prefs ->
                 prefs.remove(Keys.TAB_CHAT_URLS)
                 prefs.remove(Keys.TAB_CLOSE_TIMESTAMPS)
             }
+        }
+    }
+
+    private suspend fun removeTabs(tabIds: Collection<String>) {
+        store.edit { prefs ->
+            prefs[Keys.TAB_CHAT_URLS] = mapAdapter.toJson(load(prefs[Keys.TAB_CHAT_URLS]) - tabIds.toSet())
+            prefs[Keys.TAB_CLOSE_TIMESTAMPS] = timestampMapAdapter.toJson(loadTimestamps(prefs[Keys.TAB_CLOSE_TIMESTAMPS]) - tabIds.toSet())
         }
     }
 

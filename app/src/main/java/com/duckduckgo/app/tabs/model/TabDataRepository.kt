@@ -510,7 +510,8 @@ class TabDataRepository(
 
     /**
      * The shared stores also hold Regular tabs' entries, so Fire clears only its own tabs' entries.
-     * File and DB deletes are awaited because several callers kill the process right afterwards.
+     * File, DB and DataStore deletes are awaited because several callers kill the process right afterwards. The ad-click
+     * exemption delete isn't (`AdClickManager` has no suspend API), but those entries expire on their own.
      */
     private suspend fun deleteAllFireTabsAndTheirData() {
         val tabIds = (tabsDao.tabs().map { it.tabId } + tabsDao.getDeletableTabIds()).distinct()
@@ -524,10 +525,10 @@ class TabDataRepository(
             faviconManager.deleteOldTempFavicon(tabId, null)
             tabVisitedSitesRepository.clearTab(tabId)
             adClickManager.clearTabId(tabId)
-            duckChatContextualDataStore.clearTab(tabId)
             nativeInputStatePublisher.clearTab(tabId)
             pageContextJSHelper.clearTab(tabId)
         }
+        duckChatContextualDataStore.clearTabs(tabIds)
     }
 
     private suspend fun deleteAllTabsAndSharedData() {
