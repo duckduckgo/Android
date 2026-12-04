@@ -15,7 +15,20 @@
             {
                 "key": "category",
                 "description": "User chosen breakage category",
-                "enum": ["", "comments", "blocked", "dislike", "empty-spaces", "layout", "login", "other", "paywall", "shopping", "videos"]
+                "enum": [
+                    "",
+                    "comments",
+                    "blocked",
+                    "dislike",
+                    "empty-spaces",
+                    "layout",
+                    "login",
+                    "other",
+                    "paywall",
+                    "popups-not-opening",
+                    "shopping",
+                    "videos"
+                ]
             },
             {
                 "key": "consentManaged",
