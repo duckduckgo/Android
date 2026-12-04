@@ -140,10 +140,39 @@ class DaxButtonEdgeCasesParityTest(isDark: Boolean) : ComposeXmlParityTest(isDar
 
     @Test fun iconLargeSecondary() = check(secondary, "icon_large", size = DaxButtonSize.Large, icon = R.drawable.ic_add_24)
 
+    // Icon size: XML draws the drawable at its intrinsic size whatever the button size
+    @Test fun iconLarge16Primary() = check(primary, "icon_large_16", size = DaxButtonSize.Large, icon = R.drawable.ic_device_desktop_16)
+
+    @Test fun iconLarge16Secondary() = check(secondary, "icon_large_16", size = DaxButtonSize.Large, icon = R.drawable.ic_device_desktop_16)
+
+    @Test fun iconSmall24Primary() = check(primary, "icon_small_24", icon = R.drawable.ic_add_24)
+
     // Full width inside a bounded parent
     @Test fun fullWidthSmallPrimary() = check(primary, "fill_small", width = BOUNDED_WIDTH, fillWidth = true)
 
     @Test fun fullWidthLargePrimary() = check(primary, "fill_large", size = DaxButtonSize.Large, width = BOUNDED_WIDTH, fillWidth = true)
+
+    @Test fun fullWidthIconSmallPrimary() = check(primary, "fill_icon_small", icon = R.drawable.ic_add_16, width = 120.dp, fillWidth = true)
+
+    @Test fun fullWidthIconSmallSecondary() = check(secondary, "fill_icon_small", icon = R.drawable.ic_add_16, width = 130.dp, fillWidth = true)
+
+    @Test fun fullWidthIconLargePrimary() = check(
+        primary,
+        "fill_icon_large",
+        size = DaxButtonSize.Large,
+        icon = R.drawable.ic_add_24,
+        width = 132.dp,
+        fillWidth = true,
+    )
+
+    @Test fun fullWidthIconLargeSecondary() = check(
+        secondary,
+        "fill_icon_large",
+        size = DaxButtonSize.Large,
+        icon = R.drawable.ic_add_24,
+        width = 132.dp,
+        fillWidth = true,
+    )
 
     // Font scale
     @Test fun fontScale13SmallPrimary() {
