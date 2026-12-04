@@ -218,14 +218,15 @@ private val FloorCenterVertically = object : Alignment.Vertical {
 
 /**
  * Mirrors the XML `iconGravity=start`: the icon stays at the start edge and the text is centred in what is left of the button. The children
- * are the icon, the spacer after it and the text. A button as wide as its content lays out the same as a centred row.
+ * are the icon, the spacer after it and the text. A button as wide as its content lays out the same as a centred row. An odd free space
+ * is rounded up, since the View system draws the text at the half pixel and the pixel grid snaps it forward.
  */
 private val LeadingIconArrangement = object : Arrangement.Horizontal {
     override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) {
         val textStart = sizes[0] + sizes[1]
         outPositions[0] = 0
         outPositions[1] = sizes[0]
-        outPositions[2] = textStart + (totalSize - textStart - sizes[2]) / 2
+        outPositions[2] = textStart + ((totalSize - textStart - sizes[2] + 1) shr 1)
     }
 }
 
