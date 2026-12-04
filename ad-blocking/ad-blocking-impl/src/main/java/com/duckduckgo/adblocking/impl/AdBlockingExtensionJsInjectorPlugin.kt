@@ -19,11 +19,14 @@ package com.duckduckgo.adblocking.impl
 import android.webkit.WebView
 import androidx.annotation.UiThread
 import com.duckduckgo.adblocking.impl.domain.AdBlockingStatusChecker
+import com.duckduckgo.app.browser.UriString
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.global.model.Site
+import com.duckduckgo.app.privacy.db.UserAllowListRepository
 import com.duckduckgo.browser.api.JsInjectorPlugin
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.feature.toggles.api.Toggle
+import com.duckduckgo.privacy.config.api.UnprotectedTemporary
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +44,8 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
     repository: AdBlockingExtensionRepository,
     private val domainMatcher: AdBlockingExtensionDomainMatcher,
     private val contingencyMessageHandler: ContingencyMessageHandler,
+    private val userAllowListRepository: UserAllowListRepository,
+    private val unprotectedTemporary: UnprotectedTemporary,
     @AppCoroutineScope appScope: CoroutineScope,
 ) : JsInjectorPlugin {
 
@@ -61,7 +66,7 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
             logcat { "Status checker rejected injection, skipping" }
             return
         }
-        if (!domainMatcher.matches(url)) {
+        if (!domainMatcher.matches(url) && !isProtectedVideoSite(url)) {
             logcat { "No domains matching, skipping" }
             return
         }
@@ -78,10 +83,20 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
         contingencyMessageHandler.onPageLoaded(webView, url)
     }
 
+    private fun isProtectedVideoSite(url: String?): Boolean {
+        if (url == null || VIDEO_SITES.none { UriString.sameOrSubdomain(url, it) }) return false
+        return !userAllowListRepository.isUrlInUserAllowList(url) && !unprotectedTemporary.isAnException(url)
+    }
+
     private fun buildScript(scriptlets: List<Scriptlet>): String? =
         scriptlets
             .filter { it.name in ALLOWED_SCRIPTLET_NAMES }
             .takeUnless { it.isEmpty() }
             ?.sortedBy { it.name }
             ?.joinToString(separator = "\n") { it.content }
+
+    private companion object {
+        // Unlike YouTube, these sites follow the per-site Protections toggle.
+        val VIDEO_SITES = listOf("pornhub.com", "xvideos.com", "xhamster.com", "xnxx.com")
+    }
 }
