@@ -237,6 +237,11 @@
                 "type": "boolean"
             },
             {
+                "key": "feature.data.ext.device_auth_grace_period",
+                "description": "Whether device authentication let the user through without a prompt because they authenticated recently. Sent only once device authentication let the user through",
+                "type": "boolean"
+            },
+            {
                 "key": "feature.data.ext.connect_method",
                 "description": "How the code was exchanged with the other device",
                 "enum": ["show_code", "scan_code", "paste_code", "link"]

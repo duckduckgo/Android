@@ -36,7 +36,8 @@ import com.duckduckgo.sync.impl.SyncBuildConfig
 import com.duckduckgo.sync.impl.SyncCodeDispatcher
 import com.duckduckgo.sync.impl.SyncCodeType
 import com.duckduckgo.sync.impl.SyncFeature
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial
+import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.FailureReason
+import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.exchange.v2.AdvertisedExchangeV2Version
 import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2Event
@@ -75,6 +76,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -564,6 +566,9 @@ class SyncSetupWideEventImplTest {
 
         wideEvent.onUnifiedChoiceScreenShown()
         wideEvent.onUnifiedSetupModeSelected(SetupMode.MULTI_DEVICE)
+        wideEvent.onUnifiedDeviceAuthShown()
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Allowed.UserAuthenticated)
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Allowed.WithinGracePeriod)
         advanceUntilIdle()
 
         verify(wideEventClient).flowStart(any(), any(), any(), any(), any(), any())
@@ -1145,32 +1150,32 @@ class SyncSetupWideEventImplTest {
 
     @Test
     fun `user closing after a device auth denial finishes with the denial reasons`(
-        @TestParameter reason: Denial.Reason,
+        @TestParameter denial: DeviceAuthDenial,
     ) = runTest {
         enableUnifiedEvent()
+        val payload = captureMergedMetadata()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-        wideEvent.onUnifiedDeviceAuthFinished(Denial(reason, "sub_reason"))
+        wideEvent.onUnifiedDeviceAuthShown()
+        wideEvent.onUnifiedDeviceAuthFinished(denial.response)
         wideEvent.onUnifiedUserClosed()
         advanceUntilIdle()
 
-        val (status, statusReason) = when (reason) {
-            Denial.Reason.Canceled -> FlowStatus.Cancelled to "device_auth_cancelled"
-            Denial.Reason.Unavailable -> FlowStatus.Cancelled to "device_auth_unavailable"
-            Denial.Reason.Error -> FlowStatus.Failure(reason = "device_auth_error") to "device_auth_error"
-        }
         verify(wideEventClient).flowFinish(
             wideEventId = 1L,
-            status = status,
-            metadata = mapOf("status_reason" to statusReason, "status_sub_reason" to "sub_reason"),
+            status = denial.status,
+            metadata = mapOf("status_reason" to denial.statusReason, "status_sub_reason" to denial.subReason),
         )
+        assertNull(payload["device_auth_grace_period"])
     }
 
     @Test
-    fun `device auth passing after a denial clears the denial`() = runTest {
+    fun `device auth passing after a denial clears the denial`(
+        @TestParameter("UserAuthenticated", "WithinGracePeriod", "NotRequiredForBuild") pass: String,
+    ) = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-        wideEvent.onUnifiedDeviceAuthFinished(Denial(Denial.Reason.Canceled, "user_canceled"))
-        wideEvent.onUnifiedDeviceAuthFinished(null)
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Cancelled.VerificationDismissed)
+        wideEvent.onUnifiedDeviceAuthFinished(allowedResponse(pass))
         wideEvent.onUnifiedUserClosed()
         advanceUntilIdle()
 
@@ -1182,10 +1187,65 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
+    fun `passing the device auth prompt sends that the grace period was not used`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        wideEvent.onUnifiedDeviceAuthShown()
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Allowed.UserAuthenticated)
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Success, metadata = emptyMap())
+        assertEquals("true", payload["device_auth_shown"])
+        assertEquals("false", payload["device_auth_grace_period"])
+    }
+
+    @Test
+    fun `passing device auth within the grace period sends that the grace period was used`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Allowed.WithinGracePeriod)
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Success, metadata = emptyMap())
+        assertEquals("false", payload["device_auth_shown"])
+        assertEquals("true", payload["device_auth_grace_period"])
+    }
+
+    @Test
+    fun `passing device auth on a build that does not require it sends no grace period`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Allowed.NotRequiredForBuild)
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Success, metadata = emptyMap())
+        assertNull(payload["device_auth_grace_period"])
+    }
+
+    @Test
+    fun `attempt where device auth never ran sends no grace period`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        wideEvent.onUnifiedChoiceScreenShown()
+        wideEvent.onUnifiedUserClosed()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(any(), any(), any())
+        assertNull(payload["device_auth_grace_period"])
+    }
+
+    @Test
     fun `device auth denial does not replace a cancellation other than user closed`() = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-        wideEvent.onUnifiedDeviceAuthFinished(Denial(Denial.Reason.Canceled, "user_canceled"))
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Cancelled.VerificationDismissed)
         wideEvent.onUnifiedCodeRejected()
         advanceUntilIdle()
 
@@ -1200,7 +1260,7 @@ class SyncSetupWideEventImplTest {
     fun `device auth denial does not finish the attempt on its own`() = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-        wideEvent.onUnifiedDeviceAuthFinished(Denial(Denial.Reason.Canceled, "user_canceled"))
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Cancelled.VerificationDismissed)
         advanceUntilIdle()
 
         verify(wideEventClient, never()).flowFinish(any(), any(), any())
@@ -1210,7 +1270,7 @@ class SyncSetupWideEventImplTest {
     fun `success after a device auth denial finishes as success`() = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-        wideEvent.onUnifiedDeviceAuthFinished(Denial(Denial.Reason.Canceled, "user_canceled"))
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Cancelled.VerificationDismissed)
         wideEvent.onUnifiedLoginSucceeded(SyncEntryPoint.ADD_DEVICE)
         advanceUntilIdle()
 
@@ -1962,6 +2022,31 @@ class SyncSetupWideEventImplTest {
         val metadata = if (completePairing) mapOf("camera_permission" to "denied") else mapOf("status_reason" to "user_closed")
         verify(wideEventClient).flowFinish(1L, status, metadata)
         verify(wideEventClient).flowFinish(any(), any(), any())
+    }
+
+    private fun allowedResponse(name: String): Response.Allowed = when (name) {
+        "UserAuthenticated" -> Response.Allowed.UserAuthenticated
+        "WithinGracePeriod" -> Response.Allowed.WithinGracePeriod
+        "NotRequiredForBuild" -> Response.Allowed.NotRequiredForBuild
+        else -> error("Unknown response $name")
+    }
+
+    enum class DeviceAuthDenial(
+        val response: Response,
+        val status: FlowStatus,
+        val statusReason: String,
+        val subReason: String,
+    ) {
+        VERIFICATION_DISMISSED(Response.Cancelled.VerificationDismissed, FlowStatus.Cancelled, "device_auth_cancelled", "user_canceled"),
+        NEGATIVE_BUTTON(Response.Failed(FailureReason.NegativeButton, "x"), FlowStatus.Cancelled, "device_auth_cancelled", "negative_button"),
+        ENROLLMENT_CLOSED(Response.Cancelled.EnrollmentClosed, FlowStatus.Cancelled, "device_auth_unavailable", "no_screen_lock"),
+        LOCKOUT(Response.Failed(FailureReason.Lockout, "x"), FlowStatus.Cancelled, "device_auth_unavailable", "lockout"),
+        HW_UNAVAILABLE(
+            Response.Failed(FailureReason.HwUnavailable, "x"),
+            FlowStatus.Failure(reason = "device_auth_error"),
+            "device_auth_error",
+            "hw_unavailable",
+        ),
     }
 
     private fun startSelectedFlow(launchSource: String, setupMode: SetupMode) {
