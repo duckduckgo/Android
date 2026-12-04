@@ -374,7 +374,7 @@ class AttachmentView(
 
     private fun buildPastedTextChip(parent: LinearLayout, paste: PastedText): View =
         LayoutInflater.from(context).inflate(R.layout.view_file_attachment_item, parent, false).apply {
-            findViewById<ImageView>(R.id.fileIcon).setImageResource(R.drawable.file_txt_color_24)
+            findViewById<ImageView>(R.id.fileIcon).setImageResource(R.drawable.clipboard_color_24)
             findViewById<DaxTextView>(R.id.fileName).apply {
                 ellipsize = TextUtils.TruncateAt.END
                 text = paste.title
