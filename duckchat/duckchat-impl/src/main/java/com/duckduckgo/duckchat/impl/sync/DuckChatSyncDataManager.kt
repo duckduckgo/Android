@@ -203,8 +203,11 @@ class DuckChatSyncDataManager @Inject constructor(
             "DuckChat-Sync: formatting patch request — ${pendingDeletions.size} deletion(s), ${pendingUpdates.size} update(s)"
         }
 
+        val batchingEnabled = duckChatFeature.syncChatsPatchBatching().isEnabled()
+        val batchLimit = if (batchingEnabled) MAX_PATCH_BATCH_SIZE else Int.MAX_VALUE
+
         val jsonArray = org.json.JSONArray()
-        pendingDeletions.forEach { chatId ->
+        pendingDeletions.take(batchLimit).forEach { chatId ->
             jsonArray.put(
                 org.json.JSONObject().apply {
                     put("id", chatId)
@@ -213,11 +216,14 @@ class DuckChatSyncDataManager @Inject constructor(
             )
         }
 
-        if (pendingUpdates.isNotEmpty()) {
+        if (pendingUpdates.isNotEmpty() && jsonArray.length() < batchLimit) {
             val now = SyncDateProvider.now()
             val byId = duckAiChatStore.getChats().associateBy { it.chatId }
-            pendingUpdates.forEach { chatId ->
-                val chat = byId[chatId] ?: return@forEach
+            if (batchingEnabled) {
+                val staleUpdates = pendingUpdates.filterNot { it in byId }.toSet()
+                if (staleUpdates.isNotEmpty()) duckChatSyncRepository.removePendingChatUpdates(staleUpdates)
+            }
+            pendingUpdates.mapNotNull { byId[it] }.take(batchLimit - jsonArray.length()).forEach { chat ->
                 jsonArray.put(
                     org.json.JSONObject().apply {
                         put("id", chat.chatId)
@@ -238,6 +244,10 @@ class DuckChatSyncDataManager @Inject constructor(
             jsonString = jsonArray.toString(),
             modifiedSince = ModifiedSince.Timestamp(SyncDateProvider.now()),
         )
+    }
+
+    private companion object {
+        const val MAX_PATCH_BATCH_SIZE = 100
     }
 
     private class Adapters {

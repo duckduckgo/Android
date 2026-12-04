@@ -435,6 +435,30 @@ class DuckChatSyncDataManagerTest {
         verify(duckChatSyncRepository).removePendingChatUpdates(setOf("ghost"))
     }
 
+    @Test
+    fun whenPatchBatchingDisabledThenAllPendingChangesAreSentInOneRequest() = runTest {
+        duckChatFeature.syncChatsPatchBatching().setRawStoredState(Toggle.State(enable = false))
+        val updates = ids("upd", 60)
+        whenever(duckChatSyncRepository.getPendingChatDeletions()).thenReturn(ids("del", 150))
+        whenever(duckChatSyncRepository.getPendingChatUpdates()).thenReturn(updates)
+        whenever(duckAiChatStore.getChats()).thenReturn(updates.map { stubChat(chatId = it) })
+
+        val result = testee.getChanges()
+
+        assertEquals(210, result.entries().size)
+    }
+
+    @Test
+    fun whenPatchBatchingDisabledThenPendingUpdateMissingFromStoreStaysQueued() = runTest {
+        duckChatFeature.syncChatsPatchBatching().setRawStoredState(Toggle.State(enable = false))
+        whenever(duckChatSyncRepository.getPendingChatUpdates()).thenReturn(setOf("ghost"))
+        whenever(duckAiChatStore.getChats()).thenReturn(emptyList())
+
+        testee.getChanges()
+
+        verify(duckChatSyncRepository, never()).removePendingChatUpdates(any())
+    }
+
     private fun ids(prefix: String, count: Int): Set<String> = (1..count).map { "$prefix$it" }.toSet()
 
     private fun SyncChangesRequest.entries(): List<org.json.JSONObject> {
