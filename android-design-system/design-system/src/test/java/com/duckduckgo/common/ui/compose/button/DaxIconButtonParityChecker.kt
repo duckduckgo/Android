@@ -40,6 +40,7 @@ internal class DaxIconButtonParityChecker(
         fontScale: Float?,
         xml: (Context) -> View,
         compose: @Composable () -> Unit,
+        maxDifferingPixelsRatio: Float?,
     ) -> Unit,
     private val xmlButton: (Context) -> IconButton,
     private val composeButton: @Composable (icon: Int, enabled: Boolean, modifier: Modifier) -> Unit,
@@ -51,6 +52,7 @@ internal class DaxIconButtonParityChecker(
         enabled: Boolean = true,
         size: Dp? = null,
         fontScale: Float? = null,
+        maxDifferingPixelsRatio: Float? = null,
     ) = assertMatchesXml(
         "dax_${variantName}_button_$case",
         null,
@@ -64,5 +66,6 @@ internal class DaxIconButtonParityChecker(
             }
         },
         { composeButton(icon, enabled, size?.let { Modifier.size(it) } ?: Modifier) },
+        maxDifferingPixelsRatio,
     )
 }
