@@ -49,7 +49,7 @@ class BannerControllerTest {
     }
     private val tabTranslation: TabTranslation = mock { on { bannerOffer } doReturn offers }
 
-    private val testee = BannerController(progressSource, tabTranslation, TIMEOUT, TRANSLATED)
+    private val testee = BannerController(progressSource, tabTranslation, TIMEOUT, TRANSLATED, FILL)
 
     private fun TestScope.showFirst() {
         start()
@@ -240,7 +240,7 @@ class BannerControllerTest {
         assertEquals(BannerState.Showing(BannerContent.Downloading(pair, 23, offerDocument = 1)), testee.state.value)
 
         phases.value = translating
-        runCurrent()
+        advanceTimeBy(FILL + 1)
         assertEquals(BannerState.Showing(BannerContent.Translating(pair, offerDocument = 1)), testee.state.value)
 
         phases.value = BannerPhase.Idle
@@ -270,7 +270,7 @@ class BannerControllerTest {
         assertEquals(BannerState.Showing(BannerContent.Downloading(pair, 23, offerDocument = 1, latestOffer = first)), testee.state.value)
 
         phases.value = translating
-        runCurrent()
+        advanceTimeBy(FILL + 1)
         assertEquals(BannerState.Showing(BannerContent.Translating(pair, offerDocument = 1, latestOffer = first)), testee.state.value)
 
         phases.value = BannerPhase.Idle
@@ -313,7 +313,7 @@ class BannerControllerTest {
         runCurrent()
 
         phases.value = BannerPhase.Translated(pair)
-        runCurrent()
+        advanceTimeBy(FILL + 1)
         assertEquals(BannerState.Showing(BannerContent.Translated(pair, offerDocument = 1, latestOffer = first)), testee.state.value)
 
         advanceTimeBy(TRANSLATED + 1)
@@ -378,6 +378,7 @@ class BannerControllerTest {
     private companion object {
         const val TIMEOUT = 5_000L
         const val TRANSLATED = 2_000L
+        const val FILL = 600L
     }
 
     @Test
@@ -418,5 +419,58 @@ class BannerControllerTest {
 
         assertEquals(dismissed, testee.state.value)
         assertEquals(0.9f, testee.progress.value)
+    }
+
+    @Test
+    fun whenDownloadFinishesThenRingFillsBeforeTranslatingShows() = runTest {
+        start()
+        phases.value = BannerPhase.Downloading(pair, sizeBytes = 23)
+        progresses.value = 0.86f
+        runCurrent()
+
+        phases.value = translating
+        progresses.value = 0.1f
+        runCurrent()
+        advanceTimeBy(FILL - 1)
+        assertEquals(1f, testee.progress.value)
+        assertEquals(BannerState.Showing(BannerContent.Downloading(pair, 23)), testee.state.value)
+
+        advanceTimeBy(2)
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair)), testee.state.value)
+        assertEquals(0.1f, testee.progress.value)
+    }
+
+    @Test
+    fun whenTranslationFinishesThenRingFillsBeforeTranslatedShowsThenHides() = runTest {
+        start()
+        phases.value = translating
+        progresses.value = 0.97f
+        runCurrent()
+
+        phases.value = BannerPhase.Translated(pair)
+        runCurrent()
+        advanceTimeBy(FILL - 1)
+        assertEquals(1f, testee.progress.value)
+        assertEquals(BannerState.Showing(BannerContent.Translating(pair)), testee.state.value)
+
+        advanceTimeBy(2)
+        assertEquals(BannerState.Showing(BannerContent.Translated(pair, offerDocument = null, latestOffer = null)), testee.state.value)
+        advanceTimeBy(TRANSLATED + 1)
+        assertEquals(false, showing)
+    }
+
+    @Test
+    fun whenTranslationFailsThenBannerHidesAtOnceWithoutFillingTheRing() = runTest {
+        start()
+        phases.value = translating
+        progresses.value = 0.4f
+        runCurrent()
+
+        phases.value = BannerPhase.Idle
+        progresses.value = 0f
+        runCurrent()
+
+        assertEquals(false, showing)
+        assertEquals(0f, testee.progress.value)
     }
 }
