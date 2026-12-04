@@ -84,6 +84,7 @@ internal class DaxSpeechBubbleShape(
     private val tailPosition: DaxSpeechBubbleTailPosition = DaxSpeechBubbleTailPosition.None,
     private val depth: Float = 1f,
     private val mirrorFraction: Float = 0f,
+    private val tailBandHeightPx: Int? = null,
 ) : Shape {
 
     override fun createOutline(
@@ -101,10 +102,11 @@ internal class DaxSpeechBubbleShape(
 
     private fun bubblePath(size: Size, layoutDirection: LayoutDirection, density: Density, inset: Float): Path {
         with(density) {
-            val tailBandHeight = if (tailPosition is DaxSpeechBubbleTailPosition.None) {
-                0f
-            } else {
-                onboardingTailBandHeightPx().toFloat()
+            val fullTailBandHeight = onboardingTailBandHeightPx().toFloat()
+            val tailBandHeight = when {
+                tailPosition is DaxSpeechBubbleTailPosition.None -> 0f
+                tailBandHeightPx == null -> fullTailBandHeight
+                else -> tailBandHeightPx.toFloat().coerceIn(0f, size.height)
             }
             val outerBottom = size.height - tailBandHeight
             val outerRadius = cornerRadius.toPx().coerceAtMost(minOf(size.width, outerBottom) / 2f).coerceAtLeast(0f)
@@ -131,7 +133,7 @@ internal class DaxSpeechBubbleShape(
                 forceMoveTo = false,
             )
 
-            val depthFraction = depth.coerceIn(0f, 1f)
+            val depthFraction = depth.coerceIn(0f, 1f) * (tailBandHeight / fullTailBandHeight)
             val scale = TailHeight.toPx() / TailHeight.value * depthFraction
             val arrowWidth = TailWidth.value * scale
             // View hosts such as ConstraintLayout can probe at zero width; a tail that doesn't fit has no valid position.

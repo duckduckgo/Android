@@ -73,6 +73,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
+import kotlin.time.Duration
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [28], qualifiers = "mdpi")
@@ -468,6 +469,61 @@ class DaxOnboardingDialogRenderingTest {
     }
 
     @Test
+    fun addingAndRemovingTheTailKeepsThePaintedCardBodyStill() {
+        animate.value = true
+        showDialog()
+        compose.runOnIdle { state.skip() }
+        advance(1_000)
+
+        val x = cardBounds().center.x.toInt()
+        val bodyBottom = paintedBottom()
+        fun tipRowsDuringTransition(target: DaxOnboardingDialogTail): List<Int> {
+            compose.runOnIdle { tail.value = target }
+            return List(30) {
+                frames(1)
+                val pixels = capturePixels()
+                val bodyRow = (0 until pixels.height).last { matchesSurface(pixels[x, it]) }
+                assertEquals("The card body should stay put as the tail changes to $target", bodyBottom.toFloat(), bodyRow.toFloat(), 1f)
+                paintedBottom(pixels)
+            }
+        }
+
+        val extending = tipRowsDuringTransition(DaxOnboardingDialogTail.BottomStart)
+        val extended = extending.last()
+        val retracting = tipRowsDuringTransition(DaxOnboardingDialogTail.None)
+        val intermediateRows = (bodyBottom + 2)..(extended - 2)
+        assertTrue("The tail should extend through an intermediate depth", extending.any { it in intermediateRows })
+        assertTrue("The tail should retract through an intermediate depth", retracting.any { it in intermediateRows })
+        assertEquals(bodyBottom, retracting.last())
+    }
+
+    @Test
+    fun readdingTailWithInstantBoundsStartsAtTheNewPosition() {
+        animate.value = true
+        tail.value = DaxOnboardingDialogTail.BottomEnd
+        showDialog(boundsAnimationDuration = Duration.ZERO)
+        compose.runOnIdle { state.skip() }
+        advance(1_000)
+        assertTailFullyExtendedAtTheEnd("before removal")
+
+        compose.runOnIdle { tail.value = DaxOnboardingDialogTail.None }
+        frames()
+        val bodyBottom = paintedBottom()
+
+        compose.runOnIdle { tail.value = DaxOnboardingDialogTail.BottomStart }
+        frames()
+
+        val pixels = capturePixels()
+        val tipRow = paintedBottom(pixels)
+        val tipColumns = (0 until pixels.width).filter { matchesSurface(pixels[it, tipRow]) }
+        assertTrue("The new tail should already be extended", tipRow - bodyBottom > DaxOnboardingDialogDefaults.TailBandHeight.value * 0.75f)
+        assertTrue(
+            "The tail should appear on the left immediately, but painted through x=${tipColumns.max()}",
+            tipColumns.max() < cardBounds().center.x,
+        )
+    }
+
+    @Test
     fun tailChangeFromSkippedCompletionStillAnimatesAfterTheIntro() {
         animate.value = true
         tail.value = DaxOnboardingDialogTail.BottomStart
@@ -818,7 +874,10 @@ class DaxOnboardingDialogRenderingTest {
         return spans[1].count().toFloat()
     }
 
-    private fun showDialog(primaryCta: DaxOnboardingDialogCta? = null) {
+    private fun showDialog(
+        primaryCta: DaxOnboardingDialogCta? = null,
+        boundsAnimationDuration: Duration = DaxOnboardingDialogDefaults.BoundsAnimationDuration,
+    ) {
         compose.setContent {
             DuckDuckGoTheme(isDarkTheme = false) {
                 OnboardingTheme {
@@ -844,6 +903,7 @@ class DaxOnboardingDialogRenderingTest {
                                     state = state,
                                     primaryCta = primaryCta,
                                     animate = animate.value,
+                                    boundsAnimationDuration = boundsAnimationDuration,
                                     tail = tail.value,
                                     tailExtended = tailExtended.value,
                                     onIntroFinished = onFinished,
@@ -881,8 +941,7 @@ class DaxOnboardingDialogRenderingTest {
 
     private fun cardBounds(): Rect = compose.onNodeWithTag("dialog").fetchSemanticsNode().boundsInRoot
 
-    private fun paintedBottom(): Int {
-        val pixels = capturePixels()
+    private fun paintedBottom(pixels: PixelMap = capturePixels()): Int {
         return (0 until pixels.height).last { y ->
             (0 until pixels.width).any { x -> matchesSurface(pixels[x, y]) }
         }
