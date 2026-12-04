@@ -65,8 +65,8 @@ import com.duckduckgo.mobile.android.R
  * @param textStyle The label text style. Defaults to the brand button style for the given [size].
  *   Pass [com.duckduckgo.common.ui.compose.theme.DuckDuckGoTypography.onboardingButton] for the DuckSans variant.
  * @param leadingIconPainter Optional icon [Painter] displayed before the button text.
- *   When non-null, renders a 16dp ([DaxButtonSize.Small]) or 24dp ([DaxButtonSize.Large])
- *   icon tinted with the button's content color.
+ *   When non-null, renders the icon at the painter's intrinsic size, whatever the button size,
+ *   tinted with the button's content color.
  *   Pass `null` (default) for a text-only button.
  */
 @Composable

@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -154,8 +153,8 @@ internal fun DaxButton(
  * @param rippleConfiguration The ripple effect configuration for the button.
  * @param modifier Modifier for this button.
  * @param leadingIconPainter Optional icon [Painter] displayed before the button text.
- *   When non-null, renders a 16dp ([DaxButtonSize.Small]) or 24dp ([DaxButtonSize.Large])
- *   icon tinted with the button's content color.
+ *   When non-null, renders the icon at the painter's intrinsic size, whatever the button size,
+ *   tinted with the button's content color.
  *   Pass `null` (default) for a text-only button.
  * @param border Optional border stroke drawn around the button.
  * @param enabled Whether the button is enabled for interaction.
@@ -199,7 +198,6 @@ internal fun DaxButton(
             DaxButtonIcon(
                 painter = leadingIconPainter,
                 tint = contentColor,
-                modifier = Modifier.size(if (size == DaxButtonSize.Small) SmallIconSize else LargeIconSize),
             )
             Spacer(modifier = Modifier.width(dimensionResource(R.dimen.keyline_2)))
         }
@@ -330,8 +328,6 @@ internal data class DaxButtonVerticalSize(
  * The XML buttons are 88dp wide at minimum, a size the AppCompat `Button` imposes.
  */
 private val MinButtonWidth = 88.dp
-private val SmallIconSize = 16.dp
-private val LargeIconSize = 24.dp
 
 @Immutable
 private data class DaxButtonDimensions(
