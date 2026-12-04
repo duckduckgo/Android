@@ -89,6 +89,7 @@ fun DaxIconButton(
             .background(containerColor)
             .clickable(interactionSource = interactionSource, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
+        propagateMinConstraints = !iconSize.isSpecified,
     ) {
         DaxRippleLayer(interactionSource, DaxIconButtonDefaults.rippleConfiguration(), Modifier.matchParentSize())
         Icon(
