@@ -24,6 +24,8 @@ import android.os.Build
 import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -187,6 +189,7 @@ internal fun DaxOnboardingDialogCore(
     elevation: Dp = DaxOnboardingDialogDefaults.Elevation,
     useNativeCtaInsets: Boolean = false,
     showScrollbar: Boolean = false,
+    animateContentSizeChanges: Boolean = true,
 ) {
     val inInspectionMode = LocalInspectionMode.current
     val compositionScope = rememberCoroutineScope()
@@ -256,6 +259,17 @@ internal fun DaxOnboardingDialogCore(
     val density = LocalDensity.current
     val dismissOffsetPx = with(density) { DaxOnboardingDialogDefaults.DismissOffset.roundToPx() }
     val tailBandHeight = if (tail == DaxOnboardingDialogTail.None) 0 else with(density) { onboardingTailBandHeightPx() }
+    val animatedTailBand = if (animateContentSizeChanges) {
+        null
+    } else {
+        animateIntAsState(
+            targetValue = tailBandHeight,
+            animationSpec = if (settled && animate && motionScale != 0f) boundsTween(boundsAnimationDuration) else snap(),
+            label = "Onboarding tail band",
+        )
+    }
+    val measuredTailBandHeight = { if (intro.settled) animatedTailBand?.value ?: tailBandHeight else tailBandHeight }
+
     fun hostMaximumCardHeight() = state.availableHeightPx?.let { (it - dismissOffsetPx).coerceAtLeast(0) }
 
     fun updateCardSize(size: DaxOnboardingCardSize, maximum: Int = hostMaximumCardHeight() ?: cardSizeTracker.measuredMaxHeight) {
@@ -265,7 +279,7 @@ internal fun DaxOnboardingDialogCore(
         val awaitingMorph = replacingEnteredShell && sampledAnimate && !cardSizeTracker.hasMeasured && !intro.settled
         if (awaitingMorph) return
         compositionScope.launch {
-            if (cardSizeTracker.hasMeasured && intro.settled && animate && motionScale != 0f) {
+            if (animateContentSizeChanges && cardSizeTracker.hasMeasured && intro.settled && animate && motionScale != 0f) {
                 if (!shell.cardSize.isRunning || shell.cardSize.targetValue != target) {
                     shell.cardSize.animateTo(target, boundsTween(boundsAnimationDuration))
                 }
@@ -288,7 +302,9 @@ internal fun DaxOnboardingDialogCore(
                 ((intro.settled && cardSizeTracker.hasMeasured) || (replacingEnteredShell && sampledAnimate && cardSizeTracker.bounded))
         }
     }
-    val renderedTailBandHeight = { renderedCardSize()?.tailBandHeight ?: tailBandHeight }
+    val renderedTailBandHeight = {
+        if (!animateContentSizeChanges && intro.settled) measuredTailBandHeight() else renderedCardSize()?.tailBandHeight ?: tailBandHeight
+    }
 
     val animateTailPosition = if (settled) animate else sampledAnimate
     LaunchedEffect(contentKey, tail, animateTailPosition, motionScale, boundsAnimationDuration) {
@@ -398,7 +414,7 @@ internal fun DaxOnboardingDialogCore(
                         Modifier.animatedCardSize(
                             cardSizeTracker,
                             ::hostMaximumCardHeight,
-                            { renderedCardSize()?.height },
+                            { if (animateContentSizeChanges || !intro.settled) renderedCardSize()?.height else null },
                         )
                     },
                 )
@@ -415,7 +431,7 @@ internal fun DaxOnboardingDialogCore(
                             .bringIntoViewRequester(focusedContentRequester)
                             .onSizeChanged { size ->
                                 state.updateContentHeight(requestSkip, size.height)
-                                updateCardSize(DaxOnboardingCardSize(size.height, tailBandHeight))
+                                updateCardSize(DaxOnboardingCardSize(size.height, measuredTailBandHeight()))
                             }
                             .padding(
                                 top = topPadding,
@@ -494,8 +510,9 @@ internal fun DaxOnboardingDialogCore(
                             }
                         }
 
-                        if (tailBandHeight > 0) {
-                            Spacer(Modifier.height(with(density) { tailBandHeight.toDp() }))
+                        val spacerHeight = measuredTailBandHeight()
+                        if (spacerHeight > 0) {
+                            Spacer(Modifier.height(with(density) { spacerHeight.toDp() }))
                         }
                     }
                 }
@@ -743,7 +760,7 @@ internal fun DaxSpeechBubbleTailPlacement.toOffset(): Offset = Offset(edgeFracti
 
 private val BoundsAnimationEasing = Easing(AccelerateDecelerateInterpolator()::getInterpolation)
 
-private fun boundsTween(duration: Duration) = tween<DaxOnboardingCardSize>(duration.inWholeMilliseconds.toInt(), easing = BoundsAnimationEasing)
+private fun <T> boundsTween(duration: Duration) = tween<T>(duration.inWholeMilliseconds.toInt(), easing = BoundsAnimationEasing)
 
 private class CardSizeTracker {
     var naturalSize: DaxOnboardingCardSize? = null

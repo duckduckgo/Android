@@ -17,6 +17,11 @@
 package com.duckduckgo.common.ui.internal.ui.dialogs
 
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -38,6 +44,7 @@ import com.duckduckgo.common.ui.compose.button.DaxButtonSize
 import com.duckduckgo.common.ui.compose.button.DaxSecondaryButton
 import com.duckduckgo.common.ui.compose.onboarding.DaxContextualOnboardingDialog
 import com.duckduckgo.common.ui.compose.onboarding.DaxOnboardingDialogCta
+import com.duckduckgo.common.ui.compose.onboarding.DaxOnboardingDialogDefaults
 import com.duckduckgo.common.ui.compose.onboarding.DaxOnboardingDialogDismiss
 import com.duckduckgo.common.ui.compose.onboarding.DaxOnboardingDialogTail
 import com.duckduckgo.common.ui.compose.onboarding.rememberDaxOnboardingDialogState
@@ -53,11 +60,12 @@ internal fun DaxOnboardingDialogDemo(modifier: Modifier = Modifier) {
     var contentNumber by remember { mutableIntStateOf(0) }
     var readyContentKey by remember { mutableStateOf<String?>(null) }
     var primaryEnabled by remember { mutableStateOf(true) }
-    var expanded by remember { mutableStateOf(false) }
     var tailNumber by remember { mutableIntStateOf(0) }
     var tailExtended by remember { mutableStateOf(true) }
     val dialogState = rememberDaxOnboardingDialogState()
     val contentKey = "demo-$contentNumber"
+    val expansion = remember(contentKey) { MutableTransitionState(false) }
+    val boundsDuration = DaxOnboardingDialogDefaults.BoundsAnimationDuration
     val firstContent = contentNumber % 2 == 0
     val contentReady = readyContentKey == contentKey
     val tails = DaxOnboardingDialogTail.entries
@@ -97,8 +105,8 @@ internal fun DaxOnboardingDialogDemo(modifier: Modifier = Modifier) {
             )
         }
         DemoButton(
-            text = stringResource(if (expanded) R.string.dsOnboardingDemoLess else R.string.dsOnboardingDemoMore),
-            onClick = { expanded = !expanded },
+            text = stringResource(if (expansion.targetState) R.string.dsOnboardingDemoLess else R.string.dsOnboardingDemoMore),
+            onClick = { expansion.targetState = !expansion.targetState },
             enabled = contentReady,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -111,6 +119,7 @@ internal fun DaxOnboardingDialogDemo(modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth(),
                 state = dialogState,
                 headerImage = if (firstContent) painterResource(CommonR.drawable.subscription_96) else null,
+                animateContentSizeChanges = false,
                 tail = tails[tailNumber],
                 tailExtended = tailExtended,
                 primaryCta = DaxOnboardingDialogCta(
@@ -119,7 +128,6 @@ internal fun DaxOnboardingDialogDemo(modifier: Modifier = Modifier) {
                     onClick = {
                         if (contentReady && primaryEnabled) {
                             contentNumber++
-                            expanded = false
                         }
                     },
                 ),
@@ -128,7 +136,11 @@ internal fun DaxOnboardingDialogDemo(modifier: Modifier = Modifier) {
                 },
                 onIntroFinished = { readyContentKey = it },
             ) {
-                if (expanded) {
+                AnimatedVisibility(
+                    visibleState = expansion,
+                    enter = expandVertically(tween(boundsDuration.inWholeMilliseconds.toInt()), expandFrom = Alignment.Top),
+                    exit = shrinkVertically(tween(boundsDuration.inWholeMilliseconds.toInt()), shrinkTowards = Alignment.Top),
+                ) {
                     DaxText(
                         text = stringResource(R.string.dsOnboardingDemoDetails),
                     )
