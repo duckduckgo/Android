@@ -17,6 +17,7 @@
 package com.duckduckgo.duckchat.impl.ui
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
@@ -50,6 +51,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ConversationFileUs
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PageContextAttachment
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PromptLength
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachment
@@ -99,7 +101,9 @@ class AttachmentViewModelTest {
     private val modelManager: DuckAiModelManager = mock<DuckAiModelManager>().also {
         whenever(it.modelState).thenReturn(modelStateFlow)
     }
+    private val resources: Resources = mock()
     private val context: Context = mock<Context>().also {
+        whenever(it.resources).thenReturn(resources)
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatImageAttachmentLimitPerConversation, 5))
             .thenReturn("Conversation limit reached")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckAiTextSelectionLimitReached, TextSelectionRepository.MAX_SELECTIONS))
@@ -145,9 +149,12 @@ class AttachmentViewModelTest {
 
     private val selectionJourney: DuckAiSelectionJourneyWideEvent = mock()
     private val simplifiedPromptBox = MutableStateFlow(false)
+    private val pastedTextEnabled = MutableStateFlow(false)
     private val duckChatFeature: DuckChatFeature = mock<DuckChatFeature>().also { feature ->
         val toggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(simplifiedPromptBox) }
         whenever(feature.unifiedToggleInputSimplifiedPromptBox()).thenReturn(toggle)
+        val pastedTextToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(pastedTextEnabled) }
+        whenever(feature.nativeInputPastedText()).thenReturn(pastedTextToggle)
     }
     private val effectiveModelProvider = object : EffectiveModelProvider {
         override val effectiveModel: Flow<EffectiveModel> = MutableStateFlow(EffectiveModel.Unresolved)
@@ -159,7 +166,11 @@ class AttachmentViewModelTest {
 
     @Before
     fun setUp() {
-        viewModel = AttachmentViewModel(
+        viewModel = buildViewModel()
+    }
+
+    private fun buildViewModel(): AttachmentViewModel =
+        AttachmentViewModel(
             duckChatInternal = duckChatInternal,
             dispatchers = coroutineRule.testDispatcherProvider,
             modelManager = modelManager,
@@ -175,6 +186,10 @@ class AttachmentViewModelTest {
             duckChatFeature = duckChatFeature,
             availableTools = AvailableTools(nativeInputStateStore, modelManager, effectiveModelProvider),
         )
+
+    private fun enablePastedText() {
+        pastedTextEnabled.value = true
+        viewModel = buildViewModel()
     }
 
     private fun selectDuckAiTab(tabId: String = "tab-duckai") {
@@ -1576,6 +1591,141 @@ class AttachmentViewModelTest {
         advanceUntilIdle()
 
         assertTrue(firstRoundBitmap.isRecycled)
+    }
+
+    @Test
+    fun whenPastedTextDisabledThenLongInsertionStaysInline() = runTest {
+        assertFalse(viewModel.onTextInserted("a".repeat(5_000)))
+
+        assertTrue(viewModel.getPastedTexts().isEmpty())
+        assertNull(viewModel.attachmentState.value.promptLength)
+    }
+
+    @Test
+    fun whenLongTextInsertedThenItBecomesAStandaloneAttachment() = runTest {
+        enablePastedText()
+
+        assertTrue(viewModel.onTextInserted("a".repeat(4_000)))
+        advanceUntilIdle()
+
+        val state = viewModel.attachmentState.value
+        assertEquals(1, state.pastedTexts.size)
+        assertTrue(state.hasAttachments)
+        assertTrue(state.hasStandaloneAttachments)
+    }
+
+    @Test
+    fun whenShortTextInsertedThenItStaysInline() = runTest {
+        enablePastedText()
+
+        assertFalse(viewModel.onTextInserted("a".repeat(3_999)))
+        advanceUntilIdle()
+
+        assertFalse(viewModel.attachmentState.value.hasAttachments)
+    }
+
+    @Test
+    fun whenPastedTextsAddedThenJsonKeepsPasteOrder() = runTest {
+        enablePastedText()
+        val first = "first\n" + "a".repeat(4_000)
+        val second = "second " + "b".repeat(4_000)
+
+        viewModel.onTextInserted(first)
+        viewModel.onTextInserted(second)
+
+        val json = viewModel.getPastedTextsJson()!!
+        assertEquals(2, json.length())
+        assertEquals(first, json.getJSONObject(0).getString("content"))
+        assertEquals(second, json.getJSONObject(1).getString("content"))
+        assertEquals(setOf("content"), json.getJSONObject(0).keys().asSequence().toSet())
+    }
+
+    @Test
+    fun whenNoPastedTextsThenJsonIsNull() = runTest {
+        assertNull(viewModel.getPastedTextsJson())
+    }
+
+    @Test
+    fun whenPastedTextEditedThenContentAndLengthFollow() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+        val id = viewModel.getPastedTexts().first().id
+
+        viewModel.updatePastedText(id, "short")
+
+        assertEquals("short", viewModel.getPastedTexts().single().content)
+        assertEquals(5, viewModel.attachmentState.value.promptLength?.count)
+    }
+
+    @Test
+    fun whenPastedTextRemovedThenItLeavesThePayload() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        viewModel.removePastedText(viewModel.getPastedTexts().first().id)
+
+        assertNull(viewModel.getPastedTextsJson())
+    }
+
+    @Test
+    fun whenAttachmentsClearedThenPastedTextsCleared() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        viewModel.clearAttachments()
+
+        assertTrue(viewModel.getPastedTexts().isEmpty())
+        assertFalse(viewModel.attachmentState.value.hasAttachments)
+    }
+
+    @Test
+    fun whenPastedTextsAdoptedThenTheyRoundTripToJson() = runTest {
+        viewModel.adopt(images = emptyList(), files = emptyList(), pastedTexts = listOf("one", "two"))
+        advanceUntilIdle()
+
+        val json = viewModel.getPastedTextsJson()!!
+        assertEquals(listOf("one", "two"), (0 until json.length()).map { json.getJSONObject(it).getString("content") })
+        assertTrue(viewModel.attachmentState.value.hasStandaloneAttachments)
+    }
+
+    @Test
+    fun whenTypedAndPastedTextExceedLimitThenPromptIsOverLimitWithError() = runTest {
+        whenever(resources.getQuantityString(com.duckduckgo.duckchat.impl.R.plurals.duckAiPromptTooLong, 1, 1)).thenReturn("Too long")
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(12_000))
+
+        viewModel.setTypedLength(4_001)
+        advanceUntilIdle()
+
+        val state = viewModel.attachmentState.value
+        assertEquals(PromptLength(count = 16_001, limit = 16_000), state.promptLength)
+        assertEquals("Too long", state.promptLengthError)
+    }
+
+    @Test
+    fun whenImageAttachedThenPromptIsMeasuredAgainstTheModelImageLimit() = runTest {
+        enablePastedText()
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(images = ImageLimits(maxInputCharsWithAttachments = 4_200)))
+        viewModel.onTextInserted("a".repeat(4_000))
+        addImages(1)
+
+        viewModel.setTypedLength(201)
+        advanceUntilIdle()
+
+        val promptLength = viewModel.attachmentState.value.promptLength!!
+        assertEquals(PromptLength(count = 4_201, limit = 4_200), promptLength)
+        assertTrue(promptLength.isOverLimit)
+    }
+
+    @Test
+    fun whenTypedTextAloneExceedsLimitThenPromptIsOverLimit() = runTest {
+        enablePastedText()
+
+        viewModel.setTypedLength(16_001)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.promptLength!!.isOverLimit)
+        assertFalse(viewModel.attachmentState.value.hasAttachments)
     }
 
     private fun validPngBase64(): String {

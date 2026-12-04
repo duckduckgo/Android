@@ -819,7 +819,7 @@ class NativeInputModeWidgetViewModelTest {
 
         viewModel.storePendingPrompt("hello", null, null, carriesTermsConsent = false)
 
-        verify(pendingNativePromptStore).store("hello", null, null, null, emptyList(), emptyList(), false)
+        verify(pendingNativePromptStore).store("hello", null, null, null, emptyList(), emptyList(), emptyList(), false)
     }
 
     @Test
@@ -1341,7 +1341,7 @@ class NativeInputModeWidgetViewModelTest {
         viewModel.configure(tabId = "tab-A", isDuckAiMode = true, isBottom = false)
         advanceUntilIdle()
 
-        viewModel.setAttachmentState(hasAttachments = true, limitExceeded = true)
+        viewModel.setAttachmentState(hasAttachments = true, hasUploadAttachments = true, limitExceeded = true)
         advanceUntilIdle()
 
         val state = nativeInputStateProvider.stateForTab("tab-A").value
