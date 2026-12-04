@@ -77,17 +77,18 @@ class BannerController(
                     _progress.value = 1f
                     delay(fillMillis.milliseconds)
                     filling = false
-                    reduce(BannerEvent.PhaseChanged(phase))
-                    _progress.value = sourceProgress
-                } else {
-                    reduce(BannerEvent.PhaseChanged(phase))
                 }
+                reduce(BannerEvent.PhaseChanged(phase))
+                _progress.value = sourceProgress
             }
         }
         launch {
             progressSource.progress.collect {
                 sourceProgress = it
-                if (!filling) _progress.value = it
+
+                // the next phase's progress arrives before the phase itself, so a shown ring waits for the phase change to drop
+                val ringShown = (state.value as? BannerState.Showing)?.content is BannerContent.Progress
+                if (!filling && (it >= _progress.value || !ringShown)) _progress.value = it
             }
         }
         launch {
