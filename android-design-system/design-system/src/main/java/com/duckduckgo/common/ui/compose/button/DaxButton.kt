@@ -55,13 +55,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.duckduckgo.common.ui.compose.text.DaxText
+import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
+import com.duckduckgo.common.ui.compose.theme.asTextStyle
 import com.duckduckgo.common.ui.compose.tools.PreviewBox
 import com.duckduckgo.mobile.android.R
 
@@ -162,6 +166,7 @@ internal fun DaxButton(
     border: BorderStroke? = null,
     enabled: Boolean = true,
     verticalSize: DaxButtonVerticalSize = DaxButtonVerticalSize.of(size),
+    includeFontPadding: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -194,6 +199,7 @@ internal fun DaxButton(
         DaxButtonText(
             text = text,
             color = contentColor,
+            includeFontPadding = includeFontPadding,
         )
     }
 }
@@ -227,16 +233,30 @@ private fun resolveButtonDimensions(size: DaxButtonSize, verticalSize: DaxButton
 private fun DaxButtonText(
     text: String,
     color: Color,
+    includeFontPadding: Boolean,
     modifier: Modifier = Modifier,
 ) {
     DaxText(
         text = text,
-        style = DuckDuckGoTheme.typography.button,
+        style = DuckDuckGoTheme.typography.button.asXmlButtonTextStyle(includeFontPadding),
         color = color,
         textAlign = TextAlign.Center,
         modifier = modifier,
     )
 }
+
+/**
+ * The XML buttons ignore the `lineHeight` and `lineSpacingExtra` of their text appearance and keep the font padding, so their lines use the
+ * font's natural height. The shared button token keeps its 20sp line height for other consumers. The rebrand XML buttons turn the font padding
+ * off, so the brand button does the same.
+ */
+@Suppress("DEPRECATION")
+private fun DuckDuckGoTextStyle.asXmlButtonTextStyle(includeFontPadding: Boolean) = DuckDuckGoTextStyle(
+    asTextStyle.copy(
+        lineHeight = TextUnit.Unspecified,
+        platformStyle = PlatformTextStyle(includeFontPadding = includeFontPadding),
+    ),
+)
 
 @Composable
 private fun DaxButtonIcon(

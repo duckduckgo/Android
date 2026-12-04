@@ -96,6 +96,7 @@ fun DaxBrandButton(
             modifier = modifier,
             enabled = enabled,
             verticalSize = DaxBrandButtonDefaults.verticalSize(size),
+            includeFontPadding = false,
         )
     }
 }
