@@ -298,16 +298,19 @@ import com.duckduckgo.browsermode.api.WebViewModeInitializer
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.DuckDuckGoFragment
+import com.duckduckgo.common.ui.isRebrandAreaEnabled
 import com.duckduckgo.common.ui.menu.PopupMenu
 import com.duckduckgo.common.ui.store.BrowserAppTheme
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
 import com.duckduckgo.common.ui.view.DaxDialog
 import com.duckduckgo.common.ui.view.PopupMenuItemView
 import com.duckduckgo.common.ui.view.addClickableLink
+import com.duckduckgo.common.ui.view.button.ButtonType.SECONDARY
 import com.duckduckgo.common.ui.view.dialog.ActionBottomSheetDialog
 import com.duckduckgo.common.ui.view.dialog.CustomAlertDialogBuilder
 import com.duckduckgo.common.ui.view.dialog.DaxAlertDialog
 import com.duckduckgo.common.ui.view.dialog.StackedAlertDialogBuilder
+import com.duckduckgo.common.ui.view.dialog.StackedButton
 import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
 import com.duckduckgo.common.ui.view.fadeTransitionConfig
 import com.duckduckgo.common.ui.view.getColorFromAttr
@@ -431,6 +434,7 @@ import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.CoroutineContext
 import kotlin.getValue
+import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(FragmentScope::class)
 class BrowserTabFragment :
@@ -3851,7 +3855,13 @@ class BrowserTabFragment :
                 StackedAlertDialogBuilder(context)
                     .setTitle(R.string.automaticFireproofWebsiteLoginDialogTitle)
                     .setMessage(getString(R.string.automaticFireproofWebsiteLoginDialogDescription))
-                    .setStackedButtons(AutomaticFireproofDialogOptions.asOptions())
+                    .apply {
+                        if (context.isRebrandAreaEnabled(CommonR.attr.daxRebrandDialogButtons)) {
+                            setStackedButtons(AutomaticFireproofDialogOptions.asOptions().map { StackedButton(it, SECONDARY) })
+                        } else {
+                            setStackedButtons(AutomaticFireproofDialogOptions.asOptions())
+                        }
+                    }
                     .addEventListener(
                         object : StackedAlertDialogBuilder.EventListener() {
                             override fun onButtonClicked(position: Int) {
@@ -3913,7 +3923,14 @@ class BrowserTabFragment :
                 StackedAlertDialogBuilder(context)
                     .setTitle(R.string.launchingExternalApp)
                     .setMessage(getString(R.string.confirmOpenExternalApp))
-                    .setStackedButtons(LaunchInExternalAppOptions.asOptions())
+                    .apply {
+                        val options = LaunchInExternalAppOptions.asOptions()
+                        if (context.isRebrandAreaEnabled(CommonR.attr.daxRebrandDialogButtons)) {
+                            setStackedButtons(options.map { StackedButton(it, SECONDARY) })
+                        } else {
+                            setStackedButtons(options)
+                        }
+                    }
                     .addEventListener(
                         object : StackedAlertDialogBuilder.EventListener() {
                             override fun onButtonClicked(position: Int) {
