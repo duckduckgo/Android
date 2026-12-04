@@ -1025,7 +1025,7 @@ class DuckChatContextualWebViewViewModelTest {
 
         testee.onAskAboutPageClicked()
 
-        assertEquals("File exceeds the maximum size of 30 MB.", errorStore.shownMessage("tab-1"))
+        assertEquals("This file is too large. The maximum file size is 30MB.", errorStore.shownMessage("tab-1"))
         assertFalse(testee.viewState.value.showContext)
     }
 

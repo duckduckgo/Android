@@ -153,7 +153,7 @@ class DuckChatContextualEntryViewModelTest {
             """{"title":"document.pdf","url":"https://example.com/document.pdf","mimeType":"application/pdf","attachable":false}""",
         )
 
-        assertEquals("File exceeds the maximum size of 30 MB.", errorStore.shownMessage("tab-1"))
+        assertEquals("This file is too large. The maximum file size is 30MB.", errorStore.shownMessage("tab-1"))
         assertNull(viewModel.viewState.value.attachedContext)
     }
 

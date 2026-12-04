@@ -33,7 +33,7 @@ class PageContextAttachErrors @Inject constructor(
 
     fun showFor(tabId: String, availability: DuckAiPdfMetadata.Availability?) {
         if (availability == DuckAiPdfMetadata.Availability.TOO_LARGE) {
-            show(tabId, context.getString(R.string.duckChatFileAttachmentTooLarge, PDF_MAX_SIZE_MB))
+            show(tabId, context.getString(R.string.duckChatFileAttachmentTooLargeError, PDF_MAX_SIZE_MB))
         } else {
             showUnreadable(tabId)
         }
