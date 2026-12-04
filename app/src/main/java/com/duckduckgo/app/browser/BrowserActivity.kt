@@ -2211,6 +2211,24 @@ open class BrowserActivity : DuckDuckGoActivity() {
             }
     }
 
+    /**
+     * Leaves a Duck.ai chat for Search without closing it: lands on an open New Tab Page, or a new one, with the input on Search.
+     */
+    fun openSearchNewTabPage() {
+        lifecycleScope.launch {
+            val emptyTabId = viewModel.findEmptyNewTabPageTabId()
+            if (emptyTabId == null) {
+                launchNewTab(inputModeTarget = InputMode.SEARCH, animated = true)
+                return@launch
+            }
+            isDuckChatVisible = false
+            // Swiping tabs tag their fragments by adapter id, so the tab id is matched on the fragment itself.
+            val fragment = supportFragmentManager.fragments.filterIsInstance<BrowserTabFragment>().firstOrNull { it.tabId == emptyTabId }
+            if (fragment == null) pendingInputModeTargets[emptyTabId] = InputMode.SEARCH else fragment.armInputModeTarget(InputMode.SEARCH)
+            openExistingTab(emptyTabId)
+        }
+    }
+
     fun openExistingTab(tabId: String) =
         lifecycleScope.launch {
             if (swipingTabsFeature.isEnabled) {

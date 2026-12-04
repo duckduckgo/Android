@@ -86,6 +86,8 @@ class Omnibar(
         fun onDuckChatButtonPressed(anchor: View)
 
         fun onDuckAISidebarButtonPressed()
+
+        fun onDuckAiBackButtonPressed()
     }
 
     interface FindInPageListener {

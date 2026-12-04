@@ -4205,7 +4205,8 @@ class BrowserTabViewModel @Inject constructor(
     private fun showOrHideKeyboard(cta: Cta?, reportLandingFocus: Boolean = true) {
         val shouldHideKeyboard = cta?.shouldDropAddressBarFocusWhenShown() == true ||
             currentBrowserViewState().lastQueryOrigin == QueryOrigin.FromBookmark ||
-            (settingsDataStore.omnibarType == OmnibarType.SPLIT && alreadyShownKeyboard)
+            // A pending input mode target asks for the input, so it beats Split's show-once rule.
+            (settingsDataStore.omnibarType == OmnibarType.SPLIT && alreadyShownKeyboard && inputModeTarget == null)
 
         logcat { "shouldHideKeyboard: $shouldHideKeyboard" }
 
@@ -4221,13 +4222,19 @@ class BrowserTabViewModel @Inject constructor(
         }
     }
 
+    fun armInputModeTarget(target: InputMode) {
+        inputModeTarget = target
+    }
+
     /**
      * The input-screen mode the next auto-launched input screen on this tab should open in, cleared as
      * it is read. Prefers this tab's own launch target (e.g. "New Tab" → Search) and falls back to
      * the post-onboarding signal (→ Duck.ai). Returns `null` when neither is armed.
      */
+    fun consumeInputModeTarget(): InputMode? = inputModeTarget?.also { inputModeTarget = null }
+
     fun consumeInitialInputMode(): InputMode? =
-        inputModeTarget?.also { inputModeTarget = null }
+        consumeInputModeTarget()
             ?: if (onboardingInputScreenLaunchTarget.consumeOpenOnDuckAi()) InputMode.DUCK_AI else null
 
     fun onUserClickCtaOkButton(cta: Cta) {

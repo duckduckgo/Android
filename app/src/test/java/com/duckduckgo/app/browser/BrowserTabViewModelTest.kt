@@ -1322,6 +1322,21 @@ class BrowserTabViewModelTest {
         }
 
     @Test
+    fun whenOmnibarTypeSplitAndInputModeTargetArmedThenKeyboardShownAgain() =
+        runTest {
+            testee.browserViewState.value = browserViewState().copy(browserShowing = false)
+            whenever(mockSettingsDataStore.omnibarType).thenReturn(OmnibarType.SPLIT)
+            testee.onViewVisible()
+            testee.onViewVisible()
+
+            testee.armInputModeTarget(InputMode.SEARCH)
+            testee.onViewVisible()
+
+            // Shown the first time and again for the armed target; the visit in between dropped focus.
+            assertCommandIssuedTimes<ShowKeyboard>(2)
+        }
+
+    @Test
     fun whenOmnibarTypeNotSplitThenThenKeyboardNotHiddenWhenOpenedMultipleTimes() =
         runTest {
             testee.browserViewState.value = browserViewState().copy(browserShowing = false)

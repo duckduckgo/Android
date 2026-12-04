@@ -161,6 +161,7 @@ class OmnibarLayout @JvmOverloads constructor(
         val showChatMenu: Boolean,
         val showSpacer: Boolean,
         val showDuckSidebar: Boolean,
+        val showDuckAiBack: Boolean,
         val isDuckAiMode: Boolean,
         val isNativeChatInputEnabled: Boolean,
     )
@@ -246,6 +247,7 @@ class OmnibarLayout @JvmOverloads constructor(
     private val duckAIHeader: View by lazy { findViewById(R.id.duckAIHeader) }
     private val duckAIFreePill: View by lazy { findViewById(R.id.duckAIFreePill) }
     private val duckAISidebar: View by lazy { findViewById(R.id.duckAiSidebar) }
+    private val duckAiBack: View by lazy { findViewById(R.id.duckAiBack) }
 
     private var isFindInPageVisible = false
     private val findInPageLayoutVisibilityChangeListener =
@@ -360,6 +362,7 @@ class OmnibarLayout @JvmOverloads constructor(
                     addTarget(aiChatMenu)
                     addTarget(browserMenu)
                     addTarget(duckAISidebar)
+                    addTarget(duckAiBack)
                 },
             )
         }
@@ -536,6 +539,9 @@ class OmnibarLayout @JvmOverloads constructor(
         duckAISidebar.setOnClickListener {
             omnibarItemPressedListener?.onDuckAISidebarButtonPressed()
         }
+        duckAiBack.setOnClickListener {
+            omnibarItemPressedListener?.onDuckAiBackButtonPressed()
+        }
     }
 
     override fun setLogoClickListener(logoClickListener: LogoClickListener) {
@@ -600,10 +606,12 @@ class OmnibarLayout @JvmOverloads constructor(
                 flipOmnibarMargins()
             }
 
-            duckAISidebar.updateLayoutParams {
-                (this as MarginLayoutParams).apply {
-                    topMargin = omnibarCardMarginBottom
-                    bottomMargin = omnibarCardMarginTop
+            listOf(duckAISidebar, duckAiBack).forEach { leadingIcon ->
+                leadingIcon.updateLayoutParams {
+                    (this as MarginLayoutParams).apply {
+                        topMargin = omnibarCardMarginBottom
+                        bottomMargin = omnibarCardMarginTop
+                    }
                 }
             }
 
@@ -764,6 +772,7 @@ class OmnibarLayout @JvmOverloads constructor(
                 showChatMenu = viewState.showChatMenu,
                 showSpacer = viewState.showVoiceSearch,
                 showDuckSidebar = viewState.showDuckAISidebar,
+                showDuckAiBack = viewState.showDuckAiBack,
                 isDuckAiMode = viewState.viewMode is ViewMode.DuckAI,
                 isNativeChatInputEnabled = viewState.isNativeChatInputEnabled,
             )
@@ -775,7 +784,8 @@ class OmnibarLayout @JvmOverloads constructor(
                     newTransitionState.isNativeChatInputEnabled != previousTransitionState?.isNativeChatInputEnabled ||
                     newTransitionState.showTabsMenu != previousTransitionState?.showTabsMenu ||
                     newTransitionState.showBrowserMenu != previousTransitionState?.showBrowserMenu ||
-                    newTransitionState.showDuckSidebar != previousTransitionState?.showDuckSidebar
+                    newTransitionState.showDuckSidebar != previousTransitionState?.showDuckSidebar ||
+                    newTransitionState.showDuckAiBack != previousTransitionState?.showDuckAiBack
                 )
         ) {
             TransitionManager.beginDelayedTransition(toolbarContainer, omniBarButtonTransitionSet)
@@ -804,6 +814,7 @@ class OmnibarLayout @JvmOverloads constructor(
         applyAiChatMenuStyling(viewState.showContextualSheetIcon)
         aiChatDivider.isVisible = viewState.showVoiceSearch && viewState.showChatMenu
         duckAISidebar.isVisible = newTransitionState.showDuckSidebar
+        duckAiBack.isVisible = newTransitionState.showDuckAiBack
 
         if (omnibarAnimationManager.isFeatureEnabled()) {
             toolbarContainer.requestLayout()
@@ -1488,6 +1499,7 @@ class OmnibarLayout @JvmOverloads constructor(
         aiChatMenu?.let { applyEnabled(it, nonFireEnabled) }
         applyEnabled(voiceSearchButton, nonFireEnabled)
         applyEnabled(duckAISidebar, nonFireEnabled)
+        applyEnabled(duckAiBack, nonFireEnabled)
         applyEnabled(duckAIHeader, nonFireEnabled)
         applyEnabled(duckAIFreePill, nonFireEnabled)
         applyEnabled(shieldIcon, nonFireEnabled)
