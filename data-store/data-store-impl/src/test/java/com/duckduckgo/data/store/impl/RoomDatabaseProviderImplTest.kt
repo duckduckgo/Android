@@ -35,6 +35,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
@@ -75,7 +76,7 @@ class RoomDatabaseProviderImplTest {
         whenever(mockRoomBuilder.enableMultiInstanceInvalidation()).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.setJournalMode(any())).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.addCallback(any())).thenReturn(mockRoomBuilder)
-        whenever(mockRoomBuilder.fallbackToDestructiveMigrationFrom(any<Boolean>(), any<Int>())).thenReturn(mockRoomBuilder)
+        whenever(mockRoomBuilder.fallbackToDestructiveMigrationFrom(any<Boolean>(), *anyIntVararg())).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.setQueryExecutor(any())).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.setTransactionExecutor(any())).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.build()).thenReturn(mockDatabase)
@@ -228,7 +229,7 @@ class RoomDatabaseProviderImplTest {
         subject.buildRoomDatabase(TestDatabase::class.java, "test.db", config)
 
         verify(mockRoomBuilder, never()).fallbackToDestructiveMigration(any())
-        verify(mockRoomBuilder, never()).fallbackToDestructiveMigrationFrom(any<Boolean>(), any<Int>())
+        verify(mockRoomBuilder, never()).fallbackToDestructiveMigrationFrom(any<Boolean>(), *anyIntVararg())
     }
 
     @Test
@@ -244,7 +245,7 @@ class RoomDatabaseProviderImplTest {
         subject.buildRoomDatabase(TestDatabase::class.java, "test.db", config)
 
         verify(mockRoomBuilder, never()).fallbackToDestructiveMigration(any())
-        verify(mockRoomBuilder, never()).fallbackToDestructiveMigrationFrom(any<Boolean>(), any<Int>())
+        verify(mockRoomBuilder, never()).fallbackToDestructiveMigrationFrom(any<Boolean>(), *anyIntVararg())
     }
 
     @Test
@@ -313,7 +314,7 @@ class RoomDatabaseProviderImplTest {
         verify(mockRoomBuilder).setTransactionExecutor(any())
         verify(mockRoomBuilder, never()).addMigrations(any())
         verify(mockRoomBuilder, never()).fallbackToDestructiveMigration(any())
-        verify(mockRoomBuilder, never()).fallbackToDestructiveMigrationFrom(any<Boolean>(), any<Int>())
+        verify(mockRoomBuilder, never()).fallbackToDestructiveMigrationFrom(any<Boolean>(), *anyIntVararg())
         verify(mockRoomBuilder, never()).openHelperFactory(any())
         verify(mockRoomBuilder, never()).enableMultiInstanceInvalidation()
         verify(mockRoomBuilder, never()).setJournalMode(any())
@@ -391,4 +392,8 @@ class RoomDatabaseProviderImplTest {
             lazy { RealDatabaseExecutorProvider(databaseProviderFeature) },
         )
     }
+
+    // On Mockito 5 a plain any() in a vararg position matches a single element only. An IntArray type matcher matches the whole vararg.
+    // The one-element placeholder keeps the recorded argument count equal to the matcher count.
+    private fun anyIntVararg(): IntArray = ArgumentMatchers.any(IntArray::class.java) ?: intArrayOf(0)
 }
