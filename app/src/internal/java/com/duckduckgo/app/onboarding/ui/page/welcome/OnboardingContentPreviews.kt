@@ -90,9 +90,9 @@ private class OnboardingContentPreviews : PreviewParameterProvider<ContentConfig
             title,
             listOf(
                 ContentConfig.PreferenceSelector.Row(
-                    OnboardingPreference.SEARCH_HISTORY,
+                    OnboardingPreference.SEARCH_ASSIST,
                     CommonR.drawable.ic_find_search_24,
-                    TextConfig.Literal("Search history"),
+                    TextConfig.Literal("Search assist"),
                     body,
                     true,
                 ),
@@ -108,8 +108,8 @@ private class OnboardingContentPreviews : PreviewParameterProvider<ContentConfig
             options,
         ),
         ContentConfig.ImportPasswords(
-            TextConfig.Resource(R.string.preOnboardingImportPasswordsTitle),
-            TextConfig.Resource(R.string.preOnboardingImportPasswordsBody),
+            TextConfig.Resource(R.string.preOnboardingImportYourPasswordsTitle),
+            TextConfig.Resource(R.string.preOnboardingImportYourPasswordsUnlockBody),
         ),
         ContentConfig.ImportComplete(
             TextConfig.Resource(R.string.preOnboardingImportCompleteTitle),
