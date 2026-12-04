@@ -31,10 +31,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import com.dropbox.differ.SimpleImageComparator
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.mobile.android.R
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.ThresholdValidator
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -42,6 +44,13 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+// Absorbs the 1 to 8 out of 255 corner anti-aliasing between the View and Compose shape rasterisers.
+private const val MAX_DISTANCE = 0.02f
+
+// The View and Compose text rasterisers differ by a sub-pixel baseline offset, measured at 2.03% of pixels at most. A wrong disabled colour
+// or border measures 6.2% or more, so this stays below it.
+private const val MAX_DIFFERING_PIXELS_RATIO = 0.021f
 
 /**
  * Base class for Compose vs XML parity tests. Every subclass runs once in light and once in dark mode.
@@ -59,6 +68,11 @@ abstract class ComposeXmlParityTest(protected val isDark: Boolean) {
         @JvmStatic
         @Parameters(name = "dark={0}")
         fun modes() = listOf(false, true)
+
+        private val compareOptions = RoborazziOptions.CompareOptions(
+            imageComparator = SimpleImageComparator(maxDistance = MAX_DISTANCE),
+            resultValidator = ThresholdValidator(MAX_DIFFERING_PIXELS_RATIO),
+        )
     }
 
     @get:Rule
@@ -92,6 +106,7 @@ abstract class ComposeXmlParityTest(protected val isDark: Boolean) {
                 }
             }
         }
-        composeRule.onNodeWithTag("parity").captureRoboImage(reference, RoborazziOptions(taskType = RoborazziTaskType.Verify))
+        val verify = RoborazziOptions(taskType = RoborazziTaskType.Verify, compareOptions = compareOptions)
+        composeRule.onNodeWithTag("parity").captureRoboImage(reference, verify)
     }
 }
