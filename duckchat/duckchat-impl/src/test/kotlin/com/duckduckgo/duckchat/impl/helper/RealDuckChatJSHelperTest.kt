@@ -645,7 +645,6 @@ class RealDuckChatJSHelperTest {
 
     @Test
     fun whenGetAIChatNativeConfigValuesAndAllUsageWarningGatesPassThenSupportsNativeUsageWarningsIsTrue() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
         whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(true)
 
@@ -661,25 +660,7 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun whenGetAIChatNativeConfigValuesAndUsageWarningsFlagDisabledThenSupportsNativeUsageWarningsIsFalse() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = false))
-        whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
-        whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(true)
-
-        val result = testee.processJsCallbackMessage(
-            "aiChat",
-            "getAIChatNativeConfigValues",
-            "123",
-            null,
-            pageContext = viewModel.updatedPageContext,
-        )
-
-        assertFalse(result!!.params.getBoolean("supportsNativeUsageWarnings"))
-    }
-
-    @Test
     fun whenGetAIChatNativeConfigValuesAndNativeStorageDisabledThenSupportsNativeUsageWarningsIsFalse() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
         whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(false)
 
@@ -696,7 +677,6 @@ class RealDuckChatJSHelperTest {
 
     @Test
     fun whenGetAIChatNativeConfigValuesInFireModeThenSupportsNativeUsageWarningsIsFalse() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
         whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(true)
 

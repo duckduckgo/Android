@@ -575,8 +575,7 @@ class RealDuckChatJSHelper @Inject constructor(
         val (supportsNativeUsageWarnings, supportsDefaultModelSetting) = withContext(dispatcherProvider.io()) {
             val usageWarnings = browserMode != BrowserMode.FIRE &&
                 duckChat.isNativeChatInputEnabled() &&
-                duckChat.isNativeStorageEnabled() &&
-                duckChatFeature.duckAiUsageWarnings().isEnabled()
+                duckChat.isNativeStorageEnabled()
             val defaultModelSetting = browserMode == BrowserMode.REGULAR && userDefaultModelSetting.isUserDefaultEnabled()
             usageWarnings to defaultModelSetting
         }
