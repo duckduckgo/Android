@@ -79,6 +79,7 @@ import com.duckduckgo.app.browser.SSLErrorType.UNTRUSTED_HOST
 import com.duckduckgo.app.browser.SSLErrorType.WRONG_HOST
 import com.duckduckgo.app.browser.WebViewErrorResponse.BAD_URL
 import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION
+import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION_REFUSED
 import com.duckduckgo.app.browser.WebViewErrorResponse.LOADING
 import com.duckduckgo.app.browser.WebViewErrorResponse.OMITTED
 import com.duckduckgo.app.browser.WebViewErrorResponse.SSL_PROTOCOL_ERROR
@@ -12035,6 +12036,16 @@ class BrowserTabViewModelTest {
         testee.onPageCommitVisible(WebViewNavigationState(mockStack, 50), NEW_SITE)
 
         assertEquals(CONNECTION, browserViewState().browserError)
+    }
+
+    @Test
+    fun whenConnectionRefusedErrorReceivedThenErrorPageIsShown() {
+        testee.onReceivedError(CONNECTION_REFUSED, NEW_SITE, "ERROR_CONNECT")
+
+        assertEquals(CONNECTION_REFUSED, browserViewState().browserError)
+        assertCommandIssued<Command.WebViewError> {
+            assertEquals(CONNECTION_REFUSED, errorType)
+        }
     }
 
     @Test
