@@ -40,6 +40,7 @@ private val TRACKER_COUNT_UPPER_THRESHOLD_ANIMATION_DURATION = 0.5.seconds
 class TrackerCountAnimator @Inject constructor() {
 
     private var trackerTextView: TextView? = null
+    private var pendingCountEnd: Runnable? = null
     private lateinit var context: Context
 
     private val animator = ValueAnimator().apply {
@@ -82,9 +83,9 @@ class TrackerCountAnimator @Inject constructor() {
         if (endCount < TRACKER_COUNT_MINIMUM_ANIMATION_TRIGGER_THRESHOLD) {
             trackerTextView.text = endCount.toString()
             trackerTextView.show()
-            trackerTextView.postDelayed({
-                onAnimationEnd()
-            }, animationDuration.inWholeMilliseconds)
+            pendingCountEnd = Runnable { onAnimationEnd() }.also {
+                trackerTextView.postDelayed(it, animationDuration.inWholeMilliseconds)
+            }
             return
         }
 
@@ -113,7 +114,8 @@ class TrackerCountAnimator @Inject constructor() {
 
     fun cancelAnimation() {
         animator.cancel()
-        trackerTextView?.handler?.removeCallbacksAndMessages(null)
+        pendingCountEnd?.let { trackerTextView?.removeCallbacks(it) }
+        pendingCountEnd = null
         trackerTextView = null
     }
 
