@@ -206,11 +206,19 @@ private fun resolveButtonDimensions(size: DaxButtonSize, verticalSize: DaxButton
             DaxButtonSize.Large -> R.dimen.buttonLargeSidePadding
         },
     )
-    return remember(verticalSize, sidePadding) {
+    val topPadding = dimensionResource(
+        when (size) {
+            DaxButtonSize.Small -> R.dimen.buttonSmallTopPadding
+            DaxButtonSize.Large -> R.dimen.buttonLargeTopPadding
+        },
+    )
+    // The XML padding is measured from the edge of the inset, so only what lies beyond the inset is left to the content.
+    val verticalPadding = (topPadding - verticalSize.verticalInset).coerceAtLeast(0.dp)
+    return remember(verticalSize, sidePadding, verticalPadding) {
         DaxButtonDimensions(
             surfaceHeight = verticalSize.surfaceHeight,
             verticalInset = verticalSize.verticalInset,
-            contentPadding = PaddingValues(horizontal = sidePadding),
+            contentPadding = PaddingValues(horizontal = sidePadding, vertical = verticalPadding),
         )
     }
 }
