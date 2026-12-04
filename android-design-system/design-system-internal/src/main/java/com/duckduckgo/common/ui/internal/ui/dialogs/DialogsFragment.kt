@@ -58,17 +58,20 @@ import com.duckduckgo.common.ui.compose.text.DaxText
 import com.duckduckgo.common.ui.internal.R
 import com.duckduckgo.common.ui.internal.ui.appComponentsViewModel
 import com.duckduckgo.common.ui.internal.ui.setupThemedComposeView
+import com.duckduckgo.common.ui.isRebrandAreaEnabled
 import com.duckduckgo.common.ui.view.LottieDaxDialog
 import com.duckduckgo.common.ui.view.TypewriterDaxDialog
 import com.duckduckgo.common.ui.view.button.ButtonType.DESTRUCTIVE
 import com.duckduckgo.common.ui.view.button.ButtonType.GHOST
 import com.duckduckgo.common.ui.view.button.ButtonType.GHOST_ALT
+import com.duckduckgo.common.ui.view.button.ButtonType.SECONDARY
 import com.duckduckgo.common.ui.view.dialog.ActionBottomSheetDialog
 import com.duckduckgo.common.ui.view.dialog.CustomAlertDialogBuilder
 import com.duckduckgo.common.ui.view.dialog.PromoBottomSheetDialog
 import com.duckduckgo.common.ui.view.dialog.RadioListAlertDialogBuilder
 import com.duckduckgo.common.ui.view.dialog.RadioListOption
 import com.duckduckgo.common.ui.view.dialog.StackedAlertDialogBuilder
+import com.duckduckgo.common.ui.view.dialog.StackedButton
 import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
 import com.duckduckgo.common.ui.view.text.DaxTextView
 import com.google.android.material.snackbar.Snackbar
@@ -533,6 +536,32 @@ class DialogsFragment : Fragment() {
                             CommonR.string.text_dialog_positive,
                         ),
                     )
+                    .addEventListener(
+                        object : StackedAlertDialogBuilder.EventListener() {
+                            override fun onButtonClicked(position: Int) {
+                                Snackbar.make(it, "Button $position Clicked", Snackbar.LENGTH_SHORT).show()
+                            }
+                        },
+                    )
+                    .show()
+            }
+        }
+
+        view.findViewById<Button>(R.id.stackedAlertDialogWithEqualWeightButtons)?.let {
+            it.setOnClickListener {
+                val context = requireContext()
+                val options = List(3) { CommonR.string.text_dialog_positive }
+                StackedAlertDialogBuilder(context)
+                    .setHeaderImageResource(CommonR.drawable.ic_dax_icon)
+                    .setTitle(CommonR.string.text_dialog_title)
+                    .setMessage(CommonR.string.text_dialog_message)
+                    .apply {
+                        if (context.isRebrandAreaEnabled(CommonR.attr.daxRebrandDialogButtons)) {
+                            setStackedButtons(options.map { StackedButton(it, SECONDARY) })
+                        } else {
+                            setStackedButtons(options)
+                        }
+                    }
                     .addEventListener(
                         object : StackedAlertDialogBuilder.EventListener() {
                             override fun onButtonClicked(position: Int) {

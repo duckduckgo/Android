@@ -250,6 +250,14 @@
             android:layout_marginTop="16dp"
             android:text="Stacked Text Alert Dialog With Image and 3 buttons" />
 
+        <com.duckduckgo.common.ui.view.button.DaxButtonSecondary
+            app:daxButtonSize="large"
+            android:id="@+id/stackedAlertDialogWithEqualWeightButtons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Stacked Text Alert Dialog With 3 equal-weight buttons" />
+
         <com.duckduckgo.common.ui.internal.ui.PlatformLabelView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
