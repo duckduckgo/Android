@@ -562,7 +562,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             val tabId = _viewState.value.tabId
             if (tabId.isNotBlank()) {
                 viewModelScope.launch(dispatchers.io()) {
-                    contextualDataStore.persistTabChatUrl(tabId, url)
+                    contextualDataStore.persistTabChatUrl(tabId, url, browserMode)
                 }
             }
         }
@@ -672,20 +672,17 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             hidingSheetForNewChat = false
             return
         }
-        entryWideEvent.onContextualSheetClosed(viewState.value.tabId)
+        val tabId = _viewState.value.tabId
+        entryWideEvent.onContextualSheetClosed(tabId)
         duckChatPixels.reportContextualSheetDismissed()
-        selectionJourney.onSurfaceDismissed(viewState.value.tabId)
-        persistTabClosed()
-        commandChannel.trySend(Command.ApplyContextualClosed(_viewState.value.tabId))
-    }
-
-    private fun persistTabClosed() {
-        viewModelScope.launch(dispatchers.io()) {
-            val tabId = _viewState.value.tabId
-            if (tabId.isNotBlank()) {
-                contextualDataStore.persistTabClosedTimestamp(tabId, timeProvider.currentTimeMillis())
+        selectionJourney.onSurfaceDismissed(tabId)
+        if (tabId.isNotBlank()) {
+            val closedAt = timeProvider.currentTimeMillis()
+            viewModelScope.launch(dispatchers.io()) {
+                contextualDataStore.persistTabClosedTimestamp(tabId, closedAt, browserMode)
             }
         }
+        commandChannel.trySend(Command.ApplyContextualClosed(tabId))
     }
 
     fun removePageContext() {
@@ -933,7 +930,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         viewModelScope.launch(dispatchers.io()) {
             val currentTabId = _viewState.value.tabId
             if (currentTabId.isBlank()) return@launch
-            contextualDataStore.clearTabChatUrl(currentTabId)
+            contextualDataStore.resetTabChat(currentTabId)
             textSelectionRepository.consume(currentTabId)
             withContext(dispatchers.main()) {
                 clearSheetUrl()
