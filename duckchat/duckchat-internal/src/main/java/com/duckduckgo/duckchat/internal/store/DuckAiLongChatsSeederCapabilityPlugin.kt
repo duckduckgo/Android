@@ -75,7 +75,7 @@ class DuckAiLongChatsSeederCapabilityPlugin @Inject constructor(
     private suspend fun seed() {
         TURNS_PER_CHAT.forEachIndexed { index, turns ->
             val chatId = UUID.randomUUID().toString()
-            chatsDao.upsert(DuckAiBridgeChatEntity(chatId = chatId, data = longChat(chatId, index, turns).toString()))
+            chatsDao.upsert(DuckAiBridgeChatEntity.fromJson(chatId = chatId, data = longChat(chatId, index, turns).toString()))
             tabRepository.add(url = duckChat.buildChatUrl(chatId), skipHome = true)
         }
     }

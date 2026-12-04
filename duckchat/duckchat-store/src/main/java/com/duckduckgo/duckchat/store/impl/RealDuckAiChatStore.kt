@@ -84,6 +84,12 @@ interface DuckAiChatStore {
     fun getChatsFlow(): Flow<List<DuckAiChat>>
 
     /**
+     * [DuckAiChat.model] of every chat [getChatsFlow] would emit, keyed by chat ID, without parsing any chat. Prefer it
+     * over [getChatsFlow] when only models are needed.
+     */
+    fun getChatModelsFlow(): Flow<Map<String, String>>
+
+    /**
      * Reactive equivalent of [getChatById]: parses only [chatId]'s row, so prefer it over [getChatsFlow] when one chat is
      * watched. Emits `null` while the chat is missing or malformed.
      */
@@ -150,7 +156,10 @@ class RealDuckAiChatStore(
         withContext(dispatchers.io()) { chatsDao.getById(chatId)?.toDuckAiChat() }
 
     override fun getChatsFlow(): Flow<List<DuckAiChat>> =
-        chatsDao.getAllAsFlow().map { entities -> entities.mapNotNull { it.toDuckAiChat() } }
+        chatsDao.getAllAsFlow().map { entities -> entities.mapNotNull { it.toDuckAiChat() } }.flowOn(dispatchers.io())
+
+    override fun getChatModelsFlow(): Flow<Map<String, String>> =
+        chatsDao.getChatModelsAsFlow().map { rows -> rows.associate { it.chatId to it.model } }.flowOn(dispatchers.io())
 
     override fun getChatFlow(chatId: String): Flow<DuckAiChat?> =
         chatsDao.getByIdAsFlow(chatId).map { it?.toDuckAiChat() }.flowOn(dispatchers.io())
@@ -203,7 +212,7 @@ class RealDuckAiChatStore(
             val updatedJson = runCatching {
                 JSONObject(entity.data).put("title", newTitle).toString()
             }.getOrNull() ?: return@withContext false
-            chatsDao.upsert(entity.copy(data = updatedJson))
+            chatsDao.upsert(DuckAiBridgeChatEntity.fromJson(chatId = entity.chatId, data = updatedJson))
             true
         }
 
@@ -218,7 +227,7 @@ class RealDuckAiChatStore(
             val updatedJson = runCatching {
                 JSONObject(entity.data).put("pinned", pinned).toString()
             }.getOrNull() ?: return@withContext
-            chatsDao.upsert(entity.copy(data = updatedJson))
+            chatsDao.upsert(DuckAiBridgeChatEntity.fromJson(chatId = entity.chatId, data = updatedJson))
         }
     }
 

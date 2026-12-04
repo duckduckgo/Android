@@ -46,6 +46,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -80,7 +81,7 @@ class ModelPickerViewModelTest {
     }
     private val chatsFlow = MutableStateFlow<List<DuckAiChat>>(emptyList())
     private val duckAiChatStore: DuckAiChatStore = mock<DuckAiChatStore>().also {
-        whenever(it.getChatsFlow()).thenReturn(chatsFlow)
+        whenever(it.getChatModelsFlow()).thenReturn(chatsFlow.map { chats -> chats.associate { it.chatId to it.model } })
     }
     private val duckChatInternal: DuckChatInternal = mock<DuckChatInternal>().also {
         whenever(it.showModelPickerEvents).thenReturn(emptyFlow())

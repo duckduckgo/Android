@@ -48,7 +48,7 @@ object DuckAiBridgeModule {
     fun provideDatabase(context: Context): DuckAiBridgeDatabase =
         Room.databaseBuilder(context, DuckAiBridgeDatabase::class.java, "duck_ai_bridge.db")
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
-            .addMigrations(DuckAiBridgeDatabase.MIGRATION_1_2, DuckAiBridgeDatabase.MIGRATION_2_3)
+            .addMigrations(DuckAiBridgeDatabase.MIGRATION_1_2, DuckAiBridgeDatabase.MIGRATION_2_3, DuckAiBridgeDatabase.MIGRATION_3_4)
             .build()
 
     @Provides
@@ -56,6 +56,7 @@ object DuckAiBridgeModule {
     fun provideFireDatabase(context: Context): FireModeDuckAiDatabase =
         Room.databaseBuilder(context, FireModeDuckAiDatabase::class.java, "fire_mode_duck_ai.db")
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+            .addMigrations(FireModeDuckAiDatabase.MIGRATION_1_2)
             .fallbackToDestructiveMigration(true)
             .build()
 
