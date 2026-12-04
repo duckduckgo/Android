@@ -25,7 +25,6 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.di.scopes.ActivityScope
@@ -85,7 +84,6 @@ import java.math.BigDecimal
 import java.text.NumberFormat
 import java.util.Currency
 import java.util.Date
-import java.util.Locale
 import javax.inject.Inject
 
 @SuppressLint("NoLifecycleObserver") // we don't observe app lifecycle
@@ -100,7 +98,6 @@ class SubscriptionSettingsViewModel @Inject constructor(
     private val subscriptionOnboardingExperiments: SubscriptionOnboardingExperiments,
     private val currentTimeProvider: CurrentTimeProvider,
     private val subscriptionWithdrawal: SubscriptionWithdrawal,
-    private val appBuildConfig: AppBuildConfig,
 ) : ViewModel(), DefaultLifecycleObserver {
 
     private val command = Channel<Command>(1, DROP_OLDEST)
@@ -209,10 +206,7 @@ class SubscriptionSettingsViewModel @Inject constructor(
     }
 
     private fun isCancellationFlowAvailable(subscription: Subscription): Boolean {
-        val locale = appBuildConfig.deviceLocale
         return subscription.platform == "google" &&
-            locale.language == Locale.US.language &&
-            locale.country == Locale.US.country &&
             subscriptionsFeature.subscriptionCancellationFlow().isEnabled()
     }
 
