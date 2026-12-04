@@ -16,30 +16,30 @@
 
 package com.duckduckgo.common.ui.compose.button
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonColors
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
-import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.isUnspecified
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,9 +51,9 @@ import com.duckduckgo.common.ui.compose.tools.PreviewBox
 import com.duckduckgo.mobile.android.R
 
 /**
- * DuckDuckGo themed icon button.
+ * DuckDuckGo themed icon button for icon-only actions (e.g. close, back, overflow).
  *
- * Wraps Material3 [IconButton] for icon-only actions (e.g. close, back, overflow).
+ * Like the XML IconButton it wraps the icon with [R.dimen.keyline_2] padding on every side.
  *
  * The icon is tinted with [colors]'s content color so it follows the Compose
  * [DuckDuckGoTheme] (light/dark) rather than the drawable's baked-in colors. Pass
@@ -70,7 +70,6 @@ import com.duckduckgo.mobile.android.R
  *
  * Asana task: https://app.asana.com/1/137249556945/project/1202857801505092/task/1215540472063931?focus=true
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DaxIconButton(
     onClick: () -> Unit,
@@ -82,32 +81,24 @@ fun DaxIconButton(
     colors: DaxIconButtonColors = DaxIconButtonDefaults.iconButtonColors,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
-    CompositionLocalProvider(
-        LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
-        LocalRippleConfiguration provides null,
+    val containerColor = (if (enabled) colors.containerColor else colors.disabledContainerColor).takeOrElse { Color.Transparent }
+    val contentColor = if (enabled) colors.contentColor else colors.disabledContentColor
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(containerColor)
+            .clickable(interactionSource = interactionSource, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        IconButton(
-            onClick = onClick,
-            modifier = modifier,
-            colors = IconButtonColors(
-                containerColor = colors.containerColor.takeOrElse { Color.Transparent },
-                contentColor = colors.contentColor,
-                disabledContainerColor = colors.disabledContainerColor.takeOrElse { Color.Transparent },
-                disabledContentColor = colors.disabledContentColor,
-            ),
-            enabled = enabled,
-            interactionSource = interactionSource,
-        ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                DaxRippleLayer(interactionSource, DaxIconButtonDefaults.rippleConfiguration(), Modifier.matchParentSize())
-                Icon(
-                    painter = iconPainter,
-                    contentDescription = contentDescription,
-                    tint = iconTint(if (enabled) colors.contentColor else colors.disabledContentColor),
-                    modifier = if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier,
-                )
-            }
-        }
+        DaxRippleLayer(interactionSource, DaxIconButtonDefaults.rippleConfiguration(), Modifier.matchParentSize())
+        Icon(
+            painter = iconPainter,
+            contentDescription = contentDescription,
+            tint = iconTint(contentColor),
+            modifier = Modifier
+                .padding(dimensionResource(R.dimen.keyline_2))
+                .then(if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier),
+        )
     }
 }
 
