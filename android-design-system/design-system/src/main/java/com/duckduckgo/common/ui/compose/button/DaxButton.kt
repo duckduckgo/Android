@@ -29,14 +29,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.ripple.RippleAlpha
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Surface
@@ -99,12 +99,14 @@ internal fun DaxButton(
 
     CompositionLocalProvider(
         LocalRippleConfiguration provides null,
+        // The vertical insets already provide the touch target, so Material must not pad the surface up to 48dp.
+        LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
     ) {
         Surface(
             onClick = onClick,
             modifier = modifier
                 .padding(vertical = dimensions.verticalInset)
-                .height(dimensions.surfaceHeight)
+                .heightIn(min = dimensions.surfaceHeight)
                 .semantics { role = Role.Button },
             enabled = enabled,
             shape = DuckDuckGoTheme.shapes.medium,
@@ -114,7 +116,7 @@ internal fun DaxButton(
             interactionSource = interactionSource,
         ) {
             Box(
-                modifier = Modifier.defaultMinSize(minWidth = MinButtonWidth, minHeight = ButtonDefaults.MinHeight),
+                modifier = Modifier.defaultMinSize(minWidth = MinButtonWidth),
                 contentAlignment = Alignment.Center,
             ) {
                 DaxRippleLayer(interactionSource, rippleConfiguration, Modifier.matchParentSize())
