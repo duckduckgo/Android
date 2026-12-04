@@ -16,13 +16,35 @@
 
 package com.duckduckgo.common.ui.compose.button
 
-import com.duckduckgo.common.ui.parity.ComposeXmlParityTest
+import android.content.Context
+import android.util.AttributeSet
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.duckduckgo.common.ui.view.button.DaxButton
 import com.duckduckgo.common.ui.view.button.DaxButtonSecondary
 import com.duckduckgo.mobile.android.R
 import org.junit.Test
 import org.robolectric.Robolectric
 
-class DaxSecondaryButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
+/**
+ * Repeats the layout edge cases a border can change. The other layout cases are covered by the primary variant.
+ */
+class DaxSecondaryButtonParityTest(isDark: Boolean) : DaxButtonParityTest(isDark) {
+
+    override val variantName = "secondary"
+
+    override fun xmlButton(context: Context, attrs: AttributeSet?): DaxButton = DaxButtonSecondary(context, attrs)
+
+    @Composable
+    override fun ComposeButton(text: String, size: DaxButtonSize, modifier: Modifier, icon: Int?) = DaxSecondaryButton(
+        text = text,
+        onClick = {},
+        modifier = modifier,
+        size = size,
+        leadingIconPainter = icon?.let { painterResource(it) },
+    )
 
     @Test
     fun small() = assertMatchesXml(
@@ -51,5 +73,25 @@ class DaxSecondaryButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDar
             }
         },
         compose = { DaxSecondaryButton(text = "Button", onClick = {}, enabled = false) },
+    )
+
+    @Test fun longTextSmall() = check("long_small", text = LONG_TEXT, width = BOUNDED_WIDTH)
+
+    @Test fun shortTextSmall() = check("short_small", text = "OK")
+
+    @Test fun iconSmall() = check("icon_small", icon = R.drawable.ic_add_16)
+
+    @Test fun iconLarge() = check("icon_large", size = DaxButtonSize.Large, icon = R.drawable.ic_add_24)
+
+    @Test fun iconLarge16() = check("icon_large_16", size = DaxButtonSize.Large, icon = R.drawable.ic_device_desktop_16)
+
+    @Test fun fullWidthIconSmall() = check("fill_icon_small", icon = R.drawable.ic_add_16, width = 130.dp, fillWidth = true)
+
+    @Test fun fullWidthIconLarge() = check(
+        "fill_icon_large",
+        size = DaxButtonSize.Large,
+        icon = R.drawable.ic_add_24,
+        width = 132.dp,
+        fillWidth = true,
     )
 }

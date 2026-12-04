@@ -45,6 +45,7 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.roundToInt
@@ -66,6 +67,8 @@ private const val MAX_DIFFERING_PIXELS_RATIO = 0.021f
  * A non-null [assertMatchesXml] `width` lays both sides out inside a parent of that exact width, as a screen or dialog would: the XML view is
  * measured by a parent with an EXACTLY width (the view's own layout params then decide, `wrap_content` giving AT_MOST) and the Compose content
  * sits in a Box with a fixed width (loose constraints, as for `wrap_content`). Without it both sides are measured unbounded.
+ *
+ * A non-null `fontScale` is applied before either side is built, so both render at that scale.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -89,9 +92,11 @@ abstract class ComposeXmlParityTest(protected val isDark: Boolean) {
     protected fun assertMatchesXml(
         name: String,
         width: Dp? = null,
+        fontScale: Float? = null,
         xml: (Context) -> View,
         compose: @Composable () -> Unit,
     ) {
+        fontScale?.let { RuntimeEnvironment.setFontScale(it) }
         val reference = "build/outputs/roborazzi/parity/${name}_xml_${if (isDark) "dark" else "light"}.png"
         val themedContext = ContextThemeWrapper(
             composeRule.activity,
