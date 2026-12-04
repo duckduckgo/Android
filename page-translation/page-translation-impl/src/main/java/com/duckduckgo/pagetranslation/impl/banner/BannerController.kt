@@ -30,13 +30,14 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Drives one banner view. The offer timer only runs while the banner is on screen, so it waits while the host hides the container.
- * Progress stays until the work ends.
+ * Drives one banner view. The timer of an offer or of a finished run only runs while the banner is on screen, so it waits while
+ * the host hides the container. Progress stays until the work ends.
  */
 class BannerController(
     private val progressSource: BannerProgressSource,
     private val tabTranslation: TabTranslation,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+    private val translatedMillis: Long = DEFAULT_TRANSLATED_MILLIS,
 ) {
     private val _state = MutableStateFlow<BannerState>(BannerState.Hidden(HiddenReason.NoOffer()))
     val state: StateFlow<BannerState> = _state
@@ -70,13 +71,14 @@ class BannerController(
             progressSource.progress.collect { _progress.value = it }
         }
         launch {
-            combine(state.map { (it as? BannerState.Showing)?.content as? BannerContent.Offer }, onScreen, interacting) { offer, visible, touched ->
-                offer.takeIf { visible && !touched }
+            val timed = state.map { ((it as? BannerState.Showing)?.content)?.takeIf { content -> content !is BannerContent.Progress } }
+            combine(timed, onScreen, interacting) { content, visible, touched ->
+                content.takeIf { visible && !touched }
             }
                 .distinctUntilChanged()
-                .collectLatest { offer ->
-                    if (offer != null) {
-                        delay(timeoutMillis.milliseconds)
+                .collectLatest { content ->
+                    if (content != null) {
+                        delay((if (content is BannerContent.Translated) translatedMillis else timeoutMillis).milliseconds)
                         reduce(BannerEvent.Dismiss(Dismissal.Timeout))
                     }
                 }
@@ -99,5 +101,6 @@ class BannerController(
 
     private companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 5_000L
+        const val DEFAULT_TRANSLATED_MILLIS = 2_000L
     }
 }
