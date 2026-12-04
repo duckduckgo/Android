@@ -17,33 +17,51 @@
 package com.duckduckgo.duckchat.impl.contextual
 
 import android.content.Context
+import com.duckduckgo.app.di.AppCoroutineScope
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.duckchat.api.DuckAiPdfMetadata
 import com.duckduckgo.duckchat.impl.R
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorStore
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
 class PageContextAttachErrors @Inject constructor(
     private val context: Context,
     private val store: NativeInputErrorStore,
+    private val duckChatPixels: DuckChatPixels,
+    private val duckChatFeature: DuckChatFeature,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
+    private val dispatchers: DispatcherProvider,
 ) {
-    fun showUnreadable(tabId: String) = show(tabId, context.getString(R.string.duckChatPageContextUnreadable))
+    fun showTimedOut(tabId: String) = showUnreadable(tabId, PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
 
     fun showFor(tabId: String, availability: DuckAiPdfMetadata.Availability?) {
         if (availability == DuckAiPdfMetadata.Availability.TOO_LARGE) {
-            show(tabId, context.getString(R.string.duckChatFileAttachmentTooLargeError, PDF_MAX_SIZE_MB))
+            show(tabId, context.getString(R.string.duckChatFileAttachmentTooLargeError, PDF_MAX_SIZE_MB), PageContextErrorShown.PDF_TOO_LARGE)
         } else {
-            showUnreadable(tabId)
+            showUnreadable(tabId, PageContextErrorShown.CANT_READ_PAGE_ERROR)
         }
     }
 
     fun clear(tabId: String) = store.clear(scope(tabId), KEY)
 
-    private fun show(tabId: String, message: String) {
+    private fun showUnreadable(tabId: String, pixel: PageContextErrorShown) =
+        show(tabId, context.getString(R.string.duckChatPageContextUnreadable), pixel)
+
+    private fun show(tabId: String, message: String, pixel: PageContextErrorShown) {
         if (tabId.isBlank()) return
         store.show(scope(tabId), NativeInputError(KEY, message, NativeInputError.Lifetime.TEMPORARY))
+        // With the footer off the store still holds the error, but nobody sees it.
+        appCoroutineScope.launch(dispatchers.io()) {
+            if (duckChatFeature.nativeInputErrorFooter().isEnabled()) duckChatPixels.reportContextualPageContextErrorShown(pixel)
+        }
     }
 
     private fun scope(tabId: String) = NativeInputErrorScope(tabId, contextual = true)

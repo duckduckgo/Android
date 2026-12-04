@@ -150,7 +150,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         requestedAttach = viewModelScope.launch {
             delay(PageContextAttachErrors.REQUEST_TIMEOUT)
             requestedAttach = null
-            attachErrors.showUnreadable(tabId)
+            attachErrors.showTimedOut(tabId)
         }
     }
 
