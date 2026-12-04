@@ -81,8 +81,6 @@ dependencies {
     implementation Google.android.material
     implementation Testing.junit4
 
-    debugImplementation "androidx.compose.ui:ui-test-manifest"
-
     testImplementation project(path: ':common-test')
     testImplementation project(':feature-toggles-test')
     testImplementation "androidx.compose.ui:ui-test-junit4"
