@@ -19,6 +19,7 @@ package com.duckduckgo.duckchat.impl.ui
 import android.content.Context
 import android.content.res.Resources
 import android.graphics.Bitmap
+import android.media.ExifInterface
 import android.net.Uri
 import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -83,7 +84,9 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -1190,6 +1193,19 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun whenPickedImageHasExifRotationThenAttachmentIsUpright() = runTest {
+        val uri = givenJpegWithExifOrientation(width = 40, height = 20, orientation = ExifInterface.ORIENTATION_ROTATE_90)
+
+        viewModel.onImagesPicked(listOf(uri), AttachmentViewModel.ImageSource.CAMERA)
+        advanceUntilIdle()
+
+        val bitmap = viewModel.attachmentState.value.images.single().bitmap
+        assertEquals(20, bitmap.width)
+        assertEquals(40, bitmap.height)
+    }
+
+    @Test
     fun whenImageDecodeFailsThenImageAttachedPixelNotFired() = runTest {
         val contentResolver: android.content.ContentResolver = mock()
         whenever(context.contentResolver).thenReturn(contentResolver)
@@ -1367,6 +1383,21 @@ class AttachmentViewModelTest {
         advanceUntilIdle()
 
         verify(duckChatPixels).fireFileValidationFailed(eq("other"), any(), eq(AttachmentEntryPoint.SHARE))
+    }
+
+    private fun givenJpegWithExifOrientation(width: Int, height: Int, orientation: Int): Uri {
+        val file = File.createTempFile("photo", ".jpg").apply { deleteOnExit() }
+        file.outputStream().use { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        ExifInterface(file.absolutePath).apply {
+            setAttribute(ExifInterface.TAG_ORIENTATION, orientation.toString())
+            saveAttributes()
+        }
+        val contentResolver: android.content.ContentResolver = mock()
+        whenever(context.contentResolver).thenReturn(contentResolver)
+        val uri: Uri = mock()
+        whenever(contentResolver.openInputStream(uri)).thenReturn(file.inputStream())
+        whenever(contentResolver.getType(uri)).thenReturn("image/jpeg")
+        return uri
     }
 
     private fun givenImageDecodes(): Uri {
