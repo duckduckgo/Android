@@ -27,6 +27,7 @@ import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.sync.api.engine.DeletableType
 import com.duckduckgo.sync.api.engine.FeatureSyncError
+import com.duckduckgo.sync.api.engine.SyncChangesRequest
 import com.duckduckgo.sync.api.engine.SyncChangesResponse
 import com.duckduckgo.sync.api.engine.SyncDeletionResponse
 import com.duckduckgo.sync.api.engine.SyncErrorResponse
@@ -367,6 +368,78 @@ class DuckChatSyncDataManagerTest {
 
         verify(duckChatSyncRepository).removePendingChatDeletions(setOf("chat1", "chat2"))
         verify(duckChatSyncRepository).removePendingChatUpdates(setOf("chat1", "chat2"))
+    }
+
+    @Test
+    fun whenPendingDeletionsExceedBatchLimitThenRequestCarriesOnly100Entries() = runTest {
+        whenever(duckChatSyncRepository.getPendingChatDeletions()).thenReturn(ids("del", 150))
+
+        val result = testee.getChanges()
+
+        val entries = result.entries()
+        assertEquals(100, entries.size)
+        assertTrue(entries.all { it.optString("deleted") == "true" })
+        assertEquals(100, entries.map { it.getString("id") }.toSet().size)
+    }
+
+    @Test
+    fun whenDeletionsAndUpdatesExceedBatchLimitThenDeletionsGoFirstAndUpdatesFillTheRest() = runTest {
+        val deletions = ids("del", 60)
+        val updates = ids("upd", 60)
+        whenever(duckChatSyncRepository.getPendingChatDeletions()).thenReturn(deletions)
+        whenever(duckChatSyncRepository.getPendingChatUpdates()).thenReturn(updates)
+        whenever(duckAiChatStore.getChats()).thenReturn(updates.map { stubChat(chatId = it) })
+
+        val result = testee.getChanges()
+
+        val sentIds = result.entries().map { it.getString("id") }
+        assertEquals(100, sentIds.size)
+        assertTrue(sentIds.containsAll(deletions))
+        assertEquals(40, sentIds.count { it in updates })
+    }
+
+    @Test
+    fun whenPendingDeletionsFillTheBatchThenNoUpdatesAreSent() = runTest {
+        val updates = ids("upd", 5)
+        whenever(duckChatSyncRepository.getPendingChatDeletions()).thenReturn(ids("del", 100))
+        whenever(duckChatSyncRepository.getPendingChatUpdates()).thenReturn(updates)
+        whenever(duckAiChatStore.getChats()).thenReturn(updates.map { stubChat(chatId = it) })
+
+        val result = testee.getChanges()
+
+        val entries = result.entries()
+        assertEquals(100, entries.size)
+        assertTrue(entries.all { it.optString("deleted") == "true" })
+    }
+
+    @Test
+    fun whenPendingChangesFitInOneBatchThenAllAreSent() = runTest {
+        val updates = ids("upd", 40)
+        whenever(duckChatSyncRepository.getPendingChatDeletions()).thenReturn(ids("del", 60))
+        whenever(duckChatSyncRepository.getPendingChatUpdates()).thenReturn(updates)
+        whenever(duckAiChatStore.getChats()).thenReturn(updates.map { stubChat(chatId = it) })
+
+        val result = testee.getChanges()
+
+        assertEquals(100, result.entries().size)
+    }
+
+    @Test
+    fun whenPendingUpdateMissingFromStoreThenItIsRemovedFromQueue() = runTest {
+        whenever(duckChatSyncRepository.getPendingChatUpdates()).thenReturn(setOf("ghost", "live"))
+        whenever(duckAiChatStore.getChats()).thenReturn(listOf(stubChat(chatId = "live")))
+
+        val result = testee.getChanges()
+
+        assertEquals(listOf("live"), result.entries().map { it.getString("id") })
+        verify(duckChatSyncRepository).removePendingChatUpdates(setOf("ghost"))
+    }
+
+    private fun ids(prefix: String, count: Int): Set<String> = (1..count).map { "$prefix$it" }.toSet()
+
+    private fun SyncChangesRequest.entries(): List<org.json.JSONObject> {
+        val array = org.json.JSONArray(jsonString)
+        return (0 until array.length()).map { array.getJSONObject(it) }
     }
 
     private fun stubChat(
