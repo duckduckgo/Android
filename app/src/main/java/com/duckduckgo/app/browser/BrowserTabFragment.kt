@@ -887,6 +887,7 @@ class BrowserTabFragment :
 
     private var webView: DuckDuckGoWebView? = null
     private var isWebViewGestureInProgress = false
+    private val webViewListenerRegistration = WebViewListenerRegistration()
     private var lastTouchX: Float = 0f
     private var lastTouchY: Float = 0f
     private var lastLongPressUrl: String? = null
@@ -2938,7 +2939,7 @@ class BrowserTabFragment :
             is NavigationCommand.Navigate -> {
                 dismissAppLinkSnackBar()
                 if (isPdfVisible()) showBrowser()
-                navigate(it.url, it.headers)
+                webViewListenerRegistration.whenRegistered(lifecycleScope) { navigate(it.url, it.headers) }
             }
 
             is NavigationCommand.NavigateBack -> {
@@ -4505,14 +4506,16 @@ class BrowserTabFragment :
                 onSignedInEmailProtectionPromptShown = { viewModel.showEmailProtectionChooseEmailPrompt() },
                 onInContextEmailProtectionSignupPromptShown = { showNativeInContextEmailProtectionSignupPrompt() },
             )
-            configureWebViewForBlobDownload(it)
-            configureWebViewForClipboard(it)
-            lifecycleScope.launch {
-                webViewCompatTestHelper.configureWebViewForWebViewCompatTest(
-                    it,
-                    isBlobDownloadWebViewFeatureEnabled(it),
-                )
-            }
+            webViewListenerRegistration.track(
+                configureWebViewForBlobDownload(it),
+                configureWebViewForClipboard(it),
+                lifecycleScope.launch {
+                    webViewCompatTestHelper.configureWebViewForWebViewCompatTest(
+                        it,
+                        isBlobDownloadWebViewFeatureEnabled(it),
+                    )
+                },
+            )
             configureWebViewForAutofill(it)
             printInjector.addJsInterface(it) { viewModel.printFromWebView() }
             autoconsent.addJsInterface(it, autoconsentCallback)
@@ -4630,8 +4633,8 @@ class BrowserTabFragment :
     }
 
     @SuppressLint("AddDocumentStartJavaScriptUsage")
-    private fun configureWebViewForBlobDownload(webView: DuckDuckGoWebView) {
-        lifecycleScope.launch(dispatchers.main()) {
+    private fun configureWebViewForBlobDownload(webView: DuckDuckGoWebView): Job {
+        return lifecycleScope.launch(dispatchers.main()) {
             if (isBlobDownloadWebViewFeatureEnabled(webView)) {
                 val webViewCompatUsesBlobDownloadsMessageListener = webViewCompatTestHelper.useBlobDownloadsMessageListener()
 
@@ -4743,8 +4746,8 @@ class BrowserTabFragment :
             webViewCapabilityChecker.isSupported(WebViewCapability.WebMessageListener) &&
             webViewCapabilityChecker.isSupported(WebViewCapability.DocumentStartJavaScript)
 
-    private fun configureWebViewForClipboard(webView: DuckDuckGoWebView) {
-        lifecycleScope.launch(dispatchers.main()) {
+    private fun configureWebViewForClipboard(webView: DuckDuckGoWebView): Job {
+        return lifecycleScope.launch(dispatchers.main()) {
             clipboardImageInjector.configureWebViewForClipboard(webView)
         }
     }
@@ -5368,6 +5371,7 @@ class BrowserTabFragment :
 
     override fun onViewStateRestored(bundle: Bundle?) {
         viewLifecycleOwner.lifecycleScope.launch {
+            webViewListenerRegistration.awaitRegistered()
             viewModel.restoreWebViewState(webView, omnibar.getText())
             val pdfUrl = bundle?.getString("pdfContextUrl")
             if (pdfUrl != null) {
