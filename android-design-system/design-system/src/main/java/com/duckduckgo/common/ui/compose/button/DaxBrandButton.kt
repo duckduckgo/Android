@@ -18,7 +18,6 @@
 
 package com.duckduckgo.common.ui.compose.button
 
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.RippleConfiguration
@@ -33,7 +32,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
@@ -67,8 +65,8 @@ import com.duckduckgo.mobile.android.R
  * @param textStyle The label text style. Defaults to the brand button style for the given [size].
  *   Pass [com.duckduckgo.common.ui.compose.theme.DuckDuckGoTypography.onboardingButton] for the DuckSans variant.
  * @param leadingIconPainter Optional icon [Painter] displayed before the button text.
- *   When non-null, renders a 16dp ([DaxButtonSize.Small]) or 24dp ([DaxButtonSize.Large])
- *   icon tinted with the button's content color.
+ *   When non-null, renders the icon at the painter's intrinsic size, whatever the button size,
+ *   tinted with the button's content color.
  *   Pass `null` (default) for a text-only button.
  */
 @Composable
@@ -95,8 +93,10 @@ fun DaxBrandButton(
             colors = DaxBrandButtonDefaults.colors(),
             rippleConfiguration = DaxBrandButtonDefaults.rippleConfiguration(),
             leadingIconPainter = leadingIconPainter,
-            modifier = modifier.height(DaxBrandButtonDefaults.surfaceHeight(size)),
+            modifier = modifier,
             enabled = enabled,
+            dimensions = DaxBrandButtonDefaults.dimensions(size),
+            includeFontPadding = false,
         )
     }
 }
@@ -143,9 +143,20 @@ private object DaxBrandButtonDefaults {
     val adsColorButtonBrandTextDisabled: Color
         @Composable @ReadOnlyComposable get() = adsColorButtonBrandText.copy(alpha = DisabledAlpha)
 
-    fun surfaceHeight(size: DaxButtonSize): Dp = when (size) {
-        DaxButtonSize.Small -> 40.dp
-        DaxButtonSize.Large -> 56.dp
+    @Composable
+    fun dimensions(size: DaxButtonSize): DaxButtonDimensions = when (size) {
+        DaxButtonSize.Small -> DaxButtonDefaults.dimensions(
+            surfaceHeight = 40.dp,
+            verticalInset = 4.dp,
+            topPaddingRes = R.dimen.rebrandButtonSmallTopPadding,
+            sidePaddingRes = R.dimen.buttonSmallSidePadding,
+        )
+        DaxButtonSize.Large -> DaxButtonDefaults.dimensions(
+            surfaceHeight = 56.dp,
+            verticalInset = 6.dp,
+            topPaddingRes = R.dimen.rebrandButtonLargeTopPadding,
+            sidePaddingRes = R.dimen.buttonLargeSidePadding,
+        )
     }
 
     fun textStyle(size: DaxButtonSize): DuckDuckGoTextStyle = when (size) {

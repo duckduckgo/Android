@@ -18,6 +18,7 @@
 
 package com.duckduckgo.common.ui.compose.button
 
+import androidx.annotation.DimenRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,14 +30,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.ripple.RippleAlpha
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Surface
@@ -50,20 +50,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.duckduckgo.common.ui.compose.text.DaxText
+import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
+import com.duckduckgo.common.ui.compose.theme.asTextStyle
 import com.duckduckgo.common.ui.compose.tools.PreviewBox
 import com.duckduckgo.mobile.android.R
+import kotlin.math.roundToInt
 
 /**
  * DuckDuckGo base button with custom content.
@@ -92,17 +100,20 @@ internal fun DaxButton(
     border: BorderStroke? = null,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    dimensions: DaxButtonDimensions = DaxButtonDefaults.dimensions(size),
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.Center,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val dimensions = resolveButtonDimensions(size = size)
-
     CompositionLocalProvider(
         LocalRippleConfiguration provides null,
+        // The vertical insets already provide the touch target, so Material must not pad the surface up to 48dp.
+        LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
     ) {
         Surface(
             onClick = onClick,
             modifier = modifier
-                .height(dimensions.surfaceHeight)
+                .padding(vertical = dimensions.verticalInset)
+                .heightIn(min = dimensions.surfaceHeight)
                 .semantics { role = Role.Button },
             enabled = enabled,
             shape = DuckDuckGoTheme.shapes.medium,
@@ -112,14 +123,15 @@ internal fun DaxButton(
             interactionSource = interactionSource,
         ) {
             Box(
-                modifier = Modifier.defaultMinSize(minWidth = ButtonDefaults.MinWidth, minHeight = ButtonDefaults.MinHeight),
+                modifier = Modifier.defaultMinSize(minWidth = MinButtonWidth),
                 contentAlignment = Alignment.Center,
+                propagateMinConstraints = true,
             ) {
                 DaxRippleLayer(interactionSource, rippleConfiguration, Modifier.matchParentSize())
                 Row(
                     modifier = Modifier.padding(dimensions.contentPadding),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = horizontalArrangement,
+                    verticalAlignment = FloorCenterVertically,
                     content = content,
                 )
             }
@@ -140,8 +152,8 @@ internal fun DaxButton(
  * @param rippleConfiguration The ripple effect configuration for the button.
  * @param modifier Modifier for this button.
  * @param leadingIconPainter Optional icon [Painter] displayed before the button text.
- *   When non-null, renders a 16dp ([DaxButtonSize.Small]) or 24dp ([DaxButtonSize.Large])
- *   icon tinted with the button's content color.
+ *   When non-null, renders the icon at the painter's intrinsic size, whatever the button size,
+ *   tinted with the button's content color.
  *   Pass `null` (default) for a text-only button.
  * @param border Optional border stroke drawn around the button.
  * @param enabled Whether the button is enabled for interaction.
@@ -157,6 +169,8 @@ internal fun DaxButton(
     leadingIconPainter: Painter? = null,
     border: BorderStroke? = null,
     enabled: Boolean = true,
+    dimensions: DaxButtonDimensions = DaxButtonDefaults.dimensions(size),
+    includeFontPadding: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -176,38 +190,43 @@ internal fun DaxButton(
         border = border,
         enabled = enabled,
         interactionSource = interactionSource,
+        dimensions = dimensions,
+        horizontalArrangement = if (leadingIconPainter != null) LeadingIconArrangement else Arrangement.Center,
     ) {
         if (leadingIconPainter != null) {
             DaxButtonIcon(
                 painter = leadingIconPainter,
                 tint = contentColor,
-                modifier = Modifier.size(if (size == DaxButtonSize.Small) SmallIconSize else LargeIconSize),
             )
             Spacer(modifier = Modifier.width(dimensionResource(R.dimen.keyline_2)))
         }
         DaxButtonText(
             text = text,
             color = contentColor,
+            includeFontPadding = includeFontPadding,
         )
     }
 }
 
-@Composable
-private fun resolveButtonDimensions(size: DaxButtonSize): DaxButtonDimensions {
-    val sidePadding = dimensionResource(
-        when (size) {
-            DaxButtonSize.Small -> R.dimen.buttonSmallSidePadding
-            DaxButtonSize.Large -> R.dimen.buttonLargeSidePadding
-        },
-    )
-    return remember(size, sidePadding) {
-        DaxButtonDimensions(
-            surfaceHeight = when (size) {
-                DaxButtonSize.Small -> SmallButtonSurfaceHeight
-                DaxButtonSize.Large -> LargeButtonSurfaceHeight
-            },
-            contentPadding = PaddingValues(horizontal = sidePadding),
-        )
+/**
+ * Centres like the View system, which drops the half pixel of an odd free space, where `Alignment.CenterVertically` rounds it up. The
+ * label of the XML buttons therefore sits a pixel higher whenever its line does not leave an even number of pixels around it.
+ */
+private val FloorCenterVertically = object : Alignment.Vertical {
+    override fun align(size: Int, space: Int): Int = (space - size) shr 1
+}
+
+/**
+ * Mirrors the XML `iconGravity=start`: the icon stays at the start edge and the text is centred in what is left of the button. The children
+ * are the icon, the spacer after it and the text. A button as wide as its content lays out the same as a centred row. An odd free space
+ * is rounded up, since the View system draws the text at the half pixel and the pixel grid snaps it forward.
+ */
+private val LeadingIconArrangement = object : Arrangement.Horizontal {
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) {
+        val textStart = sizes[0] + sizes[1]
+        outPositions[0] = 0
+        outPositions[1] = sizes[0]
+        outPositions[2] = textStart + ((totalSize - textStart - sizes[2] + 1) shr 1)
     }
 }
 
@@ -215,16 +234,33 @@ private fun resolveButtonDimensions(size: DaxButtonSize): DaxButtonDimensions {
 private fun DaxButtonText(
     text: String,
     color: Color,
+    includeFontPadding: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val style = DuckDuckGoTheme.typography.button.asXmlButtonTextStyle(includeFontPadding)
+    // The XML textSize is read as a whole number of pixels, which Compose does not do for sp values.
+    val fontSize = with(LocalDensity.current) { style.asTextStyle.fontSize.toPx().roundToInt().toSp() }
     DaxText(
         text = text,
-        style = DuckDuckGoTheme.typography.button,
+        style = DuckDuckGoTextStyle(style.asTextStyle.copy(fontSize = fontSize)),
         color = color,
         textAlign = TextAlign.Center,
         modifier = modifier,
     )
 }
+
+/**
+ * The XML buttons ignore the `lineHeight` and `lineSpacingExtra` of their text appearance and keep the font padding, so their lines use the
+ * font's natural height. The shared button token keeps its 20sp line height for other consumers. The rebrand XML buttons turn the font padding
+ * off, so the brand button does the same.
+ */
+@Suppress("DEPRECATION")
+private fun DuckDuckGoTextStyle.asXmlButtonTextStyle(includeFontPadding: Boolean) = DuckDuckGoTextStyle(
+    asTextStyle.copy(
+        lineHeight = TextUnit.Unspecified,
+        platformStyle = PlatformTextStyle(includeFontPadding = includeFontPadding),
+    ),
+)
 
 @Composable
 private fun DaxButtonIcon(
@@ -254,16 +290,60 @@ enum class DaxButtonSize {
     Large,
 }
 
-private val SmallButtonSurfaceHeight = 36.dp
-private val LargeButtonSurfaceHeight = 48.dp
-private val SmallIconSize = 16.dp
-private val LargeIconSize = 24.dp
+/**
+ * The XML buttons are 88dp wide at minimum, a size the AppCompat `Button` imposes.
+ */
+private val MinButtonWidth = 88.dp
 
+/**
+ * Sizes of a button. [surfaceHeight] is the drawn height and [verticalInset] the transparent space above and below it, which mirrors the
+ * `MaterialButton` `insetTop` and `insetBottom` of the XML buttons. The laid out height is `surfaceHeight + 2 * verticalInset`.
+ */
 @Immutable
-private data class DaxButtonDimensions(
+internal data class DaxButtonDimensions(
     val surfaceHeight: Dp,
+    val verticalInset: Dp,
     val contentPadding: PaddingValues,
 )
+
+internal object DaxButtonDefaults {
+
+    @Composable
+    fun dimensions(size: DaxButtonSize): DaxButtonDimensions = when (size) {
+        DaxButtonSize.Small -> dimensions(
+            surfaceHeight = 36.dp,
+            verticalInset = 6.dp,
+            topPaddingRes = R.dimen.buttonSmallTopPadding,
+            sidePaddingRes = R.dimen.buttonSmallSidePadding,
+        )
+        DaxButtonSize.Large -> dimensions(
+            surfaceHeight = 48.dp,
+            verticalInset = 6.dp,
+            topPaddingRes = R.dimen.buttonLargeTopPadding,
+            sidePaddingRes = R.dimen.buttonLargeSidePadding,
+        )
+    }
+
+    @Composable
+    fun dimensions(
+        surfaceHeight: Dp,
+        verticalInset: Dp,
+        @DimenRes topPaddingRes: Int,
+        @DimenRes sidePaddingRes: Int,
+    ): DaxButtonDimensions {
+        val topPadding = dimensionResource(topPaddingRes)
+        val sidePadding = dimensionResource(sidePaddingRes)
+        // The XML padding is measured from the edge of the inset, so only what lies beyond the inset is left to the content.
+        val verticalPadding = (topPadding - verticalInset).coerceAtLeast(0.dp)
+        return remember(surfaceHeight, verticalInset, sidePadding, verticalPadding) {
+            DaxButtonDimensions(
+                surfaceHeight = surfaceHeight,
+                verticalInset = verticalInset,
+                contentPadding = PaddingValues(horizontal = sidePadding, vertical = verticalPadding),
+            )
+        }
+    }
+}
 
 internal class DaxButtonStateParameterProvider : PreviewParameterProvider<Boolean> {
     override val values = sequenceOf(
