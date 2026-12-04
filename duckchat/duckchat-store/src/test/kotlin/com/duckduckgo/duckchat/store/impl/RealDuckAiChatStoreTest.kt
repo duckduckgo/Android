@@ -82,7 +82,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `getChats parses standard chat JSON`() = runTest {
         val json = """{"chatId":"abc","title":"Test","model":"gpt-5-mini","lastEdit":"2026-04-01T21:31:54.260Z","pinned":false}"""
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         val chats = store.getChats()
 
@@ -110,7 +110,7 @@ class RealDuckAiChatStoreTest {
               ]
             }
         """.trimIndent()
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertEquals(listOf("uuid1", "uuid2"), store.getChats()[0].fileRefs)
     }
@@ -118,7 +118,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `getChats parses reasoningMode when present`() = runTest {
         val json = """{"chatId":"abc","title":"Test","model":"gpt-5-mini","lastEdit":"x","pinned":false,"reasoningMode":"reasoning"}"""
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertEquals("reasoning", store.getChats()[0].reasoningMode)
     }
@@ -126,7 +126,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `getChats returns null reasoningMode when field missing`() = runTest {
         val json = """{"chatId":"abc","title":"Test","model":"gpt-5-mini","lastEdit":"x","pinned":false}"""
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertNull(store.getChats()[0].reasoningMode)
     }
@@ -134,7 +134,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `getChats returns null reasoningMode when field is empty string`() = runTest {
         val json = """{"chatId":"abc","title":"Test","model":"gpt-5-mini","lastEdit":"x","pinned":false,"reasoningMode":""}"""
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertNull(store.getChats()[0].reasoningMode)
     }
@@ -143,7 +143,7 @@ class RealDuckAiChatStoreTest {
     fun `getChats returns null reasoningMode when field is JSON null`() = runTest {
         // JSONObject.optString returns the literal string "null" for explicit JSON null; guard via isNull.
         val json = """{"chatId":"abc","title":"Test","model":"gpt-5-mini","lastEdit":"x","pinned":false,"reasoningMode":null}"""
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertNull(store.getChats()[0].reasoningMode)
     }
@@ -151,7 +151,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `getChatById returns parsed chat when found`() = runTest {
         val json = """{"chatId":"abc","title":"Test","model":"gpt-5-mini","lastEdit":"x","pinned":false,"reasoningMode":"reasoning"}"""
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", json))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", json))
 
         val chat = store.getChatById("abc")
 
@@ -168,28 +168,28 @@ class RealDuckAiChatStoreTest {
 
     @Test
     fun `getChatById returns null when stored JSON is malformed`() = runTest {
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", "not json"))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", "not json"))
         assertNull(store.getChatById("abc"))
     }
 
     @Test
     fun `getChats uses Untitled Chat for missing title`() = runTest {
         val json = """{"chatId":"abc","model":"gpt-5-mini","lastEdit":"2026-04-01T21:31:54.260Z","pinned":false}"""
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertEquals("Untitled Chat", store.getChats()[0].title)
     }
 
     @Test
     fun `getChats skips entries with malformed JSON`() = runTest {
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", "not json")))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", "not json")))
         assertTrue(store.getChats().isEmpty())
     }
 
     @Test
     fun `getChats skips entries with empty chatId`() = runTest {
         val json = """{"chatId":"","title":"Test","model":"gpt-5-mini","lastEdit":"2026-04-01T21:31:54.260Z","pinned":false}"""
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
         assertTrue(store.getChats().isEmpty())
     }
 
@@ -221,7 +221,7 @@ class RealDuckAiChatStoreTest {
               ]
             }
         """.trimIndent()
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertTrue(store.getChats()[0].isImageGeneration)
     }
@@ -246,7 +246,7 @@ class RealDuckAiChatStoreTest {
               ]
             }
         """.trimIndent()
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertTrue(store.getChats()[0].isImageGeneration)
     }
@@ -270,7 +270,7 @@ class RealDuckAiChatStoreTest {
               ]
             }
         """.trimIndent()
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertFalse(store.getChats()[0].isImageGeneration)
     }
@@ -294,7 +294,7 @@ class RealDuckAiChatStoreTest {
               ]
             }
         """.trimIndent()
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertFalse(store.getChats()[0].isImageGeneration)
     }
@@ -318,7 +318,7 @@ class RealDuckAiChatStoreTest {
               ]
             }
         """.trimIndent()
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertFalse(store.getChats()[0].isImageGeneration)
     }
@@ -326,7 +326,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `getChats defaults isImageGeneration to false when messages is missing`() = runTest {
         val json = """{"chatId":"abc","title":"x","model":"gpt-5-mini","lastEdit":"2026-05-15T14:23:16.313Z","pinned":false}"""
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertFalse(store.getChats()[0].isImageGeneration)
     }
@@ -345,7 +345,7 @@ class RealDuckAiChatStoreTest {
               ]
             }
         """.trimIndent()
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertFalse(store.getChats()[0].isImageGeneration)
     }
@@ -353,7 +353,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `getChats sets isVoice when model is voice-mode`() = runTest {
         val json = """{"chatId":"abc","title":"v","model":"voice-mode","lastEdit":"2026-05-15T14:23:16.313Z","pinned":false}"""
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         val chat = store.getChats()[0]
         assertTrue(chat.isVoice)
@@ -363,7 +363,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `getChats does not set isVoice for other models`() = runTest {
         val json = """{"chatId":"abc","title":"x","model":"gpt-5-mini","lastEdit":"2026-05-15T14:23:16.313Z","pinned":false}"""
-        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity("abc", json)))
+        whenever(chatsDao.getAll()).thenReturn(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
 
         assertFalse(store.getChats()[0].isVoice)
     }
@@ -371,7 +371,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `getChatsFlow emits mapped business model on each DAO emission`() = runTest {
         val json = """{"chatId":"abc","title":"Test","model":"gpt-5-mini","lastEdit":"2026-04-01T21:31:54.260Z","pinned":true}"""
-        val source = MutableStateFlow(listOf(DuckAiBridgeChatEntity("abc", json)))
+        val source = MutableStateFlow(listOf(DuckAiBridgeChatEntity.fromJson("abc", json)))
         whenever(chatsDao.getAllAsFlow()).thenReturn(source)
 
         val first = store.getChatsFlow().firstOrNull().orEmpty()
@@ -385,13 +385,13 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `getChatFlow emits the chat and null once it is deleted or malformed`() = runTest {
         val json = """{"chatId":"abc","title":"Test","model":"gpt-5-mini","lastEdit":"2026-04-01T21:31:54.260Z","pinned":false}"""
-        val source = MutableStateFlow<DuckAiBridgeChatEntity?>(DuckAiBridgeChatEntity("abc", json))
+        val source = MutableStateFlow<DuckAiBridgeChatEntity?>(DuckAiBridgeChatEntity.fromJson("abc", json))
         whenever(chatsDao.getByIdAsFlow("abc")).thenReturn(source)
 
         val flow = store.getChatFlow("abc")
         assertEquals("gpt-5-mini", flow.firstOrNull()?.model)
 
-        source.value = DuckAiBridgeChatEntity("abc", "not json")
+        source.value = DuckAiBridgeChatEntity.fromJson("abc", "not json")
         assertNull(flow.firstOrNull())
 
         source.value = null
@@ -402,13 +402,13 @@ class RealDuckAiChatStoreTest {
     fun `getChatsFlow re-emits after deletions`() = runTest {
         val json1 = """{"chatId":"abc","title":"A","model":"m","lastEdit":"2026-04-01T00:00:00.000Z","pinned":false}"""
         val json2 = """{"chatId":"def","title":"B","model":"m","lastEdit":"2026-04-02T00:00:00.000Z","pinned":false}"""
-        val source = MutableStateFlow(listOf(DuckAiBridgeChatEntity("abc", json1), DuckAiBridgeChatEntity("def", json2)))
+        val source = MutableStateFlow(listOf(DuckAiBridgeChatEntity.fromJson("abc", json1), DuckAiBridgeChatEntity.fromJson("def", json2)))
         whenever(chatsDao.getAllAsFlow()).thenReturn(source)
 
         val flow = store.getChatsFlow()
         assertEquals(2, flow.firstOrNull().orEmpty().size)
 
-        source.value = listOf(DuckAiBridgeChatEntity("abc", json1))
+        source.value = listOf(DuckAiBridgeChatEntity.fromJson("abc", json1))
         assertEquals(listOf("abc"), flow.firstOrNull().orEmpty().map { it.chatId })
     }
 
@@ -425,8 +425,8 @@ class RealDuckAiChatStoreTest {
         val good = """{"chatId":"abc","title":"Test","model":"m","lastEdit":"2026-04-01T00:00:00.000Z","pinned":false}"""
         val source = MutableStateFlow(
             listOf(
-                DuckAiBridgeChatEntity("abc", good),
-                DuckAiBridgeChatEntity("bad", "not json"),
+                DuckAiBridgeChatEntity.fromJson("abc", good),
+                DuckAiBridgeChatEntity.fromJson("bad", "not json"),
             ),
         )
         whenever(chatsDao.getAllAsFlow()).thenReturn(source)
@@ -446,7 +446,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `deleteChat deletes chat row and returns true`() = runTest {
         val json = """{"chatId":"abc","title":"Test","model":"gpt-5-mini","lastEdit":"2026-04-01T21:31:54.260Z","pinned":false}"""
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", json))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", json))
 
         assertTrue(store.deleteChat("abc"))
         verify(chatsDao).delete("abc")
@@ -457,7 +457,7 @@ class RealDuckAiChatStoreTest {
         val file1 = File(filesDir, "uuid1").also { it.writeText("data1") }
         val file2 = File(filesDir, "uuid2").also { it.writeText("data2") }
         val json = """{"chatId":"abc","fileRefs":["uuid1","uuid2"]}"""
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", json))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", json))
 
         store.deleteChat("abc")
 
@@ -469,7 +469,7 @@ class RealDuckAiChatStoreTest {
     fun `deleteChat deletes file and removes metadata for valid fileRef`() = runTest {
         val file = File(filesDir, "uuid1").also { it.writeText("data") }
         val json = """{"chatId":"abc","fileRefs":["uuid1"]}"""
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", json))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", json))
 
         store.deleteChat("abc")
 
@@ -480,7 +480,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `deleteChat ignores path traversal fileRef and does not touch metadata`() = runTest {
         val json = """{"chatId":"abc","fileRefs":["../../databases/duck_ai_bridge.db"]}"""
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", json))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", json))
 
         store.deleteChat("abc")
 
@@ -490,7 +490,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `deleteChat succeeds even when chat has no fileRefs`() = runTest {
         val json = """{"chatId":"abc","title":"No files","model":"gpt-5-mini","lastEdit":"2026-04-01T21:31:54.260Z","pinned":false}"""
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", json))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", json))
 
         assertTrue(store.deleteChat("abc"))
         verify(chatsDao).delete("abc")
@@ -537,7 +537,7 @@ class RealDuckAiChatStoreTest {
         val originalJson = """
             {"chatId":"abc","title":"Old","model":"gpt-5-mini","lastEdit":"2026-04-01T21:31:54.260Z","pinned":true,"fileRefs":["uuid1"],"messages":[{"role":"user","text":"hi"}]}
         """.trimIndent()
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", originalJson))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", originalJson))
 
         assertTrue(store.renameChat("abc", "Brand new title"))
 
@@ -557,7 +557,7 @@ class RealDuckAiChatStoreTest {
 
     @Test
     fun `renameChat returns false when stored JSON is malformed`() = runTest {
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", "not a json"))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", "not a json"))
 
         assertFalse(store.renameChat("abc", "New title"))
         verify(chatsDao, never()).upsert(any())
@@ -596,7 +596,7 @@ class RealDuckAiChatStoreTest {
         val originalJson = """
             {"chatId":"abc","title":"Old","model":"gpt-5-mini","lastEdit":"2026-04-01T21:31:54.260Z","pinned":false,"fileRefs":["uuid1"],"messages":[{"role":"user","text":"hi"}]}
         """.trimIndent()
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", originalJson))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", originalJson))
 
         store.pinChat("abc")
 
@@ -617,7 +617,7 @@ class RealDuckAiChatStoreTest {
         val originalJson = """
             {"chatId":"abc","title":"Old","model":"gpt-5-mini","lastEdit":"2026-04-01T21:31:54.260Z","pinned":true}
         """.trimIndent()
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", originalJson))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", originalJson))
 
         store.unpinChat("abc")
 
@@ -629,7 +629,7 @@ class RealDuckAiChatStoreTest {
 
     @Test
     fun `pinChat is a no-op when stored JSON is malformed`() = runTest {
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", "not a json"))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", "not a json"))
 
         store.pinChat("abc")
 
@@ -641,7 +641,7 @@ class RealDuckAiChatStoreTest {
     @Test
     fun `getChatContent returns raw JSON blob when chat exists`() = runTest {
         val json = """{"chatId":"abc","title":"Test","messages":[]}"""
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", json))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", json))
 
         assertEquals(json, store.getChatContent("abc"))
     }
@@ -743,7 +743,7 @@ class RealDuckAiChatStoreTest {
     }
 
     private fun givenChat(json: String) {
-        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity("abc", json))
+        whenever(chatsDao.getById("abc")).thenReturn(DuckAiBridgeChatEntity.fromJson("abc", json))
     }
 
     @Test
