@@ -14,25 +14,45 @@
  * limitations under the License.
  */
 
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package com.duckduckgo.common.ui.compose.checkbox
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.RippleConfiguration
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.compose.tools.PreviewBox
@@ -40,7 +60,7 @@ import com.duckduckgo.common.ui.compose.tools.PreviewBox
 /**
  * DuckDuckGo design system composable checkbox component.
  *
- * Wraps Material3 [Checkbox] with DuckDuckGo theme colors.
+ * Draws the same box and check mark as the View system checkbox, with DuckDuckGo theme colors.
  *
  * @param checked whether the checkbox is checked
  * @param onCheckedChange callback invoked when the checkbox is toggled, or null to make the checkbox non-interactive
@@ -59,37 +79,92 @@ fun DaxCheckbox(
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
 ) {
+    val dimensions = DaxCheckboxDefaults.dimensions
+    val colors = DaxCheckboxDefaults.colors
+    val boxColor = when {
+        checked -> colors.boxOn
+        enabled -> colors.boxOff
+        else -> colors.boxOffDisabled
+    }
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    val toggle = if (onCheckedChange != null) {
+        Modifier.toggleable(
+            value = checked,
+            onValueChange = onCheckedChange,
+            enabled = enabled,
+            role = Role.Checkbox,
+            interactionSource = source,
+            indication = ripple(bounded = false, radius = dimensions.rippleRadius),
+        )
+    } else {
+        Modifier.semantics {
+            role = Role.Checkbox
+            toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+        }
+    }
     CompositionLocalProvider(
         LocalRippleConfiguration provides DaxCheckboxDefaults.rippleConfiguration(checked),
     ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = modifier.alpha(if (enabled) 1f else DaxCheckboxDefaults.DisabledAlpha),
-            enabled = enabled,
-            interactionSource = interactionSource,
-            colors = CheckboxDefaults.colors(
-                checkedColor = DaxCheckboxDefaults.colors.boxOn,
-                uncheckedColor = DaxCheckboxDefaults.colors.boxOff,
-                checkmarkColor = DaxCheckboxDefaults.colors.mark,
-                disabledCheckedColor = DaxCheckboxDefaults.colors.boxOn,
-                disabledUncheckedColor = DaxCheckboxDefaults.colors.boxOff,
-                disabledIndeterminateColor = DaxCheckboxDefaults.colors.boxOn,
-            ),
+        Box(
+            modifier = modifier
+                .minimumInteractiveComponentSize()
+                .then(toggle)
+                .drawCheckbox(dimensions, checked, boxColor),
         )
     }
 }
 
+private fun Modifier.drawCheckbox(dimensions: DaxCheckboxDimensions, checked: Boolean, color: Color): Modifier =
+    this
+        .size(dimensions.boxSize)
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .drawWithCache {
+            val box = dimensions.boxSize.toPx()
+            val radius = CornerRadius(dimensions.cornerRadius.toPx())
+            val outline = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, Size(box, box)), radius)) }
+            val shape = if (checked) {
+                outline
+            } else {
+                val border = dimensions.borderWidth.toPx()
+                val inner = Path().apply { addRect(Rect(border, border, box - border, box - border)) }
+                Path.combine(PathOperation.Difference, outline, inner)
+            }
+            val mark = Path().apply {
+                moveTo(dimensions.markStart.x.toPx(), dimensions.markStart.y.toPx())
+                lineTo(dimensions.markVertex.x.toPx(), dimensions.markVertex.y.toPx())
+                lineTo(dimensions.markEnd.x.toPx(), dimensions.markEnd.y.toPx())
+            }
+            val markStroke = Stroke(width = dimensions.markStrokeWidth.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Miter)
+            onDrawBehind {
+                drawPath(shape, color)
+                if (checked) drawPath(mark, Color.Black, style = markStroke, blendMode = BlendMode.Clear)
+            }
+        }
+
+/**
+ * The geometry of the View system checkbox, measured from its capture at 3x density, in dp. The check mark is a cut-out of the box.
+ */
+internal data class DaxCheckboxDimensions(
+    val boxSize: Dp = 18.dp,
+    val cornerRadius: Dp = 2.dp,
+    val borderWidth: Dp = 2.dp,
+    val markStart: DpOffset = DpOffset(2.7.dp, 8.28.dp),
+    val markVertex: DpOffset = DpOffset(7.dp, 12.58.dp),
+    val markEnd: DpOffset = DpOffset(15.3.dp, 4.28.dp),
+    val markStrokeWidth: Dp = 1.93.dp,
+    val rippleRadius: Dp = 20.dp,
+)
+
 private object DaxCheckboxDefaults {
 
-    const val DisabledAlpha = 0.4f
+    val dimensions = DaxCheckboxDimensions()
 
     val colors: DaxCheckboxColors
         @Composable
         get() = DaxCheckboxColors(
             boxOn = DuckDuckGoTheme.colors.system.checkboxOn,
             boxOff = DuckDuckGoTheme.colors.system.checkboxOff,
-            mark = DuckDuckGoTheme.colors.system.checkboxMark,
+            boxOffDisabled = DuckDuckGoTheme.colors.backgrounds.containerDisabled,
         )
 
     @Composable
@@ -104,7 +179,7 @@ private object DaxCheckboxDefaults {
 private data class DaxCheckboxColors(
     val boxOn: Color,
     val boxOff: Color,
-    val mark: Color,
+    val boxOffDisabled: Color,
 )
 
 @PreviewLightDark
