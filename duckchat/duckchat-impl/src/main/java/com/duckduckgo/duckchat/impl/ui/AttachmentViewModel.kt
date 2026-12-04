@@ -600,7 +600,7 @@ class AttachmentViewModel @Inject constructor(
     private fun computeFileSizeError(files: List<FileAttachment>, maxFileSizeBytes: Long): String? {
         if (files.none { it.sizeBytes > maxFileSizeBytes }) return null
         val maxFileSizeMb = (maxFileSizeBytes / (1024 * 1024)).toInt()
-        return context.getString(R.string.duckChatFileAttachmentTooLarge, maxFileSizeMb)
+        return context.getString(R.string.duckChatFileAttachmentTooLargeError, maxFileSizeMb)
     }
 
     private fun computeFilePageCountError(files: List<FileAttachment>, maxPagesPerFile: Int): String? {

@@ -114,7 +114,7 @@ class AttachmentViewModelTest {
             .thenReturn("File conversation limit reached")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversation, 3))
             .thenReturn("File conversation limit reached")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooLarge, 5))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooLargeError, 5))
             .thenReturn("File too large")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPages, 5))
             .thenReturn("Too many pages")
