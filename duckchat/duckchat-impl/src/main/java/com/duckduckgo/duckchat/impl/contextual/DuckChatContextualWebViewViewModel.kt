@@ -794,7 +794,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             commandChannel.trySend(Command.RequestPageContext)
             delay(PageContextAttachErrors.REQUEST_TIMEOUT)
             requestedAttach = null
-            attachErrors.showUnreadable(_viewState.value.tabId)
+            attachErrors.showTimedOut(_viewState.value.tabId)
         }
     }
 

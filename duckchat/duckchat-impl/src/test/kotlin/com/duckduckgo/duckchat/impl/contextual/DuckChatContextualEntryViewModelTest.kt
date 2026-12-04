@@ -34,6 +34,7 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.InputOutcomeTracker
+import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
@@ -59,6 +60,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RuntimeEnvironment
@@ -80,7 +82,9 @@ class DuckChatContextualEntryViewModelTest {
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
     private val pdfPageContextResolver: PdfPageContextResolver = mock()
     private val errorStore = FakeNativeInputErrorStore()
-    private val viewModel = createViewModel(BrowserMode.REGULAR)
+    private val viewModel = createViewModel(BrowserMode.REGULAR).also {
+        duckChatFeature.nativeInputErrorFooter().setRawStoredState(Toggle.State(enable = true))
+    }
 
     private fun createViewModel(browserMode: BrowserMode) = DuckChatContextualEntryViewModel(
         store,
@@ -94,7 +98,14 @@ class DuckChatContextualEntryViewModelTest {
         duckChatFeature,
         browserMode,
         pdfPageContextResolver,
-        PageContextAttachErrors(RuntimeEnvironment.getApplication(), errorStore),
+        PageContextAttachErrors(
+            RuntimeEnvironment.getApplication(),
+            errorStore,
+            duckChatPixels,
+            duckChatFeature,
+            coroutineRule.testScope,
+            coroutineRule.testDispatcherProvider,
+        ),
     )
 
     private val validContext = """{"title":"Example","url":"https://example.com","content":"some page content"}"""
@@ -106,9 +117,12 @@ class DuckChatContextualEntryViewModelTest {
 
         coroutineRule.testScope.testScheduler.advanceTimeBy(4_999)
         assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
         coroutineRule.testScope.testScheduler.advanceTimeBy(2)
 
         assertEquals("This page can't be read. Try attaching it again.", errorStore.shownMessage("tab-1"))
+        coroutineRule.testScope.testScheduler.advanceTimeBy(10_000)
+        verify(duckChatPixels, times(1)).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
     }
 
     @Test
@@ -120,6 +134,7 @@ class DuckChatContextualEntryViewModelTest {
 
         assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
         assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels, times(1)).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
     }
 
     @Test
@@ -129,6 +144,7 @@ class DuckChatContextualEntryViewModelTest {
         coroutineRule.testScope.testScheduler.advanceTimeBy(10_000)
 
         assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
     }
 
     @Test
@@ -155,6 +171,7 @@ class DuckChatContextualEntryViewModelTest {
 
         assertEquals("This file is too large. The maximum file size is 30MB.", errorStore.shownMessage("tab-1"))
         assertNull(viewModel.viewState.value.attachedContext)
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.PDF_TOO_LARGE)
     }
 
     @Test

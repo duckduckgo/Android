@@ -289,6 +289,27 @@
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
+    "m_aichat_contextual_page_context_error_shown": {
+        "description": "The Duck.ai contextual sheet's input footer started showing a page context attach error after the user asked to attach the page. Fires once per shown error, not on re-renders or when a replaced error comes back.",
+        "owners": ["malmstein"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Which page context error was shown.",
+                "enum": ["cantReadPage", "pdfTooLarge"]
+            },
+            {
+                "key": "outcome",
+                "type": "string",
+                "description": "Why the page couldn't be read: no page arrived within 5 seconds (timeout) or the page or PDF couldn't be attached (error). Only sent with error=cantReadPage.",
+                "enum": ["timeout", "error"]
+            }
+        ]
+    },
     "m_aichat_settings_auto_context_enabled_count": {
         "description": "The user has enabled automatic page context collection in Duck.ai Settings",
         "owners": ["malmstein"],
