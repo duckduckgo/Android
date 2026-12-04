@@ -103,6 +103,9 @@ interface MyFeature : Feature {
 
 `DefaultFeatureValue.INTERNAL` = enabled only in internal/debug builds.
 
+Keep the `@ContributesRemoteFeature` interface in `-impl`. From `-api`, expose the decision, or expose nothing.
+See the "Feature flags" section of `.claude/docs/api-standards.md`.
+
 ### What each scope can reach
 
 - A Fragment or View (`FragmentScope`, `ViewScope`) parents to `ActivityComponent`, so it can access
