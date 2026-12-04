@@ -20,6 +20,7 @@ import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.codegen.annotations.ContributesActivePlugin
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterType
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooter
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterContext
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterHost
@@ -72,7 +73,7 @@ class TermsFooterPlugin @Inject constructor(
                     termsRepository.observeTermsAccepted(footerContext.browserMode).map { accepted -> !accepted }
                 }
             }
-            .map { NativeInputFooterState(visible = it) }
+            .map { NativeInputFooterState(visible = it, type = FooterType.REQUIRED) }
             .distinctUntilChanged()
 
         return object : NativeInputFooter {
