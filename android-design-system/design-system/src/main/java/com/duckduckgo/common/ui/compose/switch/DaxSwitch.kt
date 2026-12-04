@@ -25,7 +25,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -60,7 +59,7 @@ fun DaxSwitch(
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
-        modifier = modifier.alpha(if (enabled) 1f else DaxSwitchDefaults.DisabledAlpha),
+        modifier = modifier,
         enabled = enabled,
         interactionSource = interactionSource,
         thumbContent = {
@@ -73,10 +72,10 @@ fun DaxSwitch(
             uncheckedTrackColor = DaxSwitchDefaults.colors.trackOff,
             uncheckedBorderColor = Color.Transparent,
             uncheckedIconColor = Color.Transparent,
-            disabledCheckedThumbColor = DaxSwitchDefaults.colors.thumb,
-            disabledCheckedTrackColor = DaxSwitchDefaults.colors.trackOn,
-            disabledUncheckedThumbColor = DaxSwitchDefaults.colors.thumb,
-            disabledUncheckedTrackColor = DaxSwitchDefaults.colors.trackOff,
+            disabledCheckedThumbColor = DaxSwitchDefaults.colors.disabledThumb,
+            disabledCheckedTrackColor = DaxSwitchDefaults.colors.disabledTrack,
+            disabledUncheckedThumbColor = DaxSwitchDefaults.colors.disabledThumb,
+            disabledUncheckedTrackColor = DaxSwitchDefaults.colors.disabledTrack,
             disabledUncheckedBorderColor = Color.Transparent,
             disabledUncheckedIconColor = Color.Transparent,
             disabledCheckedBorderColor = Color.Transparent,
@@ -87,7 +86,8 @@ fun DaxSwitch(
 
 private object DaxSwitchDefaults {
 
-    const val DisabledAlpha = 0.4f
+    const val DisabledTrackAlpha = 0.5f
+    const val DisabledThumbAlpha = 0.38f
 
     val thumbSize: Dp
         @Composable
@@ -95,17 +95,24 @@ private object DaxSwitchDefaults {
 
     val colors: DaxSwitchColors
         @Composable
-        get() = DaxSwitchColors(
-            trackOn = DuckDuckGoTheme.colors.system.switchTrackOn,
-            trackOff = DuckDuckGoTheme.colors.system.switchTrackOff,
-            thumb = DuckDuckGoTheme.colors.system.switchThumb,
-        )
+        get() {
+            val system = DuckDuckGoTheme.colors.system
+            return DaxSwitchColors(
+                trackOn = system.switchTrackOn,
+                trackOff = system.switchTrackOff,
+                thumb = system.switchThumb,
+                disabledTrack = system.switchTrackOff.copy(alpha = system.switchTrackOff.alpha * DisabledTrackAlpha),
+                disabledThumb = system.switchThumb.copy(alpha = system.switchThumb.alpha * DisabledThumbAlpha),
+            )
+        }
 }
 
 private data class DaxSwitchColors(
     val trackOn: Color,
     val trackOff: Color,
     val thumb: Color,
+    val disabledTrack: Color,
+    val disabledThumb: Color,
 )
 
 @PreviewLightDark
