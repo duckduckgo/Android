@@ -81,22 +81,22 @@ abstract class ComposeXmlParityTest(protected val isDark: Boolean) {
         @JvmStatic
         @Parameters(name = "dark={0}")
         fun modes() = listOf(false, true)
-
-        private val compareOptions = RoborazziOptions.CompareOptions(
-            imageComparator = SimpleImageComparator(maxDistance = MAX_DISTANCE),
-            resultValidator = ThresholdValidator(MAX_DIFFERING_PIXELS_RATIO),
-        )
     }
 
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
+    /**
+     * [maxDistance] and [maxDifferingPixelsRatio] should be overridden only with a measured reason.
+     */
     protected fun assertMatchesXml(
         name: String,
         width: Dp? = null,
         fontScale: Float? = null,
         xml: (Context) -> View,
         compose: @Composable () -> Unit,
+        maxDistance: Float = MAX_DISTANCE,
+        maxDifferingPixelsRatio: Float = MAX_DIFFERING_PIXELS_RATIO,
     ) {
         fontScale?.let { RuntimeEnvironment.setFontScale(it) }
         val reference = "build/outputs/roborazzi/parity/${name}_xml_${if (isDark) "dark" else "light"}.png"
@@ -132,6 +132,10 @@ abstract class ComposeXmlParityTest(protected val isDark: Boolean) {
                 }
             }
         }
+        val compareOptions = RoborazziOptions.CompareOptions(
+            imageComparator = SimpleImageComparator(maxDistance = maxDistance),
+            resultValidator = ThresholdValidator(maxDifferingPixelsRatio),
+        )
         val verify = RoborazziOptions(taskType = RoborazziTaskType.Verify, compareOptions = compareOptions)
         composeRule.onNodeWithTag("parity").captureRoboImage(reference, verify)
     }
