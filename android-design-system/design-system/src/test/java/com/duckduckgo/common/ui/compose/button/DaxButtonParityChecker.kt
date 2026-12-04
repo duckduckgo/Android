@@ -28,6 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.duckduckgo.common.ui.parity.MAX_DIFFERING_PIXELS_RATIO
+import com.duckduckgo.common.ui.parity.MAX_DISTANCE
 import com.duckduckgo.common.ui.view.button.DaxButton
 import com.duckduckgo.mobile.android.R
 import org.robolectric.Robolectric
@@ -35,6 +37,12 @@ import org.robolectric.Robolectric
 internal const val LONG_TEXT = "A considerably longer button label that has to wrap"
 internal val BOUNDED_WIDTH = 200.dp
 internal val FULL_WIDTH_ICON_SMALL_WIDTH = 120.dp
+
+// Compose paints dither and View drawables don't, so a translucent disabled container differs by up to 0.0136 (3.5/255) on Linux CI.
+internal const val DISABLED_MAX_DISTANCE = 0.02f
+
+// The View and Compose rasterisers flatten the 16dp icon arcs differently: up to 0.16 on 0.052% of pixels on macOS, 0.068% on Linux CI.
+internal const val ICON_ARCS_MAX_DIFFERING_PIXELS_RATIO = 0.001f
 
 /**
  * The single implementation of the button layout edge cases, shared by every variant's parity test.
@@ -50,6 +58,8 @@ internal class DaxButtonParityChecker(
         fontScale: Float?,
         xml: (Context) -> View,
         compose: @Composable () -> Unit,
+        maxDistance: Float,
+        maxDifferingPixelsRatio: Float,
     ) -> Unit,
     private val xmlButton: (Context, AttributeSet?) -> DaxButton,
     private val composeButton: @Composable (text: String, size: DaxButtonSize, modifier: Modifier, icon: Int?, enabled: Boolean) -> Unit,
@@ -64,6 +74,8 @@ internal class DaxButtonParityChecker(
         fillWidth: Boolean = false,
         fontScale: Float? = null,
         enabled: Boolean = true,
+        maxDistance: Float = MAX_DISTANCE,
+        maxDifferingPixelsRatio: Float = MAX_DIFFERING_PIXELS_RATIO,
     ) = assertMatchesXml(
         "dax_${variantName}_button_$case",
         width,
@@ -82,5 +94,7 @@ internal class DaxButtonParityChecker(
             }
         },
         { composeButton(text, size, if (fillWidth) Modifier.fillMaxWidth() else Modifier, icon, enabled) },
+        maxDistance,
+        maxDifferingPixelsRatio,
     )
 }

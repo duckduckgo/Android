@@ -55,12 +55,12 @@ import kotlin.math.sqrt
 
 // A pixel differs when its RGBA distance is above this, about 3 out of 255 on one channel. That is how far the View and Compose rasterisers
 // round anti-aliased edges and disabled label alpha apart.
-private const val MAX_DISTANCE = 0.012f
+internal const val MAX_DISTANCE = 0.012f
 
 // The View and Compose vector rasterisers flatten the arcs of a curved icon differently, which moves 33 pixels of a 350x180 button by up
 // to 0.2. The borders of a secondary button at a 2.0 font scale move about a dozen. The measured maximum is 0.052%. A wrong fill, text or
 // border colour changes whole regions, several percent of the pixels.
-private const val MAX_DIFFERING_PIXELS_RATIO = 0.0006f
+internal const val MAX_DIFFERING_PIXELS_RATIO = 0.0006f
 
 /**
  * Base class for Compose vs XML parity tests. Every subclass runs once in light and once in dark mode.
