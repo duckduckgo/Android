@@ -329,6 +329,11 @@
                                     "description": "Whether the device authentication prompt was shown",
                                     "enum": ["true", "false"]
                                 },
+                                "device_auth_grace_period": {
+                                    "type": "string",
+                                    "description": "Whether device authentication let the user through without a prompt because they authenticated recently. Sent only once device authentication let the user through",
+                                    "enum": ["true", "false"]
+                                },
                                 "connect_method": {
                                     "type": "string",
                                     "description": "How the code was exchanged with the other device",
