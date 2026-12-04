@@ -38,6 +38,7 @@ import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.models.NewChatDefault
 import com.duckduckgo.duckchat.impl.models.ReasoningMode
 import com.duckduckgo.duckchat.impl.nativeinput.footer.FakeNativeInputFooterHost
+import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterType
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterContext
 import com.duckduckgo.duckchat.impl.nativeinput.footer.usagewarnings.FakeUsageWarningPixelSender
 import com.duckduckgo.duckchat.impl.nativeinput.footer.usagewarnings.UsageWarningCta
@@ -151,6 +152,7 @@ class UsageLimitFooterPluginTest {
             val state = awaitItem()
             assertTrue(state.visible)
             assertFalse(state.blocksComposer)
+            assertEquals(FooterType.INFORMATIONAL, state.type)
             assertEquals("75% of weekly limit", footer.view.findViewById<DaxTextView>(R.id.usageLimitFooterTitle).text.toString())
             cancelAndIgnoreRemainingEvents()
         }
@@ -183,6 +185,7 @@ class UsageLimitFooterPluginTest {
             val state = awaitItem()
             assertTrue(state.visible)
             assertTrue(state.blocksComposer)
+            assertEquals(FooterType.REQUIRED, state.type)
             cancelAndIgnoreRemainingEvents()
         }
     }
