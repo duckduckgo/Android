@@ -54,6 +54,16 @@ class RealAdBlockingExtensionDomainMatcherTest {
     }
 
     @Test
+    fun whenUrlIsOneOfTheFourVideoSitesThenMatches() {
+        listOf(
+            "https://www.pornhub.com/view_video.php?viewkey=123",
+            "https://www.xvideos.com/video123/title",
+            "https://xhamster.com/videos/title-123",
+            "https://www.xnxx.com/video-123/title",
+        ).forEach { assertTrue(it, matcher.matches(it)) }
+    }
+
+    @Test
     fun whenUrlIsNonMatchingHostThenDoesNotMatch() {
         assertFalse(matcher.matches("https://example.com/watch?v=123"))
     }
