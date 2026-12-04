@@ -221,10 +221,8 @@ class DuckChatSyncDataManager @Inject constructor(
         if (pendingUpdates.isNotEmpty() && jsonArray.length() < batchLimit) {
             val now = SyncDateProvider.now()
             val byId = duckAiChatStore.getChats().associateBy { it.chatId }
-            if (batchingEnabled) {
-                val staleUpdates = pendingUpdates.filterNot { it in byId }.toSet()
-                if (staleUpdates.isNotEmpty()) duckChatSyncRepository.removePendingChatUpdates(staleUpdates)
-            }
+            val staleUpdates = pendingUpdates.filterNot { it in byId }.toSet()
+            if (staleUpdates.isNotEmpty()) duckChatSyncRepository.removePendingChatUpdates(staleUpdates)
             pendingUpdates.mapNotNull { byId[it] }.take(batchLimit - jsonArray.length()).forEach { chat ->
                 jsonArray.put(
                     org.json.JSONObject().apply {

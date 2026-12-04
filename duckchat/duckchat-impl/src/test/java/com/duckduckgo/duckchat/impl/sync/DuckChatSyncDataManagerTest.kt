@@ -518,14 +518,15 @@ class DuckChatSyncDataManagerTest {
     }
 
     @Test
-    fun whenPatchBatchingDisabledThenPendingUpdateMissingFromStoreStaysQueued() = runTest {
+    fun whenPatchBatchingDisabledThenPendingUpdateMissingFromStoreIsRemovedFromQueue() = runTest {
         duckChatFeature.syncChatsPatchBatching().setRawStoredState(Toggle.State(enable = false))
-        whenever(duckChatSyncRepository.getPendingChatUpdates()).thenReturn(setOf("ghost"))
-        whenever(duckAiChatStore.getChats()).thenReturn(emptyList())
+        whenever(duckChatSyncRepository.getPendingChatUpdates()).thenReturn(setOf("ghost", "live"))
+        whenever(duckAiChatStore.getChats()).thenReturn(listOf(stubChat(chatId = "live")))
 
-        testee.getChanges()
+        val result = testee.getChanges()
 
-        verify(duckChatSyncRepository, never()).removePendingChatUpdates(any())
+        assertEquals(listOf("live"), result.entries().map { it.getString("id") })
+        verify(duckChatSyncRepository).removePendingChatUpdates(setOf("ghost"))
     }
 
     private fun ids(prefix: String, count: Int): Set<String> = (1..count).map { "$prefix$it" }.toSet()
