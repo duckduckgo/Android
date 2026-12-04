@@ -18,6 +18,7 @@
 
 package com.duckduckgo.common.ui.compose.button
 
+import androidx.annotation.DimenRes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.RippleConfiguration
@@ -96,6 +97,7 @@ fun DaxBrandButton(
             modifier = modifier,
             enabled = enabled,
             verticalSize = DaxBrandButtonDefaults.verticalSize(size),
+            topPaddingRes = DaxBrandButtonDefaults.topPaddingRes(size),
             includeFontPadding = false,
         )
     }
@@ -146,6 +148,12 @@ private object DaxBrandButtonDefaults {
     fun verticalSize(size: DaxButtonSize): DaxButtonVerticalSize = when (size) {
         DaxButtonSize.Small -> DaxButtonVerticalSize(surfaceHeight = 40.dp, verticalInset = 4.dp)
         DaxButtonSize.Large -> DaxButtonVerticalSize(surfaceHeight = 56.dp, verticalInset = 6.dp)
+    }
+
+    @DimenRes
+    fun topPaddingRes(size: DaxButtonSize): Int = when (size) {
+        DaxButtonSize.Small -> R.dimen.rebrandButtonSmallTopPadding
+        DaxButtonSize.Large -> R.dimen.rebrandButtonLargeTopPadding
     }
 
     fun textStyle(size: DaxButtonSize): DuckDuckGoTextStyle = when (size) {

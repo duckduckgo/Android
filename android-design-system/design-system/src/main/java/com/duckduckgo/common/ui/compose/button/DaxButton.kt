@@ -18,6 +18,7 @@
 
 package com.duckduckgo.common.ui.compose.button
 
+import androidx.annotation.DimenRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -100,10 +101,11 @@ internal fun DaxButton(
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     verticalSize: DaxButtonVerticalSize = DaxButtonVerticalSize.of(size),
+    @DimenRes topPaddingRes: Int? = null,
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Center,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val dimensions = resolveButtonDimensions(size = size, verticalSize = verticalSize)
+    val dimensions = resolveButtonDimensions(size = size, verticalSize = verticalSize, topPaddingRes = topPaddingRes)
 
     CompositionLocalProvider(
         LocalRippleConfiguration provides null,
@@ -171,6 +173,7 @@ internal fun DaxButton(
     border: BorderStroke? = null,
     enabled: Boolean = true,
     verticalSize: DaxButtonVerticalSize = DaxButtonVerticalSize.of(size),
+    @DimenRes topPaddingRes: Int? = null,
     includeFontPadding: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -192,6 +195,7 @@ internal fun DaxButton(
         enabled = enabled,
         interactionSource = interactionSource,
         verticalSize = verticalSize,
+        topPaddingRes = topPaddingRes,
         horizontalArrangement = if (leadingIconPainter != null) LeadingIconArrangement else Arrangement.Center,
     ) {
         if (leadingIconPainter != null) {
@@ -223,7 +227,11 @@ private val LeadingIconArrangement = object : Arrangement.Horizontal {
 }
 
 @Composable
-private fun resolveButtonDimensions(size: DaxButtonSize, verticalSize: DaxButtonVerticalSize): DaxButtonDimensions {
+private fun resolveButtonDimensions(
+    size: DaxButtonSize,
+    verticalSize: DaxButtonVerticalSize,
+    @DimenRes topPaddingRes: Int?,
+): DaxButtonDimensions {
     val sidePadding = dimensionResource(
         when (size) {
             DaxButtonSize.Small -> R.dimen.buttonSmallSidePadding
@@ -231,7 +239,7 @@ private fun resolveButtonDimensions(size: DaxButtonSize, verticalSize: DaxButton
         },
     )
     val topPadding = dimensionResource(
-        when (size) {
+        topPaddingRes ?: when (size) {
             DaxButtonSize.Small -> R.dimen.buttonSmallTopPadding
             DaxButtonSize.Large -> R.dimen.buttonLargeTopPadding
         },
