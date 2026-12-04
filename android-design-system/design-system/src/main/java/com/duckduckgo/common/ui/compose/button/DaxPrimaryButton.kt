@@ -29,13 +29,11 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import com.duckduckgo.common.ui.compose.theme.Black6
 import com.duckduckgo.common.ui.compose.theme.Black84
 import com.duckduckgo.common.ui.compose.theme.Blue50
 import com.duckduckgo.common.ui.compose.theme.Blue70
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.compose.theme.White
-import com.duckduckgo.common.ui.compose.theme.White6
 import com.duckduckgo.common.ui.compose.tools.PreviewBox
 import com.duckduckgo.mobile.android.R
 
@@ -96,11 +94,7 @@ private object DaxPrimaryButtonDefaults {
         }
 
     val adsColorButtonPrimaryContainerDisabled: Color
-        @Composable @ReadOnlyComposable get() = if (DuckDuckGoTheme.colors.isDark) {
-            White6
-        } else {
-            Black6
-        }
+        @Composable @ReadOnlyComposable get() = DuckDuckGoTheme.colors.backgrounds.containerDisabled
 
     val adsColorButtonPrimaryTextDisabled: Color
         @Composable @ReadOnlyComposable get() = DuckDuckGoTheme.textColors.disabled
