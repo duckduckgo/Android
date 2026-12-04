@@ -136,11 +136,6 @@
         <item quantity="other" instruction="%1$d is the number of chats the user is about to delete.">Delete %1$d chats?</item>
     </plurals>
 
-    <!-- Fire Button confirmation and Data Clearing: Duck.ai chats aren't deleted -->
-    <string name="singleTabFireDialogSubtitleChatsNotDeletedTapSettings" instruction="Shown under the Fire Button confirmation title. %1$s is an icon of the settings button at the top of this sheet, which opens Settings > Data Clearing, where the user can choose to also delete Duck.ai chats">Duck.ai chats won\'t be deleted. Tap %1$s to change.</string>
-    <string name="settingsDeleteAllIncludesAiChatsTitle" instruction="Title of a switch in Settings > Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated. When the switch is on, that button also deletes Duck.ai chats">Delete All Includes Duck.ai Chats</string>
-    <string name="settingsDeleteAllIncludesAiChatsMessage" instruction="Description under the Delete All Includes Duck.ai Chats switch in Settings > Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated">When on, choosing Delete All with the Fire Button also deletes your Duck.ai chats, including pinned chats.</string>
-
     <!-- Device migration (shown once after the user moved their data from their previous phone to this one) -->
     <string name="deviceMigrationDefaultBrowserTitle" instruction="Moving to a new phone made another app the default browser">Your phone switched your default browser</string>
     <string name="deviceMigrationDefaultBrowserBody">Links open in another browser now. Switch back to DuckDuckGo to stay protected.</string>
