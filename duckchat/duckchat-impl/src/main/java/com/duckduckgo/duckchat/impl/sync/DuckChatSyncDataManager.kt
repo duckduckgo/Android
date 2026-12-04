@@ -148,7 +148,7 @@ class DuckChatSyncDataManager @Inject constructor(
                 }
                 if (updates.isNotEmpty()) {
                     val pinnedById = duckAiChatStore.getChats().associate { it.chatId to it.pinned }
-                    val settledUpdates = updates.filter { it.sentPinned == null || (pinnedById[it.id] ?: it.sentPinned) == it.sentPinned }
+                    val settledUpdates = updates.filter { (pinnedById[it.id] ?: it.pinned) == it.pinned }
                     if (settledUpdates.isNotEmpty()) {
                         duckChatSyncRepository.removePendingChatUpdates(settledUpdates.map { it.id }.toSet())
                     }
@@ -256,11 +256,13 @@ class DuckChatSyncDataManager @Inject constructor(
             val entry = entries.getJSONObject(index)
             AcknowledgedEntry(
                 id = entry.getString("id"),
-                deleted = !entry.isNull("deleted"),
-                sentPinned = if (entry.has("pinned")) !entry.isNull("pinned") else null,
+                deleted = entry.hasValue("deleted"),
+                pinned = entry.hasValue("pinned"),
             )
         }
     }
 
-    private data class AcknowledgedEntry(val id: String, val deleted: Boolean, val sentPinned: Boolean?)
+    private fun org.json.JSONObject.hasValue(key: String) = (opt(key) as? String)?.isNotEmpty() == true
+
+    private data class AcknowledgedEntry(val id: String, val deleted: Boolean, val pinned: Boolean)
 }
