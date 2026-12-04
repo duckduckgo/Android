@@ -16,13 +16,31 @@
 
 package com.duckduckgo.common.ui.compose.button
 
-import com.duckduckgo.common.ui.parity.ComposeXmlParityTest
+import android.content.Context
+import android.util.AttributeSet
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import com.duckduckgo.common.ui.view.button.DaxButton
 import com.duckduckgo.common.ui.view.button.DaxButtonGhost
 import com.duckduckgo.mobile.android.R
 import org.junit.Test
 import org.robolectric.Robolectric
 
-class DaxGhostButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
+class DaxGhostButtonParityTest(isDark: Boolean) : DaxButtonParityTest(isDark) {
+
+    override val variantName = "ghost"
+
+    override fun xmlButton(context: Context, attrs: AttributeSet?): DaxButton = DaxButtonGhost(context, attrs)
+
+    @Composable
+    override fun ComposeButton(text: String, size: DaxButtonSize, modifier: Modifier, icon: Int?) = DaxGhostButton(
+        text = text,
+        onClick = {},
+        modifier = modifier,
+        size = size,
+        leadingIconPainter = icon?.let { painterResource(it) },
+    )
 
     @Test
     fun small() = assertMatchesXml(

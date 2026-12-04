@@ -16,13 +16,31 @@
 
 package com.duckduckgo.common.ui.compose.button
 
-import com.duckduckgo.common.ui.parity.ComposeXmlParityTest
+import android.content.Context
+import android.util.AttributeSet
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import com.duckduckgo.common.ui.view.button.DaxButton
 import com.duckduckgo.common.ui.view.button.DaxButtonBrand
 import com.duckduckgo.mobile.android.R
 import org.junit.Test
 import org.robolectric.Robolectric
 
-class DaxBrandButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
+class DaxBrandButtonParityTest(isDark: Boolean) : DaxButtonParityTest(isDark) {
+
+    override val variantName = "brand"
+
+    override fun xmlButton(context: Context, attrs: AttributeSet?): DaxButton = DaxButtonBrand(context, attrs)
+
+    @Composable
+    override fun ComposeButton(text: String, size: DaxButtonSize, modifier: Modifier, icon: Int?) = DaxBrandButton(
+        text = text,
+        onClick = {},
+        modifier = modifier,
+        size = size,
+        leadingIconPainter = icon?.let { painterResource(it) },
+    )
 
     @Test
     fun small() = assertMatchesXml(
@@ -51,25 +69,5 @@ class DaxBrandButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
             }
         },
         compose = { DaxBrandButton(text = "Button", onClick = {}, enabled = false) },
-    )
-
-    // The brand button has its own insets, top padding and font padding, so its wrapped text layout is checked here
-    @Test
-    fun longTextSmall() = assertMatchesXml(
-        name = "dax_brand_button_edge_long_small",
-        width = BOUNDED_WIDTH,
-        xml = { DaxButtonBrand(it, null).apply { text = LONG_TEXT } },
-        compose = { DaxBrandButton(text = LONG_TEXT, onClick = {}) },
-    )
-
-    @Test
-    fun longTextLarge() = assertMatchesXml(
-        name = "dax_brand_button_edge_long_large",
-        width = BOUNDED_WIDTH,
-        xml = {
-            val attrs = Robolectric.buildAttributeSet().addAttribute(R.attr.daxButtonSize, "large").build()
-            DaxButtonBrand(it, attrs).apply { text = LONG_TEXT }
-        },
-        compose = { DaxBrandButton(text = LONG_TEXT, onClick = {}, size = DaxButtonSize.Large) },
     )
 }
