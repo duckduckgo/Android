@@ -20,10 +20,12 @@ import android.content.Context
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.View
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -31,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Dp
 import com.dropbox.differ.SimpleImageComparator
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.mobile.android.R
@@ -44,6 +47,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.roundToInt
 
 // Absorbs the 1 to 8 out of 255 corner anti-aliasing between the View and Compose shape rasterisers.
 private const val MAX_DISTANCE = 0.02f
@@ -58,6 +62,10 @@ private const val MAX_DIFFERING_PIXELS_RATIO = 0.021f
  * [assertMatchesXml] records the XML view as the reference `build/outputs/roborazzi/parity/<name>_xml_<light|dark>.png`, then verifies the Compose
  * content against it, so any difference fails a plain `testDebugUnitTest`. Both are drawn on the theme's `daxColorBackground` so transparent
  * components compare against the same backdrop.
+ *
+ * A non-null [assertMatchesXml] `width` lays both sides out inside a parent of that exact width, as a screen or dialog would: the XML view is
+ * measured by a parent with an EXACTLY width (the view's own layout params then decide, `wrap_content` giving AT_MOST) and the Compose content
+ * sits in a Box with a fixed width (loose constraints, as for `wrap_content`). Without it both sides are measured unbounded.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -80,6 +88,7 @@ abstract class ComposeXmlParityTest(protected val isDark: Boolean) {
 
     protected fun assertMatchesXml(
         name: String,
+        width: Dp? = null,
         xml: (Context) -> View,
         compose: @Composable () -> Unit,
     ) {
@@ -89,9 +98,18 @@ abstract class ComposeXmlParityTest(protected val isDark: Boolean) {
             if (isDark) R.style.Theme_DuckDuckGo_Dark else R.style.Theme_DuckDuckGo_Light,
         )
         val background = TypedValue().also { themedContext.theme.resolveAttribute(R.attr.daxColorBackground, it, true) }.data
-        FrameLayout(themedContext).apply {
+        val widthPx = width?.let { (it.value * themedContext.resources.displayMetrics.density).roundToInt() }
+        val host = object : FrameLayout(themedContext) {
+            // The capture re-attaches the host with wrap_content, so the bounded parent width is imposed here.
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = super.onMeasure(
+                widthPx?.let { View.MeasureSpec.makeMeasureSpec(it, View.MeasureSpec.EXACTLY) } ?: widthMeasureSpec,
+                heightMeasureSpec,
+            )
+        }
+        host.apply {
             setBackgroundColor(background)
-            addView(xml(themedContext))
+            val view = xml(themedContext)
+            addView(view, view.layoutParams ?: FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
             measure(
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
@@ -102,7 +120,8 @@ abstract class ComposeXmlParityTest(protected val isDark: Boolean) {
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides themedContext) {
                 DuckDuckGoTheme(isDarkTheme = isDark) {
-                    Box(Modifier.testTag("parity").background(DuckDuckGoTheme.colors.backgrounds.background)) { compose() }
+                    val size = if (width == null) Modifier else Modifier.width(width)
+                    Box(Modifier.testTag("parity").then(size).background(DuckDuckGoTheme.colors.backgrounds.background)) { compose() }
                 }
             }
         }
