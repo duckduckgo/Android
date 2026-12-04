@@ -256,8 +256,8 @@ class DataClearingModeIsolationTest {
 
     @Test
     fun clearing_all_fire_chats_leaves_regular_chats_untouched() = runTest {
-        regularChatDb.chatsDao().upsert(DuckAiBridgeChatEntity(chatId = "chat-reg", data = chatJson("chat-reg")))
-        fireChatDb.chatsDao().upsert(DuckAiBridgeChatEntity(chatId = "chat-fire", data = chatJson("chat-fire")))
+        regularChatDb.chatsDao().upsert(DuckAiBridgeChatEntity.fromJson(chatId = "chat-reg", data = chatJson("chat-reg")))
+        fireChatDb.chatsDao().upsert(DuckAiBridgeChatEntity.fromJson(chatId = "chat-fire", data = chatJson("chat-fire")))
 
         orchestrator.clearData(setOf(ClearableData.DuckChats.AllForMode(BrowserMode.FIRE)))
 
@@ -267,9 +267,9 @@ class DataClearingModeIsolationTest {
 
     @Test
     fun clearing_a_single_fire_chat_leaves_other_fire_chats_and_regular_chats_untouched() = runTest {
-        regularChatDb.chatsDao().upsert(DuckAiBridgeChatEntity(chatId = "chat-reg", data = chatJson("chat-reg")))
-        fireChatDb.chatsDao().upsert(DuckAiBridgeChatEntity(chatId = "fire-a", data = chatJson("fire-a")))
-        fireChatDb.chatsDao().upsert(DuckAiBridgeChatEntity(chatId = "fire-b", data = chatJson("fire-b")))
+        regularChatDb.chatsDao().upsert(DuckAiBridgeChatEntity.fromJson(chatId = "chat-reg", data = chatJson("chat-reg")))
+        fireChatDb.chatsDao().upsert(DuckAiBridgeChatEntity.fromJson(chatId = "fire-a", data = chatJson("fire-a")))
+        fireChatDb.chatsDao().upsert(DuckAiBridgeChatEntity.fromJson(chatId = "fire-b", data = chatJson("fire-b")))
 
         fireChatStore.deleteChat("fire-a")
 
@@ -304,10 +304,10 @@ class DataClearingModeIsolationTest {
         fireTabsDao.insertTab(TabEntity(tabId = "fire-tab-2", position = 1))
 
         // Seed chats in both modes
-        regularChatDb.chatsDao().upsert(DuckAiBridgeChatEntity(chatId = "reg-chat-1", data = chatJson("reg-chat-1")))
-        regularChatDb.chatsDao().upsert(DuckAiBridgeChatEntity(chatId = "reg-chat-2", data = chatJson("reg-chat-2")))
-        fireChatDb.chatsDao().upsert(DuckAiBridgeChatEntity(chatId = "fire-chat-1", data = chatJson("fire-chat-1")))
-        fireChatDb.chatsDao().upsert(DuckAiBridgeChatEntity(chatId = "fire-chat-2", data = chatJson("fire-chat-2")))
+        regularChatDb.chatsDao().upsert(DuckAiBridgeChatEntity.fromJson(chatId = "reg-chat-1", data = chatJson("reg-chat-1")))
+        regularChatDb.chatsDao().upsert(DuckAiBridgeChatEntity.fromJson(chatId = "reg-chat-2", data = chatJson("reg-chat-2")))
+        fireChatDb.chatsDao().upsert(DuckAiBridgeChatEntity.fromJson(chatId = "fire-chat-1", data = chatJson("fire-chat-1")))
+        fireChatDb.chatsDao().upsert(DuckAiBridgeChatEntity.fromJson(chatId = "fire-chat-2", data = chatJson("fire-chat-2")))
 
         // The cross-mode type set a Regular-origin burn produces
         orchestrator.clearData(

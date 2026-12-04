@@ -18,6 +18,8 @@ package com.duckduckgo.duckchat.store.impl.store
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Fire-mode counterpart of [DuckAiBridgeDatabase], backing Duck.ai chat data created while in
@@ -29,11 +31,18 @@ import androidx.room.RoomDatabase
  */
 @Database(
     entities = [DuckAiBridgeChatEntity::class, DuckAiBridgeSettingEntity::class, DuckAiBridgeFileMetaEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class FireModeDuckAiDatabase : RoomDatabase() {
     abstract fun chatsDao(): DuckAiBridgeChatsDao
     abstract fun settingsDao(): DuckAiBridgeSettingsDao
     abstract fun fileMetaDao(): DuckAiBridgeFileMetaDao
+
+    companion object {
+        // Without it the destructive fallback would wipe open Fire-mode chats on app update.
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(database: SupportSQLiteDatabase) = database.addChatModelColumn()
+        }
+    }
 }

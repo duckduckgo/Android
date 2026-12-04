@@ -267,6 +267,7 @@ class RealNativeInputManager @Inject constructor(
 
     private val tabVisibility = MutableStateFlow(false)
     private val inputFocusJob = ConflatedJob()
+    private val chatIdJob = ConflatedJob()
     private val inputFocusPending = MutableStateFlow(false)
     private var inputFocusUrlType = DuckAiChatUrlType.NotDuckAi
 
@@ -1039,6 +1040,7 @@ class RealNativeInputManager @Inject constructor(
 
     private fun removeWidget(): Boolean {
         inputFocusJob.cancel()
+        chatIdJob.cancel()
         consumeInputFocusRequest()
         inputFocusUrlType = DuckAiChatUrlType.NotDuckAi
         newChatHintsView?.let(rootView::removeView)
@@ -1217,13 +1219,13 @@ class RealNativeInputManager @Inject constructor(
                     if (chatId == null || !duckAiChatStore.hasMigrated()) {
                         flowOf(chatId)
                     } else {
-                        duckAiChatStore.getChatsFlow().map { chats -> chatId.takeIf { chats.any { it.chatId == chatId && !it.isVoice } } }
+                        duckAiChatStore.getChatFlow(chatId).map { chat -> chatId.takeIf { chat != null && !chat.isVoice } }
                     }
                 }
                 .distinctUntilChanged()
             // Picker tied to whether the current tab is a Duck.ai page that already has a chatId (existing chat) or new chat.
             bindModelPickerEnabledSource(chatIdFlow.map { it == null })
-            chatIdFlow
+            chatIdJob += chatIdFlow
                 .onEach {
                     isOnNewDuckAiChat = it == null
                     updateVoiceButtons(this)
