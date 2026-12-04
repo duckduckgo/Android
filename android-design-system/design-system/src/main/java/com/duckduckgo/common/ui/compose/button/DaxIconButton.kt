@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.isUnspecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -102,11 +103,23 @@ fun DaxIconButton(
                 Icon(
                     painter = iconPainter,
                     contentDescription = contentDescription,
+                    tint = iconTint(if (enabled) colors.contentColor else colors.disabledContentColor),
                     modifier = if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier,
                 )
             }
         }
     }
+}
+
+/**
+ * DDG icon drawables are filled with the primary icon colour, alpha included, so tinting with that colour as is would
+ * apply its alpha twice. The alpha is taken relative to the primary icon alpha instead.
+ */
+@Composable
+private fun iconTint(color: Color): Color {
+    if (color.isUnspecified) return color
+    val primaryAlpha = DuckDuckGoTheme.colors.icons.primary.alpha
+    return color.copy(alpha = (color.alpha / primaryAlpha).coerceAtMost(1f))
 }
 
 object DaxIconButtonDefaults {
