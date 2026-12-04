@@ -157,7 +157,7 @@ class AttachmentViewModel @Inject constructor(
     val errorFooterEnabled: StateFlow<Boolean> = duckChatFeature.nativeInputErrorFooter().enabled()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
-    private var reportedLimitError: Pair<NativeInputErrorScope, String>? = null
+    private var reportedLimitError: Pair<NativeInputErrorScope, NativeInputError>? = null
 
     /** The attach menu also holds the tools, behind the button's add icon. */
     val isMergedMenu: StateFlow<Boolean> = duckChatFeature.unifiedToggleInputSimplifiedPromptBox().enabled()
@@ -513,15 +513,17 @@ class AttachmentViewModel @Inject constructor(
 
     /**
      * Shows [message] as the footer error for [scope], or clears it when either is null. Repeats are dropped, so a
-     * state refresh does not push the limit error back over a newer error.
+     * state refresh does not push the limit error back over a newer error, or bring back a temporary one that expired.
      */
-    fun reportLimitError(scope: NativeInputErrorScope?, message: String?) {
-        val next = if (scope != null && message != null) scope to message else null
+    fun reportLimitError(
+        scope: NativeInputErrorScope?,
+        message: String?,
+        lifetime: NativeInputError.Lifetime = NativeInputError.Lifetime.PERSISTENT,
+    ) {
+        val next = if (scope != null && message != null) scope to NativeInputError(LIMIT_ERROR_KEY, message, lifetime) else null
         if (next == reportedLimitError) return
         reportedLimitError?.let { (previousScope, _) -> errorStore.clear(previousScope, LIMIT_ERROR_KEY) }
-        next?.let { (nextScope, nextMessage) ->
-            errorStore.show(nextScope, NativeInputError(LIMIT_ERROR_KEY, nextMessage, NativeInputError.Lifetime.PERSISTENT))
-        }
+        next?.let { (nextScope, error) -> errorStore.show(nextScope, error) }
         reportedLimitError = next
     }
 
