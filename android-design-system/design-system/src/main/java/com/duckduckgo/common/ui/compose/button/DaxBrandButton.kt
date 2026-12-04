@@ -18,7 +18,6 @@
 
 package com.duckduckgo.common.ui.compose.button
 
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.RippleConfiguration
@@ -33,7 +32,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
@@ -95,8 +93,9 @@ fun DaxBrandButton(
             colors = DaxBrandButtonDefaults.colors(),
             rippleConfiguration = DaxBrandButtonDefaults.rippleConfiguration(),
             leadingIconPainter = leadingIconPainter,
-            modifier = modifier.height(DaxBrandButtonDefaults.surfaceHeight(size)),
+            modifier = modifier,
             enabled = enabled,
+            verticalSize = DaxBrandButtonDefaults.verticalSize(size),
         )
     }
 }
@@ -143,9 +142,9 @@ private object DaxBrandButtonDefaults {
     val adsColorButtonBrandTextDisabled: Color
         @Composable @ReadOnlyComposable get() = adsColorButtonBrandText.copy(alpha = DisabledAlpha)
 
-    fun surfaceHeight(size: DaxButtonSize): Dp = when (size) {
-        DaxButtonSize.Small -> 40.dp
-        DaxButtonSize.Large -> 56.dp
+    fun verticalSize(size: DaxButtonSize): DaxButtonVerticalSize = when (size) {
+        DaxButtonSize.Small -> DaxButtonVerticalSize(surfaceHeight = 40.dp, verticalInset = 4.dp)
+        DaxButtonSize.Large -> DaxButtonVerticalSize(surfaceHeight = 56.dp, verticalInset = 6.dp)
     }
 
     fun textStyle(size: DaxButtonSize): DuckDuckGoTextStyle = when (size) {
