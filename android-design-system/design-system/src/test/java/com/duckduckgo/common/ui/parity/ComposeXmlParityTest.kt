@@ -1,0 +1,97 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.duckduckgo.common.ui.parity
+
+import android.content.Context
+import android.util.TypedValue
+import android.view.ContextThemeWrapper
+import android.view.View
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
+import com.duckduckgo.mobile.android.R
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Base class for Compose vs XML parity tests. Every subclass runs once in light and once in dark mode.
+ *
+ * [assertMatchesXml] records the XML view as the reference `build/outputs/roborazzi/parity/<name>_xml_<light|dark>.png`, then verifies the Compose
+ * content against it, so any difference fails a plain `testDebugUnitTest`. Both are drawn on the theme's `daxColorBackground` so transparent
+ * components compare against the same backdrop.
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "en-rUS-w360dp-h640dp-xxhdpi")
+abstract class ComposeXmlParityTest(protected val isDark: Boolean) {
+
+    companion object {
+        @JvmStatic
+        @Parameters(name = "dark={0}")
+        fun modes() = listOf(false, true)
+    }
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    protected fun assertMatchesXml(
+        name: String,
+        xml: (Context) -> View,
+        compose: @Composable () -> Unit,
+    ) {
+        val reference = "build/outputs/roborazzi/parity/${name}_xml_${if (isDark) "dark" else "light"}.png"
+        val themedContext = ContextThemeWrapper(
+            composeRule.activity,
+            if (isDark) R.style.Theme_DuckDuckGo_Dark else R.style.Theme_DuckDuckGo_Light,
+        )
+        val background = TypedValue().also { themedContext.theme.resolveAttribute(R.attr.daxColorBackground, it, true) }.data
+        FrameLayout(themedContext).apply {
+            setBackgroundColor(background)
+            addView(xml(themedContext))
+            measure(
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            )
+            layout(0, 0, measuredWidth, measuredHeight)
+        }.captureRoboImage(reference, RoborazziOptions(taskType = RoborazziTaskType.Record))
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalContext provides themedContext) {
+                DuckDuckGoTheme(isDarkTheme = isDark) {
+                    Box(Modifier.testTag("parity").background(DuckDuckGoTheme.colors.backgrounds.background)) { compose() }
+                }
+            }
+        }
+        composeRule.onNodeWithTag("parity").captureRoboImage(reference, RoborazziOptions(taskType = RoborazziTaskType.Verify))
+    }
+}
