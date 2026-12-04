@@ -176,8 +176,6 @@ class DaxButtonEdgeCasesParityTest(isDark: Boolean) : ComposeXmlParityTest(isDar
     )
 
     // Font scale
-    // The View and Compose text baselines differ by 1px because XML rounds ascent and descent to whole pixels separately. At 1.3x that is 2.4% of
-    // the pixels, above the 2.1% limit.
     @Ignore("1px text baseline residual from per-edge ascent/descent rounding exceeds the comparator limit at 1.3x")
     @Test fun fontScale13SmallPrimary() {
         RuntimeEnvironment.setFontScale(1.3f)
