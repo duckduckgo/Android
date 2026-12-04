@@ -187,7 +187,7 @@ class DataClearingTest {
         verify(mockClearDataAction, never()).clearBrowserDataOnly(any())
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -249,7 +249,7 @@ class DataClearingTest {
         verify(mockClearDataAction).clearBrowserDataOnly(true)
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -262,7 +262,7 @@ class DataClearingTest {
         verify(mockClearDataAction).clearBrowserDataOnly(true)
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -275,7 +275,7 @@ class DataClearingTest {
         verify(mockClearDataAction, never()).clearBrowserDataOnly(any())
         verify(mockClearDataAction).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -299,7 +299,7 @@ class DataClearingTest {
         verify(mockClearDataAction).clearBrowserDataOnly(true)
         verify(mockClearDataAction).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -312,7 +312,7 @@ class DataClearingTest {
         verify(mockClearDataAction, never()).clearBrowserDataOnly(any())
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -325,7 +325,7 @@ class DataClearingTest {
         verify(mockClearDataAction, never()).clearBrowserDataOnly(any())
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -336,7 +336,7 @@ class DataClearingTest {
 
         verify(mockClearDataAction).clearTabsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -385,7 +385,7 @@ class DataClearingTest {
 
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -410,7 +410,7 @@ class DataClearingTest {
 
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(false)
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -1148,7 +1148,7 @@ class DataClearingTest {
         testee.clearSelectedDuckAiChats(setOf("https://duck.ai?chatID=a"), BrowserMode.REGULAR)
 
         verify(mockClearDataAction, never()).setAppUsedSinceLastClearFlag(any())
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -1383,7 +1383,7 @@ class DataClearingTest {
 
         testee.clearDataUsingManualFireOptions(shouldRestartIfRequired = false, wasAppUsedSinceLastClear = true, browserMode = BrowserMode.FIRE)
 
-        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
         verify(mockClearDataAction, never()).setAppUsedSinceLastClearFlag(any())
     }
 

@@ -54,6 +54,19 @@ class FireActivityTest {
     }
 
     @Test
+    fun whenFireActivityIntentBuiltWithSystemSearchTargetThenTargetIsKept() {
+        val intent = FireActivity.fireActivityIntent(
+            context,
+            notifyDataCleared = true,
+            deletedTabCount = 0,
+            restartTarget = RestartTarget.SYSTEM_SEARCH,
+        )
+
+        val extras = intent.extras!!
+        assertTrue(extras.keySet().any { extras.getString(it) == RestartTarget.SYSTEM_SEARCH.name })
+    }
+
+    @Test
     fun whenFireActivityIntentBuiltThenTargetsFireActivity() {
         val intent = FireActivity.fireActivityIntent(context, notifyDataCleared = false, deletedTabCount = 0)
 
