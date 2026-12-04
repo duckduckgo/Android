@@ -31,6 +31,7 @@ import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.duckchat.api.DuckAiPdfMetadata
 import com.duckduckgo.duckchat.api.DuckAiSessionCallback
 import com.duckduckgo.duckchat.api.DuckAiSessionExitTrigger
 import com.duckduckgo.duckchat.api.DuckAiTermsConsent
@@ -385,18 +386,25 @@ class RealDuckChatJSHelper @Inject constructor(
                             if (resolved is PdfPageContextResolver.Result.Pdf && reason == REASON_USER_ACTION && resolved.data != null) {
                                 duckChatPixels.reportContextualPageContextManuallyAttachedFrontend()
                             }
-                            return if (resolved == null) {
-                                getEmptyPageContextResponse(featureName, method, it)
-                            } else {
-                                getPageContextResponse(featureName, method, it, resolved.toJson())
+                            return when {
+                                resolved == null -> getEmptyPageContextResponse(featureName, method, it, reason)
+                                // A too-large PDF still goes back as metadata, as on macOS, so the web composer can say why.
+                                reason == REASON_USER_ACTION && resolved.document.availability == DuckAiPdfMetadata.Availability.UNAVAILABLE ->
+                                    getEmptyPageContextResponse(featureName, method, it, reason)
+                                else -> getPageContextResponse(featureName, method, it, resolved.toJson())
                             }
                         }
                     }
                     if (pageContext.isNotEmpty()) {
                         when (reason) {
                             REASON_USER_ACTION -> {
-                                duckChatPixels.reportContextualPageContextManuallyAttachedFrontend()
-                                getPageContextResponse(featureName, method, it, JSONObject(pageContext))
+                                val context = runCatching { JSONObject(pageContext) }.getOrNull()
+                                if (context == null) {
+                                    getEmptyPageContextResponse(featureName, method, it, reason)
+                                } else {
+                                    duckChatPixels.reportContextualPageContextManuallyAttachedFrontend()
+                                    getPageContextResponse(featureName, method, it, context)
+                                }
                             }
 
                             REASON_INIT -> {
@@ -413,7 +421,7 @@ class RealDuckChatJSHelper @Inject constructor(
                         }
                     } else {
                         logcat { "Duck.ai Contextual: page context is empty, can't add it" }
-                        getEmptyPageContextResponse(featureName, method, it)
+                        getEmptyPageContextResponse(featureName, method, it, reason)
                     }
                 }
             }
@@ -852,9 +860,12 @@ class RealDuckChatJSHelper @Inject constructor(
         featureName: String,
         method: String,
         id: String,
+        reason: String? = null,
     ): JsCallbackData {
         val params = JSONObject().apply {
             put(PAGE_CONTEXT, JSONObject.NULL)
+            // Automatic requests with no page are normal; only a user's request has failed.
+            if (reason == REASON_USER_ACTION) put(PAGE_CONTEXT_ERROR, PAGE_CONTEXT_ERROR_UNAVAILABLE)
         }
         return JsCallbackData(params, featureName, method, id)
     }
@@ -961,6 +972,8 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val METHOD_OPEN_KEYBOARD_PAYLOAD = "selector"
         private const val IS_HANDOFF_ENABLED = "isAIChatHandoffEnabled"
         private const val PAGE_CONTEXT = "pageContext"
+        private const val PAGE_CONTEXT_ERROR = "pageContextError"
+        private const val PAGE_CONTEXT_ERROR_UNAVAILABLE = "unavailable"
         private const val SUPPORTS_CLOSING_AI_CHAT = "supportsClosingAIChat"
         private const val SUPPORTS_OPENING_SETTINGS = "supportsOpeningSettings"
         private const val SUPPORTS_NATIVE_CHAT_INPUT = "supportsNativeChatInput"
