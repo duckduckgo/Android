@@ -31,20 +31,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -52,7 +44,6 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.compose.tools.PreviewBox
@@ -117,41 +108,49 @@ fun DaxCheckbox(
 private fun Modifier.drawCheckbox(dimensions: DaxCheckboxDimensions, checked: Boolean, color: Color): Modifier =
     this
         .size(dimensions.boxSize)
-        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
         .drawWithCache {
-            val box = dimensions.boxSize.toPx()
-            val radius = CornerRadius(dimensions.cornerRadius.toPx())
-            val outline = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, Size(box, box)), radius)) }
-            val shape = if (checked) {
-                outline
-            } else {
-                val border = dimensions.borderWidth.toPx()
-                val inner = Path().apply { addRect(Rect(border, border, box - border, box - border)) }
-                Path.combine(PathOperation.Difference, outline, inner)
-            }
-            val mark = Path().apply {
-                moveTo(dimensions.markStart.x.toPx(), dimensions.markStart.y.toPx())
-                lineTo(dimensions.markVertex.x.toPx(), dimensions.markVertex.y.toPx())
-                lineTo(dimensions.markEnd.x.toPx(), dimensions.markEnd.y.toPx())
-            }
-            val markStroke = Stroke(width = dimensions.markStrokeWidth.toPx(), cap = StrokeCap.Butt, join = StrokeJoin.Miter)
+            val path = if (checked) CheckedPath else UncheckedPath
+            val centre = dimensions.boxSize.toPx() / 2f
+            val pxPerDp = density
             onDrawBehind {
-                drawPath(shape, color)
-                if (checked) drawPath(mark, Color.Black, style = markStroke, blendMode = BlendMode.Clear)
+                withTransform({
+                    translate(centre, centre)
+                    scale(pxPerDp, pxPerDp, pivot = Offset.Zero)
+                }) {
+                    drawPath(path, color)
+                }
             }
         }
 
 /**
- * The geometry of the View system checkbox, measured from its capture at 3x density, in dp. The check mark is a cut-out of the box.
+ * The View checkbox's AppCompat vector paths (`btn_checkbox_checked_mtrl` and `btn_checkbox_unchecked_mtrl`), copied verbatim.
+ * One path unit is 1dp, centred on the origin, so the box spans -9dp to 9dp. The check mark is a hole in the checked box.
+ */
+private val CheckedPath: Path = PathParser().parsePathString(
+    "M 7.0,-9.0 c 0.0,0.0 -14.0,0.0 -14.0,0.0 c -1.1044921875,0.0 -2.0,0.8955078125 -2.0,2.0 c 0.0,0.0 0.0,14.0 0.0,14.0 " +
+        "c 0.0,1.1044921875 0.8955078125,2.0 2.0,2.0 c 0.0,0.0 14.0,0.0 14.0,0.0 c 1.1044921875,0.0 2.0,-0.8955078125 2.0,-2.0 " +
+        "c 0.0,0.0 0.0,-14.0 0.0,-14.0 c 0.0,-1.1044921875 -0.8955078125,-2.0 -2.0,-2.0 c 0.0,0.0 0.0,0.0 0.0,0.0 Z " +
+        "M -2.0,5.00001525879 c 0.0,0.0 -5.0,-5.00001525879 -5.0,-5.00001525879 " +
+        "c 0.0,0.0 1.41409301758,-1.41409301758 1.41409301758,-1.41409301758 " +
+        "c 0.0,0.0 3.58590698242,3.58601379395 3.58590698242,3.58601379395 " +
+        "c 0.0,0.0 7.58590698242,-7.58601379395 7.58590698242,-7.58601379395 " +
+        "c 0.0,0.0 1.41409301758,1.41409301758 1.41409301758,1.41409301758 " +
+        "c 0.0,0.0 -9.0,9.00001525879 -9.0,9.00001525879 Z",
+).toPath()
+
+private val UncheckedPath: Path = PathParser().parsePathString(
+    "M -7.0,-7.0 l 14.0,0.0 c 0.0,0.0 0.0,0.0 0.0,0.0 l 0.0,14.0 c 0.0,0.0 0.0,0.0 0.0,0.0 l -14.0,0.0 " +
+        "c 0.0,0.0 0.0,0.0 0.0,0.0 l 0.0,-14.0 c 0.0,0.0 0.0,0.0 0.0,0.0 Z " +
+        "M 7.0,-9.0 c 0.0,0.0 -14.0,0.0 -14.0,0.0 c -1.1044921875,0.0 -2.0,0.8955078125 -2.0,2.0 c 0.0,0.0 0.0,14.0 0.0,14.0 " +
+        "c 0.0,1.1044921875 0.8955078125,2.0 2.0,2.0 c 0.0,0.0 14.0,0.0 14.0,0.0 c 1.1044921875,0.0 2.0,-0.8955078125 2.0,-2.0 " +
+        "c 0.0,0.0 0.0,-14.0 0.0,-14.0 c 0.0,-1.1044921875 -0.8955078125,-2.0 -2.0,-2.0 c 0.0,0.0 0.0,0.0 0.0,0.0 Z",
+).toPath()
+
+/**
+ * The size of the drawn box and the radius of the unbounded ripple, as in the View system checkbox.
  */
 internal data class DaxCheckboxDimensions(
     val boxSize: Dp = 18.dp,
-    val cornerRadius: Dp = 2.dp,
-    val borderWidth: Dp = 2.dp,
-    val markStart: DpOffset = DpOffset(2.7.dp, 8.28.dp),
-    val markVertex: DpOffset = DpOffset(7.dp, 12.58.dp),
-    val markEnd: DpOffset = DpOffset(15.3.dp, 4.28.dp),
-    val markStrokeWidth: Dp = 1.93.dp,
     val rippleRadius: Dp = 20.dp,
 )
 
