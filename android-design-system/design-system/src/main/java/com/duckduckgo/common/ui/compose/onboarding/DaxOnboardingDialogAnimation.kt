@@ -18,8 +18,10 @@ package com.duckduckgo.common.ui.compose.onboarding
 
 import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.TwoWayConverter
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
@@ -28,14 +30,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 
 internal enum class IntroPhase { Delay, Entry, Header, Typing, Content, Settled }
+
+internal data class DaxOnboardingCardSize(val height: Int, val tailBandHeight: Int)
+
+private val CardSizeConverter = TwoWayConverter<DaxOnboardingCardSize, AnimationVector2D>(
+    convertToVector = { AnimationVector2D(it.height.toFloat(), it.tailBandHeight.toFloat()) },
+    convertFromVector = { DaxOnboardingCardSize(it.v1.roundToInt(), it.v2.roundToInt()) },
+)
 
 /** Card and tail animation that outlives a content key, so the bubble stays painted while new content introduces itself. */
 @Stable
@@ -51,7 +60,7 @@ internal class DaxOnboardingDialogShell(
     val tailDepth = Animatable(if (tailExtended) 1f else 0f)
     val tailPlacement = Animatable(tailPlacementFor(tail).toOffset(), Offset.VectorConverter)
     val tailMirror = Animatable(tailPlacementFor(tail).mirrorFraction)
-    val cardSize = Animatable(IntSize.Zero, IntSize.VectorConverter)
+    val cardSize = Animatable(DaxOnboardingCardSize(0, 0), CardSizeConverter)
 
     suspend fun enter() {
         if (entered) return
@@ -59,7 +68,7 @@ internal class DaxOnboardingDialogShell(
         entered = true
     }
 
-    suspend fun settle(tail: DaxOnboardingDialogTail, tailExtended: Boolean, measuredSize: IntSize?) {
+    suspend fun settle(tail: DaxOnboardingDialogTail, tailExtended: Boolean, measuredSize: DaxOnboardingCardSize?) {
         cardAlpha.snapTo(1f)
         dismissAlpha.snapTo(1f)
         entered = true

@@ -22,8 +22,6 @@ import android.graphics.BlurMaskFilter
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.animation.AccelerateDecelerateInterpolator
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -110,7 +108,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.constrainHeight
@@ -128,6 +125,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
@@ -255,18 +253,20 @@ internal fun DaxOnboardingDialogCore(
         )
     }
 
-    val dismissOffsetPx = with(LocalDensity.current) { DaxOnboardingDialogDefaults.DismissOffset.roundToPx() }
+    val density = LocalDensity.current
+    val dismissOffsetPx = with(density) { DaxOnboardingDialogDefaults.DismissOffset.roundToPx() }
+    val tailBandHeight = if (tail == DaxOnboardingDialogTail.None) 0 else with(density) { onboardingTailBandHeightPx() }
     fun hostMaximumCardHeight() = state.availableHeightPx?.let { (it - dismissOffsetPx).coerceAtLeast(0) }
 
-    fun updateCardSize(size: IntSize, maximum: Int = hostMaximumCardHeight() ?: cardSizeTracker.measuredMaxHeight) {
+    fun updateCardSize(size: DaxOnboardingCardSize, maximum: Int = hostMaximumCardHeight() ?: cardSizeTracker.measuredMaxHeight) {
         cardSizeTracker.naturalSize = size
-        val target = IntSize(size.width, size.height.coerceAtMost(maximum))
+        val target = size.copy(height = size.height.coerceAtMost(maximum))
         cardSizeTracker.lastSize = target
         val awaitingMorph = replacingEnteredShell && sampledAnimate && !cardSizeTracker.hasMeasured && !intro.settled
         if (awaitingMorph) return
         compositionScope.launch {
             if (cardSizeTracker.hasMeasured && intro.settled && animate && motionScale != 0f) {
-                if (!shell.cardSize.isRunning || shell.cardSize.targetValue.height != target.height) {
+                if (!shell.cardSize.isRunning || shell.cardSize.targetValue != target) {
                     shell.cardSize.animateTo(target, boundsTween(boundsAnimationDuration))
                 }
             } else {
@@ -282,10 +282,25 @@ internal fun DaxOnboardingDialogCore(
         }
     }
 
+    val renderedCardSize = {
+        shell.cardSize.value.takeIf {
+            it.height > 0 && boundsAnimationDuration != Duration.ZERO &&
+                ((intro.settled && cardSizeTracker.hasMeasured) || (replacingEnteredShell && sampledAnimate && cardSizeTracker.bounded))
+        }
+    }
+    val renderedTailBandHeight = { renderedCardSize()?.tailBandHeight ?: tailBandHeight }
+
     val animateTailPosition = if (settled) animate else sampledAnimate
-    LaunchedEffect(contentKey, tail, animateTailPosition, motionScale) {
+    LaunchedEffect(contentKey, tail, animateTailPosition, motionScale, boundsAnimationDuration) {
         val target = tailPlacementFor(tail)
-        if (animateTailPosition && motionScale != 0f && shell.tailPlacement.value.toPlacement().present && target.present) {
+        if (!target.present) {
+            // Keep the position until the tail is out of sight, including during an interrupted retraction.
+            snapshotFlow { renderedTailBandHeight() }.first { it == 0 }
+            shell.tailPlacement.snapTo(target.toOffset())
+            shell.tailMirror.snapTo(target.mirrorFraction)
+            return@LaunchedEffect
+        }
+        if (animateTailPosition && motionScale != 0f && shell.tailPlacement.value.y > 0f && renderedTailBandHeight() > 0) {
             val duration = DaxOnboardingDialogDefaults.TailPositionDuration.inWholeMilliseconds.toInt()
             coroutineScope {
                 launch { shell.tailPlacement.animateTo(target.toOffset(), tween(duration, easing = FastOutSlowInEasing)) }
@@ -336,9 +351,11 @@ internal fun DaxOnboardingDialogCore(
     val renderedTailDepth = { if (tailAtRest()) { if (tailExtended) 1f else 0f } else shell.tailDepth.value }
     val renderedTailMirror = { if (tailAtRest()) tailPlacementFor(tail).mirrorFraction else shell.tailMirror.value }
     val bubbleShape = {
+        val placement = renderedTailPlacement()
         DaxSpeechBubbleShape(
             cornerRadius = DaxOnboardingDialogDefaults.CornerRadius,
-            tailPosition = tailPositionFor(tail, renderedTailPlacement()),
+            tailPosition = DaxSpeechBubbleTailPosition.Interpolated(placement.x, placement.y),
+            tailBandHeightPx = renderedTailBandHeight(),
             depth = renderedTailDepth(),
             mirrorFraction = renderedTailMirror(),
         )
@@ -379,12 +396,9 @@ internal fun DaxOnboardingDialogCore(
                         Modifier
                     } else {
                         Modifier.animatedCardSize(
-                            shell.cardSize,
                             cardSizeTracker,
                             ::hostMaximumCardHeight,
-                            { intro.settled },
-                            { replacingEnteredShell && sampledAnimate },
-                            { boundsAnimationDuration == Duration.ZERO },
+                            { renderedCardSize()?.height },
                         )
                     },
                 )
@@ -401,7 +415,7 @@ internal fun DaxOnboardingDialogCore(
                             .bringIntoViewRequester(focusedContentRequester)
                             .onSizeChanged { size ->
                                 state.updateContentHeight(requestSkip, size.height)
-                                updateCardSize(size)
+                                updateCardSize(DaxOnboardingCardSize(size.height, tailBandHeight))
                             }
                             .padding(
                                 top = topPadding,
@@ -480,9 +494,8 @@ internal fun DaxOnboardingDialogCore(
                             }
                         }
 
-                        if (tail != DaxOnboardingDialogTail.None) {
-                            val tailBandHeight = with(LocalDensity.current) { onboardingTailBandHeightPx().toDp() }
-                            Spacer(Modifier.height(tailBandHeight))
+                        if (tailBandHeight > 0) {
+                            Spacer(Modifier.height(with(density) { tailBandHeight.toDp() }))
                         }
                     }
                 }
@@ -728,28 +741,13 @@ internal fun tailPlacementFor(tail: DaxOnboardingDialogTail): DaxSpeechBubbleTai
 
 internal fun DaxSpeechBubbleTailPlacement.toOffset(): Offset = Offset(edgeFraction, offsetDp)
 
-private fun Offset.toPlacement(): DaxSpeechBubbleTailPlacement = DaxSpeechBubbleTailPlacement(
-    edgeFraction = x,
-    offsetDp = y,
-    present = y > 0f,
-)
-
-private fun tailPositionFor(tail: DaxOnboardingDialogTail, placement: Offset): DaxSpeechBubbleTailPosition = when (tail) {
-    DaxOnboardingDialogTail.None -> DaxSpeechBubbleTailPosition.None
-    DaxOnboardingDialogTail.BottomStart,
-    DaxOnboardingDialogTail.BottomStartMirrored,
-    DaxOnboardingDialogTail.BottomStartWide,
-    DaxOnboardingDialogTail.BottomEnd,
-    -> DaxSpeechBubbleTailPosition.Interpolated(placement.x, placement.y)
-}
-
 private val BoundsAnimationEasing = Easing(AccelerateDecelerateInterpolator()::getInterpolation)
 
-private fun boundsTween(duration: Duration) = tween<IntSize>(duration.inWholeMilliseconds.toInt(), easing = BoundsAnimationEasing)
+private fun boundsTween(duration: Duration) = tween<DaxOnboardingCardSize>(duration.inWholeMilliseconds.toInt(), easing = BoundsAnimationEasing)
 
 private class CardSizeTracker {
-    var naturalSize: IntSize? = null
-    var lastSize by mutableStateOf<IntSize?>(null)
+    var naturalSize: DaxOnboardingCardSize? = null
+    var lastSize by mutableStateOf<DaxOnboardingCardSize?>(null)
     var hasMeasured = false
     var measuredMaxHeight = Int.MAX_VALUE
     var placedMaxHeight by mutableStateOf<Int?>(null)
@@ -817,12 +815,9 @@ private fun Modifier.bubbleStroke(shape: () -> Shape, stroke: Color, strokeWidth
 }
 
 private fun Modifier.animatedCardSize(
-    animatable: Animatable<IntSize, AnimationVector2D>,
     tracker: CardSizeTracker,
     hostMaximumCardHeight: () -> Int?,
-    settled: () -> Boolean,
-    holdingForMorph: () -> Boolean,
-    followContent: () -> Boolean,
+    animatedHeight: () -> Int?,
 ): Modifier = layout { measurable, constraints ->
     tracker.measuredMaxHeight = constraints.maxHeight
     val maximum = hostMaximumCardHeight()?.let { constraints.constrainHeight(it) } ?: constraints.maxHeight
@@ -834,10 +829,7 @@ private fun Modifier.animatedCardSize(
         maximum.coerceAtMost(Constraints.Infinity - 1),
     )
     val placeable = measurable.measure(scrollConstraints)
-    val animatedSize = animatable.value
-    val useAnimated = animatedSize != IntSize.Zero &&
-        ((settled() && tracker.hasMeasured) || (holdingForMorph() && tracker.bounded))
-    val height = if (useAnimated && !followContent()) animatedSize.height else placeable.height
+    val height = animatedHeight() ?: placeable.height
     layout(placeable.width.coerceIn(constraints.minWidth, constraints.maxWidth), height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
         // A View host can probe several constraints before placing the card.
         tracker.placedMaxHeight = constraints.maxHeight
