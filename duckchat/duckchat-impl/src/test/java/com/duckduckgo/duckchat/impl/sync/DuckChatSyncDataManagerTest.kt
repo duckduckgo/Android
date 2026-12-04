@@ -371,6 +371,21 @@ class DuckChatSyncDataManagerTest {
     }
 
     @Test
+    fun whenOnSuccessWithEntriesInRequestShapeThenSentIdsAreRemovedFromBothQueues() = runTest {
+        val response = SyncChangesResponse(
+            type = SyncableType.DUCK_AI_CHATS,
+            jsonString = """{"ai_chats":{"entries":[{"id":"del1","deleted":"true"},
+                |{"id":"upd1","client_last_modified":"2026-01-01T00:00:00Z","edit_timestamp":"2026-01-01T00:00:00Z","pinned":null}]}}
+            """.trimMargin(),
+        )
+
+        testee.onSuccess(response, SyncConflictResolution.TIMESTAMP)
+
+        verify(duckChatSyncRepository).removePendingChatDeletions(setOf("del1", "upd1"))
+        verify(duckChatSyncRepository).removePendingChatUpdates(setOf("del1", "upd1"))
+    }
+
+    @Test
     fun whenPendingDeletionsExceedBatchLimitThenRequestCarriesOnly100Entries() = runTest {
         whenever(duckChatSyncRepository.getPendingChatDeletions()).thenReturn(ids("del", 150))
 
