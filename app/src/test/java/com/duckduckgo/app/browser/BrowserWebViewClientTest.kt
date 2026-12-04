@@ -2039,7 +2039,7 @@ class BrowserWebViewClientTest {
     }
 
     @Test
-    fun whenOnReceivedErrorAndErrorCodeIsConnectWithOtherDescriptionThenDoNotShowBrowserError() {
+    fun whenOnReceivedErrorAndErrorCodeIsConnectButNotRefusedThenDoNotShowConnectionRefusedError() {
         val mockWebView = getImmediatelyInvokedMockWebView()
         whenever(webResourceError.errorCode).thenReturn(ERROR_CONNECT)
         whenever(webResourceError.description).thenReturn("net::ERR_CONNECTION_RESET")
