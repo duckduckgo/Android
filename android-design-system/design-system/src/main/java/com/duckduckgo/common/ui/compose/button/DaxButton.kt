@@ -131,7 +131,7 @@ internal fun DaxButton(
                 Row(
                     modifier = Modifier.padding(dimensions.contentPadding),
                     horizontalArrangement = horizontalArrangement,
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = FloorCenterVertically,
                     content = content,
                 )
             }
@@ -206,6 +206,14 @@ internal fun DaxButton(
             includeFontPadding = includeFontPadding,
         )
     }
+}
+
+/**
+ * Centres like the View system, which drops the half pixel of an odd free space, where `Alignment.CenterVertically` rounds it up. The
+ * label of the XML buttons therefore sits a pixel higher whenever its line does not leave an even number of pixels around it.
+ */
+private val FloorCenterVertically = object : Alignment.Vertical {
+    override fun align(size: Int, space: Int): Int = (space - size) shr 1
 }
 
 /**
