@@ -40,6 +40,7 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
     private val statusChecker: AdBlockingStatusChecker,
     repository: AdBlockingExtensionRepository,
     private val domainMatcher: AdBlockingExtensionDomainMatcher,
+    private val videoSites: AdBlockingVideoSites,
     private val contingencyMessageHandler: ContingencyMessageHandler,
     @AppCoroutineScope appScope: CoroutineScope,
 ) : JsInjectorPlugin {
@@ -61,7 +62,7 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
             logcat { "Status checker rejected injection, skipping" }
             return
         }
-        if (!domainMatcher.matches(url)) {
+        if (!domainMatcher.matches(url) && !(url != null && videoSites.shouldInject(url))) {
             logcat { "No domains matching, skipping" }
             return
         }
