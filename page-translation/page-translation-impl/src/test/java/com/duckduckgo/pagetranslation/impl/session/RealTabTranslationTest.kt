@@ -228,7 +228,7 @@ class RealTabTranslationTest {
         tabTranslation.retry()
         tabTranslation.retry()
 
-        assertEquals(Translated, tabTranslation.state.value)
+        assertEquals(SessionState.PartlyTranslated, tabTranslation.state.value)
         verify(webView, times(2)).reload()
     }
 
@@ -684,7 +684,7 @@ class RealTabTranslationTest {
 
         fun fail(pair: LanguagePair, hasAppliedUnits: Boolean) {
             onFailed(TranslationFailure(pair, hasAppliedUnits))
-            onStateChanged(if (hasAppliedUnits) Translated else Idle)
+            onStateChanged(if (hasAppliedUnits) SessionState.PartlyTranslated else Idle)
         }
     }
 
