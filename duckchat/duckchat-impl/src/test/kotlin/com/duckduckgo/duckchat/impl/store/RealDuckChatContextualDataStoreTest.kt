@@ -129,6 +129,51 @@ class RealDuckChatContextualDataStoreTest {
     }
 
     @Test
+    fun whenClearTabThenUrlAndTimestampRemovedOnlyForThatTab() = runTest {
+        testee.persistTabChatUrl("tab-a", "https://example.com/a")
+        testee.persistTabChatUrl("tab-b", "https://example.com/b")
+        testee.persistTabClosedTimestamp("tab-a", 111L)
+        testee.persistTabClosedTimestamp("tab-b", 222L)
+
+        testee.clearTab("tab-a")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(testee.getTabChatUrl("tab-a"))
+        assertNull(testee.getTabClosedTimestamp("tab-a"))
+        assertEquals("https://example.com/b", testee.getTabChatUrl("tab-b"))
+        assertEquals(222L, testee.getTabClosedTimestamp("tab-b"))
+    }
+
+    @Test
+    fun whenClearTabWithNoEntriesThenOtherEntriesUnchanged() = runTest {
+        testee.persistTabChatUrl("tab-b", "https://example.com/b")
+        testee.persistTabClosedTimestamp("tab-b", 222L)
+
+        testee.clearTab("tab-unknown")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("https://example.com/b", testee.getTabChatUrl("tab-b"))
+        assertEquals(222L, testee.getTabClosedTimestamp("tab-b"))
+    }
+
+    @Test
+    fun whenClearTabsThenEntriesRemovedOnlyForThoseTabsBeforeReturning() = runTest {
+        testee.persistTabChatUrl("tab-a", "https://example.com/a")
+        testee.persistTabChatUrl("tab-b", "https://example.com/b")
+        testee.persistTabChatUrl("tab-c", "https://example.com/c")
+        testee.persistTabClosedTimestamp("tab-a", 111L)
+        testee.persistTabClosedTimestamp("tab-c", 333L)
+
+        testee.clearTabs(listOf("tab-a", "tab-b"))
+
+        assertNull(testee.getTabChatUrl("tab-a"))
+        assertNull(testee.getTabChatUrl("tab-b"))
+        assertNull(testee.getTabClosedTimestamp("tab-a"))
+        assertEquals("https://example.com/c", testee.getTabChatUrl("tab-c"))
+        assertEquals(333L, testee.getTabClosedTimestamp("tab-c"))
+    }
+
+    @Test
     fun whenClearAllThenAllEntriesAreRemoved() = runTest {
         testee.persistTabChatUrl("tab-1", "https://example.com/one")
         testee.persistTabChatUrl("tab-2", "https://example.com/two")
@@ -136,7 +181,6 @@ class RealDuckChatContextualDataStoreTest {
         testee.persistTabClosedTimestamp("tab-2", 222L)
 
         testee.clearAll()
-        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
 
         assertNull(testee.getTabChatUrl("tab-1"))
         assertNull(testee.getTabChatUrl("tab-2"))
