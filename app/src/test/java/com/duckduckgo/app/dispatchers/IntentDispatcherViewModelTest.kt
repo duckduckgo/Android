@@ -33,8 +33,6 @@ import com.duckduckgo.app.global.intentText
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.appbuildconfig.api.BuildFlavor
 import com.duckduckgo.autofill.api.emailprotection.EmailProtectionLinkVerifier
-import com.duckduckgo.browser.api.ui.BrowserScreens.PdfViewerActivityParams
-import com.duckduckgo.browser.api.ui.BrowserScreens.PdfViewerSource
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.customtabs.api.CustomTabDetector
@@ -330,7 +328,7 @@ class IntentDispatcherViewModelTest {
     }
 
     @Test
-    fun `when VIEW intent with application pdf type and content URI and flags enabled then activityParams targets PdfViewerActivity`() = runTest {
+    fun `when VIEW intent with application pdf type and content URI and flags enabled then localPdf is the cached PDF`() = runTest {
         val contentUri = Uri.parse("content://com.example.provider/files/doc.pdf")
         val cachedUri = Uri.parse("file:///data/user/0/com.example/cache/pdf_cache/doc.pdf")
         val enabledToggle = mockToggle(enabled = true)
@@ -344,13 +342,13 @@ class IntentDispatcherViewModelTest {
 
         testee.viewState.test {
             val state = awaitItem()
-            assertEquals(PdfViewerActivityParams(cachedUri.toString(), "doc.pdf", PdfViewerSource.EXTERNAL_INTENT), state.activityParams)
-            assertFalse(state.localPdfError)
+            assertEquals(LocalPdfResult.Success(cachedUri, "doc.pdf"), state.localPdf)
+            assertNull(state.activityParams)
         }
     }
 
     @Test
-    fun `when VIEW intent with pdf path and null type and flags enabled then activityParams targets PdfViewerActivity`() = runTest {
+    fun `when VIEW intent with pdf path and null type and flags enabled then localPdf is the cached PDF`() = runTest {
         val contentUri = Uri.parse("content://com.example.provider/files/report.pdf")
         val cachedUri = Uri.parse("file:///data/user/0/com.example/cache/pdf_cache/report.pdf")
         val enabledToggle = mockToggle(enabled = true)
@@ -364,12 +362,12 @@ class IntentDispatcherViewModelTest {
 
         testee.viewState.test {
             val state = awaitItem()
-            assertEquals(PdfViewerActivityParams(cachedUri.toString(), "report.pdf", PdfViewerSource.EXTERNAL_INTENT), state.activityParams)
+            assertEquals(LocalPdfResult.Success(cachedUri, "report.pdf"), state.localPdf)
         }
     }
 
     @Test
-    fun `when VIEW intent with application pdf type and flags enabled and cacheLocalPdf fails then localPdfError is true`() = runTest {
+    fun `when VIEW intent with application pdf type and flags enabled and cacheLocalPdf fails then localPdf is the failure`() = runTest {
         val contentUri = Uri.parse("content://com.example.provider/files/doc.pdf")
         val enabledToggle = mockToggle(enabled = true)
         whenever(mockIntent.action).thenReturn(Intent.ACTION_VIEW)
@@ -382,7 +380,7 @@ class IntentDispatcherViewModelTest {
 
         testee.viewState.test {
             val state = awaitItem()
-            assertTrue(state.localPdfError)
+            assertEquals(LocalPdfResult.Failure(PdfErrorType.UNKNOWN), state.localPdf)
             assertNull(state.activityParams)
         }
     }

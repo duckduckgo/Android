@@ -32,8 +32,6 @@ import com.duckduckgo.app.global.intentText
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.appbuildconfig.api.isInternalBuild
 import com.duckduckgo.autofill.api.emailprotection.EmailProtectionLinkVerifier
-import com.duckduckgo.browser.api.ui.BrowserScreens.PdfViewerActivityParams
-import com.duckduckgo.browser.api.ui.BrowserScreens.PdfViewerSource
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -78,7 +76,7 @@ class IntentDispatcherViewModel @Inject constructor(
         val activityParams: ActivityParams? = null,
         val toolbarColor: Int? = null,
         val isExternal: Boolean = false,
-        val localPdfError: Boolean = false,
+        val localPdf: LocalPdfResult? = null,
         val customTabLaunchMode: CustomTabLaunchMode = CustomTabLaunchMode.LEGACY,
     )
 
@@ -98,26 +96,8 @@ class IntentDispatcherViewModel @Inject constructor(
             runCatching {
                 val localPdfUri = localPdfUriOrNull(intent)
                 if (localPdfUri != null) {
-                    when (val result = inlinePdfHandler.cacheLocalPdf(localPdfUri)) {
-                        is LocalPdfResult.Success -> {
-                            resolve(
-                                viewState.value.copy(
-                                    resolved = true,
-                                    activityParams = PdfViewerActivityParams(
-                                        result.uri.toString(),
-                                        result.displayName,
-                                        PdfViewerSource.EXTERNAL_INTENT,
-                                    ),
-                                    localPdfError = false,
-                                    isExternal = isExternal,
-                                ),
-                            )
-                        }
-
-                        is LocalPdfResult.Failure -> {
-                            resolve(viewState.value.copy(resolved = true, localPdfError = true, isExternal = isExternal))
-                        }
-                    }
+                    val result = inlinePdfHandler.cacheLocalPdf(localPdfUri)
+                    resolve(viewState.value.copy(resolved = true, localPdf = result, isExternal = isExternal))
                     return@launch
                 }
 

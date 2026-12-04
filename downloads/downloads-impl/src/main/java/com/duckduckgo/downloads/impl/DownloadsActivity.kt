@@ -27,9 +27,6 @@ import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.duckduckgo.browser.api.pdf.PdfViewerAvailability
-import com.duckduckgo.browser.api.ui.BrowserScreens.PdfViewerActivityParams
-import com.duckduckgo.browser.api.ui.BrowserScreens.PdfViewerSource
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
@@ -53,7 +50,8 @@ import com.duckduckgo.downloads.impl.DownloadsViewModel.Command.OpenFile
 import com.duckduckgo.downloads.impl.DownloadsViewModel.Command.ShareFile
 import com.duckduckgo.downloads.impl.DownloadsViewModel.ViewState
 import com.duckduckgo.downloads.impl.databinding.ActivityDownloadsBinding
-import com.duckduckgo.navigation.api.GlobalActivityStarter
+import com.duckduckgo.pdfviewer.api.PdfViewer
+import com.duckduckgo.pdfviewer.api.PdfViewerSource
 import com.duckduckgo.settings.api.IncognitoKeyboard
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
@@ -76,10 +74,7 @@ class DownloadsActivity : DuckDuckGoActivity() {
     lateinit var downloadsFileActions: DownloadsFileActions
 
     @Inject
-    lateinit var pdfViewerAvailability: PdfViewerAvailability
-
-    @Inject
-    lateinit var globalActivityStarter: GlobalActivityStarter
+    lateinit var pdfViewer: PdfViewer
 
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
@@ -178,13 +173,9 @@ class DownloadsActivity : DuckDuckGoActivity() {
             return
         }
 
-        if (command.item.fileName.endsWith(".pdf", ignoreCase = true) && pdfViewerAvailability.isAvailable()) {
-            val cachedFileUri = downloadsFileActions.getShareableUri(this@DownloadsActivity, file)
-            globalActivityStarter.start(
-                this,
-                PdfViewerActivityParams(cachedFileUri.toString(), command.item.fileName, PdfViewerSource.DOWNLOADS),
-            )
-            return
+        if (command.item.fileName.endsWith(".pdf", ignoreCase = true)) {
+            val fileUri = downloadsFileActions.getShareableUri(this@DownloadsActivity, file)
+            if (pdfViewer.launch(fileUri, command.item.fileName, PdfViewerSource.IN_APP)) return
         }
 
         val result = downloadsFileActions.openFile(this@DownloadsActivity, file)
