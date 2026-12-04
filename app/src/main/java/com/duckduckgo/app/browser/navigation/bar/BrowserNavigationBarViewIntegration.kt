@@ -16,7 +16,6 @@
 
 package com.duckduckgo.app.browser.navigation.bar
 
-import androidx.annotation.DrawableRes
 import com.duckduckgo.app.browser.BrowserTabFragment
 import com.duckduckgo.app.browser.databinding.FragmentBrowserTabBinding
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarObserver
@@ -89,10 +88,6 @@ class BrowserNavigationBarViewIntegration(
 
     fun configureLockForOnboarding(locked: Boolean) {
         navigationBarView.setLocked(locked)
-    }
-
-    fun configureBrowserMenuIcon(@DrawableRes icon: Int) {
-        navigationBarView.setBrowserMenuIcon(icon)
     }
 
     fun onDestroyView() {
