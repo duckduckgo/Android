@@ -179,7 +179,7 @@ fun DuckDuckGoTheme(
         ),
         system = DuckDuckGoSystemColors(
             lines = colorResource(R.color.lines_dark),
-            switchTrackOff = Gray40_50,
+            switchTrackOff = Gray60_50,
             switchTrackOn = Blue30,
             switchThumb = White,
             checkboxOn = Blue30,
