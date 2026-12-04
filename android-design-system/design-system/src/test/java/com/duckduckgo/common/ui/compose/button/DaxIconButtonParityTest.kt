@@ -27,7 +27,13 @@ class DaxIconButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
 
     private val checker = DaxIconButtonParityChecker(
         variantName = "icon",
-        assertMatchesXml = ::assertMatchesXml,
+        assertMatchesXml = { name, width, fontScale, xml, compose, maxDifferingPixelsRatio ->
+            if (maxDifferingPixelsRatio == null) {
+                assertMatchesXml(name, width, fontScale, xml, compose)
+            } else {
+                assertMatchesXml(name, width, fontScale, xml, compose, maxDifferingPixelsRatio = maxDifferingPixelsRatio)
+            }
+        },
         xmlButton = { context -> IconButton(context) },
         composeButton = { icon, enabled, modifier ->
             DaxIconButton(
@@ -43,19 +49,22 @@ class DaxIconButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
     @Test
     fun enabled() = checker.check("enabled")
 
-    // This drawable's fill is a colour selector with a disabled state
+    // This drawable's fill is a colour selector with a disabled state. The three dots differ from XML by up to 6 levels on their anti-aliased
+    // edges, 44 of 14400 pixels at most, because Compose and the View system rasterise the vector's circles differently.
     @Test
-    fun disabled() = checker.check("disabled", icon = R.drawable.ic_menu_vertical_24, enabled = false)
+    fun disabled() = checker.check("disabled", icon = R.drawable.ic_menu_vertical_24, enabled = false, maxDifferingPixelsRatio = 0.0031f)
 
+    // Same edge residual as above, 47 of 14400 pixels at most.
     @Test
-    fun enabledStateList() = checker.check("edge_state_list", icon = R.drawable.ic_menu_vertical_24)
+    fun enabledStateList() = checker.check("edge_state_list", icon = R.drawable.ic_menu_vertical_24, maxDifferingPixelsRatio = 0.0033f)
 
     @Test
     fun icon16() = checker.check("edge_icon_16", icon = R.drawable.ic_add_16)
 
-    // The drawable the XML button falls back to
+    // The drawable the XML button falls back to. Light differs from XML by 1 to 2 levels on 844 pixels from alpha rounding, 23 of 12654 of
+    // them past the comparison distance.
     @Test
-    fun defaultIcon() = checker.check("edge_default_icon", icon = R.drawable.ic_union)
+    fun defaultIcon() = checker.check("edge_default_icon", icon = R.drawable.ic_union, maxDifferingPixelsRatio = 0.0019f)
 
     // The design-system showcase lays the button out at 48dp
     @Test
