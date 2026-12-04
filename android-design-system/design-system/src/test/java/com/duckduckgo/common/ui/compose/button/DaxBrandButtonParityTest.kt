@@ -52,4 +52,24 @@ class DaxBrandButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
         },
         compose = { DaxBrandButton(text = "Button", onClick = {}, enabled = false) },
     )
+
+    // The brand button has its own insets, top padding and font padding, so its wrapped text layout is checked here
+    @Test
+    fun longTextSmall() = assertMatchesXml(
+        name = "dax_brand_button_edge_long_small",
+        width = BOUNDED_WIDTH,
+        xml = { DaxButtonBrand(it, null).apply { text = LONG_TEXT } },
+        compose = { DaxBrandButton(text = LONG_TEXT, onClick = {}) },
+    )
+
+    @Test
+    fun longTextLarge() = assertMatchesXml(
+        name = "dax_brand_button_edge_long_large",
+        width = BOUNDED_WIDTH,
+        xml = {
+            val attrs = Robolectric.buildAttributeSet().addAttribute(R.attr.daxButtonSize, "large").build()
+            DaxButtonBrand(it, attrs).apply { text = LONG_TEXT }
+        },
+        compose = { DaxBrandButton(text = LONG_TEXT, onClick = {}, size = DaxButtonSize.Large) },
+    )
 }
