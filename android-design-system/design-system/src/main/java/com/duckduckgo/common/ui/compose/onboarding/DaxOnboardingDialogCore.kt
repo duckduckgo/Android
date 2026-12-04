@@ -91,6 +91,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -110,6 +111,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.constrainHeight
@@ -352,6 +354,11 @@ internal fun DaxOnboardingDialogCore(
     val context = LocalContext.current
     val scrollbar = remember(context, showScrollbar) { if (showScrollbar) PlatformScrollbar.from(context) else null }
     val focusedContentRequester = remember(contentKey) { BringIntoViewRequester() }
+    fun reportContentSize(size: IntSize) {
+        state.updateContentHeight(requestSkip, size.height)
+        updateCardSize(DaxOnboardingCardSize(size.height, measuredTailBandHeight()))
+    }
+
     var focusedChild by remember(contentKey) { mutableStateOf<LayoutCoordinates?>(null) }
     var scrollingContent by remember(contentKey) { mutableStateOf<LayoutCoordinates?>(null) }
     LaunchedEffect(contentKey, scrollState) {
@@ -430,8 +437,17 @@ internal fun DaxOnboardingDialogCore(
                             .onGloballyPositioned { scrollingContent = it }
                             .bringIntoViewRequester(focusedContentRequester)
                             .onSizeChanged { size ->
-                                state.updateContentHeight(requestSkip, size.height)
-                                updateCardSize(DaxOnboardingCardSize(size.height, measuredTailBandHeight()))
+                                // View hosts may measure at widths they never place.
+                                val placedWidth = cardSizeTracker.placedContentWidth
+                                if (placedWidth == null || placedWidth == size.width) reportContentSize(size)
+                            }
+                            .onPlaced { coordinates ->
+                                val size = coordinates.size
+                                val previousWidth = cardSizeTracker.placedContentWidth
+                                if (previousWidth != size.width) {
+                                    cardSizeTracker.placedContentWidth = size.width
+                                    if (previousWidth != null || cardSizeTracker.naturalSize?.height != size.height) reportContentSize(size)
+                                }
                             }
                             .padding(
                                 top = topPadding,
@@ -763,6 +779,7 @@ private val BoundsAnimationEasing = Easing(AccelerateDecelerateInterpolator()::g
 private fun <T> boundsTween(duration: Duration) = tween<T>(duration.inWholeMilliseconds.toInt(), easing = BoundsAnimationEasing)
 
 private class CardSizeTracker {
+    var placedContentWidth: Int? = null
     var naturalSize: DaxOnboardingCardSize? = null
     var lastSize by mutableStateOf<DaxOnboardingCardSize?>(null)
     var hasMeasured = false
