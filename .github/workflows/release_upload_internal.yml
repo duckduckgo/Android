@@ -21,9 +21,6 @@ jobs:
       flags_sha: ${{ steps.capture_flags_source.outputs.sha }}
       flags_version: ${{ steps.capture_flags_source.outputs.version }}
     env:
-      ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
-      GOOGLE_APPLICATION_CREDENTIALS: '#{ENV["HOME"]}/jenkins_static/com.duckduckgo.mobile.android/ddg-upload-firebase.json'
-      GH_TOKEN: ${{ secrets.GT_DAXMOBILE }}
       DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
 
     steps:
