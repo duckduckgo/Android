@@ -156,6 +156,7 @@ enum class AttachmentEntryPoint(val pixelValue: String) {
     ATTACHMENT_MENU("attachment_menu"),
     NEW_CHAT_HINT("new_chat_hint"),
     SHARE("share"),
+    PASTE("paste"),
 }
 
 enum class DuckChatPixelPageType(val value: String) {

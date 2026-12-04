@@ -97,7 +97,7 @@ class AttachmentViewModel @Inject constructor(
     private val textSelectionRepository: TextSelectionRepository,
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder,
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
-    duckChatFeature: DuckChatFeature,
+    private val duckChatFeature: DuckChatFeature,
     availableTools: AvailableTools,
 ) : ViewModel() {
 
@@ -108,6 +108,7 @@ class AttachmentViewModel @Inject constructor(
     enum class ImageSource(val pixelValue: String) {
         CAMERA("camera"),
         PHOTO_LIBRARY("photo_library"),
+        PASTE("paste"),
     }
 
     data class AttachmentState(
@@ -326,7 +327,7 @@ class AttachmentViewModel @Inject constructor(
         }
     }
 
-    fun onMixedAttachmentsPicked(uris: List<Uri>) {
+    fun onMixedAttachmentsPicked(uris: List<Uri>, imageSource: ImageSource, entryPoint: AttachmentEntryPoint) {
         viewModelScope.launch {
             val imageUris = withContext(dispatchers.io()) {
                 uris.filter { context.contentResolver.getType(it)?.startsWith("image/") == true }
@@ -339,16 +340,16 @@ class AttachmentViewModel @Inject constructor(
                     return@forEach
                 }
                 imageAttachments.update { it + attachment }
-                fireImageAcceptedOrRejectedPixel(ImageSource.PHOTO_LIBRARY)
+                fireImageAcceptedOrRejectedPixel(imageSource)
             }
             for (uri in fileUris) {
                 val attachment = fileAttachmentProcessor.processFile(context, uri)
                 if (attachment == null) {
-                    duckChatPixels.fireFileValidationFailed(FILE_VALIDATION_OTHER, surface.value, AttachmentEntryPoint.SHARE)
+                    duckChatPixels.fireFileValidationFailed(FILE_VALIDATION_OTHER, surface.value, entryPoint)
                     continue
                 }
                 _fileAttachments.update { it + attachment }
-                fireFileAcceptedOrRejectedPixel(attachment, AttachmentEntryPoint.SHARE)
+                fireFileAcceptedOrRejectedPixel(attachment, entryPoint)
             }
         }
     }
@@ -451,11 +452,21 @@ class AttachmentViewModel @Inject constructor(
             bindTextSelections(tabId)
         }
 
-        if (files.isEmpty()) return
+        attachFromOtherApp(files, ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
+    }
+
+    fun onContentPasted(uris: List<Uri>): Boolean {
+        if (!duckChatFeature.nativeInputPasteAttachments().isEnabled()) return false
+        attachFromOtherApp(uris, ImageSource.PASTE, AttachmentEntryPoint.PASTE)
+        return true
+    }
+
+    private fun attachFromOtherApp(uris: List<Uri>, imageSource: ImageSource, entryPoint: AttachmentEntryPoint) {
+        if (uris.isEmpty()) return
         viewModelScope.launch {
             val modelState = modelManager.modelState.first { it.models.isNotEmpty() }
-            val attachable = withContext(dispatchers.io()) { files.filter { it.isAllowedSource() && it.isAttachable(modelState) } }
-            if (attachable.isNotEmpty()) onMixedAttachmentsPicked(attachable)
+            val attachable = withContext(dispatchers.io()) { uris.filter { it.isAllowedSource() && it.isAttachable(modelState) } }
+            if (attachable.isNotEmpty()) onMixedAttachmentsPicked(attachable, imageSource, entryPoint)
         }
     }
 

@@ -17,6 +17,7 @@
 package com.duckduckgo.duckchat.impl.ui.nativeinput.views
 
 import android.annotation.SuppressLint
+import android.content.ContentResolver
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Rect
@@ -42,6 +43,8 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.OnReceiveContentListener
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModelProvider
@@ -141,6 +144,15 @@ class AttachmentView(
             null
         }
     }
+    private val pasteContentListener = OnReceiveContentListener { _, payload ->
+        if (!acceptsPastedText() || !supportsUpload) return@OnReceiveContentListener payload
+        val split = payload.partition { it.uri?.scheme == ContentResolver.SCHEME_CONTENT }
+        val clip = split.first?.clip ?: return@OnReceiveContentListener payload
+        val uris = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+        if (viewModel?.onContentPasted(uris) != true) return@OnReceiveContentListener payload
+        post { textActionMode?.finish() }
+        split.second
+    }
 
     private val isDuckAiInput: Boolean
         get() = isEditMode || isContextual || lastNativeInputState?.toggleSelection == NativeInputState.ToggleSelection.DUCK_AI
@@ -196,6 +208,7 @@ class AttachmentView(
         inputWidget = widget
         inputField = field
         if (pasteFilter !in field.filters) field.filters += pasteFilter
+        ViewCompat.setOnReceiveContentListener(field, arrayOf("image/*"), pasteContentListener)
         field.customInsertionActionModeCallback = textActionModeTracker
         field.customSelectionActionModeCallback = textActionModeTracker
         vm.setTypedLength(field.length())

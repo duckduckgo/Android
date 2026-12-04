@@ -1228,7 +1228,7 @@
                 "key": "entry_point",
                 "type": "string",
                 "description": "Where the user started attaching the file",
-                "enum": ["attachment_menu", "new_chat_hint", "share"]
+                "enum": ["attachment_menu", "new_chat_hint", "share", "paste"]
             }
         ]
     },
@@ -1244,7 +1244,7 @@
                 "key": "entry_point",
                 "type": "string",
                 "description": "Where the user started attaching the file",
-                "enum": ["attachment_menu", "new_chat_hint", "share"]
+                "enum": ["attachment_menu", "new_chat_hint", "share", "paste"]
             }
         ]
     },
@@ -1302,7 +1302,7 @@
                 "key": "source",
                 "type": "string",
                 "description": "Where the attached image came from",
-                "enum": ["camera", "photo_library"]
+                "enum": ["camera", "photo_library", "paste"]
             }
         ]
     },
@@ -1318,7 +1318,7 @@
                 "key": "source",
                 "type": "string",
                 "description": "Where the attached image came from",
-                "enum": ["camera", "photo_library"]
+                "enum": ["camera", "photo_library", "paste"]
             }
         ]
     },
@@ -1408,7 +1408,7 @@
                 "key": "entry_point",
                 "type": "string",
                 "description": "Where the user started attaching the file",
-                "enum": ["attachment_menu", "new_chat_hint", "share"]
+                "enum": ["attachment_menu", "new_chat_hint", "share", "paste"]
             }
         ]
     },
@@ -1430,7 +1430,7 @@
                 "key": "entry_point",
                 "type": "string",
                 "description": "Where the user started attaching the file",
-                "enum": ["attachment_menu", "new_chat_hint", "share"]
+                "enum": ["attachment_menu", "new_chat_hint", "share", "paste"]
             }
         ]
     },

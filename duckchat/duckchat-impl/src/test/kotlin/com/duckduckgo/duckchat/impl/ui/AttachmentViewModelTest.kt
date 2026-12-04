@@ -923,7 +923,7 @@ class AttachmentViewModelTest {
         val file = aFileAttachment()
         fileAttachmentProcessor.givenProcessFileReturns(fileUri, file)
 
-        viewModel.onMixedAttachmentsPicked(listOf(fileUri))
+        viewModel.onMixedAttachmentsPicked(listOf(fileUri), AttachmentViewModel.ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
         advanceUntilIdle()
 
         assertEquals(1, viewModel.attachmentState.value.files.size)
@@ -1094,7 +1094,7 @@ class AttachmentViewModelTest {
         val imageUri: Uri = mock()
         whenever(contentResolver.getType(imageUri)).thenReturn("image/jpeg")
 
-        viewModel.onMixedAttachmentsPicked(listOf(imageUri))
+        viewModel.onMixedAttachmentsPicked(listOf(imageUri), AttachmentViewModel.ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
         advanceUntilIdle()
 
         assertTrue(viewModel.attachmentState.value.files.isEmpty())
@@ -1112,7 +1112,7 @@ class AttachmentViewModelTest {
         fileAttachmentProcessor.givenProcessFileReturns(fileUri, file)
         whenever(contentResolver.openInputStream(imageUri)).thenReturn(null)
 
-        viewModel.onMixedAttachmentsPicked(listOf(imageUri, fileUri))
+        viewModel.onMixedAttachmentsPicked(listOf(imageUri, fileUri), AttachmentViewModel.ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
         advanceUntilIdle()
 
         assertEquals(1, viewModel.attachmentState.value.files.size)
@@ -1126,7 +1126,7 @@ class AttachmentViewModelTest {
         val uri: Uri = mock()
         whenever(contentResolver.getType(uri)).thenReturn("application/pdf")
 
-        viewModel.onMixedAttachmentsPicked(listOf(uri))
+        viewModel.onMixedAttachmentsPicked(listOf(uri), AttachmentViewModel.ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
         advanceUntilIdle()
 
         assertTrue(viewModel.attachmentState.value.files.isEmpty())
@@ -1141,7 +1141,7 @@ class AttachmentViewModelTest {
         val file = aFileAttachment()
         fileAttachmentProcessor.givenProcessFileReturns(uri, file)
 
-        viewModel.onMixedAttachmentsPicked(listOf(uri))
+        viewModel.onMixedAttachmentsPicked(listOf(uri), AttachmentViewModel.ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
         advanceUntilIdle()
 
         assertEquals(1, viewModel.attachmentState.value.files.size)
@@ -1367,6 +1367,62 @@ class AttachmentViewModelTest {
         advanceUntilIdle()
 
         verify(duckChatPixels).fireFileValidationFailed(eq("other"), any(), eq(AttachmentEntryPoint.SHARE))
+    }
+
+    @Test
+    fun whenImagePastedFromAnotherAppThenItIsAttachedWithPasteSource() = runTest {
+        givenPasteAttachments(enabled = true)
+        val uri = givenCopiedImage("content://media/external/images/media/1")
+
+        val consumed = viewModel.onContentPasted(listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(consumed)
+        assertEquals(1, viewModel.attachmentState.value.images.size)
+        verify(duckChatPixels).fireImageAttached(eq("paste"), any())
+    }
+
+    @Test
+    fun whenFilePastedFromOwnProviderThenItIsDropped() = runTest {
+        givenPasteAttachments(enabled = true)
+        val uri = givenSharedPdf("content://com.duckduckgo.provider/private.pdf", providerPackage = ownPackage)
+
+        viewModel.onContentPasted(listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+    }
+
+    @Test
+    fun whenPasteAttachmentsDisabledThenPastedFileIsNotConsumed() = runTest {
+        givenPasteAttachments(enabled = false)
+        val uri = givenSharedPdf("content://com.other.app.provider/doc.pdf", providerPackage = "com.other.app")
+
+        val consumed = viewModel.onContentPasted(listOf(uri))
+        advanceUntilIdle()
+
+        assertFalse(consumed)
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+    }
+
+    private fun givenPasteAttachments(enabled: Boolean) {
+        val toggle: Toggle = mock<Toggle>().also { whenever(it.isEnabled()).thenReturn(enabled) }
+        whenever(duckChatFeature.nativeInputPasteAttachments()).thenReturn(toggle)
+        viewModel = buildViewModel()
+    }
+
+    private fun givenCopiedImage(rawUri: String): Uri {
+        val uri = Uri.parse(rawUri)
+        val contentResolver: android.content.ContentResolver = mock()
+        val packageManager: android.content.pm.PackageManager = mock()
+        whenever(context.contentResolver).thenReturn(contentResolver)
+        whenever(context.packageManager).thenReturn(packageManager)
+        whenever(context.packageName).thenReturn(ownPackage)
+        whenever(contentResolver.getType(uri)).thenReturn("image/png")
+        whenever(contentResolver.openInputStream(uri)).thenReturn(java.io.ByteArrayInputStream(ByteArray(8)))
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        modelStateFlow.value = ModelState(models = listOf(aModel(id = "m1", supportsImageUpload = true)), selectedModelId = "m1")
+        return uri
     }
 
     private fun givenImageDecodes(): Uri {

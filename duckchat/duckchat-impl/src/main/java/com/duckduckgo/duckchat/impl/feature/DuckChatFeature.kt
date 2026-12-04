@@ -117,6 +117,13 @@ interface DuckChatFeature {
     fun nativeInputPastedText(): Toggle
 
     /**
+     * @return `true` when an image or file pasted into the native Duck.ai input becomes an attachment.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun nativeInputPasteAttachments(): Toggle
+
+    /**
      * @return `true` when the Input Screen onboarding wide event should be sent
      * If the remote feature is not present defaults to `internal`
      */
