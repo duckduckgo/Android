@@ -20,7 +20,6 @@ import android.annotation.SuppressLint
 import android.text.Editable
 import android.view.View
 import android.widget.ImageView
-import androidx.annotation.DrawableRes
 import androidx.appcompat.widget.Toolbar
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.postDelayed
@@ -43,6 +42,7 @@ import com.duckduckgo.app.browser.webview.BottomOmnibarBrowserContainerLayoutBeh
 import com.duckduckgo.app.global.model.PrivacyShield
 import com.duckduckgo.app.trackerdetection.model.Entity
 import com.duckduckgo.common.ui.view.KeyboardAwareEditText
+import com.duckduckgo.common.ui.view.bindIncognitoKeyboard
 import com.duckduckgo.common.ui.view.gone
 import com.duckduckgo.common.ui.view.hide
 import com.duckduckgo.common.ui.view.hideKeyboard
@@ -85,6 +85,8 @@ class Omnibar(
         fun onDuckChatButtonPressed(anchor: View)
 
         fun onDuckAISidebarButtonPressed()
+
+        fun onDuckAiBackButtonPressed()
     }
 
     interface FindInPageListener {
@@ -298,7 +300,11 @@ class Omnibar(
         omnibarView.disableViewStateSaving()
     }
 
-    fun configureFindInPage(listener: FindInPageListener) {
+    fun configureFindInPage(
+        listener: FindInPageListener,
+        isIncognitoKeyboardEnabled: () -> Boolean,
+    ) {
+        findInPage.findInPageInput.bindIncognitoKeyboard(isIncognitoKeyboardEnabled)
         // we could move this to the layout once the refactor is do
         findInPage.findInPageInput.setOnFocusChangeListener { _, hasFocus ->
             listener.onFocusChanged(hasFocus, findInPage.findInPageInput.text.toString())
@@ -436,9 +442,5 @@ class Omnibar(
 
     fun setMenuHighlighted(highlighted: Boolean) {
         omnibarView.setMenuHighlighted(highlighted)
-    }
-
-    fun configureBrowserMenuIcon(@DrawableRes resId: Int) {
-        omnibarView.setMenuIcon(resId)
     }
 }

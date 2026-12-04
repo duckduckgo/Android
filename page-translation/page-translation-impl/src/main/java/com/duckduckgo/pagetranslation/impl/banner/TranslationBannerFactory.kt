@@ -21,19 +21,18 @@ import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
-import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferSource
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import javax.inject.Inject
 
 class TranslationBannerFactory @Inject constructor(
-    private val offerSource: TranslationOfferSource,
+    private val progressSource: BannerProgressSource,
     private val tabTranslation: TabTranslation,
     private val deviceLanguages: DeviceLanguages,
     private val dispatchers: DispatcherProvider,
 ) {
     fun create(context: Context): TranslationBannerView {
         val controller = BannerController(
-            offerSource = offerSource,
+            progressSource = progressSource,
             tabTranslation = tabTranslation,
             timeoutMillis = recommendedTimeoutMillis(context),
         )

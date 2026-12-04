@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Отсканируйте QR-код для синхронизации</string>
     <string name="sync_simplified_scanner_camera_header_body">Откройте <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b>\n<annotation type="gap">\n</annotation>и перейдите в раздел <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Синхронизировать с другим устройством</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Открой <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b>\n<annotation type="gap">\n</annotation>перейди по адресу <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Открой <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b>\n<annotation type="gap">\n</annotation>перейди по адресу <b><annotation type="url">%1$s</annotation></b>, чтобы получить QR код.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Понятно</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo требуется доступ к твоей камере.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Для сканирования QR-кода требуется разрешение на доступ к камере.</string>
@@ -362,10 +362,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Активность устройств</string>
     <string name="syncAuditLogListLabel">Последние синхронизированные или удаленные устройства:</string>
-    <string name="syncAuditLogError">Данные об активности устройств временно недоступны</string>
+    <string name="syncAuditLogErrorV2">Активность устройств временно недоступна.</string>
     <string name="syncAuditLogLoadMoreError">Данные о более ранней активности временно недоступны. Нажмите, чтобы повторить.</string>
     <string name="syncAuditLogEmpty">Недавней активности пока нет</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Синхронизировано только это устройство</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Синхронизировано только это устройство.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Синхронизировано</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Удалено</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -384,12 +384,12 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Новые синхронизированные устройства</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Новое синхронизированное устройство</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Новые синхронизированные устройства</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Этот телефон синхронизирован с другим устройством</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Этот телефон синхронизирован с %1$d устройством</item>
-        <item quantity="few">Этот телефон синхронизирован с %1$d устройствами</item>
-        <item quantity="many">Этот телефон синхронизирован с %1$d устройствами</item>
-        <item quantity="other">Этот телефон синхронизирован с %1$d устройствами</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Этот телефон синхронизирован с другим устройством.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Этот телефон синхронизирован с %1$d устройством.</item>
+        <item quantity="few">Этот телефон синхронизирован с %1$d устройствами.</item>
+        <item quantity="many">Этот телефон синхронизирован с %1$d устройствами.</item>
+        <item quantity="other">Этот телефон синхронизирован с %1$d устройствами.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Только что</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

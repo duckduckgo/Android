@@ -400,6 +400,20 @@ cmd_scroll() {
   done
 }
 
+# Swipes across an element's width, as a finger does: left starts on its right side. The default 80 ms is a quick fling.
+cmd_swipe() {
+  local sel="${1:?usage: verify.sh swipe <selector> left|right [ms]}" dir="${2:?usage: verify.sh swipe <selector> left|right [ms]}" ms="${3:-80}" b l t r bt y w
+  [[ "$dir" == left || "$dir" == right ]] || die "usage: verify.sh swipe <selector> left|right [ms]"
+  b="$(lp get "$sel" 1 | python3 -I -c 'import json, re, sys; print(*re.findall(r"-?\d+", json.load(sys.stdin).get("bounds") or ""))')" \
+    || die "not on screen: $sel"
+  read -r l t r bt <<<"$b"
+  [[ -n "$bt" ]] || die "no bounds for $sel"
+  y=$(((t + bt) / 2)); w=$((r - l))
+  if [[ "$dir" == left ]]; then a shell input swipe $((l + w * 8 / 10)) "$y" $((l + w * 2 / 10)) "$y" "$ms"
+  else a shell input swipe $((l + w * 2 / 10)) "$y" $((l + w * 8 / 10)) "$y" "$ms"; fi
+  echo "swiped $sel $dir in ${ms} ms"
+}
+
 # The resumed activity's class name, for example SettingsActivity. Prints "-" when another app is in front.
 cmd_where() {
   local dump top
@@ -482,11 +496,22 @@ cmd_record() {
     start)
       local name="${2:?usage: verify.sh record start <name>.mp4}"
       [[ -f "$d/record" ]] && cmd_record stop >/dev/null
+      # Some OEM builds (OnePlus OxygenOS) deny the shell user screenrecord (exit 127, "inaccessible"); only then
+      # film from the host with scrcpy, which needs no on-device binary. Every other device keeps screenrecord.
+      if [[ "$(a shell 'screenrecord --help >/dev/null 2>&1; echo $?' | tr -d '\r')" == 127 ]] && command -v scrcpy >/dev/null; then
+        ( exec scrcpy -s "$s" --no-playback --no-window --no-audio --time-limit 170 --record "$(evidence_dir)/$name" >/dev/null 2>&1 ) &
+        echo "$! $name scrcpy" > "$d/record"; echo "recording $name (scrcpy)"; return
+      fi
       ( "$ADB" -s "$s" shell screenrecord --time-limit 170 "/sdcard/verify-$name" >/dev/null 2>&1 ) &
       echo "$! $name" > "$d/record"; echo "recording $name" ;;
     stop)
       [[ -f "$d/record" ]] || { echo "not recording"; return; }
-      local pid name; read -r pid name < "$d/record"
+      local pid name how; read -r pid name how < "$d/record"
+      if [[ "$how" == scrcpy ]]; then
+        kill -TERM "$pid" 2>/dev/null || true
+        for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+        rm -f "${d:?}/record"; echo "$(evidence_dir)/$name"; return
+      fi
       a shell pkill -INT screenrecord >/dev/null 2>&1 || true
       for _ in $(seq 1 10); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
       sleep 1
@@ -681,7 +706,7 @@ cmd_cleanup() {
 }
 
 case "${1:-}" in
-  devices|use|on|each|boot|build|install|doctor|tap|type|key|scroll|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
+  devices|use|on|each|boot|build|install|doctor|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
   *) cat >&2 <<EOF
 usage: verify.sh devices                      attached devices and AVDs on this machine
        verify.sh use <serial>...              choose the device(s) to verify on
@@ -693,6 +718,7 @@ usage: verify.sh devices                      attached devices and AVDs on this 
        verify.sh tap <selector> [--index N]   selector: id:X, text:X, text~:X, desc:X, desc~:X
        verify.sh type <selector> <text>       focus, clear and type into a native field
        verify.sh key back|home|enter|tab      verify.sh scroll up|down [times]
+       verify.sh swipe <selector> left|right [ms]   a quick horizontal fling across an element
        verify.sh assert visible|not-visible <selector> | text <selector> <expected> | where <Activity>
        verify.sh wait <selector> [secs]       verify.sh where
        verify.sh ui | layout | windows | text [<id>] | checked <id> [index]

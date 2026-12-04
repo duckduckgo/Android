@@ -29,7 +29,7 @@ import javax.inject.Inject
 
 interface TranslationOfferRules {
     /**
-     * Decides what to offer for the page described by the parameters.
+     * Decides what to offer for the page described by the parameters: [TranslationOffer.Translate] or [TranslationOffer.None].
      *
      * @param content What the tab currently shows.
      * @param detection Null while detection isn't available yet, e.g. the main frame hasn't finished loading.
@@ -62,11 +62,12 @@ class RealTranslationOfferRules @Inject constructor(
         val preferred = languages.firstOrNull() ?: return TranslationOffer.None
 
         if (detected == preferred) return TranslationOffer.None
+        val pair = LanguagePair(detected, preferred)
         // a pair listed in the manifest is offered even if its language pack isn't installed yet, the download sheet installs it
-        if (manifestStore.readManifest()?.getModel(LanguagePair(detected, preferred)) == null) return TranslationOffer.None
+        if (manifestStore.readManifest()?.getModel(pair) == null) return TranslationOffer.None
 
         val bannerAllowed = detected !in languages && !bannerSuppressed && (preferencesStore.askToTranslatePages.firstOrNull() ?: true)
-        return if (bannerAllowed) TranslationOffer.BannerAndMenuRow else TranslationOffer.MenuRowOnly
+        return TranslationOffer.Translate(pair, withBanner = bannerAllowed)
     }
 
     private fun String.baseLanguage(): String = substringBefore('-').substringBefore('_').lowercase()

@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Skenē kvadrātkodu, lai sinhronizētu</string>
     <string name="sync_simplified_scanner_camera_header_body">Atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b>\n<annotation type="gap">\n</annotation>un dodies uz <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinhronizēt ar citu ierīci</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo datoriem</annotation></b>\n<annotation type="gap">\n</annotation>Dodies uz <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo datoriem</annotation></b>\n<annotation type="gap">\n</annotation>Dodies uz <b><annotation type="url">%1$s</annotation></b>, lai iegūtu kvadrātkodu.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Sapratu</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo ir nepieciešama piekļuve tavai kamerai.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Lai skenētu kvadrātkodu, nepieciešama atļauja piekļūt kamerai.</string>
@@ -362,10 +362,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Ierīces darbības</string>
     <string name="syncAuditLogListLabel">Pēdējās sinhronizētās vai noņemtās ierīces:</string>
-    <string name="syncAuditLogError">Pašlaik nevar parādīt ierīču darbību vēsturi</string>
+    <string name="syncAuditLogErrorV2">Informācija par ierīces darbībām īslaicīgi nav pieejama.</string>
     <string name="syncAuditLogLoadMoreError">Pašlaik nevar parādīt agrākās darbības. Pieskaries, lai mēģinātu vēlreiz.</string>
     <string name="syncAuditLogEmpty">Pēdējā laikā nav reģistrēta neviena darbība</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sinhronizēta ir tikai šī ierīce</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sinhronizēta ir tikai šī ierīce.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Sinhronizēts</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Noņemts</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -383,11 +383,11 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Jaunas sinhronizētas ierīces</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Jauna sinhronizēta ierīce</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Jaunas sinhronizētas ierīces</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Šis tālrunis ir sinhronizēts ar citu ierīci</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="zero">Šis tālrunis ir sinhronizēts ar %1$d ierīcēm</item>
-        <item quantity="one">Šis tālrunis ir sinhronizēts ar %1$d ierīci</item>
-        <item quantity="other">Šis tālrunis ir sinhronizēts ar %1$d ierīcēm</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Šis tālrunis ir sinhronizēts ar citu ierīci.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="zero">Šis tālrunis ir sinhronizēts ar %1$d ierīcēm.</item>
+        <item quantity="one">Šis tālrunis ir sinhronizēts ar %1$d ierīci.</item>
+        <item quantity="other">Šis tālrunis ir sinhronizēts ar %1$d ierīcēm.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Tikko</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

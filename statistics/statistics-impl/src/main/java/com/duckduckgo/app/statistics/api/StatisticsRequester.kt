@@ -31,13 +31,20 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import io.reactivex.Observable
 import io.reactivex.schedulers.Schedulers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority.INFO
 import logcat.LogPriority.VERBOSE
 import logcat.LogPriority.WARN
 import logcat.logcat
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
@@ -52,6 +59,10 @@ class StatisticsRequester @Inject constructor(
     private val deviceInfo: DeviceInfo,
 ) : StatisticsUpdater {
 
+    private val atbInitializationInFlight = AtomicBoolean(false)
+
+    private val searchRefreshLock = Mutex()
+
     /**
      * This should only be called after AppInstallationReferrerStateListener has had a chance to
      * consume referer data
@@ -60,7 +71,13 @@ class StatisticsRequester @Inject constructor(
     override fun initializeAtb() {
         logcat(INFO) { "Initializing ATB" }
 
+        if (!atbInitializationInFlight.compareAndSet(false, true)) {
+            logcat(VERBOSE) { "Atb initialization already in progress" }
+            return
+        }
+
         if (store.hasInstallationStatistics) {
+            atbInitializationInFlight.set(false)
             logcat(VERBOSE) { "Atb already initialized" }
 
             val storedAtb = store.atb
@@ -74,31 +91,37 @@ class StatisticsRequester @Inject constructor(
             return
         }
 
-        service
-            .atb(
-                isTablet = isTabletSignal(),
-                email = emailSignInState(),
-            )
-            .subscribeOn(Schedulers.io())
-            .flatMap {
-                val atb = Atb(it.version)
-                logcat(INFO) { "$atb" }
-                store.saveAtb(atb)
-                val atbWithVariant = atb.formatWithVariant(variantManager.getVariantKey())
+        try {
+            service
+                .atb(
+                    isTablet = isTabletSignal(),
+                    email = emailSignInState(),
+                )
+                .subscribeOn(Schedulers.io())
+                .flatMap {
+                    val atb = Atb(it.version)
+                    logcat(INFO) { "$atb" }
+                    store.saveAtb(atb)
+                    val atbWithVariant = atb.formatWithVariant(variantManager.getVariantKey())
 
-                logcat(INFO) { "Initialized ATB: $atbWithVariant" }
-                service.exti(atbWithVariant, isTablet = isTabletSignal())
-            }
-            .subscribe(
-                {
-                    logcat { "Atb initialization succeeded" }
-                    plugins.getPlugins().forEach { it.onAppAtbInitialized() }
-                },
-                {
-                    store.clearAtb()
-                    logcat(WARN) { "Atb initialization failed ${it.localizedMessage}" }
-                },
-            )
+                    logcat(INFO) { "Initialized ATB: $atbWithVariant" }
+                    service.exti(atbWithVariant, isTablet = isTabletSignal())
+                }
+                .doFinally { atbInitializationInFlight.set(false) }
+                .subscribe(
+                    {
+                        logcat { "Atb initialization succeeded" }
+                        plugins.getPlugins().forEach { it.onAppAtbInitialized() }
+                    },
+                    {
+                        store.clearAtb()
+                        logcat(WARN) { "Atb initialization failed ${it.localizedMessage}" }
+                    },
+                )
+        } catch (e: Throwable) {
+            atbInitializationInFlight.set(false)
+            throw e
+        }
     }
 
     private fun storedAtbFormatNeedsCorrecting(storedAtb: Atb): Boolean =
@@ -113,25 +136,7 @@ class StatisticsRequester @Inject constructor(
         }
 
         appCoroutineScope.launch(dispatchers.io()) {
-            val oldSearchAtb = store.searchRetentionAtb ?: atb.version
-
-            refreshRetentionAtb(
-                atb = atb,
-                oldRetentionAtb = oldSearchAtb,
-                logLabel = "Search",
-                updateCall = { fullAtb, retentionAtb, email ->
-                    service.updateSearchAtb(
-                        atb = fullAtb,
-                        retentionAtb = retentionAtb,
-                        isTablet = isTabletSignal(),
-                        email = email,
-                    )
-                },
-                onSuccess = { updatedAtb ->
-                    store.searchRetentionAtb = updatedAtb.version
-                    plugins.getPlugins().forEach { plugin -> plugin.onSearchRetentionAtbRefreshed(oldSearchAtb, updatedAtb.version) }
-                },
-            )
+            refreshSearchAtb(isWebSearch = true)
         }
     }
 
@@ -165,7 +170,45 @@ class StatisticsRequester @Inject constructor(
                     }
                 },
             )
+
+            refreshSearchAtb(isWebSearch = false)
         }
+    }
+
+    private suspend fun refreshSearchAtb(isWebSearch: Boolean) = searchRefreshLock.withLock {
+        val atb = store.atb ?: return@withLock
+        val oldSearchAtb = store.searchRetentionAtb ?: atb.version
+        val fullAtb = atb.formatWithVariant(variantManager.getVariantKey())
+        logcat(INFO) { "Search atb refresh request: atb=$fullAtb set_atb=$oldSearchAtb" }
+
+        try {
+            val updatedAtb = service.updateSearchAtb(
+                atb = fullAtb,
+                retentionAtb = oldSearchAtb,
+                isTablet = isTabletSignal(),
+                email = emailSignInState(),
+            ).subscribeOn(Schedulers.io()).awaitFirst()
+
+            logcat(VERBOSE) { "Search atb refresh succeeded, latest atb is ${updatedAtb.version}" }
+            store.searchRetentionAtb = updatedAtb.version
+            plugins.getPlugins().forEach { plugin -> plugin.onSearchRetentionAtbRefreshed(oldSearchAtb, updatedAtb.version) }
+            if (isWebSearch) {
+                plugins.getPlugins().forEach { plugin -> plugin.onWebSearchRetentionAtbRefreshed(oldSearchAtb, updatedAtb.version) }
+            }
+            storeUpdateVersionIfPresent(updatedAtb)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            logcat(VERBOSE) { "Search atb refresh failed with error ${e.localizedMessage}" }
+        }
+    }
+
+    private suspend fun <T : Any> Observable<T>.awaitFirst(): T = suspendCancellableCoroutine { continuation ->
+        val subscription = firstOrError().subscribe(
+            { continuation.resume(it) },
+            { continuation.resumeWithException(it) },
+        )
+        continuation.invokeOnCancellation { subscription.dispose() }
     }
 
     @SuppressLint("CheckResult")

@@ -28,6 +28,7 @@ import androidx.work.WorkInfo.State.FAILED
 import androidx.work.WorkInfo.State.RUNNING
 import androidx.work.WorkInfo.State.SUCCEEDED
 import androidx.work.WorkManager
+import androidx.work.WorkQuery
 import androidx.work.await
 import androidx.work.workDataOf
 import com.duckduckgo.di.scopes.AppScope
@@ -74,13 +75,26 @@ sealed interface LanguagePackDownloadState {
     }
 }
 
+sealed interface DownloadRequest {
+
+    /** The download [id] was joined or queued. */
+    data class Queued(val id: UUID) : DownloadRequest
+
+    /** Page translation is off or the device isn't supported, so retrying can't help. */
+    data object Unavailable : DownloadRequest
+
+    /** WorkManager couldn't queue the download. */
+    data object Failed : DownloadRequest
+}
+
 interface LanguagePackScheduler {
     /**
      * Joins a running or pending download of the same pair, unless a delete or removal is queued after it.
-     * Otherwise downloads after the pair's pending operations. Returns the id of the download it joined or queued, or null when
-     * page translation is off, the device isn't supported or WorkManager can't queue it.
+     * Otherwise downloads after the pair's pending operations. Returns [DownloadRequest.Queued] with the id of the download it joined
+     * or queued, [DownloadRequest.Unavailable] when page translation is off or the device isn't supported, and [DownloadRequest.Failed]
+     * when WorkManager can't queue it.
      */
-    suspend fun download(pair: LanguagePair): UUID?
+    suspend fun download(pair: LanguagePair): DownloadRequest
 
     /**
      * Starts the download at once, replacing a pending rerun of a download the system stopped.
@@ -110,10 +124,16 @@ interface LanguagePackScheduler {
     fun getDownloadStateFlow(pair: LanguagePair): Flow<LanguagePackDownloadState>
 
     /**
-     * The state of the download [downloadId], which [download] returned. Emits [LanguagePackDownloadState.Idle] once it's canceled,
+     * The state of the download [downloadId], which [download] queued. Emits [LanguagePackDownloadState.Idle] once it's canceled,
      * and a failure when WorkManager can't report it.
      */
     fun getDownloadStateFlow(downloadId: UUID): Flow<LanguagePackDownloadState>
+
+    /**
+     * The pairs whose pack is installed, emitted again whenever a download or an operation on any pack changes state.
+     * Reads the disk on every emission, so collect it off the main thread.
+     */
+    fun getInstalledPairsFlow(): Flow<Set<LanguagePair>>
 }
 
 @ContributesBinding(AppScope::class)
@@ -123,24 +143,26 @@ class RealLanguagePackScheduler @Inject constructor(
     private val deviceSupport: PageTranslationDeviceSupport,
     private val directories: LanguagePackDirectories,
 ) : LanguagePackScheduler {
-    override suspend fun download(pair: LanguagePair): UUID? {
-        if (!canDownload()) return null
+    override suspend fun download(pair: LanguagePair): DownloadRequest {
+        if (!canDownload()) return DownloadRequest.Unavailable
 
         return try {
             val infos = getWorkInfos(pair)
             val newestDownload = infos.getNewestDownload()
-            if (newestDownload != null && !newestDownload.state.isFinished && !infos.hasUninstallAfter(newestDownload)) return newestDownload.id
+            if (newestDownload != null && !newestDownload.state.isFinished && !infos.hasUninstallAfter(newestDownload)) {
+                return DownloadRequest.Queued(newestDownload.id)
+            }
 
             val request = createDownloadRequest(pair)
 
             // the id has no work behind it until the enqueue is written, and its state would read as canceled
             enqueue(pair, request).await()
-            request.id
+            DownloadRequest.Queued(request.id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: RuntimeException) {
             logcat(ERROR) { "Page translation language pack download couldn't be queued: ${e.asLog()}" }
-            null
+            DownloadRequest.Failed
         }
     }
 
@@ -183,6 +205,12 @@ class RealLanguagePackScheduler @Inject constructor(
         workManager.getWorkInfosForUniqueWorkFlow(getWorkName(pair)).map { infos ->
             infos.getNewestDownload()?.toLanguagePackDownloadState() ?: LanguagePackDownloadState.Idle
         }
+
+    override fun getInstalledPairsFlow(): Flow<Set<LanguagePair>> =
+        workManager.getWorkInfosFlow(
+            // WorkManager tags every request with its worker class name
+            WorkQuery.fromTags(LanguagePackDownloadWorker::class.java.name, LanguagePackFileWorker::class.java.name),
+        ).map { directories.getInstalledPairs() }
 
     private suspend fun getWorkInfos(pair: LanguagePair) = workManager.getWorkInfosForUniqueWorkFlow(getWorkName(pair)).firstOrNull().orEmpty()
 

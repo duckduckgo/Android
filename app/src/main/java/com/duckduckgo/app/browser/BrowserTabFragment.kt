@@ -188,7 +188,6 @@ import com.duckduckgo.app.browser.print.CachedPdfPrintDocumentAdapter
 import com.duckduckgo.app.browser.print.PrintDocumentAdapterFactory
 import com.duckduckgo.app.browser.print.PrintInjector
 import com.duckduckgo.app.browser.progressbar.MainFrameCommitNavigationClient
-import com.duckduckgo.app.browser.session.WebViewSessionStorage
 import com.duckduckgo.app.browser.shortcut.ShortcutBuilder
 import com.duckduckgo.app.browser.suggestredirect.RedirectSuggestion
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewGenerator
@@ -387,6 +386,7 @@ import com.duckduckgo.savedsites.impl.dialogs.EditSavedSiteDialogFragment
 import com.duckduckgo.serp.logos.api.SerpLogo
 import com.duckduckgo.serp.logos.api.SerpLogoScreens.EasterEggLogoScreen
 import com.duckduckgo.serp.logos.api.SerpLogos
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import com.duckduckgo.site.permissions.api.SitePermissionsDialogLauncher
 import com.duckduckgo.site.permissions.api.SitePermissionsGrantedListener
 import com.duckduckgo.site.permissions.api.SitePermissionsManager.SitePermissions
@@ -488,9 +488,6 @@ class BrowserTabFragment :
     lateinit var fileDownloader: FileDownloader
 
     @Inject
-    lateinit var webViewSessionStorage: WebViewSessionStorage
-
-    @Inject
     lateinit var shortcutBuilder: ShortcutBuilder
 
     @Inject
@@ -543,6 +540,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var browserMode: BrowserMode
+
+    @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
 
     @Inject
     lateinit var userAgentProvider: UserAgentProvider
@@ -1490,7 +1490,7 @@ class BrowserTabFragment :
                     }
                 },
                 onSearchSubmitted = { query -> onUserSubmittedText(query) },
-                onDuckAiChatSubmitted = { query, modelId, reasoningEffort, selectedTool, imagesJson, filesJson, selectionsJson ->
+                onDuckAiChatSubmitted = { query, modelId, reasoningEffort, selectedTool, imagesJson, filesJson, selectionsJson, pastedJson ->
                     viewModel.onDuckAiChatPromptSubmitted()
                     contentScopeScripts.sendSubscriptionEvent(
                         SubscriptionEventData(
@@ -1518,6 +1518,9 @@ class BrowserTabFragment :
                                         }
                                         if (filesJson != null) {
                                             put("files", filesJson)
+                                        }
+                                        if (pastedJson != null) {
+                                            put("textPasted", pastedJson)
                                         }
                                     },
                                 )
@@ -1806,9 +1809,6 @@ class BrowserTabFragment :
             serpLogoUrl = serpLogoUrl,
         )
         logcat { "BrowserMenu: viewMode ${omnibar.viewMode} render browseMenuState $browseMenuState" }
-        val resId = com.duckduckgo.mobile.android.R.drawable.ic_menu_hamburger_24
-        omnibar.configureBrowserMenuIcon(resId)
-        browserNavigationBarIntegration.configureBrowserMenuIcon(resId)
         bottomSheetMenu?.render(viewState = browseMenuState)
     }
 
@@ -2716,6 +2716,11 @@ class BrowserTabFragment :
         viewModel.onUserSubmittedQuery(url, QueryOrigin.FromBookmark)
     }
 
+    /** Makes the next input this tab opens land on [target], for a tab that is already loaded. */
+    fun armInputModeTarget(target: InputMode) {
+        viewModel.armInputModeTarget(target)
+    }
+
     fun applyNativeInputLaunch(launch: NativeInputLaunch) {
         if (nativeInputManager.isNativeInputShown()) {
             nativeInputManager.applyLaunch(tabId = tabId, launch = launch.toDuckChatLaunch())
@@ -2971,7 +2976,7 @@ class BrowserTabFragment :
             }
 
             is Command.LaunchSyncSetup -> {
-                globalActivityStarter.start(requireContext(), SyncActivityStartSyncFlow(source = null))
+                globalActivityStarter.start(requireContext(), SyncActivityStartSyncFlow(source = "promotion_device_transfer"))
             }
 
             is Command.LaunchSyncPairing -> {
@@ -3008,6 +3013,11 @@ class BrowserTabFragment :
                 // top-only check re-opened UTI on every swipe and stacked NTP content insets.
                 if (!nativeInputManager.isNativeInputShown()) {
                     showNativeInput()
+                } else {
+                    // A hidden tab can keep its input from the way back through the tab switcher. Apply a target armed
+                    // since then here, once the tab is showing: switching while it is off screen cuts the mode animation
+                    // short, and rebuilding the input leaves its enter morph stuck.
+                    viewModel.consumeInputModeTarget()?.let(nativeInputManager::selectInputMode)
                 }
             }
 
@@ -4133,6 +4143,7 @@ class BrowserTabFragment :
                     onFindInPageInputChanged(query)
                 }
             },
+            isIncognitoKeyboardEnabled = { incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode) },
         )
     }
 
@@ -4232,6 +4243,10 @@ class BrowserTabFragment :
                 override fun onDuckAISidebarButtonPressed() {
                     pixel.fire(DuckChatPixelName.DUCK_CHAT_OMNIBAR_SIDEBAR_TAPPED)
                     viewModel.onDuckChatSidebarButtonPressed()
+                }
+
+                override fun onDuckAiBackButtonPressed() {
+                    browserActivity?.openSearchNewTabPage()
                 }
             },
         )
@@ -5529,6 +5544,7 @@ class BrowserTabFragment :
                 mimeType = mimeType,
                 subfolder = Environment.DIRECTORY_DOWNLOADS,
                 browserMode = browserMode,
+                userAgent = webView?.safeSettings?.userAgentString,
             )
 
         if (hasWriteStoragePermission()) {
@@ -5547,6 +5563,7 @@ class BrowserTabFragment :
                 url = url,
                 subfolder = Environment.DIRECTORY_DOWNLOADS,
                 browserMode = browserMode,
+                userAgent = webView?.safeSettings?.userAgentString,
             )
 
         if (hasWriteStoragePermission()) {

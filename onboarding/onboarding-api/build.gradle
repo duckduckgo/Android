@@ -26,6 +26,7 @@ android {
 
 dependencies {
     implementation project(':common-utils')
+    implementation project(':feature-toggles-api')
     implementation AndroidX.core.ktx
     implementation KotlinX.coroutines.core
 }

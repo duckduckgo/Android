@@ -1179,6 +1179,29 @@
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
+    "m_aichat_unified_input_attach_menu_shown": {
+        "description": "The attach menu opened from the attach button in the Unified Input. Baseline for the planned attach menu changes.",
+        "owners": ["malmstein"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
+    "m_aichat_unified_input_attach_menu_item_selected": {
+        "description": "User selected an item in the Unified Input attach menu. Baseline for the planned attach menu changes.",
+        "owners": ["malmstein"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": [
+            "appVersion",
+            "unifiedInputSurface",
+            {
+                "key": "item",
+                "type": "string",
+                "description": "The attach menu item the user selected",
+                "enum": ["camera", "photo_library", "file_picker", "page"]
+            }
+        ]
+    },
     "m_aichat_unified_input_image_removed_count": {
         "description": "User removed an attached image from the Unified Input",
         "owners": ["malmstein"],
@@ -1471,7 +1494,8 @@
             "duckAiPromptPageType",
             "duckAiEntrySource",
             "firstPromptNewInstall",
-            "duckAiModelSource"
+            "duckAiModelSource",
+            "browserMode"
         ]
     },
     "m_aichat_unified_input_prompt_submitted_daily": {
@@ -1507,7 +1531,8 @@
             "duckAiPromptPageType",
             "duckAiEntrySource",
             "firstPromptNewInstall",
-            "duckAiModelSource"
+            "duckAiModelSource",
+            "browserMode"
         ]
     },
     "m_aichat_unified_input_sent_prompt_in_chat_count": {
@@ -1515,14 +1540,14 @@
         "owners": ["malmstein"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
-        "parameters": ["appVersion", "unifiedInputSurface"]
+        "parameters": ["appVersion", "unifiedInputSurface", "browserMode"]
     },
     "m_aichat_unified_input_sent_prompt_in_chat_daily": {
         "description": "(Daily Pixel) User submitted a prompt from the Unified Input while in a Duck.ai chat context. Fires alongside m_aichat_unified_input_prompt_submitted_daily.",
         "owners": ["malmstein"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
-        "parameters": ["appVersion", "unifiedInputSurface"]
+        "parameters": ["appVersion", "unifiedInputSurface", "browserMode"]
     },
     "m_aichat_unified_input_stop_generation_tapped": {
         "description": "User tapped the stop generation button in the Unified Input",
@@ -2041,7 +2066,8 @@
                 "type": "integer",
                 "description": "Minutes since the previous Duck.ai session interaction"
             },
-            "firstPromptNewInstall"
+            "firstPromptNewInstall",
+            "browserMode"
         ]
     },
     "aichat_start_new_conversation": {
@@ -2056,7 +2082,8 @@
                 "type": "integer",
                 "description": "Minutes since the previous Duck.ai session interaction"
             },
-            "firstPromptNewInstall"
+            "firstPromptNewInstall",
+            "browserMode"
         ]
     },
     "aichat_start_new_conversation_button_clicked": {

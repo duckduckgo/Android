@@ -51,9 +51,8 @@ import com.duckduckgo.app.browser.SSLErrorType.UNTRUSTED_HOST
 import com.duckduckgo.app.browser.SSLErrorType.WRONG_HOST
 import com.duckduckgo.app.browser.WebViewErrorResponse.BAD_URL
 import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION
+import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION_REFUSED
 import com.duckduckgo.app.browser.WebViewErrorResponse.OMITTED
-import com.duckduckgo.app.browser.WebViewPixelName.WEB_RENDERER_GONE_CRASH
-import com.duckduckgo.app.browser.WebViewPixelName.WEB_RENDERER_GONE_KILLED
 import com.duckduckgo.app.browser.applinks.AppLinkFeature
 import com.duckduckgo.app.browser.applinks.AppSchemeInterceptionFeature
 import com.duckduckgo.app.browser.certificates.rootstore.CertificateValidationState
@@ -156,6 +155,7 @@ class BrowserWebViewClient @Inject constructor(
     private val pageLoadTimeoutPixels: PageLoadTimeoutPixels,
     private val pageLoadFeature: PageLoadFeature,
     private val appLinkFeature: AppLinkFeature,
+    private val renderProcessGoneReporter: RenderProcessGoneReporter,
 ) : WebViewClient() {
     var webViewClientListener: WebViewClientListener? = null
     var clientProvider: ClientBrandHintProvider? = null
@@ -994,11 +994,7 @@ class BrowserWebViewClient @Inject constructor(
     ): Boolean {
         logcat(WARN) { "onRenderProcessGone. Did it crash? ${detail?.didCrash()}" }
         val didCrash = detail?.didCrash() == true
-        if (didCrash) {
-            pixel.fire(WEB_RENDERER_GONE_CRASH)
-        } else {
-            pixel.fire(WEB_RENDERER_GONE_KILLED)
-        }
+        renderProcessGoneReporter.onRenderProcessGone(didCrash)
 
         // Not url-scoped, and not gated on the cycle: a dead renderer ends whatever load it was running.
         navigationId?.let { loadNavigationId ->
@@ -1159,6 +1155,8 @@ class BrowserWebViewClient @Inject constructor(
                 "net::ERR_INTERNET_DISCONNECTED" -> CONNECTION
                 else -> OMITTED
             }
+        } else if (error.errorCode == ERROR_CONNECT && error.description == "net::ERR_CONNECTION_REFUSED") {
+            CONNECTION_REFUSED
         } else if (error.errorCode == ERROR_FAILED_SSL_HANDSHAKE && error.description == "net::ERR_SSL_PROTOCOL_ERROR") {
             WebViewErrorResponse.SSL_PROTOCOL_ERROR
         } else {
@@ -1256,6 +1254,7 @@ enum class WebViewErrorResponse(
 ) {
     BAD_URL(R.string.webViewErrorBadUrl),
     CONNECTION(R.string.webViewErrorNoConnection),
+    CONNECTION_REFUSED(R.string.webViewErrorConnectionRefused),
     OMITTED(R.string.webViewErrorNoConnection),
     LOADING(R.string.webViewErrorNoConnection),
     SSL_PROTOCOL_ERROR(R.string.webViewErrorSslProtocol),

@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Naskenuj QR kód.</string>
     <string name="sync_simplified_scanner_camera_header_body">Otevři <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pro počítač</annotation></b>\n<annotation type="gap">\n</annotation>a přejdi do <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchronizace s jiným zařízením</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Otevři <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pro počítač</annotation></b>\n<annotation type="gap">\n</annotation>přejdi na <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Otevři <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pro počítač</annotation></b>\n<annotation type="gap">\n</annotation>přejdi na <b><annotation type="url">%1$s</annotation></b> a zobrazí se ti QR kód.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Rozumím</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo potřebuje přístup k fotoaparátu.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">K naskenování QR kódu je potřeba přístup k fotoaparátu.</string>
@@ -362,10 +362,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Aktivita zařízení</string>
     <string name="syncAuditLogListLabel">Nedávno synchronizovaná nebo odebraná zařízení:</string>
-    <string name="syncAuditLogError">Aktivita zařízení je dočasně nedostupná</string>
+    <string name="syncAuditLogErrorV2">Aktivita zařízení je dočasně nedostupná.</string>
     <string name="syncAuditLogLoadMoreError">Starší aktivita je dočasně nedostupná. Klepnutím to zkusíš znovu.</string>
     <string name="syncAuditLogEmpty">Nemáš žádnou nedávnou aktivitu</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Synchronizováno je jen toto zařízení</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Synchronizováno je jen toto zařízení.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Synchronizováno</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Odebráno</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -384,12 +384,12 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nová synchronizovaná zařízení</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Nové synchronizované zařízení</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nová synchronizovaná zařízení</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Tento telefon se synchronizoval s jiným zařízením</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Tento telefon se synchronizoval s %1$d zařízením</item>
-        <item quantity="few">Tento telefon se synchronizoval s %1$d zařízeními</item>
-        <item quantity="many">Tento telefon se synchronizoval s %1$d zařízeními</item>
-        <item quantity="other">Tento telefon se synchronizoval s %1$d zařízeními</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Tento telefon se synchronizoval s jiným zařízením.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Tento telefon se synchronizoval s %1$d zařízením.</item>
+        <item quantity="few">Tento telefon se synchronizoval s %1$d zařízeními.</item>
+        <item quantity="many">Tento telefon se synchronizoval s %1$d zařízeními.</item>
+        <item quantity="other">Tento telefon se synchronizoval s %1$d zařízeními.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Právě teď</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

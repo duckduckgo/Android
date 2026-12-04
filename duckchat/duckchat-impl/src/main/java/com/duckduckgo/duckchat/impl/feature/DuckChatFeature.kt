@@ -110,6 +110,13 @@ interface DuckChatFeature {
     fun nativeInputNavBar(): Toggle
 
     /**
+     * @return `true` when a long plain-text paste into the native Duck.ai input becomes a pasted-text attachment.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun nativeInputPastedText(): Toggle
+
+    /**
      * @return `true` when the Input Screen onboarding wide event should be sent
      * If the remote feature is not present defaults to `internal`
      */
@@ -148,6 +155,9 @@ interface DuckChatFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun supportsSyncChatsDeletion(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun syncChatsPatchBatching(): Toggle
 
     /**
      * @return `true` when the tab attachment feature (@-mention tabs in chat) is enabled
@@ -365,4 +375,12 @@ interface DuckChatFeature {
 
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun userDefaultModel(): Toggle
+
+    /**
+     * @return `true` when the native input uses the simplified prompt box. Shares its name with the iOS flag
+     * so both platforms read the same remote config key.
+     * If the remote feature is not present defaults to `false`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun unifiedToggleInputSimplifiedPromptBox(): Toggle
 }

@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Nuskaitykite QR kodą, kad sinchronizuotumėte</string>
     <string name="sync_simplified_scanner_camera_header_body">Atidarykite <annotation type="icon">￼</annotation> <b><annotation type="highlight">„DuckDuckGo“ kompiuteriui</annotation></b>\n<annotation type="gap">\n</annotation>ir eikite į <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinchronizuoti su kitu įrenginiu</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Atidaryk <annotation type="icon">￼</annotation> <b><annotation type="highlight">„DuckDuckGo“ kompiuteriui</annotation></b>\n<annotation type="gap">\n</annotation>eik į <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Atidaryk <annotation type="icon">￼</annotation> <b><annotation type="highlight">„DuckDuckGo“ kompiuteriui</annotation></b>\n<annotation type="gap">\n</annotation>eik į <b><annotation type="url">%1$s</annotation></b>, kad gautum greitojo atsakymo (angl. „Quick Response“, QR) kodą.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Supratau</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">„DuckDuckGo“ reikia pasiekti jūsų kamerą.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">QR kodui nuskaityti reikia leidimo naudoti kamerą.</string>
@@ -362,10 +362,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Įrenginių veikla</string>
     <string name="syncAuditLogListLabel">Pastarieji sinchronizuoti arba pašalinti įrenginiai:</string>
-    <string name="syncAuditLogError">Įrenginio veikla laikinai nepasiekiama</string>
+    <string name="syncAuditLogErrorV2">Įrenginio veikla laikinai nepasiekiama.</string>
     <string name="syncAuditLogLoadMoreError">Ankstesnė veikla laikinai nepasiekiama. Paliesk, kad bandytum dar kartą.</string>
     <string name="syncAuditLogEmpty">Naujos veiklos nėra</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sinchronizuotas tik šis įrenginys</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sinchronizuojamas tik šis įrenginys.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Sinchronizuota</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Pašalintas</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -384,12 +384,12 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nauji sinchronizuoti įrenginiai</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Naujas sinchronizuotas įrenginys</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nauji sinchronizuoti įrenginiai</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Šis telefonas sinchronizavosi su kitu įrenginiu</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Šis telefonas sinchronizuotas su %1$d įrenginiu</item>
-        <item quantity="few">Šis telefonas sinchronizuotas su %1$d įrenginiais</item>
-        <item quantity="many">Šis telefonas sinchronizuotas su %1$d įrenginio</item>
-        <item quantity="other">Šis telefonas sinchronizuotas su %1$d įrenginių</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Šis telefonas sinchronizuotas su kitu įrenginiu.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Šis telefonas sinchronizuotas su %1$d įrenginiu.</item>
+        <item quantity="few">Šis telefonas sinchronizuotas su %1$d įrenginiais.</item>
+        <item quantity="many">Šis telefonas sinchronizuotas su %1$d įrenginio.</item>
+        <item quantity="other">Šis telefonas sinchronizuotas su %1$d įrenginių.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Ką tik</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

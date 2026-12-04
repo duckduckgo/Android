@@ -108,6 +108,7 @@ class NativeInputCallbacks(
         imagesJson: JSONArray?,
         filesJson: JSONArray?,
         selectionsJson: JSONArray?,
+        pastedJson: JSONArray?,
     ) -> Unit,
     val onChatSuggestionSelected: (String) -> Unit,
     val duckAiEntryPointResolver: (DuckChatEntryPoint) -> DuckChatEntryPoint = { it },
@@ -153,6 +154,9 @@ interface NativeInputManager {
 
     /** True when the widget is shown and its text field has focus. */
     fun hasInputFocus(): Boolean
+
+    /** Switches the widget already shown to [mode]. No-op when no widget is shown. */
+    fun selectInputMode(mode: InputMode)
 
     fun showNativeInput(
         tabId: String,
@@ -351,6 +355,15 @@ class RealNativeInputManager @Inject constructor(
         voiceSearchAvailability.observeVoiceSearchAvailability()
             .onEach { omnibarWidget()?.let { widget -> updateVoiceButtons(widget) } }
             .launchIn(lifecycleOwner.lifecycleScope)
+    }
+
+    override fun selectInputMode(mode: InputMode) {
+        if (!::rootView.isInitialized) return
+        val widget = omnibarWidget() ?: return
+        when (mode) {
+            InputMode.DUCK_AI -> widget.selectChatTab()
+            InputMode.SEARCH -> widget.selectSearchTab()
+        }
     }
 
     override fun isNativeInputShown(): Boolean {
@@ -942,6 +955,7 @@ class RealNativeInputManager @Inject constructor(
                     val imagesJson = widget.getImageAttachmentsJson()
                     val filesJson = widget.getFileAttachmentsJson()
                     val selectionsJson = widget.getTextSelectionsJson()
+                    val pastedJson = widget.getPastedTextsJson()
                     widget.text = ""
                     widget.clearAttachments()
                     callbacks.onDuckAiChatSubmitted(
@@ -952,6 +966,7 @@ class RealNativeInputManager @Inject constructor(
                         imagesJson,
                         filesJson,
                         selectionsJson,
+                        pastedJson,
                     )
                     widget.clearSelectedTool()
                     widget.onPromptSubmitted()

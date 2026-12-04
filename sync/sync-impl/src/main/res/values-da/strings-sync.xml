@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Scan QR- kode for at synkronisere</string>
     <string name="sync_simplified_scanner_camera_header_body">Åbn <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo til computer</annotation></b>\n<annotation type="gap">\n</annotation>og gå til <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synkroniser med  en anden enhed</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Åbn <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo til computer</annotation></b>\n<annotation type="gap">\n</annotation>gå til <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Åbn <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo til computer</annotation></b>\n<annotation type="gap">\n</annotation>gå til <b><annotation type="url">%1$s</annotation></b> for at få QR-koden.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Forstået</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo skal have adgang til dit kamera.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Der kræves kameratilladelse for at scanne QR-koden.</string>
@@ -362,10 +362,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Enhedsaktivitet</string>
     <string name="syncAuditLogListLabel">Senest synkroniserede eller fjernede enheder:</string>
-    <string name="syncAuditLogError">Enhedsaktivitet er midlertidigt utilgængelig</string>
+    <string name="syncAuditLogErrorV2">Enhedsaktivitet er midlertidigt utilgængelig.</string>
     <string name="syncAuditLogLoadMoreError">Ældre aktivitet er midlertidigt utilgængelig. Tryk for at prøve igen.</string>
     <string name="syncAuditLogEmpty">Du har ingen nylig aktivitet</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Kun denne enhed er synkroniseret</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Kun denne enhed er synkroniseret.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Synkroniseret</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Fjernet</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -382,10 +382,10 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nye synkroniserede enheder</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Ny synkroniseret enhed</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nye synkroniserede enheder</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Denne telefon er blevet synkroniseret med en anden enhed</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Denne telefon er blevet synkroniseret med %1$d enhed</item>
-        <item quantity="other">Denne telefon er blevet synkroniseret med %1$d enheder</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Denne telefon er blevet synkroniseret med en anden enhed.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Denne telefon er blevet synkroniseret med %1$d enhed.</item>
+        <item quantity="other">Denne telefon er blevet synkroniseret med %1$d enheder.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Lige nu</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

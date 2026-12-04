@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Scanează codul QR pentru sincronizare</string>
     <string name="sync_simplified_scanner_camera_header_body">Deschide <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pentru desktop</annotation></b>\n<annotation type="gap">\n</annotation>și accesează <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sincronizează cu un alt dispozitiv</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Deschide <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pentru desktop</annotation></b>\n<annotation type="gap">\n</annotation>accesează <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Deschide <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pentru desktop</annotation></b>\n<annotation type="gap">\n</annotation>accesează <b><annotation type="url">%1$s</annotation></b> pentru a obține codul QR.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Am înțeles</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo are nevoie de acces la cameră.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Sunt necesare permisiuni pentru cameră pentru a scana codul QR.</string>
@@ -362,10 +362,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Activitatea dispozitivului</string>
     <string name="syncAuditLogListLabel">Dispozitive sincronizate sau eliminate cel mai recent:</string>
-    <string name="syncAuditLogError">Activitatea dispozitivului este temporar indisponibilă</string>
+    <string name="syncAuditLogErrorV2">Activitatea dispozitivului este temporar indisponibilă.</string>
     <string name="syncAuditLogLoadMoreError">Activitatea mai veche este temporar indisponibilă. Atinge pentru a încerca din nou.</string>
     <string name="syncAuditLogEmpty">Nu ai nicio activitate recentă</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Doar acest dispozitiv este sincronizat</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Doar acest dispozitiv este sincronizat.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Sincronizat</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Eliminat</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -383,11 +383,11 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Dispozitive noi sincronizate</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Dispozitiv nou sincronizat</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Dispozitive noi sincronizate</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Acest telefon s-a sincronizat cu un alt dispozitiv</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Telefonul acesta s-a sincronizat cu %1$d dispozitiv</item>
-        <item quantity="few">Telefonul acesta s-a sincronizat cu %1$d dispozitive</item>
-        <item quantity="other">Telefonul acesta s-a sincronizat cu %1$d de dispozitive</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Acest telefon s-a sincronizat cu un alt dispozitiv.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Telefonul acesta s-a sincronizat cu %1$d dispozitiv.</item>
+        <item quantity="few">Telefonul acesta s-a sincronizat cu %1$d dispozitive.</item>
+        <item quantity="other">Telefonul acesta s-a sincronizat cu %1$d de dispozitive.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Chiar acum</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

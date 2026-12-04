@@ -57,11 +57,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,23 +126,23 @@ class LanguagePackSchedulerTest {
         val queued = scheduler.download(PAIR)
         val joined = scheduler.download(PAIR)
 
-        assertEquals(getActiveWork(PAIR).single().id, queued)
+        assertEquals(DownloadRequest.Queued(getActiveWork(PAIR).single().id), queued)
         assertEquals(queued, joined)
     }
 
     @Test
-    fun returnNoIdWhenItCannotDownload() = runTest {
+    fun returnUnavailableWhenItCannotDownload() = runTest {
         feature.translation().setRawStoredState(State(enable = false))
 
-        assertNull(scheduler.download(PAIR))
+        assertEquals(DownloadRequest.Unavailable, scheduler.download(PAIR))
     }
 
     @Test
-    fun returnNoIdWhenWorkManagerCannotQueueTheDownload() = runTest {
+    fun returnFailedWhenWorkManagerCannotQueueTheDownload() = runTest {
         doThrow(IllegalStateException("database is locked")).whenever(workManager)
             .enqueueUniqueWork(any<String>(), any<ExistingWorkPolicy>(), any<OneTimeWorkRequest>())
 
-        assertNull(scheduler.download(PAIR))
+        assertEquals(DownloadRequest.Failed, scheduler.download(PAIR))
     }
 
     @Test
@@ -153,9 +155,9 @@ class LanguagePackSchedulerTest {
     @Test
     fun reportTheStateOfTheGivenDownloadOnly() = runTest {
         isWorkFinishing = true
-        val finished = scheduler.download(PAIR)!!
+        val finished = (scheduler.download(PAIR) as DownloadRequest.Queued).id
         isWorkFinishing = false
-        val running = scheduler.download(PAIR)!!
+        val running = (scheduler.download(PAIR) as DownloadRequest.Queued).id
 
         assertEquals(LanguagePackDownloadState.Downloaded, scheduler.getDownloadStateFlow(finished).first())
         assertEquals(LanguagePackDownloadState.InProgress(0, 0), scheduler.getDownloadStateFlow(running).first())
@@ -362,6 +364,26 @@ class LanguagePackSchedulerTest {
 
         assertEquals(listOf(BLOCKED), getActiveWork(PAIR).filterNot { it.isDownload() }.map { it.state })
         assertEquals(listOf(PAIR to REMOVE_IF_CORRUPTED), getQueuedOperations())
+    }
+
+    @Test
+    fun installedPairsFlowStartsWithTheInstalledPacks() = runTest {
+        directories.getPackDirectory(PAIR).mkdirs()
+
+        assertEquals(setOf(PAIR), scheduler.getInstalledPairsFlow().first())
+    }
+
+    @Test
+    fun installedPairsFlowReadsTheDiskAgainWhenAnOperationOnAPackChangesState() = runTest {
+        directories.getPackDirectory(PAIR).mkdirs()
+        val installedPairs = mutableListOf<Set<LanguagePair>>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { scheduler.getInstalledPairsFlow().toList(installedPairs) }
+
+        directories.getPackDirectory(OTHER_PAIR).mkdirs()
+        scheduler.confirmDelete(DELETED_PAIR)
+
+        assertEquals(setOf(PAIR, OTHER_PAIR), installedPairs.last())
+        job.cancel()
     }
 
     private fun getActiveWork(pair: LanguagePair): List<WorkInfo> = getAllWork(pair).filterNot { it.state.isFinished }

@@ -948,9 +948,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Пропускане</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Импортиране на пароли от Google</string>
-    <string name="preOnboardingImportPasswordsBody">Google може да Ви помоли да влезете или да въведете паролата си, за да потвърдите.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Импортиране от Google</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Импортирайте паролите си</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Ще ги прехвърля от Google или от друг мениджър на пароли. Може да се наложи да отключите телефона си или да влезете в профила си.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Импортиране на пароли</string>
     <string name="preOnboardingImportCompleteTitle">Импортирането е завършено</string>
     <string name="preOnboardingImportCompleteCta">Продължаване</string>
     <string name="preOnboardingImportCompleteParsingTitle">Импортиране на пароли</string>
@@ -1039,6 +1039,7 @@
     <!-- Error pages -->
     <string name="webViewErrorTitle" instruction="Title shown on the error pages">DuckDuckGo не може да зареди тази страница</string>
     <string name="webViewErrorNoConnection" instruction="Message shown when the page fails to load because the device has no internet connection">Изглежда, че няма връзка с интернет.</string>
+    <string name="webViewErrorConnectionRefused" instruction="Message shown when the website&apos;s server actively refused the connection">Сървърът отказа връзката.</string>
     <string name="webViewErrorBadUrl" instruction="Message shown when the hostname of the website could not be resolved">Не може да бъде намерен сървър с посоченото име на хост.</string>
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Сертификатът за този сървър е невалиден. Възможно е да се свързвате със сървър, който се представя за <b>%1$s</b>, което може да изложи поверителната Ви информация на риск.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Може би имахте предвид <annotation type="redirect_link">^1</annotation>?</string>

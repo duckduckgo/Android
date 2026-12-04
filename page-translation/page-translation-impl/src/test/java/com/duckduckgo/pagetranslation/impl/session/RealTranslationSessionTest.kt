@@ -18,10 +18,15 @@ package com.duckduckgo.pagetranslation.impl.session
 
 import android.webkit.WebView
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
+import com.duckduckgo.pagetranslation.impl.error.Connectivity
+import com.duckduckgo.pagetranslation.impl.error.TranslationError
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.languagepack.DownloadRequest
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDirectories
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
@@ -30,13 +35,17 @@ import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.PageUnit
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.offer.Detection
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferRules
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Downloading
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translating
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -47,6 +56,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
@@ -54,6 +64,9 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 class RealTranslationSessionTest {
     @get:Rule
@@ -68,10 +81,15 @@ class RealTranslationSessionTest {
     private val directories: LanguagePackDirectories = mock { on { getInstalledPairs() } doReturn installedPairs }
     private val downloadStates = MutableStateFlow<LanguagePackDownloadState>(LanguagePackDownloadState.InProgress(0, 0))
     private val scheduler: LanguagePackScheduler = mock {
-        onBlocking { download(PAIR) } doReturn DOWNLOAD_ID
+        onBlocking { download(PAIR) } doReturn DownloadRequest.Queued(DOWNLOAD_ID)
         on { getDownloadStateFlow(DOWNLOAD_ID) } doReturn downloadStates
     }
     private val downloadPrompt: LanguagePackDownloadPrompt = mock { onBlocking { confirmDownload(PAIR) } doReturn true }
+    private var online = true
+    private val connectivity: Connectivity = mock { on { isOnline() } doAnswer { online } }
+    private val errors = mutableListOf<Pair<TranslationError, LanguagePair>>()
+    private val offerRules: TranslationOfferRules = mock()
+    private val offers = mutableListOf<TranslationOffer>()
     private val session = RealTranslationSession(
         timeOrigin = TIME_ORIGIN,
         messaging = messaging,
@@ -80,12 +98,42 @@ class RealTranslationSessionTest {
         directories = directories,
         scheduler = scheduler,
         downloadPrompt = downloadPrompt,
+        offerRules = offerRules,
+        connectivity = connectivity,
         isVisible = isVisible,
+        onOffer = { offers += it },
         onStateChanged = { state.value = it },
         onFailed = { failures += it },
+        onError = { error, pair -> errors += error to pair },
         scope = CoroutineScope(coroutineRule.testDispatcher),
         io = coroutineRule.testDispatcher,
     )
+
+    @Test
+    fun reportTheOfferForTheDetectedLanguage() = runSessionTest {
+        val detection = Detection("es", isReliable = true)
+        val offer = TranslationOffer.Translate(PAIR, withBanner = false)
+        whenever(offerRules.decide(TabContent.WebPage, detection, bannerSuppressed = true)).thenReturn(offer)
+
+        session.detect(SAMPLE, TabContent.WebPage, isBannerSuppressed = true)
+        engine.detection.complete(detection)
+        runCurrent()
+
+        assertEquals(listOf(SAMPLE), engine.detectedTexts)
+        assertEquals(listOf(offer), offers)
+    }
+
+    @Test
+    fun dropADetectionThatArrivesAfterTheSessionEnded() = runSessionTest {
+        session.detect(SAMPLE, TabContent.WebPage, isBannerSuppressed = false)
+        runCurrent()
+
+        session.end()
+        engine.detection.complete(Detection("es", isReliable = true))
+        runCurrent()
+
+        assertTrue(offers.isEmpty())
+    }
 
     @Test
     fun injectTheBundleIntoItsDocument() = runSessionTest {
@@ -333,6 +381,41 @@ class RealTranslationSessionTest {
     }
 
     @Test
+    fun reportOfflineWithoutAskingWhenThePackIsMissingAndTheDeviceIsOffline() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        online = false
+
+        translate()
+
+        assertEquals(listOf(TranslationError.OFFLINE to PAIR), errors)
+        verify(downloadPrompt, never()).confirmDownload(PAIR)
+        verify(scheduler, never()).download(PAIR)
+        assertEquals(Idle, state.value)
+    }
+
+    @Test
+    fun translateWhenThePackIsInstalledEvenIfTheDeviceIsOffline() = runSessionTest {
+        online = false
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+
+        translate()
+
+        assertEquals(Translated, state.value)
+        assertEquals(emptyList<Pair<TranslationError, LanguagePair>>(), errors)
+    }
+
+    @Test
+    fun reportNothingWhenTheTabIsHiddenAndTheDeviceIsOffline() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        online = false
+        isVisible.value = false
+
+        translate()
+
+        assertEquals(emptyList<Pair<TranslationError, LanguagePair>>(), errors)
+    }
+
+    @Test
     fun askNothingWhenTheTabIsHiddenOnceThePackTurnsOutMissing() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
         isVisible.value = false
@@ -375,13 +458,25 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun goBackToIdleWhenThePackCannotBeDownloaded() = runSessionTest {
+    fun goBackToIdleWithoutAnErrorWhenDownloadingIsUnavailable() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
-        whenever(scheduler.download(PAIR)).thenReturn(null)
+        whenever(scheduler.download(PAIR)).thenReturn(DownloadRequest.Unavailable)
 
         translate()
 
         assertEquals(Idle, state.value)
+        assertEquals(emptyList<Pair<TranslationError, LanguagePair>>(), errors)
+    }
+
+    @Test
+    fun goBackToIdleAndReportTheErrorWhenTheDownloadCannotBeQueued() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        whenever(scheduler.download(PAIR)).thenReturn(DownloadRequest.Failed)
+
+        translate()
+
+        assertEquals(Idle, state.value)
+        assertEquals(listOf(TranslationError.DOWNLOAD_FAILED to PAIR), errors)
     }
 
     @Test
@@ -390,7 +485,7 @@ class RealTranslationSessionTest {
         val queuing = CompletableDeferred<Unit>()
         whenever(scheduler.download(PAIR)).doSuspendableAnswer {
             queuing.await()
-            null
+            DownloadRequest.Failed
         }
         translate()
 
@@ -399,10 +494,11 @@ class RealTranslationSessionTest {
         runCurrent()
 
         assertEquals(Downloading(progress = 0f), state.value)
+        assertEquals(emptyList<Pair<TranslationError, LanguagePair>>(), errors)
     }
 
     @Test
-    fun goBackToIdleWhenTheDownloadIsCanceled() = runSessionTest {
+    fun goBackToIdleWithoutAnErrorWhenTheDownloadIsCanceled() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
         translate()
 
@@ -410,6 +506,7 @@ class RealTranslationSessionTest {
         runCurrent()
 
         assertEquals(Idle, state.value)
+        assertEquals(emptyList<Pair<TranslationError, LanguagePair>>(), errors)
     }
 
     @Test
@@ -420,7 +517,7 @@ class RealTranslationSessionTest {
         whenever(scheduler.download(PAIR)).doSuspendableAnswer {
             queuing.await()
             queued = true
-            DOWNLOAD_ID
+            DownloadRequest.Queued(DOWNLOAD_ID)
         }
         translate()
 
@@ -432,7 +529,7 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun goBackToIdleWhenTheDownloadFails() = runSessionTest {
+    fun goBackToIdleAndReportTheErrorWhenTheDownloadFails() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
         translate()
 
@@ -440,8 +537,76 @@ class RealTranslationSessionTest {
         runCurrent()
 
         assertEquals(Idle, state.value)
+        assertEquals(listOf(TranslationError.DOWNLOAD_FAILED to PAIR), errors)
         assertEquals(emptyList<Double>(), messaging.injected)
         assertEquals(emptyList<TranslationFailure>(), failures)
+    }
+
+    @Test
+    fun reportNotEnoughStorageWhenTheDeviceRunsOutOfSpace() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        translate()
+
+        downloadStates.value = LanguagePackDownloadState.Failed(LanguagePackDownloadState.Failed.Reason.NOT_ENOUGH_STORAGE)
+        runCurrent()
+
+        assertEquals(Idle, state.value)
+        assertEquals(listOf(TranslationError.NOT_ENOUGH_STORAGE to PAIR), errors)
+    }
+
+    @Test
+    fun reportNoErrorWhenTheSessionEndedBeforeTheDownloadFailed() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        translate()
+
+        session.end()
+        downloadStates.value = LanguagePackDownloadState.Failed(LanguagePackDownloadState.Failed.Reason.DOWNLOAD_ERROR)
+        runCurrent()
+
+        assertEquals(emptyList<Pair<TranslationError, LanguagePair>>(), errors)
+    }
+
+    @Test
+    fun reportErrorsOnTheMainThread() {
+        val mainExecutor = Executors.newSingleThreadExecutor { Thread(it, "test-main") }
+        val ioExecutor = Executors.newSingleThreadExecutor { Thread(it, "test-io") }
+        try {
+            val main = mainExecutor.asCoroutineDispatcher()
+            val io = ioExecutor.asCoroutineDispatcher()
+            whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+            val dispatchers = object : DispatcherProvider {
+                override fun main(): CoroutineDispatcher = main
+                override fun io(): CoroutineDispatcher = io
+            }
+            val reportedOn = LinkedBlockingQueue<String>()
+            val offlineSession = RealTranslationSessionFactory(
+                messaging = messaging,
+                engine = engine,
+                planner = RealTranslationBatchPlanner(),
+                directories = directories,
+                scheduler = scheduler,
+                downloadPrompt = downloadPrompt,
+                offerRules = offerRules,
+                connectivity = mock { on { isOnline() } doReturn false },
+                appScope = CoroutineScope(io),
+                dispatchers = dispatchers,
+            ).create(
+                TIME_ORIGIN,
+                isVisible,
+                onOffer = {},
+                onStateChanged = {},
+                onFailed = {},
+                onError = { _, _ -> reportedOn.add(Thread.currentThread().name) },
+            )
+
+            offlineSession.translate(PAIR)
+
+            val thread = reportedOn.poll(5, TimeUnit.SECONDS)
+            assertTrue("reported on $thread", thread?.startsWith("test-main") == true)
+        } finally {
+            mainExecutor.shutdownNow()
+            ioExecutor.shutdownNow()
+        }
     }
 
     private fun assertProgress(expected: Float) {
@@ -499,7 +664,13 @@ class RealTranslationSessionTest {
 
         fun holdBatchStartingWith(text: String) = CompletableDeferred<Unit>().also { held[text] = it }
 
-        override suspend fun detectLanguage(text: String, isVisible: () -> Boolean): Detection? = null
+        val detection = CompletableDeferred<Detection?>()
+        val detectedTexts = mutableListOf<String>()
+
+        override suspend fun detectLanguage(text: String, isVisible: () -> Boolean): Detection? {
+            detectedTexts += text
+            return detection.await()
+        }
 
         override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation {
             this.isVisible = isVisible
@@ -517,5 +688,6 @@ class RealTranslationSessionTest {
         val DOWNLOAD_ID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000001")
         const val FAILING = "failing"
         const val UNTRANSLATABLE = "untranslatable"
+        const val SAMPLE = "Hola, mundo"
     }
 }

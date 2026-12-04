@@ -18,15 +18,26 @@
 <!-- smartling.instruction_attributes = instruction -->
 <resources>
     <string name="segment_skip_settings_title">Παράλειψη χορηγούμενου περιεχομένου</string>
+    <string name="segment_skip_settings_description">Παραλείπει τις πληρωμένες προωθήσεις μέσα στα βίντεο του YouTube.</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="segment_skip_settings_disclaimer" instruction="Shown in the Skip Sponsored Content settings. Translate the link text and preserve the annotation and its type attribute.">Όταν είναι ενεργοποιημένο, το DuckDuckGo θα ανιχνεύει ανώνυμα παρεμβολές στον αποκλεισμό χορηγούμενου περιεχομένου, για να βελτιώνει την εμπειρία για όλους. <annotation type="learn_more_link">Μάθε περισσότερα</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="segment_skip_mode_always_ask">Ερώτηση πριν από την παράλειψη</string>
     <string name="segment_skip_mode_always_skip">Πάντα</string>
     <string name="segment_skip_mode_off">Ποτέ</string>
     <string name="ad_blocking_settings_title">Αποκλεισμός διαφημίσεων YouTube</string>
     <string name="ad_blocking_settings_toggle_title">Απόκλεισε τις διαφημίσεις στο YouTube</string>
+    <string name="ad_blocking_settings_youtube_header">YouTube</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_disclaimer" instruction="Shown below the YouTube Ad Blocking toggle. Translate the link text and preserve the annotation and its type attribute.">Όταν είναι ενεργοποιημένο, το DuckDuckGo θα ανιχνεύει ανώνυμα σφάλματα του YouTube, για να βελτιώνει την εμπειρία για όλους. <annotation type="learn_more_link">Μάθε περισσότερα</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="ad_blocking_settings_duck_player_header">Duck Player</string>
     <string name="ad_blocking_settings_duck_player_description">Ανοίγει βίντεο σε λειτουργία κινηματογράφου χωρίς περισπάσεις, η οποία εμποδίζει το περιεχόμενο που παρακολουθείς να επηρεάσει τη ροή σου στο YouTube.</string>
     <string name="ad_blocking_settings_duck_player_link">Ψάχνετε για τον Duck Player;</string>
     <string name="ad_blocking_settings_title_v2">Αποκλεισμός διαφημίσεων</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_header_description_v2" instruction="Shown below the Ad Blocking settings title. Translate the link text and preserve the annotation and its type attribute.">Αποκλείει προγράμματα παρακολούθησης προτού φορτώσουν, εξαλείφοντας αποτελεσματικά διαφημίσεις που βασίζονται σε παρακολούθηση. Το DuckDuckGo δεν βλέπει ποτέ τα βίντεο ή τους ιστότοπους που επισκέπτεσαι. <annotation type="learn_more_link">Μάθε περισσότερα</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="contingencyMessageTitle">Ο αποκλεισμός διαφημίσεων στο YouTube δεν είναι διαθέσιμος</string>
     <string name="contingencyMessageContent">Ο αποκλεισμός διαφημίσεων έχει επηρεαστεί από τις πρόσφατες αλλαγές στο YouTube. Προσπαθούμε να διορθώσουμε αυτά τα προβλήματα και εκτιμούμε την κατανόησή σας.</string>
     <string name="contingencyMessagePrimaryButton">Κατάλαβα</string>

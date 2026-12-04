@@ -84,6 +84,10 @@ class GeneralSettingsActivity : DuckDuckGoActivity() {
         viewModel.onVoiceSearchChanged(isChecked)
     }
 
+    private val incognitoKeyboardToggleListener = CompoundButton.OnCheckedChangeListener { _, isChecked ->
+        viewModel.onIncognitoKeyboardSettingChanged(isChecked)
+    }
+
     private val showOnAppLaunchClickListener = OnClickListener {
         viewModel.onShowOnAppLaunchButtonClick()
     }
@@ -175,6 +179,12 @@ class GeneralSettingsActivity : DuckDuckGoActivity() {
                         binding.voiceSearchDescription.isVisible = true
                         binding.voiceSearchToggle.quietlySetIsChecked(viewState.voiceSearchEnabled, voiceSearchChangeListener)
                     }
+
+                    binding.incognitoKeyboardSection.isVisible = it.showIncognitoKeyboardSetting
+                    binding.incognitoKeyboardToggle.quietlySetIsChecked(
+                        newCheckedState = it.incognitoKeyboardEnabled,
+                        changeListener = incognitoKeyboardToggleListener,
+                    )
 
                     binding.showOnAppLaunchButton.isVisible = it.isShowOnAppLaunchOptionVisible
                     setShowOnAppLaunchOptionSecondaryText(viewState.showOnAppLaunchSelectedOption)

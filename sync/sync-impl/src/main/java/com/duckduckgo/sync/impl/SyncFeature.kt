@@ -54,7 +54,7 @@ interface SyncFeature {
     /**
      * Gates the unified Sync setup wide event. No effect unless [sendSyncSetupWideEvent] is also enabled.
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun sendUnifiedSyncSetupWideEvent(): Toggle
 
     /**
@@ -79,13 +79,13 @@ interface SyncFeature {
     /**
      * Kill switch for everything that reads the account audit log.
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun loginAuditLog(): Toggle
 
     /**
      * Gates the new-login banner and system notification. No effect unless [loginAuditLog] is also enabled.
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun loginNotification(): Toggle
 
     /**
