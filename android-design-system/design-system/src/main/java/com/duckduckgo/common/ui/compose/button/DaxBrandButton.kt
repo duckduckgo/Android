@@ -18,7 +18,6 @@
 
 package com.duckduckgo.common.ui.compose.button
 
-import androidx.annotation.DimenRes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.RippleConfiguration
@@ -96,8 +95,7 @@ fun DaxBrandButton(
             leadingIconPainter = leadingIconPainter,
             modifier = modifier,
             enabled = enabled,
-            verticalSize = DaxBrandButtonDefaults.verticalSize(size),
-            topPaddingRes = DaxBrandButtonDefaults.topPaddingRes(size),
+            dimensions = DaxBrandButtonDefaults.dimensions(size),
             includeFontPadding = false,
         )
     }
@@ -145,15 +143,20 @@ private object DaxBrandButtonDefaults {
     val adsColorButtonBrandTextDisabled: Color
         @Composable @ReadOnlyComposable get() = adsColorButtonBrandText.copy(alpha = DisabledAlpha)
 
-    fun verticalSize(size: DaxButtonSize): DaxButtonVerticalSize = when (size) {
-        DaxButtonSize.Small -> DaxButtonVerticalSize(surfaceHeight = 40.dp, verticalInset = 4.dp)
-        DaxButtonSize.Large -> DaxButtonVerticalSize(surfaceHeight = 56.dp, verticalInset = 6.dp)
-    }
-
-    @DimenRes
-    fun topPaddingRes(size: DaxButtonSize): Int = when (size) {
-        DaxButtonSize.Small -> R.dimen.rebrandButtonSmallTopPadding
-        DaxButtonSize.Large -> R.dimen.rebrandButtonLargeTopPadding
+    @Composable
+    fun dimensions(size: DaxButtonSize): DaxButtonDimensions = when (size) {
+        DaxButtonSize.Small -> DaxButtonDefaults.dimensions(
+            surfaceHeight = 40.dp,
+            verticalInset = 4.dp,
+            topPaddingRes = R.dimen.rebrandButtonSmallTopPadding,
+            sidePaddingRes = R.dimen.buttonSmallSidePadding,
+        )
+        DaxButtonSize.Large -> DaxButtonDefaults.dimensions(
+            surfaceHeight = 56.dp,
+            verticalInset = 6.dp,
+            topPaddingRes = R.dimen.rebrandButtonLargeTopPadding,
+            sidePaddingRes = R.dimen.buttonLargeSidePadding,
+        )
     }
 
     fun textStyle(size: DaxButtonSize): DuckDuckGoTextStyle = when (size) {

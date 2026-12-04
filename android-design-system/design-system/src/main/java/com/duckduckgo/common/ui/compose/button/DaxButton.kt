@@ -100,13 +100,10 @@ internal fun DaxButton(
     border: BorderStroke? = null,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
-    verticalSize: DaxButtonVerticalSize = DaxButtonVerticalSize.of(size),
-    @DimenRes topPaddingRes: Int? = null,
+    dimensions: DaxButtonDimensions = DaxButtonDefaults.dimensions(size),
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Center,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val dimensions = resolveButtonDimensions(size = size, verticalSize = verticalSize, topPaddingRes = topPaddingRes)
-
     CompositionLocalProvider(
         LocalRippleConfiguration provides null,
         // The vertical insets already provide the touch target, so Material must not pad the surface up to 48dp.
@@ -172,8 +169,7 @@ internal fun DaxButton(
     leadingIconPainter: Painter? = null,
     border: BorderStroke? = null,
     enabled: Boolean = true,
-    verticalSize: DaxButtonVerticalSize = DaxButtonVerticalSize.of(size),
-    @DimenRes topPaddingRes: Int? = null,
+    dimensions: DaxButtonDimensions = DaxButtonDefaults.dimensions(size),
     includeFontPadding: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -194,8 +190,7 @@ internal fun DaxButton(
         border = border,
         enabled = enabled,
         interactionSource = interactionSource,
-        verticalSize = verticalSize,
-        topPaddingRes = topPaddingRes,
+        dimensions = dimensions,
         horizontalArrangement = if (leadingIconPainter != null) LeadingIconArrangement else Arrangement.Center,
     ) {
         if (leadingIconPainter != null) {
@@ -223,35 +218,6 @@ private val LeadingIconArrangement = object : Arrangement.Horizontal {
         outPositions[0] = 0
         outPositions[1] = sizes[0]
         outPositions[2] = textStart + (totalSize - textStart - sizes[2]) / 2
-    }
-}
-
-@Composable
-private fun resolveButtonDimensions(
-    size: DaxButtonSize,
-    verticalSize: DaxButtonVerticalSize,
-    @DimenRes topPaddingRes: Int?,
-): DaxButtonDimensions {
-    val sidePadding = dimensionResource(
-        when (size) {
-            DaxButtonSize.Small -> R.dimen.buttonSmallSidePadding
-            DaxButtonSize.Large -> R.dimen.buttonLargeSidePadding
-        },
-    )
-    val topPadding = dimensionResource(
-        topPaddingRes ?: when (size) {
-            DaxButtonSize.Small -> R.dimen.buttonSmallTopPadding
-            DaxButtonSize.Large -> R.dimen.buttonLargeTopPadding
-        },
-    )
-    // The XML padding is measured from the edge of the inset, so only what lies beyond the inset is left to the content.
-    val verticalPadding = (topPadding - verticalSize.verticalInset).coerceAtLeast(0.dp)
-    return remember(verticalSize, sidePadding, verticalPadding) {
-        DaxButtonDimensions(
-            surfaceHeight = verticalSize.surfaceHeight,
-            verticalInset = verticalSize.verticalInset,
-            contentPadding = PaddingValues(horizontal = sidePadding, vertical = verticalPadding),
-        )
     }
 }
 
@@ -316,33 +282,59 @@ enum class DaxButtonSize {
 }
 
 /**
- * Drawn height of a button and the transparent space above and below it, which mirrors the `MaterialButton` `insetTop` and
- * `insetBottom` of the XML buttons. The laid out height is `surfaceHeight + 2 * verticalInset`.
- */
-@Immutable
-internal data class DaxButtonVerticalSize(
-    val surfaceHeight: Dp,
-    val verticalInset: Dp,
-) {
-    companion object {
-        fun of(size: DaxButtonSize): DaxButtonVerticalSize = when (size) {
-            DaxButtonSize.Small -> DaxButtonVerticalSize(surfaceHeight = 36.dp, verticalInset = 6.dp)
-            DaxButtonSize.Large -> DaxButtonVerticalSize(surfaceHeight = 48.dp, verticalInset = 6.dp)
-        }
-    }
-}
-
-/**
  * The XML buttons are 88dp wide at minimum, a size the AppCompat `Button` imposes.
  */
 private val MinButtonWidth = 88.dp
 
+/**
+ * Sizes of a button. [surfaceHeight] is the drawn height and [verticalInset] the transparent space above and below it, which mirrors the
+ * `MaterialButton` `insetTop` and `insetBottom` of the XML buttons. The laid out height is `surfaceHeight + 2 * verticalInset`.
+ */
 @Immutable
-private data class DaxButtonDimensions(
+internal data class DaxButtonDimensions(
     val surfaceHeight: Dp,
     val verticalInset: Dp,
     val contentPadding: PaddingValues,
 )
+
+internal object DaxButtonDefaults {
+
+    @Composable
+    fun dimensions(size: DaxButtonSize): DaxButtonDimensions = when (size) {
+        DaxButtonSize.Small -> dimensions(
+            surfaceHeight = 36.dp,
+            verticalInset = 6.dp,
+            topPaddingRes = R.dimen.buttonSmallTopPadding,
+            sidePaddingRes = R.dimen.buttonSmallSidePadding,
+        )
+        DaxButtonSize.Large -> dimensions(
+            surfaceHeight = 48.dp,
+            verticalInset = 6.dp,
+            topPaddingRes = R.dimen.buttonLargeTopPadding,
+            sidePaddingRes = R.dimen.buttonLargeSidePadding,
+        )
+    }
+
+    @Composable
+    fun dimensions(
+        surfaceHeight: Dp,
+        verticalInset: Dp,
+        @DimenRes topPaddingRes: Int,
+        @DimenRes sidePaddingRes: Int,
+    ): DaxButtonDimensions {
+        val topPadding = dimensionResource(topPaddingRes)
+        val sidePadding = dimensionResource(sidePaddingRes)
+        // The XML padding is measured from the edge of the inset, so only what lies beyond the inset is left to the content.
+        val verticalPadding = (topPadding - verticalInset).coerceAtLeast(0.dp)
+        return remember(surfaceHeight, verticalInset, sidePadding, verticalPadding) {
+            DaxButtonDimensions(
+                surfaceHeight = surfaceHeight,
+                verticalInset = verticalInset,
+                contentPadding = PaddingValues(horizontal = sidePadding, vertical = verticalPadding),
+            )
+        }
+    }
+}
 
 internal class DaxButtonStateParameterProvider : PreviewParameterProvider<Boolean> {
     override val values = sequenceOf(
