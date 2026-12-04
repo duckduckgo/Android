@@ -26,6 +26,7 @@ proof.json, report.md, index.html, and per device the video, screenshots, ui.log
 Without --evidence-dir or --decision-log the attempt folders go in build/verify/evidence/.
 """
 import datetime
+import functools
 import importlib.util
 import json
 import os
@@ -72,6 +73,12 @@ def verify(*args, check=True):
     if check and p.returncode != 0:
         raise Error(f"verify.sh {' '.join(map(str, args))} failed ({p.returncode}): {(p.stderr or p.stdout).strip()}")
     return p
+
+
+@functools.cache
+def adb():
+    """The adb verify.sh found, so a proof needs no SDK on PATH."""
+    return str(Path(verify("sdk").stdout.strip()) / "platform-tools" / "adb")
 
 
 class Android:
@@ -231,7 +238,7 @@ class Android:
 
     def _adb(self, *args):
         # Logcat carries raw bytes from other apps; decode leniently so one bad byte isn't an error.
-        p = subprocess.run(["adb", "-s", self.serial, *args], capture_output=True, text=True, errors="replace")
+        p = subprocess.run([adb(), "-s", self.serial, *args], capture_output=True, text=True, errors="replace")
         ui_log(f"  adb {' '.join(args)} -> {p.returncode}")
         if p.returncode != 0:
             raise Error(f"adb {' '.join(args)} failed: {p.stderr.strip()}")
