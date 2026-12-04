@@ -89,8 +89,8 @@
                 android:id="@+id/clearDuckAiDataSetting"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:primaryText="@string/settingsClearAiDataTitle"
-                app:secondaryText="@string/settingsClearAiDataDeleteMessage"
+                app:primaryText="@string/settingsDeleteAllIncludesAiChatsTitle"
+                app:secondaryText="@string/settingsDeleteAllIncludesAiChatsMessage"
                 app:showSwitch="true" />
 
             <com.duckduckgo.common.ui.view.divider.HorizontalDivider
