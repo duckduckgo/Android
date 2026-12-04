@@ -21,6 +21,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.cash.turbine.test
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
@@ -42,6 +43,9 @@ import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModel
 import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModelProvider
 import com.duckduckgo.duckchat.impl.nativeinput.RealNativeInputStateStore
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.RealNativeInputErrorStore
 import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
@@ -110,7 +114,7 @@ class AttachmentViewModelTest {
             .thenReturn("File conversation limit reached")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversation, 3))
             .thenReturn("File conversation limit reached")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooLarge, 5))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooLargeError, 5))
             .thenReturn("File too large")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPages, 5))
             .thenReturn("Too many pages")
@@ -148,7 +152,10 @@ class AttachmentViewModelTest {
     private val duckChatFeature: DuckChatFeature = mock<DuckChatFeature>().also { feature ->
         val toggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(simplifiedPromptBox) }
         whenever(feature.unifiedToggleInputSimplifiedPromptBox()).thenReturn(toggle)
+        val errorFooterToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(MutableStateFlow(true)) }
+        whenever(feature.nativeInputErrorFooter()).thenReturn(errorFooterToggle)
     }
+    private val errorStore = RealNativeInputErrorStore(coroutineRule.testScope)
     private val effectiveModelProvider = object : EffectiveModelProvider {
         override val effectiveModel: Flow<EffectiveModel> = MutableStateFlow(EffectiveModel.Unresolved)
         override fun onRecoveryModelPicked(chatId: String?, modelId: String) = Unit
@@ -174,6 +181,7 @@ class AttachmentViewModelTest {
             selectionJourney = selectionJourney,
             duckChatFeature = duckChatFeature,
             availableTools = AvailableTools(nativeInputStateStore, modelManager, effectiveModelProvider),
+            errorStore = errorStore,
         )
     }
 
@@ -702,6 +710,70 @@ class AttachmentViewModelTest {
         addFiles(aFileAttachment(mimeType = "text/plain", pageCount = null))
 
         assertNull(viewModel.attachmentState.value.filePageCountError)
+    }
+
+    @Test
+    fun whenAFileHasTooManyPagesThenOnlyThatFileIsAtFault() = runTest {
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(files = FileLimits(maxPagesPerFile = 10)))
+        addFiles(aFileAttachment(id = "long", pageCount = 11), aFileAttachment(id = "short", pageCount = 2))
+
+        assertEquals(setOf("long"), viewModel.attachmentState.value.tooManyPagesFileIds)
+    }
+
+    @Test
+    fun whenALimitErrorIsReportedThenTheFooterShowsItAsPersistent() = runTest {
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        errorStore.shown(errorScope).test {
+            val shown = awaitItem()
+            assertEquals("Too many pages", shown?.message)
+            assertEquals(NativeInputError.Lifetime.PERSISTENT, shown?.lifetime)
+        }
+    }
+
+    @Test
+    fun whenATemporaryLimitErrorIsReportedThenTheFooterShowsItAsTemporary() = runTest {
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+
+        errorStore.shown(errorScope).test {
+            assertEquals(NativeInputError.Lifetime.TEMPORARY, awaitItem()?.lifetime)
+        }
+    }
+
+    @Test
+    fun whenTheLimitErrorStopsApplyingThenTheFooterClears() = runTest {
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        viewModel.reportLimitError(errorScope, null)
+
+        errorStore.shown(errorScope).test {
+            assertNull(awaitItem())
+        }
+    }
+
+    @Test
+    fun whenTheSameLimitErrorIsReportedAgainThenANewerErrorStaysOnTop() = runTest {
+        val newer = NativeInputError(key = "page_context", message = "Can't read page", lifetime = NativeInputError.Lifetime.TEMPORARY)
+        viewModel.reportLimitError(errorScope, "Too many pages")
+        errorStore.show(errorScope, newer)
+
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        errorStore.shown(errorScope).test {
+            assertEquals(newer, awaitItem())
+        }
+    }
+
+    @Test
+    fun whenTheLimitErrorMovesToAnotherScopeThenTheOldScopeClears() = runTest {
+        val otherScope = NativeInputErrorScope(tabId = "other", contextual = false)
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        viewModel.reportLimitError(otherScope, "Too many pages")
+
+        errorStore.shown(errorScope).test {
+            assertNull(awaitItem())
+        }
     }
 
     @Test
@@ -1584,4 +1656,6 @@ class AttachmentViewModelTest {
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
+
+    private val errorScope = NativeInputErrorScope(tabId = "tab", contextual = false)
 }

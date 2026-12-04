@@ -100,4 +100,6 @@
     <!-- Merged attach menu rows; the button takes several images or files at once -->
     <string name="attachmentAddImages">Add Images</string>
     <string name="attachmentAddFiles">Add Files</string>
+    <!-- Footer error when an attached file is over the size limit; the placeholder is the limit in MB -->
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">This file is too large. The maximum file size is %1$dMB.</string>
 </resources>
