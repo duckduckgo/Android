@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Scanne le code QR pour synchroniser</string>
     <string name="sync_simplified_scanner_camera_header_body">Ouvrez <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pour ordinateur</annotation></b>\n<annotation type="gap">\n</annotation>et accédez à <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchroniser avec un autre appareil</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ouvre <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pour ordinateur</annotation></b>\n<annotation type="gap">\n</annotation>accède à <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Ouvre <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pour ordinateur</annotation></b>\n<annotation type="gap">\n</annotation>accède à <b><annotation type="url">%1$s</annotation></b> pour obtenir le code QR.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">J\'ai compris</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo a besoin d\'accéder à ton appareil photo.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">L\'autorisation d\'accéder à l\'appareil photo est nécessaire pour scanner le code QR.</string>
