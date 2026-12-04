@@ -49,7 +49,7 @@ class BannerControllerTest {
     }
     private val tabTranslation: TabTranslation = mock { on { bannerOffer } doReturn offers }
 
-    private val testee = BannerController(progressSource, tabTranslation, TIMEOUT)
+    private val testee = BannerController(progressSource, tabTranslation, TIMEOUT, TRANSLATED)
 
     private fun TestScope.showFirst() {
         start()
@@ -307,6 +307,20 @@ class BannerControllerTest {
     }
 
     @Test
+    fun whenRunFinishesThenTranslatedShowsBrieflyThenHides() = runTest {
+        showFirst()
+        phases.value = translating
+        runCurrent()
+
+        phases.value = BannerPhase.Translated(pair)
+        runCurrent()
+        assertEquals(BannerState.Showing(BannerContent.Translated(pair, offerDocument = 1, latestOffer = first)), testee.state.value)
+
+        advanceTimeBy(TRANSLATED + 1)
+        assertEquals(BannerState.Hidden(HiddenReason.NoOffer(lastShown = 1)), testee.state.value)
+    }
+
+    @Test
     fun whenProgressIsShowingThenTimeoutDoesNotDismissIt() = runTest {
         start()
         phases.value = translating
@@ -363,6 +377,7 @@ class BannerControllerTest {
 
     private companion object {
         const val TIMEOUT = 5_000L
+        const val TRANSLATED = 2_000L
     }
 
     @Test

@@ -65,11 +65,11 @@ interface TranslationSession {
 
     /**
      * Translates the document into [pair] while the session is [SessionState.Idle], reporting the share of units done as it goes.
-     * When the language pack isn't installed, asks the user to download it first, unless the tab is hidden: the download fills
-     * the first 80% of the progress, and a declined, failed or canceled one leaves the session Idle. Offline, or a download that
+     * When the language pack isn't installed, asks the user to download it first, unless the tab is hidden, and a declined,
+     * failed or canceled download leaves the session Idle. Offline, or a download that
      * fails, is reported to the `onError` of [TranslationSessionFactory.create] instead of asking. A viewport that fails with
      * nothing written goes back to Idle, so translating again retries it. Once part of the page is written, a failure ends the
-     * session as translated.
+     * session as partly translated.
      */
     @MainThread
     fun translate(pair: LanguagePair)
@@ -183,7 +183,7 @@ class RealTranslationSession(
 
         job = scope.launch {
             if (isInstalled(pair)) {
-                translatePage(pair, from = 0f)
+                translatePage(pair)
                 return@launch
             }
 
@@ -196,7 +196,7 @@ class RealTranslationSession(
             if (!downloadPrompt.confirmDownload(pair)) return@launch
 
             val downloaded = download(pair)
-            if (downloaded) translatePage(pair, from = DOWNLOAD_SHARE) else reportState(SessionState.Idle)
+            if (downloaded) translatePage(pair) else reportState(SessionState.Idle)
         }
     }
 
@@ -226,7 +226,7 @@ class RealTranslationSession(
         val end = scheduler.getDownloadStateFlow(downloadId)
             .onEach {
                 if (it is LanguagePackDownloadState.InProgress && it.totalBytes > 0) {
-                    reportState(SessionState.Downloading(progress = DOWNLOAD_SHARE * it.downloadedBytes / it.totalBytes))
+                    reportState(SessionState.Downloading(progress = it.downloadedBytes.toFloat() / it.totalBytes))
                 }
             }
             .firstOrNull { it.hasEnded() }
@@ -238,10 +238,10 @@ class RealTranslationSession(
     private fun LanguagePackDownloadState.hasEnded() =
         this is LanguagePackDownloadState.Downloaded || this is LanguagePackDownloadState.Failed || this is LanguagePackDownloadState.Idle
 
-    private suspend fun translatePage(pair: LanguagePair, from: Float) {
-        fun reportProgress(done: Int, total: Int) = reportState(SessionState.Translating(progress = from + (1 - from) * done / total))
+    private suspend fun translatePage(pair: LanguagePair) {
+        fun reportProgress(done: Int, total: Int) = reportState(SessionState.Translating(progress = done.toFloat() / total))
 
-        reportState(SessionState.Translating(progress = from))
+        reportState(SessionState.Translating(progress = 0f))
         isVisible.first { it }
         messaging.inject(timeOrigin)
         val units = (messaging.extract() as? PageReply.Replied)?.value.orEmpty()
@@ -276,7 +276,7 @@ class RealTranslationSession(
 
     private fun fail(pair: LanguagePair, hasAppliedUnits: Boolean) {
         onFailed(TranslationFailure(pair, hasAppliedUnits))
-        reportState(if (hasAppliedUnits) SessionState.Translated else SessionState.Idle)
+        reportState(if (hasAppliedUnits) SessionState.PartlyTranslated else SessionState.Idle)
     }
 
     private fun reportState(state: SessionState) {
@@ -307,9 +307,5 @@ class RealTranslationSession(
 
         /** The page got the result but didn't confirm it, so it may have written some units. */
         data object Unanswered : BatchOutcome
-    }
-
-    private companion object {
-        const val DOWNLOAD_SHARE = 0.8f
     }
 }

@@ -39,6 +39,7 @@ import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferRules
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Downloading
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
+import com.duckduckgo.pagetranslation.impl.session.SessionState.PartlyTranslated
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translating
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
@@ -187,7 +188,7 @@ class RealTranslationSessionTest {
 
         translate()
 
-        assertEquals(Translated, state.value)
+        assertEquals(PartlyTranslated, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
     }
 
@@ -211,12 +212,12 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun reportTranslatedAndStopWhenAViewportBatchFailsAfterOthersWereApplied() = runSessionTest {
+    fun reportPartlyTranslatedAndStopWhenAViewportBatchFailsAfterOthersWereApplied() = runSessionTest {
         messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, FAILING, vp = true), createPlainUnit(2, "c"))
 
         translate()
 
-        assertEquals(Translated, state.value)
+        assertEquals(PartlyTranslated, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
         assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
     }
@@ -250,7 +251,7 @@ class RealTranslationSessionTest {
 
         translate()
 
-        assertEquals(Translated, state.value)
+        assertEquals(PartlyTranslated, state.value)
         assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
     }
 
@@ -282,7 +283,7 @@ class RealTranslationSessionTest {
 
         translate()
 
-        assertEquals(Translated, state.value)
+        assertEquals(PartlyTranslated, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
         assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
     }
@@ -438,7 +439,7 @@ class RealTranslationSessionTest {
     }
 
     @Test
-    fun downloadThePackIntoTheFirst80PercentThenTranslateTheRest() = runSessionTest {
+    fun downloadAndTranslationEachFillTheProgressFromZero() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
         messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "b"))
         engine.holdBatchStartingWith("b")
@@ -449,11 +450,11 @@ class RealTranslationSessionTest {
 
         downloadStates.value = LanguagePackDownloadState.InProgress(downloadedBytes = 50, totalBytes = 100)
         runCurrent()
-        assertProgress(0.4f)
+        assertProgress(0.5f)
 
         downloadStates.value = LanguagePackDownloadState.Downloaded
         runCurrent()
-        assertProgress(0.9f)
+        assertProgress(0.5f)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
     }
 
