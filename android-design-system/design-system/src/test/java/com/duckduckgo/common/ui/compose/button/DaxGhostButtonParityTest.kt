@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import com.duckduckgo.common.ui.parity.ComposeXmlParityTest
 import com.duckduckgo.common.ui.view.button.DaxButtonGhost
 import com.duckduckgo.mobile.android.R
-import org.junit.Ignore
 import org.junit.Test
 
 class DaxGhostButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
@@ -103,7 +102,6 @@ class DaxGhostButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
         fillWidth = true,
     )
 
-    @Ignore("1px text baseline residual from per-edge ascent/descent rounding exceeds the comparator limit at 1.3x")
     @Test
     fun fontScale13Small() = checker.check("edge_font13_small", fontScale = 1.3f)
 
