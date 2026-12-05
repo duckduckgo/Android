@@ -1262,6 +1262,34 @@
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
+    "m_aichat_unified_input_pasted_text_attached": {
+        "description": "A long paste into the Unified Input became a pasted-text chip",
+        "owners": ["joshliebe"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
+    "m_aichat_unified_input_pasted_text_removed": {
+        "description": "User removed a pasted-text chip from the Unified Input with its remove button. Not fired when submitting or clearing the input empties it",
+        "owners": ["joshliebe"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
+    "m_aichat_unified_input_pasted_text_edited": {
+        "description": "User saved the text in the Pasted Text sheet opened from a pasted-text chip in the Unified Input",
+        "owners": ["joshliebe"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
+    "m_aichat_unified_input_pasted_text_sheet_opened": {
+        "description": "User opened the Pasted Text sheet by tapping a pasted-text chip in the Unified Input",
+        "owners": ["joshliebe"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
     "m_aichat_unified_input_voice_tapped_count": {
         "description": "User tapped the voice chat button in the Unified Input",
         "owners": ["malmstein"],
@@ -1490,6 +1518,7 @@
             },
             { "key": "has_image_attachment", "type": "boolean", "description": "Whether the prompt included an image attachment" },
             { "key": "has_file_attachment", "type": "boolean", "description": "Whether the prompt included a file attachment" },
+            { "key": "has_pasted_text", "type": "boolean", "description": "Whether the prompt included a pasted-text chip" },
             { "key": "has_text", "type": "boolean", "description": "Whether the prompt included text" },
             "duckAiPromptPageType",
             "duckAiEntrySource",
@@ -1527,6 +1556,7 @@
             },
             { "key": "has_image_attachment", "type": "boolean", "description": "Whether the prompt included an image attachment" },
             { "key": "has_file_attachment", "type": "boolean", "description": "Whether the prompt included a file attachment" },
+            { "key": "has_pasted_text", "type": "boolean", "description": "Whether the prompt included a pasted-text chip" },
             { "key": "has_text", "type": "boolean", "description": "Whether the prompt included text" },
             "duckAiPromptPageType",
             "duckAiEntrySource",
