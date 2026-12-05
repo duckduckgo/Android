@@ -50,12 +50,12 @@ class DismissedCtaDaoTest {
 
     @Test
     fun whenCtaNotInsertedThenEntryDoesNotExist() {
-        assertFalse(dao.exists(CtaId.ADD_WIDGET))
+        assertFalse(dao.exists(CtaId.DAX_INTRO))
     }
 
     @Test
     fun whenInsertedThenEntryExists() {
-        dao.insert(DismissedCta(CtaId.ADD_WIDGET))
-        assertTrue(dao.exists(CtaId.ADD_WIDGET))
+        dao.insert(DismissedCta(CtaId.DAX_INTRO))
+        assertTrue(dao.exists(CtaId.DAX_INTRO))
     }
 }

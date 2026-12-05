@@ -22,7 +22,6 @@ import androidx.room.TypeConverter
 
 enum class CtaId {
     SURVEY,
-    ADD_WIDGET,
     DAX_INTRO,
     DAX_INTRO_VISIT_SITE,
     DAX_INTRO_PRIVACY_PRO,

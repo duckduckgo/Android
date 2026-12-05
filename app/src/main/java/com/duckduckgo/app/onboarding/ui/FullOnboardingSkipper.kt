@@ -17,9 +17,6 @@
 package com.duckduckgo.app.onboarding.ui
 
 import com.duckduckgo.app.browser.newaddressbaroption.NewAddressBarPickerDataStore
-import com.duckduckgo.app.cta.db.DismissedCtaDao
-import com.duckduckgo.app.cta.model.CtaId
-import com.duckduckgo.app.cta.model.DismissedCta
 import com.duckduckgo.app.onboarding.store.AppStage
 import com.duckduckgo.app.onboarding.store.UserStageStore
 import com.duckduckgo.app.onboarding.ui.FullOnboardingSkipper.ViewState
@@ -51,7 +48,6 @@ interface OnboardingSkipper {
 class FullOnboardingSkipper @Inject constructor(
     private val dispatchers: DispatcherProvider,
     private val settingsDataStore: SettingsDataStore,
-    private val dismissedCtaDao: DismissedCtaDao,
     private val userStageStore: UserStageStore,
     private val newAddressBarPickerDataStore: NewAddressBarPickerDataStore,
 ) : OnboardingSkipper, PrivacyConfigCallbackPlugin {
@@ -64,7 +60,6 @@ class FullOnboardingSkipper @Inject constructor(
         withContext(dispatchers.io()) {
             settingsDataStore.hideTips = true
             newAddressBarPickerDataStore.setAsShown()
-            dismissedCtaDao.insert(DismissedCta(CtaId.ADD_WIDGET))
             userStageStore.stageCompleted(AppStage.DAX_ONBOARDING)
         }
     }

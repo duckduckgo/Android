@@ -20,8 +20,6 @@ import androidx.lifecycle.LifecycleOwner
 import app.cash.turbine.test
 import com.duckduckgo.app.browser.newtab.NewTabPageViewModel.Command
 import com.duckduckgo.app.browser.remotemessage.CommandActionMapper
-import com.duckduckgo.app.cta.db.DismissedCtaDao
-import com.duckduckgo.app.cta.model.CtaId.ADD_WIDGET
 import com.duckduckgo.app.cta.ui.CtaViewModel
 import com.duckduckgo.app.generalsettings.showonapplaunch.rmf.AfterIdleMessageTriggerProvider
 import com.duckduckgo.app.settings.db.SettingsDataStore
@@ -74,7 +72,6 @@ class NewTabPageViewModelTest {
     private var mockPlaystoreUtils: PlayStoreUtils = mock()
     private var mockRemoteMessageModel: RemoteMessageModel = mock()
     private var mockAfterIdleMessageTriggerProvider: AfterIdleMessageTriggerProvider = mock()
-    private var mockDismissedCtaDao: DismissedCtaDao = mock()
     private val mockSettingsDataStore: SettingsDataStore = mock()
     private val mockLowPriorityMessagingModel: LowPriorityMessagingModel = mock()
     private val mockAppTrackingProtection: AppTrackingProtection = mock()
@@ -93,7 +90,6 @@ class NewTabPageViewModelTest {
         whenever(mockAfterIdleMessageTriggerProvider.activeTrigger()).thenReturn(flowOf(null))
         whenever(mockAppTrackingProtection.isEnabled()).thenReturn(false)
         whenever(mockCtaViewModel.areBubbleDaxDialogsCompleted()).thenReturn(false)
-        whenever(mockDismissedCtaDao.exists(ADD_WIDGET)).thenReturn(false)
         // Default: the prompt surface is free, so RMF claims are granted.
         whenever(mockPromptsCoordinator.tryClaim(PromptType.NTP_CARD)).thenReturn(true)
 
@@ -114,7 +110,6 @@ class NewTabPageViewModelTest {
             savedSitesRepository = mockSavedSitesRepository,
             syncEngine = mockSyncEngine,
             commandActionMapper = mockCommandActionMapper,
-            dismissedCtaDao = mockDismissedCtaDao,
             settingsDataStore = mockSettingsDataStore,
             lowPriorityMessagingModel = mockLowPriorityMessagingModel,
             appTrackingProtection = mockAppTrackingProtection,
@@ -565,23 +560,6 @@ class NewTabPageViewModelTest {
     fun whenHideTipsSetAndBubbleDaxDialogsIncompleteThenOnboardingComplete() = runTest {
         whenever(mockCtaViewModel.areBubbleDaxDialogsCompleted()).thenReturn(false)
         whenever(mockSettingsDataStore.hideTips).thenReturn(true)
-        val remoteMessage = RemoteMessage("id1", Content.Small("", ""), emptyList(), emptyList(), listOf(Surface.NEW_TAB_PAGE))
-        whenever(mockRemoteMessageModel.observeActiveMessages()).thenReturn(flowOf(remoteMessage))
-
-        testee = createTestee()
-        testee.onStart(mockLifecycleOwner)
-
-        testee.viewState.test {
-            expectMostRecentItem().also {
-                assertTrue(it.onboardingComplete)
-            }
-        }
-    }
-
-    @Test
-    fun whenAddWidgetDismissedAndBubbleDaxDialogsIncompleteThenOnboardingComplete() = runTest {
-        whenever(mockCtaViewModel.areBubbleDaxDialogsCompleted()).thenReturn(false)
-        whenever(mockDismissedCtaDao.exists(ADD_WIDGET)).thenReturn(true)
         val remoteMessage = RemoteMessage("id1", Content.Small("", ""), emptyList(), emptyList(), listOf(Surface.NEW_TAB_PAGE))
         whenever(mockRemoteMessageModel.observeActiveMessages()).thenReturn(flowOf(remoteMessage))
 

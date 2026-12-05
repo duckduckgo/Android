@@ -16,8 +16,6 @@
 
 package com.duckduckgo.app.onboarding
 
-import com.duckduckgo.app.cta.db.DismissedCtaDao
-import com.duckduckgo.app.cta.model.CtaId
 import com.duckduckgo.app.onboarding.store.AppStage
 import com.duckduckgo.app.onboarding.store.UserStageStore
 import com.duckduckgo.app.settings.db.SettingsDataStore
@@ -36,7 +34,6 @@ class OnboardingFlowCheckerImplTest {
     @get:Rule
     var coroutineTestRule = CoroutineTestRule()
 
-    private val dismissedCtaDao: DismissedCtaDao = mock()
     private val settingsDataStore: SettingsDataStore = mock()
     private val userStageStore: UserStageStore = mock()
 
@@ -47,7 +44,6 @@ class OnboardingFlowCheckerImplTest {
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.DAX_ONBOARDING)
 
         testee = OnboardingFlowCheckerImpl(
-            dismissedCtaDao = dismissedCtaDao,
             settingsDataStore = settingsDataStore,
             userStageStore = userStageStore,
             dispatcher = coroutineTestRule.testDispatcherProvider,
@@ -57,17 +53,6 @@ class OnboardingFlowCheckerImplTest {
     @Test
     fun whenHideTipsIsTrueThenOnboardingIsComplete() = runTest {
         whenever(settingsDataStore.hideTips).thenReturn(true)
-        whenever(dismissedCtaDao.exists(CtaId.ADD_WIDGET)).thenReturn(false)
-
-        val result = testee.isOnboardingComplete()
-
-        assertTrue(result)
-    }
-
-    @Test
-    fun whenAddWidgetCtaIsDismissedThenOnboardingIsComplete() = runTest {
-        whenever(settingsDataStore.hideTips).thenReturn(false)
-        whenever(dismissedCtaDao.exists(CtaId.ADD_WIDGET)).thenReturn(true)
 
         val result = testee.isOnboardingComplete()
 
@@ -77,7 +62,6 @@ class OnboardingFlowCheckerImplTest {
     @Test
     fun whenAppStageIsEstablishedThenOnboardingIsComplete() = runTest {
         whenever(settingsDataStore.hideTips).thenReturn(false)
-        whenever(dismissedCtaDao.exists(CtaId.ADD_WIDGET)).thenReturn(false)
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.ESTABLISHED)
 
         val result = testee.isOnboardingComplete()
@@ -88,7 +72,6 @@ class OnboardingFlowCheckerImplTest {
     @Test
     fun whenAppStageIsNewThenOnboardingIsNotComplete() = runTest {
         whenever(settingsDataStore.hideTips).thenReturn(false)
-        whenever(dismissedCtaDao.exists(CtaId.ADD_WIDGET)).thenReturn(false)
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.NEW)
 
         val result = testee.isOnboardingComplete()
@@ -99,7 +82,6 @@ class OnboardingFlowCheckerImplTest {
     @Test
     fun whenAppStageIsDaxOnboardingThenOnboardingIsNotComplete() = runTest {
         whenever(settingsDataStore.hideTips).thenReturn(false)
-        whenever(dismissedCtaDao.exists(CtaId.ADD_WIDGET)).thenReturn(false)
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.DAX_ONBOARDING)
 
         val result = testee.isOnboardingComplete()
@@ -110,7 +92,6 @@ class OnboardingFlowCheckerImplTest {
     @Test
     fun whenNoCompletionConditionsAreMetThenOnboardingIsNotComplete() = runTest {
         whenever(settingsDataStore.hideTips).thenReturn(false)
-        whenever(dismissedCtaDao.exists(CtaId.ADD_WIDGET)).thenReturn(false)
 
         val result = testee.isOnboardingComplete()
 
@@ -120,7 +101,7 @@ class OnboardingFlowCheckerImplTest {
     @Test
     fun whenMultipleCompletionConditionsAreMetThenOnboardingIsComplete() = runTest {
         whenever(settingsDataStore.hideTips).thenReturn(true)
-        whenever(dismissedCtaDao.exists(CtaId.ADD_WIDGET)).thenReturn(true)
+        whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.ESTABLISHED)
 
         val result = testee.isOnboardingComplete()
 
