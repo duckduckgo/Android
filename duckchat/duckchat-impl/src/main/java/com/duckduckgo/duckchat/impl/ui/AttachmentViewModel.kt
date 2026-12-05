@@ -520,15 +520,26 @@ class AttachmentViewModel @Inject constructor(
     fun onTextInserted(text: CharSequence): Boolean {
         if (!pastedTextEnabled.value || !PromptLimits.convertsToPastedText(text)) return false
         _pastedTexts.update { it + PastedText(id = UUID.randomUUID().toString(), content = text.toString()) }
+        duckChatPixels.firePastedTextAttached(surface.value)
         return true
+    }
+
+    fun onPastedTextSheetOpened() {
+        duckChatPixels.firePastedTextSheetOpened(surface.value)
     }
 
     fun updatePastedText(id: String, content: String) {
         _pastedTexts.update { list -> list.map { if (it.id == id) it.copy(content = content) else it } }
+        duckChatPixels.firePastedTextEdited(surface.value)
     }
 
     fun removePastedText(id: String) {
-        _pastedTexts.update { list -> list.filter { it.id != id } }
+        var removed = false
+        _pastedTexts.update { list ->
+            removed = list.any { it.id == id }
+            list.filter { it.id != id }
+        }
+        if (removed) duckChatPixels.firePastedTextRemoved(surface.value)
     }
 
     fun setTypedLength(length: Int) {

@@ -1274,10 +1274,12 @@ class NativeInputModeWidget @JvmOverloads constructor(
     ) {
         val hasImageAttachment = attachmentViewModel?.getImageAttachments()?.isNotEmpty() == true
         val hasFileAttachment = attachmentViewModel?.getFileAttachments()?.isNotEmpty() == true
+        val hasPastedText = attachmentViewModel?.getPastedTexts()?.isNotEmpty() == true
         viewModel.fireSubmissionPixels(
             hasText = hasText,
             hasImageAttachment = hasImageAttachment,
             hasFileAttachment = hasFileAttachment,
+            hasPastedText = hasPastedText,
             addressBarEntryPoint = nextDuckAiEntryPoint,
             submitMethod = submitMethod,
             isContextualEntry = isContextualEntry,
