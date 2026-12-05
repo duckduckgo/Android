@@ -9,11 +9,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Add PR merged comment
-        uses: duckduckgo/native-github-asana-sync@v2.8.1
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         if: github.event.pull_request.merged
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
-          trigger-phrase: "Task/Issue URL:"
+          trigger-phrase: |
+            Task/Issue URL:
+            Asana:
           action: 'notify-pr-merged'
           is-complete: true
       # A stacked PR keeps its parent's branch as base.ref even though the merge queue lands its
@@ -39,10 +41,12 @@ jobs:
       - name: Find Asana task ID
         id: find-asana-task
         if: steps.landed.outputs.on_default == 'true'
-        uses: duckduckgo/native-github-asana-sync@v2.8.1
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
-          trigger-phrase: "Task/Issue URL:"
+          trigger-phrase: |
+            Task/Issue URL:
+            Asana:
           action: 'find-asana-task-id'
       - name: If merged to the default branch, add to Waiting for release
         if: steps.find-asana-task.outputs.asanaTaskId != ''

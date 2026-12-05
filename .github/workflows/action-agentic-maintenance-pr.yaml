@@ -13,10 +13,12 @@ jobs:
     steps:
       - name: Find Asana Task ID from PR body
         id: find-asana-task
-        uses: duckduckgo/native-github-asana-sync@v2.8.1
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
-          trigger-phrase: "Task/Issue URL:"
+          trigger-phrase: |
+            Task/Issue URL:
+            Asana:
           action: 'find-asana-task-id'
 
       - name: Move task to In Review in Agentic Backlog

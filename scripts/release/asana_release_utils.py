@@ -50,12 +50,14 @@ def _build_flexible_prefix_pattern(prefix: str) -> str:
     return flexible
 
 
-def extract_asana_task_links(commits: List[git.Commit], url_prefix: str) -> List[AsanaTaskLink]:
+def extract_asana_task_links(commits: List[git.Commit], url_prefixes: List[str]) -> List[AsanaTaskLink]:
     """
     Extract Asana task links from commit messages.
+    Takes the first link that follows any of the prefixes, so an empty prefix
+    line above a filled one is skipped.
     """
     task_links = []
-    prefix_pattern = _build_flexible_prefix_pattern(url_prefix)
+    prefix_pattern = "|".join(_build_flexible_prefix_pattern(prefix) for prefix in url_prefixes)
     url_pattern = re.compile(rf"(?:{prefix_pattern})\s*(https://app\.asana\.com/\S*)")
     
     for commit in commits:
@@ -111,7 +113,7 @@ def is_ancestor(repo_path: str, ancestor: str, descendant: str) -> bool:
     return result.returncode == 0
 
 
-def collect_shipped_task_ids(repo_path: str, start_tag: str, url_prefix: str) -> set[str]:
+def collect_shipped_task_ids(repo_path: str, start_tag: str, url_prefixes: List[str]) -> set[str]:
     """
     Return Asana task IDs that already shipped in a public release tag at or
     after the release immediately before `start_tag`.
@@ -132,7 +134,7 @@ def collect_shipped_task_ids(repo_path: str, start_tag: str, url_prefix: str) ->
     shipped_task_ids: set[str] = set()
     for previous_tag, tag in zip(candidate_tags, candidate_tags[1:]):
         commits = get_commits_between(repo_path, previous_tag, tag)
-        links = extract_asana_task_links(commits, url_prefix)
+        links = extract_asana_task_links(commits, url_prefixes)
         shipped_task_ids.update(
             extract_task_id_from_url(link.url) for link in links if link.url
         )

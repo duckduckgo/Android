@@ -203,7 +203,7 @@ jobs:
           --android-repo-path . \
           --start-tag '${{ steps.check_lgc_date.outputs.last_lgc }}' \
           --end-commit '${{ needs.resolve-commit.outputs.commit_sha }}' \
-          --trigger-phrase 'Task/Issue URL:')
+          --trigger-phrase 'Task/Issue URL:' --trigger-phrase 'Asana:')
           task_urls=$(echo "$task_ids" | jq -r 'unique | .[] | "https://app.asana.com/1/137249556945/task/\(.)"')
           echo "$task_urls"
 
@@ -260,7 +260,7 @@ jobs:
           TASK_IDS=$(python ./scripts/release/collect-lgc-asana-tasks.py \
           --android-repo-path . \
           --end-commit '${{ needs.resolve-commit.outputs.commit_sha }}' \
-          --trigger-phrase 'Task/Issue URL:')
+          --trigger-phrase 'Task/Issue URL:' --trigger-phrase 'Asana:')
           echo "task_ids=$TASK_IDS" >> "$GITHUB_OUTPUT"
 
   move_tasks_in_lgc:

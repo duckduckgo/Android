@@ -105,7 +105,7 @@ jobs:
           labels: content scope scripts, automated pr
           branch: automated/update-content-scope-scripts-dependencies-${{ steps.extract-release-version.outputs._1}}
           body: |
-            Task/Issue URL: ${{ steps.get-task-permalink.outputs.asanaTaskPermalink }}
+            Asana: ${{ steps.get-task-permalink.outputs.asanaTaskPermalink }}
 
             - Automated content scope scripts dependency update
 

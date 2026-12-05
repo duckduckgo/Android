@@ -108,7 +108,7 @@ jobs:
           labels: reference tests, automated pr
           branch: automated/update-ref-tests-dependencies-${{ steps.extract-release-version.outputs._1}}
           body: |
-            Task/Issue URL: ${{ steps.get-task-permalink.outputs.asanaTaskPermalink }}
+            Asana: ${{ steps.get-task-permalink.outputs.asanaTaskPermalink }}
 
             - Automated reference tests dependency update
 

@@ -225,7 +225,7 @@ jobs:
           python ./scripts/release/create-asana-internal-release.py \
           --android-repo-path . \
           --tag "$VERSION" \
-          --trigger-phrase 'Task/Issue URL:' \
+          --trigger-phrase 'Task/Issue URL:' --trigger-phrase 'Asana:' \
           --asana-project-id "${{ vars.GH_ANDROID_APP_RELEASES_PROJECT_ID }}" \
           --asana-section-id "${{ vars.GH_ANDROID_APP_RELEASES_NIGHTLY_SECTION_ID }}" \
           --asana-workspace-id "${{ secrets.GH_ASANA_WORKSPACE_ID }}" \

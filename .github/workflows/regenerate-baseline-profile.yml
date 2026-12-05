@@ -252,7 +252,7 @@ jobs:
           branch: automated/regenerate-baseline-profile-${{ env.current_date }}
           add-paths: app/src/main/generated/baselineProfiles
           body: |
-            Task/Issue URL: ${{ steps.get-task-permalink.outputs.asanaTaskPermalink }}
+            Asana: ${{ steps.get-task-permalink.outputs.asanaTaskPermalink }}
 
             ### Description
 
