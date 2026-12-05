@@ -25,7 +25,7 @@ class SheetTestActivity : FragmentActivity(), HasInjector {
 
     var deviceLanguages: DeviceLanguages = object : DeviceLanguages {
         override fun get(): List<String> = listOf("en")
-        override fun displayName(languageCode: String): String = if (languageCode == "es") "Spanish" else languageCode
+        override fun displayName(languageCode: String): String = mapOf("es" to "Spanish", "en" to "English")[languageCode] ?: languageCode
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
