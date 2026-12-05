@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.banner
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.drawable.AnimatedVectorDrawable
 import android.text.format.Formatter
 import android.util.AttributeSet
 import android.view.LayoutInflater
@@ -25,6 +26,7 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
@@ -60,6 +62,7 @@ class TranslationBannerView @JvmOverloads constructor(
     private var dragging = false
     private var dismissing = false
     private var velocityTracker: VelocityTracker? = null
+    private var shownContent: Class<out BannerContent>? = null
 
     init {
         visibility = GONE
@@ -151,15 +154,21 @@ class TranslationBannerView @JvmOverloads constructor(
                 context.getString(R.string.pageTranslationProgressDownloadingSubtitle, Formatter.formatShortFileSize(context, it))
             }.orEmpty()
             is BannerContent.Translating -> context.getString(R.string.pageTranslationProgressTranslatingTitle) to pairNames
+            is BannerContent.Translated -> context.getString(R.string.pageTranslationProgressTranslatedTitle) to pairNames
         }
         binding.translationBannerTitle.text = title
         binding.translationBannerLanguages.text = subtitle
         binding.translationBannerLanguages.visibility = if (subtitle.isEmpty()) INVISIBLE else VISIBLE
-        val inProgress = content is BannerContent.Progress
-        // the hidden button keeps the card's size, so the offer and the progress have the same height
-        binding.translationBannerButton.visibility = if (inProgress) INVISIBLE else VISIBLE
-        binding.translationBannerButton.isEnabled = !inProgress
-        binding.translationBannerProgress.isVisible = inProgress
+        val isOffer = content is BannerContent.Offer
+        // the hidden button keeps the card's size, so every content has the same height
+        binding.translationBannerButton.visibility = if (isOffer) VISIBLE else INVISIBLE
+        binding.translationBannerButton.isEnabled = isOffer
+        binding.translationBannerProgress.isVisible = content is BannerContent.Progress
+
+        // a new kind of progress starts empty in this frame, not with the previous ring until its own value arrives
+        if (content is BannerContent.Progress && content.javaClass != shownContent) binding.translationBannerProgress.setProgressCompat(0, false)
+        shownContent = content.javaClass
+        showTranslated(content is BannerContent.Translated)
         card.contentDescription = if (subtitle.isEmpty()) title else "$title $subtitle"
         val inGesture = dragging || dismissing
         if (!inGesture) {
@@ -172,9 +181,25 @@ class TranslationBannerView @JvmOverloads constructor(
         if (!inGesture) card.animate().alpha(1f).setDuration(FADE_MILLIS).start()
     }
 
+    private fun showTranslated(translated: Boolean) {
+        val check = binding.translationBannerTranslated
+        if (check.isVisible == translated) return
+        check.isVisible = translated
+        if (!translated) return
+        check.scaleX = 0f
+        check.scaleY = 0f
+        check.animate().scaleX(1f).scaleY(1f).setDuration(CHECK_SCALE_MILLIS).setInterpolator(OvershootInterpolator()).start()
+        (check.drawable as? AnimatedVectorDrawable)?.run {
+            reset()
+            start()
+        }
+    }
+
     private fun renderProgress(fraction: Float) {
         val indicator = binding.translationBannerProgress
-        indicator.setProgressCompat((fraction.coerceIn(0f, 1f) * PROGRESS_MAX).roundToInt(), indicator.isShown)
+        val value = (fraction.coerceIn(0f, 1f) * PROGRESS_MAX).roundToInt()
+        // the translation starts its own fill after the download, which must jump back to empty rather than spin backwards
+        indicator.setProgressCompat(value, indicator.isShown && value > indicator.progress)
     }
 
     private fun hide(reason: HiddenReason) {
@@ -184,10 +209,15 @@ class TranslationBannerView @JvmOverloads constructor(
         val swiped = (reason is HiddenReason.Dismissed && reason.by == Dismissal.Swipe) ||
             (reason is HiddenReason.ProgressDismissed && reason.by == Dismissal.Swipe)
         if (swiped) {
-            visibility = GONE
+            gone()
         } else {
-            card.animate().alpha(0f).setDuration(FADE_MILLIS).withEndAction { visibility = GONE }.start()
+            card.animate().alpha(0f).setDuration(FADE_MILLIS).withEndAction { gone() }.start()
         }
+    }
+
+    private fun gone() {
+        visibility = GONE
+        showTranslated(false)
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
@@ -268,6 +298,7 @@ class TranslationBannerView @JvmOverloads constructor(
 
     private companion object {
         const val FADE_MILLIS = 150L
+        const val CHECK_SCALE_MILLIS = 250L
         const val PROGRESS_MAX = 100
         const val DISMISS_FRACTION = 0.35f
         const val FLING_FACTOR = 5

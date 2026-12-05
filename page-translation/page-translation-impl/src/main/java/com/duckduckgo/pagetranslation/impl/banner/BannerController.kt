@@ -30,13 +30,16 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Drives one banner view. The offer timer only runs while the banner is on screen, so it waits while the host hides the container.
- * Progress stays until the work ends.
+ * Drives one banner view. The timer of an offer or of a finished run only runs while the banner is on screen, so it waits while
+ * the host hides the container. Progress stays until the work ends, and a finished phase holds a full ring for [fillMillis] so the
+ * indicator's animation visibly completes before the next phase replaces it.
  */
 class BannerController(
     private val progressSource: BannerProgressSource,
     private val tabTranslation: TabTranslation,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+    private val translatedMillis: Long = DEFAULT_TRANSLATED_MILLIS,
+    private val fillMillis: Long = DEFAULT_FILL_MILLIS,
 ) {
     private val _state = MutableStateFlow<BannerState>(BannerState.Hidden(HiddenReason.NoOffer()))
     val state: StateFlow<BannerState> = _state
@@ -47,6 +50,10 @@ class BannerController(
     private val onScreen = MutableStateFlow(false)
 
     private val interacting = MutableStateFlow(false)
+
+    private var filling = false
+
+    private var sourceProgress = 0f
 
     fun setOnScreen(value: Boolean) {
         onScreen.value = value
@@ -64,19 +71,35 @@ class BannerController(
             tabTranslation.bannerOffer.collect { offer -> reduce(BannerEvent.OfferChanged(offer)) }
         }
         launch {
-            progressSource.phase.collect { phase -> reduce(BannerEvent.PhaseChanged(phase)) }
+            progressSource.phase.collect { phase ->
+                if (isHandover(phase)) {
+                    filling = true
+                    _progress.value = 1f
+                    delay(fillMillis.milliseconds)
+                    filling = false
+                }
+                reduce(BannerEvent.PhaseChanged(phase))
+                _progress.value = sourceProgress
+            }
         }
         launch {
-            progressSource.progress.collect { _progress.value = it }
+            progressSource.progress.collect {
+                sourceProgress = it
+
+                // the next phase's progress arrives before the phase itself, so a shown ring waits for the phase change to drop
+                val ringShown = (state.value as? BannerState.Showing)?.content is BannerContent.Progress
+                if (!filling && (it >= _progress.value || !ringShown)) _progress.value = it
+            }
         }
         launch {
-            combine(state.map { (it as? BannerState.Showing)?.content as? BannerContent.Offer }, onScreen, interacting) { offer, visible, touched ->
-                offer.takeIf { visible && !touched }
+            val timed = state.map { ((it as? BannerState.Showing)?.content)?.takeIf { content -> content !is BannerContent.Progress } }
+            combine(timed, onScreen, interacting) { content, visible, touched ->
+                content.takeIf { visible && !touched }
             }
                 .distinctUntilChanged()
-                .collectLatest { offer ->
-                    if (offer != null) {
-                        delay(timeoutMillis.milliseconds)
+                .collectLatest { content ->
+                    if (content != null) {
+                        delay((if (content is BannerContent.Translated) translatedMillis else timeoutMillis).milliseconds)
                         reduce(BannerEvent.Dismiss(Dismissal.Timeout))
                     }
                 }
@@ -93,11 +116,19 @@ class BannerController(
         reduce(BannerEvent.Dismiss(by))
     }
 
+    private fun isHandover(phase: BannerPhase): Boolean = when ((state.value as? BannerState.Showing)?.content) {
+        is BannerContent.Downloading -> phase is BannerPhase.Translating
+        is BannerContent.Translating -> phase is BannerPhase.Translated
+        else -> false
+    }
+
     private fun reduce(event: BannerEvent) {
         _state.update { BannerStateMachine.reduce(it, event) }
     }
 
     private companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 5_000L
+        const val DEFAULT_TRANSLATED_MILLIS = 2_000L
+        const val DEFAULT_FILL_MILLIS = 600L
     }
 }

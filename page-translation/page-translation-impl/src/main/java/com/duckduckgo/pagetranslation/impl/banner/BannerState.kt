@@ -26,7 +26,8 @@ sealed interface BannerState {
 }
 
 /**
- * What a showing banner displays: an offer to translate, or the progress of a run. Both concern a single language [pair].
+ * What a showing banner displays: an offer to translate, the progress of a run, or that a run finished. All concern a single
+ * language [pair].
  */
 sealed interface BannerContent {
     /**
@@ -67,6 +68,15 @@ sealed interface BannerContent {
         override val offerDocument: Long? = null,
         override val latestOffer: BannerOffer? = null,
     ) : Progress
+
+    /**
+     * The run that came from [offerDocument] finished translating the page, shown briefly before the banner ends the run.
+     */
+    data class Translated(
+        override val pair: LanguagePair,
+        val offerDocument: Long?,
+        val latestOffer: BannerOffer?,
+    ) : BannerContent
 }
 
 sealed interface HiddenReason {
@@ -111,6 +121,11 @@ sealed interface BannerPhase {
      * The page is being translated for [pair].
      */
     data class Translating(val pair: LanguagePair) : BannerPhase
+
+    /**
+     * The page is shown translated into [pair].
+     */
+    data class Translated(val pair: LanguagePair) : BannerPhase
 }
 
 sealed interface BannerEvent {
@@ -138,6 +153,8 @@ object BannerStateMachine {
     ): BannerState = when {
         state is BannerState.Showing && state.content is BannerContent.Progress ->
             BannerState.Showing(state.content.withLatestOffer(offer))
+        state is BannerState.Showing && state.content is BannerContent.Translated ->
+            BannerState.Showing(state.content.copy(latestOffer = offer))
         state is BannerState.Hidden && state.reason is HiddenReason.ProgressDismissed ->
             BannerState.Hidden(state.reason.copy(latestOffer = offer))
         offer == null -> if (state is BannerState.Showing) BannerState.Hidden(HiddenReason.NoOffer(state.offerDocument())) else state
@@ -150,19 +167,26 @@ object BannerStateMachine {
         state: BannerState,
         phase: BannerPhase,
     ): BannerState = when (phase) {
-        BannerPhase.Idle -> when {
-            state is BannerState.Showing && state.content is BannerContent.Progress -> endRun(state.content.offerDocument, state.content.latestOffer)
-            state is BannerState.Hidden && state.reason is HiddenReason.ProgressDismissed -> endRun(
-                state.reason.offerDocument,
-                state.reason.latestOffer,
-            )
-            else -> state
+        BannerPhase.Idle -> endRun(state)
+        is BannerPhase.Translated -> if (state is BannerState.Showing && state.content is BannerContent.Progress) {
+            BannerState.Showing(BannerContent.Translated(phase.pair, state.content.offerDocument, state.content.latestOffer))
+        } else {
+            endRun(state)
         }
         is BannerPhase.Downloading -> progress(
             state,
             BannerContent.Downloading(phase.pair, phase.sizeBytes, state.offerDocument(), state.latestOffer()),
         )
         is BannerPhase.Translating -> progress(state, BannerContent.Translating(phase.pair, state.offerDocument(), state.latestOffer()))
+    }
+
+    private fun endRun(state: BannerState): BannerState = when {
+        state is BannerState.Showing && state.content is BannerContent.Progress -> endRun(state.content.offerDocument, state.content.latestOffer)
+        state is BannerState.Hidden && state.reason is HiddenReason.ProgressDismissed -> endRun(
+            state.reason.offerDocument,
+            state.reason.latestOffer,
+        )
+        else -> state
     }
 
     private fun endRun(
@@ -185,6 +209,7 @@ object BannerStateMachine {
         by: Dismissal,
     ): BannerState = when {
         state !is BannerState.Showing -> state
+        state.content is BannerContent.Translated -> endRun(state.content.offerDocument, state.content.latestOffer)
         state.content is BannerContent.Progress -> BannerState.Hidden(
             HiddenReason.ProgressDismissed(state.content.offerDocument, state.content.latestOffer, by),
         )
@@ -195,6 +220,7 @@ object BannerStateMachine {
         is BannerState.Showing -> when (content) {
             is BannerContent.Offer -> content.offer
             is BannerContent.Progress -> content.latestOffer
+            is BannerContent.Translated -> content.latestOffer
         }
         is BannerState.Hidden -> (reason as? HiddenReason.ProgressDismissed)?.latestOffer
     }
@@ -203,6 +229,7 @@ object BannerStateMachine {
         is BannerState.Showing -> when (content) {
             is BannerContent.Offer -> content.offer.document
             is BannerContent.Progress -> content.offerDocument
+            is BannerContent.Translated -> content.offerDocument
         }
         is BannerState.Hidden -> when (reason) {
             is HiddenReason.NoOffer -> reason.lastShown
