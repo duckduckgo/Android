@@ -100,7 +100,7 @@ class TranslationMenuRowView @JvmOverloads constructor(
             TranslationMenuViewState.Hidden -> Unit
             is TranslationMenuViewState.Translate -> {
                 val language = deviceLanguages.displayName(viewState.target)
-                show(context.getString(R.string.pageTranslationMenuTranslatePage, language), viewState.enabled)
+                show(context.getString(R.string.pageTranslationMenuTranslatePageLanguage, language), viewState.enabled)
             }
             TranslationMenuViewState.InProgress -> show(context.getString(R.string.pageTranslationMenuTranslating), enabled = false)
             TranslationMenuViewState.ShowOriginal -> show(
