@@ -521,6 +521,21 @@ class DefaultModelNudgeFooterPluginTest {
     }
 
     @Test
+    fun whenWidgetGoesAwayWithoutAPromptThenNothingCounts() = runTest {
+        hostContext.value = duckAiContext(inputContext = NativeInputState.InputContext.BROWSER)
+        val before = store.state.first()
+        val collection = launch { testee.createFooter(context, hostContext, host).state.collect {} }
+        runCurrent()
+        pick(SONNET)
+        runCurrent()
+
+        collection.cancel()
+        runCurrent()
+
+        assertEquals(before, store.state.first())
+    }
+
+    @Test
     fun whenEditingOrUnfocusedThenFooterHidden() = runTest {
         store.recordSentChat(SONNET)
         pick(SONNET)
