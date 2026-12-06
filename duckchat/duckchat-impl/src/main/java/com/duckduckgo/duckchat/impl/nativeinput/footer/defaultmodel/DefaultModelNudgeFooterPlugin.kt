@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -82,6 +83,14 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
             appCoroutineScope.launch { record() }
         }
 
+        fun settlePrompt(submissions: Int) {
+            promptSubmissions = submissions
+            awaitingNextChat = true
+            val sent = sendableChat
+            if (sent != null && nudgeChat == null) appCoroutineScope.launch { store.recordSentChat(sent.nonDefaultModelId) }
+            (nudgeChat as? NudgeChat.New)?.let { nudgeChat = it.copy(sent = true) }
+        }
+
         footerView.render(
             onSettingsClick = {
                 close(store::recordSettingsOpened)
@@ -108,13 +117,7 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
             closedInChat,
         ) { chat, footerContext, isFeatureEligible, nudge, _ ->
             val selection = chat.selection
-            if (footerContext.promptSubmissions != promptSubmissions) {
-                promptSubmissions = footerContext.promptSubmissions
-                awaitingNextChat = true
-                val sent = sendableChat
-                if (sent != null && nudgeChat == null) appCoroutineScope.launch { store.recordSentChat(sent.nonDefaultModelId) }
-                (nudgeChat as? NudgeChat.New)?.let { nudgeChat = it.copy(sent = true) }
-            }
+            if (footerContext.promptSubmissions != promptSubmissions) settlePrompt(footerContext.promptSubmissions)
             nudgeChat = nudgeChat?.follow(chat.chatId)
             if (nudgeChat == null) nudgeClosed = false
             if (!selection.isNewChat) awaitingNextChat = false
@@ -128,7 +131,7 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
                 eligible && isNewChat && selection.selectedModelId != null && footerContext.isDuckAiSelected && !footerContext.isEditing
             }
 
-            // The Settings link opens in the Duck.ai page, which the browser's own input does not have.
+            // The browser's own input has neither a Duck.ai page nor a sheet to leave for the setting.
             val surfaceActive = !isBrowserInput && footerContext.isDuckAiSelected && !footerContext.isEditing && footerContext.isInputFocused
             showingDueNudge = nudgeChat == null && isNewChat && nudge.isDueFor(nonDefaultModelId)
             val inChat = nudgeChat != null && !nudgeClosed && !nudge.isRetired
@@ -137,7 +140,11 @@ class DefaultModelNudgeFooterPlugin @Inject constructor(
 
         return object : NativeInputFooter {
             override val view: DefaultModelNudgeFooterView = footerView
-            override val state: Flow<NativeInputFooterState> = state
+            override val state: Flow<NativeInputFooterState> = state.onCompletion {
+                // The NTP removes the widget right after a prompt, before the updated context reaches this flow.
+                val submissions = hostContext.value.promptSubmissions
+                if (submissions != promptSubmissions) settlePrompt(submissions)
+            }
 
             override fun onDisplayed(displayed: Boolean) {
                 // Counted when it reaches the screen, so a higher footer holding the slot keeps the streak intact.

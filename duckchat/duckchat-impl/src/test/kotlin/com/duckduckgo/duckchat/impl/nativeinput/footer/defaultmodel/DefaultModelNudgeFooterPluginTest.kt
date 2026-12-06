@@ -54,6 +54,8 @@ import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -273,6 +275,38 @@ class DefaultModelNudgeFooterPluginTest {
     }
 
     @Test
+    fun whenUserMovesFromASentNudgeChatToAnotherChatThenTheNudgeHides() = runTest {
+        val footer = testee.createFooter(context, hostContext, host)
+
+        footer.state.test {
+            assertFalse(awaitItem().visible)
+            showNudge(footer)
+            submitPrompt()
+            expectNoEvents()
+
+            inputState.value = inputState.value.copy(chatId = "another-chat")
+
+            assertFalse(awaitItem().visible)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenUserMovesFromAnUnsentNudgeChatToAnotherChatThenTheNudgeHides() = runTest {
+        val footer = testee.createFooter(context, hostContext, host)
+
+        footer.state.test {
+            assertFalse(awaitItem().visible)
+            showNudge(footer)
+
+            inputState.value = inputState.value.copy(chatId = "another-chat")
+
+            assertFalse(awaitItem().visible)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun whenAHigherFooterHoldsTheSlotThenTheNudgeIsNotCountedAsShown() = runTest {
         val footer = testee.createFooter(context, hostContext, host)
 
@@ -434,10 +468,56 @@ class DefaultModelNudgeFooterPluginTest {
             pick(SONNET)
             expectNoEvents()
 
-            hostContext.value = duckAiContext(inputContext = NativeInputState.InputContext.DUCK_AI_CONTEXTUAL)
+            hostContext.value = duckAiContext()
             assertTrue(awaitItem().visible)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun whenInContextualSheetThenFooterShows() = runTest {
+        store.recordSentChat(SONNET)
+        hostContext.value = duckAiContext(inputContext = NativeInputState.InputContext.DUCK_AI_CONTEXTUAL)
+
+        testee.createFooter(context, hostContext, host).state.test {
+            assertFalse(awaitItem().visible)
+            pick(SONNET)
+            assertTrue(awaitItem().visible)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenSearchIsSelectedThenFooterHiddenAndSendsDoNotCount() = runTest {
+        store.recordSentChat(SONNET)
+        pick(SONNET)
+
+        testee.createFooter(context, hostContext, host).state.test {
+            assertTrue(awaitItem().visible)
+
+            hostContext.value = duckAiContext(isDuckAiSelected = false)
+            assertFalse(awaitItem().visible)
+            submitPrompt()
+            startNewChat()
+
+            assertEquals(DefaultModelNudgeState(streakModelId = SONNET, streakChats = 1), store.state.first())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenWidgetGoesAwayRightAfterAPromptThenThePromptStillCounts() = runTest {
+        hostContext.value = duckAiContext(inputContext = NativeInputState.InputContext.BROWSER)
+        val collection = launch { testee.createFooter(context, hostContext, host).state.collect {} }
+        runCurrent()
+        pick(SONNET)
+        runCurrent()
+
+        hostContext.value = hostContext.value.copy(promptSubmissions = hostContext.value.promptSubmissions + 1)
+        collection.cancel()
+        runCurrent()
+
+        assertEquals(DefaultModelNudgeState(streakModelId = SONNET, streakChats = 1), store.state.first())
     }
 
     @Test
@@ -514,11 +594,12 @@ class DefaultModelNudgeFooterPluginTest {
 
     private fun duckAiContext(
         isEditing: Boolean = false,
+        isDuckAiSelected: Boolean = true,
         isInputFocused: Boolean = true,
         browserMode: BrowserMode = BrowserMode.REGULAR,
         inputContext: NativeInputState.InputContext = NativeInputState.InputContext.DUCK_AI,
     ) = NativeInputFooterContext(
-        isDuckAiSelected = true,
+        isDuckAiSelected = isDuckAiSelected,
         isEditing = isEditing,
         browserMode = browserMode,
         isInputFocused = isInputFocused,
