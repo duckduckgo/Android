@@ -78,6 +78,8 @@ interface ContextualNativeInputManager {
         onPageContextRemoved: () -> Unit = {},
         onVoiceChatRequested: () -> Unit = {},
         onVoiceSearchRequested: () -> Unit = {},
+        // The sheet's new chat has no page to open the setting in, so each host leaves for a new tab.
+        onDefaultModelSettingsRequested: () -> Unit = {},
         onInputFocusChanged: (Boolean) -> Unit = {},
         onInputVisibilityChanged: (Boolean) -> Unit = {},
     )
@@ -139,6 +141,7 @@ class RealContextualNativeInputManager @Inject constructor(
         onPageContextRemoved: () -> Unit,
         onVoiceChatRequested: () -> Unit,
         onVoiceSearchRequested: () -> Unit,
+        onDefaultModelSettingsRequested: () -> Unit,
         onInputFocusChanged: (Boolean) -> Unit,
         onInputVisibilityChanged: (Boolean) -> Unit,
     ) {
@@ -155,6 +158,7 @@ class RealContextualNativeInputManager @Inject constructor(
             onPromptSubmitted, onAskAboutPage, onPageContextRemoved,
             onVoiceChatRequested, onVoiceSearchRequested, onInputFocusChanged,
         )
+        widget.onDefaultModelSettingsRequested = onDefaultModelSettingsRequested
         observeNativeInputSetting(lifecycleOwner)
         observeVoiceChatEntry(widget, lifecycleOwner)
         observeVoiceSearchEntry(widget, lifecycleOwner)
