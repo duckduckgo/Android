@@ -26,8 +26,6 @@ import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStatePublisher
 import com.duckduckgo.duckchat.impl.DuckChatInternal
-import com.duckduckgo.duckchat.impl.helper.DuckChatJSHelper
-import com.duckduckgo.duckchat.impl.helper.NativeAction
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterView
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputLayout
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputModeWidget
@@ -39,7 +37,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -74,9 +71,8 @@ class RealContextualNativeInputManagerTest {
     private val voiceSearchAvailability: VoiceSearchAvailability = mock {
         whenever(it.observeVoiceSearchAvailability()).thenReturn(voiceSearchAvailable)
     }
-    private val duckChatJSHelper: DuckChatJSHelper = mock()
     private val testee =
-        RealContextualNativeInputManager(duckChatInternal, publisher, duckAiFeatureState, voiceSearchAvailability, duckChatJSHelper)
+        RealContextualNativeInputManager(duckChatInternal, publisher, duckAiFeatureState, voiceSearchAvailability)
 
     @Test
     fun `when onContextualClosed called with blank tabId then publisher is not touched`() {
@@ -88,7 +84,7 @@ class RealContextualNativeInputManagerTest {
     @Test
     fun `when sheet opens then the tab new chat pick is dropped and stays dropped after close`() {
         val store = FakeStatePublisher()
-        val manager = RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability, duckChatJSHelper)
+        val manager = RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability)
         store.update("tab") { it.copy(newChatModelId = "omnibar-model", newChatReasoningMode = "reasoning") }
 
         manager.onContextualReopened("tab")
@@ -103,7 +99,7 @@ class RealContextualNativeInputManagerTest {
     @Test
     fun `when sheet closes then its unsent new chat pick does not reach the omnibar`() {
         val store = FakeStatePublisher()
-        val manager = RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability, duckChatJSHelper)
+        val manager = RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability)
         manager.onContextualReopened("tab")
         store.update("tab") { it.copy(newChatModelId = "sheet-model", newChatReasoningMode = "reasoning") }
 
@@ -420,27 +416,25 @@ class RealContextualNativeInputManagerTest {
     }
 
     @Test
-    fun `when a footer asks for the default model setting then the page is sent the model selection settings event`() {
-        val enabled = MutableStateFlow(true)
-        whenever(duckChatInternal.observeNativeChatInputEnabled()).thenReturn(enabled)
-        val event = SubscriptionEventData("aiChat", "submitOpenSettingsAction", JSONObject())
-        whenever(duckChatJSHelper.onNativeAction(NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS)).thenReturn(event)
+    fun `when a footer asks for the default model setting then the host callback runs`() {
+        whenever(duckChatInternal.observeNativeChatInputEnabled()).thenReturn(MutableStateFlow(true))
         val widget = mock<NativeInputModeWidget>()
-        val jsMessaging = mock<JsMessaging>()
+        var requests = 0
         testee.init(
             tabId = "tab",
             inputLayout = mockCard().withWidget(widget),
-            jsMessaging = jsMessaging,
+            jsMessaging = mock(),
             lifecycleOwner = lifecycleOwner(),
             chatIdFlow = emptyFlow(),
             onSearchSubmitted = {},
+            onDefaultModelSettingsRequested = { requests++ },
         )
 
         val captor = argumentCaptor<() -> Unit>()
         verify(widget).onDefaultModelSettingsRequested = captor.capture()
         captor.firstValue.invoke()
 
-        verify(jsMessaging).sendSubscriptionEvent(event)
+        assertEquals(1, requests)
     }
 
     @Test

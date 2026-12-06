@@ -27,8 +27,6 @@ import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStatePublisher
 import com.duckduckgo.duckchat.impl.DuckChatInternal
-import com.duckduckgo.duckchat.impl.helper.DuckChatJSHelper
-import com.duckduckgo.duckchat.impl.helper.NativeAction
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterView
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputLayout
@@ -79,6 +77,8 @@ interface ContextualNativeInputManager {
         onPageContextRemoved: () -> Unit = {},
         onVoiceChatRequested: () -> Unit = {},
         onVoiceSearchRequested: () -> Unit = {},
+        // The sheet's new chat has no page to open the setting in, so each host leaves for a new tab.
+        onDefaultModelSettingsRequested: () -> Unit = {},
         onInputFocusChanged: (Boolean) -> Unit = {},
         onInputVisibilityChanged: (Boolean) -> Unit = {},
     )
@@ -111,7 +111,6 @@ class RealContextualNativeInputManager @Inject constructor(
     private val nativeInputStatePublisher: NativeInputStatePublisher,
     private val duckAiFeatureState: DuckAiFeatureState,
     private val voiceSearchAvailability: VoiceSearchAvailability,
-    private val duckChatJSHelper: DuckChatJSHelper,
 ) : ContextualNativeInputManager {
 
     private var isNativeInputEnabled = false
@@ -141,6 +140,7 @@ class RealContextualNativeInputManager @Inject constructor(
         onPageContextRemoved: () -> Unit,
         onVoiceChatRequested: () -> Unit,
         onVoiceSearchRequested: () -> Unit,
+        onDefaultModelSettingsRequested: () -> Unit,
         onInputFocusChanged: (Boolean) -> Unit,
         onInputVisibilityChanged: (Boolean) -> Unit,
     ) {
@@ -157,6 +157,7 @@ class RealContextualNativeInputManager @Inject constructor(
             onPromptSubmitted, onAskAboutPage, onPageContextRemoved,
             onVoiceChatRequested, onVoiceSearchRequested, onInputFocusChanged,
         )
+        widget.onDefaultModelSettingsRequested = onDefaultModelSettingsRequested
         observeNativeInputSetting(lifecycleOwner)
         observeVoiceChatEntry(widget, lifecycleOwner)
         observeVoiceSearchEntry(widget, lifecycleOwner)
@@ -243,9 +244,6 @@ class RealContextualNativeInputManager @Inject constructor(
         widget.bindChatIdSource(chatIdFlow)
         widget.bindModelPickerEnabledSource(modelPickerEnabled)
         widget.onStopTapped = ::sendStopEvent
-        widget.onDefaultModelSettingsRequested = {
-            jsMessaging?.sendSubscriptionEvent(duckChatJSHelper.onNativeAction(NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS))
-        }
         widget.onInputFocusChanged = { focused ->
             sendInputFocusedEvent(focused)
             onInputFocusChanged(focused)

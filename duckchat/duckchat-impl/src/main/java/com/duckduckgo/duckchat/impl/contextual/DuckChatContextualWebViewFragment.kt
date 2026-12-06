@@ -486,6 +486,10 @@ class DuckChatContextualWebViewFragment :
                 viewModel.onContextualClose()
                 startActivity(browserNav.openInNewTab(requireContext(), query))
             },
+            onDefaultModelSettingsRequested = {
+                viewModel.onContextualClose()
+                startActivity(browserNav.openInNewTab(requireContext(), duckChat.getDuckChatSettingsUrl()))
+            },
             onCameraCaptureRequested = { callback ->
                 launchCameraCapture(callback)
             },
