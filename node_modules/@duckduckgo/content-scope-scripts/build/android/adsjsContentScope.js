@@ -130,7 +130,8 @@
   var featureConfigDependencies = {
     trackerProtection: ["contentBlocking", "trackerAllowlist", "clickToLoad"],
     breakageReporting: ["webInterferenceDetection"],
-    cookie: ["adClickAttribution"]
+    cookie: ["adClickAttribution"],
+    segmentSkip: ["webInterferenceDetection"]
   };
   var platformSupport = {
     apple: [
@@ -10368,7 +10369,7 @@
     const importConfig = {
       trackerLookup: void 0,
       injectName: "android-adsjs",
-      contentScopeScriptsVersion: "23.20.0"
+      contentScopeScriptsVersion: "23.21.0"
     };
     const bundledFeatureNames = typeof importConfig.injectName === "string" ? platformSupport[importConfig.injectName] ?? [] : [];
     const featuresToLoad = isGloballyDisabled(args) ? platformSpecificFeatures : args.site.enabledFeatures || bundledFeatureNames;
