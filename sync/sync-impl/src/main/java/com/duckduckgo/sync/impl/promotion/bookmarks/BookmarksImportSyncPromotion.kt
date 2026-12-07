@@ -30,8 +30,6 @@ import javax.inject.Inject
 interface BookmarksImportSyncPromotion {
     suspend fun canShowPromotion(importedBookmarks: Int): Boolean
 
-    suspend fun shouldUseToggle(): Boolean
-
     suspend fun shouldUseUpdatedCopy(): Boolean
 }
 
@@ -49,10 +47,6 @@ class RealBookmarksImportSyncPromotion @Inject constructor(
             val isSyncAvailable = async { canTurnOnSync() }
             isEnabled.await() && isSyncAvailable.await()
         }
-    }
-
-    override suspend fun shouldUseToggle(): Boolean = withContext(dispatchers.io()) {
-        syncPromotionFeature.shouldShowToggleInPromos().isEnabled()
     }
 
     override suspend fun shouldUseUpdatedCopy(): Boolean = withContext(dispatchers.io()) {

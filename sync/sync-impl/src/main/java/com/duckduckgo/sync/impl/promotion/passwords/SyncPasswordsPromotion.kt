@@ -27,7 +27,6 @@ import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.autofill.api.promotion.PasswordsScreenPromotionPlugin
 import com.duckduckgo.autofill.api.promotion.PasswordsScreenPromotionPlugin.Callback
 import com.duckduckgo.autofill.api.promotion.PasswordsScreenPromotionPlugin.Companion.PRIORITY_KEY_SYNC_PROMO
-import com.duckduckgo.browser.ui.promo.PromoMessageView.ActionStyle
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.codegen.annotations.PriorityKey
 import com.duckduckgo.common.ui.isRebrandAreaEnabled
@@ -63,9 +62,7 @@ class SyncPasswordsPromotion @Inject constructor(
 
     override suspend fun getView(context: Context, numberSavedPasswords: Int): View? {
         return when {
-            setUpPromotion.canShowPromotion(numberSavedPasswords) -> SyncPasswordsSetUpPromotionView(context).apply {
-                actionStyle = if (setUpPromotion.shouldUseToggle()) ActionStyle.Toggle else ActionStyle.Buttons
-            }
+            setUpPromotion.canShowPromotion(numberSavedPasswords) -> SyncPasswordsSetUpPromotionView(context)
             syncPromotions.canShowPasswordsPromotion(numberSavedPasswords) -> SyncPasswordsPromotionView(context)
             else -> null
         }
