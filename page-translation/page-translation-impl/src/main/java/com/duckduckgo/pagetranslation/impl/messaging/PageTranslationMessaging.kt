@@ -43,6 +43,17 @@ data class PageUnit(val id: Int, val text: String, val isHtml: Boolean, val isIn
 /** The translation of the unit [id]: its plain text, or for an HTML unit its JSON tree. */
 data class UnitTranslation(val id: Int, val translation: String, val isHtml: Boolean)
 
+/** How the page answered a request. */
+sealed interface PageReply<out T> {
+    data class Replied<T>(val value: T) : PageReply<T>
+
+    /** The request reached the page but no valid reply came in time, so the page may have acted on it. */
+    data object Unanswered : PageReply<Nothing>
+
+    /** The request never reached the page, because no WebView is attached or the bundle wasn't injected into it. */
+    data object NotSent : PageReply<Nothing>
+}
+
 /**
  * Talks to the C-S-S pageTranslation bundle in the attached WebView. One request is in flight at a time: a new one drops the
  * previous one, whose reply is then ignored.
@@ -61,11 +72,11 @@ interface PageTranslationMessaging {
     /** Runs the bundle in the attached WebView's document whose `performance.timeOrigin` is [timeOrigin]. */
     suspend fun inject(timeOrigin: Double)
 
-    /** Returns the page's units, or null when the bundle wasn't injected, the page doesn't reply in time or the request is dropped. */
-    suspend fun extract(): List<PageUnit>?
+    /** Returns the page's units. A dropped request counts as [PageReply.Unanswered]. */
+    suspend fun extract(): PageReply<List<PageUnit>>
 
-    /** Writes [translations] into the page and returns how many units were written, or null as [extract] does. */
-    suspend fun apply(pair: LanguagePair, translations: List<UnitTranslation>): Int?
+    /** Writes [translations] into the page and returns how many units were written. A dropped request counts as [PageReply.Unanswered]. */
+    suspend fun apply(pair: LanguagePair, translations: List<UnitTranslation>): PageReply<Int>
 }
 
 @SingleIn(FragmentScope::class)
@@ -113,21 +124,23 @@ class RealPageTranslationMessaging @Inject constructor(
         }
     }
 
-    override suspend fun extract(): List<PageUnit>? {
-        val reply = request(EXTRACT, JSONObject()) ?: return null
-
-        return try {
-            val units = reply.getJSONArray(UNITS_KEY)
-            List(units.length()) { i ->
-                val unit = units.getJSONObject(i)
-                PageUnit(unit.getInt(ID_KEY), unit.getString(TEXT_KEY), unit.optBoolean(HTML_KEY), unit.optInt(IN_VIEWPORT_KEY) == 1)
-            }
+    override suspend fun extract(): PageReply<List<PageUnit>> = when (val reply = request(EXTRACT, JSONObject())) {
+        is PageReply.Replied -> try {
+            val units = reply.value.getJSONArray(UNITS_KEY)
+            PageReply.Replied(
+                List(units.length()) { i ->
+                    val unit = units.getJSONObject(i)
+                    PageUnit(unit.getInt(ID_KEY), unit.getString(TEXT_KEY), unit.optBoolean(HTML_KEY), unit.optInt(IN_VIEWPORT_KEY) == 1)
+                },
+            )
         } catch (_: JSONException) {
-            null
+            PageReply.Unanswered
         }
+        PageReply.Unanswered -> PageReply.Unanswered
+        PageReply.NotSent -> PageReply.NotSent
     }
 
-    override suspend fun apply(pair: LanguagePair, translations: List<UnitTranslation>): Int? {
+    override suspend fun apply(pair: LanguagePair, translations: List<UnitTranslation>): PageReply<Int> {
         val updates = JSONArray()
         translations.forEach { updates.put(JSONObject().put(ID_KEY, it.id).put(if (it.isHtml) TREE_KEY else TEXT_KEY, it.translation)) }
         val params = JSONObject()
@@ -135,12 +148,16 @@ class RealPageTranslationMessaging @Inject constructor(
             .put(TARGET_LANGUAGE_KEY, pair.target)
             .put(UPDATES_KEY, updates)
 
-        return request(APPLY, params)?.takeIf { it.has(COUNT_KEY) }?.optInt(COUNT_KEY)
+        return when (val reply = request(APPLY, params)) {
+            is PageReply.Replied -> if (reply.value.has(COUNT_KEY)) PageReply.Replied(reply.value.optInt(COUNT_KEY)) else PageReply.Unanswered
+            PageReply.Unanswered -> PageReply.Unanswered
+            PageReply.NotSent -> PageReply.NotSent
+        }
     }
 
-    private suspend fun request(subscription: String, params: JSONObject): JSONObject? = withContext(dispatchers.main()) {
-        val webView = attachedWebView.webView ?: return@withContext null
-        val secret = synchronized(lock) { injectedDocument?.secret } ?: return@withContext null
+    private suspend fun request(subscription: String, params: JSONObject): PageReply<JSONObject> = withContext(dispatchers.main()) {
+        val webView = attachedWebView.webView ?: return@withContext PageReply.NotSent
+        val document = synchronized(lock) { injectedDocument } ?: return@withContext PageReply.NotSent
         val request = PendingRequest(UUID.randomUUID().toString())
         synchronized(lock) {
             pendingRequest?.reply?.complete(null)
@@ -148,21 +165,22 @@ class RealPageTranslationMessaging @Inject constructor(
         }
 
         try {
-            webView.evaluateJavascript(createEvent(subscription, params.put(REQUEST_ID_KEY, request.id), secret), null)
-            withTimeoutOrNull(REPLY_TIMEOUT) { request.reply.await() }
+            webView.evaluateJavascript(createEvent(subscription, params.put(REQUEST_ID_KEY, request.id), document), null)
+            withTimeoutOrNull(REPLY_TIMEOUT) { request.reply.await() }?.let { PageReply.Replied(it) } ?: PageReply.Unanswered
         } finally {
             synchronized(lock) { if (pendingRequest === request) pendingRequest = null }
         }
     }
 
-    private fun createEvent(subscription: String, params: JSONObject, secret: String): String {
+    private fun createEvent(subscription: String, params: JSONObject, document: InjectedDocument): String {
         val event = JSONObject()
             .put(CONTEXT_KEY, CONTEXT)
             .put(FEATURE_NAME_KEY, FEATURE_NAME)
             .put(SUBSCRIPTION_NAME_KEY, subscription)
             .put(PARAMS_KEY, params)
 
-        return "window['${script.callbackName}']('$secret', $event);"
+        // the WebView may have moved on to another document, which must not receive the event
+        return "if (performance.timeOrigin === ${document.timeOrigin}) window['${script.callbackName}']('${document.secret}', $event);"
     }
 
     private fun onMessage(message: String, secret: String) {

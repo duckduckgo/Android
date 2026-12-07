@@ -18,15 +18,26 @@
 <!-- smartling.instruction_attributes = instruction -->
 <resources>
     <string name="segment_skip_settings_title">Пропуск спонсорского контента</string>
+    <string name="segment_skip_settings_description">Пропускает платные рекламные вставки в видео на YouTube.</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="segment_skip_settings_disclaimer" instruction="Shown in the Skip Sponsored Content settings. Translate the link text and preserve the annotation and its type attribute.">Если эта функция включена, DuckDuckGo анонимно обнаруживает сбои при блокировке спонсорского контента, чтобы сделать работу удобнее для всех. <annotation type="learn_more_link">Подробнее</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="segment_skip_mode_always_ask">Спрашивать о пропуске</string>
     <string name="segment_skip_mode_always_skip">Всегда</string>
     <string name="segment_skip_mode_off">Никогда</string>
     <string name="ad_blocking_settings_title">Блокировка рекламы на YouTube</string>
     <string name="ad_blocking_settings_toggle_title">Блокировать рекламу на YouTube</string>
+    <string name="ad_blocking_settings_youtube_header">YouTube</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_disclaimer" instruction="Shown below the YouTube Ad Blocking toggle. Translate the link text and preserve the annotation and its type attribute.">Если эта функция включена, DuckDuckGo анонимно обнаруживает ошибки YouTube, чтобы сделать работу удобнее для всех. <annotation type="learn_more_link">Подробнее</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="ad_blocking_settings_duck_player_header">Проигрыватель Duck Player</string>
     <string name="ad_blocking_settings_duck_player_description">Открывает видео в режиме кинотеатра без отвлекающих элементов, чтобы просмотренные видео не влияли на вашу ленту YouTube.</string>
     <string name="ad_blocking_settings_duck_player_link">Ищешь Duck Player?</string>
     <string name="ad_blocking_settings_title_v2">Блокировка рекламы</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_header_description_v2" instruction="Shown below the Ad Blocking settings title. Translate the link text and preserve the annotation and its type attribute.">Блокирует трекеры до их загрузки, эффективно устраняя рекламу, основанную на отслеживании. DuckDuckGo никогда не видит, какие видео ты смотришь и какие сайты посещаешь. <annotation type="learn_more_link">Подробнее</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="contingencyMessageTitle">Блокировка рекламы на YouTube недоступна</string>
     <string name="contingencyMessageContent">Недавние изменения на YouTube повлияли на работу блокировки рекламы. Мы занимаемся решением этой проблемы и благодарим вас за понимание.</string>
     <string name="contingencyMessagePrimaryButton">Понятно</string>
@@ -44,4 +55,8 @@
     <string name="ad_blocking_disabled_secondary_action">Отменить</string>
     <string name="ad_blocking_settings_disabled_until_relaunch">Отключено до перезапуска</string>
     <!-- smartling.character_limit = 19 -->
-    <string name="ad_blocking_omnibar_badge_text" instruction="Short status pill shown in the address bar while ad blocking is active on a page. The status word (&quot;On&quot;) can be dropped if needed, since the pill only appears when blocking is active. Translation should refer to the feature, not imply ads blocked">Блокировка рекламы</string></resources>
+    <string name="ad_blocking_omnibar_badge_text" instruction="Short status pill shown in the address bar while ad blocking is active on a page. The status word (&quot;On&quot;) can be dropped if needed, since the pill only appears when blocking is active. Translation should refer to the feature, not imply ads blocked">Блокировка рекламы</string>
+
+    <!-- Onboarding preference -->
+    <string name="ad_blocking_onboarding_preference_primary">Блокировать видеорекламу на YouTube</string>
+</resources>

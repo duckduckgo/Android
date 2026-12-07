@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Zeskanuj kod QR, aby zsynchronizować</string>
     <string name="sync_simplified_scanner_camera_header_body">Otwórz <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo na komputer</annotation></b>\n<annotation type="gap">\n</annotation>i przejdź do <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchronizuj z innym urządzeniem</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Otwórz <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo na komputer</annotation></b>\n<annotation type="gap">\n</annotation>przejdź do <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Otwórz <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo na komputer</annotation></b>\n<annotation type="gap">\n</annotation>przejdź do <b><annotation type="url">%1$s</annotation></b>, aby uzyskać kod QR.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Rozumiem</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo potrzebuje dostępu do Twojego aparatu.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Do zeskanowania kodu QR wymagany jest dostęp do aparatu.</string>
@@ -358,4 +358,74 @@
     <string name="sync_passwords_multi_device_promo_message">Sync &amp; Backup jest włączone na tym urządzeniu.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Połącz</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Pobierz aplikację</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Aktywność urządzeń</string>
+    <string name="syncAuditLogListLabel">Ostatnio zsynchronizowane lub usunięte urządzenia:</string>
+    <string name="syncAuditLogErrorV2">Aktywność urządzeń jest tymczasowo niedostępna.</string>
+    <string name="syncAuditLogLoadMoreError">Wcześniejsza aktywność jest tymczasowo niedostępna. Dotknij, aby spróbować ponownie.</string>
+    <string name="syncAuditLogEmpty">Brak ostatniej aktywności</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Synchronizowane jest tylko to urządzenie.</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Zsynchronizowano</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Usunięto</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Nowe zsynchronizowane urządzenie</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Nowe zsynchronizowane urządzenia</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">Ten telefon zsynchronizował się z urządzeniem %1$s.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s i %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s i %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s i jeszcze %2$d urządzenie</item>
+        <item quantity="few">%1$s i jeszcze %2$d urządzenia</item>
+        <item quantity="many">%1$s i jeszcze %2$d urządzeń</item>
+        <item quantity="other">%1$s i jeszcze %2$d urządzenia</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Przejrzyj aktywność</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nowe zsynchronizowane urządzenia</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Nowe zsynchronizowane urządzenie</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nowe zsynchronizowane urządzenia</string>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Ten telefon zsynchronizował się z innym urządzeniem.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Ten telefon zsynchronizował się z %1$d urządzeniem.</item>
+        <item quantity="few">Ten telefon zsynchronizował się z %1$d urządzeniami.</item>
+        <item quantity="many">Ten telefon zsynchronizował się z %1$d urządzeniami.</item>
+        <item quantity="other">Ten telefon zsynchronizował się z %1$d urządzenia.</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Teraz</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">%1$d minutę temu</item>
+        <item quantity="few">%1$d minuty temu</item>
+        <item quantity="many">%1$d minut temu</item>
+        <item quantity="other">%1$d minuty temu</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">%1$d godzinę temu</item>
+        <item quantity="few">%1$d godziny temu</item>
+        <item quantity="many">%1$d godzin temu</item>
+        <item quantity="other">%1$d godziny temu</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">%1$d dzień temu</item>
+        <item quantity="few">%1$d dni temu</item>
+        <item quantity="many">%1$d dni temu</item>
+        <item quantity="other">%1$d dnia temu</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">%1$d miesiąc temu</item>
+        <item quantity="few">%1$d miesiące temu</item>
+        <item quantity="many">%1$d miesięcy temu</item>
+        <item quantity="other">%1$d miesiąca temu</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">%1$d rok temu</item>
+        <item quantity="few">%1$d lata temu</item>
+        <item quantity="many">%1$d lat temu</item>
+        <item quantity="other">%1$d roku temu</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Powiadomienia o nowych połączeniach</string>
+    <string name="syncNewLoginNotificationsDescription">Otrzymuj powiadomienia za każdym razem, gdy nowe urządzenie zostanie dodane do funkcji Sync &amp; Backup.</string>
+    <string name="syncNewLoginNotificationsEnable">Włącz powiadomienia</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">Wymaga uprawnienia do powiadomień dla DuckDuckGo</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Włącz powiadomienia dla DuckDuckGo w ustawieniach systemowych, aby włączyć powiadomienia o nowych urządzeniach.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Przejdź do ustawień…</string>
 </resources>

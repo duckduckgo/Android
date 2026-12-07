@@ -17,9 +17,19 @@
 package com.duckduckgo.pagetranslation.impl.menu
 
 import com.duckduckgo.app.browser.menu.BrowserViewMode
+import com.duckduckgo.pagetranslation.api.TabContent
+import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.session.SessionState
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -28,37 +38,91 @@ import org.mockito.kotlin.mock
 
 class TranslationMenuHighlightPluginTest {
 
-    private val shown = MutableStateFlow<TranslationMenuViewState>(TranslationMenuViewState.Hidden)
-    private val visibleTab: VisibleTabHolder = mock { on { viewState } doReturn shown }
-    private val testee = TranslationMenuHighlightPlugin(visibleTab)
+    private val tabMenus = RealTabMenus(TestScope(UnconfinedTestDispatcher()))
+    private val testee = TranslationMenuHighlightPlugin(tabMenus)
 
-    private suspend fun highlighted(mode: BrowserViewMode = BrowserViewMode.Browser) = testee.isHighlighted(mode).first()
+    private fun attachedTab(tabId: String, state: SessionState = SessionState.Idle) = attachedTab(tabId, MutableStateFlow(state))
+
+    private fun attachedTab(tabId: String, states: MutableStateFlow<SessionState>): TabMenu {
+        val tabTranslation: TabTranslation = mock {
+            on { state } doReturn states
+            on { offer } doReturn MutableStateFlow(TranslationOffer.Translate(LanguagePair("es", "en"), withBanner = true))
+        }
+        val tab = TabMenu(tabTranslation, tabMenus, RealTranslationMenuViewStateResolver())
+        tab.onTabStateChanged(isVisible = false, TabContent.WebPage)
+        tab.onAttached(tabId)
+        return tab
+    }
+
+    private suspend fun highlighted(tabId: String, mode: BrowserViewMode = BrowserViewMode.Browser): Boolean {
+        return testee.isHighlighted(tabId, mode).first()
+    }
 
     @Test
-    fun whenPageIsTranslatedThenHighlighted() = runTest {
-        shown.value = TranslationMenuViewState.ShowOriginal
+    fun whenOnlyTabAIsTranslatedThenTabAHasTheDotAndTabBDoesNot() = runTest {
+        attachedTab("A", SessionState.Translated)
+        attachedTab("B")
 
-        assertTrue(highlighted())
+        assertTrue(highlighted("A"))
+        assertFalse(highlighted("B"))
+    }
+
+    @Test
+    fun whenTabAIsTranslatedThenAnUnknownTabHasNoDot() = runTest {
+        attachedTab("A", SessionState.Translated)
+
+        assertFalse(highlighted("C"))
+    }
+
+    @Test
+    fun whenTabAIsDetachedThenItLosesTheDot() = runTest {
+        val tabA = attachedTab("A", SessionState.Translated)
+        assertTrue(highlighted("A"))
+
+        tabA.onDetached()
+
+        assertFalse(highlighted("A"))
+    }
+
+    @Test
+    fun whenOldTabDetachesAfterANewOneAttachedForTheSameIdThenTheNewOneKeepsTheDot() = runTest {
+        val old = attachedTab("A", SessionState.Translated)
+        attachedTab("A", SessionState.Translated)
+
+        old.onDetached()
+
+        assertTrue(highlighted("A"))
+    }
+
+    @Test
+    fun whenCollectorStartsBeforeTheTabAttachesThenItSeesFalseThenTrue() = runTest {
+        val states = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { testee.isHighlighted("A", BrowserViewMode.Browser).toList(states) }
+
+        assertEquals(listOf(false), states.toList())
+        attachedTab("A", SessionState.Translated)
+
+        assertEquals(listOf(false, true), states.toList())
     }
 
     @Test
     fun whenOnlyTheTranslateRowIsShownThenNotHighlighted() = runTest {
+        val states = MutableStateFlow<SessionState>(SessionState.Idle)
+        attachedTab("A", states)
+
         listOf(
-            TranslationMenuViewState.Hidden,
-            TranslationMenuViewState.Translate("en", enabled = true),
-            TranslationMenuViewState.Translate("en", enabled = false),
-            TranslationMenuViewState.InProgress,
-        )
-            .forEach {
-                shown.value = it
-                assertFalse(it.toString(), highlighted())
-            }
+            SessionState.Idle,
+            SessionState.Downloading(progress = 0f),
+        ).forEach {
+            states.value = it
+            assertFalse(it.toString(), highlighted("A"))
+        }
     }
 
     @Test
     fun whenInACustomTabThenNotHighlighted() = runTest {
-        shown.value = TranslationMenuViewState.ShowOriginal
+        attachedTab("A", SessionState.Translated)
 
-        assertFalse(highlighted(BrowserViewMode.CustomTab))
+        assertFalse(highlighted("A", BrowserViewMode.CustomTab))
     }
 }

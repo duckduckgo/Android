@@ -966,9 +966,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Omite</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Importă parole din Google</string>
-    <string name="preOnboardingImportPasswordsBody">Google îți poate solicita să te conectezi sau să completezi parola pentru a confirma.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Importă din Google</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Importă parolele</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Le voi transfera de la Google sau dintr-un alt manager de parole. S-ar putea să fie nevoie să-ți deblochezi telefonul sau să te conectezi.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Importă parolele</string>
     <string name="preOnboardingImportCompleteTitle">Import finalizat</string>
     <string name="preOnboardingImportCompleteCta">Continuă</string>
     <string name="preOnboardingImportCompleteParsingTitle">Se importă parolele</string>
@@ -984,8 +984,50 @@
     <!-- Pre-onboarding: add to home screen -->
 
     <!-- In-context onboarding. -->
-    <string name="onboardingEndCustomAiFlowDaxDialogDescription"><![CDATA[Începe o conversație privată cu IA cu Duck.ai sau comută la Căutare pentru navigare protejată.<br/><br/>Poți folosi Duck.ai de oriunde vezi pictograma de chat]]></string>
     <string name="onboardingPrivacyProCustomAiFlowDaxDialogDescription">De asemenea, oferim un abonament plătit care include modele avansate de IA, cu limite de chat mai mari de la GPT și Claude, un VPN securizat și multe altele.</string>
+
+    <!-- Segmented onboarding -->
+    <string name="preferenceChangeInSettingsCaption">Poți oricând să modifici ulterior din Setări.</string>
+
+    <string name="downloadReasonTitle" instruction="Onboarding screen title. The user picks the main reason they installed the app">Configurează totul așa cum vrei</string>
+    <string name="downloadReasonBody">Alege opțiunea care te interesează cel mai mult și te vom ajuta să începi rapid.</string>
+    <string name="downloadReasonOptionSearch" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">Caută și navighează în mod privat</string>
+    <string name="downloadReasonOptionAiChat" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">Fă chat în privat cu IA</string>
+    <string name="downloadReasonOptionNoAi" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">Dezactivează funcțiile de IA</string>
+    <string name="downloadReasonOptionBlockAds" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">Blochează reclamele și ferestrele pop-up</string>
+    <string name="downloadReasonPrimaryCta">Următorul</string>
+
+    <string name="searchPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Te afli în locul potrivit!<br/>Mecanismele de protecție au fost activate.]]></string>
+
+    <string name="searchPathInputPreviewTitle" instruction="Shown above the address bar, inviting the user to type a first search">Acum, încearcă o căutare privată!</string>
+
+    <string name="searchPathWithToggleEnabledContextualEndTitle">Discută în privat cu sisteme de IA populare pe Duck.ai</string>
+    <string name="searchPathWithToggleEnabledContextualEndDescription">Chaturile sunt anonimizate, nu este nevoie să ai un cont. Și e gratuit!</string>
+    <string name="searchPathWithToggleEnabledContextualEndPrimaryCta">Încearcă Duck.ai</string>
+    <string name="searchPathWithToggleEnabledContextualEndSecondaryCta">Omite</string>
+
+    <string name="aiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Te afli în locul potrivit!<br/>Mecanismele de protecție au fost activate.]]></string>
+    <string name="aiPathComparisonChartItem5" instruction="Row in a chart comparing DuckDuckGo with other browsers">Caută pe web în mod privat, cu tehnologiile de urmărire blocate</string>
+    <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Alege un model de IA pe care să-l încerci mai întâi</string>
+    <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">Cu Duck.ai, poți schimba oricând.</string>
+    <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Vrei ca filele noi să se deschidă cu chatul IA?</string>
+    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Poți comuta la „Caută” cu o singură atingere</string>
+    <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Începe un chat privat cu IA folosind Duck.ai sau comută la „Caută” pentru navigare protejată.</string>
+
+    <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Te afli în locul potrivit!<br/>Funcțiile de IA sunt dezactivate.]]></string>
+    <string name="noAiPathComparisonChartNoSearchAssist" instruction="Row in a chart comparing DuckDuckGo with other browsers">Fără răspunsuri asistate de IA în căutare</string>
+    <string name="noAiPathComparisonChartNoAiImages" instruction="Row in a chart comparing DuckDuckGo with other browsers">Ascunde imaginile generate de IA în căutare</string>
+    <string name="noAiPathPreferenceSelectorTitle">Caută fără IA</string>
+    <string name="noAiPathPreferenceSearchAssistPrimary" instruction="Search Assist is the name of a DuckDuckGo search feature">Search Assist</string>
+    <string name="noAiPathPreferenceSearchAssistSecondary">Include răspunsurile generate de IA în rezultatele căutării</string>
+    <string name="noAiPathPreferenceHideAiGeneratedImagesPrimary">Ascunde imaginile generate de IA</string>
+    <string name="noAiPathPreferenceHideAiGeneratedImagesSecondary">Filtrează site-urile spam cunoscute, bazate pe IA, din rezultatele căutării de imagini</string>
+    <string name="noAiPathDuckAiStateTitle">Dorești opțiunea de a face chat în privat cu modele populare de IA?</string>
+    <string name="noAiPathDuckAiStateBody">În Duck.ai, chaturile tale sunt anonimizate de noi și nu sunt folosite niciodată pentru a antrena IA.</string>
+
+    <string name="blockAdsPathPreferenceSelectorTitle" instruction="Title of an onboarding screen with ad blocking settings">Internetul, însă fără distrageri.</string>
+
+    <string name="blockAdsPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Te afli în locul potrivit!<br/>Blocarea reclamelor a fost activată.]]></string>
 
     <string name="input_screen_user_pref_without_ai_updated">Doar căutare</string>
     <string name="input_screen_user_pref_with_ai_updated">Comută între Căutare și Duck.ai</string>
@@ -1015,6 +1057,7 @@
     <!-- Error pages -->
     <string name="webViewErrorTitle" instruction="Title shown on the error pages">DuckDuckGo nu poate încărca această pagină</string>
     <string name="webViewErrorNoConnection" instruction="Message shown when the page fails to load because the device has no internet connection">Se pare că nu ești conectat la internet.</string>
+    <string name="webViewErrorConnectionRefused" instruction="Message shown when the website&apos;s server actively refused the connection">Serverul a refuzat conexiunea.</string>
     <string name="webViewErrorBadUrl" instruction="Message shown when the hostname of the website could not be resolved">Nu a putut fi găsit un server cu numele de gazdă specificat.</string>
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Certificatul pentru acest server este incorect. S-ar putea să te conectezi la un server care pretinde a fi <b>%1$s</b>, ceea ce ar putea pune în pericol informațiile tale confidențiale.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Voiai să scrii <annotation type="redirect_link">^1</annotation>?</string>

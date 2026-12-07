@@ -104,7 +104,7 @@ class AdBlockingSettingsActivity : DuckDuckGoActivity() {
             spans = listOf(
                 "learn_more_link" to object : DuckDuckGoClickableSpan() {
                     override fun onClick(widget: View) {
-                        viewModel.onInterferenceLearnMoreClicked()
+                        viewModel.onSegmentSkipLearnMoreClicked()
                     }
                 },
             ),

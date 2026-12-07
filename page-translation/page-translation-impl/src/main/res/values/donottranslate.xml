@@ -19,4 +19,8 @@
     <string name="pageTranslationDownloadNotificationTitle">Downloading language pack</string>
     <string name="pageTranslationBannerDismissAction">Dismiss</string>
     <string name="pageTranslationMenuTranslating">Translating</string>
+    <string name="pageTranslationProgressDownloadingTitle" instruction="Placeholder is the name of a language">Downloading %1$s…</string>
+    <string name="pageTranslationProgressDownloadingSubtitle" instruction="Placeholder is the size of the download, such as 23 MB">Language pack, %1$s</string>
+    <string name="pageTranslationProgressTranslatingTitle">Translating page…</string>
+    <string name="pageTranslationSettingsPackOptions">Language pack options</string>
 </resources>

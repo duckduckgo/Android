@@ -20,6 +20,7 @@ import android.content.Context
 import app.cash.turbine.test
 import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.sync.impl.AccountErrorCodes
 import com.duckduckgo.sync.impl.AccountInfo
 import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.RecoveryCodePDF
@@ -153,6 +154,19 @@ class RecoveryCodeViewModelTest {
         testee.viewState.test {
             verify(syncSetupWideEvent).onUnifiedRecoveryCodeFailed(SetupFailureReason.RECOVERY_CODE_GENERATION_FAILED)
             verify(syncSetupWideEvent, never()).onUnifiedRecoveryCodeShown()
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `when the device is already signed in then the unified event fails with already signed in`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
+        whenever(syncAccountRepository.createAccount()).thenReturn(Result.Error(code = AccountErrorCodes.ALREADY_SIGNED_IN.code))
+
+        testee.viewState.test {
+            verify(syncSetupWideEvent).onUnifiedAlreadySignedIn()
+            verify(syncSetupWideEvent, never()).onUnifiedAccountCreationFailed()
 
             cancelAndIgnoreRemainingEvents()
         }

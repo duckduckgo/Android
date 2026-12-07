@@ -984,9 +984,9 @@
     <string name="preOnboardingWidgetPromptSecondaryCta">Пропустить</string>
 
     <!-- Pre-onboarding: import passwords -->
-    <string name="preOnboardingImportPasswordsTitle">Импортировать пароли из Google</string>
-    <string name="preOnboardingImportPasswordsBody">Google может попросить вас войти в систему или ввести пароль для подтверждения.</string>
-    <string name="preOnboardingImportPasswordsPrimaryCta">Импортировать из Google</string>
+    <string name="preOnboardingImportYourPasswordsTitle">Импортируй пароли</string>
+    <string name="preOnboardingImportYourPasswordsUnlockBody">Я перенесу их из Google или другого менеджера паролей. Тебе может понадобиться разблокировать телефон или войти в аккаунт.</string>
+    <string name="preOnboardingImportYourPasswordsPrimaryCta">Импорт паролей</string>
     <string name="preOnboardingImportCompleteTitle">Импортирование завершено</string>
     <string name="preOnboardingImportCompleteCta">Продолжить</string>
     <string name="preOnboardingImportCompleteParsingTitle">Импорт паролей</string>
@@ -1002,8 +1002,50 @@
     <!-- Pre-onboarding: add to home screen -->
 
     <!-- In-context onboarding. -->
-    <string name="onboardingEndCustomAiFlowDaxDialogDescription"><![CDATA[Начните приватный чат с ИИ через Duck.ai или переключитесь на поиск для защищенного просмотра веб-страниц.<br/><br/>Duck.ai можно использовать в любом месте, где вы видите значок чата]]></string>
     <string name="onboardingPrivacyProCustomAiFlowDaxDialogDescription">Мы также предлагаем платную подписку, включающую расширенные ИИ-модели с более высокими лимитами чатов с GPT и Claude, безопасный VPN и многое другое.</string>
+
+    <!-- Segmented onboarding -->
+    <string name="preferenceChangeInSettingsCaption">Эту настройку всегда можно изменить позже в настройках.</string>
+
+    <string name="downloadReasonTitle" instruction="Onboarding screen title. The user picks the main reason they installed the app">Настройте всё по-своему</string>
+    <string name="downloadReasonBody">Выбери вариант, который тебя больше всего интересует, и мы быстро всё настроим.</string>
+    <string name="downloadReasonOptionSearch" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">Конфиденциальный\nпоиск и просмотр веб-страниц</string>
+    <string name="downloadReasonOptionAiChat" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">Конфиденциальный\nчат с ИИ</string>
+    <string name="downloadReasonOptionNoAi" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">Отключить\nфункции ИИ</string>
+    <string name="downloadReasonOptionBlockAds" instruction="Option label on an onboarding screen. The line break is intentional, keep both lines short">Блокировать рекламу\nи всплывающие окна</string>
+    <string name="downloadReasonPrimaryCta">Далее</string>
+
+    <string name="searchPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Ты в нужном месте!<br/>Защита включена.]]></string>
+
+    <string name="searchPathInputPreviewTitle" instruction="Shown above the address bar, inviting the user to type a first search">Теперь попробуйте конфидециальный поиск!</string>
+
+    <string name="searchPathWithToggleEnabledContextualEndTitle">Приватный чат с популярными ИИ в Duck.ai</string>
+    <string name="searchPathWithToggleEnabledContextualEndDescription">Чаты анонимны, учетная запись не требуется. И это бесплатно!</string>
+    <string name="searchPathWithToggleEnabledContextualEndPrimaryCta">Попробовать Duck.ai</string>
+    <string name="searchPathWithToggleEnabledContextualEndSecondaryCta">Пропустить</string>
+
+    <string name="aiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Ты в нужном месте!<br/>Защита включена.]]></string>
+    <string name="aiPathComparisonChartItem5" instruction="Row in a chart comparing DuckDuckGo with other browsers">Блокировка трекеров и поиск с сохранением конфиденциальности</string>
+    <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Выберите, какой ИИ попробовать первым</string>
+    <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">С Duck.ai модель можно сменить в любое время.</string>
+    <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Хотите, чтобы в новых вкладках открывался чат с ИИ?</string>
+    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Переключайтесь в режим поиска одним касанием</string>
+    <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Начните приватный чат с ИИ через Duck.ai или переключитесь на поиск для защищенного просмотра веб-страниц.</string>
+
+    <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Ты в нужном месте!<br/>Функции ИИ отключены.]]></string>
+    <string name="noAiPathComparisonChartNoSearchAssist" instruction="Row in a chart comparing DuckDuckGo with other browsers">Скрытие ответов с применением ИИ</string>
+    <string name="noAiPathComparisonChartNoAiImages" instruction="Row in a chart comparing DuckDuckGo with other browsers">Скрытие в поиске изображений, сгенерированных ИИ</string>
+    <string name="noAiPathPreferenceSelectorTitle">Поиск без ИИ</string>
+    <string name="noAiPathPreferenceSearchAssistPrimary" instruction="Search Assist is the name of a DuckDuckGo search feature">Search Assist</string>
+    <string name="noAiPathPreferenceSearchAssistSecondary">Включать ответы, сгенерированные ИИ, в результаты поиска</string>
+    <string name="noAiPathPreferenceHideAiGeneratedImagesPrimary">Скрыть изображения, сгенерированные ИИ</string>
+    <string name="noAiPathPreferenceHideAiGeneratedImagesSecondary">Исключает из результатов поиска изображений известные сайты с ИИ-спамом</string>
+    <string name="noAiPathDuckAiStateTitle">Хотите иметь возможность приватно общаться с популярными ИИ-моделями?</string>
+    <string name="noAiPathDuckAiStateBody">С Duck.ai ваши чаты анонимны и никогда не используются для обучения ИИ.</string>
+
+    <string name="blockAdsPathPreferenceSelectorTitle" instruction="Title of an onboarding screen with ad blocking settings">Интернет без лишнего шума.</string>
+
+    <string name="blockAdsPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo protections with other browsers"><![CDATA[Ты в нужном месте!<br/>Блокировка рекламы включена.]]></string>
 
     <string name="input_screen_user_pref_without_ai_updated">Только поиск</string>
     <string name="input_screen_user_pref_with_ai_updated">Переключайтесь между\nПоиском и Duck.ai</string>
@@ -1033,6 +1075,7 @@
     <!-- Error pages -->
     <string name="webViewErrorTitle" instruction="Title shown on the error pages">DuckDuckGo не удалось загрузить эту страницу</string>
     <string name="webViewErrorNoConnection" instruction="Message shown when the page fails to load because the device has no internet connection">Похоже, нет подключения к интернету.</string>
+    <string name="webViewErrorConnectionRefused" instruction="Message shown when the website&apos;s server actively refused the connection">Сервер отклонил подключение.</string>
     <string name="webViewErrorBadUrl" instruction="Message shown when the hostname of the website could not be resolved">Сервер с указанным именем хоста не найден.</string>
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Сертификат этого сервера недействителен. Возможно, вы пытаетесь подключиться к серверу, который выдает себя за <b>%1$s</b>, что ставит под угрозу вашу конфиденциальную информацию.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Возможно, вы искали: <annotation type="redirect_link">^1</annotation>?</string>

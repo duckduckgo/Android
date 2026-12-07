@@ -25,6 +25,8 @@ import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition.Version
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -71,6 +73,7 @@ import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.exchange.v2.AdvertisedExchangeV2Version
 import com.duckduckgo.sync.impl.pixels.SyncPixels
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command
@@ -159,6 +162,7 @@ class SyncActivityViewModelTest {
     private val notificationSetting = FakeNotificationSetting()
 
     private lateinit var testee: SyncActivityViewModel
+    private var screenLaunchSource = "settings_page"
 
     @Before
     fun before() = runTest {
@@ -170,7 +174,14 @@ class SyncActivityViewModelTest {
         whenever(syncAutoRestore.canRestore()).thenReturn(false)
     }
 
+    private fun givenScreenLaunchSource(launchSource: String) {
+        testee.viewModelScope.cancel()
+        screenLaunchSource = launchSource
+        testee = createViewModel()
+    }
+
     private fun createViewModel(setupWideEvent: SyncSetupWideEvent = syncSetupWideEvent) = SyncActivityViewModel(
+        screenLaunchSource = screenLaunchSource,
         syncAccountRepository = syncAccountRepository,
         dispatchers = coroutineTestRule.testDispatcherProvider,
         syncStateMonitor = syncStateMonitor,
@@ -255,7 +266,8 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenScreenOpenedThenSyncSettingsShownPixelFiredWithLaunchSource() = runViewModelTest {
-        testee.onScreenOpened(launchSource = "typed_url_duck_com")
+        givenScreenLaunchSource("typed_url_duck_com")
+        testee.onScreenOpened()
 
         verify(syncPixels).fireSyncSettingsShown("typed_url_duck_com")
     }
@@ -264,7 +276,7 @@ class SyncActivityViewModelTest {
     fun whenSyncThisDeviceThenBackupThisDeviceTappedPixelFired() = runViewModelTest {
         givenUserHasDeviceAuthentication(true)
 
-        testee.onSyncThisDevice(launchSource = "other")
+        testee.onSyncThisDevice()
 
         verify(syncPixels).fireBackupThisDeviceTapped()
     }
@@ -273,7 +285,7 @@ class SyncActivityViewModelTest {
     fun whenRecoverYourSyncedDataThenRecoverSyncDataTappedPixelFired() = runViewModelTest {
         givenUserHasDeviceAuthentication(true)
 
-        testee.onRecoverYourSyncedData(launchSource = "promotion_passwords")
+        testee.onRecoverYourSyncedData()
 
         verify(syncPixels).fireRecoverSyncDataTapped()
     }
@@ -281,7 +293,7 @@ class SyncActivityViewModelTest {
     @Test
     fun whenSyncWithAnotherDeviceThenEmitCommandSyncWithAnotherDevice() = runViewModelTest {
         givenUserHasDeviceAuthentication(true)
-        testee.onSyncWithAnotherDevice(launchSource = "other")
+        testee.onSyncWithAnotherDevice()
 
         testee.commands().test {
             awaitItem().assertCommandType(Command.SyncWithAnotherDevice::class)
@@ -294,7 +306,7 @@ class SyncActivityViewModelTest {
         givenUserHasDeviceAuthentication(false)
 
         testee.commands().test {
-            testee.onSyncWithAnotherDevice(launchSource = "other")
+            testee.onSyncWithAnotherDevice()
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
@@ -303,7 +315,7 @@ class SyncActivityViewModelTest {
     @Test
     fun whenSyncWithAnotherDeviceAndCanRestoreThenShowPreviousSessionReady() = runViewModelTest {
         whenever(syncAutoRestore.canRestore()).thenReturn(true)
-        testee.onSyncWithAnotherDevice(launchSource = "other")
+        testee.onSyncWithAnotherDevice()
 
         testee.commands().test {
             val command = awaitItem()
@@ -316,7 +328,7 @@ class SyncActivityViewModelTest {
     @Test
     fun whenScanAnotherDeviceQRCodeThenEmitCommandAddAnotherDevice() = runViewModelTest {
         givenUserHasDeviceAuthentication(true)
-        testee.onAddAnotherDevice(launchSource = "other")
+        testee.onAddAnotherDevice()
 
         testee.commands().test {
             awaitItem().assertCommandType(Command.AddAnotherDevice::class)
@@ -329,7 +341,7 @@ class SyncActivityViewModelTest {
         givenUserHasDeviceAuthentication(false)
 
         testee.commands().test {
-            testee.onAddAnotherDevice(launchSource = "other")
+            testee.onAddAnotherDevice()
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
@@ -337,12 +349,13 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenLaunchedFromPromotionAndNotSignedInThenLaunchCreateAccountFlow() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         givenSetupFlowsAllowed()
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
         testee.commands().test {
-            testee.processSourceDeepLink(launchSource = "promotion_passwords", joinExistingAccount = false, offerDesktopApp = false)
+            testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false)
             awaitItem().assertCommandType(IntroCreateAccount::class)
             cancelAndIgnoreRemainingEvents()
         }
@@ -350,12 +363,13 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenJoiningExistingAccountAndNotSignedInThenEmitCommandSyncWithAnotherDevice() = runViewModelTest {
+        givenScreenLaunchSource("promotion_ai_chat")
         givenUserHasDeviceAuthentication(true)
         givenSetupFlowsAllowed()
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
         testee.commands().test {
-            testee.processSourceDeepLink(launchSource = "promotion_ai_chat", joinExistingAccount = true, offerDesktopApp = false)
+            testee.processSourceDeepLink(joinExistingAccount = true, offerDesktopApp = false)
             awaitItem().assertCommandType(Command.SyncWithAnotherDevice::class)
             cancelAndIgnoreRemainingEvents()
         }
@@ -363,13 +377,14 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenJoiningExistingAccountAndCreateAccountDisabledThenEmitCommandSyncWithAnotherDevice() = runViewModelTest {
+        givenScreenLaunchSource("promotion_ai_chat")
         givenUserHasDeviceAuthentication(true)
         whenever(syncFeatureToggle.allowSetupFlows()).thenReturn(true)
         whenever(syncFeatureToggle.allowCreateAccount()).thenReturn(false)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
         testee.commands().test {
-            testee.processSourceDeepLink(launchSource = "promotion_ai_chat", joinExistingAccount = true, offerDesktopApp = false)
+            testee.processSourceDeepLink(joinExistingAccount = true, offerDesktopApp = false)
             awaitItem().assertCommandType(Command.SyncWithAnotherDevice::class)
             cancelAndIgnoreRemainingEvents()
         }
@@ -377,12 +392,13 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenJoiningExistingAccountAndSetupFlowsDisabledThenContentIsShown() = runViewModelTest {
+        givenScreenLaunchSource("promotion_ai_chat")
         givenUserHasDeviceAuthentication(true)
         whenever(syncFeatureToggle.allowSetupFlows()).thenReturn(false)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
         testee.commands().test {
-            testee.processSourceDeepLink(launchSource = "promotion_ai_chat", joinExistingAccount = true, offerDesktopApp = false)
+            testee.processSourceDeepLink(joinExistingAccount = true, offerDesktopApp = false)
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
@@ -394,24 +410,26 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenLaunchedFromPromotionAndNotSignedInThenBackupThisDeviceTappedPixelNotFired() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         givenSetupFlowsAllowed()
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
-        testee.processSourceDeepLink(launchSource = "promotion_passwords", joinExistingAccount = false, offerDesktopApp = false)
+        testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false)
 
         verify(syncPixels, never()).fireBackupThisDeviceTapped()
     }
 
     @Test
     fun whenLaunchedFromPromotionAndCreateAccountDisabledThenNoCommandSent() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         whenever(syncFeatureToggle.allowSetupFlows()).thenReturn(true)
         whenever(syncFeatureToggle.allowCreateAccount()).thenReturn(false)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
         testee.commands().test {
-            testee.processSourceDeepLink(launchSource = "promotion_passwords", joinExistingAccount = false, offerDesktopApp = false)
+            testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false)
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
@@ -419,11 +437,12 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenLaunchedFromPromotionAndSetupFlowsDisabledThenContentIsShown() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         whenever(syncFeatureToggle.allowSetupFlows()).thenReturn(false)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
-        testee.processSourceDeepLink(launchSource = "promotion_passwords", joinExistingAccount = false, offerDesktopApp = false)
+        testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false)
 
         testee.viewState().test {
             assertFalse(expectMostRecentItem().isContentHidden)
@@ -433,11 +452,12 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenLaunchedFromPromotionAndSignedInThenEmitCommandAddAnotherDevice() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
 
         testee.commands().test {
-            testee.processSourceDeepLink(launchSource = "promotion_passwords", joinExistingAccount = false, offerDesktopApp = false)
+            testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false)
             awaitItem().assertCommandType(Command.AddAnotherDevice::class)
             cancelAndIgnoreRemainingEvents()
         }
@@ -445,11 +465,11 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenAskedToSyncWithDesktopAndSignedInThenEmitCommandAskSyncWithDesktop() = runViewModelTest {
+        givenScreenLaunchSource("promotion_bookmark_multi_device_added_dialog")
         whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
 
         testee.commands().test {
             testee.processSourceDeepLink(
-                launchSource = "promotion_bookmark_multi_device_added_dialog",
                 joinExistingAccount = false,
                 offerDesktopApp = true,
             )
@@ -460,13 +480,13 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenAskedToSyncWithDesktopAndNotSignedInThenEmitCommandIntroCreateAccount() = runViewModelTest {
+        givenScreenLaunchSource("promotion_bookmark_multi_device_added_dialog")
         givenUserHasDeviceAuthentication(true)
         givenSetupFlowsAllowed()
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
         testee.commands().test {
             testee.processSourceDeepLink(
-                launchSource = "promotion_bookmark_multi_device_added_dialog",
                 joinExistingAccount = false,
                 offerDesktopApp = true,
             )
@@ -477,12 +497,12 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenLaunchedFromBookmarkAddedMultiDevicePromotionAndSignedInThenEmitCommandAddAnotherDevice() = runViewModelTest {
+        givenScreenLaunchSource("promotion_bookmark_multi_device_added_dialog")
         givenUserHasDeviceAuthentication(true)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
 
         testee.commands().test {
             testee.processSourceDeepLink(
-                launchSource = "promotion_bookmark_multi_device_added_dialog",
                 joinExistingAccount = false,
                 offerDesktopApp = false,
             )
@@ -496,7 +516,7 @@ class SyncActivityViewModelTest {
         givenUserHasDeviceAuthentication(true)
 
         testee.commands().test {
-            testee.onSyncWithDesktopSelected(launchSource = "other")
+            testee.onSyncWithDesktopSelected()
             awaitItem().assertCommandType(Command.AddAnotherDevice::class)
             cancelAndIgnoreRemainingEvents()
         }
@@ -513,11 +533,12 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenLaunchedFromPromotionAndNotSignedInThenFirstViewStateHidesContent() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         givenSetupFlowsAllowed()
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
-        testee.processSourceDeepLink(launchSource = "promotion_passwords", joinExistingAccount = false, offerDesktopApp = false)
+        testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false)
 
         testee.viewState().test {
             assertTrue(awaitItem().isContentHidden)
@@ -527,11 +548,12 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenLaunchedFromPromotionAndScreenExitsThenContentIsShown() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         givenSetupFlowsAllowed()
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
-        testee.processSourceDeepLink(launchSource = "promotion_passwords", joinExistingAccount = false, offerDesktopApp = false)
+        testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false)
         testee.onScreenExit()
 
         testee.viewState().test {
@@ -542,50 +564,55 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenCachedAsSignedInThenFlowStartShowsContent() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         givenSetupFlowsAllowed()
         whenever(syncAccountRepository.cachedIsSignedIn()).thenReturn(true)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
 
-        assertFalse(testee.processSourceDeepLink(launchSource = "promotion_passwords", joinExistingAccount = false, offerDesktopApp = false))
+        assertFalse(testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false))
     }
 
     @Test
     fun whenCachedAsSignedOutThenFlowStartHidesContent() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         givenSetupFlowsAllowed()
         whenever(syncAccountRepository.cachedIsSignedIn()).thenReturn(false)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
-        assertTrue(testee.processSourceDeepLink(launchSource = "promotion_passwords", joinExistingAccount = false, offerDesktopApp = false))
+        assertTrue(testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false))
     }
 
     @Test
     fun whenSignInStateNotCachedThenFlowStartHidesContent() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         givenSetupFlowsAllowed()
         whenever(syncAccountRepository.cachedIsSignedIn()).thenReturn(null)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
-        assertTrue(testee.processSourceDeepLink(launchSource = "promotion_passwords", joinExistingAccount = false, offerDesktopApp = false))
+        assertTrue(testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false))
     }
 
     @Test
     fun whenJoiningExistingAccountThenFlowStartShowsContent() = runViewModelTest {
+        givenScreenLaunchSource("promotion_ai_chat")
         givenUserHasDeviceAuthentication(true)
         givenSetupFlowsAllowed()
         whenever(syncAccountRepository.cachedIsSignedIn()).thenReturn(false)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
-        assertFalse(testee.processSourceDeepLink(launchSource = "promotion_ai_chat", joinExistingAccount = true, offerDesktopApp = false))
+        assertFalse(testee.processSourceDeepLink(joinExistingAccount = true, offerDesktopApp = false))
     }
 
     @Test
     fun whenCachedAsSignedInThenFirstViewStateShowsContent() = runViewModelTest {
+        givenScreenLaunchSource("promotion_bookmarks_multi_device")
         whenever(syncAccountRepository.cachedIsSignedIn()).thenReturn(true)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
 
-        testee.processSourceDeepLink(launchSource = "promotion_bookmarks_multi_device", joinExistingAccount = false, offerDesktopApp = false)
+        testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false)
 
         testee.viewState().test {
             assertFalse(awaitItem().isContentHidden)
@@ -595,10 +622,10 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenOfferingDesktopAppAndSignedInThenContentIsShown() = runViewModelTest {
+        givenScreenLaunchSource("promotion_bookmark_multi_device_added_dialog")
         whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
 
         testee.processSourceDeepLink(
-            launchSource = "promotion_bookmark_multi_device_added_dialog",
             joinExistingAccount = false,
             offerDesktopApp = true,
         )
@@ -611,11 +638,12 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenJoiningExistingAccountThenContentIsShownForAuthentication() = runViewModelTest {
+        givenScreenLaunchSource("promotion_ai_chat")
         givenUserHasDeviceAuthentication(true)
         givenSetupFlowsAllowed()
         whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
 
-        testee.processSourceDeepLink(launchSource = "promotion_ai_chat", joinExistingAccount = true, offerDesktopApp = false)
+        testee.processSourceDeepLink(joinExistingAccount = true, offerDesktopApp = false)
 
         testee.viewState().test {
             assertFalse(expectMostRecentItem().isContentHidden)
@@ -633,10 +661,11 @@ class SyncActivityViewModelTest {
 
     @Test
     fun whenLaunchedFromPromotionAndSignedInThenContentIsShownForAuthentication() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
 
-        testee.processSourceDeepLink(launchSource = "promotion_passwords", joinExistingAccount = false, offerDesktopApp = false)
+        testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = false)
 
         testee.viewState().test {
             assertFalse(expectMostRecentItem().isContentHidden)
@@ -647,7 +676,7 @@ class SyncActivityViewModelTest {
     @Test
     fun whenSyncThisDeviceThenLaunchCreateAccountFlow() = runViewModelTest {
         testee.commands().test {
-            testee.onSyncThisDevice(launchSource = "other")
+            testee.onSyncThisDevice()
             awaitItem().assertCommandType(IntroCreateAccount::class)
             cancelAndIgnoreRemainingEvents()
         }
@@ -656,7 +685,7 @@ class SyncActivityViewModelTest {
     @Test
     fun whenSyncThisDeviceThenDoesNotAuthenticate() = runViewModelTest {
         testee.commands().test {
-            testee.onSyncThisDevice(launchSource = "other")
+            testee.onSyncThisDevice()
             awaitItem()
             assertTrue(deviceAuthenticator.requests.isEmpty())
             cancelAndIgnoreRemainingEvents()
@@ -667,7 +696,7 @@ class SyncActivityViewModelTest {
     fun whenSyncThisDeviceAndCanRestoreThenShowPreviousSessionReady() = runViewModelTest {
         whenever(syncAutoRestore.canRestore()).thenReturn(true)
         testee.commands().test {
-            testee.onSyncThisDevice(launchSource = "other")
+            testee.onSyncThisDevice()
             val command = awaitItem()
             command.assertCommandType(ShowPreviousSessionReady::class)
             assertEquals(SyncEntryPoint.SYNC_NEW_ACCOUNT, (command as ShowPreviousSessionReady).syncEntryPoint)
@@ -679,19 +708,20 @@ class SyncActivityViewModelTest {
     fun whenSyncThisDeviceThenOnFlowStartedCalled() = runViewModelTest {
         givenUserHasDeviceAuthentication(true)
         testee.commands().test {
-            testee.onSyncThisDevice(launchSource = "other")
+            testee.onSyncThisDevice()
             awaitItem()
-            verify(syncSetupWideEvent).onFlowStarted(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-            verify(syncSetupWideEvent).onUnifiedFlowStarted(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+            verify(syncSetupWideEvent).onFlowStarted(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+            verify(syncSetupWideEvent).onUnifiedFlowStarted(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun whenSyncThisDeviceWithSourceThenOnFlowStartedCalledWithSource() = runViewModelTest {
+    fun whenSyncThisDeviceTappedOnScreenOpenedFromPromotionThenPromotionReported() = runViewModelTest {
+        givenScreenLaunchSource("promotion_passwords")
         givenUserHasDeviceAuthentication(true)
         testee.commands().test {
-            testee.onSyncThisDevice(launchSource = "promotion_passwords")
+            testee.onSyncThisDevice()
             awaitItem()
             verify(syncSetupWideEvent).onFlowStarted(launchSource = "promotion_passwords", setupMode = SetupMode.SINGLE_DEVICE)
             verify(syncSetupWideEvent).onUnifiedFlowStarted(launchSource = "promotion_passwords", setupMode = SetupMode.SINGLE_DEVICE)
@@ -700,14 +730,26 @@ class SyncActivityViewModelTest {
     }
 
     @Test
+    fun whenDesktopSheetShownThenAttemptFromSheetKeepsOpeningSource() = runViewModelTest {
+        givenUserHasDeviceAuthentication(false)
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
+        givenScreenLaunchSource("promotion_bookmark_multi_device_added_dialog")
+
+        testee.processSourceDeepLink(joinExistingAccount = false, offerDesktopApp = true)
+        testee.onSyncWithDesktopSelected()
+
+        verify(syncSetupWideEvent).onUnifiedFlowStarted("promotion_bookmark_multi_device_added_dialog", SetupMode.MULTI_DEVICE)
+    }
+
+    @Test
     fun whenAddAnotherDeviceWithoutDeviceAuthThenMultiDeviceAttemptStarts() = runViewModelTest {
         givenUserHasDeviceAuthentication(false)
 
-        testee.onAddAnotherDevice("promotion_passwords")
+        testee.onAddAnotherDevice()
 
-        verify(syncSetupWideEvent).onFlowStarted("promotion_passwords", SetupMode.MULTI_DEVICE)
+        verify(syncSetupWideEvent).onFlowStarted("settings_page", SetupMode.MULTI_DEVICE)
 
-        verify(syncSetupWideEvent).onUnifiedFlowStarted("promotion_passwords", SetupMode.MULTI_DEVICE)
+        verify(syncSetupWideEvent).onUnifiedFlowStarted("settings_page", SetupMode.MULTI_DEVICE)
     }
 
     @Test
@@ -715,8 +757,8 @@ class SyncActivityViewModelTest {
         whenever(syncAutoRestore.canRestore()).thenReturn(true)
 
         testee.commands().test {
-            testee.onSyncWithAnotherDevice(launchSource = "other")
-            assertEquals(ShowPreviousSessionReady(SyncEntryPoint.ADD_DEVICE), awaitItem())
+            testee.onSyncWithAnotherDevice()
+            assertEquals(ShowPreviousSessionReady(SyncEntryPoint.ADD_DEVICE, "settings_page"), awaitItem())
             assertTrue(deviceAuthenticator.requests.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
@@ -727,8 +769,8 @@ class SyncActivityViewModelTest {
         whenever(syncAutoRestore.canRestore()).thenReturn(true)
 
         testee.commands().test {
-            testee.onSyncThisDevice(launchSource = "other")
-            assertEquals(ShowPreviousSessionReady(SyncEntryPoint.SYNC_NEW_ACCOUNT), awaitItem())
+            testee.onSyncThisDevice()
+            assertEquals(ShowPreviousSessionReady(SyncEntryPoint.SYNC_NEW_ACCOUNT, "settings_page"), awaitItem())
             assertTrue(deviceAuthenticator.requests.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
@@ -739,8 +781,8 @@ class SyncActivityViewModelTest {
         whenever(syncAutoRestore.canRestore()).thenReturn(true)
 
         testee.commands().test {
-            testee.onRecoverYourSyncedData(launchSource = "promotion_passwords")
-            assertEquals(ShowPreviousSessionReady(SyncEntryPoint.RECOVER_SYNCED_DATA), awaitItem())
+            testee.onRecoverYourSyncedData()
+            assertEquals(ShowPreviousSessionReady(SyncEntryPoint.RECOVER_SYNCED_DATA, "settings_page"), awaitItem())
             assertTrue(deviceAuthenticator.requests.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
@@ -750,11 +792,11 @@ class SyncActivityViewModelTest {
     fun whenSyncWithAnotherDeviceVerificationDismissedThenMultiDeviceAttemptEnds() = runViewModelTest {
         deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
 
-        testee.onSyncWithAnotherDevice(launchSource = "other")
+        testee.onSyncWithAnotherDevice()
 
         org.mockito.kotlin.inOrder(syncSetupWideEvent) {
-            verify(syncSetupWideEvent).onFlowStarted("other", SetupMode.MULTI_DEVICE)
-            verify(syncSetupWideEvent).onUnifiedFlowStarted("other", SetupMode.MULTI_DEVICE)
+            verify(syncSetupWideEvent).onFlowStarted("settings_page", SetupMode.MULTI_DEVICE)
+            verify(syncSetupWideEvent).onUnifiedFlowStarted("settings_page", SetupMode.MULTI_DEVICE)
             verify(syncSetupWideEvent).onUnifiedUserClosed()
         }
     }
@@ -764,7 +806,7 @@ class SyncActivityViewModelTest {
         deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
 
         testee.commands().test {
-            testee.onAddAnotherDevice(launchSource = "other")
+            testee.onAddAnotherDevice()
             val command = awaitItem()
             command.assertCommandType(Command.ShowError::class)
             assertEquals("reason", (command as Command.ShowError).reason)
@@ -787,7 +829,7 @@ class SyncActivityViewModelTest {
     @Test
     fun whenSyncThisDeviceThenThisDeviceSyncInProgress() = runViewModelTest {
         testee.viewState().test {
-            testee.onSyncThisDevice(launchSource = "other")
+            testee.onSyncThisDevice()
             assertTrue(expectMostRecentItem().isThisDeviceSyncing)
             cancelAndIgnoreRemainingEvents()
         }
@@ -796,7 +838,7 @@ class SyncActivityViewModelTest {
     @Test
     fun whenSyncThisDeviceCanceledThenThisDeviceSyncIdle() = runViewModelTest {
         testee.viewState().test {
-            testee.onSyncThisDevice(launchSource = "other")
+            testee.onSyncThisDevice()
             assertTrue(expectMostRecentItem().isThisDeviceSyncing)
 
             testee.onSyncThisDeviceCanceled()
@@ -811,8 +853,8 @@ class SyncActivityViewModelTest {
         whenever(syncAutoRestoreManager.clearAutoRestoreData()).thenReturn(Result.Success(Unit))
 
         testee.commands().test {
-            testee.onContinueSetupAfterSkipRestore(SyncEntryPoint.SYNC_NEW_ACCOUNT)
-            assertEquals(LaunchOriginalFlow(SyncEntryPoint.SYNC_NEW_ACCOUNT, isAuthRequired = false), awaitItem())
+            testee.onContinueSetupAfterSkipRestore(SyncEntryPoint.SYNC_NEW_ACCOUNT, "promotion_passwords")
+            assertEquals(LaunchOriginalFlow(SyncEntryPoint.SYNC_NEW_ACCOUNT, isAuthRequired = false, "promotion_passwords"), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -822,10 +864,10 @@ class SyncActivityViewModelTest {
         whenever(syncAutoRestoreManager.clearAutoRestoreData()).thenReturn(Result.Error(reason = "error"))
 
         testee.viewState().test {
-            testee.onSyncThisDevice(launchSource = "other")
+            testee.onSyncThisDevice()
             assertTrue(expectMostRecentItem().isThisDeviceSyncing)
 
-            testee.onContinueSetupAfterSkipRestore(SyncEntryPoint.SYNC_NEW_ACCOUNT)
+            testee.onContinueSetupAfterSkipRestore(SyncEntryPoint.SYNC_NEW_ACCOUNT, "promotion_passwords")
             assertFalse(expectMostRecentItem().isThisDeviceSyncing)
 
             cancelAndIgnoreRemainingEvents()
@@ -833,8 +875,17 @@ class SyncActivityViewModelTest {
     }
 
     @Test
+    fun whenSkipRestoreClearFailsThenRestoreAttemptFailsWithLocalStorageFailed() = runViewModelTest {
+        whenever(syncAutoRestoreManager.clearAutoRestoreData()).thenReturn(Result.Error(reason = "error"))
+
+        testee.onContinueSetupAfterSkipRestore(SyncEntryPoint.SYNC_NEW_ACCOUNT, "promotion_passwords")
+
+        verify(syncSetupWideEvent).onUnifiedSessionRestoreFailed(SetupFailureReason.LOCAL_STORAGE_FAILED)
+    }
+
+    @Test
     fun whenRecoverDataThenRecoverDataCommandSent() = runViewModelTest {
-        testee.onRecoverYourSyncedData(launchSource = "promotion_passwords")
+        testee.onRecoverYourSyncedData()
 
         testee.commands().test {
             awaitItem().assertCommandType(IntroRecoverSyncData::class)
@@ -846,9 +897,9 @@ class SyncActivityViewModelTest {
     fun whenRecoverDataThenStartsRecoveryAttemptAndDismissalFinishesIt() = runViewModelTest {
         val wideEventClient = useRealSetupWideEvent()
 
-        testee.onRecoverYourSyncedData(launchSource = "promotion_passwords")
+        testee.onRecoverYourSyncedData()
         testee.commands().test {
-            assertEquals(IntroRecoverSyncData, awaitItem())
+            assertEquals(IntroRecoverSyncData("settings_page"), awaitItem())
             verifyRecoveryAttemptStarted(wideEventClient)
             cancelAndIgnoreRemainingEvents()
         }
@@ -867,9 +918,9 @@ class SyncActivityViewModelTest {
         val wideEventClient = useRealSetupWideEvent()
         whenever(syncAutoRestore.canRestore()).thenReturn(true)
 
-        testee.onRecoverYourSyncedData(launchSource = "promotion_passwords")
+        testee.onRecoverYourSyncedData()
         testee.commands().test {
-            assertEquals(ShowPreviousSessionReady(SyncEntryPoint.RECOVER_SYNCED_DATA), awaitItem())
+            assertEquals(ShowPreviousSessionReady(SyncEntryPoint.RECOVER_SYNCED_DATA, "settings_page"), awaitItem())
             verifyRecoveryAttemptStarted(wideEventClient)
             cancelAndIgnoreRemainingEvents()
         }
@@ -879,9 +930,9 @@ class SyncActivityViewModelTest {
     fun whenRecoverDataWithUnifiedEventDisabledThenNoWideEventEmitted() = runViewModelTest {
         val wideEventClient = useRealSetupWideEvent(unifiedEventEnabled = false)
 
-        testee.onRecoverYourSyncedData(launchSource = "promotion_passwords")
+        testee.onRecoverYourSyncedData()
         testee.commands().test {
-            assertEquals(IntroRecoverSyncData, awaitItem())
+            assertEquals(IntroRecoverSyncData("settings_page"), awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
         testee.onPairingDismissed()
@@ -919,9 +970,10 @@ class SyncActivityViewModelTest {
         runCurrent()
         verify(wideEventClient).flowStart(
             name = "sync-setup",
-            flowEntryPoint = "promotion_passwords",
+            flowEntryPoint = "settings_page",
             metadata = mapOf("user_auth_required" to "false", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
         verify(wideEventClient).flowAppendToPath(
             wideEventId = 1L,
@@ -941,7 +993,7 @@ class SyncActivityViewModelTest {
     @Test
     fun whenRecoverDataThenDoesNotAuthenticate() = runViewModelTest {
         testee.commands().test {
-            testee.onRecoverYourSyncedData(launchSource = "promotion_passwords")
+            testee.onRecoverYourSyncedData()
             awaitItem()
             assertTrue(deviceAuthenticator.requests.isEmpty())
             cancelAndIgnoreRemainingEvents()
@@ -951,7 +1003,7 @@ class SyncActivityViewModelTest {
     @Test
     fun whenRecoverDataThenManualRecoveryShownPixelFired() = runViewModelTest {
         testee.commands().test {
-            testee.onRecoverYourSyncedData(launchSource = "promotion_passwords")
+            testee.onRecoverYourSyncedData()
             awaitItem()
             verify(syncPixels).fireAutoRestoreSettingsManualRecoveryShown()
             cancelAndIgnoreRemainingEvents()
@@ -961,7 +1013,7 @@ class SyncActivityViewModelTest {
     @Test
     fun whenRecoverSyncedDataAndCanRestoreThenShowPreviousSessionReady() = runViewModelTest {
         whenever(syncAutoRestore.canRestore()).thenReturn(true)
-        testee.onRecoverYourSyncedData(launchSource = "promotion_passwords")
+        testee.onRecoverYourSyncedData()
 
         testee.commands().test {
             val command = awaitItem()
@@ -1408,7 +1460,7 @@ class SyncActivityViewModelTest {
         whenever(syncAccountRepository.getConnectedDevices()).thenReturn(Result.Success(connectedDevices))
 
         testee.viewState().test {
-            testee.onSyncThisDevice(launchSource = "other")
+            testee.onSyncThisDevice()
             assertTrue(expectMostRecentItem().isThisDeviceSyncing)
 
             testee.onDeviceConnected()
@@ -2126,7 +2178,7 @@ class SyncActivityViewModelTest {
         whenever(syncAccountRepository.parseSyncAuthCode(url)).thenReturn(SyncAuthCode.Exchange(mock()))
 
         testee.commands().test {
-            testee.processSetupDeepLink(url, launchSource = "other")
+            testee.processSetupDeepLink(url)
             awaitItem().assertCommandType(Command.AskSetupSyncDeepLink::class)
             cancelAndIgnoreRemainingEvents()
         }
@@ -2138,7 +2190,7 @@ class SyncActivityViewModelTest {
         whenever(syncAccountRepository.parseSyncAuthCode(url)).thenReturn(SyncAuthCode.Unknown("code"))
 
         testee.commands().test {
-            testee.processSetupDeepLink(url, launchSource = "other")
+            testee.processSetupDeepLink(url)
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
@@ -2153,7 +2205,7 @@ class SyncActivityViewModelTest {
         ).asUrl()
 
         testee.commands().test {
-            testee.processSetupDeepLink(url, launchSource = "other")
+            testee.processSetupDeepLink(url)
             awaitItem().assertCommandType(Command.DeepLinkIntoSetup::class)
             cancelAndIgnoreRemainingEvents()
         }
@@ -2168,7 +2220,7 @@ class SyncActivityViewModelTest {
             protocolVersion = SyncBarcodeUrl.ProtocolVersion.V2,
         ).asUrl()
 
-        testee.processSetupDeepLink(url, launchSource = "other")
+        testee.processSetupDeepLink(url)
 
         val request = deviceAuthenticator.requests.single()
         assertEquals(R.string.sync_simplified_deep_link_auth_prompt_title, request.verifyPromptTitle)
@@ -2463,7 +2515,7 @@ class SyncActivityViewModelTest {
         ).asUrl()
 
         testee.commands().test {
-            testee.processSetupDeepLink(url, launchSource = "other")
+            testee.processSetupDeepLink(url)
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }
@@ -2472,7 +2524,7 @@ class SyncActivityViewModelTest {
     @Test
     fun whenProcessSetupDeepLinkWithMalformedUrlThenNoCommandIsSent() = runViewModelTest {
         testee.commands().test {
-            testee.processSetupDeepLink("not-a-sync-url", launchSource = "other")
+            testee.processSetupDeepLink("not-a-sync-url")
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }

@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.banner
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.text.format.Formatter
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -30,7 +31,6 @@ import androidx.core.view.isVisible
 import com.duckduckgo.pagetranslation.impl.R
 import com.duckduckgo.pagetranslation.impl.databinding.ViewTranslationBannerBinding
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
-import com.duckduckgo.pagetranslation.impl.offer.ActiveOffer
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 class TranslationBannerView @JvmOverloads constructor(
     context: Context,
@@ -57,6 +58,7 @@ class TranslationBannerView @JvmOverloads constructor(
     private var downX = 0f
     private var downY = 0f
     private var dragging = false
+    private var dismissing = false
     private var velocityTracker: VelocityTracker? = null
 
     init {
@@ -87,6 +89,7 @@ class TranslationBannerView @JvmOverloads constructor(
         val newScope = CoroutineScope(SupervisorJob() + dispatcher)
         scope = newScope
         controller.state.onEach { render(it) }.launchIn(newScope)
+        controller.progress.onEach { renderProgress(it) }.launchIn(newScope)
         newScope.launch { controller.run() }
         updateOnScreen()
     }
@@ -97,6 +100,7 @@ class TranslationBannerView @JvmOverloads constructor(
         scope?.cancel()
         scope = null
         card.animate().cancel()
+        dismissing = false
         velocityTracker?.recycle()
         velocityTracker = null
         super.onDetachedFromWindow()
@@ -126,32 +130,59 @@ class TranslationBannerView @JvmOverloads constructor(
 
     private fun render(state: BannerState) {
         when (state) {
-            is BannerState.Showing -> show(state.offer)
+            is BannerState.Showing -> show(state.content)
             is BannerState.Hidden -> hide(state.reason)
         }
     }
 
-    private fun show(offer: ActiveOffer) {
+    private fun show(content: BannerContent) {
         val names = deviceLanguages ?: return
-        val subtitle = context.getString(
+        val pairNames = context.getString(
             R.string.pageTranslationPromptLanguages,
-            names.displayName(offer.pair.source),
-            names.displayName(offer.pair.target),
+            names.displayName(content.pair.source),
+            names.displayName(content.pair.target),
         )
+        val (title, subtitle) = when (content) {
+            is BannerContent.Offer -> context.getString(R.string.pageTranslationPromptTitle) to pairNames
+            is BannerContent.Downloading -> context.getString(
+                R.string.pageTranslationProgressDownloadingTitle,
+                names.displayName(content.pair.source),
+            ) to content.sizeBytes?.let {
+                context.getString(R.string.pageTranslationProgressDownloadingSubtitle, Formatter.formatShortFileSize(context, it))
+            }.orEmpty()
+            is BannerContent.Translating -> context.getString(R.string.pageTranslationProgressTranslatingTitle) to pairNames
+        }
+        binding.translationBannerTitle.text = title
         binding.translationBannerLanguages.text = subtitle
-        card.contentDescription = "${context.getString(R.string.pageTranslationPromptTitle)} $subtitle"
-        val wasVisible = isVisible
-        card.animate().cancel()
-        card.translationX = 0f
-        if (!wasVisible) card.alpha = 0f
+        binding.translationBannerLanguages.visibility = if (subtitle.isEmpty()) INVISIBLE else VISIBLE
+        val inProgress = content is BannerContent.Progress
+        // the hidden button keeps the card's size, so the offer and the progress have the same height
+        binding.translationBannerButton.visibility = if (inProgress) INVISIBLE else VISIBLE
+        binding.translationBannerButton.isEnabled = !inProgress
+        binding.translationBannerProgress.isVisible = inProgress
+        card.contentDescription = if (subtitle.isEmpty()) title else "$title $subtitle"
+        val inGesture = dragging || dismissing
+        if (!inGesture) {
+            val wasVisible = isVisible
+            card.animate().cancel()
+            card.translationX = 0f
+            if (!wasVisible) card.alpha = 0f
+        }
         visibility = VISIBLE
-        card.animate().alpha(1f).setDuration(FADE_MILLIS).start()
+        if (!inGesture) card.animate().alpha(1f).setDuration(FADE_MILLIS).start()
+    }
+
+    private fun renderProgress(fraction: Float) {
+        val indicator = binding.translationBannerProgress
+        indicator.setProgressCompat((fraction.coerceIn(0f, 1f) * PROGRESS_MAX).roundToInt(), indicator.isShown)
     }
 
     private fun hide(reason: HiddenReason) {
+        dismissing = false
         if (!isVisible) return
         card.animate().cancel()
-        val swiped = reason is HiddenReason.Dismissed && reason.by == Dismissal.Swipe
+        val swiped = (reason is HiddenReason.Dismissed && reason.by == Dismissal.Swipe) ||
+            (reason is HiddenReason.ProgressDismissed && reason.by == Dismissal.Swipe)
         if (swiped) {
             visibility = GONE
         } else {
@@ -186,7 +217,10 @@ class TranslationBannerView @JvmOverloads constructor(
                 downX = ev.rawX
                 downY = ev.rawY
                 dragging = false
-                if (isOnCard(ev)) controller?.setInteracting(true)
+                if (isOnCard(ev)) {
+                    controller?.setInteracting(true)
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                }
                 velocityTracker?.recycle()
                 velocityTracker = VelocityTracker.obtain()
             }
@@ -199,6 +233,8 @@ class TranslationBannerView @JvmOverloads constructor(
                         dragging = true
                         card.translationX = dx
                         parent?.requestDisallowInterceptTouchEvent(true)
+                    } else if (abs(dy) > slop && abs(dy) > abs(dx)) {
+                        parent?.requestDisallowInterceptTouchEvent(false)
                     }
                 }
             }
@@ -219,8 +255,12 @@ class TranslationBannerView @JvmOverloads constructor(
         val flung = abs(velocityX) > minFlingVelocity && velocityX * travelled > 0
         if (!cancelled && (abs(travelled) > width * DISMISS_FRACTION || flung)) {
             val target = if (travelled >= 0) width.toFloat() else -width.toFloat()
+            dismissing = true
             card.animate().translationX(target).alpha(0f).setDuration(FADE_MILLIS)
-                .withEndAction { controller?.onDismiss(Dismissal.Swipe) }.start()
+                .withEndAction {
+                    dismissing = false
+                    controller?.onDismiss(Dismissal.Swipe)
+                }.start()
         } else {
             card.animate().translationX(0f).setDuration(FADE_MILLIS).start()
         }
@@ -228,6 +268,7 @@ class TranslationBannerView @JvmOverloads constructor(
 
     private companion object {
         const val FADE_MILLIS = 150L
+        const val PROGRESS_MAX = 100
         const val DISMISS_FRACTION = 0.35f
         const val FLING_FACTOR = 5
     }

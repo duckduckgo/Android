@@ -18,7 +18,8 @@ package com.duckduckgo.pagetranslation.impl.menu
 
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.api.TabContent
-import com.duckduckgo.pagetranslation.impl.translate.TranslateRequest
+import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,45 +28,50 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import javax.inject.Inject
 
 /**
- * The translation row of one tab, registered with [VisibleTabHolder] while the tab is the one on screen.
+ * The translation row of one tab. It is tracked by [TabMenus] while attached, and as the visible tab while it is on screen.
  */
 @SingleIn(FragmentScope::class)
 class TabMenu @Inject constructor(
-    private val source: TranslationMenuSource,
-    private val translateRequest: TranslateRequest,
-    private val visibleTab: VisibleTabHolder,
+    private val tabTranslation: TabTranslation,
+    private val tabMenus: TabMenus,
     private val resolver: TranslationMenuViewStateResolver,
 ) {
     private val content = MutableStateFlow(TabContent.Other)
     private var visible = false
+    private var tabId: String? = null
 
-    private val snapshot: Flow<TabTranslationSnapshot> = combine(source.menuOffer, source.pair, source.state, ::TabTranslationSnapshot)
+    private val snapshot: Flow<TabTranslationSnapshot> = combine(tabTranslation.offer, tabTranslation.state, ::TabTranslationSnapshot)
 
     val viewState: Flow<TranslationMenuViewState> = combine(content, snapshot, resolver::resolve).distinctUntilChanged()
 
     private fun current(): TranslationMenuViewState = resolver.resolve(
         content.value,
-        TabTranslationSnapshot(source.menuOffer.value, source.pair.value, source.state.value),
+        TabTranslationSnapshot(tabTranslation.offer.value, tabTranslation.state.value),
     )
 
     fun onTabStateChanged(isVisible: Boolean, content: TabContent) {
         this.content.value = content
         visible = isVisible
-        if (isVisible) visibleTab.show(this) else visibleTab.hide(this)
+        if (isVisible) tabMenus.show(this) else tabMenus.hide(this)
     }
 
-    fun onAttached() {
-        if (visible) visibleTab.show(this)
+    fun onAttached(tabId: String) {
+        this.tabId = tabId
+        tabMenus.attach(tabId, this)
+        if (visible) tabMenus.show(this)
     }
 
     fun onDetached() {
-        visibleTab.hide(this)
+        tabMenus.detach(tabId, this)
     }
 
     fun onRowTapped() {
         when (val viewState = current()) {
-            is TranslationMenuViewState.Translate -> if (viewState.enabled) source.pair.value?.let(translateRequest::translate)
-            TranslationMenuViewState.ShowOriginal -> source.showOriginal()
+            is TranslationMenuViewState.Translate -> {
+                val offer = tabTranslation.offer.value
+                if (viewState.enabled && offer is TranslationOffer.Translate) tabTranslation.translate(offer.pair)
+            }
+            TranslationMenuViewState.ShowOriginal -> tabTranslation.showOriginal()
             TranslationMenuViewState.InProgress, TranslationMenuViewState.Hidden -> Unit
         }
     }

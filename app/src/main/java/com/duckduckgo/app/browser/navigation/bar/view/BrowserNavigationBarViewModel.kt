@@ -20,8 +20,6 @@ import android.annotation.SuppressLint
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.duckduckgo.app.browser.menu.BrowserMenuHighlight
-import com.duckduckgo.app.browser.menu.BrowserViewMode
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarView.ViewMode
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarView.ViewMode.Browser
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarView.ViewMode.CustomTab
@@ -50,10 +48,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -65,7 +60,6 @@ class BrowserNavigationBarViewModel @Inject constructor(
     private val pixel: Pixel,
     tabRepository: TabRepository,
     dispatcherProvider: DispatcherProvider,
-    browserMenuHighlight: BrowserMenuHighlight,
     private val browserMode: BrowserMode,
 ) : ViewModel(), DefaultLifecycleObserver {
     private val _commands = Channel<Command>(capacity = Channel.CONFLATED)
@@ -76,26 +70,16 @@ class BrowserNavigationBarViewModel @Inject constructor(
     // Tracked separately from ViewState so the derived enabledState can be recomputed
     // whenever either the lock or the fire-button highlight changes.
     private var locked: Boolean = false
-    val viewState = _viewState.map { it.viewMode.toBrowserViewMode() }.distinctUntilChanged().flatMapLatest { mode ->
-        combine(
-            _viewState.asStateFlow(),
-            tabRepository.flowTabs,
-            browserMenuHighlight.shouldShowHighlightForMode(mode),
-        ) { state, tabs, showHighlight ->
-            state.copy(
-                tabsCount = tabs.size,
-                hasUnreadTabs = tabs.firstOrNull { !it.viewed } != null,
-                showBrowserMenuHighlight = showHighlight,
-            )
-        }
-    }.flowOn(dispatcherProvider.io()).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), ViewState())
 
-    private fun ViewMode.toBrowserViewMode(): BrowserViewMode = when (this) {
-        Browser -> BrowserViewMode.Browser
-        NewTab, TabManager -> BrowserViewMode.NewTab
-        CustomTab -> BrowserViewMode.CustomTab
-        DuckAI -> BrowserViewMode.DuckAi
-    }
+    val viewState = combine(
+        _viewState.asStateFlow(),
+        tabRepository.flowTabs,
+    ) { state, tabs ->
+        state.copy(
+            tabsCount = tabs.size,
+            hasUnreadTabs = tabs.firstOrNull { !it.viewed } != null,
+        )
+    }.flowOn(dispatcherProvider.io()).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), ViewState())
 
     fun onFireButtonClicked() {
         pixel.fire(
@@ -137,6 +121,10 @@ class BrowserNavigationBarViewModel @Inject constructor(
     fun onBookmarksButtonClicked() {
         pixel.fire(AppPixelName.BROWSER_NAV_BOOKMARKS_PRESSED.pixelName)
         _commands.trySend(NotifyBookmarksButtonClicked)
+    }
+
+    fun setMenuHighlighted(highlighted: Boolean) {
+        _viewState.update { it.copy(showBrowserMenuHighlight = highlighted) }
     }
 
     fun setViewMode(viewMode: ViewMode) {

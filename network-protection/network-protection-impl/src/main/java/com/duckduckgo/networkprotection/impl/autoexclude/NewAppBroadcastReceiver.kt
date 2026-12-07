@@ -20,6 +20,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.extensions.registerExportedReceiver
@@ -34,6 +35,8 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import logcat.logcat
 import javax.inject.Inject
@@ -50,16 +53,31 @@ class NewAppBroadcastReceiver @Inject constructor(
     private val networkProtectionState: NetworkProtectionState,
     private val appTrackingProtection: AppTrackingProtection,
     private val vpnFeaturesRegistry: VpnFeaturesRegistry,
+    private val packageManager: PackageManager,
 ) : BroadcastReceiver(), VpnServiceCallbacks {
+    @Volatile
+    private var excludedAppsInTunnel: Set<String> = emptySet()
+    private var refreshJob: Job? = null
+
     override fun onReceive(
         context: Context?,
         intent: Intent?,
     ) {
         when (intent?.action) {
             Intent.ACTION_PACKAGE_ADDED -> intent.data?.schemeSpecificPart?.let {
+                // The tunnel resolves excluded apps to UIDs at establish and an update keeps the UID, so an app installed at establish stays
+                // excluded. A replacing add can also arrive for an app the tunnel never resolved, such as an unarchived app, so that one restarts.
+                if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false) && it in excludedAppsInTunnel) {
+                    logcat { "Package $it was updated, skipping vpn restart" }
+                    return
+                }
                 coroutineScope.launch(dispatcherProvider.io()) {
                     restartVpn(it)
                 }
+            }
+            // An archived or uninstalled app may not be excluded by the next tunnel, so its later replacing add must restart
+            Intent.ACTION_PACKAGE_REMOVED -> intent.data?.schemeSpecificPart?.let {
+                if (!intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) excludedAppsInTunnel = excludedAppsInTunnel - it
             }
         }
     }
@@ -76,16 +94,45 @@ class NewAppBroadcastReceiver @Inject constructor(
         }
     }
 
+    private fun refreshExcludedAppsInTunnel(callbacksScope: CoroutineScope) {
+        refreshJob?.cancel()
+        // Until the new snapshot lands, a replacing add restarts the VPN, which is the safe direction
+        excludedAppsInTunnel = emptySet()
+        refreshJob = callbacksScope.launch(dispatcherProvider.io()) {
+            val excludedApps = buildSet {
+                if (networkProtectionState.isEnabled()) addAll(networkProtectionState.getExcludedApps())
+                if (appTrackingProtection.isEnabled()) addAll(appTrackingProtection.getExcludedApps())
+            }
+            // VpnService.Builder.addDisallowedApplication resolves names this way, and the tunnel skips packages it can't resolve
+            val resolvedApps = excludedApps.filterTo(mutableSetOf()) { packageName ->
+                try {
+                    packageManager.getApplicationInfo(packageName, 0)
+                    true
+                } catch (e: PackageManager.NameNotFoundException) {
+                    false
+                }
+            }
+            ensureActive()
+            excludedAppsInTunnel = resolvedApps
+        }
+    }
+
     override fun onVpnStarted(coroutineScope: CoroutineScope) {
         logcat { "Auto exclude receiver started" }
+        refreshExcludedAppsInTunnel(coroutineScope)
         kotlin.runCatching { applicationContext.unregisterReceiver(this) }
 
         IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
             addDataScheme("package")
         }.run {
             applicationContext.registerExportedReceiver(this@NewAppBroadcastReceiver, this)
         }
+    }
+
+    override fun onVpnReconfigured(coroutineScope: CoroutineScope) {
+        refreshExcludedAppsInTunnel(coroutineScope)
     }
 
     override fun onVpnStopped(
@@ -93,6 +140,8 @@ class NewAppBroadcastReceiver @Inject constructor(
         vpnStopReason: VpnStopReason,
     ) {
         logcat { "Auto exclude receiver stopped" }
+        refreshJob?.cancel()
+        excludedAppsInTunnel = emptySet()
         kotlin.runCatching { applicationContext.unregisterReceiver(this) }
     }
 }
