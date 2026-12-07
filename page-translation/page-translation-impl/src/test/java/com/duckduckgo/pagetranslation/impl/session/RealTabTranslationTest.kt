@@ -220,19 +220,6 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun retryAgainWhenTheRetryReloadIsCanceled() {
-        tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
-        session.fail(PAIR, hasAppliedUnits = true)
-
-        tabTranslation.retry()
-        tabTranslation.retry()
-
-        assertEquals(SessionState.PartlyTranslated, tabTranslation.state.value)
-        verify(webView, times(2)).reload()
-    }
-
-    @Test
     fun retryOnThePageAsItIsWhenNothingWasWritten() {
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
         session.fail(PAIR, hasAppliedUnits = false)
@@ -241,59 +228,6 @@ class RealTabTranslationTest {
 
         assertEquals(listOf(PAIR), session.translated)
         verify(webView, never()).reload()
-    }
-
-    @Test
-    fun reloadAndTranslateTheReloadedDocumentWhenUnitsWereWritten() {
-        tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
-        session.fail(PAIR, hasAppliedUnits = true)
-
-        tabTranslation.retry()
-        verify(webView).reload()
-        tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
-
-        assertEquals(listOf(emptyList(), listOf(PAIR)), sessionFactory.translatedPairs())
-    }
-
-    @Test
-    fun keepTheRetriedSessionWhenTheReloadsNavigationStartArrivesLate() {
-        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
-        session.fail(PAIR, hasAppliedUnits = true)
-        tabTranslation.retry()
-
-        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
-        tabTranslation.onNavigationStarted()
-
-        assertEquals(listOf(PAIR), session.translated)
-        assertFalse(session.isEnded)
-    }
-
-    @Test
-    fun keepTheRetryForTheReloadedDocumentWhenTheFailedOneIsReportedAgain() {
-        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
-        session.fail(PAIR, hasAppliedUnits = true)
-        tabTranslation.retry()
-
-        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
-        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
-
-        assertEquals(listOf(FIRST, SECOND), sessionFactory.sessions.map { it.timeOrigin })
-        assertEquals(listOf(PAIR), session.translated)
-    }
-
-    @Test
-    fun dropTheRetryWhenAnotherNavigationStartsBeforeTheReloadedDocumentsSession() {
-        tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
-        session.fail(PAIR, hasAppliedUnits = true)
-        tabTranslation.retry()
-
-        repeat(2) { tabTranslation.onNavigationStarted() }
-        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
-
-        assertEquals(emptyList<LanguagePair>(), session.translated)
     }
 
     @Test
@@ -336,48 +270,6 @@ class RealTabTranslationTest {
         tabTranslation.onNavigationStarted()
 
         assertFalse(session.isEnded)
-    }
-
-    @Test
-    fun translateTheReloadedDocumentWhenRetryCameBeforeTheFailedDocumentsStart() {
-        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
-        session.fail(PAIR, hasAppliedUnits = true)
-        tabTranslation.retry()
-
-        tabTranslation.onNavigationStarted()
-        tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
-
-        assertEquals(listOf(PAIR), session.translated)
-        assertFalse(session.isEnded)
-    }
-
-    @Test
-    fun keepTheRetriedSessionWhenRetryCameBeforeTheFailedDocumentsStartAndTheReloadsStartIsLate() {
-        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
-        session.fail(PAIR, hasAppliedUnits = true)
-        tabTranslation.retry()
-
-        tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
-        tabTranslation.onNavigationStarted()
-
-        assertEquals(listOf(PAIR), session.translated)
-        assertFalse(session.isEnded)
-    }
-
-    @Test
-    fun dropTheRetryWhenTheReloadLeadsToAnotherUrl() {
-        tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
-        session.fail(PAIR, hasAppliedUnits = true)
-        tabTranslation.retry()
-
-        whenever(webView.url).thenReturn(OTHER_URL)
-        tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
-
-        assertEquals(emptyList<LanguagePair>(), session.translated)
     }
 
     @Test
@@ -518,19 +410,6 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun suppressTheBannerOnTheDocumentReloadedByRetry() {
-        tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
-        session.fail(PAIR, hasAppliedUnits = true)
-        tabTranslation.retry()
-
-        tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
-
-        assertEquals(SAMPLE to true, session.detected)
-    }
-
-    @Test
     fun offerTheBannerWhenTheShowOriginalReloadLeadsToAnotherUrl() {
         tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
@@ -567,14 +446,15 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun offerARetryThatReloadsWhenThePageIsPartlyTranslated() {
+    fun continueAPartlyTranslatedPageInItsSessionWithoutReloading() {
         tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
         session.fail(PAIR, hasAppliedUnits = true)
 
         retryShownFor(TranslationError.PARTLY_TRANSLATED).invoke()
 
-        verify(webView).reload()
+        assertEquals(listOf(listOf(PAIR)), sessionFactory.translatedPairs())
+        verify(webView, never()).reload()
     }
 
     @Test

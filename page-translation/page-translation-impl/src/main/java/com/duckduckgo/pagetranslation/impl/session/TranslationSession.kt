@@ -69,7 +69,7 @@ interface TranslationSession {
      * failed or canceled download leaves the session Idle. Offline, or a download that
      * fails, is reported to the `onError` of [TranslationSessionFactory.create] instead of asking. A viewport that fails with
      * nothing written goes back to Idle, so translating again retries it. Once part of the page is written, a failure ends the
-     * session as partly translated.
+     * session as partly translated, and translating it into the same pair again continues from the batch that failed.
      */
     @MainThread
     fun translate(pair: LanguagePair)
@@ -170,6 +170,9 @@ class RealTranslationSession(
     private var job: Job? = null
     private var state: SessionState = SessionState.Idle
 
+    // what's left of a run that failed after writing, so translating again continues it without extracting a translated page
+    private var unfinished: PageQueue? = null
+
     override fun detect(text: String, content: TabContent, isBannerSuppressed: Boolean) {
         detectionJob?.cancel()
         detectionJob = scope.launch {
@@ -179,7 +182,8 @@ class RealTranslationSession(
     }
 
     override fun translate(pair: LanguagePair) {
-        if (state != SessionState.Idle || job?.isActive == true) return
+        val canContinue = state == SessionState.PartlyTranslated && unfinished?.pair == pair
+        if ((state != SessionState.Idle && !canContinue) || job?.isActive == true) return
 
         job = scope.launch {
             if (isInstalled(pair)) {
@@ -196,7 +200,7 @@ class RealTranslationSession(
             if (!downloadPrompt.confirmDownload(pair)) return@launch
 
             val downloaded = download(pair)
-            if (downloaded) translatePage(pair) else reportState(SessionState.Idle)
+            if (downloaded) translatePage(pair) else reportState(if (unfinished != null) SessionState.PartlyTranslated else SessionState.Idle)
         }
     }
 
@@ -239,43 +243,44 @@ class RealTranslationSession(
         this is LanguagePackDownloadState.Downloaded || this is LanguagePackDownloadState.Failed || this is LanguagePackDownloadState.Idle
 
     private suspend fun translatePage(pair: LanguagePair) {
-        fun reportProgress(done: Int, total: Int) = reportState(SessionState.Translating(progress = done.toFloat() / total))
+        val queue = unfinished ?: extract(pair)
+        unfinished = null
 
-        reportState(SessionState.Translating(progress = 0f))
-        isVisible.first { it }
-        messaging.inject(timeOrigin)
-        val units = (messaging.extract() as? PageReply.Replied)?.value.orEmpty()
-        val batches = planner.plan(units)
-        val total = batches.sumOf { it.units.size }
-        val (viewport, rest) = batches.partition { it.isViewport }
+        fun reportProgress() = reportState(SessionState.Translating(progress = queue.done.toFloat() / queue.total))
 
-        var done = 0
-        var written = 0
-        for (batch in viewport) {
+        reportProgress()
+        while (true) {
+            if (queue.next == queue.viewportSize && queue.written == 0) return fail(queue, hasAppliedUnits = false)
+            val batch = queue.batches.getOrNull(queue.next) ?: break
+
             when (val outcome = translateBatch(pair, batch)) {
-                is BatchOutcome.Applied -> written += outcome.count
-                BatchOutcome.NotTranslated -> return fail(pair, hasAppliedUnits = written > 0)
-                BatchOutcome.Unanswered -> return fail(pair, hasAppliedUnits = true)
+                is BatchOutcome.Applied -> queue.written += outcome.count
+                BatchOutcome.NotTranslated -> return fail(queue, hasAppliedUnits = queue.written > 0)
+                BatchOutcome.Unanswered -> {
+                    // a page that answers late has most likely written it, and writing an HTML unit twice isn't proven safe
+                    queue.written += batch.units.size
+                    queue.advance(batch)
+                    return fail(queue, hasAppliedUnits = true)
+                }
             }
-            done += batch.units.size
-            reportProgress(done, total)
-        }
-        if (written == 0) {
-            fail(pair, hasAppliedUnits = false)
-            return
-        }
-
-        for (batch in rest) {
-            if (translateBatch(pair, batch) !is BatchOutcome.Applied) return fail(pair, hasAppliedUnits = true)
-
-            done += batch.units.size
-            reportProgress(done, total)
+            queue.advance(batch)
+            reportProgress()
         }
         reportState(SessionState.Translated)
     }
 
-    private fun fail(pair: LanguagePair, hasAppliedUnits: Boolean) {
-        onFailed(TranslationFailure(pair, hasAppliedUnits))
+    private suspend fun extract(pair: LanguagePair): PageQueue {
+        reportState(SessionState.Translating(progress = 0f))
+        isVisible.first { it }
+        messaging.inject(timeOrigin)
+        val units = (messaging.extract() as? PageReply.Replied)?.value.orEmpty()
+        val (viewport, rest) = planner.plan(units).partition { it.isViewport }
+        return PageQueue(pair, viewport + rest, viewportSize = viewport.size)
+    }
+
+    private fun fail(queue: PageQueue, hasAppliedUnits: Boolean) {
+        if (hasAppliedUnits) unfinished = queue
+        onFailed(TranslationFailure(queue.pair, hasAppliedUnits))
         reportState(if (hasAppliedUnits) SessionState.PartlyTranslated else SessionState.Idle)
     }
 
@@ -296,6 +301,19 @@ class RealTranslationSession(
             is PageReply.Replied -> BatchOutcome.Applied(reply.value)
             PageReply.Unanswered -> BatchOutcome.Unanswered
             PageReply.NotSent -> BatchOutcome.NotTranslated
+        }
+    }
+
+    /** The page's batches, viewport first, and how far translating them got. */
+    private class PageQueue(val pair: LanguagePair, val batches: List<TranslationBatch>, val viewportSize: Int) {
+        val total = batches.sumOf { it.units.size }
+        var next = 0
+        var done = 0
+        var written = 0
+
+        fun advance(batch: TranslationBatch) {
+            next++
+            done += batch.units.size
         }
     }
 

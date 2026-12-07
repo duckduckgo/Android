@@ -289,6 +289,59 @@ class RealTranslationSessionTest {
     }
 
     @Test
+    fun continueAPartlyTranslatedPageFromTheBatchThatFailedWithoutExtractingAgain() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "b"), createPlainUnit(2, "c"))
+        engine.failingTexts += "b"
+        translate()
+        assertEquals(PartlyTranslated, state.value)
+
+        engine.failingTexts.clear()
+        translate()
+
+        assertEquals(Translated, state.value)
+        assertEquals(listOf(listOf(0), listOf(1), listOf(2)), messaging.appliedIds)
+        assertEquals(listOf(TIME_ORIGIN), messaging.injected)
+        assertEquals(1, messaging.extractCount)
+    }
+
+    @Test
+    fun continueAfterTheBatchThePageDidNotAnswerSoItIsNotWrittenTwice() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "b"), createPlainUnit(2, "c"))
+        messaging.applyReply = { if (it.first().id == 1) PageReply.Unanswered else PageReply.Replied(it.size) }
+        translate()
+
+        translate()
+
+        assertEquals(Translated, state.value)
+        assertEquals(listOf(listOf(0), listOf(1), listOf(2)), messaging.appliedIds)
+    }
+
+    @Test
+    fun continueWithoutExtractingAgainWhenTheOnlyViewportBatchWasNotAnswered() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "b"))
+        messaging.applyReply = { if (it.first().id == 0) PageReply.Unanswered else PageReply.Replied(it.size) }
+        translate()
+
+        translate()
+
+        assertEquals(Translated, state.value)
+        assertEquals(listOf(listOf(0), listOf(1)), messaging.appliedIds)
+        assertEquals(1, messaging.extractCount)
+    }
+
+    @Test
+    fun doNotContinueAPartlyTranslatedPageIntoAnotherPair() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, FAILING))
+        translate()
+
+        session.translate(LanguagePair("de", "en"))
+        runCurrent()
+
+        assertEquals(PartlyTranslated, state.value)
+        assertEquals(listOf(listOf(0)), messaging.appliedIds)
+    }
+
+    @Test
     fun waitWhileHiddenThenContinueFromTheNextBatchAfterApplyingTheOneInFlight() = runSessionTest {
         messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "b"), createPlainUnit(2, "c"))
         val held = engine.holdBatchStartingWith("b")
@@ -649,7 +702,12 @@ class RealTranslationSessionTest {
             injected += timeOrigin
         }
 
-        override suspend fun extract(): PageReply<List<PageUnit>> = units?.let { PageReply.Replied(it) } ?: PageReply.Unanswered
+        var extractCount = 0
+
+        override suspend fun extract(): PageReply<List<PageUnit>> {
+            extractCount++
+            return units?.let { PageReply.Replied(it) } ?: PageReply.Unanswered
+        }
 
         override suspend fun apply(pair: LanguagePair, translations: List<UnitTranslation>): PageReply<Int> {
             applied += translations
@@ -660,6 +718,7 @@ class RealTranslationSessionTest {
     // translates by uppercasing, fails a batch holding FAILING and can't translate UNTRANSLATABLE
     private class FakeTranslationEngine : TranslationEngine {
         val translatedTexts = mutableListOf<String>()
+        val failingTexts = mutableSetOf<String>()
         lateinit var isVisible: () -> Boolean
         private val held = mutableMapOf<String, CompletableDeferred<Unit>>()
 
@@ -677,7 +736,7 @@ class RealTranslationSessionTest {
             this.isVisible = isVisible
             held[units.first().text]?.await()
             translatedTexts += units.map { it.text }
-            if (units.any { it.text == FAILING }) return BatchTranslation.Failed
+            if (units.any { it.text == FAILING || it.text in failingTexts }) return BatchTranslation.Failed
 
             return BatchTranslation.Translated(units.map { if (it.text == UNTRANSLATABLE) null else it.text.uppercase() })
         }
