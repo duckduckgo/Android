@@ -182,6 +182,10 @@ platform :android do
      validate_only: false
    )
 
+  if ENV["FLAGS_PLAY_UPLOAD_MARKER"]
+    File.write(ENV["FLAGS_PLAY_UPLOAD_MARKER"], "uploaded\n")
+  end
+
   versionCode = google_play_track_version_codes(track: 'internal').max
   apkPath = "duckduckgo.apk"
 
