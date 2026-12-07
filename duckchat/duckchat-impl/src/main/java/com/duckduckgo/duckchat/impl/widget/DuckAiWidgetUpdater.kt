@@ -85,10 +85,12 @@ class DuckAiWidgetUpdater @Inject constructor(
         }
     }
 
-    private fun widgetIds(): IntArray {
+    // getAppWidgetIds is a binder call into system_server; it throws DeadSystemRuntimeException when system_server
+    // dies (reboot, OS update). The process is about to be killed anyway, so treat it as "no widget placed".
+    private fun widgetIds(): IntArray = runCatching {
         val manager = AppWidgetManager.getInstance(context) ?: return IntArray(0)
-        return manager.getAppWidgetIds(ComponentName(context, DuckAiWidgetProvider::class.java)) ?: IntArray(0)
-    }
+        manager.getAppWidgetIds(ComponentName(context, DuckAiWidgetProvider::class.java)) ?: IntArray(0)
+    }.getOrElse { IntArray(0) }
 
     private fun refresh() {
         appCoroutineScope.launch(dispatcherProvider.io()) {
