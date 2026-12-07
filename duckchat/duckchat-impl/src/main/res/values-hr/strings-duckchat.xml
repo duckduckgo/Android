@@ -433,4 +433,22 @@
     <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Ne sada</string>
     <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Uključi Duck.ai</string>
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Drži Duck.ai isključenim</string>
+
+    <!-- Duck.ai pasted text -->
+    <string name="duckAiPastedTextRemoveContentDescription">Ukloni zalijepljeni tekst</string>
+    <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Uredi tekst</string>
+    <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Zalijepljeni tekst</string>
+    <string name="duckAiPastedTextCounter" instruction="Character counter. First placeholder is the characters used, second is the maximum allowed">%1$d/%2$d</string>
+    <plurals name="duckAiPastedTextOverLimit" instruction="Counter in the pasted text sheet when the whole message is too long. First placeholder is the pasted text&apos;s character count, second is how many characters the whole message is over the limit">
+        <item quantity="one">%1$d znak – poruka je %2$d iznad ograničenja.</item>
+        <item quantity="few">%1$d znaka – poruka je %2$d iznad ograničenja.</item>
+        <item quantity="many">%1$d znakova – poruka je %2$d iznad ograničenja.</item>
+        <item quantity="other">%1$d znakova – poruka je %2$d iznad ograničenja.</item>
+    </plurals>
+    <plurals name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. Placeholder is how many characters the message is over the limit">
+        <item quantity="one">%1$d znak iznad ograničenja, uključujući zalijepljeni tekst i datoteke.</item>
+        <item quantity="few">%1$d znaka iznad ograničenja, uključujući zalijepljeni tekst i datoteke.</item>
+        <item quantity="many">%1$d znakova iznad ograničenja, uključujući zalijepljeni tekst i datoteke.</item>
+        <item quantity="other">%1$d znakova iznad ograničenja, uključujući zalijepljeni tekst i datoteke.</item>
+    </plurals>
 </resources>
