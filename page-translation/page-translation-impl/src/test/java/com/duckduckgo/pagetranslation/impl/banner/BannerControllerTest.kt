@@ -460,6 +460,45 @@ class BannerControllerTest {
     }
 
     @Test
+    fun whenOriginalIsShownDuringTheHoldThenTranslatedDoesNotStay() = runTest {
+        start()
+        phases.value = translating
+        progresses.value = 0.97f
+        runCurrent()
+
+        phases.value = BannerPhase.Translated(pair)
+        runCurrent()
+        advanceTimeBy(FILL / 2)
+        phases.value = BannerPhase.Idle
+        advanceTimeBy(FILL)
+
+        assertEquals(false, showing)
+    }
+
+    @Test
+    fun whenDetachedDuringTheHoldThenTheNextRunsProgressStillShows() = runTest {
+        val run = backgroundScope.launch { testee.run() }
+        testee.setOnScreen(true)
+        phases.value = BannerPhase.Downloading(pair, sizeBytes = 23)
+        runCurrent()
+        phases.value = translating
+        runCurrent()
+        run.cancel()
+
+        phases.value = BannerPhase.Translated(pair)
+        start()
+        advanceTimeBy(TRANSLATED + 1)
+        phases.value = BannerPhase.Idle
+        runCurrent()
+        phases.value = translating
+        runCurrent()
+        progresses.value = 0.3f
+        runCurrent()
+
+        assertEquals(0.3f, testee.progress.value)
+    }
+
+    @Test
     fun whenTranslationFailsThenBannerHidesAtOnceWithoutFillingTheRing() = runTest {
         start()
         phases.value = translating

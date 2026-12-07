@@ -167,7 +167,12 @@ object BannerStateMachine {
         state: BannerState,
         phase: BannerPhase,
     ): BannerState = when (phase) {
-        BannerPhase.Idle -> endRun(state)
+        // the page is no longer translated, such as after showing the original, so its check would be wrong
+        BannerPhase.Idle -> if (state is BannerState.Showing && state.content is BannerContent.Translated) {
+            endRun(state.content.offerDocument, state.content.latestOffer)
+        } else {
+            endRun(state)
+        }
         is BannerPhase.Translated -> if (state is BannerState.Showing && state.content is BannerContent.Progress) {
             BannerState.Showing(BannerContent.Translated(phase.pair, state.content.offerDocument, state.content.latestOffer))
         } else {
