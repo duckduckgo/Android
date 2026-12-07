@@ -311,6 +311,7 @@
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Usuń plik</string>
     <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Możesz dołączyć tylko %1$d plików na każdą rozmowę.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Nie można odczytać tej strony. Spróbuj załączyć ją ponownie.</string>
     <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Plik przekracza maksymalny rozmiar %1$d MB.</string>
     <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Jeden z załączonych plików ma więcej stron niż obsługujemy. Proszę przesłać pliki z %1$d stronami lub mniej.</string>
     <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Załączone pliki przekraczają całkowity limit rozmiaru %1$d MB.</string>
