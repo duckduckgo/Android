@@ -29,8 +29,6 @@ import javax.inject.Inject
 
 interface PasswordsImportSyncPromotion {
     suspend fun canShowPromotion(importedPasswords: Int): Boolean
-
-    suspend fun shouldUseUpdatedCopy(): Boolean
 }
 
 @ContributesBinding(AppScope::class, binding = binding<PasswordsImportSyncPromotion>())
@@ -47,10 +45,6 @@ class RealPasswordsImportSyncPromotion @Inject constructor(
             val isSyncAvailable = async { canTurnOnSync() }
             isEnabled.await() && isSyncAvailable.await()
         }
-    }
-
-    override suspend fun shouldUseUpdatedCopy(): Boolean = withContext(dispatchers.io()) {
-        syncPromotionFeature.leveragePromosRedesign().isEnabled()
     }
 
     private suspend fun isPromotionEnabled(): Boolean = withContext(dispatchers.io()) {

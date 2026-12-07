@@ -61,8 +61,7 @@ class RealSyncPasswordsSetUpPromotion @Inject constructor(
 
     private suspend fun isPromotionEnabled(): Boolean = withContext(dispatchers.io()) {
         syncPromotionFeature.self().isEnabled() &&
-            syncPromotionFeature.passwords().isEnabled() &&
-            syncPromotionFeature.leveragePromosRedesign().isEnabled()
+            syncPromotionFeature.passwords().isEnabled()
     }
 
     private suspend fun canTurnOnSync(): Boolean = withContext(dispatchers.io()) {

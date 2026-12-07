@@ -45,7 +45,6 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.sync.api.SyncActivityStartSyncFlow
-import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.databinding.ViewSyncBookmarksImportPromotionBinding
 import com.duckduckgo.sync.impl.pixels.SyncPixelName
 import com.duckduckgo.sync.impl.pixels.SyncPixelParameters
@@ -68,11 +67,7 @@ class SyncBookmarksImportPromotionPlugin @Inject constructor(
     private val promotion: BookmarksImportSyncPromotion,
 ) : BookmarksImportScreenPromotionPlugin {
 
-    @Volatile
-    private var useUpdatedCopy = false
-
     override suspend fun isEligible(data: ImportResult): Boolean {
-        useUpdatedCopy = promotion.shouldUseUpdatedCopy()
         return promotion.canShowPromotion(data.successCount)
     }
 
@@ -83,7 +78,6 @@ class SyncBookmarksImportPromotionPlugin @Inject constructor(
         return SyncBookmarksImportPromotionView(context).apply {
             layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
             this.callback = callback
-            useUpdatedCopy = this@SyncBookmarksImportPromotionPlugin.useUpdatedCopy
         }
     }
 }
@@ -102,12 +96,6 @@ class SyncBookmarksImportPromotionView @JvmOverloads constructor(
     lateinit var globalActivityStarter: GlobalActivityStarter
 
     var callback: Callback? = null
-
-    internal var useUpdatedCopy: Boolean = false
-        set(value) {
-            field = value
-            updateTitle()
-        }
 
     private val binding: ViewSyncBookmarksImportPromotionBinding by viewBinding()
 
@@ -137,15 +125,6 @@ class SyncBookmarksImportPromotionView @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         job.cancel()
-    }
-
-    private fun updateTitle() {
-        binding.promoMessage.title = context.getString(
-            when {
-                useUpdatedCopy -> R.string.sync_bookmarks_import_promo_title_label
-                else -> R.string.sync_bookmarks_import_promo_title
-            },
-        )
     }
 
     private fun processCommand(command: Command) {

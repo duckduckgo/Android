@@ -101,14 +101,6 @@ class RealSyncPasswordsMultiDevicePromotionTest {
     }
 
     @Test
-    fun `when redesign flag is disabled cannot show promotion`() = runTest {
-        configurePromotionToShow()
-
-        syncPromotionFeature.leveragePromosRedesign().setRawStoredState(State(enable = false))
-        assertFalse(testee.canShowPromotion(savedPasswords = 1))
-    }
-
-    @Test
     fun `when sync is disabled cannot show promotion`() = runTest {
         configurePromotionToShow()
 
@@ -199,7 +191,6 @@ class RealSyncPasswordsMultiDevicePromotionTest {
     private fun configurePromotionToShow() {
         syncPromotionFeature.self().setRawStoredState(State(enable = true))
         syncPromotionFeature.passwords().setRawStoredState(State(enable = true))
-        syncPromotionFeature.leveragePromosRedesign().setRawStoredState(State(enable = true))
         isSyncEnabled = true
         isUserSignedIn = true
         connectedDeviceCount = 1

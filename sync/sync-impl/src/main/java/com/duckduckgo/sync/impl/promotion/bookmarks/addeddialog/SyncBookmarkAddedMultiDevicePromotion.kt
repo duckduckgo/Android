@@ -61,8 +61,7 @@ class RealSyncBookmarkAddedMultiDevicePromotion @Inject constructor(
 
     private suspend fun isPromotionEnabled(): Boolean = withContext(dispatchers.io()) {
         syncPromotionFeature.self().isEnabled() &&
-            syncPromotionFeature.bookmarkAddedDialog().isEnabled() &&
-            syncPromotionFeature.leveragePromosRedesign().isEnabled()
+            syncPromotionFeature.bookmarkAddedDialog().isEnabled()
     }
 
     private suspend fun isSyncingWithSingleDevice(): Boolean {
