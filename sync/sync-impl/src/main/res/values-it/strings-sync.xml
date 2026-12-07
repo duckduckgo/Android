@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Sblocca il dispositivo per accedere a Sync &amp; Backup.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup bloccato</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Sincronizza e fai il backup delle password</string>
-    <string name="syncPromoSubtitlePasswords">Non è necessario un account. Con la crittografia end-to-end, nessuno a parte te può vedere le tue password, nemmeno noi.</string>
-
-    <string name="syncPromoTitleBookmarks">Sincronizza ed esegui il backup dei tuoi segnalibri</string>
-    <string name="syncPromoSubtitleBookmarks">Non è necessario un account. Con la crittografia end-to-end, nessuno, a parte te, può vedere i tuoi segnalibri, nemmeno noi.</string>
-
-    <string name="syncPromoPrimaryButton">Configura la sincronizzazione</string>
-    <string name="syncPromoSecondaryButton">No, grazie</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Scarica DuckDuckGo sugli altri dispositivi</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Scarica DuckDuckGo su altri dispositivi per sincronizzarlo con questo</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Cambia sincronizzazione</string>
     <string name="sync_dialog_switch_account_secondary_button">Annulla</string>
     <string name="sync_dialog_switch_account_description">Questo dispositivo è già sincronizzato. Vuoi davvero sincronizzarlo con un backup o un dispositivo diverso? L\'operazione non rimuoverà alcun dato già sincronizzato su questo dispositivo.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Sincronizza i segnalibri su tutti i dispositivi</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Nascondi</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Scarica il browser per desktop</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Sblocca il dispositivo per configurare Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Accedi alle tue password da mobile e desktop.</string>
     <string name="sync_passwords_import_promo_title_label">Accedi alle tue password da mobile e desktop.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Avvia la sincronizzazione</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sync &amp; Backup delle tue password su mobile e desktop.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Accedi ai tuoi segnalibri da mobile e desktop.</string>
     <string name="sync_bookmarks_import_promo_title_label">Accedi ai tuoi segnalibri da mobile e desktop.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Avvia la sincronizzazione</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sync &amp; Backup dei tuoi segnalibri su mobile e desktop.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sincronizza ed esegui il backup dei tuoi segnalibri</string>
     <string name="sync_bookmarks_promo_message">Crittografato end-to-end. Nessuno può vedere i tuoi segnalibri, nemmeno noi.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Avvia la sincronizzazione</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Sincronizzare i segnalibri anche con la tua app desktop?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Sincronizza e fai il backup delle password</string>
     <string name="sync_passwords_promo_message">Con la crittografia end-to-end, nessuno a parte te può vedere le tue password, nemmeno noi.</string>
     <string name="sync_passwords_promo_primary_button_label">Avvia la sincronizzazione</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Sincronizzare le password anche con la tua app desktop?</string>
