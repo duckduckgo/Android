@@ -48,8 +48,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -265,6 +267,18 @@ class RealTranslationSessionTest {
         assertEquals(Idle, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
         assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+    }
+
+    @Test
+    fun reportNoProgressForAPageWithoutUnits() = runSessionTest {
+        messaging.units = emptyList()
+        val states = mutableListOf<SessionState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.collect { states += it } }
+
+        translate()
+
+        assertTrue(states.filterIsInstance<Translating>().none { it.progress.isNaN() })
+        assertEquals(Idle, state.value)
     }
 
     @Test
