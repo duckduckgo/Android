@@ -2,36 +2,25 @@ name: Test - Workflow for Testing
 
 on:
   workflow_dispatch:
+
     inputs:
       ref:
-        description: 'Android source ref to preview (defaults to the selected workflow branch)'
-        type: string
-        required: false
+        description: 'This is an example of an input'
+        required: true
 
-permissions:
-  contents: write
+env:
+  ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
+  GH_TOKEN: ${{ secrets.GT_DAXMOBILE }}
 
 jobs:
   test-workflow:
     runs-on: ubuntu-latest
-    name: Publish a dashboard flag preview
+    name: Add here whatever steps you want to test
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref || github.ref }}
-
-      - name: Publish flag snapshot to flags-data-preview
-        shell: bash
-        run: |
-          git config --local user.name "github-actions[bot]"
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          exporter=$(mktemp -d)
-          git fetch --no-tags --depth=1 origin "$GITHUB_WORKFLOW_SHA"
-          git archive "$GITHUB_WORKFLOW_SHA" scripts/flags | tar -x -C "$exporter"
-          python -m venv "$exporter/venv"
-          python="$exporter/venv/bin/python"
-          "$python" -m pip install -r "$exporter/scripts/flags/requirements.txt"
-          "$python" "$exporter/scripts/flags/export.py" --preview --output "$exporter/snapshot.json"
-          "$python" "$exporter/scripts/flags/publish.py" --preview --snapshot "$exporter/snapshot.json"
+          submodules: recursive
+          token: ${{ secrets.GT_DAXMOBILE }}
+          ref: ${{ github.event.inputs.ref }}
