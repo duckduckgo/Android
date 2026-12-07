@@ -66,6 +66,7 @@ import com.duckduckgo.app.browser.SpecialUrlDetector.UrlType.ShouldLaunchDuckCha
 import com.duckduckgo.app.browser.SpecialUrlDetector.UrlType.ShouldLaunchSubscriptionLink
 import com.duckduckgo.app.browser.WebViewErrorResponse.BAD_URL
 import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION
+import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION_REFUSED
 import com.duckduckgo.app.browser.WebViewErrorResponse.LOADING
 import com.duckduckgo.app.browser.WebViewErrorResponse.OMITTED
 import com.duckduckgo.app.browser.WebViewErrorResponse.SSL_PROTOCOL_ERROR
@@ -206,6 +207,8 @@ import com.duckduckgo.app.browser.logindetection.LoginDetected
 import com.duckduckgo.app.browser.logindetection.NavigationAwareLoginDetector
 import com.duckduckgo.app.browser.logindetection.NavigationEvent
 import com.duckduckgo.app.browser.menu.BrowserMenuAcknowledgement
+import com.duckduckgo.app.browser.menu.BrowserMenuHighlight
+import com.duckduckgo.app.browser.menu.BrowserViewMode
 import com.duckduckgo.app.browser.menu.VpnMenuStateProvider
 import com.duckduckgo.app.browser.modals.NewTabPageModalPresenter
 import com.duckduckgo.app.browser.modals.NewTabPageModalPresenterRegistry
@@ -638,6 +641,7 @@ class BrowserTabViewModel @Inject constructor(
     private val duckAiSessionCallback: DuckAiSessionCallback,
     private val duckAiEntryCallback: Lazy<DuckAiEntryCallback>,
     private val browserMenuAcknowledgement: BrowserMenuAcknowledgement,
+    private val browserMenuHighlight: BrowserMenuHighlight,
     private val currentTimeProvider: CurrentTimeProvider,
     private val trackerStatsWriter: TrackerStatsWriter,
     private val suggestQueryTimingProvider: SuggestQueryTimingProvider,
@@ -650,6 +654,8 @@ class BrowserTabViewModel @Inject constructor(
     NewTabPageModalPresenter {
     private var buildingSiteFactoryJob: Job? = null
     private var pendingVoiceSessionEndJob: Job? = null
+    private var browserMenuHighlightJob: Job? = null
+    private val browserMenuViewMode = MutableStateFlow(BrowserViewMode.Browser)
     private var lastAutoCompleteState: AutoCompleteViewState? = null
 
     // Map<String, Map<String, JavaScriptReplyProxy>>() = Map<Origin, Map<location.href, JavaScriptReplyProxy>>()
@@ -1059,6 +1065,7 @@ class BrowserTabViewModel @Inject constructor(
         site = siteLiveData.value
 
         observePendingVoiceSessionEnd(tabId)
+        observeBrowserMenuHighlight(tabId)
 
         initialUrl?.let {
             // initialUrl is the previousUrl from previous session unless it's launched from an external app
@@ -1081,6 +1088,21 @@ class BrowserTabViewModel @Inject constructor(
         // Fallback timer is armed from pageFinished once duck.ai actually loads.
         suppressDuckAiOnboardingCta = true
         browserViewState.value = currentBrowserViewState().copy(isOmnibarLockedForOnboarding = true)
+    }
+
+    fun onBrowserMenuViewModeChanged(mode: BrowserViewMode) {
+        browserMenuViewMode.value = mode
+    }
+
+    private fun observeBrowserMenuHighlight(tabId: String) {
+        browserMenuHighlightJob?.cancel()
+        browserMenuHighlightJob = browserMenuViewMode
+            .flatMapLatest { mode -> browserMenuHighlight.shouldShowHighlight(tabId, mode) }
+            .distinctUntilChanged()
+            .onEach { highlight ->
+                browserViewState.value = currentBrowserViewState().copy(showBrowserMenuHighlight = highlight)
+            }
+            .launchIn(viewModelScope)
     }
 
     private fun observePendingVoiceSessionEnd(tabId: String) {
@@ -2951,7 +2973,7 @@ class BrowserTabViewModel @Inject constructor(
         }
         when (currentBrowserViewState().browserError) {
             OMITTED, LOADING -> badUrlErrorPageWideEvent.onPageLoadFinished(tabId)
-            BAD_URL, CONNECTION, SSL_PROTOCOL_ERROR, TIMEOUT -> Unit
+            BAD_URL, CONNECTION, CONNECTION_REFUSED, SSL_PROTOCOL_ERROR, TIMEOUT -> Unit
         }
         if (navigationState.isHeld) scheduleChallengeHoldCutoff()
         if (!currentBrowserViewState().maliciousSiteBlocked && site != null) {
@@ -4050,13 +4072,6 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     fun onBrowserMenuClicked(isCustomTab: Boolean) {
-        val menuHighlighted = currentBrowserViewState().showMenuButton.isHighlighted()
-        if (menuHighlighted) {
-            browserViewState.value =
-                currentBrowserViewState().copy(
-                    showMenuButton = HighlightableButton.Visible(highlighted = false),
-                )
-        }
         command.value = LaunchPopupMenu(anchorToNavigationBar = !isCustomTab && omnibarRepository.omnibarType == OmnibarType.SPLIT)
     }
 
@@ -4191,7 +4206,8 @@ class BrowserTabViewModel @Inject constructor(
     private fun showOrHideKeyboard(cta: Cta?, reportLandingFocus: Boolean = true) {
         val shouldHideKeyboard = cta?.shouldDropAddressBarFocusWhenShown() == true ||
             currentBrowserViewState().lastQueryOrigin == QueryOrigin.FromBookmark ||
-            (settingsDataStore.omnibarType == OmnibarType.SPLIT && alreadyShownKeyboard)
+            // A pending input mode target asks for the input, so it beats Split's show-once rule.
+            (settingsDataStore.omnibarType == OmnibarType.SPLIT && alreadyShownKeyboard && inputModeTarget == null)
 
         logcat { "shouldHideKeyboard: $shouldHideKeyboard" }
 
@@ -4207,13 +4223,19 @@ class BrowserTabViewModel @Inject constructor(
         }
     }
 
+    fun armInputModeTarget(target: InputMode) {
+        inputModeTarget = target
+    }
+
     /**
      * The input-screen mode the next auto-launched input screen on this tab should open in, cleared as
      * it is read. Prefers this tab's own launch target (e.g. "New Tab" → Search) and falls back to
      * the post-onboarding signal (→ Duck.ai). Returns `null` when neither is armed.
      */
+    fun consumeInputModeTarget(): InputMode? = inputModeTarget?.also { inputModeTarget = null }
+
     fun consumeInitialInputMode(): InputMode? =
-        inputModeTarget?.also { inputModeTarget = null }
+        consumeInputModeTarget()
             ?: if (onboardingInputScreenLaunchTarget.consumeOpenOnDuckAi()) InputMode.DUCK_AI else null
 
     fun onUserClickCtaOkButton(cta: Cta) {
@@ -4649,7 +4671,12 @@ class BrowserTabViewModel @Inject constructor(
         pdfDownloadJob += viewModelScope.launch {
             // downloadToCache wraps its own work in withContext(io); viewModelScope.launch
             // defaults to Main, so we stay on Main for the LiveData updates below.
-            val result = inlinePdfHandler.downloadToCache(url, forceRefresh = forceRefresh, browserMode = browserMode)
+            val result = inlinePdfHandler.downloadToCache(
+                url,
+                forceRefresh = forceRefresh,
+                browserMode = browserMode,
+                isDesktop = currentBrowserViewState().isDesktopBrowsingMode,
+            )
             finishLoading(finalProgress = 100)
             when (result) {
                 is PdfDownloadResult.Success -> {
@@ -5061,7 +5088,7 @@ class BrowserTabViewModel @Inject constructor(
         when (errorType) {
             BAD_URL -> badUrlErrorPageWideEvent.onBadUrlErrorPageDisplayed(tabId)
             CONNECTION -> badUrlErrorPageWideEvent.onConnectionErrorPageDisplayed(tabId)
-            SSL_PROTOCOL_ERROR -> badUrlErrorPageWideEvent.onOtherErrorPageDisplayed(tabId)
+            CONNECTION_REFUSED, SSL_PROTOCOL_ERROR -> badUrlErrorPageWideEvent.onOtherErrorPageDisplayed(tabId)
             OMITTED -> badUrlErrorPageWideEvent.onOmittedErrorReceived(tabId)
             LOADING, TIMEOUT -> Unit
         }
@@ -6173,7 +6200,7 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     fun openNewDuckChatFromSwipeUp() {
-        openNewDuckChatTab(DuckChatEntryPoint.DUCK_AI_NEW_CHAT, fromDuckAiChat = true)
+        openNewDuckChatTab(DuckChatEntryPoint.SWIPE_UP_NEW_CHAT, fromDuckAiChat = true)
     }
 
     /** New Chat from the browsing menu, which is reachable from any view mode. */
@@ -6206,6 +6233,12 @@ class BrowserTabViewModel @Inject constructor(
             }
             duckChat.reportDuckChatEntry(entryPoint, opensNewTab = true, hasPrompt = false)
             command.value = OpenInNewTab(duckChat.getDuckChatUrl("", false), tabId)
+        }
+    }
+
+    fun onDefaultModelSettingsRequested() {
+        viewModelScope.launch {
+            _subscriptionEventDataChannel.send(duckChatJSHelper.onNativeAction(NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS))
         }
     }
 

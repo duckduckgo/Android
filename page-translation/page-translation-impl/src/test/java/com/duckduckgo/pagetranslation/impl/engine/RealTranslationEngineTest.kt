@@ -35,6 +35,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -62,11 +63,13 @@ class RealTranslationEngineTest {
     private val context: Context = mock()
     private val lifecycleOwner: LifecycleOwner = mock()
     private val directories = object : LanguagePackDirectories {
-        override fun getStagingDirectory(pair: String) = error("unused")
-        override fun getPackDirectory(pair: String): File = temporaryFolder.root.resolve(pair)
-        override fun getOldDirectory(pair: String) = error("unused")
+        override fun getStagingDirectory(pair: LanguagePair) = error("unused")
+        override fun getPackDirectory(pair: LanguagePair): File = temporaryFolder.root.resolve(pair.key)
+        override fun getOldDirectory(pair: LanguagePair) = error("unused")
+        override fun getReplacedDirectory(pair: LanguagePair) = error("unused")
         override fun getInstalledPairs() = error("unused")
         override fun getPairsWithOldDirectory() = error("unused")
+        override fun getPairsWithReplacedDirectory() = error("unused")
     }
 
     private val engine = RealTranslationEngine(
@@ -94,6 +97,13 @@ class RealTranslationEngineTest {
     }
 
     @Test
+    fun detectNothingWhenTranslateKitFails() = runEngineTest {
+        library.detectionException = IllegalStateException("translate-kit detectLanguage failed")
+
+        assertNull(call { engine.detectLanguage("hola", visible) })
+    }
+
+    @Test
     fun detectNothingWhenTranslateKitIsNotLoaded() = runEngineTest {
         library.isLibraryAvailable = false
 
@@ -109,7 +119,7 @@ class RealTranslationEngineTest {
 
         assertEquals(BatchTranslation.Translated(listOf("hola [es-en]", "adiós [es-en]")), result)
         val spec = library.loadedSpecs.single()
-        val packDirectory = directories.getPackDirectory("es-en")
+        val packDirectory = directories.getPackDirectory(ES_EN)
         assertEquals("es", spec.sourceLang)
         assertEquals("en", spec.targetLang)
         assertEquals(packDirectory.resolve("model.bin").path, spec.modelPath)
@@ -121,11 +131,11 @@ class RealTranslationEngineTest {
     @Test
     fun loadTheModelInTheFormatItWasInstalledIn() = runEngineTest {
         install(ES_EN)
-        directories.getPackDirectory("es-en").run { resolve("model.bin").renameTo(resolve("model.npz")) }
+        directories.getPackDirectory(ES_EN).run { resolve("model.bin").renameTo(resolve("model.npz")) }
 
         call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
 
-        assertEquals(directories.getPackDirectory("es-en").resolve("model.npz").path, library.loadedSpecs.single().modelPath)
+        assertEquals(directories.getPackDirectory(ES_EN).resolve("model.npz").path, library.loadedSpecs.single().modelPath)
     }
 
     @Test
@@ -134,7 +144,7 @@ class RealTranslationEngineTest {
 
         call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
 
-        val packDirectory = directories.getPackDirectory("es-en")
+        val packDirectory = directories.getPackDirectory(ES_EN)
         assertEquals(
             listOf(packDirectory.resolve("srcVocab.spm").path, packDirectory.resolve("trgVocab.spm").path),
             library.loadedSpecs.single().vocabPaths,
@@ -167,7 +177,7 @@ class RealTranslationEngineTest {
     fun stopTranslatingWithAPackDeletedWhileItsModelIsLoaded() = runEngineTest {
         install(ES_EN)
         call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
-        directories.getPackDirectory("es-en").deleteRecursively()
+        directories.getPackDirectory(ES_EN).deleteRecursively()
 
         assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("adiós")), visible) })
         assertEquals(listOf(true), library.translators.map { it.isClosed })
@@ -204,7 +214,16 @@ class RealTranslationEngineTest {
         library.isLoadFailing = true
 
         assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), visible) })
-        verify(scheduler).removeIfCorrupted("es-en")
+        verify(scheduler).removeIfCorrupted(ES_EN)
+    }
+
+    @Test
+    fun failWithoutCheckingThePackWhenLoadingItThrowsUnexpectedly() = runEngineTest {
+        install(ES_EN)
+        library.loadException = IllegalStateException("native loader crashed")
+
+        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), visible) })
+        verify(scheduler, never()).removeIfCorrupted(ES_EN)
     }
 
     @Test
@@ -215,7 +234,7 @@ class RealTranslationEngineTest {
         repeat(2) { assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), visible) }) }
 
         assertEquals(1, library.loadedSpecs.size)
-        verify(scheduler, times(1)).removeIfCorrupted("es-en")
+        verify(scheduler, times(1)).removeIfCorrupted(ES_EN)
     }
 
     @Test
@@ -225,7 +244,7 @@ class RealTranslationEngineTest {
         call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
 
         library.isLoadFailing = false
-        val packDirectory = directories.getPackDirectory("es-en")
+        val packDirectory = directories.getPackDirectory(ES_EN)
         packDirectory.setLastModified(packDirectory.lastModified() + 1000)
 
         assertEquals(BatchTranslation.Translated(listOf("hola [es-en]")), call { engine.translate(ES_EN, listOf(plain("hola")), visible) })
@@ -334,6 +353,30 @@ class RealTranslationEngineTest {
         assertEquals(listOf(true, false), library.translators.map { it.isClosed })
     }
 
+    @Test
+    fun replaceAPackWhoseModelIsNotLoadedAtOnce() = runEngineTest {
+        install(ES_EN)
+        install(DE_EN)
+        call { engine.translate(DE_EN, listOf(plain("hallo")), visible) }
+
+        assertTrue(call { engine.replacePack(ES_EN) { true } })
+    }
+
+    @Test
+    fun replaceAPackOnlyOnceItsModelIsUnloaded() = runEngineTest {
+        install(ES_EN)
+        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+
+        val replacement = async { engine.replacePack(ES_EN) { library.translators.all { it.isClosed } } }
+        advanceTimeBy(59.seconds)
+        runCurrent()
+        assertFalse(replacement.isCompleted)
+
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        assertTrue(replacement.await())
+    }
+
     private fun runEngineTest(block: suspend TestScope.() -> Unit) = coroutineRule.testScope.runTest { block() }
 
     private suspend fun <T> TestScope.call(block: suspend () -> T): T {
@@ -352,7 +395,7 @@ class RealTranslationEngineTest {
         } else {
             listOf("model.bin", "srcVocab.spm", "trgVocab.spm", "lexicalShortlist.bin")
         }
-        val directory = directories.getPackDirectory(pair.key).apply { mkdirs() }
+        val directory = directories.getPackDirectory(pair).apply { mkdirs() }
         files.forEach { directory.resolve(it).writeText(it) }
     }
 
@@ -363,7 +406,9 @@ class RealTranslationEngineTest {
     private class FakeTranslateKitLibrary : TranslateKitLibrary {
         var isLibraryAvailable = true
         var isLoadFailing = false
+        var loadException: RuntimeException? = null
         var detection = LanguageResult(language = null, isReliable = false, topLanguages = emptyList())
+        var detectionException: RuntimeException? = null
         val detectedTexts = mutableListOf<String>()
         val loadedSpecs = mutableListOf<ModelSpec>()
         val translators = mutableListOf<FakeTranslator>()
@@ -375,12 +420,14 @@ class RealTranslationEngineTest {
 
         override fun detectLanguage(text: String): LanguageResult {
             detectedTexts += text
+            detectionException?.let { throw it }
             return detection
         }
 
         override fun loadTranslator(spec: ModelSpec): Translator {
             loadedSpecs += spec
             if (isLoadFailing) throw IllegalArgumentException("translate-kit loadModel failed")
+            loadException?.let { throw it }
             return FakeTranslator("${spec.sourceLang}-${spec.targetLang}", translatedInputs).also { translators += it }
         }
     }

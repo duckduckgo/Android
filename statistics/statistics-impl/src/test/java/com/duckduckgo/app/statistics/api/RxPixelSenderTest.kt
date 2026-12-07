@@ -407,7 +407,7 @@ class RxPixelSenderTest {
 
     @Test
     fun whenDailySendsOverlapThenOnlyOneReachesTheApi() {
-        val (first, second) = raceDailyPixelOperations(
+        val (first, second) = racePixelOperations(
             testee.sendPixel(TEST.pixelName, mapOf("feature" to "webEvents"), emptyMap(), Daily()),
             testee.sendPixel(TEST.pixelName, mapOf("feature" to "webCompat"), emptyMap(), Daily()),
         )
@@ -419,7 +419,7 @@ class RxPixelSenderTest {
 
     @Test
     fun whenDailySendAndEnqueueOverlapWithTheSameTagThenOnlyTheSendSucceeds() {
-        val (send, enqueue) = raceDailyPixelOperations(
+        val (send, enqueue) = racePixelOperations(
             testee.sendPixel(TEST.pixelName, emptyMap(), emptyMap(), Daily("shared-tag")),
             testee.enqueuePixel("another-pixel", emptyMap(), emptyMap(), Daily("shared-tag")),
         )
@@ -431,7 +431,7 @@ class RxPixelSenderTest {
 
     @Test
     fun whenInFlightDailySendFailsThenAnOverlappingSendCanSucceed() {
-        val (first, second) = raceDailyPixelOperations(
+        val (first, second) = racePixelOperations(
             testee.sendPixel(TEST.pixelName, emptyMap(), emptyMap(), Daily()),
             testee.sendPixel(TEST.pixelName, emptyMap(), emptyMap(), Daily()),
             firstResponse = Completable.error(TimeoutException()),
@@ -445,7 +445,7 @@ class RxPixelSenderTest {
     @Test
     fun whenDailySendIsInFlightThenCountPixelWithTheSameNameCanSendImmediately() {
         val countSent = AtomicBoolean()
-        val (daily, count) = raceDailyPixelOperations(
+        val (daily, count) = racePixelOperations(
             testee.sendPixel(TEST.pixelName, emptyMap(), emptyMap(), Daily()),
             testee.sendPixel(TEST.pixelName, emptyMap(), emptyMap(), Count).doOnSuccess { countSent.set(true) },
             firstResponse = Completable.fromAction { assertTrue(countSent.get()) },
@@ -453,6 +453,31 @@ class RxPixelSenderTest {
 
         daily.assertValue(PIXEL_SENT)
         count.assertValue(PIXEL_SENT)
+    }
+
+    @Test
+    fun whenUniqueSendsOverlapWithTheSameTagThenOnlyOneReachesTheApi() {
+        val (first, second) = racePixelOperations(
+            testee.sendPixel(TEST.pixelName, emptyMap(), emptyMap(), Unique("tag")),
+            testee.sendPixel(TEST.pixelName, emptyMap(), emptyMap(), Unique("tag")),
+        )
+
+        first.assertValue(PIXEL_SENT)
+        second.assertValue(PIXEL_IGNORED)
+        verify(api).fireWithoutAtb(eq(TEST.pixelName), any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenInFlightUniqueSendFailsThenAnOverlappingSendCanSucceed() {
+        val (first, second) = racePixelOperations(
+            testee.sendPixel(TEST.pixelName, emptyMap(), emptyMap(), Unique("tag")),
+            testee.sendPixel(TEST.pixelName, emptyMap(), emptyMap(), Unique("tag")),
+            firstResponse = Completable.error(TimeoutException()),
+        )
+
+        first.assertError(RuntimeException::class.java)
+        second.assertValue(PIXEL_SENT)
+        testee.sendPixel(TEST.pixelName, emptyMap(), emptyMap(), Unique("tag")).test().assertValue(PIXEL_IGNORED)
     }
 
     @Test
@@ -969,7 +994,7 @@ class RxPixelSenderTest {
         wheneverBlocking { api.fireWithoutAtbAsync(any(), any(), any(), any(), anyOrNull()) }.thenAnswer { throw TimeoutException() }
     }
 
-    private fun <T : Any> raceDailyPixelOperations(
+    private fun <T : Any> racePixelOperations(
         firstSend: Single<SendPixelResult>,
         competingOperation: Single<T>,
         firstResponse: Completable = Completable.complete(),

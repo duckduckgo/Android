@@ -29,6 +29,7 @@ import com.duckduckgo.app.onboarding.CustomAiOnboardingPixelName
 import com.duckduckgo.app.onboarding.CustomAiOnboardingResolver
 import com.duckduckgo.app.onboarding.DuckAiOnboardingAvailability
 import com.duckduckgo.app.onboarding.DuckAiOnboardingDemo
+import com.duckduckgo.app.onboarding.OnboardingExperimentMetrics
 import com.duckduckgo.app.onboarding.OnboardingInputScreenLaunchTarget
 import com.duckduckgo.app.onboarding.OnboardingPasswordImportExperimentManager
 import com.duckduckgo.app.onboarding.OnboardingPasswordImportExperimentManager.OnboardingPasswordImportVariant
@@ -36,8 +37,6 @@ import com.duckduckgo.app.onboarding.OnboardingPreference
 import com.duckduckgo.app.onboarding.OnboardingPreferenceCatalog
 import com.duckduckgo.app.onboarding.OnboardingPrivacyConfigPersistedGate
 import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentManager
-import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentManager.SegmentedOnboardingExperimentVariant
-import com.duckduckgo.app.onboarding.SegmentedOnboardingExperimentMetrics
 import com.duckduckgo.app.onboarding.orchestrator.DeviceMigrationPlanProvider.Companion.MIGRATION_FLOW_ENDED_KEY
 import com.duckduckgo.app.onboarding.store.OnboardingStore
 import com.duckduckgo.app.onboarding.ui.page.ComparisonChartConfig
@@ -45,6 +44,7 @@ import com.duckduckgo.app.onboarding.ui.page.OnboardingBackground
 import com.duckduckgo.app.onboarding.ui.page.OnboardingPixelAction
 import com.duckduckgo.app.onboarding.ui.page.OnboardingPixelSender
 import com.duckduckgo.app.onboarding.ui.page.PasswordImportErrorAction
+import com.duckduckgo.app.onboarding.ui.page.extendedonboarding.ExtendedOnboardingFeatureToggles
 import com.duckduckgo.app.onboarding.ui.page.welcome.DownloadReasonSelection
 import com.duckduckgo.app.onboarding.ui.page.welcome.Embellishment
 import com.duckduckgo.app.pixels.AppPixelName.PREONBOARDING_AICHAT_SELECTED
@@ -80,6 +80,7 @@ import com.duckduckgo.onboarding.api.LinearOnboardingTransition.Advance
 import com.duckduckgo.onboarding.api.LinearOnboardingTransition.GoBack
 import com.duckduckgo.onboarding.api.LinearOnboardingTransition.Stay
 import com.duckduckgo.onboarding.api.LinearOnboardingTransition.SwitchTo
+import com.duckduckgo.onboarding.api.OnboardingDuckAiModelChoice
 import com.duckduckgo.onboarding.api.OnboardingSingleChoiceDataPlugin
 import com.duckduckgo.sync.api.SyncAutoRestore
 import dev.zacsweers.metro.SingleIn
@@ -119,12 +120,14 @@ class NewUserOnboardingPlanProvider @Inject constructor(
     private val customAiOnboardingResolver: CustomAiOnboardingResolver,
     private val duckAiOnboardingDemo: DuckAiOnboardingDemo,
     private val segmentedOnboardingExperimentManager: SegmentedOnboardingExperimentManager,
-    private val segmentedOnboardingExperimentMetrics: SegmentedOnboardingExperimentMetrics,
+    private val onboardingExperimentMetrics: OnboardingExperimentMetrics,
     private val nextSteps: NextSteps,
     private val onboardingPrivacyConfigPersistedGate: OnboardingPrivacyConfigPersistedGate,
     private val onboardingPasswordImportExperimentManager: OnboardingPasswordImportExperimentManager,
     private val onboardingPreferenceCatalog: OnboardingPreferenceCatalog,
     private val singleChoiceDataPlugins: ActivePluginPoint<OnboardingSingleChoiceDataPlugin>,
+    private val duckAiModelChoice: OnboardingDuckAiModelChoice,
+    private val extendedOnboardingFeatureToggles: ExtendedOnboardingFeatureToggles,
     private val deviceMigration: DeviceMigration,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) {
@@ -159,7 +162,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
 
             buildCustomAiPlan(ctx, onCompleted, onSkipped)
         } else {
-            if (segmentedOnboardingExperimentManager.enroll() == SegmentedOnboardingExperimentVariant.TREATMENT) {
+            if (segmentedOnboardingExperimentManager.isEnabled()) {
                 buildSegmentedPlan(ctx, onCompleted, onSkipped)
             } else {
                 buildDefaultPlan(ctx, onCompleted, onSkipped)
@@ -178,8 +181,6 @@ class NewUserOnboardingPlanProvider @Inject constructor(
 
         val quickSetupPlan = quickSetupPlan(ctx)
 
-        val showPasswordImport = onboardingPasswordImportExperimentManager.enroll() == OnboardingPasswordImportVariant.TREATMENT
-
         return rootPlan(
             ctx = ctx,
             onCompleted = onCompleted,
@@ -193,11 +194,6 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                 add(comparisonChartStep())
                 add(defaultBrowserPromptStep())
                 addAll(widgetSteps(ctx))
-                if (showPasswordImport) {
-                    add(passwordImportStep(ctx))
-                    add(passwordImportLaunchStep(ctx))
-                    add(passwordImportCompleteStep(ctx))
-                }
                 add(addressBarPositionStep())
                 add(inputScreenStep(ctx))
                 add(
@@ -276,13 +272,14 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         onSkipped: suspend () -> Unit,
     ): LinearOnboardingPlan {
         onboardingPixelSender.segmentedFlowStarted()
-        val firstDialog = SuspendMemo { FirstDialog.INITIAL }
-        val modelProviderChoice = singleChoiceDataPlugin(OnboardingSingleChoiceDataPlugin.Id.DuckAiModelProvider)
+        val firstDialog = SuspendMemo { resolveFirstDialog(ctx.isReinstall) }
+        val quickSetupPlan = quickSetupPlan(ctx)
+        val showPasswordImport = onboardingPasswordImportExperimentManager.enroll() == OnboardingPasswordImportVariant.TREATMENT
         val togglePositionChoice = singleChoiceDataPlugin(OnboardingSingleChoiceDataPlugin.Id.DuckAiNewTabTogglePosition)
         val duckAiStateChoice = singleChoiceDataPlugin(OnboardingSingleChoiceDataPlugin.Id.DuckAiState)
 
         // Warms the options up while the user is still several screens away from the step that renders them.
-        appCoroutineScope.launch(dispatchers.io()) { modelProviderChoice?.prefetch() }
+        appCoroutineScope.launch(dispatchers.io()) { if (isDuckAiModelChoiceEnabled()) duckAiModelChoice.prefetch() }
         appCoroutineScope.launch(dispatchers.io()) { togglePositionChoice?.prefetch() }
 
         return rootPlan(
@@ -292,8 +289,10 @@ class NewUserOnboardingPlanProvider @Inject constructor(
             steps = buildList {
                 add(introAnimationStep())
                 add(notificationPermissionStep())
+                add(syncRestoreStep(firstDialog, quickSetupPlan))
+                add(initialReinstallUserStep(firstDialog, quickSetupPlan))
                 add(initialStep(firstDialog))
-                add(downloadReasonStep(ctx, modelProviderChoice, togglePositionChoice, duckAiStateChoice))
+                add(downloadReasonStep(ctx, togglePositionChoice, duckAiStateChoice, showPasswordImport))
             },
         )
     }
@@ -537,9 +536,9 @@ class NewUserOnboardingPlanProvider @Inject constructor(
 
     private fun downloadReasonStep(
         ctx: NewUserOnboardingPlanContext,
-        modelProviderChoice: OnboardingSingleChoiceDataPlugin?,
         togglePositionChoice: OnboardingSingleChoiceDataPlugin?,
         duckAiStateChoice: OnboardingSingleChoiceDataPlugin?,
+        showPasswordImport: Boolean,
     ): NewUserOnboardingActivityStep {
         val pixelName = OnboardingPixelName.ONBOARDING_DOWNLOAD_CHOICE
         return NewUserOnboardingActivityStep(
@@ -562,13 +561,13 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                         // carries the reason as its `variant_download_reason` param.
                         onboardingStore.setDownloadReason(selection)
                         onboardingPixelSender.fire(pixelName, OnboardingPixelAction.DownloadReasonClicked(selection))
-                        segmentedOnboardingExperimentMetrics.fireDownloadReasonSelectedMetric(selection)
+                        onboardingExperimentMetrics.fireDownloadReasonSelectedMetric(selection)
 
                         when (selection) {
-                            DownloadReasonSelection.SEARCH -> SwitchTo(segmentedSearchPlan(ctx))
-                            DownloadReasonSelection.AI_CHAT -> SwitchTo(segmentedAiPlan(ctx, modelProviderChoice, togglePositionChoice))
-                            DownloadReasonSelection.NO_AI -> SwitchTo(segmentedNoAiPlan(ctx, duckAiStateChoice))
-                            DownloadReasonSelection.BLOCK_ADS -> SwitchTo(segmentedBlockAdsPlan(ctx))
+                            DownloadReasonSelection.SEARCH -> SwitchTo(segmentedSearchPlan(ctx, showPasswordImport))
+                            DownloadReasonSelection.AI_CHAT -> SwitchTo(segmentedAiPlan(ctx, togglePositionChoice, showPasswordImport))
+                            DownloadReasonSelection.NO_AI -> SwitchTo(segmentedNoAiPlan(ctx, duckAiStateChoice, showPasswordImport))
+                            DownloadReasonSelection.BLOCK_ADS -> SwitchTo(segmentedBlockAdsPlan(ctx, showPasswordImport))
                         }
                     }
                     else -> Stay
@@ -577,25 +576,15 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         )
     }
 
-    private suspend fun segmentedSearchPlan(ctx: NewUserOnboardingPlanContext): LinearOnboardingPlan {
+    private suspend fun segmentedSearchPlan(ctx: NewUserOnboardingPlanContext, showPasswordImport: Boolean): LinearOnboardingPlan {
         val duckAiEnabled = SuspendMemo { duckAiOnboardingAvailability.isDuckAiOnboardingEnabled() }
         return sidePlan(
             id = SEGMENTED_SEARCH_PLAN_ID,
             steps = buildList {
                 add(comparisonChartStep(NewUserOnboardingActivityDialog.SegmentedComparisonChart(ComparisonChartConfig.SegmentedSearchPath)))
                 add(defaultBrowserPromptStep())
-                add(
-                    preferenceSelectorStep(
-                        ctx = ctx,
-                        pixelName = OnboardingPixelName.ONBOARDING_PREFERENCES_SERP,
-                        titleRes = R.string.searchPathPreferenceSelectorTitle,
-                        listOf(
-                            OnboardingPreference.SEARCH_HISTORY,
-                            OnboardingPreference.SAFE_SEARCH,
-                        ),
-                    ),
-                )
                 addAll(widgetSteps(ctx))
+                addAll(passwordImportSteps(ctx, showPasswordImport))
                 add(
                     inputScreenStep(
                         ctx = ctx,
@@ -617,8 +606,8 @@ class NewUserOnboardingPlanProvider @Inject constructor(
 
     private suspend fun segmentedAiPlan(
         ctx: NewUserOnboardingPlanContext,
-        modelProviderChoice: OnboardingSingleChoiceDataPlugin?,
         togglePositionChoice: OnboardingSingleChoiceDataPlugin?,
+        showPasswordImport: Boolean,
     ): LinearOnboardingPlan {
         applyInputModeSelection(ctx, withAi = true, fireTelemetry = false)
         ctx.onFinish { onboardingInputScreenLaunchTarget.setOpenOnDuckAi() }
@@ -627,9 +616,10 @@ class NewUserOnboardingPlanProvider @Inject constructor(
             steps = buildList {
                 add(comparisonChartStep(NewUserOnboardingActivityDialog.SegmentedComparisonChart(ComparisonChartConfig.SegmentedAiPath)))
                 add(defaultBrowserPromptStep())
-                add(modelProviderStep(modelProviderChoice))
+                add(modelProviderStep(ctx))
                 add(togglePositionStep(togglePositionChoice))
                 addAll(widgetSteps(ctx))
+                addAll(passwordImportSteps(ctx, showPasswordImport))
                 add(addressBarPositionStep())
                 add(inputScreenPreviewStep(ctx = ctx, isSearchDefault = false))
             },
@@ -639,6 +629,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
     private suspend fun segmentedNoAiPlan(
         ctx: NewUserOnboardingPlanContext,
         duckAiStateChoice: OnboardingSingleChoiceDataPlugin?,
+        showPasswordImport: Boolean,
     ): LinearOnboardingPlan {
         applyInputModeSelection(ctx, withAi = false, fireTelemetry = false)
         return sidePlan(
@@ -658,6 +649,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                     ),
                 )
                 addAll(widgetSteps(ctx))
+                addAll(passwordImportSteps(ctx, showPasswordImport))
                 add(duckAiStateStep(ctx, duckAiStateChoice))
                 add(addressBarPositionStep())
                 add(inputScreenPreviewStep(ctx = ctx, isSearchDefault = true))
@@ -665,7 +657,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         )
     }
 
-    private suspend fun segmentedBlockAdsPlan(ctx: NewUserOnboardingPlanContext): LinearOnboardingPlan {
+    private suspend fun segmentedBlockAdsPlan(ctx: NewUserOnboardingPlanContext, showPasswordImport: Boolean): LinearOnboardingPlan {
         val duckAiEnabled = SuspendMemo { duckAiOnboardingAvailability.isDuckAiOnboardingEnabled() }
         return sidePlan(
             id = SEGMENTED_BLOCK_ADS_PLAN_ID,
@@ -686,6 +678,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                     ),
                 )
                 addAll(widgetSteps(ctx))
+                addAll(passwordImportSteps(ctx, showPasswordImport))
                 add(
                     inputScreenStep(
                         ctx = ctx,
@@ -746,9 +739,13 @@ class NewUserOnboardingPlanProvider @Inject constructor(
     private suspend fun singleChoiceDataPlugin(id: OnboardingSingleChoiceDataPlugin.Id): OnboardingSingleChoiceDataPlugin? =
         singleChoiceDataPlugins.getPlugins().firstOrNull { it.id == id }
 
-    private fun modelProviderStep(plugin: OnboardingSingleChoiceDataPlugin?): NewUserOnboardingActivityStep {
+    private suspend fun isDuckAiModelChoiceEnabled(): Boolean = withContext(dispatchers.io()) {
+        extendedOnboardingFeatureToggles.duckAiModelChoice().isEnabled()
+    }
+
+    private fun modelProviderStep(ctx: NewUserOnboardingPlanContext): NewUserOnboardingActivityStep {
         val pixelName = OnboardingPixelName.ONBOARDING_PREFERENCES_AI_MODEL
-        val options = SuspendMemo { plugin?.options().orEmpty() }
+        val options = SuspendMemo { if (isDuckAiModelChoiceEnabled()) duckAiModelChoice.options() else emptyList() }
         return NewUserOnboardingActivityStep(
             id = NewUserOnboardingStepIds.MODEL_PROVIDER,
             pixelName = pixelName,
@@ -766,7 +763,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                     is NewUserOnboardingEvent.SingleChoiceConfirmed -> {
                         logcat { "Model provider confirmed: ${event.option.id}" }
                         onboardingPixelSender.fire(pixelName, OnboardingPixelAction.SingleChoiceClicked(event.option.id))
-                        plugin?.apply(event.option)
+                        ctx.duckAiModel = event.option
                         Advance
                     }
 
@@ -869,6 +866,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                         OnboardingPixelName.ONBOARDING_SET_DEFAULT,
                         OnboardingPixelAction.SetDefaultConfirmed(isDdgDefault = event.isDefaultBrowser),
                     )
+                    if (event.isDefaultBrowser) onboardingExperimentMetrics.fireDefaultBrowserSetMetric()
                     Advance
                 }
 
@@ -936,6 +934,13 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         )
     }
 
+    private fun passwordImportSteps(ctx: NewUserOnboardingPlanContext, showPasswordImport: Boolean): List<LinearOnboardingStep> =
+        if (showPasswordImport) {
+            listOf(passwordImportStep(ctx), passwordImportLaunchStep(ctx), passwordImportCompleteStep(ctx))
+        } else {
+            emptyList()
+        }
+
     private fun passwordImportStep(ctx: NewUserOnboardingPlanContext): NewUserOnboardingActivityStep {
         val pixelName = OnboardingPixelName.ONBOARDING_PASSWORD_IMPORT
         return NewUserOnboardingActivityStep(
@@ -987,7 +992,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
             resolveDialog = { NewUserOnboardingActivityDialog.ImportPasswordsLaunch },
             transition = { event ->
                 when (event) {
-                    is NewUserOnboardingEvent.PasswordImportWebFlowFinished -> when (event.outcome) {
+                    is NewUserOnboardingEvent.PasswordImportFinished -> when (event.outcome) {
                         PasswordImportOutcome.SUCCESS -> {
                             ctx.passwordImportResult = PasswordImportResult.InProgress
                             Advance
@@ -1179,7 +1184,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                         } else {
                             ctx.completionResult = if (event.isChat) {
                                 onboardingStore.setTriedDuckAi()
-                                NewUserOnboardingResult.LaunchChat(prompt = event.query)
+                                NewUserOnboardingResult.LaunchChat(prompt = event.query, model = ctx.duckAiModel)
                             } else {
                                 NewUserOnboardingResult.LaunchSearch(query = event.query)
                             }

@@ -28,6 +28,7 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
+import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState.Failed.Reason
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.DOWNLOADED_BYTES_KEY
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.FAILURE_REASON_KEY
@@ -45,6 +46,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +57,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class LanguagePackDownloadWorkerTest {
@@ -151,12 +154,16 @@ class LanguagePackDownloadWorkerTest {
         setTranslationEnabled(true)
         whenever(store.readManifest()).thenReturn(MANIFEST)
         whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.SUCCESS)
-        whenever(installer.install(any(), any(), any(), any())).thenReturn(true)
+        whenever(installer.install(any(), any(), any(), any())).doSuspendableAnswer {
+            it.getArgument<File>(2).mkdirs()
+            it.getArgument<suspend () -> Boolean>(3).invoke()
+        }
 
         assertEquals(Result.success(), createWorker().doWork())
 
         verify(fetcher).fetch(eq(BASE_URL), eq(MODEL), eq(context.filesDir.resolve(STAGING_PATH)), any())
-        verify(installer).install(PAIR, MODEL, context.filesDir.resolve(STAGING_PATH), context.filesDir.resolve(PACK_PATH))
+        verify(installer).install(eq(PAIR), eq(MODEL), eq(context.filesDir.resolve(STAGING_PATH)), any())
+        assertTrue(context.filesDir.resolve(PACK_PATH).exists())
     }
 
     @Test
@@ -205,7 +212,7 @@ class LanguagePackDownloadWorkerTest {
     private val progressUpdates = mutableListOf<Data>()
 
     private fun createWorker() = TestListenableWorkerBuilder<LanguagePackDownloadWorker>(context)
-        .setInputData(workDataOf(PAIR_KEY to PAIR))
+        .setInputData(workDataOf(PAIR_KEY to PAIR.key))
         .setProgressUpdater { _, _, data ->
             progressUpdates += data
             CallbackToFutureAdapter.getFuture { it.set(null) }
@@ -221,7 +228,7 @@ class LanguagePackDownloadWorkerTest {
         }
 
     private companion object {
-        const val PAIR = "fr-en"
+        val PAIR = LanguagePair("fr", "en")
         const val BASE_URL = "https://models.test/"
         const val STAGING_PATH = "page-translation/packs/fr-en.tmp"
         const val PACK_PATH = "page-translation/packs/fr-en"
@@ -238,6 +245,6 @@ class LanguagePackDownloadWorkerTest {
 
         val DOWNLOAD_ERROR_RESULT = Result.success(workDataOf(FAILURE_REASON_KEY to Reason.DOWNLOAD_ERROR.name))
 
-        val MANIFEST = ModelsManifest(schemaVersion = 1, baseUrl = BASE_URL, models = mapOf(PAIR to MODEL))
+        val MANIFEST = ModelsManifest(schemaVersion = 1, baseUrl = BASE_URL, models = mapOf(PAIR.key to MODEL))
     }
 }

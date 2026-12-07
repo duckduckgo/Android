@@ -17,6 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.languagepack
 
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.RealLanguagePackInstaller.Companion.MANIFEST_ENTRY_FILE_NAME
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.ModelFile
@@ -28,6 +29,7 @@ import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -51,8 +53,8 @@ class LanguagePackInstallerTest {
     private val translateKit: TranslateKitLibrary = mock()
     private val store: ModelsManifestStore = mock()
     private val installer = RealLanguagePackInstaller(translateKit, store, coroutineRule.testDispatcherProvider)
-    private val stagingDirectory get() = temporaryFolder.root.resolve("$PAIR.tmp")
-    private val packDirectory get() = temporaryFolder.root.resolve(PAIR)
+    private val stagingDirectory get() = temporaryFolder.root.resolve("${PAIR.key}.tmp")
+    private val packDirectory get() = temporaryFolder.root.resolve(PAIR.key)
 
     @Before
     fun setUp() = runTest {
@@ -67,7 +69,7 @@ class LanguagePackInstallerTest {
 
     @Test
     fun installDecompressedFilesAndManifestEntry() = runTest {
-        assertTrue(installer.install(PAIR, MODEL, stagingDirectory, packDirectory))
+        assertTrue(install(MODEL))
 
         assertFalse(stagingDirectory.exists())
         assertEquals(setOf("model.bin", "vocab.spm", MANIFEST_ENTRY_FILE_NAME), packDirectory.list()!!.toSet())
@@ -126,14 +128,14 @@ class LanguagePackInstallerTest {
 
     @Test
     fun reportAnInstalledPackAsIntact() = runTest {
-        installer.install(PAIR, MODEL, stagingDirectory, packDirectory)
+        install(MODEL)
 
         assertTrue(installer.isIntact(packDirectory))
     }
 
     @Test
     fun reportAPackWithAChangedFileAsCorrupted() = runTest {
-        installer.install(PAIR, MODEL, stagingDirectory, packDirectory)
+        install(MODEL)
         packDirectory.resolve("vocab.spm").writeText("vocab-corrupted!!!")
 
         assertFalse(installer.isIntact(packDirectory))
@@ -141,7 +143,7 @@ class LanguagePackInstallerTest {
 
     @Test
     fun reportAPackWithAMissingFileAsCorrupted() = runTest {
-        installer.install(PAIR, MODEL, stagingDirectory, packDirectory)
+        install(MODEL)
         packDirectory.resolve("model.bin").delete()
 
         assertFalse(installer.isIntact(packDirectory))
@@ -149,7 +151,7 @@ class LanguagePackInstallerTest {
 
     @Test
     fun reportAPackWithoutItsManifestEntryAsCorrupted() = runTest {
-        installer.install(PAIR, MODEL, stagingDirectory, packDirectory)
+        install(MODEL)
         packDirectory.resolve(MANIFEST_ENTRY_FILE_NAME).delete()
 
         assertFalse(installer.isIntact(packDirectory))
@@ -157,26 +159,54 @@ class LanguagePackInstallerTest {
 
     @Test
     fun reportAPackWithAnUnreadableManifestEntryAsCorrupted() = runTest {
-        installer.install(PAIR, MODEL, stagingDirectory, packDirectory)
+        install(MODEL)
         packDirectory.resolve(MANIFEST_ENTRY_FILE_NAME).writeText("""{"version": 3}""")
 
         assertFalse(installer.isIntact(packDirectory))
     }
 
+    @Test
+    fun failAndRemoveTheStagedPackWhenItCannotBeMovedIntoPlace() = runTest {
+        assertFalse(installer.install(PAIR, MODEL, stagingDirectory) { false })
+
+        assertFalse(stagingDirectory.exists())
+    }
+
+    @Test
+    fun reportTheVersionSavedWithAnInstalledPack() = runTest {
+        install(MODEL)
+
+        assertEquals(MODEL.version, installer.getInstalledVersion(packDirectory))
+    }
+
+    @Test
+    fun reportNoVersionForAPackWithoutItsManifestEntry() = runTest {
+        install(MODEL)
+        packDirectory.resolve(MANIFEST_ENTRY_FILE_NAME).delete()
+
+        assertNull(installer.getInstalledVersion(packDirectory))
+    }
+
+    private suspend fun install(model: TranslationModel) = installer.install(
+        PAIR,
+        model,
+        stagingDirectory,
+    ) { stagingDirectory.renameTo(packDirectory) }
+
     private suspend fun assertNotInstalled(model: TranslationModel) {
-        assertFalse(installer.install(PAIR, model, stagingDirectory, packDirectory))
+        assertFalse(install(model))
 
         assertFalse(stagingDirectory.exists())
         assertFalse(packDirectory.exists())
     }
 
     private fun manifestOf(vararg models: TranslationModel) =
-        ModelsManifest(schemaVersion = 1, baseUrl = "https://models.test/", models = models.associateBy { PAIR })
+        ModelsManifest(schemaVersion = 1, baseUrl = "https://models.test/", models = models.associateBy { PAIR.key })
 
     private fun withModelFile(change: (ModelFile) -> ModelFile) = MODEL.copy(files = MODEL.files + ("model" to change(MODEL_FILE)))
 
     private companion object {
-        const val PAIR = "fr-en"
+        val PAIR = LanguagePair("fr", "en")
 
         val COMPRESSED = mapOf("model" to "model-compressed", "vocab" to "vocab-compressed")
         val DECOMPRESSED = mapOf("model" to "model-decompressed", "vocab" to "vocab-decompressed")

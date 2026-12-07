@@ -28,11 +28,15 @@ import com.duckduckgo.app.statistics.user_segments.SegmentCalculation.ActivityTy
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 @ContributesIntoSet(AppScope::class)
+@SingleIn(AppScope::class)
 class UserSegmentsPixelSender @Inject constructor(
     private val usageHistory: UsageHistory,
     private val segmentCalculation: SegmentCalculation,
@@ -41,6 +45,10 @@ class UserSegmentsPixelSender @Inject constructor(
     private val dispatcherProvider: DispatcherProvider,
     private val crashLogger: CrashLogger,
 ) : AtbLifecyclePlugin {
+
+    private val segmentLock = Mutex()
+
+    private val lastReportedAtbDay = mutableMapOf<ActivityType, Int>()
 
     override fun onSearchRetentionAtbRefreshed(oldAtb: String, newAtb: String) {
         coroutineScope.launch(dispatcherProvider.io()) {
@@ -74,7 +82,7 @@ class UserSegmentsPixelSender @Inject constructor(
     }
 
     // Internal for testing only
-    internal suspend fun handleAtbRefresh(activityType: ActivityType, oldAtb: String, newAtb: String): Map<String, String> {
+    internal suspend fun handleAtbRefresh(activityType: ActivityType, oldAtb: String, newAtb: String): Map<String, String> = segmentLock.withLock {
         try {
             val usageHistory = when (activityType) {
                 SEARCH -> {
@@ -91,14 +99,19 @@ class UserSegmentsPixelSender @Inject constructor(
                 }
             }
 
-            if (oldAtb.asNumber() != newAtb.asNumber()) {
-                return segmentCalculation.computeUserSegmentForActivityType(activityType, usageHistory).toPixelParams()
+            val newAtbDay = newAtb.asNumber()
+            val lastReportedDay = lastReportedAtbDay[activityType]
+            if (oldAtb.asNumber() != newAtbDay && (lastReportedDay == null || newAtbDay > lastReportedDay)) {
+                val historyUpToThisDay = usageHistory.filter { it.asNumber() <= newAtbDay }
+                val params = segmentCalculation.computeUserSegmentForActivityType(activityType, historyUpToThisDay).toPixelParams()
+                lastReportedAtbDay[activityType] = newAtbDay
+                return@withLock params
             }
 
-            return emptyMap()
+            return@withLock emptyMap()
         } catch (t: Throwable) {
             crashLogger.logCrash(CrashLogger.Crash(shortName = "m_user_segment_crash", t = t))
-            return emptyMap()
+            return@withLock emptyMap()
         }
     }
 }

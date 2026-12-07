@@ -61,6 +61,25 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationResult
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
 import com.duckduckgo.sync.impl.pixels.SyncPixels.CancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.CodeVersion
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_AI_CHAT
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_DEEP_LINK
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_DEVICE_TRANSFER_RESTORE
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_ONBOARDING_RESTORE
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_OTHER
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_AI_CHAT
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_BOOKMARKS
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_BOOKMARKS_IMPORT
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_BOOKMARKS_MULTI_DEVICE
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_BOOKMARK_ADDED_DIALOG
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_BOOKMARK_MULTI_DEVICE_ADDED_DIALOG
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_DEVICE_TRANSFER
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_PASSWORDS
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_PASSWORDS_IMPORT
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_PROMOTION_PASSWORDS_MULTI_DEVICE
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_SETTINGS_PAGE
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_TYPED_URL_DUCK_AI
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_TYPED_URL_DUCK_COM
+import com.duckduckgo.sync.impl.pixels.SyncPixels.Companion.LAUNCH_SOURCE_UNKNOWN
 import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
@@ -69,7 +88,6 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TimeoutStage
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TurnOffOption
 import com.duckduckgo.sync.impl.stats.SyncStatsRepository
-import com.duckduckgo.sync.impl.ui.dashboard.SyncActivity.Companion.LAUNCH_SOURCE_OTHER
 import com.duckduckgo.sync.store.SharedPrefsProvider
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoSet
@@ -224,6 +242,13 @@ interface SyncPixels {
         THIRD_PARTY("3party"),
     }
 
+    enum class SetupPeerOutcome(val value: String) {
+        SUCCESS("success"),
+        FAILURE("failure"),
+        CANCELLED("cancelled"),
+        UNKNOWN("unknown"),
+    }
+
     enum class SetupMode(val value: String) {
         SINGLE_DEVICE("single_device"),
         MULTI_DEVICE("multi_device"),
@@ -251,7 +276,6 @@ interface SyncPixels {
         PREPARING_SYNC("preparing_sync"),
         HOST_AWAITING_JOINER("host_awaiting_joiner"),
         ACCOUNT_CREATED("account_created"),
-        SYNC_THIS_DEVICE_OFFER("sync_this_device_offer"),
         RESTORE_OFFER("restore_offer"),
         ERROR_SCREEN("error_screen"),
         RECOVERY_CODE_SHOWN("recovery_code_shown"),
@@ -260,7 +284,6 @@ interface SyncPixels {
 
     enum class SetupCancellationReason(val value: String) {
         USER_CLOSED("user_closed"),
-        USER_CLOSED_SYNC_THIS_DEVICE_FALLBACK("user_closed_sync_this_device_fallback"),
         DEVICE_AUTH_CANCELLED("device_auth_cancelled"),
         DEVICE_AUTH_UNAVAILABLE("device_auth_unavailable"),
         CODE_REJECTED("code_rejected"),
@@ -270,6 +293,7 @@ interface SyncPixels {
         PEER_LEFT("peer_left"),
         ALREADY_PAIRED("already_paired"),
         ALREADY_UPGRADED("already_upgraded"),
+        ALREADY_SIGNED_IN("already_signed_in"),
     }
 
     /**
@@ -372,6 +396,28 @@ interface SyncPixels {
     fun fireAutoRestoreFailure(source: String, errorCode: String, errorMessage: String)
     fun fireAutoRestorePreservedAccountCleared(source: String)
     fun fireAutoRestorePreservedAccountClearFailed(source: String, errorCode: String, errorMessage: String)
+
+    companion object {
+        const val LAUNCH_SOURCE_SETTINGS_PAGE = "settings_page"
+        const val LAUNCH_SOURCE_DEEP_LINK = "deep_link"
+        const val LAUNCH_SOURCE_ONBOARDING_RESTORE = "onboarding_restore"
+        const val LAUNCH_SOURCE_DEVICE_TRANSFER_RESTORE = "device_transfer_restore"
+        const val LAUNCH_SOURCE_PROMOTION_BOOKMARKS = "promotion_bookmarks"
+        const val LAUNCH_SOURCE_PROMOTION_BOOKMARKS_MULTI_DEVICE = "promotion_bookmarks_multi_device"
+        const val LAUNCH_SOURCE_PROMOTION_PASSWORDS = "promotion_passwords"
+        const val LAUNCH_SOURCE_PROMOTION_PASSWORDS_MULTI_DEVICE = "promotion_passwords_multi_device"
+        const val LAUNCH_SOURCE_PROMOTION_BOOKMARK_ADDED_DIALOG = "promotion_bookmark_added_dialog"
+        const val LAUNCH_SOURCE_PROMOTION_BOOKMARK_MULTI_DEVICE_ADDED_DIALOG = "promotion_bookmark_multi_device_added_dialog"
+        const val LAUNCH_SOURCE_PROMOTION_AI_CHAT = "promotion_ai_chat"
+        const val LAUNCH_SOURCE_PROMOTION_PASSWORDS_IMPORT = "promotion_passwords_import"
+        const val LAUNCH_SOURCE_PROMOTION_BOOKMARKS_IMPORT = "promotion_bookmarks_import"
+        const val LAUNCH_SOURCE_PROMOTION_DEVICE_TRANSFER = "promotion_device_transfer"
+        const val LAUNCH_SOURCE_TYPED_URL_DUCK_COM = "typed_url_duck_com"
+        const val LAUNCH_SOURCE_TYPED_URL_DUCK_AI = "typed_url_duck_ai"
+        const val LAUNCH_SOURCE_AI_CHAT = "ai_chat"
+        const val LAUNCH_SOURCE_OTHER = "other"
+        const val LAUNCH_SOURCE_UNKNOWN = "unknown"
+    }
 }
 
 @ContributesBinding(AppScope::class)
@@ -439,7 +485,7 @@ class RealSyncPixels @Inject constructor(
         peerKind: PeerKind?,
     ): Map<String, String> = buildMap {
         put(SYNC_SETUP_SCREEN_TYPE, screenType.value)
-        put(SYNC_SETUP_LAUNCH_SOURCE, launchSource.toKnownLaunchSource())
+        put(SYNC_SETUP_LAUNCH_SOURCE, launchSource.toLaunchSource())
         if (path != null) put(SYNC_SETUP_PATH, path.value)
         if (myRole != null) put(SYNC_SETUP_MY_ROLE, myRole.value)
         if (peerKind != null) put(SYNC_SETUP_PEER_KIND, peerKind.value)
@@ -478,7 +524,7 @@ class RealSyncPixels @Inject constructor(
         pixel.fire(
             SyncPixelName.SYNC_SIGNUP_DIRECT,
             parameters = buildMap {
-                putAll(buildSourceMap(launchSource.toKnownLaunchSource()))
+                putAll(buildSourceMap(launchSource.toLaunchSource()))
                 putAll(setupUiMetadata())
             },
         )
@@ -630,7 +676,7 @@ class RealSyncPixels @Inject constructor(
         pixel.fire(
             SyncPixelName.SYNC_SETTINGS_SCREEN_SHOWN,
             parameters = buildMap {
-                putAll(buildSourceMap(launchSource.toKnownLaunchSource()))
+                putAll(buildSourceMap(launchSource.toLaunchSource()))
                 putAll(setupUiMetadata())
             },
         )
@@ -794,7 +840,7 @@ class RealSyncPixels @Inject constructor(
             SyncPixelName.SYNC_SETUP_ENDED_ABANDONED,
             parameters = buildMap {
                 put(SYNC_SETUP_SCREEN_TYPE, screenType.value)
-                put(SYNC_SETUP_LAUNCH_SOURCE, launchSource.toKnownLaunchSource())
+                put(SYNC_SETUP_LAUNCH_SOURCE, launchSource.toLaunchSource())
                 if (reason != null) put(SYNC_SETUP_REASON, reason.value)
                 putAll(setupFlowMetadata())
             },
@@ -827,7 +873,7 @@ class RealSyncPixels @Inject constructor(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             parameters = buildMap {
                 put(SYNC_SETUP_SCREEN_TYPE, screenType.value)
-                put(SYNC_SETUP_LAUNCH_SOURCE, launchSource.toKnownLaunchSource())
+                put(SYNC_SETUP_LAUNCH_SOURCE, launchSource.toLaunchSource())
                 put(SYNC_SETUP_REASON, reason.value)
                 if (path != null) put(SYNC_SETUP_PATH, path.value)
                 if (myRole != null) put(SYNC_SETUP_MY_ROLE, myRole.value)
@@ -1251,6 +1297,15 @@ enum class SyncPixelName(override val pixelName: String) : PixelName {
     SYNC_SETUP_JOINER_RECOVERY_CODE_DONE_FAILED_DAILY("sync_setup_joiner_recovery_code_done_failed_daily"),
     SYNC_AI_CHAT_ACTIVE("sync_ai_chat_active"),
 
+    SYNC_DEVICE_ACTIVITY_SCREEN_SHOWN("sync_device_activity_screen_shown"),
+    SYNC_AUDIT_LOG_FETCH_ERROR("sync_audit_log_fetch_error"),
+    SYNC_AUDIT_LOG_UNKNOWN_VERSION("sync_audit_log_unknown_version"),
+    SYNC_AUDIT_LOG_UNDECRYPTABLE("sync_audit_log_undecryptable"),
+    SYNC_DEVICE_LOGIN_NOTIFICATION_SHOWN("sync_device_login_notification_shown"),
+    SYNC_DEVICE_LOGIN_NOTIFICATION_DISABLED("sync_device_login_notification_disabled"),
+    SYNC_DEVICE_LOGIN_NOTIFICATION_TAPPED("sync_device_login_notification_tapped"),
+    SYNC_DEVICE_LOGIN_NOTIFICATION_PERMISSION("sync_device_login_notification_permission"),
+
     SYNC_UNIFIED_DEVICES_OWN_ROW_RESOLVED_DEVICE_INFO("sync_unified_devices_own_row_resolved_device_info"),
     SYNC_UNIFIED_DEVICES_OWN_ROW_RESOLVED_LEGACY("sync_unified_devices_own_row_resolved_legacy"),
     SYNC_UNIFIED_DEVICES_OWN_ROW_RESOLVED_PLACEHOLDER("sync_unified_devices_own_row_resolved_placeholder"),
@@ -1386,30 +1441,38 @@ internal fun Int.toSetupFailureReason(): SetupFailureReason = when (this) {
     else -> SetupFailureReason.UNEXPECTED_FAILURE
 }
 
+private val LAUNCH_SOURCES = setOf(
+    LAUNCH_SOURCE_PROMOTION_BOOKMARKS,
+    LAUNCH_SOURCE_PROMOTION_BOOKMARKS_MULTI_DEVICE,
+    LAUNCH_SOURCE_PROMOTION_PASSWORDS,
+    LAUNCH_SOURCE_PROMOTION_PASSWORDS_MULTI_DEVICE,
+    LAUNCH_SOURCE_PROMOTION_BOOKMARK_ADDED_DIALOG,
+    LAUNCH_SOURCE_PROMOTION_BOOKMARK_MULTI_DEVICE_ADDED_DIALOG,
+    LAUNCH_SOURCE_PROMOTION_AI_CHAT,
+    LAUNCH_SOURCE_PROMOTION_PASSWORDS_IMPORT,
+    LAUNCH_SOURCE_PROMOTION_BOOKMARKS_IMPORT,
+    LAUNCH_SOURCE_TYPED_URL_DUCK_COM,
+    LAUNCH_SOURCE_TYPED_URL_DUCK_AI,
+)
+
+internal fun String.toLaunchSource(): String = takeIf { it in LAUNCH_SOURCES } ?: LAUNCH_SOURCE_OTHER
+
+private val UNIFIED_LAUNCH_SOURCES = LAUNCH_SOURCES + setOf(
+    LAUNCH_SOURCE_SETTINGS_PAGE,
+    LAUNCH_SOURCE_DEEP_LINK,
+    LAUNCH_SOURCE_ONBOARDING_RESTORE,
+    LAUNCH_SOURCE_DEVICE_TRANSFER_RESTORE,
+    LAUNCH_SOURCE_PROMOTION_DEVICE_TRANSFER,
+    LAUNCH_SOURCE_AI_CHAT,
+)
+
+internal fun String.toUnifiedLaunchSource(): String = takeIf { it in UNIFIED_LAUNCH_SOURCES } ?: LAUNCH_SOURCE_UNKNOWN
+
 /**
  * Fire the "Setup failed" pixel for a v2 error [outcome]. No-op for non-error outcomes. User
  * cancellations (`PAIRING_CANCELLED`, `PAIRING_REJECTED`) are intentionally skipped — they are not
  * setup errors (the latter pending the cancellation-telemetry follow-up).
  */
-
-private val KNOWN_LAUNCH_SOURCES = setOf(
-    "promotion_bookmarks",
-    "promotion_bookmarks_multi_device",
-    "promotion_passwords",
-    "promotion_passwords_multi_device",
-    "promotion_bookmark_added_dialog",
-    "promotion_bookmark_multi_device_added_dialog",
-    "promotion_ai_chat",
-    "promotion_passwords_import",
-    "promotion_bookmarks_import",
-    "typed_url_duck_com",
-    "typed_url_duck_ai",
-    LAUNCH_SOURCE_OTHER,
-)
-
-// Launch sources arrive as free-form strings through the public SyncActivityStartSyncFlow, so we send only the ones we know.
-internal fun String.toKnownLaunchSource(): String = takeIf { it in KNOWN_LAUNCH_SOURCES } ?: LAUNCH_SOURCE_OTHER
-
 internal fun SyncPixels.fireSetupFailed(screenType: ScreenType, launchSource: String, outcome: DispatchOutcome) {
     when (outcome) {
         is UpgradeRequired ->

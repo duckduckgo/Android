@@ -25,6 +25,14 @@ interface AtbLifecyclePlugin {
     }
 
     /**
+     * Called right after a web search refreshed the search retention ATB, following [onSearchRetentionAtbRefreshed].
+     * Duck.ai prompts also refresh the search retention ATB but don't call this.
+     */
+    fun onWebSearchRetentionAtbRefreshed(oldAtb: String, newAtb: String) {
+        // default is no-op
+    }
+
+    /**
      * Will be called right after we have refreshed the ATB retention on search
      */
     fun onAppRetentionAtbRefreshed(oldAtb: String, newAtb: String) {

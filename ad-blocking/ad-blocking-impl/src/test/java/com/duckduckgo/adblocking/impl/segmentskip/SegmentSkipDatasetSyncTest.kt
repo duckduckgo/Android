@@ -19,20 +19,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.work.ListenableWorker.Result
-import androidx.work.testing.TestListenableWorkerBuilder
-import androidx.work.workDataOf
 import com.duckduckgo.adblocking.impl.AdBlockingPixelNames
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DefaultDispatcherProvider
-import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -71,24 +63,18 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 class SegmentSkipDatasetSyncTest {
     @get:Rule val coroutineRule = CoroutineTestRule()
-    private val feature = FakeFeatureToggleFactory.create(SegmentSkipFeature::class.java)
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val file = File(context.filesDir, "sponsor-prefixes.bin")
     private lateinit var store: SegmentSkipBinaryStore
     private val service = FakeService()
     private val segmentsProvider: SegmentSkipSegmentsProvider = mock()
     private val pixel: Pixel = mock()
-    private val freshness: SegmentSkipDatasetFreshness = mock()
-    private val preferences: SegmentSkipUserPreferences = mock()
     private lateinit var sync: SegmentSkipDatasetSync
 
     @Before fun setup() {
         file.delete()
-        feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = true))
         store = SegmentSkipBinaryStore(context, DefaultDispatcherProvider())
-        whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_ASK))
-        runBlocking { whenever(freshness.isStale(any())).thenReturn(true) }
-        sync = SegmentSkipDatasetSync(service, store, segmentsProvider, pixel, freshness, preferences, feature)
+        sync = SegmentSkipDatasetSync(service, store, segmentsProvider, pixel)
     }
 
     @After fun clean() { file.delete() }
@@ -127,7 +113,6 @@ class SegmentSkipDatasetSyncTest {
         service.responses[2L] = diff(3, listOf(3), emptyList(), listOf(2, 3))
         sync.sync()
         assertEquals(listOf(0L, 1L, 2L), service.requests)
-        verify(freshness, times(2)).recordSuccess()
         verify(segmentsProvider, times(3)).clearCache()
         verify(pixel, times(3)).enqueueFire(AdBlockingPixelNames.SEGMENT_SKIP_PREFIXES_UPDATED_COUNT, parameters = emptyMap())
         verify(pixel, times(3)).enqueueFire(
@@ -136,7 +121,6 @@ class SegmentSkipDatasetSyncTest {
             type = Pixel.PixelType.Daily(),
         )
         sync.sync()
-        verify(freshness, times(3)).recordSuccess()
         verify(pixel, times(3)).enqueueFire(AdBlockingPixelNames.SEGMENT_SKIP_PREFIXES_UPDATED_COUNT, parameters = emptyMap())
         assertEquals(3L, store.revision())
         assertFalse(store.contains("00000001"))
@@ -168,6 +152,55 @@ class SegmentSkipDatasetSyncTest {
         assertTrue(store.contains("00000002"))
     }
 
+    @Test fun corruptStoredSnapshotIsGoneBeforeFullRequestEvenWhenDownloadFails() = runTest {
+        file.writeBytes(full(1, listOf(1)).apply { this[12] = (this[12].toInt() xor 1).toByte() })
+        service.latest = 2
+        service.onBinaryRequest = { assertFalse("Corrupt snapshot must be deleted before download", file.exists()) }
+        service.failure = IOException("offline")
+
+        assertThrows(IOException::class.java) { runBlocking { sync.sync() } }
+        assertEquals(listOf(0L), service.requests)
+        assertFalse(file.exists())
+        assertEquals(0L, SegmentSkipBinaryStore(context, DefaultDispatcherProvider()).revision())
+    }
+
+    @Test fun deletionFailureDefersTheFullRequestUntilCleanupSucceeds() = runTest {
+        file.writeBytes(byteArrayOf(1, 2, 3))
+        var failDeletion = true
+        val recovering = SegmentSkipBinaryStore(context, DefaultDispatcherProvider()) {
+            if (failDeletion) throw IOException("could not delete snapshot")
+            java.nio.file.Files.deleteIfExists(it.toPath())
+        }
+        val recoverySync = SegmentSkipDatasetSync(service, recovering, segmentsProvider, pixel)
+        service.latest = 2
+        service.responses[0L] = full(2, listOf(2))
+        service.onBinaryRequest = { assertFalse(file.exists()) }
+
+        assertThrows(IOException::class.java) { runBlocking { recoverySync.sync() } }
+        assertTrue(service.requests.isEmpty())
+        assertTrue(file.exists())
+
+        failDeletion = false
+        recoverySync.sync()
+        assertEquals(listOf(0L), service.requests)
+        assertEquals(2L, recovering.revision())
+    }
+
+    @Test fun failedFullFetchAfterDiffChecksumMismatchKeepsSnapshotAcrossRestart() = runTest {
+        store.apply(0, full(1, listOf(1)).inputStream())
+        service.latest = 2
+        service.responses[1L] = diff(2, listOf(2), emptyList(), listOf(1, 2))
+            .apply { this[12] = (this[12].toInt() xor 1).toByte() }
+        service.onBinaryRequest = { revision -> if (revision == 0L) throw IOException("offline") }
+
+        assertThrows(IOException::class.java) { runBlocking { sync.sync() } }
+        assertEquals(listOf(1L, 0L), service.requests)
+        val restarted = SegmentSkipBinaryStore(context, DefaultDispatcherProvider())
+        assertEquals(1L, restarted.revision())
+        assertTrue(restarted.contains("00000001"))
+        assertFalse(restarted.contains("00000002"))
+    }
+
     @Test fun invalidFallbackPreservesOldFileAndCanRetry() = runTest {
         store.apply(0, full(1, listOf(1)).inputStream())
         service.latest = 2
@@ -181,7 +214,6 @@ class SegmentSkipDatasetSyncTest {
         assertTrue(store.contains("00000001"))
         assertEquals(1L, SegmentSkipBinaryStore(context, DefaultDispatcherProvider()).revision())
         verify(segmentsProvider, never()).clearCache()
-        verify(freshness, never()).recordSuccess()
         service.responses[0L] = full(2, listOf(2))
         sync.sync()
         assertEquals(2L, store.revision())
@@ -211,7 +243,6 @@ class SegmentSkipDatasetSyncTest {
         } catch (_: IOException) { }
         assertEquals(1L, store.revision())
         assertTrue(SegmentSkipBinaryStore(context, DefaultDispatcherProvider()).contains("00000001"))
-        verify(freshness, never()).recordSuccess()
         verify(pixel).enqueueFire(AdBlockingPixelNames.SEGMENT_SKIP_PREFIXES_FETCH_ERROR_COUNT, parameters = emptyMap())
         service.failure = null
         service.responses[1L] = diff(2, listOf(2), emptyList(), listOf(1, 2))
@@ -236,160 +267,12 @@ class SegmentSkipDatasetSyncTest {
         assertTrue(store.contains("00000001"))
     }
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    @Test fun oneTimeChecksRequestRevisionImmediately() = runTest {
-        whenever(freshness.generation()).thenReturn(0L)
-        for (force in listOf(false, true)) {
-            val worker = TestListenableWorkerBuilder<SegmentSkipDatasetWorker>(context)
-                .setInputData(workDataOf(SegmentSkipDatasetWorker.FORCE_CHECK to force))
-                .build().also {
-                    it.sync = sync
-                    it.feature = feature
-                    it.dispatchers = coroutineRule.testDispatcherProvider
-                    it.freshness = freshness
-                }
-            val before = service.revisionRequests
-            val check = coroutineRule.testScope.launch { worker.doWork() }
-            coroutineRule.testScope.testScheduler.runCurrent()
-            assertEquals(before + 1, service.revisionRequests)
-            check.join()
-        }
-    }
-
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    @Test fun periodicCheckWaitsAndCanBeCancelled() = runTest {
-        val worker = TestListenableWorkerBuilder<SegmentSkipDatasetWorker>(context)
-            .setInputData(workDataOf(SegmentSkipDatasetWorker.PERIODIC_CHECK to true))
-            .build().also {
-                it.sync = sync
-                it.feature = feature
-                it.dispatchers = coroutineRule.testDispatcherProvider
-                it.freshness = freshness
-            }
-        val scheduler = coroutineRule.testScope.testScheduler
-        val cancelled = coroutineRule.testScope.launch { worker.doWork() }
-        scheduler.runCurrent()
-        assertEquals(0, service.revisionRequests)
-        cancelled.cancelAndJoin()
-        scheduler.advanceTimeBy(TimeUnit.MINUTES.toMillis(5) + 1)
-        scheduler.runCurrent()
-        assertEquals(0, service.revisionRequests)
-
-        val check = coroutineRule.testScope.launch { worker.doWork() }
-        scheduler.runCurrent()
-        assertEquals(0, service.revisionRequests)
-        scheduler.advanceTimeBy(TimeUnit.MINUTES.toMillis(5) + 1)
-        scheduler.runCurrent()
-        check.join()
-        assertEquals(1, service.revisionRequests)
-    }
-
-    @Test fun consecutivePeriodicChecksRunEvenWhenPreviousCheckIsStillFresh() = runTest {
-        whenever(freshness.isStale(any())).thenReturn(false)
-        val worker = TestListenableWorkerBuilder<SegmentSkipDatasetWorker>(context)
-            .setInputData(workDataOf(SegmentSkipDatasetWorker.PERIODIC_CHECK to true))
-            .build().also {
-                it.sync = sync
-                it.feature = feature
-                it.dispatchers = coroutineRule.testDispatcherProvider
-                it.freshness = freshness
-            }
-        assertEquals(Result.success(), worker.doWork())
-        assertEquals(Result.success(), worker.doWork())
-        assertEquals(2, service.revisionRequests)
-    }
-
-    @Test fun disabledWorkerDoesNotRequestRevision() = runTest {
-        whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.OFF))
-        val worker = TestListenableWorkerBuilder<SegmentSkipDatasetWorker>(context).build().also {
-            it.sync = sync
-            it.feature = feature
-            it.dispatchers = coroutineRule.testDispatcherProvider
-            it.freshness = freshness
-        }
-        assertEquals(Result.success(), worker.doWork())
-        assertEquals(0, service.revisionRequests)
-        verify(freshness, never()).recordSuccess()
-        feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
-        whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_ASK))
-        assertEquals(Result.success(), worker.doWork())
-        assertEquals(0, service.revisionRequests)
-    }
-
-    @Test fun enableCheckSkipsWhenAnotherCheckSucceededAfterTrigger() = runTest {
-        whenever(freshness.generation()).thenReturn(4L)
-        sync.sync(enableGeneration = 3L)
-        assertEquals(0, service.revisionRequests)
-        sync.sync(enableGeneration = 4L)
-        assertEquals(1, service.revisionRequests)
-    }
-
-    @Test fun workerRetriesFailuresAndDefersUnsupportedVersions() = runTest {
-        store.apply(0, full(1, listOf(1)).inputStream())
-        service.latest = 2
-        service.failure = IOException("network")
-        val worker = TestListenableWorkerBuilder<SegmentSkipDatasetWorker>(context).build().also {
-            it.sync = sync
-            it.feature = feature
-            it.dispatchers = coroutineRule.testDispatcherProvider
-            it.freshness = freshness
-        }
-        assertEquals(Result.retry(), worker.doWork())
-        service.failure = null
-        service.responses[1L] = full(2, listOf(2)).apply { this[4] = 2 }
-        assertEquals(Result.success(), worker.doWork())
-        assertEquals(1L, store.revision())
-    }
-
     @Test fun enabledDatasetRequiresMatchingPrefix() = runTest {
         val gate = RealSegmentSkipHashPrefixGate(store, coroutineRule.testDispatcherProvider)
         assertFalse(gate.hasSegments("00000001"))
         store.apply(0, full(1, listOf(1)).inputStream())
         assertTrue(gate.hasSegments("00000001"))
         assertFalse(gate.hasSegments("00000002"))
-    }
-
-    @Test fun overlappingSyncsDoNotRetryAnAlreadyAppliedRevision() = runBlocking {
-        service.latest = 1
-        service.responses[0L] = full(1, listOf(1))
-        val firstStarted = CompletableDeferred<Unit>()
-        val releaseFirst = CompletableDeferred<Unit>()
-        service.onRevision = {
-            if (service.revisionRequests == 1) {
-                firstStarted.complete(Unit)
-                releaseFirst.await()
-            }
-        }
-        val first = async(DefaultDispatcherProvider().io()) { sync.sync() }
-        firstStarted.await()
-        val second = async(DefaultDispatcherProvider().io(), start = CoroutineStart.UNDISPATCHED) { sync.sync() }
-        releaseFirst.complete(Unit)
-        withTimeout(5000) {
-            first.await()
-            second.await()
-        }
-        assertEquals(2, service.revisionRequests)
-        assertEquals(listOf(0L), service.requests)
-        assertEquals(1L, store.revision())
-    }
-
-    @Test fun waitingSyncCanBeCancelledWithoutStartingARequest() = runBlocking {
-        service.latest = 1
-        service.responses[0L] = full(1, listOf(1))
-        val firstStarted = CompletableDeferred<Unit>()
-        val releaseFirst = CompletableDeferred<Unit>()
-        service.onRevision = {
-            firstStarted.complete(Unit)
-            releaseFirst.await()
-        }
-        val first = async(DefaultDispatcherProvider().io()) { sync.sync() }
-        firstStarted.await()
-        val waiting = launch(DefaultDispatcherProvider().io(), start = CoroutineStart.UNDISPATCHED) { sync.sync() }
-        withTimeout(5000) { waiting.cancelAndJoin() }
-        assertEquals(1, service.revisionRequests)
-        releaseFirst.complete(Unit)
-        withTimeout(5000) { first.await() }
-        assertEquals(listOf(0L), service.requests)
     }
 
     @Test fun cancellationAbortsBlockedResponseAndKeepsPreviousFile() = runBlocking {
@@ -424,7 +307,6 @@ class SegmentSkipDatasetSyncTest {
         assertTrue(readStarted.await(5, TimeUnit.SECONDS))
         withTimeout(5000) { job.cancelAndJoin() }
         verify(call).cancel()
-        verify(freshness, never()).recordSuccess()
         verifyNoInteractions(pixel)
         assertEquals(1L, store.revision())
         assertTrue(SegmentSkipBinaryStore(context, DefaultDispatcherProvider()).contains("00000001"))
@@ -526,6 +408,7 @@ class SegmentSkipDatasetSyncTest {
     private class FakeService : SegmentSkipDatasetService {
         var revisionRequests = 0
         var onRevision: suspend () -> Unit = {}
+        var onBinaryRequest: (Long) -> Unit = {}
         var overrideCall: Call<ResponseBody>? = null
         var latest = 0L
         var failure: IOException? = null
@@ -538,6 +421,7 @@ class SegmentSkipDatasetSyncTest {
         }
         override fun binaryHashPrefixes(revision: Long): Call<ResponseBody> {
             requests += revision
+            onBinaryRequest(revision)
             failure?.let { throw it }
             overrideCall?.let { return it }
             val body = responses.getValue(revision).toResponseBody()

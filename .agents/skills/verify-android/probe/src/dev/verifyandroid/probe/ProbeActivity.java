@@ -138,6 +138,7 @@ public class ProbeActivity extends Activity {
         long start = System.currentTimeMillis();
         String outcome;
         String ip = "";
+        String country = "";
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL("https://" + host + "/cdn-cgi/trace").openConnection();
@@ -151,6 +152,7 @@ public class ProbeActivity extends Activity {
                     new InputStreamReader(connection.getInputStream(), StandardCharsets.US_ASCII))) {
                 for (String line; (line = reader.readLine()) != null; ) {
                     if (line.startsWith("ip=")) ip = line.substring(3);
+                    if (line.matches("loc=[A-Z]{2}")) country = line.substring(4);
                 }
             }
             outcome = ip.isEmpty() ? "ERROR:no-ip" : "ALLOWED";
@@ -166,7 +168,7 @@ public class ProbeActivity extends Activity {
             if (connection != null) connection.disconnect();
         }
         Log.i(TAG, "RESULT run=" + run + " host=" + host + " mode=ip outcome=" + outcome + " ip=" + ip
-                + " ms=" + (System.currentTimeMillis() - start));
+                + " country=" + country + " ms=" + (System.currentTimeMillis() - start));
     }
 
     private static byte[] sniExtension(String host) {

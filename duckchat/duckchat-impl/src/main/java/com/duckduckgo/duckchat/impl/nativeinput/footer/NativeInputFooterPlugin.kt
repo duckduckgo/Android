@@ -34,6 +34,7 @@ data class NativeInputFooterContext(
     val inputContext: NativeInputState.InputContext,
     /** Grows by one per Duck.ai prompt the widget submits, so footers can attribute a prompt to the message that was up. */
     val promptSubmissions: Int = 0,
+    val hasUploadAttachments: Boolean = false,
 )
 
 data class NativeInputFooterState(
@@ -65,6 +66,9 @@ interface NativeInputFooterHost {
 
     /** Tells the active Duck.ai page the user opted into the weekly allowance. No-op without a page. */
     fun startUsingWeeklyLimit()
+
+    /** Opens the default model setting: in the Duck.ai tab's page, or in a new Duck.ai tab from the contextual sheet. */
+    fun openDefaultModelSettings()
 
     fun openSubscriptionPurchase(origin: String)
 }

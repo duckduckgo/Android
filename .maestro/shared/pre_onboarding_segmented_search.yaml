@@ -1,0 +1,22 @@
+appId: com.duckduckgo.mobile.android
+---
+# Segmented onboarding, "Search" path with every default kept (see NewUserOnboardingPlanProvider.segmentedSearchPlan).
+# Entered from pre_onboarding.yaml once the "Set things up your way" download-reason screen is visible;
+# inherits SET_AS_DEFAULT from the caller.
+- evalScript: ${output.segmentedOnboardingShown = true}
+- tapOn:
+    id: "downloadReasonOptionSearch"
+- tapOn: "next"
+- runFlow: ../onboarding/steps/default_browser_prompt.yaml
+- runFlow: ../onboarding/steps/widget_not_now.yaml
+- runFlow: ../onboarding/steps/skip_password_import.yaml
+- assertVisible:
+    id: "inputScreenTitle"
+- tapOn: "next"
+- assertVisible:
+    id: "addressBarTitle"
+- tapOn: "next"
+- assertVisible:
+    id: "suggestion1"
+- tapOn:
+    id: "suggestion1"

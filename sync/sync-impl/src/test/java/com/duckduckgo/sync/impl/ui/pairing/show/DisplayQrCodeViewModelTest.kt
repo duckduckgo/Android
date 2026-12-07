@@ -16,6 +16,7 @@
 
 package com.duckduckgo.sync.impl.ui.pairing.show
 
+import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.duckduckgo.app.clipboard.ClipboardInteractor
@@ -53,6 +54,7 @@ import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.Command.S
 import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.DialogType
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl.ProtocolVersion.V2
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
@@ -98,6 +100,7 @@ class DisplayQrCodeViewModelTest {
     private val accountRepository = mock<SyncAccountRepository>()
     private val codeDispatcher = mock<SyncCodeDispatcher>()
     private val pixels = mock<SyncPixels>()
+    private val setupEvent = mock<SyncSetupWideEvent>()
     private val qrEncoder = mock<QREncoder>()
     private val clipboard = mock<ClipboardInteractor>()
     private val switchedAccountDetector = mock<SwitchedAccountDetector>()
@@ -109,8 +112,12 @@ class DisplayQrCodeViewModelTest {
         whenever(accountRepository.getAccountInfo()).thenReturn(AccountInfo(isSignedIn = false))
     }
 
-    private fun createTestee(source: String = "other") = DisplayQrCodeViewModel(
-        syncEntryPoint = SyncEntryPoint.SYNC_NEW_ACCOUNT,
+    private fun createTestee(
+        source: String = "other",
+        entryPoint: SyncEntryPoint = SyncEntryPoint.SYNC_NEW_ACCOUNT,
+    ) = DisplayQrCodeViewModel(
+        setupEvent = setupEvent,
+        syncEntryPoint = entryPoint,
         launchSource = source,
         accountRepository = accountRepository,
         codeDispatcher = codeDispatcher,
@@ -120,6 +127,35 @@ class DisplayQrCodeViewModelTest {
         switchedAccountDetector = switchedAccountDetector,
         dispatchers = coroutineTestRule.testDispatcherProvider,
     )
+
+    @Test
+    fun `clearing presentation leaves the attempt open for scanning or pasting`() = runTest {
+        val testee = createTestee()
+        ViewModelStore().apply { put("presentation", testee) }.clear()
+        verify(setupEvent, never()).onUnifiedUserClosed()
+    }
+
+    @Test
+    fun `programmatic close after joiner login preserves the attempt for its recovery screen`() = runTest {
+        whenever(codeDispatcher.presentV2()).thenReturn(flowOf(DispatchOutcome.LoggedIn(path = SetupPath.PAIRING)))
+        val testee = createTestee()
+        testee.commands.test {
+            assertTrue(awaitItem() is SetPairingResult)
+            assertEquals(Close, awaitItem())
+            ViewModelStore().apply { put("presentation", testee) }.clear()
+            verify(setupEvent, never()).onUnifiedUserClosed()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `preparing code precedes the rendered code screen`() = runTest {
+        whenever(codeDispatcher.presentV2()).thenReturn(flowOf(DispatchOutcome.LinkingCodeReady(linkingUrl)))
+        createTestee()
+        val order = org.mockito.kotlin.inOrder(setupEvent)
+        order.verify(setupEvent).onUnifiedCodePreparationStarted()
+        order.verify(setupEvent).onUnifiedCodeScreenShown()
+    }
 
     @Test
     fun `when this device is signed in then v2 pixels report the exchange screen`() = runTest {
@@ -394,6 +430,27 @@ class DisplayQrCodeViewModelTest {
             assertIs<Close>(awaitItem())
 
             cancel()
+        }
+    }
+
+    @Test
+    fun `login with a missing device reports both callbacks for every entry point`() = runTest {
+        whenever(codeDispatcher.presentV2()).thenReturn(flowOf(DispatchOutcome.LoggedIn(path = SetupPath.PAIRING)))
+
+        for (entryPoint in SyncEntryPoint.entries) {
+            org.mockito.kotlin.clearInvocations(setupEvent)
+            val testee = createTestee(entryPoint = entryPoint)
+
+            testee.commands.test {
+                assertEquals(SetPairingResult(SyncPairingResult.Failure), awaitItem())
+                assertIs<Close>(awaitItem())
+                org.mockito.kotlin.inOrder(setupEvent) {
+                    verify(setupEvent).onUnifiedLoginSucceeded(entryPoint)
+                    verify(setupEvent).onUnifiedConnectedDeviceMissing(entryPoint)
+                }
+
+                cancel()
+            }
         }
     }
 

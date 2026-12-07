@@ -36,16 +36,22 @@ import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.R
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ImageLimits
 import com.duckduckgo.duckchat.impl.models.ModelState
+import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.models.forTab
+import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PageContextAttachment
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PastedText
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PromptLength
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PromptLimits
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.TextSelectionAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
@@ -53,6 +59,8 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentProcessor
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.AvailableTools
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.fireToolSelected
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,6 +97,8 @@ class AttachmentViewModel @Inject constructor(
     private val textSelectionRepository: TextSelectionRepository,
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder,
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
+    private val duckChatFeature: DuckChatFeature,
+    availableTools: AvailableTools,
 ) : ViewModel() {
 
     var textSelectionsTabId: String? = null
@@ -98,6 +108,7 @@ class AttachmentViewModel @Inject constructor(
     enum class ImageSource(val pixelValue: String) {
         CAMERA("camera"),
         PHOTO_LIBRARY("photo_library"),
+        PASTE("paste"),
     }
 
     data class AttachmentState(
@@ -105,6 +116,9 @@ class AttachmentViewModel @Inject constructor(
         val files: List<FileAttachment> = emptyList(),
         val pageContext: PageContextAttachment? = null,
         val textSelections: List<TextSelectionAttachment> = emptyList(),
+        val pastedTexts: List<PastedText> = emptyList(),
+        val promptLength: PromptLength? = null,
+        val promptLengthError: String? = null,
         val textSelectionLimitError: String? = null,
         val imageLimitError: String? = null,
         val fileLimitError: String? = null,
@@ -116,8 +130,8 @@ class AttachmentViewModel @Inject constructor(
         val supportsImageUpload: Boolean = false,
         val supportedFileTypes: List<String> = emptyList(),
     ) {
-        val hasAttachments: Boolean get() = images.isNotEmpty() || files.isNotEmpty() || pageContext != null || textSelections.isNotEmpty()
-        val hasStandaloneAttachments: Boolean get() = images.isNotEmpty() || files.isNotEmpty()
+        val hasAttachments: Boolean get() = hasStandaloneAttachments || pageContext != null || textSelections.isNotEmpty()
+        val hasStandaloneAttachments: Boolean get() = images.isNotEmpty() || files.isNotEmpty() || pastedTexts.isNotEmpty()
         val acceptedMimeTypes: List<String> get() {
             val types = mutableListOf<String>()
             if (supportedFileTypes.isNotEmpty()) types.addAll(supportedFileTypes)
@@ -132,6 +146,10 @@ class AttachmentViewModel @Inject constructor(
     private val _pageContextAttachment = MutableStateFlow<PageContextAttachment?>(null)
     private val _textSelections = MutableStateFlow<List<TextSelectionAttachment>>(emptyList())
     private val _textSelectionLimitReached = MutableStateFlow(false)
+    private val _pastedTexts = MutableStateFlow<List<PastedText>>(emptyList())
+    private val typedLength = MutableStateFlow(0)
+    private val pastedTextEnabled: StateFlow<Boolean> = duckChatFeature.nativeInputPastedText().enabled()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val isDuckAiModeFlow: StateFlow<Boolean> = nativeInputStateProvider.state
         .map { it.inputContext != NativeInputState.InputContext.BROWSER }
@@ -140,6 +158,17 @@ class AttachmentViewModel @Inject constructor(
     private val surface: StateFlow<DuckChatPixelSurface> = nativeInputStateProvider.state
         .map { DuckChatPixelSurface.from(it.inputContext) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, DuckChatPixelSurface.ADDRESS_BAR)
+
+    /** The attach menu also holds the tools, behind the button's add icon. */
+    val isMergedMenu: StateFlow<Boolean> = duckChatFeature.unifiedToggleInputSimplifiedPromptBox().enabled()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    val visibleTools: StateFlow<Set<Tool>> = availableTools.tools
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Tool.entries.toSet())
+
+    private val selectedTool: StateFlow<Tool?> = nativeInputStateProvider.state
+        .map { state -> state.selectedTool?.let { Tool.from(it) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val attachmentState: StateFlow<AttachmentState> = combine(
         combine(
@@ -157,7 +186,10 @@ class AttachmentViewModel @Inject constructor(
         },
         combine(limitsHandler.conversationImagesSent, limitsHandler.conversationFilesUsed) { imgSent, filesUsed -> Pair(imgSent, filesUsed) },
         isDuckAiModeFlow,
-    ) { (images, files, pageContext, selections, selectionLimitReached), modelState, (conversationImagesSent, conversationFilesUsed), isDuckAiMode ->
+        combine(_pastedTexts, typedLength, pastedTextEnabled, ::Triple),
+    ) { (images, files, pageContext, selections, selectionLimitReached), modelState, (conversationImagesSent, conversationFilesUsed), isDuckAiMode,
+        (pastes, typed, pasteEnabled),
+        ->
         val conversationFilesSent = conversationFilesUsed.count
         val conversationFileSizeSentBytes = conversationFilesUsed.sizeBytes
         val model = modelState.models.find { it.id == modelState.selectedModelId }
@@ -169,11 +201,22 @@ class AttachmentViewModel @Inject constructor(
         val totalImages = currentImageCount + if (isDuckAiMode) conversationImagesSent else 0
         val totalFiles = files.size + if (isDuckAiMode) conversationFilesSent else 0
         val totalFileSizeBytes = files.sumOf { it.sizeBytes } + if (isDuckAiMode) conversationFileSizeSentBytes else 0L
+        val promptLength = if (pasteEnabled) {
+            PromptLimits.evaluate(typed, pastes, hasImage = images.isNotEmpty(), maxCharactersWithImage = imageLimits.maxInputCharsWithAttachments)
+        } else {
+            null
+        }
         AttachmentState(
             images = images,
             files = files,
             pageContext = pageContext,
             textSelections = selections,
+            pastedTexts = pastes,
+            promptLength = promptLength,
+            promptLengthError = promptLength?.takeIf { it.isOverLimit }?.let {
+                val excess = it.count - it.limit
+                context.resources.getQuantityString(R.plurals.duckAiPromptTooLong, excess, excess)
+            },
             textSelectionLimitError = computeTextSelectionLimitError(selectionLimitReached),
             imageLimitError = computeImageLimitError(currentImageCount, totalImages, imageLimits),
             fileLimitError = computeFileLimitError(totalFiles, fileLimits.maxPerConversation),
@@ -186,6 +229,24 @@ class AttachmentViewModel @Inject constructor(
             supportedFileTypes = supportedFileTypes,
         )
     }.stateIn(scope = viewModelScope, started = SharingStarted.Eagerly, initialValue = AttachmentState())
+
+    /**
+     * The merged menu shows no selection and its rows only turn a tool on; the chip turns it off. Returns
+     * whether [tool] became selected, so picking the active tool again changes nothing.
+     */
+    fun onToolPickedFromMergedMenu(tool: Tool): Boolean {
+        if (tool == selectedTool.value) return false
+        duckChatPixels.fireToolSelected(tool, surface.value)
+        return true
+    }
+
+    fun onAttachMenuShown() {
+        duckChatPixels.fireAttachMenuShown(surface.value)
+    }
+
+    fun onAttachMenuItemSelected(item: AttachMenuItem) {
+        duckChatPixels.fireAttachMenuItemSelected(item, surface.value)
+    }
 
     fun onImagesPicked(uris: List<Uri>, source: ImageSource) {
         viewModelScope.launch {
@@ -208,6 +269,7 @@ class AttachmentViewModel @Inject constructor(
     fun adopt(
         images: List<SubmittedImage>,
         files: List<SubmittedFile>,
+        pastedTexts: List<String> = emptyList(),
     ) {
         viewModelScope.launch {
             // Base64 decode + bitmap decode of full attachment payloads is real work — off the
@@ -241,6 +303,7 @@ class AttachmentViewModel @Inject constructor(
             val toRecycle = imageAttachments.value
             imageAttachments.value = adoptedImages
             _fileAttachments.value = adoptedFiles
+            _pastedTexts.value = pastedTexts.map { PastedText(id = UUID.randomUUID().toString(), content = it) }
             viewModelScope.launch { toRecycle.forEach { it.bitmap.recycle() } }
         }
     }
@@ -264,7 +327,7 @@ class AttachmentViewModel @Inject constructor(
         }
     }
 
-    fun onMixedAttachmentsPicked(uris: List<Uri>) {
+    fun onMixedAttachmentsPicked(uris: List<Uri>, imageSource: ImageSource, entryPoint: AttachmentEntryPoint) {
         viewModelScope.launch {
             val imageUris = withContext(dispatchers.io()) {
                 uris.filter { context.contentResolver.getType(it)?.startsWith("image/") == true }
@@ -277,16 +340,16 @@ class AttachmentViewModel @Inject constructor(
                     return@forEach
                 }
                 imageAttachments.update { it + attachment }
-                fireImageAcceptedOrRejectedPixel(ImageSource.PHOTO_LIBRARY)
+                fireImageAcceptedOrRejectedPixel(imageSource)
             }
             for (uri in fileUris) {
                 val attachment = fileAttachmentProcessor.processFile(context, uri)
                 if (attachment == null) {
-                    duckChatPixels.fireFileValidationFailed(FILE_VALIDATION_OTHER, surface.value, AttachmentEntryPoint.SHARE)
+                    duckChatPixels.fireFileValidationFailed(FILE_VALIDATION_OTHER, surface.value, entryPoint)
                     continue
                 }
                 _fileAttachments.update { it + attachment }
-                fireFileAcceptedOrRejectedPixel(attachment, AttachmentEntryPoint.SHARE)
+                fireFileAcceptedOrRejectedPixel(attachment, entryPoint)
             }
         }
     }
@@ -389,11 +452,21 @@ class AttachmentViewModel @Inject constructor(
             bindTextSelections(tabId)
         }
 
-        if (files.isEmpty()) return
+        attachFromOtherApp(files, ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
+    }
+
+    fun onContentPasted(uris: List<Uri>): Boolean {
+        if (!duckChatFeature.nativeInputPasteAttachments().isEnabled()) return false
+        attachFromOtherApp(uris, ImageSource.PASTE, AttachmentEntryPoint.PASTE)
+        return true
+    }
+
+    private fun attachFromOtherApp(uris: List<Uri>, imageSource: ImageSource, entryPoint: AttachmentEntryPoint) {
+        if (uris.isEmpty()) return
         viewModelScope.launch {
             val modelState = modelManager.modelState.first { it.models.isNotEmpty() }
-            val attachable = withContext(dispatchers.io()) { files.filter { it.isAllowedSource() && it.isAttachable(modelState) } }
-            if (attachable.isNotEmpty()) onMixedAttachmentsPicked(attachable)
+            val attachable = withContext(dispatchers.io()) { uris.filter { it.isAllowedSource() && it.isAttachable(modelState) } }
+            if (attachable.isNotEmpty()) onMixedAttachmentsPicked(attachable, imageSource, entryPoint)
         }
     }
 
@@ -444,6 +517,34 @@ class AttachmentViewModel @Inject constructor(
         return textSelectionPayloadBuilder.toJson(selections)
     }
 
+    fun onTextInserted(text: CharSequence): Boolean {
+        if (!pastedTextEnabled.value || !PromptLimits.convertsToPastedText(text)) return false
+        _pastedTexts.update { it + PastedText(id = UUID.randomUUID().toString(), content = text.toString()) }
+        return true
+    }
+
+    fun updatePastedText(id: String, content: String) {
+        _pastedTexts.update { list -> list.map { if (it.id == id) it.copy(content = content) else it } }
+    }
+
+    fun removePastedText(id: String) {
+        _pastedTexts.update { list -> list.filter { it.id != id } }
+    }
+
+    fun setTypedLength(length: Int) {
+        typedLength.value = length
+    }
+
+    fun getPastedTexts(): List<PastedText> = _pastedTexts.value
+
+    fun getPastedTextsJson(): JSONArray? {
+        val pastes = _pastedTexts.value
+        if (pastes.isEmpty()) return null
+        return JSONArray().apply {
+            pastes.forEach { put(JSONObject().put("content", it.content)) }
+        }
+    }
+
     fun setPageContext(attachment: PageContextAttachment) {
         _pageContextAttachment.value = attachment
     }
@@ -460,6 +561,7 @@ class AttachmentViewModel @Inject constructor(
         _fileAttachments.value = emptyList()
         _pageContextAttachment.value = null
         _textSelections.value = emptyList()
+        _pastedTexts.value = emptyList()
         viewModelScope.launch { toRecycle.forEach { it.bitmap.recycle() } }
     }
 

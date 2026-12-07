@@ -31,7 +31,6 @@ import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.R
-import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ModelState
@@ -51,8 +50,6 @@ import com.duckduckgo.duckchat.store.impl.DuckAiChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import com.duckduckgo.duckchat.store.impl.store.DuckAiBridgeSettingEntity
 import com.duckduckgo.duckchat.store.impl.store.DuckAiBridgeSettingsDao
-import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -100,7 +97,6 @@ class UsageLimitFooterPluginTest {
     private val storage: DuckAiBridgeStorage = mock()
     private val storageProvider: BrowserModeDataProvider<DuckAiBridgeStorage> = mock()
     private val currentTimeProvider: CurrentTimeProvider = mock()
-    private val feature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java, ioDispatcher = coroutineRule.testDispatcher)
     private val hostContext = MutableStateFlow(duckAiContext())
     private val host = FakeNativeInputFooterHost()
     private val pixelSender = FakeUsageWarningPixelSender()
@@ -116,7 +112,6 @@ class UsageLimitFooterPluginTest {
         whenever(storage.settings).thenReturn(settingsDao)
         whenever(storageProvider.forMode(BrowserMode.REGULAR)).thenReturn(storage)
         whenever(currentTimeProvider.currentTimeMillis()).thenReturn(NOW)
-        feature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         testee = UsageLimitFooterPlugin(
             repository = repository,
             dismissalStore = dismissalStore,
@@ -126,7 +121,6 @@ class UsageLimitFooterPluginTest {
             nativeInputStateProvider = nativeInputStateProvider,
             chatStore = chatStore,
             storageProvider = storageProvider,
-            duckChatFeature = feature,
             currentTimeProvider = currentTimeProvider,
             measurements = UsageWarningMeasurements(pixelSender),
             dispatchers = coroutineRule.testDispatcherProvider,
@@ -282,40 +276,6 @@ class UsageLimitFooterPluginTest {
         }
 
         verify(repository, never()).usageLimits(any())
-    }
-
-    @Test
-    fun whenFlagIsDisabledWhileLimitIsReachedThenComposerIsReleased() = runTest {
-        snapshot.value = reached()
-        val footer = testee.createFooter(context, hostContext, host)
-
-        footer.state.test {
-            assertTrue(awaitItem().blocksComposer)
-
-            feature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = false))
-
-            val state = awaitItem()
-            assertFalse(state.visible)
-            assertFalse(state.blocksComposer)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun whenFlagIsDisabledThenFooterHidesAndReturnsWhenEnabled() = runTest {
-        snapshot.value = approaching(75)
-        val footer = testee.createFooter(context, hostContext, host)
-
-        footer.state.test {
-            assertTrue(awaitItem().visible)
-
-            feature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = false))
-            assertFalse(awaitItem().visible)
-
-            feature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
-            assertTrue(awaitItem().visible)
-            cancelAndIgnoreRemainingEvents()
-        }
     }
 
     @Test
