@@ -311,6 +311,7 @@
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Odstrani datoteko</string>
     <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">V enem pogovoru lahko priložite največ toliko datotek: %1$d.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Te strani ni mogoče prebrati. Poskusite jo znova priložiti.</string>
     <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Datoteka presega največjo velikost %1$d MB.</string>
     <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Ena od priloženih datotek ima več strani, kot jih podpiramo. Naložite datoteke z največ toliko stranmi: %1$d.</string>
     <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Priložene datoteke presegajo skupno omejitev velikosti %1$d MB.</string>
