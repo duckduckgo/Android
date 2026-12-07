@@ -1,7 +1,7 @@
 {
   "name": "mylife",
   "url": "mylife.com",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "addedDatetime": 1715797497496,
   "optOutUrl": "https://mylife.jotform.com/260284407610047",
   "steps": [
@@ -151,6 +151,11 @@
           "selector": "div[data-component='recaptcha']"
         },
         {
+          "actionType": "executeScript",
+          "id": "5a0f3c1e-7d2b-4c8e-9a61-2f4b8d0e6c13",
+          "script": "// Prepares MyLife's JotForm removal form for submit, after solveCaptcha.\n//\n// Called as function (userProfile, root), root being the form page.\n//\n// JotForm's client-side validation blocks the submit on two fields that\n// C-S-S cannot fill:\n// - #input_8 (recaptcha_visible). JotForm sets it to 1 from a reCAPTCHA\n//   callback registered by name (data-callback), and C-S-S only invokes\n//   callbacks registered as functions, so it stays empty after the token is\n//   injected.\n// - #id_20, an email-code verification widget in a cross-origin iframe,\n//   shown for every state except California. Neither JotForm nor MyLife\n//   requires it: requests submitted without it were removed. The plain email\n//   field #id_7 is hidden in that case, so it is shown again to keep the\n//   address in the request.\n\nfunction markCaptchaSolved(doc) {\n  const marker = doc.querySelector(\"#input_8\");\n  if (!marker) throw new Error(\"recaptcha marker #input_8 not found\");\n  marker.value = \"1\";\n}\n\nfunction replaceEmailWidget(doc) {\n  const widget = doc.querySelector(\"#id_20\");\n  if (!widget) return;\n  widget.remove();\n\n  const emailLine = doc.querySelector(\"#id_7\");\n  const emailInput = doc.querySelector(\"#input_7\");\n  if (!emailLine || !emailInput) return;\n  emailLine.classList.remove(\"form-field-hidden\", \"always-hidden\");\n  emailLine.style.display = \"\";\n  emailInput.disabled = false;\n}\n\nmarkCaptchaSolved(root);\nreplaceEmailWidget(root);\n"
+        },
+        {
           "actionType": "click",
           "id": "6cb0e6f4-e881-4937-872e-29627223bdb8",
           "elements": [
@@ -167,6 +172,11 @@
             {
               "type": "element",
               "selector": "body.thankyou"
+            },
+            {
+              "type": "text",
+              "selector": "body.thankyou",
+              "expect": "Request Submitted"
             }
           ]
         }
@@ -175,9 +185,9 @@
   ],
   "schedulingConfig": {
     "retryError": 48,
-    "confirmOptOutScan": 72,
+    "confirmOptOutScan": 168,
     "maintenanceScan": 120,
     "maxAttempts": -1
   },
-  "removedAt": 1784914357595
+  "removedAt": null
 }

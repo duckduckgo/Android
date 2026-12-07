@@ -1,7 +1,7 @@
 {
   "name": "Public Record Reports",
   "url": "publicrecordreports.com",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "parent": "kidslivesafe.com",
   "addedDatetime": 1778777242134,
   "optOutUrl": "https://www.publicrecordreports.com/help-center/privacy-requests",
@@ -47,15 +47,23 @@
               "selector": "#states"
             },
             {
-              "type": "$generated_zip_code$",
-              "selector": "#zip"
-            },
-            {
               "type": "age",
               "selector": "#age"
             }
           ],
           "id": "8f1c1b5b-fc29-4606-9b6c-462c5ad8e962"
+        },
+        {
+          "actionType": "getCaptchaInfo",
+          "captchaType": "llm-prompt",
+          "selector": "What is a ZIP code for ${city}, ${state|upcase}?",
+          "id": "18651c8e-fcf5-465a-82f3-5d9e5ccbe1e7"
+        },
+        {
+          "actionType": "solveCaptcha",
+          "captchaType": "llm-prompt",
+          "selector": "#zip",
+          "id": "279845ef-ba4e-41d0-8b22-594dc1860531"
         },
         {
           "actionType": "expectation",
@@ -259,15 +267,23 @@
               "selector": "#states"
             },
             {
-              "type": "$generated_zip_code$",
-              "selector": "#zip"
-            },
-            {
               "type": "age",
               "selector": "#age"
             }
           ],
           "id": "0edc6f09-eed8-4334-9ed0-cd8848b925c3"
+        },
+        {
+          "actionType": "getCaptchaInfo",
+          "captchaType": "llm-prompt",
+          "selector": "What is a ZIP code for ${city}, ${state|upcase}?",
+          "id": "379461cd-1889-46d4-b3ed-5779f57dcbe0"
+        },
+        {
+          "actionType": "solveCaptcha",
+          "captchaType": "llm-prompt",
+          "selector": "#zip",
+          "id": "6a87245f-f0ab-4c40-8f5f-eb61a8bc65cb"
         },
         {
           "actionType": "expectation",
