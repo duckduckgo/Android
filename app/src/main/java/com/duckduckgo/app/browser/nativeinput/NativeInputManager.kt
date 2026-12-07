@@ -90,9 +90,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import javax.inject.Inject
@@ -267,8 +269,7 @@ class RealNativeInputManager @Inject constructor(
 
     private val tabVisibility = MutableStateFlow(false)
     private val inputFocusJob = ConflatedJob()
-    private val inputFocusPending = MutableStateFlow(false)
-    private var focusExistingChat = false
+    private val inputFocusRequest = MutableStateFlow(FocusRequest.None)
     private var inputFocusUrlType = DuckAiChatUrlType.NotDuckAi
 
     override fun onTabVisibilityChanged(isVisible: Boolean) {
@@ -284,8 +285,7 @@ class RealNativeInputManager @Inject constructor(
     }
 
     override fun requestTabInputFocus() {
-        focusExistingChat = true
-        inputFocusPending.value = true
+        inputFocusRequest.value = FocusRequest.AnyChat
     }
 
     private fun releaseInputFocus() {
@@ -297,13 +297,13 @@ class RealNativeInputManager @Inject constructor(
         }
     }
 
-    private fun consumeInputFocusRequest(): Boolean {
-        focusExistingChat = false
-        return inputFocusPending.compareAndSet(true, false)
-    }
+    private fun consumeInputFocusRequest(): Boolean = inputFocusRequest.getAndUpdate { FocusRequest.None } != FocusRequest.None
+
+    private fun armInputFocus() = inputFocusRequest.update { if (it == FocusRequest.AnyChat) it else FocusRequest.NewChatOnly }
 
     private fun focusesInput(urlType: DuckAiChatUrlType): Boolean =
-        urlType == DuckAiChatUrlType.NewChat || (urlType == DuckAiChatUrlType.ExistingChat && focusExistingChat)
+        urlType == DuckAiChatUrlType.NewChat ||
+            (urlType == DuckAiChatUrlType.ExistingChat && inputFocusRequest.value == FocusRequest.AnyChat)
 
     private var cachedUrl: String? = null
     private var isOnNewDuckAiChat: Boolean = true
@@ -791,7 +791,7 @@ class RealNativeInputManager @Inject constructor(
     ) {
         widgetView.doOnAttach {
             if (widgetRoot !== widgetView) return@doOnAttach
-            if (armOnAttach && tabVisibility.value) inputFocusPending.value = true
+            if (armOnAttach && tabVisibility.value) armInputFocus()
             var previousUrl: String? = null
             var previousUrlType: DuckAiChatUrlType? = null
             inputFocusJob += combine(
@@ -799,11 +799,13 @@ class RealNativeInputManager @Inject constructor(
                     val urlType = classifyDuckAiChatUrl(url, duckChat)
                     inputFocusUrlType = urlType
                     val isFirstUrl = previousUrlType == null
-                    if (!isFirstUrl && url != previousUrl) focusExistingChat = false
+                    if (!isFirstUrl && url != previousUrl) {
+                        inputFocusRequest.update { if (it == FocusRequest.AnyChat) FocusRequest.NewChatOnly else it }
+                    }
                     if (armOnAttach || !isFirstUrl) {
                         when (urlType) {
                             DuckAiChatUrlType.NewChat -> when (previousUrlType) {
-                                DuckAiChatUrlType.ExistingChat, DuckAiChatUrlType.NotDuckAi -> inputFocusPending.value = true
+                                DuckAiChatUrlType.ExistingChat, DuckAiChatUrlType.NotDuckAi -> armInputFocus()
                                 DuckAiChatUrlType.PromptInProgress -> consumeInputFocusRequest()
                                 else -> Unit
                             }
@@ -811,11 +813,11 @@ class RealNativeInputManager @Inject constructor(
                                 if (tabVisibility.value &&
                                     (previousUrlType != urlType || extractDuckAiChatId(previousUrl) != extractDuckAiChatId(url))
                                 ) {
-                                    inputFocusPending.value = true
+                                    armInputFocus()
                                 }
                             }
                             DuckAiChatUrlType.PromptInProgress, DuckAiChatUrlType.OtherDuckAiPage -> {
-                                if (tabVisibility.value && previousUrl != url) inputFocusPending.value = true
+                                if (tabVisibility.value && previousUrl != url) armInputFocus()
                             }
                             DuckAiChatUrlType.NotDuckAi -> consumeInputFocusRequest()
                         }
@@ -823,11 +825,11 @@ class RealNativeInputManager @Inject constructor(
                     previousUrl = url
                     previousUrlType = urlType
                 },
-                inputFocusPending,
+                inputFocusRequest,
                 tabVisibility,
                 inputViewReady(widgetView),
             ) { url, pending, tabVisible, viewState ->
-                url to (pending && tabVisible && viewState.isReady)
+                url to (pending != FocusRequest.None && tabVisible && viewState.isReady)
             }.onEach { (url, ready) ->
                 if (!ready || url.isNullOrBlank()) return@onEach
                 widgetView.post {
@@ -850,11 +852,7 @@ class RealNativeInputManager @Inject constructor(
                     if (!canAutoFocus(widget)) return@post
                     if (!consumeInputFocusRequest()) return@post
                     if (widget.hasInputFocus() && isImeVisible()) return@post
-                    if (isExternalKeyboardConnected()) {
-                        widget.requestInputFocus()
-                    } else {
-                        widget.focusInput(rootView.context as? Activity)
-                    }
+                    widget.focusInput(rootView.context as? Activity)
                 }
             }.launchIn(lifecycleOwner.lifecycleScope)
         }
@@ -865,6 +863,8 @@ class RealNativeInputManager @Inject constructor(
     // request is pending, since it would otherwise run on every layout pass.
     private data class InputViewState(val isReady: Boolean, val canAutoFocus: Boolean)
 
+    private enum class FocusRequest { None, NewChatOnly, AnyChat }
+
     private fun inputViewReady(view: View): Flow<InputViewState> = callbackFlow {
         var observer: ViewTreeObserver? = null
         fun publish() {
@@ -872,7 +872,7 @@ class RealNativeInputManager @Inject constructor(
             trySend(
                 InputViewState(
                     isReady = view.isAttachedToWindow && view.isShown && view.hasWindowFocus(),
-                    canAutoFocus = inputFocusPending.value && widget != null && canAutoFocus(widget),
+                    canAutoFocus = inputFocusRequest.value != FocusRequest.None && widget != null && canAutoFocus(widget),
                 ),
             )
         }
@@ -1048,7 +1048,7 @@ class RealNativeInputManager @Inject constructor(
 
     private fun removeWidget(): Boolean {
         inputFocusJob.cancel()
-        consumeInputFocusRequest()
+        inputFocusRequest.update { if (it == FocusRequest.AnyChat) it else FocusRequest.None }
         inputFocusUrlType = DuckAiChatUrlType.NotDuckAi
         newChatHintsView?.let(rootView::removeView)
         newChatHintsView = null

@@ -1538,10 +1538,10 @@ open class BrowserActivity : DuckDuckGoActivity() {
         }
 
     fun requestNativeInputFocus(tabId: String) {
-        supportFragmentManager.fragments
+        val fragment = supportFragmentManager.fragments
             .filterIsInstance<BrowserTabFragment>()
             .firstOrNull { it.tabId == tabId }
-            ?.requestNativeInputFocus()
+        if (fragment != null) fragment.requestNativeInputFocus() else pendingNativeInputLaunches.getOrPut(tabId) { NativeInputLaunch.FOCUS_INPUT }
     }
 
     private fun observeDuckChatSharedCommands() {

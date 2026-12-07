@@ -2563,6 +2563,7 @@ class BrowserTabFragment :
         val forceImageGeneration = !nativeInputManager.isNativeInputShown() &&
             (browserActivity?.consumeDuckChatForceImageGeneration() ?: false)
         val pendingLaunch = nativeInputLaunch.also { nativeInputLaunch = null }
+        if (pendingLaunch == NativeInputLaunch.FOCUS_INPUT) nativeInputManager.requestTabInputFocus()
         val (textSelection, files) = browserActivity?.consumeDuckChatAttachmentsForTab(tabId) ?: (null to emptyList())
         val overrideModelId = if (nativeInputManager.isNativeInputShown()) null else browserActivity?.consumeDuckChatOverrideModelId()
         showNativeInput(
@@ -2725,7 +2726,7 @@ class BrowserTabFragment :
 
     fun applyNativeInputLaunch(launch: NativeInputLaunch) {
         if (nativeInputManager.isNativeInputShown()) {
-            nativeInputManager.applyLaunch(tabId = tabId, launch = launch.toDuckChatLaunch())
+            launch.toDuckChatLaunch()?.let { nativeInputManager.applyLaunch(tabId = tabId, launch = it) }
         } else {
             nativeInputLaunch = launch
         }
