@@ -722,6 +722,8 @@ class BrowserTabViewModel @Inject constructor(
     val url: String?
         get() = site?.url
 
+    fun isOnSearchResultsPage(): Boolean = url?.let { duckDuckGoUrlDetector.isDuckDuckGoQueryUrl(it) } == true
+
     val title: String?
         get() = site?.title
 

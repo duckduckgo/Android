@@ -14213,6 +14213,20 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenSearchResultsPageLoadedThenOnSearchResultsPage() {
+        loadUrl("https://duckduckgo.com/?q=test")
+
+        assertTrue(testee.isOnSearchResultsPage())
+    }
+
+    @Test
+    fun whenNonSearchPageLoadedThenNotOnSearchResultsPage() {
+        loadUrl("duck://player/abc123")
+
+        assertFalse(testee.isOnSearchResultsPage())
+    }
+
+    @Test
     fun whenFavouriteLogoSetAndSerpLoadsAfterNonSerpPageThenFavouriteShownBeforePageFinishes() = runTest {
         val favouriteUrl = "https://example.com/favourite-logo.png"
         favouriteLogoFlow.value = favouriteUrl
