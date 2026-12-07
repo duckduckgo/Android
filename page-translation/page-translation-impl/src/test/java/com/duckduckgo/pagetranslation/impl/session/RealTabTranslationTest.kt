@@ -557,6 +557,39 @@ class RealTabTranslationTest {
     }
 
     @Test
+    fun offerARetryWhenTranslatingFailsWithNothingWritten() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.fail(PAIR, hasAppliedUnits = false)
+
+        retryShownFor(TranslationError.TRANSLATION_FAILED).invoke()
+
+        assertEquals(listOf(PAIR), session.translated)
+    }
+
+    @Test
+    fun offerARetryThatReloadsWhenThePageIsPartlyTranslated() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.fail(PAIR, hasAppliedUnits = true)
+
+        retryShownFor(TranslationError.PARTLY_TRANSLATED).invoke()
+
+        verify(webView).reload()
+    }
+
+    @Test
+    fun doNotRetryAFailureOfADocumentThatIsGone() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.fail(PAIR, hasAppliedUnits = false)
+        val retry = retryShownFor(TranslationError.TRANSLATION_FAILED)
+
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        retry()
+
+        assertEquals(emptyList<List<LanguagePair>>(), sessionFactory.translatedPairs().filter { it.isNotEmpty() })
+    }
+
+    @Test
     fun showOtherErrorsWithoutARetry() {
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
         tabTranslation.translate(PAIR)
