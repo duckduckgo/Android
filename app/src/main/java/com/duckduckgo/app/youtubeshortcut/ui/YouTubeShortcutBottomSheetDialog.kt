@@ -20,14 +20,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.DialogInterface
 import android.view.LayoutInflater
-import android.view.ViewGroup
 import android.widget.FrameLayout
-import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.databinding.BottomSheetYoutubeShortcutBinding
 import com.duckduckgo.common.ui.applyBottomSystemBarInsetPadding
 import com.duckduckgo.common.ui.view.dialog.applyRebrandBottomSheetSpacing
 import com.duckduckgo.common.ui.view.getDimensionFromAttr
-import com.duckduckgo.common.utils.extensions.preventWidows
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.shape.CornerFamily
@@ -48,22 +45,19 @@ class YouTubeShortcutBottomSheetDialog(
         BottomSheetYoutubeShortcutBinding.inflate(LayoutInflater.from(context))
 
     init {
-        binding.root.applyRebrandBottomSheetSpacing(
+        binding.youTubeShortcutSheet.applyRebrandBottomSheetSpacing(
             header = binding.sheetIllustration,
             title = binding.youTubeShortcutTitle,
             messages = listOf(binding.youTubeShortcutDescription),
             buttons = binding.youTubeShortcutAddButton,
             secondary = listOf(binding.youTubeShortcutNoThanksButton),
             close = binding.youTubeShortcutCloseButton,
-            content = binding.root.getChildAt(0) as ViewGroup,
+            content = binding.youTubeShortcutContent,
         )
         setContentView(binding.root)
         binding.root.applyBottomSystemBarInsetPadding()
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
         behavior.skipCollapsed = true
-
-        binding.youTubeShortcutTitle.text = context.getString(R.string.youTubeShortcutPromptTitle).preventWidows()
-        binding.youTubeShortcutDescription.text = context.getString(R.string.youTubeShortcutPromptDescription)
 
         setOnShowListener { setRoundCorners(it) }
         binding.youTubeShortcutAddButton.setOnClickListener {
