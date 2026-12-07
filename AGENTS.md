@@ -46,6 +46,7 @@ they cover, so don't read one again if it's already in your context; other agent
 | `.claude/docs/modularization.md` | creating a module, extracting code from `:app`, or moving a table out of `AppDatabase` — whether to extract, approvals, data migration |
 | `.claude/docs/android-design-system.md` | **planning or implementing** any UI — which ADS component to use, colors, spacing; raw Android/Material widgets are lint-blocked |
 | `.claude/docs/contributions.md` | **planning** a change that touches a `-api` surface or spans multiple modules (it may need an API Proposal or Tech Design first). Also read it when naming a branch, writing a commit, or opening a PR |
+| `.claude/docs/api-standards.md` | **any change** to a `-api` module |
 | `.claude/docs/compose-hosting.md` | adding `ComposeView` or `setContent` anywhere, or a Compose lint error blocks the build — where Compose hosts are allowed and how an approved production reference is listed in `lint.xml` |
 | `.claude/docs/lateinit-hazards.md` | writing or reviewing any `lateinit var`, especially `@Inject lateinit var` in a View |
 | `.claude/docs/plugin-system.md` | declaring a plugin point or contributing a plugin (`PluginPoint` / `ActivePluginPoint`) |
