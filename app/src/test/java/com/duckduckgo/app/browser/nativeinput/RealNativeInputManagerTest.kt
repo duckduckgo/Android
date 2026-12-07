@@ -167,6 +167,19 @@ class RealNativeInputManagerTest {
     }
 
     @Test
+    fun whenExistingConversationIsRequestedBeforeWidgetIsShownThenWidgetFocuses() = runTest {
+        whenever(duckAiChatStore.hasMigrated()).thenReturn(false)
+        val widget = givenAutoFocusWidget(
+            url = MutableStateFlow("https://duck.ai/chat?chatID=existing"),
+            visibleBeforeShow = true,
+            requestFocusBeforeShow = true,
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+
+        verify(widget).focusInput(any())
+    }
+
+    @Test
     fun whenExistingConversationBecomesVisibleWithoutRequestThenWidgetDoesNotFocus() = runTest {
         whenever(duckAiChatStore.hasMigrated()).thenReturn(false)
         val widget = givenAutoFocusWidget(url = MutableStateFlow("https://duck.ai/chat?chatID=existing"), visibleBeforeShow = true)
@@ -281,13 +294,12 @@ class RealNativeInputManagerTest {
     }
 
     @Test
-    fun whenHardwareKeyboardConnectedThenWidgetOnlyRequestsFocus() {
+    fun whenHardwareKeyboardConnectedThenWidgetStillAsksForKeyboard() {
         val widget = givenAutoFocusWidget(hardwareKeyboard = true)
         testee.onTabVisibilityChanged(true)
         testee.requestTabInputFocus()
         shadowOf(Looper.getMainLooper()).idle()
-        verify(widget).requestInputFocus()
-        verify(widget, never()).focusInput(any())
+        verify(widget).focusInput(any())
     }
 
     @Test
@@ -304,8 +316,7 @@ class RealNativeInputManagerTest {
         button.requestFocus()
         shadowOf(Looper.getMainLooper()).idle()
 
-        verify(widget).requestInputFocus()
-        verify(widget, never()).focusInput(any())
+        verify(widget).focusInput(any())
     }
 
     @Test
@@ -586,6 +597,7 @@ class RealNativeInputManagerTest {
         hasOtherFocus: Boolean = false,
         url: MutableStateFlow<String?> = MutableStateFlow("https://duck.ai/chat"),
         visibleBeforeShow: Boolean = false,
+        requestFocusBeforeShow: Boolean = false,
     ): NativeInputWidget {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val root = object : FrameLayout(activity) {
@@ -615,6 +627,7 @@ class RealNativeInputManagerTest {
         whenever(omnibar.viewMode).thenReturn(Omnibar.ViewMode.DuckAI)
         whenever(omnibar.getText()).thenReturn("")
         testee.init(omnibar, root, lifecycleOwner)
+        if (requestFocusBeforeShow) testee.requestTabInputFocus()
         if (visibleBeforeShow) testee.onTabVisibilityChanged(true)
         val delegate: NativeInputWidget = mock()
         val widget = TestNativeInputWidget(activity, delegate).apply { id = com.duckduckgo.duckchat.impl.R.id.inputModeWidget }
