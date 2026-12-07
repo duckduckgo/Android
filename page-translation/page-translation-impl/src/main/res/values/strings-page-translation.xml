@@ -51,9 +51,11 @@
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Language pack deleted</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Language pack couldn\'t be downloaded</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Retry</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Retry</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Not enough storage. Free up space and try again.</string>
     <string name="pageTranslationLanguagePackOffline">Go online to download the language pack</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Page couldn\'t be translated</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Page couldn\'t be fully translated</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Language pack downloads</string>
