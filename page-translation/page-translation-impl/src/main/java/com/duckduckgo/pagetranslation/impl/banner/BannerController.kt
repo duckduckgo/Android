@@ -75,8 +75,11 @@ class BannerController(
                 if (isHandover(phase)) {
                     filling = true
                     _progress.value = 1f
-                    delay(fillMillis.milliseconds)
-                    filling = false
+                    try {
+                        delay(fillMillis.milliseconds)
+                    } finally {
+                        filling = false
+                    }
                 }
                 reduce(BannerEvent.PhaseChanged(phase))
                 _progress.value = sourceProgress
