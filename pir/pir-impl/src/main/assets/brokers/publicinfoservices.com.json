@@ -1,0 +1,241 @@
+{
+  "name": "Public Information Services",
+  "url": "publicinfoservices.com",
+  "version": "0.1.0",
+  "parent": "kidslivesafe.com",
+  "addedDatetime": 1796207833082,
+  "optOutUrl": "https://www.publicinfoservices.com/help-center/privacy-requests",
+  "steps": [
+    {
+      "stepType": "scan",
+      "scanType": "templatedUrl",
+      "actions": [
+        {
+          "actionType": "navigate",
+          "url": "https://www.publicinfoservices.com/help-center/privacy-requests",
+          "id": "201614dc-60ef-492f-b681-52063fa78fc3"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": ".main"
+            }
+          ],
+          "id": "68396009-b7e2-48ce-99c8-73665c97870c"
+        },
+        {
+          "actionType": "fillForm",
+          "selector": ".form-contact-help form",
+          "dataSource": "userProfile",
+          "elements": [
+            {
+              "type": "firstName",
+              "selector": "#firstName"
+            },
+            {
+              "type": "lastName",
+              "selector": ".//input[@placeholder='Last Name']"
+            },
+            {
+              "type": "city",
+              "selector": "#city"
+            },
+            {
+              "type": "fullState",
+              "selector": "#states"
+            },
+            {
+              "type": "$generated_zip_code$",
+              "selector": "#zip"
+            },
+            {
+              "type": "age",
+              "selector": "#age"
+            }
+          ],
+          "id": "5d9725d3-a50f-4810-ad27-f4e77f18a71e"
+        },
+        {
+          "actionType": "executeScript",
+          "_comment": "Swap the random zip for a real one for the user's city; these sites search by name and zip.",
+          "script": "// Puts a real zip for the user's city into the help-center privacy-request\n// form shared by kidslivesafe.com and the SpyFly sites. fillForm's\n// $generated_zip_code$ fills #zip with a random 5-digit number, and these sites\n// search by name and zip while mostly ignoring city and state, so a random zip\n// finds few records. A zip from another city in the right state finds none, so\n// a city missing from the table keeps the random zip.\n//\n// Stopgap until the LLM zip ships: https://app.asana.com/0/0/1220304393895623/f\n//\n// Called as function (userProfile, root) with the default userProfile data\n// source, right after the fillForm that fills #zip.\n//\n// ZIP_BY_STATE maps state, then lowercased city, to the most central zip of\n// every US place with at least 3 zips in the GeoNames US postal code dump\n// (download.geonames.org/export/zip/US.zip, CC BY 4.0, www.geonames.org),\n// taken on 2026-11-27. City names starting \"St.\", \"Ft.\" or \"Mt.\" are keyed as\n// \"saint\", \"fort\" and \"mount\".\nconst ZIP_BY_STATE = {\n  AK: {\n    anchorage: \"99503\",\n    fairbanks: \"99701\",\n    juneau: \"99802\",\n    kodiak: \"99619\",\n    wasilla: \"99629\",\n  },\n  AL: {\n    anniston: \"36206\",\n    athens: \"35611\",\n    atmore: \"36503\",\n    auburn: \"36831\",\n    bessemer: \"35020\",\n    birmingham: \"35204\",\n    cullman: \"35055\",\n    decatur: \"35602\",\n    dothan: \"36302\",\n    florence: \"35631\",\n    gadsden: \"35901\",\n    huntsville: \"35801\",\n    jasper: \"35503\",\n    madison: \"35758\",\n    mobile: \"36606\",\n    montgomery: \"36116\",\n    northport: \"35473\",\n    opelika: \"36801\",\n    \"phenix city\": \"36868\",\n    prattville: \"36068\",\n    selma: \"36701\",\n    troy: \"36081\",\n    tuscaloosa: \"35403\",\n  },\n  AR: {\n    arkadelphia: \"71998\",\n    benton: \"72019\",\n    bentonville: \"72712\",\n    conway: \"72033\",\n    fayetteville: \"72703\",\n    \"fort smith\": \"72905\",\n    \"hot springs national park\": \"71913\",\n    jonesboro: \"72403\",\n    \"little rock\": \"72205\",\n    monticello: \"71656\",\n    \"north little rock\": \"72115\",\n    \"pine bluff\": \"71601\",\n    rogers: \"72757\",\n    russellville: \"72802\",\n    searcy: \"72149\",\n    springdale: \"72766\",\n  },\n  AZ: {\n    \"apache junction\": \"85119\",\n    \"bullhead city\": \"86430\",\n    \"casa grande\": \"85122\",\n    chandler: \"85246\",\n    douglas: \"85607\",\n    flagstaff: \"86002\",\n    gilbert: \"85296\",\n    glendale: \"85301\",\n    kingman: \"86409\",\n    \"lake havasu city\": \"86405\",\n    mesa: \"85204\",\n    nogales: \"85628\",\n    peoria: \"85381\",\n    phoenix: \"85001\",\n    prescott: \"86301\",\n    \"prescott valley\": \"86312\",\n    \"san tan valley\": \"85140\",\n    scottsdale: \"85250\",\n    sedona: \"86341\",\n    \"sierra vista\": \"85635\",\n    \"sun city\": \"85351\",\n    surprise: \"85379\",\n    tempe: \"85281\",\n    tucson: \"85702\",\n    yuma: \"85364\",\n  },\n  CA: {\n    alhambra: \"91802\",\n    anaheim: \"92825\",\n    arcadia: \"91066\",\n    auburn: \"95603\",\n    bakersfield: \"93307\",\n    berkeley: \"94712\",\n    \"beverly hills\": \"90209\",\n    brea: \"92821\",\n    \"buena park\": \"90624\",\n    burbank: \"91503\",\n    camarillo: \"93011\",\n    campbell: \"95009\",\n    \"canoga park\": \"91305\",\n    \"canyon country\": \"91351\",\n    carlsbad: \"92010\",\n    carson: \"90746\",\n    chico: \"95926\",\n    \"chula vista\": \"91910\",\n    \"citrus heights\": \"95610\",\n    \"city of industry\": \"91714\",\n    clovis: \"93611\",\n    compton: \"90220\",\n    concord: \"94522\",\n    corona: \"92877\",\n    \"costa mesa\": \"92627\",\n    covina: \"91723\",\n    \"culver city\": \"90231\",\n    \"daly city\": \"94016\",\n    davis: \"95618\",\n    downey: \"90241\",\n    duarte: \"91010\",\n    \"el cajon\": \"92019\",\n    \"el monte\": \"91734\",\n    \"elk grove\": \"95624\",\n    encino: \"91416\",\n    escondido: \"92030\",\n    eureka: \"95501\",\n    fontana: \"92331\",\n    fremont: \"94536\",\n    fresno: \"93707\",\n    fullerton: \"92836\",\n    \"garden grove\": \"92841\",\n    gardena: \"90247\",\n    glendale: \"91209\",\n    goleta: \"93116\",\n    hayward: \"94543\",\n    hemet: \"92543\",\n    hesperia: \"92345\",\n    \"huntington beach\": \"92605\",\n    indio: \"92201\",\n    inglewood: \"90306\",\n    irvine: \"92623\",\n    \"la habra\": \"90631\",\n    \"la jolla\": \"92038\",\n    \"la mesa\": \"91943\",\n    \"la mirada\": \"90638\",\n    \"la puente\": \"91747\",\n    \"la quinta\": \"92247\",\n    \"lake elsinore\": \"92531\",\n    lakewood: \"90714\",\n    lancaster: \"93539\",\n    lodi: \"95241\",\n    \"loma linda\": \"92350\",\n    lompoc: \"93436\",\n    \"long beach\": \"90813\",\n    \"los altos\": \"94023\",\n    \"los angeles\": \"90071\",\n    \"los gatos\": \"95030\",\n    madera: \"93639\",\n    malibu: \"90263\",\n    merced: \"95343\",\n    \"mission hills\": \"91346\",\n    \"mission viejo\": \"92690\",\n    modesto: \"95353\",\n    monterey: \"93943\",\n    \"monterey park\": \"91754\",\n    moraga: \"94570\",\n    \"moreno valley\": \"92552\",\n    \"mountain view\": \"94035\",\n    murrieta: \"92564\",\n    napa: \"94581\",\n    \"newport beach\": \"92662\",\n    \"north hollywood\": \"91603\",\n    northridge: \"91327\",\n    norwalk: \"90651\",\n    novato: \"94945\",\n    oakland: \"94610\",\n    oceanside: \"92049\",\n    ontario: \"91764\",\n    orange: \"92867\",\n    oxnard: \"93033\",\n    pacoima: \"91333\",\n    \"palm desert\": \"92255\",\n    \"palm springs\": \"92264\",\n    palmdale: \"93590\",\n    \"palo alto\": \"94302\",\n    pasadena: \"91102\",\n    perris: \"92572\",\n    petaluma: \"94953\",\n    \"pico rivera\": \"90661\",\n    pomona: \"91769\",\n    \"rancho cordova\": \"95670\",\n    \"rancho cucamonga\": \"91701\",\n    redding: \"96003\",\n    redlands: \"92375\",\n    \"redwood city\": \"94061\",\n    richmond: \"94802\",\n    riverside: \"92502\",\n    \"rohnert park\": \"94926\",\n    rosemead: \"91771\",\n    roseville: \"95678\",\n    sacramento: \"94203\",\n    salinas: \"93902\",\n    \"san bernardino\": \"92402\",\n    \"san clemente\": \"92674\",\n    \"san diego\": \"92112\",\n    \"san francisco\": \"94119\",\n    \"san gabriel\": \"91776\",\n    \"san jacinto\": \"92581\",\n    \"san jose\": \"95172\",\n    \"san leandro\": \"94579\",\n    \"san luis obispo\": \"93403\",\n    \"san marcos\": \"92079\",\n    \"san mateo\": \"94402\",\n    \"san pedro\": \"90733\",\n    \"san rafael\": \"94912\",\n    \"santa ana\": \"92712\",\n    \"santa barbara\": \"93102\",\n    \"santa clara\": \"95052\",\n    \"santa clarita\": \"91380\",\n    \"santa cruz\": \"95063\",\n    \"santa maria\": \"93456\",\n    \"santa monica\": \"90406\",\n    \"santa rosa\": \"95402\",\n    \"shasta lake\": \"96019\",\n    \"sherman oaks\": \"91413\",\n    \"simi valley\": \"93062\",\n    \"south lake tahoe\": \"96150\",\n    \"spring valley\": \"91976\",\n    stockton: \"95204\",\n    sunnyvale: \"94086\",\n    temecula: \"92589\",\n    \"thousand oaks\": \"91362\",\n    torrance: \"90502\",\n    tracy: \"95376\",\n    truckee: \"96160\",\n    turlock: \"95381\",\n    tustin: \"92781\",\n    upland: \"91785\",\n    vacaville: \"95688\",\n    valencia: \"91354\",\n    vallejo: \"94590\",\n    \"van nuys\": \"91404\",\n    ventura: \"93002\",\n    victorville: \"92393\",\n    visalia: \"93278\",\n    vista: \"92085\",\n    \"walnut creek\": \"94596\",\n    \"west covina\": \"91791\",\n    \"west sacramento\": \"95798\",\n    westminster: \"92685\",\n    whittier: \"90607\",\n    \"woodland hills\": \"91365\",\n    \"yorba linda\": \"92886\",\n    \"yuba city\": \"95991\",\n  },\n  CO: {\n    arvada: \"80001\",\n    aurora: \"80011\",\n    boulder: \"80304\",\n    brighton: \"80601\",\n    broomfield: \"80020\",\n    \"castle rock\": \"80104\",\n    \"colorado springs\": \"80901\",\n    denver: \"80208\",\n    durango: \"81302\",\n    englewood: \"80150\",\n    \"fort collins\": \"80523\",\n    golden: \"80402\",\n    \"grand junction\": \"81501\",\n    greeley: \"80633\",\n    littleton: \"80120\",\n    longmont: \"80502\",\n    loveland: \"80537\",\n    montrose: \"81401\",\n    pueblo: \"81002\",\n    \"steamboat springs\": \"80488\",\n    westminster: \"80035\",\n  },\n  CT: {\n    bridgeport: \"06604\",\n    cheshire: \"06410\",\n    danbury: \"06813\",\n    \"east hartford\": \"06108\",\n    fairfield: \"06828\",\n    farmington: \"06030\",\n    greenwich: \"06830\",\n    hamden: \"06517\",\n    hartford: \"06112\",\n    manchester: \"06041\",\n    \"new britain\": \"06050\",\n    \"new haven\": \"06501\",\n    norwalk: \"06851\",\n    stamford: \"06904\",\n    wallingford: \"06495\",\n    waterbury: \"06701\",\n    \"west hartford\": \"06127\",\n    westport: \"06880\",\n  },\n  DC: { washington: \"20013\", \"washington navy yard\": \"20374\" },\n  DE: {\n    dover: \"19905\",\n    \"new castle\": \"19721\",\n    newark: \"19712\",\n    wilmington: \"19884\",\n  },\n  FL: {\n    \"altamonte springs\": \"32701\",\n    apopka: \"32704\",\n    arcadia: \"34266\",\n    \"boca raton\": \"33429\",\n    \"bonita springs\": \"34133\",\n    \"boynton beach\": \"33426\",\n    bradenton: \"34204\",\n    brandon: \"33509\",\n    brooksville: \"34603\",\n    \"cape coral\": \"33990\",\n    casselberry: \"32707\",\n    clearwater: \"33764\",\n    clermont: \"34712\",\n    cocoa: \"32926\",\n    \"crystal river\": \"34423\",\n    \"dade city\": \"33525\",\n    davenport: \"33896\",\n    \"daytona beach\": \"32115\",\n    \"deerfield beach\": \"33441\",\n    deland: \"32723\",\n    \"delray beach\": \"33444\",\n    deltona: \"32728\",\n    dunnellon: \"34430\",\n    englewood: \"34223\",\n    eustis: \"32727\",\n    \"fort lauderdale\": \"33311\",\n    \"fort myers\": \"33907\",\n    \"fort pierce\": \"34981\",\n    \"fort walton beach\": \"32548\",\n    gainesville: \"32610\",\n    \"gulf breeze\": \"32561\",\n    hialeah: \"33002\",\n    holiday: \"34692\",\n    hollywood: \"33021\",\n    homestead: \"33033\",\n    homosassa: \"34448\",\n    hudson: \"34667\",\n    inverness: \"34451\",\n    jacksonville: \"32214\",\n    jupiter: \"33458\",\n    \"key west\": \"33040\",\n    kissimmee: \"34741\",\n    \"lake city\": \"32056\",\n    \"lake wales\": \"33898\",\n    \"lake worth\": \"33461\",\n    lakeland: \"33804\",\n    \"land o lakes\": \"34639\",\n    largo: \"33773\",\n    leesburg: \"34749\",\n    \"lehigh acres\": \"33936\",\n    longwood: \"32752\",\n    lutz: \"33549\",\n    marianna: \"32447\",\n    melbourne: \"32902\",\n    \"merritt island\": \"32953\",\n    miami: \"33128\",\n    \"miami beach\": \"33154\",\n    milton: \"32572\",\n    naples: \"34104\",\n    \"new port richey\": \"34653\",\n    \"new smyrna beach\": \"32170\",\n    \"north fort myers\": \"33918\",\n    \"north port\": \"34286\",\n    ocala: \"34477\",\n    okeechobee: \"34973\",\n    \"orange park\": \"32073\",\n    orlando: \"32807\",\n    \"ormond beach\": \"32173\",\n    oviedo: \"32765\",\n    \"palm bay\": \"32907\",\n    \"palm coast\": \"32164\",\n    \"palm harbor\": \"34684\",\n    \"panama city\": \"32405\",\n    pensacola: \"32501\",\n    \"pinellas park\": \"33782\",\n    \"plant city\": \"33563\",\n    \"pompano beach\": \"33066\",\n    \"port charlotte\": \"33949\",\n    \"port orange\": \"32123\",\n    \"port saint lucie\": \"34985\",\n    \"punta gorda\": \"33951\",\n    quincy: \"32351\",\n    riverview: \"33569\",\n    \"saint augustine\": \"32084\",\n    \"saint cloud\": \"34770\",\n    \"saint petersburg\": \"33709\",\n    sanford: \"32771\",\n    sarasota: \"34237\",\n    sebastian: \"32958\",\n    sebring: \"33870\",\n    seminole: \"33772\",\n    \"spring hill\": \"34608\",\n    stuart: \"34996\",\n    tallahassee: \"32306\",\n    tampa: \"33606\",\n    titusville: \"32781\",\n    valrico: \"33594\",\n    venice: \"34292\",\n    \"vero beach\": \"32960\",\n    \"wesley chapel\": \"33543\",\n    \"west palm beach\": \"33401\",\n    \"winter garden\": \"34787\",\n    \"winter haven\": \"33883\",\n    \"winter park\": \"32790\",\n    zephyrhills: \"33542\",\n  },\n  GA: {\n    albany: \"31701\",\n    alpharetta: \"30023\",\n    athens: \"30609\",\n    atlanta: \"30305\",\n    augusta: \"30903\",\n    bainbridge: \"39819\",\n    brunswick: \"31524\",\n    buford: \"30518\",\n    canton: \"30169\",\n    carrollton: \"30112\",\n    columbus: \"31907\",\n    commerce: \"30599\",\n    conyers: \"30013\",\n    covington: \"30014\",\n    cumming: \"30040\",\n    dalton: \"30722\",\n    decatur: \"30030\",\n    douglas: \"31533\",\n    douglasville: \"30154\",\n    duluth: \"30096\",\n    gainesville: \"30504\",\n    jesup: \"31598\",\n    jonesboro: \"30237\",\n    kennesaw: \"30156\",\n    lagrange: \"30261\",\n    lawrenceville: \"30046\",\n    macon: \"31207\",\n    marietta: \"30060\",\n    milledgeville: \"31061\",\n    moultrie: \"31768\",\n    newnan: \"30271\",\n    norcross: \"30003\",\n    \"peachtree city\": \"30270\",\n    rome: \"30165\",\n    roswell: \"30077\",\n    savannah: \"31416\",\n    smyrna: \"30082\",\n    statesboro: \"30459\",\n    \"stone mountain\": \"30087\",\n    thomasville: \"31792\",\n    valdosta: \"31603\",\n    \"warner robins\": \"31093\",\n    waycross: \"31502\",\n  },\n  HI: { honolulu: \"96805\" },\n  IA: {\n    ames: \"50013\",\n    boone: \"50037\",\n    \"cedar rapids\": \"52407\",\n    clinton: \"52733\",\n    \"council bluffs\": \"51502\",\n    davenport: \"52806\",\n    \"des moines\": \"50301\",\n    dubuque: \"52001\",\n    \"iowa city\": \"52243\",\n    \"sioux city\": \"51105\",\n    urbandale: \"50322\",\n    waterloo: \"50702\",\n  },\n  ID: {\n    boise: \"83705\",\n    caldwell: \"83607\",\n    \"coeur d'alene\": \"83814\",\n    \"idaho falls\": \"83403\",\n    meridian: \"83642\",\n    nampa: \"83651\",\n    pocatello: \"83206\",\n    rexburg: \"83440\",\n  },\n  IL: {\n    \"arlington heights\": \"60006\",\n    aurora: \"60504\",\n    belleville: \"62226\",\n    bloomington: \"61704\",\n    carbondale: \"62901\",\n    \"carol stream\": \"60116\",\n    champaign: \"61824\",\n    chicago: \"60682\",\n    \"crystal lake\": \"60012\",\n    decatur: \"62523\",\n    \"des plaines\": \"60017\",\n    \"east saint louis\": \"62205\",\n    elgin: \"60123\",\n    evanston: \"60209\",\n    \"hoffman estates\": \"60169\",\n    joliet: \"60432\",\n    \"loves park\": \"61130\",\n    \"melrose park\": \"60160\",\n    naperville: \"60567\",\n    \"oak park\": \"60302\",\n    palatine: \"60078\",\n    pekin: \"61558\",\n    peoria: \"61613\",\n    plainfield: \"60544\",\n    quincy: \"62301\",\n    \"rock island\": \"61299\",\n    rockford: \"61103\",\n    schaumburg: \"60159\",\n    springfield: \"62719\",\n    urbana: \"61801\",\n    waukegan: \"60079\",\n  },\n  IN: {\n    anderson: \"46016\",\n    bloomington: \"47402\",\n    carmel: \"46033\",\n    columbus: \"47202\",\n    elkhart: \"46515\",\n    evansville: \"47701\",\n    fishers: \"46085\",\n    \"fort wayne\": \"46801\",\n    gary: \"46407\",\n    goshen: \"46527\",\n    hammond: \"46324\",\n    indianapolis: \"46209\",\n    jasper: \"47547\",\n    jeffersonville: \"47132\",\n    kokomo: \"46903\",\n    lafayette: \"47905\",\n    mishawaka: \"46546\",\n    muncie: \"47306\",\n    noblesville: \"46062\",\n    \"south bend\": \"46601\",\n    \"terre haute\": \"47807\",\n    valparaiso: \"46385\",\n    warsaw: \"46580\",\n    \"west lafayette\": \"47907\",\n  },\n  KS: {\n    hutchinson: \"67501\",\n    \"kansas city\": \"66102\",\n    lawrence: \"66045\",\n    leawood: \"66206\",\n    lenexa: \"66215\",\n    manhattan: \"66503\",\n    mission: \"66201\",\n    olathe: \"66051\",\n    \"overland park\": \"66213\",\n    shawnee: \"66203\",\n    topeka: \"66612\",\n    wichita: \"67201\",\n  },\n  KY: {\n    ashland: \"41102\",\n    \"bowling green\": \"42103\",\n    covington: \"41011\",\n    frankfort: \"40602\",\n    lexington: \"40512\",\n    london: \"40750\",\n    louisville: \"40201\",\n    newport: \"41072\",\n    owensboro: \"42302\",\n    paducah: \"42001\",\n    somerset: \"42501\",\n  },\n  LA: {\n    alexandria: \"71301\",\n    \"baton rouge\": \"70822\",\n    \"bossier city\": \"71111\",\n    covington: \"70433\",\n    \"denham springs\": \"70726\",\n    gretna: \"70053\",\n    hammond: \"70402\",\n    houma: \"70361\",\n    kenner: \"70062\",\n    lafayette: \"70505\",\n    \"lake charles\": \"70602\",\n    mandeville: \"70471\",\n    metairie: \"70004\",\n    monroe: \"71207\",\n    natchitoches: \"71458\",\n    \"new iberia\": \"70562\",\n    \"new orleans\": \"70141\",\n    pineville: \"71359\",\n    ruston: \"71270\",\n    shreveport: \"71102\",\n    slidell: \"70469\",\n    sulphur: \"70663\",\n    thibodaux: \"70310\",\n    \"west monroe\": \"71294\",\n  },\n  MA: {\n    amherst: \"01004\",\n    andover: \"01812\",\n    boston: \"02212\",\n    brockton: \"02303\",\n    cambridge: \"02238\",\n    chicopee: \"01014\",\n    dorchester: \"02121\",\n    \"fall river\": \"02721\",\n    framingham: \"01703\",\n    groton: \"01470\",\n    haverhill: \"01830\",\n    lawrence: \"01840\",\n    lowell: \"01853\",\n    lynn: \"01903\",\n    middleboro: \"02344\",\n    \"new bedford\": \"02741\",\n    \"north reading\": \"01864\",\n    northampton: \"01060\",\n    pittsfield: \"01202\",\n    plymouth: \"02362\",\n    quincy: \"02269\",\n    somerville: \"02143\",\n    springfield: \"01103\",\n    waltham: \"02452\",\n    watertown: \"02471\",\n    woburn: \"01813\",\n    worcester: \"01601\",\n  },\n  MD: {\n    annapolis: \"21404\",\n    baltimore: \"21203\",\n    bethesda: \"20892\",\n    bowie: \"20721\",\n    \"capitol heights\": \"20790\",\n    \"college park\": \"20740\",\n    columbia: \"21045\",\n    cumberland: \"21501\",\n    \"ellicott city\": \"21042\",\n    frederick: \"21709\",\n    gaithersburg: \"20884\",\n    germantown: \"20875\",\n    \"glen burnie\": \"21060\",\n    greenbelt: \"20768\",\n    hagerstown: \"21741\",\n    hyattsville: \"20788\",\n    laurel: \"20709\",\n    rockville: \"20847\",\n    salisbury: \"21802\",\n    \"silver spring\": \"20907\",\n    towson: \"21252\",\n    \"upper marlboro\": \"20772\",\n    waldorf: \"20601\",\n  },\n  ME: {\n    auburn: \"04211\",\n    augusta: \"04333\",\n    freeport: \"04032\",\n    lewiston: \"04241\",\n    portland: \"04104\",\n  },\n  MI: {\n    ada: \"49355\",\n    \"ann arbor\": \"48109\",\n    \"battle creek\": \"49014\",\n    \"bay city\": \"48706\",\n    \"bloomfield hills\": \"48303\",\n    burton: \"48519\",\n    clarkston: \"48346\",\n    \"clinton township\": \"48036\",\n    dearborn: \"48120\",\n    detroit: \"48216\",\n    \"east lansing\": \"48823\",\n    farmington: \"48332\",\n    flint: \"48555\",\n    \"grand rapids\": \"49505\",\n    holland: \"49422\",\n    howell: \"48843\",\n    jackson: \"49204\",\n    kalamazoo: \"49001\",\n    kincheloe: \"49784\",\n    \"lake orion\": \"48362\",\n    lansing: \"48901\",\n    livonia: \"48150\",\n    midland: \"48670\",\n    \"mount pleasant\": \"48859\",\n    muskegon: \"49440\",\n    novi: \"48376\",\n    pontiac: \"48343\",\n    portage: \"49024\",\n    rochester: \"48308\",\n    \"royal oak\": \"48068\",\n    saginaw: \"48638\",\n    \"saint clair shores\": \"48081\",\n    southfield: \"48076\",\n    \"sterling heights\": \"48311\",\n    \"traverse city\": \"49685\",\n    troy: \"48098\",\n    utica: \"48316\",\n    warren: \"48397\",\n    waterford: \"48327\",\n    \"west bloomfield\": \"48324\",\n  },\n  MN: {\n    duluth: \"55801\",\n    \"eden prairie\": \"55344\",\n    \"grand rapids\": \"55730\",\n    loretto: \"55595\",\n    mankato: \"56002\",\n    \"maple plain\": \"55570\",\n    minneapolis: \"55401\",\n    moorhead: \"56561\",\n    norwood: \"55554\",\n    rochester: \"55905\",\n    \"saint cloud\": \"56302\",\n    \"saint paul\": \"55103\",\n    \"young america\": \"55550\",\n  },\n  MO: {\n    ballwin: \"63022\",\n    \"blue springs\": \"64013\",\n    \"cape girardeau\": \"63703\",\n    chesterfield: \"63006\",\n    columbia: \"65211\",\n    florissant: \"63033\",\n    independence: \"64050\",\n    \"jefferson city\": \"65102\",\n    joplin: \"64802\",\n    \"kansas city\": \"64121\",\n    \"lees summit\": \"64002\",\n    rolla: \"65402\",\n    \"saint charles\": \"63301\",\n    \"saint joseph\": \"64501\",\n    \"saint louis\": \"63108\",\n    springfield: \"65898\",\n  },\n  MS: {\n    biloxi: \"39534\",\n    brandon: \"39042\",\n    brookhaven: \"39601\",\n    clinton: \"39056\",\n    columbus: \"39704\",\n    greenville: \"38702\",\n    gulfport: \"39502\",\n    hattiesburg: \"39401\",\n    jackson: \"39205\",\n    laurel: \"39443\",\n    meridian: \"39303\",\n    natchez: \"39122\",\n    pascagoula: \"39567\",\n    tupelo: \"38801\",\n    vicksburg: \"39181\",\n  },\n  MT: {\n    billings: \"59103\",\n    bozeman: \"59715\",\n    butte: \"59701\",\n    \"great falls\": \"59401\",\n    helena: \"59625\",\n    kalispell: \"59901\",\n    missoula: \"59806\",\n  },\n  NC: {\n    apex: \"27502\",\n    asheboro: \"27203\",\n    asheville: \"28810\",\n    burlington: \"27216\",\n    cary: \"27513\",\n    \"chapel hill\": \"27515\",\n    charlotte: \"28204\",\n    clayton: \"27528\",\n    concord: \"28025\",\n    durham: \"27704\",\n    \"elizabeth city\": \"27909\",\n    fayetteville: \"28305\",\n    gastonia: \"28052\",\n    goldsboro: \"27532\",\n    greensboro: \"27402\",\n    greenville: \"27833\",\n    hendersonville: \"28791\",\n    hickory: \"28602\",\n    \"high point\": \"27262\",\n    jacksonville: \"28546\",\n    kannapolis: \"28083\",\n    kinston: \"28501\",\n    lexington: \"27293\",\n    lumberton: \"28358\",\n    matthews: \"28105\",\n    monroe: \"28111\",\n    \"new bern\": \"28563\",\n    raleigh: \"27611\",\n    \"rocky mount\": \"27802\",\n    \"rural hall\": \"27094\",\n    salisbury: \"28145\",\n    sanford: \"27330\",\n    shelby: \"28151\",\n    statesville: \"28677\",\n    wilmington: \"28403\",\n    wilson: \"27893\",\n    \"winston-salem\": \"27127\",\n  },\n  ND: {\n    bismarck: \"58501\",\n    fargo: \"58106\",\n    \"grand forks\": \"58206\",\n    jamestown: \"58401\",\n    minot: \"58707\",\n    wahpeton: \"58076\",\n    williston: \"58802\",\n  },\n  NE: {\n    bellevue: \"68005\",\n    \"grand island\": \"68803\",\n    kearney: \"68847\",\n    lincoln: \"68588\",\n    omaha: \"68131\",\n  },\n  NH: {\n    concord: \"03301\",\n    dover: \"03821\",\n    manchester: \"03105\",\n    nashua: \"03061\",\n    portsmouth: \"03802\",\n    rochester: \"03866\",\n    tilton: \"03298\",\n  },\n  NJ: {\n    \"atlantic city\": \"08404\",\n    camden: \"08103\",\n    \"cherry hill\": \"08034\",\n    clifton: \"07015\",\n    \"east orange\": \"07017\",\n    edison: \"08817\",\n    elizabeth: \"07201\",\n    \"jersey city\": \"07311\",\n    morristown: \"07960\",\n    \"new brunswick\": \"08901\",\n    newark: \"07103\",\n    paterson: \"07509\",\n    plainfield: \"07062\",\n    princeton: \"08541\",\n    \"toms river\": \"08755\",\n    trenton: \"08601\",\n    vineland: \"08360\",\n  },\n  NM: {\n    albuquerque: \"87103\",\n    farmington: \"87402\",\n    gallup: \"87301\",\n    hobbs: \"88240\",\n    \"las cruces\": \"88006\",\n    \"rio rancho\": \"87124\",\n    roswell: \"88202\",\n    \"santa fe\": \"87507\",\n  },\n  NV: {\n    \"carson city\": \"89711\",\n    elko: \"89802\",\n    fallon: \"89407\",\n    henderson: \"89002\",\n    \"incline village\": \"89451\",\n    \"las vegas\": \"89162\",\n    mesquite: \"89024\",\n    \"north las vegas\": \"89086\",\n    pahrump: \"89041\",\n    reno: \"89504\",\n    sparks: \"89434\",\n    \"the lakes\": \"89163\",\n  },\n  NY: {\n    albany: \"12201\",\n    astoria: \"11105\",\n    auburn: \"13022\",\n    bayside: \"11360\",\n    binghamton: \"13902\",\n    bronx: \"10460\",\n    brooklyn: \"11202\",\n    buffalo: \"14204\",\n    elmira: \"14901\",\n    endicott: \"13761\",\n    \"far rockaway\": \"11690\",\n    \"floral park\": \"11001\",\n    flushing: \"11354\",\n    \"garden city\": \"11531\",\n    \"great neck\": \"11021\",\n    hempstead: \"11551\",\n    hicksville: \"11802\",\n    holtsville: \"00501\",\n    ithaca: \"14853\",\n    jamaica: \"11436\",\n    keeseville: \"12911\",\n    liverpool: \"13088\",\n    \"long island city\": \"11120\",\n    melville: \"11760\",\n    \"mount vernon\": \"10551\",\n    \"new rochelle\": \"10802\",\n    \"new york\": \"10103\",\n    newburgh: \"12551\",\n    \"niagara falls\": \"14301\",\n    \"port washington\": \"11051\",\n    poughkeepsie: \"12602\",\n    \"queens village\": \"11428\",\n    rochester: \"14613\",\n    rome: \"13440\",\n    schenectady: \"12301\",\n    \"staten island\": \"10314\",\n    syracuse: \"13202\",\n    troy: \"12181\",\n    uniondale: \"11553\",\n    utica: \"13503\",\n    \"valley stream\": \"11582\",\n    \"white plains\": \"10601\",\n    yonkers: \"10701\",\n  },\n  OH: {\n    akron: \"44308\",\n    canton: \"44711\",\n    cincinnati: \"45201\",\n    cleveland: \"44114\",\n    columbus: \"43216\",\n    \"cuyahoga falls\": \"44221\",\n    dayton: \"45422\",\n    euclid: \"44123\",\n    groveport: \"43195\",\n    hamilton: \"45011\",\n    kent: \"44240\",\n    lima: \"45802\",\n    lorain: \"44052\",\n    mansfield: \"44903\",\n    massillon: \"44646\",\n    newark: \"43055\",\n    springfield: \"45502\",\n    toledo: \"43608\",\n    warren: \"44484\",\n    westerville: \"43081\",\n    youngstown: \"44503\",\n  },\n  OK: {\n    ardmore: \"73401\",\n    bartlesville: \"74006\",\n    \"broken arrow\": \"74013\",\n    claremore: \"74017\",\n    duncan: \"73533\",\n    edmond: \"73034\",\n    enid: \"73702\",\n    lawton: \"73507\",\n    muskogee: \"74403\",\n    norman: \"73071\",\n    \"oklahoma city\": \"73105\",\n    \"ponca city\": \"74601\",\n    shawnee: \"74802\",\n    stillwater: \"74077\",\n    tulsa: \"74119\",\n  },\n  OR: {\n    beaverton: \"97075\",\n    bend: \"97708\",\n    corvallis: \"97331\",\n    eugene: \"97401\",\n    \"grants pass\": \"97528\",\n    hillsboro: \"97124\",\n    \"klamath falls\": \"97602\",\n    portland: \"97268\",\n    salem: \"97311\",\n    springfield: \"97477\",\n  },\n  PA: {\n    allentown: \"18102\",\n    altoona: \"16603\",\n    bethlehem: \"18017\",\n    boyers: \"16020\",\n    butler: \"16003\",\n    \"camp hill\": \"17012\",\n    concordville: \"19331\",\n    easton: \"18043\",\n    emmaus: \"18098\",\n    erie: \"16512\",\n    greensburg: \"15601\",\n    hanover: \"17332\",\n    harrisburg: \"17105\",\n    irvine: \"16329\",\n    johnstown: \"15901\",\n    lancaster: \"17611\",\n    langhorne: \"19049\",\n    \"lehigh valley\": \"18001\",\n    levittown: \"19055\",\n    mckeesport: \"15131\",\n    media: \"19063\",\n    \"new castle\": \"16103\",\n    norristown: \"19403\",\n    philadelphia: \"19140\",\n    pittsburgh: \"15230\",\n    pittston: \"18640\",\n    reading: \"19601\",\n    scranton: \"18503\",\n    southeastern: \"19397\",\n    \"state college\": \"16804\",\n    \"valley forge\": \"19493\",\n    warren: \"16366\",\n    warrendale: \"15086\",\n    wayne: \"19080\",\n    \"west chester\": \"19381\",\n    \"wilkes barre\": \"18710\",\n    williamsport: \"17701\",\n    york: \"17403\",\n  },\n  RI: {\n    cranston: \"02920\",\n    pawtucket: \"02862\",\n    providence: \"02901\",\n    warwick: \"02887\",\n  },\n  SC: {\n    aiken: \"29804\",\n    anderson: \"29622\",\n    beaufort: \"29902\",\n    charleston: \"29403\",\n    clemson: \"29632\",\n    columbia: \"29215\",\n    conway: \"29526\",\n    easley: \"29640\",\n    florence: \"29506\",\n    \"fort mill\": \"29715\",\n    gaffney: \"29340\",\n    greenville: \"29601\",\n    greenwood: \"29648\",\n    greer: \"29652\",\n    \"hilton head island\": \"29926\",\n    lancaster: \"29720\",\n    lexington: \"29072\",\n    \"mount pleasant\": \"29464\",\n    \"myrtle beach\": \"29588\",\n    \"north augusta\": \"29861\",\n    \"north charleston\": \"29405\",\n    \"north myrtle beach\": \"29597\",\n    orangeburg: \"29115\",\n    \"rock hill\": \"29731\",\n    seneca: \"29679\",\n    spartanburg: \"29305\",\n    summerville: \"29486\",\n    sumter: \"29150\",\n    \"west columbia\": \"29169\",\n  },\n  SD: { \"rapid city\": \"57703\", \"sioux falls\": \"57107\" },\n  TN: {\n    bristol: \"37620\",\n    chattanooga: \"37401\",\n    clarksville: \"37040\",\n    cleveland: \"37320\",\n    cookeville: \"38502\",\n    cordova: \"38018\",\n    crossville: \"38557\",\n    franklin: \"37064\",\n    germantown: \"38138\",\n    greeneville: \"37744\",\n    jackson: \"38302\",\n    \"johnson city\": \"37605\",\n    kingsport: \"37660\",\n    knoxville: \"37927\",\n    lebanon: \"37088\",\n    maryville: \"37802\",\n    memphis: \"38108\",\n    millington: \"38055\",\n    morristown: \"37815\",\n    murfreesboro: \"37131\",\n    nashville: \"37224\",\n    sevierville: \"37862\",\n    shelbyville: \"37160\",\n  },\n  TX: {\n    abilene: \"79604\",\n    alpine: \"79831\",\n    amarillo: \"79106\",\n    arlington: \"76012\",\n    austin: \"73301\",\n    baytown: \"77521\",\n    beaumont: \"77702\",\n    bedford: \"76095\",\n    brownsville: \"78520\",\n    bryan: \"77806\",\n    carrollton: \"75007\",\n    \"college station\": \"77842\",\n    conroe: \"77305\",\n    \"corpus christi\": \"78405\",\n    corsicana: \"75151\",\n    cypress: \"77410\",\n    dallas: \"75222\",\n    \"del rio\": \"78840\",\n    denton: \"76204\",\n    duncanville: \"75116\",\n    edinburg: \"78542\",\n    \"el paso\": \"79910\",\n    \"flower mound\": \"75022\",\n    \"fort worth\": \"76101\",\n    frisco: \"75034\",\n    galveston: \"77550\",\n    garland: \"75046\",\n    gatesville: \"76596\",\n    georgetown: \"78627\",\n    \"grand prairie\": \"75051\",\n    greenville: \"75403\",\n    harlingen: \"78553\",\n    henderson: \"75653\",\n    houston: \"77202\",\n    humble: \"77347\",\n    huntsville: \"77343\",\n    irving: \"75039\",\n    katy: \"77491\",\n    killeen: \"76540\",\n    kingwood: \"77325\",\n    laredo: \"78041\",\n    leander: \"78646\",\n    lewisville: \"75057\",\n    longview: \"75607\",\n    lubbock: \"79409\",\n    lufkin: \"75915\",\n    magnolia: \"77353\",\n    marshall: \"75670\",\n    mcallen: \"78501\",\n    mckinney: \"75069\",\n    mesquite: \"75149\",\n    midland: \"79702\",\n    mission: \"78573\",\n    nacogdoches: \"75962\",\n    \"new braunfels\": \"78131\",\n    odessa: \"79768\",\n    orange: \"77630\",\n    palestine: \"75801\",\n    paris: \"75460\",\n    pasadena: \"77503\",\n    pearland: \"77581\",\n    plano: \"75075\",\n    \"port arthur\": \"77642\",\n    richardson: \"75080\",\n    richmond: \"77407\",\n    \"round rock\": \"78680\",\n    rowlett: \"75088\",\n    \"san angelo\": \"76902\",\n    \"san antonio\": \"78206\",\n    sherman: \"75091\",\n    spring: \"77380\",\n    \"sugar land\": \"77487\",\n    temple: \"76504\",\n    \"tennessee colony\": \"75880\",\n    texarkana: \"75504\",\n    \"texas city\": \"77590\",\n    tyler: \"75702\",\n    victoria: \"77903\",\n    waco: \"76707\",\n    waxahachie: \"75165\",\n    weatherford: \"76085\",\n    \"wichita falls\": \"76301\",\n  },\n  UT: {\n    clearfield: \"84015\",\n    logan: \"84321\",\n    ogden: \"84244\",\n    orem: \"84097\",\n    \"park city\": \"84068\",\n    provo: \"84606\",\n    \"saint george\": \"84770\",\n    \"salt lake city\": \"84115\",\n    sandy: \"84094\",\n    \"west jordan\": \"84088\",\n    \"west valley city\": \"84119\",\n  },\n  VA: {\n    abingdon: \"24212\",\n    alexandria: \"22313\",\n    arlington: \"22210\",\n    ashburn: \"20149\",\n    blacksburg: \"24062\",\n    bristol: \"24203\",\n    centreville: \"20121\",\n    chantilly: \"20151\",\n    charlottesville: \"22904\",\n    chesapeake: \"23326\",\n    danville: \"24543\",\n    dulles: \"20189\",\n    fairfax: \"22038\",\n    \"falls church\": \"22040\",\n    fredericksburg: \"22401\",\n    \"glen allen\": \"23060\",\n    hampton: \"23669\",\n    harrisonburg: \"22803\",\n    henrico: \"23228\",\n    herndon: \"20172\",\n    leesburg: \"20177\",\n    lynchburg: \"24506\",\n    manassas: \"20111\",\n    martinsville: \"24113\",\n    \"mc lean\": \"22106\",\n    merrifield: \"22116\",\n    midlothian: \"23114\",\n    \"newport news\": \"23608\",\n    norfolk: \"23513\",\n    petersburg: \"23804\",\n    portsmouth: \"23707\",\n    radford: \"24141\",\n    reston: \"20190\",\n    richmond: \"23218\",\n    roanoke: \"24001\",\n    salem: \"24155\",\n    springfield: \"22151\",\n    stafford: \"22554\",\n    sterling: \"20163\",\n    suffolk: \"23432\",\n    vienna: \"22181\",\n    \"virginia beach\": \"23460\",\n    warrenton: \"20186\",\n    williamsburg: \"23186\",\n    winchester: \"22601\",\n    woodbridge: \"22194\",\n    yorktown: \"23692\",\n  },\n  VT: {\n    brattleboro: \"05302\",\n    burlington: \"05402\",\n    colchester: \"05449\",\n    montpelier: \"05604\",\n  },\n  WA: {\n    auburn: \"98002\",\n    bellevue: \"98005\",\n    bellingham: \"98227\",\n    bothell: \"98021\",\n    bremerton: \"98337\",\n    everett: \"98203\",\n    \"federal way\": \"98003\",\n    \"gig harbor\": \"98332\",\n    kennewick: \"99336\",\n    kent: \"98030\",\n    kirkland: \"98033\",\n    lakewood: \"98496\",\n    lynnwood: \"98037\",\n    olympia: \"98504\",\n    puyallup: \"98373\",\n    redmond: \"98052\",\n    renton: \"98055\",\n    seattle: \"98111\",\n    snohomish: \"98290\",\n    spokane: \"99210\",\n    tacoma: \"98411\",\n    vancouver: \"98661\",\n    yakima: \"98907\",\n  },\n  WI: {\n    appleton: \"54913\",\n    brookfield: \"53008\",\n    \"eau claire\": \"54702\",\n    \"fond du lac\": \"54936\",\n    \"green bay\": \"54304\",\n    janesville: \"53547\",\n    kenosha: \"53141\",\n    \"la crosse\": \"54603\",\n    madison: \"53701\",\n    marshfield: \"54404\",\n    milwaukee: \"53233\",\n    oshkosh: \"54904\",\n    racine: \"53407\",\n    sheboygan: \"53081\",\n    \"stevens point\": \"54492\",\n    waukesha: \"53187\",\n    wausau: \"54401\",\n  },\n  WV: {\n    charleston: \"25321\",\n    clarksburg: \"26301\",\n    huntington: \"25706\",\n    martinsburg: \"25402\",\n    \"mineral wells\": \"26120\",\n    morgantown: \"26502\",\n    parkersburg: \"26102\",\n  },\n  WY: {\n    casper: \"82601\",\n    cheyenne: \"82002\",\n    gillette: \"82716\",\n    laramie: \"82072\",\n  },\n};\n\n// Lowercases the city and spells out the abbreviations the table keys spell out.\nfunction normalizeCity(city) {\n  return city\n    .toLowerCase()\n    .trim()\n    .replace(/^(st|ste)\\.?\\s+/, \"saint \")\n    .replace(/^ft\\.?\\s+/, \"fort \")\n    .replace(/^mt\\.?\\s+/, \"mount \")\n    .replace(/\\s+/g, \" \");\n}\n\n// Sets an input's value the way a user typing would, so the page's form\n// framework registers it.\nconst valueSetter = Object.getOwnPropertyDescriptor(\n  HTMLInputElement.prototype,\n  \"value\",\n).set;\n\nconst address = (userProfile.addresses || [])[0] || {};\nconst city = userProfile.city || address.city || \"\";\nconst state = userProfile.state || address.state || \"\";\nconst zip = (ZIP_BY_STATE[state] || {})[normalizeCity(city)];\nconst input = root.querySelector(\"#zip\");\n\nif (zip && input) {\n  valueSetter.call(input, zip);\n  for (const type of [\"input\", \"change\"]) {\n    input.dispatchEvent(new Event(type, { bubbles: true }));\n  }\n}\n",
+          "id": "5acb6d93-8971-47f5-ad46-46a0105befdb"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": ".//input[@name='cf-turnstile-response' and @value and @value != '']",
+              "parent": ".form__captcha"
+            }
+          ],
+          "id": "7e5fd798-697d-4e29-89ba-2c0410ed449f"
+        },
+        {
+          "actionType": "click",
+          "elements": [
+            {
+              "type": "button",
+              "selector": ".//button[@type='submit']"
+            }
+          ],
+          "id": "f270438d-d281-462b-8e88-4e5bb9859df0"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "#email-address"
+            }
+          ],
+          "id": "8cbd6dca-ae65-4997-9dac-2c0eed8ae9f5"
+        },
+        {
+          "actionType": "generateEmail",
+          "id": "9f287d3e-6016-4c8d-bdc3-dd00839ebcc9"
+        },
+        {
+          "actionType": "fillForm",
+          "selector": ".form-contact-help form",
+          "dataSource": "fetchedEmail",
+          "elements": [
+            {
+              "type": "email",
+              "selector": "#email-address"
+            }
+          ],
+          "id": "4971614d-ca65-4eb7-bedc-83fd689eb6e4"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": ".//input[@name='cf-turnstile-response' and @value and @value != '']",
+              "parent": ".form__captcha"
+            }
+          ],
+          "id": "d08c60aa-71d9-4aab-85e8-bf406c1503ff"
+        },
+        {
+          "actionType": "click",
+          "elements": [
+            {
+              "type": "button",
+              "selector": "#continue-button"
+            }
+          ],
+          "id": "c9b1b3ac-f508-45a8-86af-e598adc3dd99"
+        },
+        {
+          "actionType": "getEmailData",
+          "pollingTime": 3,
+          "extract": [
+            "verificationCode"
+          ],
+          "id": "b0d8cab4-8ca3-42a6-a756-402d37157019"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "#unique-code"
+            }
+          ],
+          "id": "c163e4e0-88a8-4ae4-9875-addb77e3697d"
+        },
+        {
+          "actionType": "fillForm",
+          "selector": ".form-contact-help form",
+          "dataSource": "emailData",
+          "elements": [
+            {
+              "type": "verificationCode",
+              "selector": "#unique-code"
+            }
+          ],
+          "id": "2f6548a0-26a2-4d9d-9c1d-6b23fcc20b17"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": ".//input[@name='cf-turnstile-response' and @value and @value != '']",
+              "parent": ".form__captcha"
+            }
+          ],
+          "id": "3e80577e-4ca9-4dac-b45d-1e331298aaf8"
+        },
+        {
+          "actionType": "click",
+          "elements": [
+            {
+              "type": "button",
+              "selector": "#continue-button"
+            }
+          ],
+          "id": "5978bd7f-b765-4781-ace6-428896af26f2"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": ".section__head h1"
+            },
+            {
+              "type": "text",
+              "selector": ".section__head h1",
+              "expect": "Select Data for Removal"
+            }
+          ],
+          "id": "96ef8099-dd4a-43c3-8307-2473dcca7742"
+        },
+        {
+          "actionType": "extract",
+          "selector": ".result-item",
+          "noResultsSelector": "//h1[contains(., 'Sorry, we were unable to find any results')]",
+          "profile": {
+            "name": {
+              "selector": "h2"
+            },
+            "age": {
+              "selector": ".//p[contains(., 'Age')]",
+              "afterText": "Age: "
+            },
+            "addressCityStateList": {
+              "selector": ".//p[contains(., 'Location')]//following-sibling::ul[contains(@class, 'result-list')]//li",
+              "findElements": true
+            },
+            "relativesList": {
+              "selector": ".//p[contains(., 'Relatives')]//following-sibling::ul[contains(@class, 'result-list')]//li",
+              "findElements": true
+            },
+            "profileUrl": {
+              "identifierType": "hash"
+            }
+          },
+          "id": "4a29952b-0049-4bcf-a19e-808fd3adc640"
+        }
+      ]
+    },
+    {
+      "stepType": "optOut",
+      "optOutType": "parentSiteOptOut",
+      "actions": []
+    }
+  ],
+  "schedulingConfig": {
+    "retryError": 48,
+    "confirmOptOutScan": 72,
+    "maintenanceScan": 120,
+    "maxAttempts": -1
+  },
+  "removedAt": null
+}

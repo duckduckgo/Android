@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.sync.impl.AccountErrorCodes.ALREADY_SIGNED_IN
 import com.duckduckgo.sync.impl.ConnectedDevice
 import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.Result
@@ -101,6 +102,8 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
             }
 
             if (syncAccountRepository.isSignedIn()) {
+                // We still show the recovery code, but this backup created nothing, so we end the attempt as already_signed_in.
+                syncSetupWideEvent.onUnifiedAlreadySignedIn()
                 getDeviceAndFinish()
             } else {
                 when (val result = syncAccountRepository.createAccount()) {
@@ -112,7 +115,11 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
 
                     is Result.Error -> {
                         syncSetupWideEvent.onAccountCreationFailed()
-                        syncSetupWideEvent.onUnifiedAccountCreationFailed()
+                        if (result.code == ALREADY_SIGNED_IN.code) {
+                            syncSetupWideEvent.onUnifiedAlreadySignedIn()
+                        } else {
+                            syncSetupWideEvent.onUnifiedAccountCreationFailed()
+                        }
                         _commands.send(
                             Command.ShowError(
                                 R.string.sync_simplified_error_dialog_create_account_body,

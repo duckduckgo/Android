@@ -66,6 +66,11 @@ class PreviousSessionReadyActivity : DuckDuckGoActivity() {
             "Missing intent extra: '$ORIGINAL_FLOW_EXTRA_KEY'"
         }
 
+    private val setupLaunchSource
+        get() = requireNotNull(intent.getStringExtra(LAUNCH_SOURCE_EXTRA_KEY)) {
+            "Missing intent extra: '$LAUNCH_SOURCE_EXTRA_KEY'"
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -124,14 +129,14 @@ class PreviousSessionReadyActivity : DuckDuckGoActivity() {
             is Command.SetResumeResult -> {
                 setResult(
                     PreviousSessionReadyContract.RESULT_RESUME,
-                    PreviousSessionReadyContract.resumeResultIntent(command.recoveryCode),
+                    PreviousSessionReadyContract.resumeResultIntent(command.recoveryCode, setupLaunchSource),
                 )
             }
 
             is Command.SetContinueSetupResult -> {
                 setResult(
                     PreviousSessionReadyContract.RESULT_CONTINUE_SETUP,
-                    PreviousSessionReadyContract.continueSetupResultIntent(syncEntryPoint),
+                    PreviousSessionReadyContract.continueSetupResultIntent(syncEntryPoint, setupLaunchSource),
                 )
             }
 
@@ -151,13 +156,16 @@ class PreviousSessionReadyActivity : DuckDuckGoActivity() {
 
     companion object {
         private const val ORIGINAL_FLOW_EXTRA_KEY = "original_flow"
+        private const val LAUNCH_SOURCE_EXTRA_KEY = "launch_source"
 
         fun intent(
             context: Context,
             syncEntryPoint: SyncEntryPoint,
+            launchSource: String,
         ): Intent {
             return Intent(context, PreviousSessionReadyActivity::class.java).apply {
                 putExtra(ORIGINAL_FLOW_EXTRA_KEY, syncEntryPoint)
+                putExtra(LAUNCH_SOURCE_EXTRA_KEY, launchSource)
             }
         }
     }

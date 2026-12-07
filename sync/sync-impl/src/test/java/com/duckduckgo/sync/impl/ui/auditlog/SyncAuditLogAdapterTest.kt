@@ -97,7 +97,7 @@ class SyncAuditLogAdapterTest {
 
         assertEquals(2, items.size)
         assertEquals(listOf("Most recently synced or removed devices:"), items[0].texts())
-        assertEquals(listOf("Device activity is temporarily unavailable"), items[1].texts())
+        assertEquals(listOf("Device activity is temporarily unavailable."), items[1].texts())
         assertNotNull(items[1].findViewById<ImageView>(CommonR.id.leadingIcon).drawable)
         assertFalse(items[1].isClickable)
     }
@@ -115,7 +115,7 @@ class SyncAuditLogAdapterTest {
         val items = itemViews(Content.ONLY_THIS_DEVICE)
 
         assertEquals(2, items.size)
-        assertEquals(listOf("Only this device is synced"), items[1].texts())
+        assertEquals(listOf("Only this device is synced."), items[1].texts())
     }
 
     @Test

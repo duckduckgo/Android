@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Olvasd be a QR-kódot a szinkronizáláshoz</string>
     <string name="sync_simplified_scanner_camera_header_body">Nyisd meg a <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b>\n<annotation type="gap">\n</annotation>alkalmazást, és lépj a <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Szinkronizálás másik eszközzel</annotation> menüpontra</string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Nyisd meg a <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b> alkalmazást\n<annotation type="gap">\n</annotation>lépj a megnyitandó <b><annotation type="url">%1$s</annotation></b> URL-re</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Nyisd meg a <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo asztali verzióját</annotation></b>\n<annotation type="gap">\n</annotation>a QR-kód megjelenítéséhez nyisd meg a következő webcímet: <b><annotation type="url">%1$s</annotation></b>.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Értem</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">A DuckDuckGónak hozzá kell férnie a kamerádhoz.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">A QR-kód beolvasásához kamera-hozzáférési engedély szükséges.</string>
@@ -358,4 +358,60 @@
     <string name="sync_passwords_multi_device_promo_message">A Sync &amp; Backup engedélyezve van ezen az eszközön.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Csatlakozás</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Alkalmazás letöltése</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Eszköztevékenység</string>
+    <string name="syncAuditLogListLabel">Legutóbb szinkronizált vagy eltávolított eszközök:</string>
+    <string name="syncAuditLogErrorV2">Az eszköztevékenységek átmenetileg nem érhetők el.</string>
+    <string name="syncAuditLogLoadMoreError">A régebbi tevékenység átmenetileg nem érhető el. Koppints az újrapróbálkozáshoz.</string>
+    <string name="syncAuditLogEmpty">Nincs legutóbbi tevékenységed</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Csak ez az eszköz van szinkronizálva.</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Szinkronizálva</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Eltávolítva</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Új szinkronizált eszköz</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Új szinkronizált eszközök</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">Ez a telefon a következőkkel szinkronizált: %1$s.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s és %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s és %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s és további %2$d</item>
+        <item quantity="other">%1$s és további %2$d</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Tevékenység áttekintése</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Új szinkronizált eszközök</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Új szinkronizált eszköz</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Új szinkronizált eszközök</string>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Ez a telefon egy másik eszközzel szinkronizálódott.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Ez a telefon %1$d eszközzel szinkronizálódott.</item>
+        <item quantity="other">Ez a telefon %1$d eszközzel szinkronizálódott.</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Épp most</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">%1$d perccel ezelőtt</item>
+        <item quantity="other">%1$d perccel ezelőtt</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">%1$d órával ezelőtt</item>
+        <item quantity="other">%1$d órával ezelőtt</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">%1$d nappal ezelőtt</item>
+        <item quantity="other">%1$d nappal ezelőtt</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">%1$d hónappal ezelőtt</item>
+        <item quantity="other">%1$d hónappal ezelőtt</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">%1$d évvel ezelőtt</item>
+        <item quantity="other">%1$d évvel ezelőtt</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Értesítés az új kapcsolatokról</string>
+    <string name="syncNewLoginNotificationsDescription">Értesítést kapsz, valahányszor új eszköz kerül hozzáadásra a Sync &amp; Backup szolgáltatáshoz.</string>
+    <string name="syncNewLoginNotificationsEnable">Értesítések engedélyezése</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">Értesítési engedélyt igényel a DuckDuckGo számára</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Az új eszköz értesítéseinek bekapcsolásához engedélyezd a DuckDuckGo értesítéseit a rendszerbeállításokban.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Beállítások megnyitása…</string>
 </resources>

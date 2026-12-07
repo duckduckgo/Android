@@ -18,6 +18,7 @@ package com.duckduckgo.pir.impl.wideevents
 
 import android.annotation.SuppressLint
 import android.database.sqlite.SQLiteException
+import androidx.core.app.NotificationManagerCompat
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
@@ -52,6 +53,7 @@ import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_LAS
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_NOTIFICATIONS_PERMISSION_GRANTED
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_POWER_SAVING
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_PROFILE_QUERIES_COUNT
+import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_RENDERER_GONE_RECOVERY_STATE
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_SCAN_WEBVIEW_SIZE_STATE
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_SCHEDULING
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEventImpl.Companion.KEY_TOTAL_OPT_OUT_JOBS
@@ -75,6 +77,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -92,6 +95,9 @@ class PirScanWideEventTest {
     val coroutineRule = CoroutineTestRule()
 
     private val wideEventClient: WideEventClient = mock()
+    private val notificationManagerCompat: NotificationManagerCompat = mock {
+        on { areNotificationsEnabled() } doReturn true
+    }
 
     // Controllable monotonic clock. Defaults to 0 so steps record elapsed "0" unless a test advances it.
     private val timeProvider = FakeTimeProvider()
@@ -113,6 +119,7 @@ class PirScanWideEventTest {
             pirRemoteFeatures = pirRemoteFeatures,
             dispatchers = coroutineRule.testDispatcherProvider,
             currentTimeProvider = timeProvider,
+            notificationManagerCompat = notificationManagerCompat,
         )
         // Force scheduled runs to be sampled in by default so scheduled tests fire deterministically.
         testee.sampleScheduledIn = { true }
@@ -127,7 +134,6 @@ class PirScanWideEventTest {
         isPowerSavingEnabled: Boolean = false,
         isVpnConnected: Boolean = false,
         batteryOptimizationsEnabled: Boolean = false,
-        notificationsPermissionGranted: Boolean = true,
         isTrackerBlockingEnabled: Boolean = false,
         isFreeScan: Boolean = false,
     ) {
@@ -140,9 +146,49 @@ class PirScanWideEventTest {
             isPowerSavingEnabled = isPowerSavingEnabled,
             isVpnConnected = isVpnConnected,
             batteryOptimizationsEnabled = batteryOptimizationsEnabled,
-            notificationsPermissionGranted = notificationsPermissionGranted,
             isTrackerBlockingEnabled = isTrackerBlockingEnabled,
             isFreeScan = isFreeScan,
+        )
+    }
+
+    @Test
+    fun whenNotificationsEnabledAfterRunStartedThenNextStepReportsThemGranted() = runTest {
+        whenever(notificationManagerCompat.areNotificationsEnabled()).thenReturn(false)
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(1L))
+        runStarted(PirExecutionType.MANUAL_INITIAL, 1, 1, 10)
+
+        whenever(notificationManagerCompat.areNotificationsEnabled()).thenReturn(true)
+        testee.onScanJobCompleted(PirExecutionType.MANUAL_INITIAL)
+
+        verify(wideEventClient).flowStart(
+            name = eq(WIDE_EVENT_NAME_MANUAL),
+            flowEntryPoint = any(),
+            metadata = argThat { this[KEY_NOTIFICATIONS_PERMISSION_GRANTED] == "false" },
+            cleanupPolicy = any(),
+            samplingProbability = any(),
+            definition = any(),
+        )
+        verify(wideEventClient).flowStep(
+            wideEventId = eq(1L),
+            stepName = eq("progress_10"),
+            success = eq(true),
+            metadata = argThat { this[KEY_NOTIFICATIONS_PERMISSION_GRANTED] == "true" },
+        )
+    }
+
+    @Test
+    fun whenNotificationsEnabledAfterRunStartedThenFailedFlowReportsThemGranted() = runTest {
+        whenever(notificationManagerCompat.areNotificationsEnabled()).thenReturn(false)
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(1L))
+        runStarted(PirExecutionType.MANUAL_INITIAL, 1, 1, 10)
+
+        whenever(notificationManagerCompat.areNotificationsEnabled()).thenReturn(true)
+        testee.onRunFailed(PirExecutionType.MANUAL_INITIAL, FailureReason.UNKNOWN_ERROR)
+
+        verify(wideEventClient).flowFinish(
+            wideEventId = eq(1L),
+            status = eq(FlowStatus.Failure(reason = "unknown_error")),
+            metadata = argThat { this[KEY_NOTIFICATIONS_PERMISSION_GRANTED] == "true" },
         )
     }
 
@@ -188,10 +234,11 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "disabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
-            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2)),
+            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3)),
         )
     }
 
@@ -207,7 +254,7 @@ class PirScanWideEventTest {
             metadata = argThat { this[KEY_FREE_SCAN] == "true" },
             cleanupPolicy = any(),
             samplingProbability = any(),
-            definition = eq(WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2))),
+            definition = eq(WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3))),
         )
     }
 
@@ -224,6 +271,24 @@ class PirScanWideEventTest {
             name = any(),
             flowEntryPoint = any(),
             metadata = argThat { this[KEY_SCHEDULING] == SCHEDULING_QUEUE },
+            cleanupPolicy = any(),
+            samplingProbability = any(),
+            definition = any(),
+        )
+    }
+
+    @SuppressLint("DenyListedApi")
+    @Test
+    fun whenRunStartedWithRendererGoneRecoveryEnabledThenRendererGoneRecoveryStateIsEnabled() = runTest {
+        pirRemoteFeatures.rendererGoneRecovery().setRawStoredState(Toggle.State(true))
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(14L))
+
+        runStarted(PirExecutionType.MANUAL_INITIAL, 1, 5, 5)
+
+        verify(wideEventClient).flowStart(
+            name = any(),
+            flowEntryPoint = any(),
+            metadata = argThat { this[KEY_RENDERER_GONE_RECOVERY_STATE] == "enabled" },
             cleanupPolicy = any(),
             samplingProbability = any(),
             definition = any(),
@@ -318,7 +383,6 @@ class PirScanWideEventTest {
             isPowerSavingEnabled = true,
             isVpnConnected = true,
             batteryOptimizationsEnabled = false,
-            notificationsPermissionGranted = true,
             isTrackerBlockingEnabled = true,
             isFreeScan = false,
         )
@@ -340,16 +404,17 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "enabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
-            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2)),
+            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3)),
         )
         verify(wideEventClient).flowStep(
             wideEventId = 123L,
             stepName = STEP_STARTED,
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to STEP_STARTED),
+            metadata = mapOf(KEY_LAST_STEP to STEP_STARTED, KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         // The two total-duration intervals open with the wider per-run buckets.
         verify(wideEventClient).intervalStart(
@@ -393,10 +458,11 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "disabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
-            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2)),
+            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3)),
         )
     }
 
@@ -425,10 +491,11 @@ class PirScanWideEventTest {
                 KEY_TRACKER_BLOCKING_STATE to "disabled",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
                 KEY_FREE_SCAN to "false",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
-            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2)),
+            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3)),
         )
     }
 
@@ -454,19 +521,19 @@ class PirScanWideEventTest {
             wideEventId = 11L,
             stepName = "progress_50",
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to "progress_50", KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to "progress_50", KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).flowStep(
             wideEventId = 22L,
             stepName = "progress_30",
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to "progress_30", KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to "progress_30", KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).flowStep(
             wideEventId = 22L,
             stepName = STEP_SCAN_COMPLETED,
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to STEP_SCAN_COMPLETED, KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to STEP_SCAN_COMPLETED, KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).flowFinish(
             wideEventId = 22L,
@@ -493,7 +560,7 @@ class PirScanWideEventTest {
             wideEventId = 42L,
             stepName = "progress_90",
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to "progress_90", KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to "progress_90", KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -529,7 +596,11 @@ class PirScanWideEventTest {
                 wideEventId = 44L,
                 stepName = "progress_${decile * 10}",
                 success = true,
-                metadata = mapOf(KEY_LAST_STEP to "progress_${decile * 10}", KEY_LAST_STEP_ELAPSED to "0"),
+                metadata = mapOf(
+                    KEY_LAST_STEP to "progress_${decile * 10}",
+                    KEY_LAST_STEP_ELAPSED to "0",
+                    KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true",
+                ),
             )
         }
     }
@@ -548,7 +619,7 @@ class PirScanWideEventTest {
             wideEventId = 789L,
             stepName = STEP_STARTED,
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to STEP_STARTED),
+            metadata = mapOf(KEY_LAST_STEP to STEP_STARTED, KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).intervalStart(
             wideEventId = 789L,
@@ -590,7 +661,7 @@ class PirScanWideEventTest {
         order.verify(wideEventClient).flowFinish(
             wideEventId = 100L,
             status = FlowStatus.Cancelled,
-            metadata = mapOf(KEY_CANCELLATION_REASON to "superseded_by_new_run"),
+            metadata = mapOf(KEY_CANCELLATION_REASON to "superseded_by_new_run", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -613,7 +684,7 @@ class PirScanWideEventTest {
         order.verify(wideEventClient).flowFinish(
             wideEventId = 101L,
             status = FlowStatus.Cancelled,
-            metadata = mapOf(KEY_CANCELLATION_REASON to "superseded_by_profile_edit"),
+            metadata = mapOf(KEY_CANCELLATION_REASON to "superseded_by_profile_edit", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -636,7 +707,7 @@ class PirScanWideEventTest {
         order.verify(wideEventClient).flowFinish(
             wideEventId = 102L,
             status = FlowStatus.Cancelled,
-            metadata = mapOf(KEY_CANCELLATION_REASON to "superseded_by_new_run"),
+            metadata = mapOf(KEY_CANCELLATION_REASON to "superseded_by_new_run", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -657,13 +728,13 @@ class PirScanWideEventTest {
             wideEventId = 70L,
             stepName = STEP_STARTED,
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to STEP_STARTED),
+            metadata = mapOf(KEY_LAST_STEP to STEP_STARTED, KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).flowStep(
             wideEventId = 70L,
             stepName = "progress_50",
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to "progress_50", KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to "progress_50", KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -682,7 +753,11 @@ class PirScanWideEventTest {
                 wideEventId = 1L,
                 stepName = "progress_${decile * 10}",
                 success = true,
-                metadata = mapOf(KEY_LAST_STEP to "progress_${decile * 10}", KEY_LAST_STEP_ELAPSED to "0"),
+                metadata = mapOf(
+                    KEY_LAST_STEP to "progress_${decile * 10}",
+                    KEY_LAST_STEP_ELAPSED to "0",
+                    KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true",
+                ),
             )
         }
     }
@@ -701,31 +776,31 @@ class PirScanWideEventTest {
             wideEventId = 1L,
             stepName = "progress_20",
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to "progress_20", KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to "progress_20", KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).flowStep(
             wideEventId = 1L,
             stepName = "progress_40",
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to "progress_40", KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to "progress_40", KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).flowStep(
             wideEventId = 1L,
             stepName = "progress_60",
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to "progress_60", KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to "progress_60", KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).flowStep(
             wideEventId = 1L,
             stepName = "progress_80",
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to "progress_80", KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to "progress_80", KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).flowStep(
             wideEventId = 1L,
             stepName = "progress_90",
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to "progress_90", KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to "progress_90", KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient, never()).flowStep(any(), eq("progress_10"), any(), any())
         verify(wideEventClient, never()).flowStep(any(), eq("progress_30"), any(), any())
@@ -749,14 +824,14 @@ class PirScanWideEventTest {
             wideEventId = 7L,
             stepName = "progress_90",
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to "progress_90", KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to "progress_90", KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).intervalEnd(wideEventId = 7L, key = "decile_0_10_duration_ms_bucketed")
         verify(wideEventClient).flowStep(
             wideEventId = 7L,
             stepName = STEP_SCAN_COMPLETED,
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to STEP_SCAN_COMPLETED, KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to STEP_SCAN_COMPLETED, KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         // The scan-phase total ends at scan_completed; the end-to-end total stays open until finish.
         verify(wideEventClient).intervalEnd(wideEventId = 7L, key = INTERVAL_TOTAL_SCAN_DURATION)
@@ -811,7 +886,7 @@ class PirScanWideEventTest {
             wideEventId = 2L,
             stepName = STEP_SCAN_COMPLETED,
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to STEP_SCAN_COMPLETED, KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to STEP_SCAN_COMPLETED, KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -830,7 +905,7 @@ class PirScanWideEventTest {
             wideEventId = 3L,
             stepName = STEP_OPT_OUT_STARTED,
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to STEP_OPT_OUT_STARTED, KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to STEP_OPT_OUT_STARTED, KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         order.verify(wideEventClient).intervalStart(
             wideEventId = 3L,
@@ -854,7 +929,7 @@ class PirScanWideEventTest {
             wideEventId = 4L,
             stepName = STEP_OPT_OUT_COMPLETED,
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to STEP_OPT_OUT_COMPLETED, KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to STEP_OPT_OUT_COMPLETED, KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).flowFinish(
             wideEventId = 4L,
@@ -877,7 +952,7 @@ class PirScanWideEventTest {
             wideEventId = 5L,
             stepName = STEP_OPT_OUT_SKIPPED,
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to STEP_OPT_OUT_SKIPPED, KEY_LAST_STEP_ELAPSED to "0"),
+            metadata = mapOf(KEY_LAST_STEP to STEP_OPT_OUT_SKIPPED, KEY_LAST_STEP_ELAPSED to "0", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         verify(wideEventClient).flowFinish(
             wideEventId = 5L,
@@ -953,6 +1028,7 @@ class PirScanWideEventTest {
         order.verify(wideEventClient).flowFinish(
             wideEventId = 72L,
             status = FlowStatus.Failure(reason = "unknown_error"),
+            metadata = mapOf(KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -969,6 +1045,7 @@ class PirScanWideEventTest {
         verify(wideEventClient).flowFinish(
             wideEventId = 6L,
             status = FlowStatus.Failure(reason = "no_active_brokers"),
+            metadata = mapOf(KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -986,7 +1063,7 @@ class PirScanWideEventTest {
         verify(wideEventClient).flowFinish(
             wideEventId = 8L,
             status = FlowStatus.Cancelled,
-            metadata = mapOf(KEY_CANCELLATION_REASON to "work_stopped"),
+            metadata = mapOf(KEY_CANCELLATION_REASON to "work_stopped", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -1006,6 +1083,7 @@ class PirScanWideEventTest {
         order.verify(wideEventClient).flowFinish(
             wideEventId = 60L,
             status = FlowStatus.Failure(reason = "unknown_error"),
+            metadata = mapOf(KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -1026,6 +1104,7 @@ class PirScanWideEventTest {
         order.verify(wideEventClient).flowFinish(
             wideEventId = 61L,
             status = FlowStatus.Failure(reason = "unknown_error"),
+            metadata = mapOf(KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -1044,7 +1123,7 @@ class PirScanWideEventTest {
         order.verify(wideEventClient).flowFinish(
             wideEventId = 62L,
             status = FlowStatus.Cancelled,
-            metadata = mapOf(KEY_CANCELLATION_REASON to "work_stopped"),
+            metadata = mapOf(KEY_CANCELLATION_REASON to "work_stopped", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -1065,7 +1144,7 @@ class PirScanWideEventTest {
         order.verify(wideEventClient).flowFinish(
             wideEventId = 63L,
             status = FlowStatus.Cancelled,
-            metadata = mapOf(KEY_CANCELLATION_REASON to "work_stopped"),
+            metadata = mapOf(KEY_CANCELLATION_REASON to "work_stopped", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -1082,7 +1161,7 @@ class PirScanWideEventTest {
         verify(wideEventClient).flowFinish(
             wideEventId = 80L,
             status = FlowStatus.Cancelled,
-            metadata = mapOf(KEY_CANCELLATION_REASON to "profile_deleted"),
+            metadata = mapOf(KEY_CANCELLATION_REASON to "profile_deleted", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -1108,7 +1187,7 @@ class PirScanWideEventTest {
         verify(wideEventClient).flowFinish(
             wideEventId = 555L,
             status = FlowStatus.Cancelled,
-            metadata = mapOf(KEY_CANCELLATION_REASON to "profile_deleted"),
+            metadata = mapOf(KEY_CANCELLATION_REASON to "profile_deleted", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -1130,15 +1209,16 @@ class PirScanWideEventTest {
                 KEY_WEB_VIEW_COUNT to "0",
                 KEY_SCHEDULING to SCHEDULING_QUEUE,
                 KEY_SCAN_WEBVIEW_SIZE_STATE to "disabled",
+                KEY_RENDERER_GONE_RECOVERY_STATE to "disabled",
             ),
             cleanupPolicy = CleanupPolicy.OnTimeout(duration = 8.hours, flowStatus = FlowStatus.Unknown),
-            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2)),
+            definition = WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 3)),
         )
         order.verify(wideEventClient).flowStep(
             wideEventId = 90L,
             stepName = STEP_STARTED,
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to STEP_STARTED),
+            metadata = mapOf(KEY_LAST_STEP to STEP_STARTED, KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         order.verify(wideEventClient).flowFinish(
             wideEventId = 90L,
@@ -1169,7 +1249,7 @@ class PirScanWideEventTest {
         verify(wideEventClient).flowFinish(
             wideEventId = 300L,
             status = FlowStatus.Cancelled,
-            metadata = mapOf(KEY_CANCELLATION_REASON to "subscription_expired"),
+            metadata = mapOf(KEY_CANCELLATION_REASON to "subscription_expired", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -1239,6 +1319,7 @@ class PirScanWideEventTest {
         verify(wideEventClient).flowFinish(
             wideEventId = 99L,
             status = FlowStatus.Failure(reason = "io_exception"),
+            metadata = mapOf(KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -1348,14 +1429,14 @@ class PirScanWideEventTest {
             wideEventId = 73L,
             stepName = "progress_10",
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to "progress_10", KEY_LAST_STEP_ELAPSED to "60000"),
+            metadata = mapOf(KEY_LAST_STEP to "progress_10", KEY_LAST_STEP_ELAPSED to "60000", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
         // The initial 'started' step omits elapsed (it is ~0 and carries no signal).
         verify(wideEventClient).flowStep(
             wideEventId = 73L,
             stepName = STEP_STARTED,
             success = true,
-            metadata = mapOf(KEY_LAST_STEP to STEP_STARTED),
+            metadata = mapOf(KEY_LAST_STEP to STEP_STARTED, KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
@@ -1376,12 +1457,89 @@ class PirScanWideEventTest {
         verify(wideEventClient).flowFinish(
             wideEventId = 50L,
             status = FlowStatus.Failure(reason = "renderer_gone"),
-            metadata = mapOf("did_crash" to "false"),
+            metadata = mapOf("did_crash" to "false", KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 
     @Test
-    fun whenRunFailedWithoutDidCrashThenFlowFinishedWithEmptyMetadata() = runTest {
+    fun whenRendererGoneRecoveredThenRendererGoneStepRecordedWithDidCrash() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(52L))
+        timeProvider.elapsed = 1_000
+        runStarted(PirExecutionType.SCHEDULED, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 10)
+
+        timeProvider.elapsed = 41_000
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.SCHEDULED, didCrash = true)
+
+        verify(wideEventClient).flowStep(
+            wideEventId = 52L,
+            stepName = "renderer_gone",
+            success = true,
+            metadata = mapOf(
+                KEY_LAST_STEP to "renderer_gone",
+                KEY_LAST_STEP_ELAPSED to "30000",
+                KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true",
+                "did_crash" to "true",
+            ),
+        )
+    }
+
+    @Test
+    fun whenRendererGoneRecoveredTwiceThenRendererGoneStepRecordedOnce() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(53L))
+        runStarted(PirExecutionType.MANUAL_INITIAL, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 10)
+
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = true)
+
+        verify(wideEventClient, times(1)).flowStep(eq(53L), eq("renderer_gone"), any(), any())
+    }
+
+    @Test
+    fun whenRendererGoneRecoveredInANewRunThenRendererGoneStepRecordedAgain() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any()))
+            .thenReturn(Result.success(54L), Result.success(55L))
+        runStarted(PirExecutionType.MANUAL_INITIAL, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 1)
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
+        testee.onScanCompleted(PirExecutionType.MANUAL_INITIAL)
+        testee.onOptOutSkipped(PirExecutionType.MANUAL_INITIAL)
+
+        runStarted(PirExecutionType.MANUAL_INITIAL, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 1)
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
+
+        verify(wideEventClient).flowStep(eq(55L), eq("renderer_gone"), any(), any())
+    }
+
+    @Test
+    fun whenRunFailsWithRendererGoneAfterARecoveryThenTheFailureDidCrashIsSentLast() = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(56L))
+        runStarted(PirExecutionType.MANUAL_INITIAL, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 10)
+
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
+        testee.onRunFailed(
+            executionType = PirExecutionType.MANUAL_INITIAL,
+            reason = PirScanWideEvent.FailureReason.RENDERER_GONE,
+            didCrash = true,
+        )
+
+        inOrder(wideEventClient) {
+            verify(wideEventClient).flowStep(eq(56L), eq("renderer_gone"), any(), argThat { this["did_crash"] == "false" })
+            verify(wideEventClient).flowFinish(
+                eq(56L),
+                eq(FlowStatus.Failure(reason = "renderer_gone")),
+                argThat { this["did_crash"] == "true" },
+            )
+        }
+    }
+
+    @Test
+    fun whenRendererGoneRecoveredWithNoOpenFlowThenNothingRecorded() = runTest {
+        testee.onRendererGoneRecovered(executionType = PirExecutionType.MANUAL_INITIAL, didCrash = false)
+
+        verify(wideEventClient, never()).flowStep(any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenRunFailedWithoutDidCrashThenFlowFinishedWithoutDidCrash() = runTest {
         // Given
         whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(51L))
         runStarted(PirExecutionType.MANUAL_INITIAL, profileQueriesCount = 1, brokerCount = 1, totalScanJobs = 1)
@@ -1396,7 +1554,7 @@ class PirScanWideEventTest {
         verify(wideEventClient).flowFinish(
             wideEventId = 51L,
             status = FlowStatus.Failure(reason = "io_exception"),
-            metadata = emptyMap(),
+            metadata = mapOf(KEY_NOTIFICATIONS_PERMISSION_GRANTED to "true"),
         )
     }
 

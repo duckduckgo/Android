@@ -145,7 +145,7 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
 
     private fun configureInstructions() {
         if (!syncPairingUrlFeature.isEnabled) return
-        val body = R.string.sync_simplified_scanner_camera_header_body_pairing_url
+        val body = R.string.sync_simplified_scanner_camera_header_body_pairing_url_v2
         binding.includeIntro.pairingHeader.setBody(body, SyncPairingUrl.INSTRUCTIONS_URL)
         binding.includeCamera.scannerHeader.setBody(body, SyncPairingUrl.INSTRUCTIONS_URL)
         binding.includeNoHardware.pairingHeader.setBody(body, SyncPairingUrl.INSTRUCTIONS_URL)

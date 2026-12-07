@@ -1,0 +1,10 @@
+appId: com.duckduckgo.mobile.android
+---
+# A new tab can open focused on the native input, which hides the browser menu.
+- runFlow:
+    when:
+      visible:
+        id: "inputModeWidgetNavBack"
+    commands:
+      - tapOn:
+          id: "inputModeWidgetNavBack"

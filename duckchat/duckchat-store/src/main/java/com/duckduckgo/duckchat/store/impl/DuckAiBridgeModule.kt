@@ -47,6 +47,7 @@ object DuckAiBridgeModule {
     @SingleIn(AppScope::class)
     fun provideDatabase(context: Context): DuckAiBridgeDatabase =
         Room.databaseBuilder(context, DuckAiBridgeDatabase::class.java, "duck_ai_bridge.db")
+            .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
             .addMigrations(DuckAiBridgeDatabase.MIGRATION_1_2, DuckAiBridgeDatabase.MIGRATION_2_3)
             .build()
 

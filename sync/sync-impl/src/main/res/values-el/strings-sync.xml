@@ -214,7 +214,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Σάρωση κωδικού QR για συγχρονισμό</string>
     <string name="sync_simplified_scanner_camera_header_body">Ανοίξτε το <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo για υπολογιστή</annotation></b>\n<annotation type="gap">\n</annotation>και μεταβείτε στο <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Συγχρονισμός με άλλη συσκευή</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ανοίξτε το <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo για υπολογιστή</annotation></b>\n<annotation type="gap">\n</annotation>μεταβείτε στο <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Άνοιξε το <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo για υπολογιστή</annotation></b>\n<annotation type="gap">\n</annotation>πήγαινε στο <b><annotation type="url">%1$s</annotation></b> για να λάβεις τον κωδικό QR.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Το κατάλαβα</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">Το DuckDuckGo χρειάζεται πρόσβαση στην κάμερά σου.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Απαιτούνται άδειες πρόσβασης στην κάμερα για τη σάρωση του κωδικού QR.</string>
@@ -358,4 +358,60 @@
     <string name="sync_passwords_multi_device_promo_message">Το Sync &amp; Backup είναι ενεργοποιημένο σε αυτήν τη συσκευή.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Σύνδεση</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Λήψη εφαρμογής</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Δραστηριότητα συσκευής</string>
+    <string name="syncAuditLogListLabel">Συσκευές που συγχρονίστηκαν ή αφαιρέθηκαν πιο πρόσφατα:</string>
+    <string name="syncAuditLogErrorV2">Η δραστηριότητα συσκευής δεν είναι διαθέσιμη προσωρινά.</string>
+    <string name="syncAuditLogLoadMoreError">Η παλαιότερη δραστηριότητα δεν είναι διαθέσιμη προσωρινά. Πατήστε για επανάληψη.</string>
+    <string name="syncAuditLogEmpty">Δεν έχετε πρόσφατη δραστηριότητα</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Μόνο αυτή η συσκευή είναι συγχρονισμένη.</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Συγχρονισμένη</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Αφαιρέθηκε</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Νέα συγχρονισμένη συσκευή</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Νέες συγχρονισμένες συσκευές</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">Αυτό το τηλέφωνο συγχρονίστηκε με %1$s.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s και %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s και %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s και %2$d ακόμη</item>
+        <item quantity="other">%1$s και %2$d ακόμη</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Έλεγχος δραστηριότητας</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Νέες συγχρονισμένες συσκευές</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Νέα συγχρονισμένη συσκευή</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Νέες συγχρονισμένες συσκευές</string>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Αυτό το τηλέφωνο συγχρονίστηκε με άλλη συσκευή.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Αυτό το τηλέφωνο συγχρονίστηκε με %1$d συσκευή.</item>
+        <item quantity="other">Αυτό το τηλέφωνο έχει συγχρονιστεί με %1$d συσκευές.</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Ακριβώς τώρα</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">Πριν από %1$d λεπτό</item>
+        <item quantity="other">Πριν από %1$d λεπτά</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">Πριν από %1$d ώρα</item>
+        <item quantity="other">Πριν από %1$d ώρες</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">Πριν από %1$d ημέρα</item>
+        <item quantity="other">Πριν από %1$d ημέρες</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">Πριν από %1$d μήνα</item>
+        <item quantity="other">Πριν από %1$d μήνες</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">Πριν από %1$d έτος</item>
+        <item quantity="other">Πριν από %1$d έτη</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Ειδοποιήσεις για Νέες συνδέσεις</string>
+    <string name="syncNewLoginNotificationsDescription">Λάβετε ειδοποίηση κάθε φορά που προστίθεται νέα συσκευή στο Sync &amp; Backup.</string>
+    <string name="syncNewLoginNotificationsEnable">Ενεργοποίηση ειδοποιήσεων</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">Απαιτείται άδεια ειδοποιήσεων για το DuckDuckGo</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Ενεργοποιήστε τις ειδοποιήσεις για το DuckDuckGo στις Ρυθμίσεις συστήματος για να ενεργοποιήσετε τις Ειδοποιήσεις νέας συσκευής.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Μεταβείτε στις Ρυθμίσεις…</string>
 </resources>

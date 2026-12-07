@@ -18,15 +18,26 @@
 <!-- smartling.instruction_attributes = instruction -->
 <resources>
     <string name="segment_skip_settings_title">Hopp over sponset innhold</string>
+    <string name="segment_skip_settings_description">Hopper over betalt reklame i YouTube-videoer.</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="segment_skip_settings_disclaimer" instruction="Shown in the Skip Sponsored Content settings. Translate the link text and preserve the annotation and its type attribute.">Når dette er aktivert, oppdager DuckDuckGo anonymt når blokkering av sponsorinnhold skaper problemer, slik at opplevelsen blir bedre for alle. <annotation type="learn_more_link">Finn ut mer</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="segment_skip_mode_always_ask">Bli spurt om du vil hoppe over</string>
     <string name="segment_skip_mode_always_skip">Alltid</string>
     <string name="segment_skip_mode_off">Aldri</string>
     <string name="ad_blocking_settings_title">Annonseblokkering på YouTube</string>
     <string name="ad_blocking_settings_toggle_title">Blokker annonser på YouTube</string>
+    <string name="ad_blocking_settings_youtube_header">YouTube</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_disclaimer" instruction="Shown below the YouTube Ad Blocking toggle. Translate the link text and preserve the annotation and its type attribute.">Når dette er aktivert, oppdager DuckDuckGo feil i YoutTube, slik at opplevelsen blir bedre for alle. <annotation type="learn_more_link">Finn ut mer</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="ad_blocking_settings_duck_player_header">Duck Player</string>
     <string name="ad_blocking_settings_duck_player_description">Åpner videoer i en distraksjonsfri kinomodus som hindrer at det du ser på påvirker YouTube-feeden din.</string>
     <string name="ad_blocking_settings_duck_player_link">Ser du etter Duck Player?</string>
     <string name="ad_blocking_settings_title_v2">Annonseblokkering</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_header_description_v2" instruction="Shown below the Ad Blocking settings title. Translate the link text and preserve the annotation and its type attribute.">Blokkerer sporere før de lastes inn, og fjerner dermed annonser som sporer deg. DuckDuckGo ser aldri videoene eller nettstedene du ser på. <annotation type="learn_more_link">Finn ut mer</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="contingencyMessageTitle">Annonseblokkering på YouTube er ikke tilgjengelig</string>
     <string name="contingencyMessageContent">Annonseblokkering har blitt påvirket av nylige endringer på YouTube. Vi jobber med å løse disse problemene og takker for tålmodigheten.</string>
     <string name="contingencyMessagePrimaryButton">Den er grei</string>
@@ -44,4 +55,8 @@
     <string name="ad_blocking_disabled_secondary_action">Avbryt</string>
     <string name="ad_blocking_settings_disabled_until_relaunch">Deaktivert til neste oppstart</string>
     <!-- smartling.character_limit = 19 -->
-    <string name="ad_blocking_omnibar_badge_text" instruction="Short status pill shown in the address bar while ad blocking is active on a page. The status word (&quot;On&quot;) can be dropped if needed, since the pill only appears when blocking is active. Translation should refer to the feature, not imply ads blocked">Annonseblokkering</string></resources>
+    <string name="ad_blocking_omnibar_badge_text" instruction="Short status pill shown in the address bar while ad blocking is active on a page. The status word (&quot;On&quot;) can be dropped if needed, since the pill only appears when blocking is active. Translation should refer to the feature, not imply ads blocked">Annonseblokkering</string>
+
+    <!-- Onboarding preference -->
+    <string name="ad_blocking_onboarding_preference_primary">Blokker videoannonser på YouTube</string>
+</resources>
