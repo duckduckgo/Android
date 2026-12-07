@@ -309,6 +309,7 @@
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Fájl eltávolítása</string>
     <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Beszélgetésenként csak %1$d fájlt csatolhatsz.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Ez az oldal nem olvasható. Próbálkozz újra a csatlakoztatással.</string>
     <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">A fájl mérete meghaladja a maximálisan megengedett %1$d MB-ot.</string>
     <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Az egyik csatolt fájlnak az általunk támogatottnál több oldala van. Legfeljebb %1$d oldalas fájlokat tölts fel.</string>
     <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">A csatolt fájlok összmérete meghaladja a maximálisan megengedett %1$d MB-ot.</string>

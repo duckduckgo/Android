@@ -311,6 +311,7 @@
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Pašalinti failą</string>
     <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Viename pokalbyje gali pridėti tik %1$d failus (-ų)</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Šio puslapio negalima perskaityti. Pabandykite jį pridėti dar kartą.</string>
     <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Failas viršija didžiausią leistiną %1$d MB dydį.</string>
     <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Vienas iš pridėtų failų turi daugiau puslapių, nei palaikoma. Įkelk failus, turinčius %1$d ar mažiau puslapių.</string>
     <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Pridėti failai viršija bendrą %1$d MB dydžio ribą.</string>
