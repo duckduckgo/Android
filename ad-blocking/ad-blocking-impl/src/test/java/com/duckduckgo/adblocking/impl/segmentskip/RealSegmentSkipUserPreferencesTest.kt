@@ -346,4 +346,50 @@ class RealSegmentSkipUserPreferencesTest {
 
         assertEquals(SegmentSkipMode.OFF, testee.modeFlow().first())
     }
+
+    @Test
+    fun whenSkipSavedWithConsentThenStoredConsentIsTrueBeforeAnyLifecycleCallback() = runTest {
+        testee.setMode(SegmentSkipMode.OFF)
+        testee.setMode(SegmentSkipMode.ALWAYS_SKIP, userConsent = true)
+
+        val coldStart = RealSegmentSkipUserPreferences(testDataStore, coroutineRule.testScope, feature)
+
+        assertNull(coldStart.cachedConsent())
+        assertTrue(coldStart.storedConsentFlow().first())
+    }
+
+    @Test
+    fun whenAskSavedWithoutConsentThenStoredConsentIsFalse() = runTest {
+        testee.setMode(SegmentSkipMode.OFF)
+        testee.setMode(SegmentSkipMode.ALWAYS_ASK, userConsent = false)
+
+        assertFalse(testee.storedConsentFlow().first())
+    }
+
+    @Test
+    fun whenConsentGrantedThenModeTurnedOffThenStoredConsentIsFalse() = runTest {
+        testee.setMode(SegmentSkipMode.OFF)
+        testee.setMode(SegmentSkipMode.ALWAYS_SKIP, userConsent = true)
+        assertTrue(testee.storedConsentFlow().first())
+
+        testee.setMode(SegmentSkipMode.OFF)
+
+        assertFalse(testee.storedConsentFlow().first())
+    }
+
+    @Test
+    fun whenNothingStoredThenStoredConsentIsFalse() = runTest {
+        testDataStore.edit { it.clear() }
+
+        assertFalse(testee.storedConsentFlow().first())
+    }
+
+    @Test
+    fun whenStoredConsentReadFailsThenStoredConsentIsFalse() = runTest {
+        val failingStore: DataStore<Preferences> = mock()
+        whenever(failingStore.data).thenReturn(flow { throw IOException() })
+        val preferences = RealSegmentSkipUserPreferences(failingStore, coroutineRule.testScope, feature)
+
+        assertFalse(preferences.storedConsentFlow().first())
+    }
 }

@@ -59,6 +59,9 @@ interface SegmentSkipUserPreferences {
 
     fun consentFlow(): Flow<Boolean>
 
+    /** Telemetry consent as persisted in storage, independent of the in-memory cache behind [consentFlow] and [cachedConsent]. */
+    fun storedConsentFlow(): Flow<Boolean>
+
     /** Null until the stored decision has been read or a user choice establishes it. */
     fun cachedConsent(): Boolean?
 
@@ -110,6 +113,14 @@ class RealSegmentSkipUserPreferences @Inject constructor(
     override fun consentFlow(): Flow<Boolean> = consent.map { it == true }.distinctUntilChanged()
 
     override fun cachedConsent(): Boolean? = consent.value
+
+    override fun storedConsentFlow(): Flow<Boolean> = dataStore.data
+        .map { it.hasStoredConsent() }
+        .catch { cause ->
+            if (cause !is IOException) throw cause
+            emit(false)
+        }
+        .distinctUntilChanged()
 
     override fun modeFlow(): Flow<SegmentSkipMode> = combine(
         dataStore.data,
