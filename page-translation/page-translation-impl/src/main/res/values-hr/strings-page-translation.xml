@@ -23,21 +23,29 @@
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Pitaj za prevođenje stranica</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Jezični paketi</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Još nema preuzetih jezičnih paketa</string>
-    <string name="pageTranslationDeleteLanguagePackDialogTitle" instruction="Confirmation dialog title. Placeholder is a language name, e.g. Spanish">Izbrisati jezični paket %1$s?</string>
+    <string name="pageTranslationSettingsPackOptions" instruction="Accessibility label of the button that opens the options for a downloaded language pack">Opcije jezičnog paketa</string>
 
     <!-- Translate prompt -->
     <string name="pageTranslationPromptTitle">Prevesti ovu stranicu?</string>
-    <string name="pageTranslationPromptLanguages" instruction="Subtitle of the translate prompt. First placeholder is the page language, second is the target language, e.g. Spanish to English">S jezika %1$s na jezik %2$s</string>
     <string name="pageTranslationPromptTranslateButton" instruction="Button that translates the current web page">Prevedi</string>
+    <string name="pageTranslationBannerDismissAction" instruction="Accessibility action that closes the translation banner">Odbaci</string>
+
+    <!-- Translation progress banner -->
+    <string name="pageTranslationProgressDownloadingTitle" instruction="Title of the translation banner while the language pack needed to translate the page downloads">Preuzimanje jezičnog paketa…</string>
+    <string name="pageTranslationProgressDownloadingSubtitle" instruction="Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. First placeholder is the languages, second is the size of the download">%1$s, %2$s</string>
+    <string name="pageTranslationProgressTranslatingTitle">Prevođenje stranice…</string>
+    <string name="pageTranslationProgressTranslatedTitle">Stranica je prevedena</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitle" instruction="Placeholder is a language name, e.g. Spanish">Preuzeti jezični paket za %1$s?</string>
-    <string name="pageTranslationDownloadSheetDescription" instruction="Placeholder is a language name, e.g. Spanish">Ovo jednokratno preuzimanje omogućuje ti da privatno prevodiš stranice na jeziku %1$s na svom uređaju.</string>
+    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Preuzeti jezični paket?</string>
+    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Ovo jednokratno preuzimanje omogućuje ti da privatno prevodiš stranice na ovom jeziku na svom uređaju.</string>
+    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Jezik: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Veličina preuzimanja: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Preuzmi i prevedi</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item. Placeholder is the target language name, e.g. English">Prevedi stranicu na %1$s</string>
+    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Prevedi stranicu (%1$s)</string>
+    <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Prevođenje</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Prikaži izvornu stranicu</string>
 
     <!-- Snackbars -->
@@ -46,4 +54,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Pokušaj ponovno</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Nema dovoljno prostora za pohranu. Oslobodi prostor i pokušaj ponovno.</string>
     <string name="pageTranslationLanguagePackOffline">Poveži se s internetom da preuzmeš jezični paket</string>
+
+    <!-- Download notification -->
+    <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Preuzimanja jezičnih paketa</string>
+    <string name="pageTranslationDownloadNotificationTitle" instruction="Title of the notification shown while a language pack downloads in the background">Preuzimanje jezičnog paketa</string>
 </resources>
