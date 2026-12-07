@@ -171,5 +171,12 @@ fun BrowserLaunchSource.toPixelLaunchSourceValue(): String = when (this) {
     ExternalUrl -> LaunchSourceValues.URL
     AppShortcutNewTab, AppShortcutBookmarks, AppShortcutDuckAi, PinnedPageShortcut, DuckAiPinShortcut -> LaunchSourceValues.SHORTCUT
     FavoritesWidget, SearchWidgetDuckAi, DuckAiWidget -> LaunchSourceValues.WIDGET
-    SelectedTextSearch, PrivacyNotification, YouTubeShortcutNotificationLaunch, SystemSearchExternal, Onboarding, FireRestart, InAppNavigation -> LaunchSourceValues.OTHER
+    SelectedTextSearch,
+    PrivacyNotification,
+    YouTubeShortcutNotificationLaunch,
+    SystemSearchExternal,
+    Onboarding,
+    FireRestart,
+    InAppNavigation,
+    -> LaunchSourceValues.OTHER
 }
