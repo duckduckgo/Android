@@ -23,21 +23,29 @@
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Rákérdezés az oldalak lefordítására</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Nyelvi csomagok</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Még nincsenek letöltve nyelvi csomagok</string>
-    <string name="pageTranslationDeleteLanguagePackDialogTitle" instruction="Confirmation dialog title. Placeholder is a language name, e.g. Spanish">Törlöd a(z) %1$s nyelvi csomagot?</string>
+    <string name="pageTranslationSettingsPackOptions" instruction="Accessibility label of the button that opens the options for a downloaded language pack">Nyelvi csomag beállításai</string>
 
     <!-- Translate prompt -->
     <string name="pageTranslationPromptTitle">Lefordítod ezt az oldalt?</string>
-    <string name="pageTranslationPromptLanguages" instruction="Subtitle of the translate prompt. First placeholder is the page language, second is the target language, e.g. Spanish to English">%1$s nyelvről %2$s nyelvre</string>
     <string name="pageTranslationPromptTranslateButton" instruction="Button that translates the current web page">Lefordítás</string>
+    <string name="pageTranslationBannerDismissAction" instruction="Accessibility action that closes the translation banner">Bezárás</string>
+
+    <!-- Translation progress banner -->
+    <string name="pageTranslationProgressDownloadingTitle" instruction="Title of the translation banner while the language pack needed to translate the page downloads">Nyelvi csomag letöltése…</string>
+    <string name="pageTranslationProgressDownloadingSubtitle" instruction="Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. First placeholder is the languages, second is the size of the download">%1$s, %2$s</string>
+    <string name="pageTranslationProgressTranslatingTitle">Oldal lefordítása…</string>
+    <string name="pageTranslationProgressTranslatedTitle">Oldal lefordítva</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitle" instruction="Placeholder is a language name, e.g. Spanish">Letöltöd a(z) %1$s nyelvi csomagot?</string>
-    <string name="pageTranslationDownloadSheetDescription" instruction="Placeholder is a language name, e.g. Spanish">Ez az egyszeri letöltés lehetővé teszi, hogy privát módon, az eszközödön fordíts le %1$s nyelvű oldalakat.</string>
+    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Letöltöd a nyelvi csomagot?</string>
+    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Ez az egyszeri letöltés lehetővé teszi, hogy privát módon, az eszközödön fordíts le ezen a nyelven elérhető oldalakat.</string>
+    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Nyelv: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Letöltés mérete: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Letöltés és lefordítás</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item. Placeholder is the target language name, e.g. English">Oldal lefordítása %1$s nyelvre</string>
+    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Oldal lefordítása (%1$s)</string>
+    <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Lefordítás folyamatban</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Eredeti oldal megjelenítése</string>
 
     <!-- Snackbars -->
@@ -46,4 +54,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Újrapróbálkozás</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Nincs elég tárhely. Szabadíts fel helyet, majd próbálkozz újra.</string>
     <string name="pageTranslationLanguagePackOffline">A nyelvi csomag letöltéséhez csatlakozás az internetre</string>
+
+    <!-- Download notification -->
+    <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Nyelvi csomagok letöltése</string>
+    <string name="pageTranslationDownloadNotificationTitle" instruction="Title of the notification shown while a language pack downloads in the background">Nyelvi csomag letöltése</string>
 </resources>
