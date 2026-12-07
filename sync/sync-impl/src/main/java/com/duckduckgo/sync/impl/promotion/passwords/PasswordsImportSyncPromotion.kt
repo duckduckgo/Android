@@ -60,7 +60,7 @@ class RealPasswordsImportSyncPromotion @Inject constructor(
     }
 
     private suspend fun isPromotionEnabled(): Boolean = withContext(dispatchers.io()) {
-        syncPromotionFeature.self().isEnabled() && syncPromotionFeature.passwordsImport().isEnabled()
+        syncPromotionFeature.self().isEnabled()
     }
 
     private suspend fun canTurnOnSync(): Boolean = withContext(dispatchers.io()) {
