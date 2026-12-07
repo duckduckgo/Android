@@ -47,8 +47,14 @@ class RealSegmentSkipTest {
         on { enabled() }.thenReturn(enabled)
         on { isEnabled() }.thenAnswer { enabled.value }
     }
+    private val softLaunchEnabled = MutableStateFlow(false)
+    private val softLaunchToggle: Toggle = mock {
+        on { enabled() }.thenReturn(softLaunchEnabled)
+        on { isEnabled() }.thenAnswer { softLaunchEnabled.value }
+    }
     private val feature: SegmentSkipFeature = mock {
         on { mvpEnabled() }.thenReturn(toggle)
+        on { softLaunchEnabled() }.thenReturn(softLaunchToggle)
     }
     private val segmentsProvider = FakeSegmentsProvider()
     private val userPreferences = FakeUserPreferences()
@@ -66,6 +72,7 @@ class RealSegmentSkipTest {
         val toggle = mock<Toggle>()
         val mockFeature = mock<SegmentSkipFeature>()
         whenever(mockFeature.mvpEnabled()).thenReturn(toggle)
+        whenever(mockFeature.softLaunchEnabled()).thenReturn(softLaunchToggle)
         whenever(toggle.enabled()).thenReturn(MutableStateFlow(true))
         whenever(toggle.isEnabled()).thenThrow(IllegalStateException("synchronous toggle read"))
         val subject = RealSegmentSkip(mockFeature, segmentsProvider, gate, userPreferences, coroutineRule.testScope)
@@ -164,6 +171,17 @@ class RealSegmentSkipTest {
             assertTrue(segmentSkip.getSegments(id).isEmpty())
         }
         assertTrue(segmentsProvider.requestedIds.isEmpty())
+    }
+
+    @Test
+    fun whenOnlySoftLaunchEnabledThenConfigIsEnabledAndSegmentsAreLookedUp() = runTest {
+        setEnabled(false)
+        softLaunchEnabled.value = true
+        coroutineRule.testScope.runCurrent()
+
+        assertEquals(SegmentSkipConfig(true, SegmentSkipSkipMode.MANUAL), segmentSkip.config())
+        segmentSkip.getSegments(VALID_ID)
+        assertEquals(listOf(VALID_ID), segmentsProvider.requestedIds)
     }
 
     @Test

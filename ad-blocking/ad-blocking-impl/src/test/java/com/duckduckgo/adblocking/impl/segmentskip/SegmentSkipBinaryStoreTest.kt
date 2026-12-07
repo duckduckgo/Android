@@ -71,7 +71,25 @@ class SegmentSkipBinaryStoreTest {
         file.writeBytes(byteArrayOf(1, 2, 3))
         val invalid = SegmentSkipBinaryStore(context, DefaultDispatcherProvider())
         assertEquals(0L, invalid.revision())
+        assertFalse(file.exists())
         assertFalse(invalid.contains("00000001"))
+    }
+
+    @Test fun readFailureDoesNotDeleteOrCacheTheUnreadablePath() = runBlocking {
+        clean()
+        assertTrue(file.mkdir())
+        val writeMarker = File(file, "keep").apply { writeText("unchanged") }
+        try {
+            assertThrows(IOException::class.java) { runBlocking { store.revision() } }
+            assertFalse(store.contains("00000001"))
+            assertTrue(writeMarker.exists())
+        } finally {
+            writeMarker.delete()
+            file.delete()
+        }
+
+        file.writeBytes(full(1, listOf(1)))
+        assertEquals(1L, store.revision())
     }
 
     @Test fun concurrentFirstAccessLoadsSnapshotOnce() = runTest {
@@ -110,6 +128,7 @@ class SegmentSkipBinaryStoreTest {
         job.cancel()
         advanceUntilIdle()
         assertTrue(job.isCancelled)
+        assertArrayEquals(full(1, listOf(1)), file.readBytes())
         val retry = async { fresh.revision() }
         advanceUntilIdle()
         assertEquals(1L, retry.await())

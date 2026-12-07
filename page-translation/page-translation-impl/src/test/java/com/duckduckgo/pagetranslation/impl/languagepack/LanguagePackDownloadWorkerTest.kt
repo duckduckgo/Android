@@ -46,6 +46,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +57,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class LanguagePackDownloadWorkerTest {
@@ -152,12 +154,16 @@ class LanguagePackDownloadWorkerTest {
         setTranslationEnabled(true)
         whenever(store.readManifest()).thenReturn(MANIFEST)
         whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.SUCCESS)
-        whenever(installer.install(any(), any(), any(), any())).thenReturn(true)
+        whenever(installer.install(any(), any(), any(), any())).doSuspendableAnswer {
+            it.getArgument<File>(2).mkdirs()
+            it.getArgument<suspend () -> Boolean>(3).invoke()
+        }
 
         assertEquals(Result.success(), createWorker().doWork())
 
         verify(fetcher).fetch(eq(BASE_URL), eq(MODEL), eq(context.filesDir.resolve(STAGING_PATH)), any())
-        verify(installer).install(PAIR, MODEL, context.filesDir.resolve(STAGING_PATH), context.filesDir.resolve(PACK_PATH))
+        verify(installer).install(eq(PAIR), eq(MODEL), eq(context.filesDir.resolve(STAGING_PATH)), any())
+        assertTrue(context.filesDir.resolve(PACK_PATH).exists())
     }
 
     @Test

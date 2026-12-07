@@ -20,10 +20,12 @@ import android.content.SharedPreferences
 import app.cash.turbine.test
 import com.duckduckgo.common.test.api.InMemorySharedPreferences
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.downloads.api.NewDownloadState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runTest
@@ -47,7 +49,7 @@ class DownloadMenuHighlightPluginTest {
         hydrationScheduler.advanceUntilIdle()
         hasNewDownloadFlow.value = true
 
-        testee.isHighlighted(BrowserViewMode.Browser).test {
+        testee.isHighlighted("A", BrowserViewMode.Browser).test {
             assertTrue(awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
@@ -59,7 +61,7 @@ class DownloadMenuHighlightPluginTest {
         hydrationScheduler.advanceUntilIdle()
         hasNewDownloadFlow.value = true
 
-        testee.isHighlighted(BrowserViewMode.CustomTab).test {
+        testee.isHighlighted("A", BrowserViewMode.CustomTab).test {
             assertFalse(awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
@@ -72,7 +74,7 @@ class DownloadMenuHighlightPluginTest {
         hydrationScheduler.advanceUntilIdle()
         hasNewDownloadFlow.value = true
 
-        testee.isHighlighted(BrowserViewMode.Browser).test {
+        testee.isHighlighted("A", BrowserViewMode.Browser).test {
             assertTrue(awaitItem())
             acknowledgement.onBrowserMenuViewed(BrowserViewMode.Browser)
             assertFalse(awaitItem())
@@ -87,7 +89,7 @@ class DownloadMenuHighlightPluginTest {
         hydrationScheduler.advanceUntilIdle()
         hasNewDownloadFlow.value = true
 
-        testee.isHighlighted(BrowserViewMode.Browser).test {
+        testee.isHighlighted("A", BrowserViewMode.Browser).test {
             assertTrue(awaitItem())
             acknowledgement.onBrowserMenuViewed(BrowserViewMode.CustomTab)
             cancelAndIgnoreRemainingEvents()
@@ -95,7 +97,7 @@ class DownloadMenuHighlightPluginTest {
 
         // a fresh subscription, rather than awaiting another event on the one above, proves the custom tab
         // acknowledgement never touched the seen state at all
-        testee.isHighlighted(BrowserViewMode.Browser).test {
+        testee.isHighlighted("A", BrowserViewMode.Browser).test {
             assertTrue(awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
@@ -109,14 +111,14 @@ class DownloadMenuHighlightPluginTest {
         testee.completeDownload()
         acknowledgement.onBrowserMenuViewed(BrowserViewMode.Browser)
 
-        testee.isHighlighted(BrowserViewMode.Browser).test {
+        testee.isHighlighted("A", BrowserViewMode.Browser).test {
             assertFalse(awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
 
         testee.completeDownload()
 
-        testee.isHighlighted(BrowserViewMode.Browser).test {
+        testee.isHighlighted("A", BrowserViewMode.Browser).test {
             assertTrue(awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
@@ -131,14 +133,14 @@ class DownloadMenuHighlightPluginTest {
         repeat(3) {
             testee.completeDownload()
 
-            testee.isHighlighted(BrowserViewMode.Browser).test {
+            testee.isHighlighted("A", BrowserViewMode.Browser).test {
                 assertTrue(awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
 
             acknowledgement.onBrowserMenuViewed(BrowserViewMode.Browser)
 
-            testee.isHighlighted(BrowserViewMode.Browser).test {
+            testee.isHighlighted("A", BrowserViewMode.Browser).test {
                 assertFalse(awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
@@ -158,17 +160,51 @@ class DownloadMenuHighlightPluginTest {
         val secondInstance = createTestee(preferences)
         hydrationScheduler.advanceUntilIdle()
 
-        secondInstance.isHighlighted(BrowserViewMode.Browser).test {
+        secondInstance.isHighlighted("A", BrowserViewMode.Browser).test {
             assertFalse(awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
 
         secondInstance.completeDownload()
 
-        secondInstance.isHighlighted(BrowserViewMode.Browser).test {
+        secondInstance.isHighlighted("A", BrowserViewMode.Browser).test {
             assertTrue(awaitItem())
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `when a download completes then the highlight is the same for any tab id`() = runTest {
+        val testee = createTestee()
+        hydrationScheduler.advanceUntilIdle()
+        testee.completeDownload()
+
+        listOf("A", "B", "C").forEach { tabId ->
+            assertTrue(tabId.toString(), testee.isHighlighted(tabId, BrowserViewMode.Browser).first())
+        }
+    }
+
+    @Test
+    fun `when a download completes and the menu is opened in one tab then every tab loses the dot`() = runTest {
+        val testee = createTestee()
+        val acknowledgement = RealBrowserMenuAcknowledgement(testee)
+        val aggregator = RealBrowserMenuHighlight(
+            object : PluginPoint<BrowserMenuHighlightPlugin> {
+                override fun getPlugins(): Collection<BrowserMenuHighlightPlugin> = listOf(testee)
+            },
+        )
+        hydrationScheduler.advanceUntilIdle()
+        testee.completeDownload()
+
+        assertTrue(aggregator.shouldShowHighlight("A", BrowserViewMode.Browser).first())
+        assertTrue(aggregator.shouldShowHighlight("B", BrowserViewMode.Browser).first())
+        assertTrue(aggregator.shouldShowHighlight("C", BrowserViewMode.NewTab).first())
+
+        acknowledgement.onBrowserMenuViewed(BrowserViewMode.Browser)
+
+        assertFalse(aggregator.shouldShowHighlight("A", BrowserViewMode.Browser).first())
+        assertFalse(aggregator.shouldShowHighlight("B", BrowserViewMode.Browser).first())
+        assertFalse(aggregator.shouldShowHighlight("C", BrowserViewMode.NewTab).first())
     }
 
     private fun DownloadMenuHighlightPlugin.completeDownload() {

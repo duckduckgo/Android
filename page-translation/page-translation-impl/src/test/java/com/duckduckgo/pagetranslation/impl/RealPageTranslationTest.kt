@@ -17,49 +17,75 @@
 package com.duckduckgo.pagetranslation.impl
 
 import android.webkit.WebView
+import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
+import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.times
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
 class RealPageTranslationTest {
     private val attachedWebView = AttachedWebView()
     private val messaging: PageTranslationMessaging = mock()
-    private val pageTranslation = RealPageTranslation(mock(), attachedWebView, mock(), mock(), messaging)
+    private val tabTranslation: TabTranslation = mock()
+    private val tabTranslations = RealWebViewTabTranslations()
+    private val pageTranslation = RealPageTranslation(mock(), attachedWebView, mock(), mock(), messaging, tabTranslation, tabTranslations)
     private val webView: WebView = mock()
 
     @Test
-    fun dropThePreviousWebViewsRequestThenRegisterTheInterfaceOnAttach() {
-        pageTranslation.attach(webView)
+    fun tellTheTranslationAboutTheNewWebViewThenRegisterTheInterfaceOnAttach() {
+        pageTranslation.attach("tab", webView)
 
         assertSame(webView, attachedWebView.webView)
-        inOrder(messaging) {
-            verify(messaging).cancel()
+        inOrder(tabTranslation, messaging) {
+            verify(tabTranslation).onWebViewAttached()
             verify(messaging).register(webView)
         }
     }
 
     @Test
-    fun dropTheRequestWhenTheAttachedWebViewIsDetached() {
-        pageTranslation.attach(webView)
+    fun endTheSessionWhenTheAttachedWebViewIsDetached() {
+        pageTranslation.attach("tab", webView)
 
         pageTranslation.detach(webView)
 
         assertNull(attachedWebView.webView)
-        verify(messaging, times(2)).cancel()
+        verify(tabTranslation).endSession()
     }
 
     @Test
     fun ignoreADetachOfAWebViewThatIsNotAttached() {
-        pageTranslation.attach(webView)
+        pageTranslation.attach("tab", webView)
 
         pageTranslation.detach(mock())
 
         assertSame(webView, attachedWebView.webView)
-        verify(messaging, times(1)).cancel()
+        verify(tabTranslation, never()).endSession()
+    }
+
+    @Test
+    fun findTheTabsTranslationByItsAttachedWebViewOnly() {
+        val previous: WebView = mock()
+        pageTranslation.attach("tab", previous)
+
+        pageTranslation.attach("tab", webView)
+
+        assertSame(tabTranslation, tabTranslations.get(webView))
+        assertNull(tabTranslations.get(previous))
+
+        pageTranslation.detach(webView)
+
+        assertNull(tabTranslations.get(webView))
+    }
+
+    @Test
+    fun passTheTabsStateToTheTranslation() {
+        pageTranslation.onTabStateChanged(isVisible = true, TabContent.Pdf)
+
+        verify(tabTranslation).onTabStateChanged(isVisible = true, TabContent.Pdf)
     }
 }

@@ -47,11 +47,11 @@ class RealLoginAuditLogFeatureTest {
     }
 
     @Test
-    fun whenPlayBuildAndFlagsNotSetThenBothDisabled() = runTest {
+    fun whenPlayBuildAndFlagsNotSetThenBothEnabled() = runTest {
         val testee = RealLoginAuditLogFeature(syncFeatureFor(BuildFlavor.PLAY), coroutineTestRule.testDispatcherProvider)
 
-        assertFalse(testee.isAuditLogEnabled())
-        assertFalse(testee.isNotificationEnabled())
+        assertTrue(testee.isAuditLogEnabled())
+        assertTrue(testee.isNotificationEnabled())
     }
 
     @Test

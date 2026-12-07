@@ -18,6 +18,7 @@ package com.duckduckgo.sync.impl.ui.setup
 
 import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.sync.impl.AccountErrorCodes
 import com.duckduckgo.sync.impl.ConnectedDevice
 import com.duckduckgo.sync.impl.DeviceType
 import com.duckduckgo.sync.impl.Result
@@ -42,6 +43,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -372,6 +374,53 @@ class SyncThisDeviceViewModelTest {
             skipItems(1)
 
             verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when another sign in wins the race then the unified event ends as already signed in`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
+        whenever(syncAccountRepository.createAccount()).thenReturn(Result.Error(AccountErrorCodes.ALREADY_SIGNED_IN.code, ""))
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+            skipItems(1)
+
+            verify(syncSetupWideEvent).onUnifiedAlreadySignedIn()
+            verify(syncSetupWideEvent, never()).onUnifiedAccountCreationFailed()
+            verify(syncSetupWideEvent).onAccountCreationFailed()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when pairing is dismissed then the choice screen is recorded again`() = runTest {
+        val testee = createTestee()
+        clearInvocations(syncSetupWideEvent)
+
+        testee.onPairingDismissed()
+
+        verify(syncSetupWideEvent).onUnifiedChoiceScreenShown()
+    }
+
+    @Test
+    fun `when the device is signed in before the back up starts then the unified event ends as already signed in`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
+        whenever(syncAccountRepository.getThisConnectedDevice()).thenReturn(connectedDevice)
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+
+            assertEquals(FinishSyncing(connectedDevice), awaitItem())
+            verify(syncSetupWideEvent).onUnifiedAlreadySignedIn()
+            verify(syncAccountRepository, never()).createAccount()
 
             cancel()
         }

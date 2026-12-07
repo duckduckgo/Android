@@ -60,7 +60,7 @@ class DownloadMenuHighlightPlugin @Inject constructor(
 
     private val seen: Flow<Boolean> = seenState.filterNotNull()
 
-    override fun isHighlighted(mode: BrowserViewMode): Flow<Boolean> {
+    override fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean> {
         if (mode == BrowserViewMode.CustomTab) return flowOf(false)
         return combine(newDownloadState.hasNewDownloadFlow, seen) { has, seen -> has && !seen }
     }

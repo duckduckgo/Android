@@ -59,13 +59,18 @@ class RealClientToolsExecutorTest {
     private val store = FakeClientToolPermissionStore()
     private val prompt = FakeClientToolPermissionPrompt()
     private val chatGrants = ClientToolChatGrants()
-    private val permissionGate = RealClientToolPermissionGate(appBuildConfig, feature, store, chatGrants, prompt)
+    private val pixel = RecordingPixel()
+    private val pixels = ClientToolPixels(pixel)
+    private val timeProvider = FakeElapsedTimeProvider()
+    private val permissionGate = RealClientToolPermissionGate(appBuildConfig, feature, store, chatGrants, prompt, pixels, timeProvider)
 
     private fun executor(vararg tools: ClientTool = arrayOf(autoTool, askTool, otherAskTool)) = RealClientToolsExecutor(
         tools = FakeClientToolPluginPoint(*tools),
         permissionGate = permissionGate,
         duckAiHostProvider = FakeDuckAiHostProvider(),
         browserToolsFeature = feature,
+        pixels = pixels,
+        timeProvider = timeProvider,
     )
 
     @Test
@@ -110,6 +115,8 @@ class RealClientToolsExecutorTest {
             permissionGate = permissionGate,
             duckAiHostProvider = FakeDuckAiHostProvider("dev.duck.ai"),
             browserToolsFeature = feature,
+            pixels = pixels,
+            timeProvider = timeProvider,
         )
 
         assertNull(executor.clientToolsConfig(DUCK_AI_URL, BrowserMode.REGULAR))
@@ -1001,6 +1008,42 @@ class RealClientToolsExecutorTest {
 
         assertFailure("invalid_arguments", requestAccess("onceTool"))
         assertTrue(prompt.prompts.isEmpty())
+    }
+
+    @Test
+    fun whenRequestBreaksMessageSchemaThenInvalidArgumentsEchoingCallIdAndToolNotRun() = runTest {
+        listOf(
+            """{"callId":"call-1","capability":"autoTool","input":{}}""",
+            """{"callId":"call-1","capability":{"name":"","version":2},"input":{}}""",
+            """{"callId":"call-1","capability":{"name":"${"a".repeat(65)}","version":2},"input":{}}""",
+            """{"callId":"call-1","capability":{"name":"auto tool","version":2},"input":{}}""",
+            """{"callId":"call-1","capability":{"name":"autoTool","version":0},"input":{}}""",
+            """{"callId":"call-1","capability":{"name":"autoTool","version":-2},"input":{}}""",
+            """{"callId":"call-1","capability":{"name":"autoTool","version":"2"},"input":{}}""",
+            """{"callId":"call-1","capability":{"name":"autoTool","version":2},"input":[]}""",
+            """{"callId":"call-1","capability":{"name":"autoTool","version":2},"input":"{}"}""",
+            """{"callId":"call-1","capability":{"name":"autoTool","version":2},"input":{},"chatId":5}""",
+        ).forEach { params ->
+            assertEquals(
+                params,
+                """{"callId":"call-1","ok":false,"error":{"code":"invalid_arguments"}}""",
+                executor().execute(JSONObject(params), DUCK_AI_URL, CHAT_TAB_ID, BrowserMode.REGULAR).toString(),
+            )
+        }
+        assertTrue(autoTool.calls.isEmpty())
+    }
+
+    @Test
+    fun whenCallIdBreaksMessageSchemaThenInvalidArgumentsAndToolNotRun() = runTest {
+        listOf("\"\"", "\"${"c".repeat(129)}\"", "\"call 1\"", "5").forEach { callId ->
+            val params = JSONObject("""{"callId":$callId,"capability":{"name":"autoTool","version":2},"input":{}}""")
+
+            val reply = executor().execute(params, DUCK_AI_URL, CHAT_TAB_ID, BrowserMode.REGULAR)
+
+            assertFalse(callId, reply.getBoolean("ok"))
+            assertEquals(callId, "invalid_arguments", reply.getJSONObject("error").getString("code"))
+        }
+        assertTrue(autoTool.calls.isEmpty())
     }
 
     private suspend fun executeOnceTool(): JSONObject =

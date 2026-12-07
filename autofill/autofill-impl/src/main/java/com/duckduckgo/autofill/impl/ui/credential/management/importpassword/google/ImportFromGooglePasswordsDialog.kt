@@ -16,17 +16,14 @@
 
 package com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google
 
-import android.app.Activity
 import android.content.Context
 import android.content.DialogInterface
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.ActivityResultLauncher
 import androidx.core.content.ContextCompat
-import androidx.core.content.IntentCompat
 import androidx.core.os.BundleCompat
 import androidx.core.view.isEmpty
 import androidx.core.view.isInvisible
@@ -45,13 +42,14 @@ import com.duckduckgo.autofill.api.AutofillImportLaunchSource
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.BookmarksImportPromo
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.PasswordManagementPromo
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.Unknown
-import com.duckduckgo.autofill.api.AutofillScreens.AutofillImportPasswordsScreen
+import com.duckduckgo.autofill.api.ImportPasswords
+import com.duckduckgo.autofill.api.ImportPasswords.ImportPasswordsParams
+import com.duckduckgo.autofill.api.ImportPasswords.ImportPasswordsRequest
+import com.duckduckgo.autofill.api.ImportPasswords.ImportPasswordsResult
 import com.duckduckgo.autofill.api.promotion.PasswordsImportScreenPromotionPlugin
 import com.duckduckgo.autofill.impl.R
 import com.duckduckgo.autofill.impl.databinding.ContentImportFromGooglePasswordDialogBinding
-import com.duckduckgo.autofill.impl.deviceauth.AutofillAuthorizationGracePeriod
 import com.duckduckgo.autofill.impl.importing.CredentialImporter
-import com.duckduckgo.autofill.impl.importing.gpm.webflow.ImportGooglePasswordResult
 import com.duckduckgo.autofill.impl.importing.resolvePasswordsKeychainAnimationAsset
 import com.duckduckgo.autofill.impl.ui.credential.dialog.animateClosed
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.ImportPasswordsPixelSender
@@ -76,13 +74,12 @@ import com.duckduckgo.common.ui.view.prependIconToText
 import com.duckduckgo.common.ui.view.show
 import com.duckduckgo.common.utils.FragmentViewModelFactory
 import com.duckduckgo.common.utils.extensions.html
-import com.duckduckgo.credentialexchange.api.CredentialExchangeLauncher
 import com.duckduckgo.di.android.support.AndroidSupportInjection
 import com.duckduckgo.di.scopes.FragmentScope
-import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -103,13 +100,7 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
     lateinit var faviconManager: FaviconManager
 
     @Inject
-    lateinit var globalActivityStarter: GlobalActivityStarter
-
-    @Inject
-    lateinit var authorizationGracePeriod: AutofillAuthorizationGracePeriod
-
-    @Inject
-    lateinit var credentialExchangeLauncher: CredentialExchangeLauncher
+    lateinit var importPasswords: ImportPasswords
 
     @Inject
     lateinit var externalImportAuthSuppressor: ExternalImportAuthSuppressor
@@ -137,21 +128,18 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
         }
     }
 
-    private val importGooglePasswordsFlowLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
-        if (activityResult.resultCode == Activity.RESULT_OK) {
-            viewLifecycleOwner.lifecycleScope.launch {
-                activityResult.data?.let { data ->
-                    processImportFlowResult(data)
-                }
-            }
-        }
-    }
+    private lateinit var importLauncher: ActivityResultLauncher<ImportPasswordsRequest>
+
+    private var pendingImportResult: CompletableDeferred<ImportPasswordsResult>? = null
 
     override fun getTheme(): Int = R.style.AutofillBottomSheetDialogThemeEdgeToEdge
 
     override fun onAttach(context: Context) {
         AndroidSupportInjection.inject(this)
         super.onAttach(context)
+        importLauncher = registerForActivityResult(importPasswords.importContract()) { result ->
+            pendingImportResult?.complete(result)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -267,7 +255,6 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
 
     override fun onDestroyView() {
         _binding = null
-        authorizationGracePeriod.removeRequestForExtendedGracePeriod()
         super.onDestroyView()
     }
 
@@ -330,8 +317,7 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
 
     private fun processCommand(command: Command) {
         when (command) {
-            Command.StartWebFlow -> startImportWebFlow()
-            Command.StartCredentialExchange -> startCredentialExchangeImport()
+            is Command.StartImport -> startImport(command.usesCredentialExchange)
         }
     }
 
@@ -566,44 +552,33 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
     }
 
     private fun onImportGcmButtonClicked() {
-        viewModel.onImportButtonClicked(getLaunchSource())
+        viewModel.onImportButtonClicked()
         importPasswordsPixelSender.onImportPasswordsDialogImportButtonClicked(getLaunchSource())
     }
 
-    private fun startImportWebFlow() {
-        authorizationGracePeriod.requestExtendedGracePeriod()
+    private fun startImport(usesCredentialExchange: Boolean) {
+        if (!usesCredentialExchange) {
+            // we don't want the eventual dismissal of this dialog to count as a cancellation
+            ignoreCancellationEvents = true
+        }
 
-        val intent = globalActivityStarter.startIntent(
-            requireContext(),
-            AutofillImportPasswordsScreen(getLaunchSource()),
-        )
-        importGooglePasswordsFlowLauncher.launch(intent)
-
-        // we don't want the eventual dismissal of this dialog to count as a cancellation
-        ignoreCancellationEvents = true
-    }
-
-    private fun startCredentialExchangeImport() {
         viewLifecycleOwner.lifecycleScope.launch {
-            externalImportAuthSuppressor.suppressAuthPromptWhileRunning {
-                val exchangeResult = credentialExchangeLauncher.launchImportFlow()
-                // the result can arrive before the host restarts; staying in the block until resumed keeps the suppression available to its onStart
-                viewLifecycleOwner.lifecycle.withResumed {
-                    val launchSource = getLaunchSource()
-                    viewModel.onCredentialExchangeFinished(exchangeResult, launchSource, canShowPreImportDialog(launchSource))
-                }
+            val importResult = CompletableDeferred<ImportPasswordsResult>()
+            pendingImportResult = importResult
+            if (usesCredentialExchange) {
+                externalImportAuthSuppressor.suppressAuthPromptWhileRunning { runImport(importResult) }
+            } else {
+                runImport(importResult)
             }
         }
     }
 
-    private fun ImportFromGooglePasswordsDialog.processImportFlowResult(data: Intent) {
-        (IntentCompat.getParcelableExtra(data, ImportGooglePasswordResult.RESULT_KEY_DETAILS, ImportGooglePasswordResult::class.java)).let {
-            when (it) {
-                is ImportGooglePasswordResult.Success -> viewModel.onWebFlowFinishedSuccessfully()
-                is ImportGooglePasswordResult.Error -> viewModel.onWebFlowFinishedWithError(it.reason)
-                is ImportGooglePasswordResult.UserCancelled -> viewModel.onWebFlowCancelled(canShowPreImportDialog(getLaunchSource()))
-                else -> {}
-            }
+    private suspend fun runImport(importResult: CompletableDeferred<ImportPasswordsResult>) {
+        importPasswords.launchImport(ImportPasswordsParams(launchSource = getLaunchSource()), importLauncher)
+        val result = importResult.await()
+        // the result can arrive before the host restarts; staying in the block until resumed keeps the suppression available to its onStart
+        viewLifecycleOwner.lifecycle.withResumed {
+            viewModel.onImportFinished(result, canShowPreImportDialog(getLaunchSource()))
         }
     }
 

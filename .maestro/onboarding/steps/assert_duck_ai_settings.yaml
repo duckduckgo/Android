@@ -1,0 +1,68 @@
+appId: com.duckduckgo.mobile.android
+---
+# Opens AI Features settings from the browser, checks each value passed in, then returns to the browser.
+# Unset params are not checked.
+# ENABLED: true | false
+# TOGGLE_POSITION: label shown under "New Tab Toggle Position", e.g. "Duck.ai" or "Last Used"
+# SEARCH_ASSIST: label shown under "Search Assist", e.g. "Never" or "Sometimes"
+# HIDE_AI_IMAGES: "On" | "Off"
+# INPUT_WITH_AI: true | false. The toggle position row only shows while Duck.ai is on and the input has AI.
+- runFlow: leave_native_input.yaml
+- runFlow: ../../shared/open_ai_settings_screen.yaml
+- assertVisible:
+    id: "userEnabledDuckChatToggle"
+- runFlow:
+    when:
+      true: ${typeof ENABLED !== 'undefined'}
+    file: assert_settings_switch.yaml
+    env:
+      ROW_ID: "userEnabledDuckChatToggle"
+      CHECKED: ${ENABLED}
+- runFlow:
+    when:
+      true: ${typeof SEARCH_ASSIST !== 'undefined'}
+    commands:
+      - assertVisible:
+          text: ${SEARCH_ASSIST}
+          childOf:
+            id: "showDuckChatSearchSettingsLink"
+- runFlow:
+    when:
+      true: ${typeof HIDE_AI_IMAGES !== 'undefined'}
+    commands:
+      - assertVisible:
+          text: ${HIDE_AI_IMAGES}
+          childOf:
+            id: "duckAiHideAiGeneratedImagesLink"
+- runFlow:
+    when:
+      true: ${typeof TOGGLE_POSITION !== 'undefined'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "duckAiDefaultTogglePosition"
+          direction: DOWN
+      - assertVisible:
+          text: ${TOGGLE_POSITION}
+          childOf:
+            id: "duckAiDefaultTogglePosition"
+- runFlow:
+    when:
+      true: ${INPUT_WITH_AI == 'true'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "duckAiDefaultTogglePosition"
+          direction: DOWN
+- runFlow:
+    when:
+      true: ${INPUT_WITH_AI == 'false'}
+    commands:
+      - scrollUntilVisible:
+          element:
+            id: "duckAiShortcuts"
+          direction: DOWN
+      - assertNotVisible:
+          id: "duckAiDefaultTogglePosition"
+- back
+- back

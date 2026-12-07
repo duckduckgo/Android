@@ -25,6 +25,7 @@ import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.sync.impl.AccountErrorCodes.ALREADY_SIGNED_IN
 import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.RecoveryCodePDF
 import com.duckduckgo.sync.impl.Result.Error
@@ -167,13 +168,17 @@ class RecoveryCodeViewModel @Inject constructor(
             if (syncAccountRepository.isSignedIn()) {
                 getAndShowRecoveryCode()
             } else {
-                when (syncAccountRepository.createAccount()) {
+                when (val result = syncAccountRepository.createAccount()) {
                     is Success<*> -> {
                         getAndShowRecoveryCode()
                     }
 
                     is Error -> {
-                        syncSetupWideEvent.onUnifiedAccountCreationFailed()
+                        if (result.code == ALREADY_SIGNED_IN.code) {
+                            syncSetupWideEvent.onUnifiedAlreadySignedIn()
+                        } else {
+                            syncSetupWideEvent.onUnifiedAccountCreationFailed()
+                        }
                         _commands.send(Command.ShowError(R.string.sync_simplified_error_dialog_create_account_body))
                     }
                 }

@@ -16,4 +16,5 @@
 
 <resources>
     <dimen name="translationBannerMaxWidth">600dp</dimen>
+    <dimen name="languagePackMenuWidth">240dp</dimen>
 </resources>

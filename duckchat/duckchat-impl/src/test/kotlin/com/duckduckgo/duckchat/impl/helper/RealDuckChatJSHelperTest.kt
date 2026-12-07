@@ -48,6 +48,8 @@ import com.duckduckgo.duckchat.impl.attention.DuckAiResponseAttentionTracker
 import com.duckduckgo.duckchat.impl.clienttools.AiChatBrowserToolsFeature
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionDecision
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionGate
+import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionPath
+import com.duckduckgo.duckchat.impl.clienttools.ClientToolPixels
 import com.duckduckgo.duckchat.impl.clienttools.FakeClientTool
 import com.duckduckgo.duckchat.impl.clienttools.FakeClientToolPluginPoint
 import com.duckduckgo.duckchat.impl.clienttools.FakeDuckAiHostProvider
@@ -165,13 +167,15 @@ class RealDuckChatJSHelperTest {
 
     private val fakeClientTool = FakeClientTool(name = "listOpenTabs", enabled = false)
     private val allowingPermissionGate: ClientToolPermissionGate = mock {
-        onBlocking { decide(any(), any(), anyOrNull()) } doReturn ClientToolPermissionDecision.ALLOWED
+        onBlocking { decide(any(), any(), anyOrNull()) } doReturn ClientToolPermissionDecision.Allowed(ClientToolPermissionPath.AUTO)
     }
     private val clientToolsExecutor = RealClientToolsExecutor(
         tools = FakeClientToolPluginPoint(fakeClientTool),
         permissionGate = allowingPermissionGate,
         duckAiHostProvider = FakeDuckAiHostProvider(),
         browserToolsFeature = FakeFeatureToggleFactory.create(AiChatBrowserToolsFeature::class.java),
+        pixels = ClientToolPixels(mock()),
+        timeProvider = mock(),
     )
 
     private val testee = RealDuckChatJSHelper(
@@ -610,8 +614,37 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
+    fun whenGetAIChatNativeConfigValuesAndSimplifiedPromptBoxEnabledThenSupportsCustomizeResponsesInSettings() = runTest {
+        mockDuckChatFeature.unifiedToggleInputSimplifiedPromptBox().setRawStoredState(Toggle.State(enable = true))
+
+        val result = testee.processJsCallbackMessage(
+            "aiChat",
+            "getAIChatNativeConfigValues",
+            "123",
+            null,
+            pageContext = viewModel.updatedPageContext,
+        )
+
+        assertTrue(result!!.params.getBoolean("supportsCustomizeResponsesInSettings"))
+    }
+
+    @Test
+    fun whenGetAIChatNativeConfigValuesAndSimplifiedPromptBoxDisabledThenCustomizeResponsesCapabilityIsOmitted() = runTest {
+        mockDuckChatFeature.unifiedToggleInputSimplifiedPromptBox().setRawStoredState(Toggle.State(enable = false))
+
+        val result = testee.processJsCallbackMessage(
+            "aiChat",
+            "getAIChatNativeConfigValues",
+            "123",
+            null,
+            pageContext = viewModel.updatedPageContext,
+        )
+
+        assertFalse(result!!.params.has("supportsCustomizeResponsesInSettings"))
+    }
+
+    @Test
     fun whenGetAIChatNativeConfigValuesAndAllUsageWarningGatesPassThenSupportsNativeUsageWarningsIsTrue() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
         whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(true)
 
@@ -627,25 +660,7 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun whenGetAIChatNativeConfigValuesAndUsageWarningsFlagDisabledThenSupportsNativeUsageWarningsIsFalse() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = false))
-        whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
-        whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(true)
-
-        val result = testee.processJsCallbackMessage(
-            "aiChat",
-            "getAIChatNativeConfigValues",
-            "123",
-            null,
-            pageContext = viewModel.updatedPageContext,
-        )
-
-        assertFalse(result!!.params.getBoolean("supportsNativeUsageWarnings"))
-    }
-
-    @Test
     fun whenGetAIChatNativeConfigValuesAndNativeStorageDisabledThenSupportsNativeUsageWarningsIsFalse() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
         whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(false)
 
@@ -662,7 +677,6 @@ class RealDuckChatJSHelperTest {
 
     @Test
     fun whenGetAIChatNativeConfigValuesInFireModeThenSupportsNativeUsageWarningsIsFalse() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
         whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(true)
 
@@ -2567,7 +2581,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2587,7 +2601,20 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT, BrowserMode.REGULAR)
+    }
+
+    @Test
+    fun whenReportMetricWithPromptInFireModeThenPixelReportsFireMode() = runTest {
+        testee.processJsCallbackMessage(
+            featureName = "aiChat",
+            method = "reportMetric",
+            id = "123",
+            data = JSONObject(mapOf("metricName" to "userDidSubmitPrompt")),
+            browserMode = BrowserMode.FIRE,
+        )
+
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.FIRE)
     }
 
     @Test
@@ -2618,7 +2645,7 @@ class RealDuckChatJSHelperTest {
             tabId = "tab",
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, source = "onboarding_completion_promo")
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.REGULAR, source = "onboarding_completion_promo")
         verify(mockBrowserInteractionsPlugin).onAiPromptSubmitted("onboarding_completion_promo")
     }
 
@@ -2761,7 +2788,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_OPEN_HISTORY)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_OPEN_HISTORY, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2781,7 +2808,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SELECT_FIRST_HISTORY_ITEM)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_SELECT_FIRST_HISTORY_ITEM, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2801,7 +2828,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_CREATE_NEW_CHAT)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_CREATE_NEW_CHAT, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2853,7 +2880,7 @@ class RealDuckChatJSHelperTest {
             ),
         )
 
-        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_TAP_KEYBOARD_RETURN_KEY)
+        verify(mockDuckChatPixels).sendReportMetricPixel(USER_DID_TAP_KEYBOARD_RETURN_KEY, BrowserMode.REGULAR)
     }
 
     @Test
@@ -2902,6 +2929,17 @@ class RealDuckChatJSHelperTest {
 
         assertEquals("submitOpenSettingsAction", result.subscriptionName)
         assertEquals(DUCK_CHAT_FEATURE_NAME, result.featureName)
+        assertEquals("{}", result.params.toString())
+    }
+
+    @Test
+    fun whenNativeActionModelSelectionSettingsRequestedThenSubscriptionDataSent() = runTest {
+        val result = testee.onNativeAction(NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS)
+
+        assertEquals("submitOpenSettingsAction", result.subscriptionName)
+        assertEquals(DUCK_CHAT_FEATURE_NAME, result.featureName)
+        assertEquals("chats", result.params.getString("section"))
+        assertEquals("openDefaultModelPicker", result.params.getString("action"))
     }
 
     @Test
@@ -3494,6 +3532,104 @@ class RealDuckChatJSHelperTest {
         assertNotNull(result)
         val query = result!!.params.getJSONObject("query")
         assertFalse(query.has("images"))
+    }
+
+    @Test
+    fun whenGetAIChatNativePromptWithPastedTextsThenQueryCarriesTextPastedInOrder() = runTest {
+        val pending = PendingNativePrompt(
+            prompt = "test prompt",
+            modelId = null,
+            reasoningEffort = null,
+            pastedTexts = listOf("line one\n\"quoted\"", "second"),
+        )
+        whenever(mockPendingNativePromptStore.consume()).thenReturn(pending)
+
+        val result = testee.processJsCallbackMessage("aiChat", "getAIChatNativePrompt", "123", null, pageContext = viewModel.updatedPageContext)
+
+        val pasted = result!!.params.getJSONObject("query").getJSONArray("textPasted")
+        assertEquals(2, pasted.length())
+        assertEquals("line one\n\"quoted\"", pasted.getJSONObject(0).getString("content"))
+        assertEquals("second", pasted.getJSONObject(1).getString("content"))
+    }
+
+    @Test
+    fun whenGetAIChatNativePromptWithNoPastedTextsThenTextPastedKeyAbsent() = runTest {
+        whenever(mockPendingNativePromptStore.consume()).thenReturn(PendingNativePrompt("test prompt", null, null))
+
+        val result = testee.processJsCallbackMessage("aiChat", "getAIChatNativePrompt", "123", null, pageContext = viewModel.updatedPageContext)
+
+        assertFalse(result!!.params.getJSONObject("query").has("textPasted"))
+    }
+
+    @Test
+    fun whenEditPromptHasTextPastedThenParsedPayloadCarriesThePastes() = runTest {
+        whenever(mockEditPromptSessionStore.open(any())).thenReturn("session-1")
+        whenever(mockEditPromptSessionStore.await("session-1")).thenReturn(EditPromptResult.Cancelled)
+        val data = JSONObject("""{"prompt": "p", "textPasted": [{"content": "one"}, {"content": "two"}], "hasResponsesToLose": false}""")
+
+        testee.processJsCallbackMessage("aiChat", "editPrompt", "123", data, tabId = "tab-1")
+
+        val captor = argumentCaptor<EditPromptPayload>()
+        verify(mockEditPromptSessionStore).open(captor.capture())
+        assertEquals(listOf("one", "two"), captor.firstValue.pastedTexts)
+    }
+
+    @Test
+    fun whenEditPromptHasMalformedTextPastedThenOnlyThePastesAreDropped() = runTest {
+        whenever(mockEditPromptSessionStore.open(any())).thenReturn("session-1")
+        whenever(mockEditPromptSessionStore.await("session-1")).thenReturn(EditPromptResult.Cancelled)
+        val data = JSONObject(
+            """{"prompt": "p", "images": [{"data": "img", "format": "png"}], "textPasted": "not-an-array", "hasResponsesToLose": false}""",
+        )
+
+        testee.processJsCallbackMessage("aiChat", "editPrompt", "123", data, tabId = "tab-1")
+
+        val captor = argumentCaptor<EditPromptPayload>()
+        verify(mockEditPromptSessionStore).open(captor.capture())
+        assertEquals("p", captor.firstValue.prompt)
+        assertEquals(listOf(SubmittedImage(data = "img", format = "png")), captor.firstValue.images)
+        assertEquals(emptyList<String>(), captor.firstValue.pastedTexts)
+    }
+
+    @Test
+    fun whenEditPromptHasMalformedTextPastedEntriesThenOnlyValidEntriesAreKept() = runTest {
+        whenever(mockEditPromptSessionStore.open(any())).thenReturn("session-1")
+        whenever(mockEditPromptSessionStore.await("session-1")).thenReturn(EditPromptResult.Cancelled)
+        val data = JSONObject("""{"prompt": "p", "textPasted": [{"content": 5}, "x", {}, {"content": "ok"}], "hasResponsesToLose": false}""")
+
+        testee.processJsCallbackMessage("aiChat", "editPrompt", "123", data, tabId = "tab-1")
+
+        val captor = argumentCaptor<EditPromptPayload>()
+        verify(mockEditPromptSessionStore).open(captor.capture())
+        assertEquals(listOf("ok"), captor.firstValue.pastedTexts)
+    }
+
+    @Test
+    fun whenEditPromptSubmittedWithPastedTextsThenReplyCarriesTextPasted() = runTest {
+        whenever(mockEditPromptSessionStore.open(any())).thenReturn("session-1")
+        whenever(mockEditPromptSessionStore.await("session-1")).thenReturn(
+            EditPromptResult.Submitted(prompt = "edited", images = emptyList(), files = emptyList(), pastedTexts = listOf("kept")),
+        )
+        val data = JSONObject("""{"prompt": "p", "textPasted": [{"content": "kept"}, {"content": "removed"}], "hasResponsesToLose": false}""")
+
+        val result = testee.processJsCallbackMessage("aiChat", "editPrompt", "123", data, tabId = "tab-1")
+
+        val pasted = result!!.params.getJSONArray("textPasted")
+        assertEquals(1, pasted.length())
+        assertEquals("kept", pasted.getJSONObject(0).getString("content"))
+    }
+
+    @Test
+    fun whenEditPromptSubmittedWithoutPastedTextsThenReplyTextPastedIsEmpty() = runTest {
+        whenever(mockEditPromptSessionStore.open(any())).thenReturn("session-1")
+        whenever(mockEditPromptSessionStore.await("session-1")).thenReturn(
+            EditPromptResult.Submitted(prompt = "edited", images = emptyList(), files = emptyList()),
+        )
+        val data = JSONObject("""{"prompt": "p", "textPasted": [{"content": "removed"}], "hasResponsesToLose": false}""")
+
+        val result = testee.processJsCallbackMessage("aiChat", "editPrompt", "123", data, tabId = "tab-1")
+
+        assertEquals(0, result!!.params.getJSONArray("textPasted").length())
     }
 
     @Test

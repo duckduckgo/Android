@@ -20,13 +20,12 @@ import android.content.Context
 import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.app.di.AppCoroutineScope
-import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
-import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.settings.api.SettingsPageFeature
 import com.duckduckgo.sync.api.SyncAutoRestore
 import com.duckduckgo.sync.api.SyncState.OFF
@@ -58,6 +57,7 @@ import com.duckduckgo.sync.impl.pixels.SyncAccountOperation
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ConnectMethod
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TurnOffOption
 import com.duckduckgo.sync.impl.promotion.SyncGetOnOtherPlatformsLaunchSource
@@ -82,6 +82,9 @@ import com.duckduckgo.sync.impl.ui.dashboard.SyncDeviceListItem.SyncedDevice
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl
 import com.duckduckgo.sync.impl.ui.toAutoRestorePixelSource
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
@@ -108,10 +111,9 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import logcat.logcat
 import java.io.File
-import javax.inject.Inject
 
-@ContributesViewModel(ActivityScope::class)
-class SyncActivityViewModel @Inject constructor(
+class SyncActivityViewModel @AssistedInject constructor(
+    @Assisted private val screenLaunchSource: String,
     private val deviceAuthenticator: SyncDeviceAuthenticator,
     private val recoveryCodePDF: RecoveryCodePDF,
     private val clipboard: ClipboardInteractor,
@@ -159,8 +161,8 @@ class SyncActivityViewModel @Inject constructor(
 
     val authPrompts: StateFlow<AuthPrompt?> = deviceAuthenticator.currentPrompt
 
-    fun onScreenOpened(launchSource: String) {
-        syncPixels.fireSyncSettingsShown(launchSource)
+    fun onScreenOpened() {
+        syncPixels.fireSyncSettingsShown(screenLaunchSource)
     }
 
     fun commands(): Flow<Command> = command.receiveAsFlow().onStart {
@@ -338,12 +340,17 @@ class SyncActivityViewModel @Inject constructor(
     }
 
     sealed class Command {
-        data object SyncWithAnotherDevice : Command()
-        data object AddAnotherDevice : Command()
-        data class DeepLinkIntoSetup(val barcodeSyncUrl: SyncBarcodeUrl, val isSignedIn: Boolean) : Command()
-        data class AskSetupSyncDeepLink(val syncBarcodeUrl: SyncBarcodeUrl) : Command()
-        data object IntroCreateAccount : Command()
-        data object IntroRecoverSyncData : Command()
+        data class SyncWithAnotherDevice(val launchSource: String) : Command()
+        data class AddAnotherDevice(val launchSource: String) : Command()
+        data class DeepLinkIntoSetup(
+            val barcodeSyncUrl: SyncBarcodeUrl,
+            val isSignedIn: Boolean,
+            val launchSource: String,
+        ) : Command()
+
+        data class AskSetupSyncDeepLink(val syncBarcodeUrl: SyncBarcodeUrl, val launchSource: String) : Command()
+        data class IntroCreateAccount(val launchSource: String) : Command()
+        data class IntroRecoverSyncData(val launchSource: String) : Command()
         data class AskTurnOffSync(
             val thisDevice: ConnectedDevice,
             val allDevices: List<ConnectedDevice>,
@@ -370,40 +377,49 @@ class SyncActivityViewModel @Inject constructor(
         data object RequestNotificationPermission : Command()
         data object AskOpenNotificationSettings : Command()
         data class OpenNotificationSettings(val intent: Intent) : Command()
-        data class ShowPreviousSessionReady(val syncEntryPoint: SyncEntryPoint) : Command()
+        data class ShowPreviousSessionReady(val syncEntryPoint: SyncEntryPoint, val launchSource: String) : Command()
         data class LaunchOriginalFlow(
             val syncEntryPoint: SyncEntryPoint,
             val isAuthRequired: Boolean,
+            val launchSource: String,
         ) : Command()
     }
 
-    fun onSyncWithAnotherDevice(launchSource: String) {
+    fun onSyncWithAnotherDevice() {
+        startSyncWithAnotherDevice(screenLaunchSource)
+    }
+
+    private fun startSyncWithAnotherDevice(launchSource: String) {
         syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
         syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
         viewModelScope.launch(dispatchers.io()) {
             if (syncAutoRestore.canRestore()) {
-                command.send(ShowPreviousSessionReady(SyncEntryPoint.ADD_DEVICE))
+                command.send(ShowPreviousSessionReady(SyncEntryPoint.ADD_DEVICE, launchSource))
             } else {
                 withAuthentication(AuthenticationSource.SETTINGS_NOT_SYNCED, pairing = true) {
-                    command.send(Command.SyncWithAnotherDevice)
+                    command.send(Command.SyncWithAnotherDevice(launchSource))
                 }
             }
         }
     }
 
-    fun onAddAnotherDevice(launchSource: String) {
+    fun onAddAnotherDevice() {
+        startAddAnotherDevice(screenLaunchSource)
+    }
+
+    private fun startAddAnotherDevice(launchSource: String) {
         syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
         syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
         viewModelScope.launch {
             withAuthentication(AuthenticationSource.SETTINGS_SYNCED, pairing = true) {
-                command.send(Command.AddAnotherDevice)
+                command.send(Command.AddAnotherDevice(launchSource))
             }
         }
     }
 
-    fun onSyncThisDevice(launchSource: String) {
+    fun onSyncThisDevice() {
         syncPixels.fireBackupThisDeviceTapped()
-        startSyncThisDevice(launchSource)
+        startSyncThisDevice(screenLaunchSource)
     }
 
     private fun startSyncThisDevice(launchSource: String) {
@@ -412,36 +428,36 @@ class SyncActivityViewModel @Inject constructor(
             syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.SINGLE_DEVICE)
             syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.SINGLE_DEVICE)
             if (syncAutoRestore.canRestore()) {
-                command.send(ShowPreviousSessionReady(SyncEntryPoint.SYNC_NEW_ACCOUNT))
+                command.send(ShowPreviousSessionReady(SyncEntryPoint.SYNC_NEW_ACCOUNT, launchSource))
             } else {
-                command.send(IntroCreateAccount)
+                command.send(IntroCreateAccount(launchSource))
             }
         }
     }
 
-    fun onRecoverYourSyncedData(launchSource: String) {
+    fun onRecoverYourSyncedData() {
+        val launchSource = screenLaunchSource
         syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.RECOVERY)
         syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.RECOVERY)
         syncPixels.fireRecoverSyncDataTapped()
         viewModelScope.launch(dispatchers.io()) {
             if (syncAutoRestore.canRestore()) {
-                command.send(ShowPreviousSessionReady(SyncEntryPoint.RECOVER_SYNCED_DATA))
+                command.send(ShowPreviousSessionReady(SyncEntryPoint.RECOVER_SYNCED_DATA, launchSource))
             } else {
                 syncPixels.fireAutoRestoreSettingsManualRecoveryShown()
-                command.send(Command.IntroRecoverSyncData)
+                command.send(Command.IntroRecoverSyncData(launchSource))
             }
         }
     }
 
-    fun onContinueSetupAfterSkipRestore(syncEntryPoint: SyncEntryPoint?) {
-        if (syncEntryPoint == null) return
+    fun onContinueSetupAfterSkipRestore(syncEntryPoint: SyncEntryPoint, launchSource: String) {
         viewModelScope.launch(dispatchers.io()) {
             val source = syncEntryPoint.toAutoRestorePixelSource()
             when (val result = syncAutoRestoreManager.clearAutoRestoreData()) {
                 is Success -> {
                     syncPixels.fireAutoRestorePreservedAccountCleared(source)
                     // We only get here after the previous session screen authenticated the user, so we don't ask again.
-                    command.send(Command.LaunchOriginalFlow(syncEntryPoint, isAuthRequired = false))
+                    command.send(Command.LaunchOriginalFlow(syncEntryPoint, isAuthRequired = false, launchSource))
                 }
                 is Error -> {
                     viewState.update { it.setThisDeviceSyncIdle() }
@@ -450,6 +466,7 @@ class SyncActivityViewModel @Inject constructor(
                         errorCode = result.code.toString(),
                         errorMessage = result.reason,
                     )
+                    syncSetupWideEvent.onUnifiedSessionRestoreFailed(SetupFailureReason.LOCAL_STORAGE_FAILED)
                     command.send(ShowError(R.string.sync_general_error, result.reason))
                 }
             }
@@ -721,8 +738,8 @@ class SyncActivityViewModel @Inject constructor(
         }
     }
 
-    fun onSyncWithDesktopSelected(launchSource: String) {
-        onAddAnotherDevice(launchSource)
+    fun onSyncWithDesktopSelected() {
+        onAddAnotherDevice()
     }
 
     fun onNoDesktopAppSelected() {
@@ -874,7 +891,7 @@ class SyncActivityViewModel @Inject constructor(
     private fun ViewState.setThisDeviceSyncInProgress() = copy(isThisDeviceSyncing = true)
     private fun ViewState.setThisDeviceSyncIdle() = copy(isThisDeviceSyncing = false)
 
-    fun processSetupDeepLink(setupUrl: String, launchSource: String) {
+    fun processSetupDeepLink(setupUrl: String) {
         logcat { "Sync-setup: got setup deep link $setupUrl" }
         viewModelScope.launch(dispatchers.io()) {
             val parsed = SyncBarcodeUrl.parseUrl(setupUrl)
@@ -882,8 +899,8 @@ class SyncActivityViewModel @Inject constructor(
                 logcat { "Sync-setup: failed to parse setup URL $setupUrl" }
                 return@launch
             }
-            syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
-            syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
+            syncSetupWideEvent.onFlowStarted(screenLaunchSource, SetupMode.MULTI_DEVICE)
+            syncSetupWideEvent.onUnifiedFlowStarted(screenLaunchSource, SetupMode.MULTI_DEVICE)
             syncSetupWideEvent.onUnifiedCodeInputStarted(ConnectMethod.LINK)
             when (parsed.protocolVersion) {
                 SyncBarcodeUrl.ProtocolVersion.V1 -> {
@@ -894,14 +911,14 @@ class SyncActivityViewModel @Inject constructor(
                         return@launch
                     }
                     syncSetupWideEvent.onUnifiedConfirmationScreenShown()
-                    command.send(Command.AskSetupSyncDeepLink(parsed))
+                    command.send(Command.AskSetupSyncDeepLink(parsed, screenLaunchSource))
                 }
                 SyncBarcodeUrl.ProtocolVersion.V2 -> {
                     // V2 exchanges have their own user confirmation built into the protocol
                     // (the Joiner/Host confirmation surfaced by the runner)
                     logcat { "Sync-setup: v2 deep link; bypassing legacy confirmation dialog" }
                     withAuthentication(AuthenticationSource.DEEP_LINK, DEEP_LINK_AUTH_REQUEST, pairing = true) {
-                        command.send(Command.DeepLinkIntoSetup(parsed, syncAccountRepository.isSignedIn()))
+                        command.send(Command.DeepLinkIntoSetup(parsed, syncAccountRepository.isSignedIn(), screenLaunchSource))
                     }
                 }
             }
@@ -914,7 +931,7 @@ class SyncActivityViewModel @Inject constructor(
      * so we go by the cached sign-in state and hide when it isn't known yet. We return the value so the caller can apply it
      * on the first frame, before the view state arrives.
      */
-    fun processSourceDeepLink(launchSource: String, joinExistingAccount: Boolean, offerDesktopApp: Boolean): Boolean {
+    fun processSourceDeepLink(joinExistingAccount: Boolean, offerDesktopApp: Boolean): Boolean {
         val hidesContent = !joinExistingAccount && syncAccountRepository.cachedIsSignedIn() != true
         isContentHidden.value = hidesContent
         viewModelScope.launch(dispatchers.io()) {
@@ -926,10 +943,10 @@ class SyncActivityViewModel @Inject constructor(
                     isContentHidden.value = false
                     command.send(Command.AskSyncWithDesktop)
                 }
-                isSignedIn -> onAddAnotherDevice(launchSource)
+                isSignedIn -> startAddAnotherDevice(screenLaunchSource)
                 setupFlow in disabledSetupFlows() -> isContentHidden.value = false
-                joinExistingAccount -> onSyncWithAnotherDevice(launchSource)
-                else -> startSyncThisDevice(launchSource)
+                joinExistingAccount -> startSyncWithAnotherDevice(screenLaunchSource)
+                else -> startSyncThisDevice(screenLaunchSource)
             }
         }
         return hidesContent
@@ -939,11 +956,11 @@ class SyncActivityViewModel @Inject constructor(
         syncSetupWideEvent.onUnifiedConfirmationDeclined()
     }
 
-    fun onUserAgreedToDeepLinkIntoSync(barcodeSyncUrl: SyncBarcodeUrl) {
+    fun onUserAgreedToDeepLinkIntoSync(barcodeSyncUrl: SyncBarcodeUrl, launchSource: String) {
         syncSetupWideEvent.onUnifiedConfirmationAccepted()
         viewModelScope.launch(dispatchers.io()) {
             withAuthentication(AuthenticationSource.DEEP_LINK, DEEP_LINK_AUTH_REQUEST, pairing = true) {
-                command.send(Command.DeepLinkIntoSetup(barcodeSyncUrl, syncAccountRepository.isSignedIn()))
+                command.send(Command.DeepLinkIntoSetup(barcodeSyncUrl, syncAccountRepository.isSignedIn(), launchSource))
             }
         }
     }
@@ -956,5 +973,21 @@ class SyncActivityViewModel @Inject constructor(
         )
         private const val LEARN_MORE_URL =
             "https://duckduckgo.com/duckduckgo-help-pages/sync-and-backup/recovery-codes-and-troubleshooting#data-expiration"
+    }
+
+    @AssistedFactory
+    interface Factory {
+        fun create(screenLaunchSource: String): SyncActivityViewModel
+
+        class Provider(
+            private val assistedFactory: Factory,
+            private val screenLaunchSource: String,
+        ) : ViewModelProvider.Factory {
+
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return assistedFactory.create(screenLaunchSource) as T
+            }
+        }
     }
 }

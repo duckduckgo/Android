@@ -68,7 +68,7 @@ class SyncAuditLogAdapter(
             Content.LOADING -> emptyList()
             Content.ERROR -> listOf(Unavailable)
             Content.EMPTY -> listOf(Message(R.string.syncAuditLogEmpty))
-            Content.ONLY_THIS_DEVICE -> listOf(Message(R.string.syncAuditLogOnlyThisDevice))
+            Content.ONLY_THIS_DEVICE -> listOf(Message(R.string.syncAuditLogOnlyThisDeviceV2))
             Content.LIST -> rows.map(::Entry) + listOfNotNull(footer.toItem())
         }
         submitList(listOf(Header) + body) { onCommitted() }

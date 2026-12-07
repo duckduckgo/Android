@@ -1,0 +1,19 @@
+appId: com.duckduckgo.mobile.android
+---
+# Run on a loaded page or a new tab. Not on a Duck.ai chat, which keeps its header on top. POSITION: top | bottom
+- runFlow:
+    when:
+      true: ${POSITION == 'top'}
+    commands:
+      - assertVisible:
+          id: "omniBarContainer"
+          above:
+            id: "browserLayout|newTabPage"
+- runFlow:
+    when:
+      true: ${POSITION == 'bottom'}
+    commands:
+      - assertVisible:
+          id: "omniBarContainer"
+          below:
+            id: "browserLayout|newTabPage"
