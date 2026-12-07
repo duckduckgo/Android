@@ -58,7 +58,7 @@ Subscribed states (Plus, Pro) and anything that differs by tier need the staging
 which points subscriptions, auth and the VPN at staging and swaps in Play sandbox products:
 
 ```bash
-P=$($V staging-patch [--listing <attachments.json>])  # newest patch on Asana task 1210448620621729 (subscriptions.md)
+P=$($V staging-patch [--listing <attachments.json> --stories <stories.json>])  # pinned patch on Asana task 1210448620621729 (subscriptions.md)
 $V build --staging "$P"
 $V install --staging                                 # beside the debug app; later commands drive it on this device
 ```

@@ -882,6 +882,16 @@ subs_restore() {
 }
 # Buys a monthly plan (plus or pro) through Google Play's sandbox. Stops before paying unless Play shows its test card.
 web_wait_text() { local i; for i in $(seq 30); do [[ "$(cmd_web eval "document.body.innerText.includes(\"$1\")" 2>/dev/null)" == true ]] && return 0; sleep 1; done; return 1; }
+# Waits for the page to show any of the labels and prints the first one it shows.
+web_wait_any() {
+  local labels i hit; labels="$(printf '%s\n' "$@" | jq -R . | jq -sc .)"
+  for i in $(seq 30); do
+    hit="$(cmd_web eval "(() => { const t = document.body.innerText; return $labels.find(l => t.includes(l)) || \"\"; })()" 2>/dev/null | tr -d '"')"
+    [[ -n "$hit" ]] && { echo "$hit"; return 0; }
+    sleep 1
+  done
+  return 1
+}
 web_tap_button() {
   cmd_web eval "(() => { const b = [...document.querySelectorAll(\"button\")].find(b => b.innerText.trim() == \"$1\"); if (!b) return false; b.setAttribute(\"data-verify\", \"target\"); return true; })()" | grep -q true \
     || die "no \"$1\" button on $(cmd_web eval 'location.pathname' 2>/dev/null)"
@@ -953,16 +963,20 @@ subs_buy() {
   for i in $(seq 30); do [[ "$(cmd_web eval 'document.querySelectorAll("button").length > 0' 2>/dev/null)" == true ]] && { ok=1; break; }; sleep 1; done
   [[ -n "$ok" ]] || die "the paywall page didn't load"
   cmd_web tap 'button' >/dev/null
-  # See Plans lands on Plus; Pro is one step further, through All Plans.
-  web_wait_text "Subscribe to Plus" || die "the plans page didn't show Subscribe to Plus"
+  # See Plans lands on Plus; Pro is one step further, through All Plans. An account eligible for a free trial sees
+  # trial labels on the same buttons.
+  local sub sel
+  sub="$(web_wait_any "Subscribe to Plus" "Start free trial")" || die "the plans page showed neither Subscribe to Plus nor Start free trial"
   if [[ "$plan" == pro ]]; then
-    web_tap_button "See All Plans"; web_wait_text "Select Pro" || die "All Plans didn't show Select Pro"
-    web_tap_button "Select Pro"; web_wait_text "Subscribe to Pro" || die "the Pro plan page didn't show Subscribe to Pro"
+    web_tap_button "See All Plans"
+    sel="$(web_wait_any "Select Pro" "Try Pro for free")" || die "All Plans showed neither Select Pro nor Try Pro for free"
+    web_tap_button "$sel"
+    sub="$(web_wait_any "Subscribe to Pro" "Start Free Trial")" || die "the Pro plan page showed neither Subscribe to Pro nor Start Free Trial"
   fi
   cmd_web eval '[...document.querySelectorAll("button")].find(b=>b.innerText.includes("Monthly")).setAttribute("data-verify","monthly"); 1' >/dev/null \
     || die "couldn't find the Monthly button"
   cmd_web tap '[data-verify=monthly]' >/dev/null; sleep 0.5
-  local f; f="$(focus)"; web_tap_button "Subscribe to $label"
+  local f; f="$(focus)"; web_tap_button "$sub"
   # While Play still owns a subscription on this account, the app recovers it instead of opening Play's sheet.
   local end=$((SECONDS + 30)) g
   while (( SECONDS < end )); do
@@ -988,7 +1002,7 @@ subs_buy() {
   back_to_settings
   st="$(subs_state)"; [[ "$st" == subscribed* ]] || die "after the purchase the app is $st"
   [[ "$st" == "subscribed $(tr a-z A-Z <<<"$label")" ]] || die "bought $label but the app reports $st"
-  echo "$st (bought monthly $label, sandbox)"
+  echo "$st (bought monthly $label through \"$sub\", sandbox)"
 }
 # Verification only, and only in a build made with --with fake-entitlements.patch (not in the repo): adds a product the
 # backend didn't grant (pir) on top of the real subscription, or turns that off. Restarts the app to apply it.
@@ -1008,8 +1022,8 @@ cmd_subs() {
   esac
 }
 
-# The newest subscriptions staging patch from its Asana task: staging_patch.py picks it from the agent's connector
-# listing (--listing) or, without one, lists the task with ASANA_ACCESS_TOKEN or the Keychain. Prints the path.
+# The subscriptions staging patch from its Asana task: staging_patch.py picks the one of the pinned comment from the
+# agent's connector output (--listing, --stories) or, without it, lists the task with ASANA_ACCESS_TOKEN or the Keychain.
 cmd_staging_patch() { python3 -I "$HERE/staging_patch.py" --out "$VERIFY_ROOT/staging-patches" "$@"; }
 
 # Records where a patch came from when staging_patch.py left a <patch>.source.json beside it.
@@ -1047,7 +1061,7 @@ usage: verify.sh devices                      attached devices and AVDs on this 
        verify.sh use <serial>...              choose the device(s) to verify on
        verify.sh boot [<avd>]                 start a user AVD, or the fallback when there are none
        verify.sh build [--base <ref>] [--staging <patch>] | install [--base] [--staging] | install --apk <path>
-       verify.sh staging-patch [--listing <attachments.json>]   download the newest subscriptions staging patch
+       verify.sh staging-patch [--listing <attachments.json> --stories <stories.json>]   download the pinned subscriptions staging patch
        verify.sh subs state|buy [plus|pro]|upgrade|remove|restore   subscription state on the staging app (features/subscriptions.md)
        verify.sh doctor | cleanup
        verify.sh each <command>...            run a command on every selected device

@@ -65,15 +65,19 @@ the purchase would be charged). The staging patch, from
 fetched in this order:
 
 1. **Asana connector (agent sessions).** Call the connector's `get_attachments` on task `1210448620621729` with
-   `opt_fields` `name,created_at,download_url`, write the JSON it returns to a file in the scratchpad, and run
-   `P=$($V staging-patch --listing <that file>)`.
+   `opt_fields` `name,created_at,download_url`, and `get_task_stories` on it with `opt_fields`
+   `type,is_pinned,created_at`. Write each JSON it returns to a file in the scratchpad, and run
+   `P=$($V staging-patch --listing <attachments file> --stories <stories file>)`.
 2. **No connector (CI, plain shell).** `P=$($V staging-patch)` lists the task itself with `ASANA_ACCESS_TOKEN`
    (CI's secret of that name), else the macOS Keychain item `asana-access-token`
    (`security add-generic-password -s asana-access-token -a "$USER" -w` stores a personal access token).
-3. **By hand.** Download the newest `subscriptions-staging-*.patch` and pass its path.
+3. **By hand.** Download the patch the task's pinned comment refers to and pass its path.
 
-Both scripted paths pick the newest `subscriptions-staging-YYYY-MM-DD.patch` by the date in its name, then by
-upload time, save it under `build/verify/staging-patches/<attachment id>/`, and leave a `.source.json` that
+The team marks the patch to use by pinning its comment, so they can roll back or test another patch by pinning a
+different one. The comment doesn't link to its file, so both scripted paths pick the `.patch` or `.diff` uploaded in
+the 5 minutes before the newest pinned comment; with nothing pinned, or no patch in that window, they take the newest
+one and print a warning. Any name is accepted (the `.apk` files on the task are skipped). They save it under
+`build/verify/staging-patches/<attachment id>/`, and leave a `.source.json`, with how it was picked, that
 `build --staging` copies into the build record (`staging_patch_source`). Then `$V build --staging "$P"`.
 
 In CI, the patch is code anyone who can attach to that task controls: build it in a job with no secrets but the
