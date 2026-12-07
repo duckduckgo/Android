@@ -187,6 +187,27 @@ class PirWorkDistributorTest {
     }
 
     @Test
+    fun whenTheCallersRunnerListChangesDuringTheRecoveryPauseThenTheRunResumesOnItsOwnRunners() = runTest {
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1))
+        val nextRunsRunner = FakeRunner(stepDurationMs = 100)
+        val callersRunners = mutableListOf<PirActionsRunner>(runner)
+        val work = work(3)
+
+        testee.executeAll(
+            callersRunners,
+            work,
+            onRendererGone = {
+                callersRunners.clear()
+                callersRunners += nextRunsRunner
+            },
+        )
+
+        assertEquals(work.map { it.second }.toSet(), runner.executed.toSet())
+        assertTrue(nextRunsRunner.executed.isEmpty())
+        assertEquals(0, nextRunsRunner.stopCount)
+    }
+
+    @Test
     fun whenTheRendererDiesAgainAfterAStepCompletedThenTheDistributorRecoversAgain() = runTest {
         val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1, "broker-2" to 1))
         val work = work(3)

@@ -120,6 +120,7 @@ class RealPirWorkDistributor @Inject constructor(
         onStepCompleted: suspend () -> Unit,
         onRendererGone: suspend (didCrash: Boolean) -> Unit,
     ) {
+        val runnerPool = runners.toList()
         val queue = ConcurrentLinkedDeque(work.orderedForDispatch(gatedActionDelayProvider.getGatedActionDelayMs()))
         val completedSteps = AtomicInteger(0)
         var completedStepsAtLastRendererDeath: Int? = null
@@ -127,7 +128,7 @@ class RealPirWorkDistributor @Inject constructor(
 
         while (true) {
             try {
-                drainQueue(runners, queue, completedSteps, onStepCompleted)
+                drainQueue(runnerPool, queue, completedSteps, onStepCompleted)
                 return
             } catch (e: PirRendererGoneException) {
                 val completed = completedSteps.get()
