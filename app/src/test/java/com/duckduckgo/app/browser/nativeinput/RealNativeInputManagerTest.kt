@@ -294,12 +294,13 @@ class RealNativeInputManagerTest {
     }
 
     @Test
-    fun whenHardwareKeyboardConnectedThenWidgetStillAsksForKeyboard() {
+    fun whenHardwareKeyboardConnectedThenWidgetOnlyRequestsFocus() {
         val widget = givenAutoFocusWidget(hardwareKeyboard = true)
         testee.onTabVisibilityChanged(true)
         testee.requestTabInputFocus()
         shadowOf(Looper.getMainLooper()).idle()
-        verify(widget).focusInput(any())
+        verify(widget).requestInputFocus()
+        verify(widget, never()).focusInput(any())
     }
 
     @Test
@@ -316,7 +317,8 @@ class RealNativeInputManagerTest {
         button.requestFocus()
         shadowOf(Looper.getMainLooper()).idle()
 
-        verify(widget).focusInput(any())
+        verify(widget).requestInputFocus()
+        verify(widget, never()).focusInput(any())
     }
 
     @Test

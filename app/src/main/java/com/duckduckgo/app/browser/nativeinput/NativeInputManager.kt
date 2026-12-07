@@ -299,7 +299,7 @@ class RealNativeInputManager @Inject constructor(
 
     private fun consumeInputFocusRequest(): Boolean = inputFocusRequest.getAndUpdate { FocusRequest.None } != FocusRequest.None
 
-    private fun armInputFocus() = inputFocusRequest.update { if (it == FocusRequest.AnyChat) it else FocusRequest.NewChatOnly }
+    private fun requestNewChatFocus() = inputFocusRequest.update { if (it == FocusRequest.AnyChat) it else FocusRequest.NewChatOnly }
 
     private fun focusesInput(urlType: DuckAiChatUrlType): Boolean =
         urlType == DuckAiChatUrlType.NewChat ||
@@ -791,7 +791,7 @@ class RealNativeInputManager @Inject constructor(
     ) {
         widgetView.doOnAttach {
             if (widgetRoot !== widgetView) return@doOnAttach
-            if (armOnAttach && tabVisibility.value) armInputFocus()
+            if (armOnAttach && tabVisibility.value) requestNewChatFocus()
             var previousUrl: String? = null
             var previousUrlType: DuckAiChatUrlType? = null
             inputFocusJob += combine(
@@ -805,7 +805,7 @@ class RealNativeInputManager @Inject constructor(
                     if (armOnAttach || !isFirstUrl) {
                         when (urlType) {
                             DuckAiChatUrlType.NewChat -> when (previousUrlType) {
-                                DuckAiChatUrlType.ExistingChat, DuckAiChatUrlType.NotDuckAi -> armInputFocus()
+                                DuckAiChatUrlType.ExistingChat, DuckAiChatUrlType.NotDuckAi -> requestNewChatFocus()
                                 DuckAiChatUrlType.PromptInProgress -> consumeInputFocusRequest()
                                 else -> Unit
                             }
@@ -813,11 +813,11 @@ class RealNativeInputManager @Inject constructor(
                                 if (tabVisibility.value &&
                                     (previousUrlType != urlType || extractDuckAiChatId(previousUrl) != extractDuckAiChatId(url))
                                 ) {
-                                    armInputFocus()
+                                    requestNewChatFocus()
                                 }
                             }
                             DuckAiChatUrlType.PromptInProgress, DuckAiChatUrlType.OtherDuckAiPage -> {
-                                if (tabVisibility.value && previousUrl != url) armInputFocus()
+                                if (tabVisibility.value && previousUrl != url) requestNewChatFocus()
                             }
                             DuckAiChatUrlType.NotDuckAi -> consumeInputFocusRequest()
                         }
@@ -852,7 +852,11 @@ class RealNativeInputManager @Inject constructor(
                     if (!canAutoFocus(widget)) return@post
                     if (!consumeInputFocusRequest()) return@post
                     if (widget.hasInputFocus() && isImeVisible()) return@post
-                    widget.focusInput(rootView.context as? Activity)
+                    if (isExternalKeyboardConnected()) {
+                        widget.requestInputFocus()
+                    } else {
+                        widget.focusInput(rootView.context as? Activity)
+                    }
                 }
             }.launchIn(lifecycleOwner.lifecycleScope)
         }
