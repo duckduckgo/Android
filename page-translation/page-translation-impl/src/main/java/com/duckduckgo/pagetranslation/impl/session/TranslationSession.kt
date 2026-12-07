@@ -248,7 +248,7 @@ class RealTranslationSession(
 
         fun reportProgress() = reportState(SessionState.Translating(progress = queue.done.toFloat() / queue.total))
 
-        reportProgress()
+        if (queue.total > 0) reportProgress()
         while (true) {
             if (queue.next == queue.viewportSize && queue.written == 0) return fail(queue, hasAppliedUnits = false)
             val batch = queue.batches.getOrNull(queue.next) ?: break
