@@ -155,19 +155,23 @@ class RealNativeInputManagerTest {
     }
 
     @Test
-    fun whenExistingConversationIsSelectedThenPreviousKeyboardIsHidden() = runTest {
+    fun whenExistingConversationIsSelectedThenWidgetFocuses() = runTest {
         whenever(duckAiChatStore.hasMigrated()).thenReturn(false)
-        val widget = givenAutoFocusWidget(hasOtherFocus = true, url = MutableStateFlow("https://duck.ai/chat?chatID=existing"))
-        val root = requireNotNull(autoFocusWidgetRoot).parent as ViewGroup
-        val inputMethodManager = root.context.getSystemService(InputMethodManager::class.java)
-        inputMethodManager.showSoftInput(root.findFocus(), InputMethodManager.SHOW_IMPLICIT)
-        assertTrue(shadowOf(inputMethodManager).isSoftInputVisible)
+        val widget = givenAutoFocusWidget(url = MutableStateFlow("https://duck.ai/chat?chatID=existing"))
 
         testee.onTabVisibilityChanged(true)
         testee.requestTabInputFocus()
         shadowOf(Looper.getMainLooper()).idle()
 
-        assertFalse(shadowOf(inputMethodManager).isSoftInputVisible)
+        verify(widget).focusInput(any())
+    }
+
+    @Test
+    fun whenExistingConversationBecomesVisibleWithoutRequestThenWidgetDoesNotFocus() = runTest {
+        whenever(duckAiChatStore.hasMigrated()).thenReturn(false)
+        val widget = givenAutoFocusWidget(url = MutableStateFlow("https://duck.ai/chat?chatID=existing"), visibleBeforeShow = true)
+        shadowOf(Looper.getMainLooper()).idle()
+
         verify(widget, never()).focusInput(any())
         verify(widget, never()).requestInputFocus()
     }
@@ -442,7 +446,6 @@ class RealNativeInputManagerTest {
         val url = MutableStateFlow<String?>("https://duck.ai/chat?chatID=previous")
         val widget = givenAutoFocusWidget(url = url)
         testee.onTabVisibilityChanged(true)
-        testee.requestTabInputFocus()
         shadowOf(Looper.getMainLooper()).idle()
         verify(widget, never()).focusInput(any())
 
