@@ -28,6 +28,8 @@ import com.duckduckgo.pir.impl.models.ProfileQuery
 import com.duckduckgo.pir.impl.scripts.models.BrokerAction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -187,24 +189,41 @@ class PirWorkDistributorTest {
     }
 
     @Test
-    fun whenTheCallersRunnerListChangesDuringTheRecoveryPauseThenTheRunResumesOnItsOwnRunners() = runTest {
+    fun whenTheRunIsStoppedDuringTheRecoveryPauseThenItDoesNotResume() = runTest {
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-2" to 1))
+        val callersRunners = mutableListOf<PirActionsRunner>(runner)
+
+        val run = launch { testee.executeAll(callersRunners, work(3), onRendererGone = { callersRunners.clear() }) }
+        advanceUntilIdle()
+
+        assertTrue(run.isActive)
+        assertEquals(1, runner.executed.size)
+        run.cancel()
+    }
+
+    @Test
+    fun whenANewRunTakesOverTheRunnerListDuringTheRecoveryPauseThenTheOldRunDoesNotResume() = runTest {
         val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1))
         val nextRunsRunner = FakeRunner(stepDurationMs = 100)
         val callersRunners = mutableListOf<PirActionsRunner>(runner)
-        val work = work(3)
 
-        testee.executeAll(
-            callersRunners,
-            work,
-            onRendererGone = {
-                callersRunners.clear()
-                callersRunners += nextRunsRunner
-            },
-        )
+        val run = launch {
+            testee.executeAll(
+                callersRunners,
+                work(3),
+                onRendererGone = {
+                    callersRunners.clear()
+                    callersRunners += nextRunsRunner
+                },
+            )
+        }
+        advanceUntilIdle()
 
-        assertEquals(work.map { it.second }.toSet(), runner.executed.toSet())
+        assertTrue(run.isActive)
+        assertTrue(runner.executed.isEmpty())
         assertTrue(nextRunsRunner.executed.isEmpty())
         assertEquals(0, nextRunsRunner.stopCount)
+        run.cancel()
     }
 
     @Test

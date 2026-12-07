@@ -28,6 +28,7 @@ import com.duckduckgo.pir.impl.scripts.models.BrokerAction.SolveCaptcha
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import logcat.logcat
@@ -49,6 +50,8 @@ interface PirWorkDistributor {
     /**
      * Executes every (profile, step) pair in [work] across [runners]; order is not preserved.
      *
+     * @param runners the caller's runner list. A caller stops the run by stopping its runners and removing them from this
+     * list; a run pausing after a renderer death then stays suspended, as a stopped step does, instead of resuming.
      * @param onStepCompleted invoked once per completed step, whichever runner executed it
      */
     suspend fun executeAll(
@@ -140,6 +143,10 @@ class RealPirWorkDistributor @Inject constructor(
                 logcat { "PIR-DISTRIBUTOR: Renderer gone (didCrash=${e.didCrash}), ${queue.size} steps resume in ${RENDERER_GONE_RESUME_DELAY_MS}ms" }
                 onRendererGone(e.didCrash)
                 delay(RENDERER_GONE_RESUME_DELAY_MS)
+                if (runners != runnerPool) {
+                    logcat { "PIR-DISTRIBUTOR: Run stopped during the renderer-gone pause, not resuming" }
+                    awaitCancellation()
+                }
             }
         }
     }
