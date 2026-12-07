@@ -54,7 +54,7 @@ class AdBlockingStateReporterTest {
         feature.self().setRawStoredState(Toggle.State(remoteEnableState = true))
         feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = true))
         whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.OFF))
-        whenever(preferences.storedConsentFlow()).thenReturn(flowOf(false))
+        whenever(preferences.consentFlow()).thenReturn(flowOf(false))
     }
 
     @Test
@@ -224,9 +224,9 @@ class AdBlockingStateReporterTest {
     }
 
     @Test
-    fun whenGateOpenAndSkipWithStoredConsentThenAnalyticsEnabled() {
+    fun whenGateOpenAndSkipWithConsentThenAnalyticsEnabled() {
         whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
-        whenever(preferences.storedConsentFlow()).thenReturn(flowOf(true))
+        whenever(preferences.consentFlow()).thenReturn(flowOf(true))
         whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
         whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
 
@@ -246,11 +246,11 @@ class AdBlockingStateReporterTest {
     }
 
     @Test
-    fun whenGateClosedAndStoredConsentThenAnalyticsDisabled() {
+    fun whenGateClosedAndConsentThenAnalyticsDisabled() {
         feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
         feature.softLaunchEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
         whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
-        whenever(preferences.storedConsentFlow()).thenReturn(flowOf(true))
+        whenever(preferences.consentFlow()).thenReturn(flowOf(true))
         whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
         whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
 
@@ -270,11 +270,11 @@ class AdBlockingStateReporterTest {
     }
 
     @Test
-    fun whenOnlySoftLaunchEnabledAndStoredConsentThenAnalyticsEnabled() {
+    fun whenOnlySoftLaunchEnabledAndConsentThenAnalyticsEnabled() {
         feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
         feature.softLaunchEnabled().setRawStoredState(Toggle.State(remoteEnableState = true))
         whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
-        whenever(preferences.storedConsentFlow()).thenReturn(flowOf(true))
+        whenever(preferences.consentFlow()).thenReturn(flowOf(true))
         whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
         whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
 
@@ -294,9 +294,9 @@ class AdBlockingStateReporterTest {
     }
 
     @Test
-    fun whenGateOpenAndAskWithoutStoredConsentThenAnalyticsDisabled() {
+    fun whenGateOpenAndAskWithoutConsentThenAnalyticsDisabled() {
         whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_ASK))
-        whenever(preferences.storedConsentFlow()).thenReturn(flowOf(false))
+        whenever(preferences.consentFlow()).thenReturn(flowOf(false))
         whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
         whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
 

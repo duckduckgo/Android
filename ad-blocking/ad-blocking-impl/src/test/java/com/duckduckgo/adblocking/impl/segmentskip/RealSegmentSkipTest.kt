@@ -216,7 +216,6 @@ class RealSegmentSkipTest {
         override fun modeFlow(): Flow<SegmentSkipMode> = mode
         override fun consentFlow(): Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false)
         override fun cachedConsent(): Boolean = false
-        override fun storedConsentFlow(): Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false)
         override suspend fun setMode(mode: SegmentSkipMode, userConsent: Boolean): Boolean {
             val changed = this.mode.value != mode
             this.mode.value = mode

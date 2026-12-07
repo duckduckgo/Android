@@ -58,13 +58,13 @@ class AdBlockingStateReporter @Inject constructor(
                 statusChecker.observeState(),
                 segmentSkipFeature.availableFlow(),
                 preferences.modeFlow(),
-                preferences.storedConsentFlow(),
-            ) { isActive, userState, available, mode, storedConsent ->
+                preferences.consentFlow(),
+            ) { isActive, userState, available, mode, consent ->
                 mapOf(
                     PARAM_SEGMENT_SKIP_STATUS to (if (available) mode else SegmentSkipMode.OFF).pixelValue,
                     PARAM_IS_ENABLED to isActive.toString(),
                     PARAM_USER_OPTED_IN to (userState is AdBlockingState.Enabled.WithPixelConsent).toString(),
-                    PARAM_SEGMENT_SKIP_ANALYTICS_ENABLED to (available && storedConsent).toString(),
+                    PARAM_SEGMENT_SKIP_ANALYTICS_ENABLED to (available && consent).toString(),
                 )
             }.firstOrNull() ?: return@launch
             pixel.fire(AD_BLOCKING_STATE_DAILY, parameters = parameters, type = Pixel.PixelType.Daily())
