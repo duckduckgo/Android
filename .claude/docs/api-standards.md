@@ -17,8 +17,7 @@ A flag that leaks into `-api` causes three problems:
 - The API surface grows with experiments, not with capabilities.
 
 Don't put `Toggle` in a public declaration outside `feature-toggles-api`, unless the consumer needs to act on
-the toggle itself and not only read its value. For example, sending experiment metrics with `MetricsPixel` needs
-the `Toggle`, because the metric is tied to the toggle's experiment cohort.
+the toggle itself and not only read its value.
 
 ### Spot a flag relay
 
