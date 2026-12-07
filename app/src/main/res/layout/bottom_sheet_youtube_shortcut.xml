@@ -21,77 +21,87 @@
     android:layout_height="match_parent">
 
     <LinearLayout
+        android:id="@+id/youTubeShortcutSheet"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/rounded_top_corners_bottom_sheet_drawable"
-        android:orientation="vertical"
-        android:paddingBottom="16dp">
+        android:orientation="vertical">
 
         <com.google.android.material.bottomsheet.BottomSheetDragHandleView
             android:id="@+id/youTubeShortcutDragHandle"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-
-        <ImageView
-            android:id="@+id/youTubeShortcutCloseButton"
-            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:background="?selectableItemBackground"
-            android:padding="10dp"
-            android:visibility="visible"
-            android:layout_marginHorizontal="2dp"
-            app:srcCompat="@drawable/ic_close_24"
-            tools:ignore="ContentDescription" />
+            android:layout_marginBottom="-12dp" />
 
-        <ImageView
-            android:id="@+id/sheetIllustration"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:layout_marginTop="20dp"
-            app:srcCompat="@drawable/youtube_clean_128"
-            tools:ignore="ContentDescription" />
-
-        <com.duckduckgo.common.ui.view.text.DaxTextView
-            android:id="@+id/youTubeShortcutTitle"
+        <LinearLayout
+            android:id="@+id/youTubeShortcutContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:paddingHorizontal="24dp"
-            android:gravity="center"
-            tools:text="@string/youTubeShortcutPromptTitle"
-            app:textType="primary"
-            app:typography="h1" />
+            android:orientation="vertical"
+            android:paddingBottom="16dp">
 
-        <com.duckduckgo.common.ui.view.text.DaxTextView
-            android:id="@+id/youTubeShortcutDescription"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:paddingHorizontal="24dp"
-            android:gravity="center"
-            tools:text="@string/youTubeShortcutPromptDescription"
-            app:textType="primary"
-            app:typography="body1" />
+            <ImageView
+                android:id="@+id/youTubeShortcutCloseButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:background="?selectableItemBackground"
+                android:padding="10dp"
+                android:visibility="visible"
+                android:layout_marginHorizontal="2dp"
+                app:srcCompat="@drawable/ic_close_24"
+                tools:ignore="ContentDescription" />
 
-        <com.duckduckgo.common.ui.view.button.DaxButtonPrimary
-            android:id="@+id/youTubeShortcutAddButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="36dp"
-            android:text="@string/youTubeShortcutPromptAddButton"
-            android:layout_marginHorizontal="24dp"
-            app:daxButtonSize="large" />
+            <ImageView
+                android:id="@+id/sheetIllustration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:layout_marginTop="20dp"
+                app:srcCompat="@drawable/youtube_clean_128"
+                tools:ignore="ContentDescription" />
 
-        <com.duckduckgo.common.ui.view.button.DaxButtonGhost
-            android:id="@+id/youTubeShortcutNoThanksButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:layout_marginHorizontal="24dp"
-            android:text="@string/noThanks"
-            app:daxButtonSize="large" />
+            <com.duckduckgo.common.ui.view.text.DaxTextView
+                android:id="@+id/youTubeShortcutTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:paddingHorizontal="24dp"
+                android:gravity="center"
+                android:text="@string/youTubeShortcutPromptTitle"
+                app:textType="primary"
+                app:typography="h1" />
+
+            <com.duckduckgo.common.ui.view.text.DaxTextView
+                android:id="@+id/youTubeShortcutDescription"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:paddingHorizontal="24dp"
+                android:gravity="center"
+                android:text="@string/youTubeShortcutPromptDescription"
+                app:textType="primary"
+                app:typography="body1" />
+
+            <com.duckduckgo.common.ui.view.button.DaxButtonPrimary
+                android:id="@+id/youTubeShortcutAddButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="40dp"
+                android:text="@string/youTubeShortcutPromptAddButton"
+                android:layout_marginHorizontal="24dp"
+                app:daxButtonSize="large" />
+
+            <com.duckduckgo.common.ui.view.button.DaxButtonGhost
+                android:id="@+id/youTubeShortcutNoThanksButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginHorizontal="24dp"
+                android:text="@string/noThanks"
+                app:daxButtonSize="large" />
+
+        </LinearLayout>
 
     </LinearLayout>
 
