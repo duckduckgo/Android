@@ -24,4 +24,6 @@
     <string name="pageTranslationProgressTranslatingTitle">Translating page…</string>
     <string name="pageTranslationProgressTranslatedTitle">Page translated</string>
     <string name="pageTranslationSettingsPackOptions">Language pack options</string>
+    <string name="pageTranslationFailed">Page couldn\'t be translated</string>
+    <string name="pageTranslationPartlyTranslated">Page couldn\'t be fully translated</string>
 </resources>

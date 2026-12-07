@@ -215,11 +215,17 @@ class RealTabTranslation @Inject constructor(
                 }
             },
             onStateChanged = { if (tabState === active && !active.isStopped) _state.value = it },
-            onFailed = { if (tabState === active && !active.isStopped) active.failure = it },
+            onFailed = { if (tabState === active && !active.isStopped) showFailure(it, active) },
             onError = { error, pair -> if (tabState === active && !active.isStopped) showError(error, pair, active) },
         )
         active = TabState.Active(session, document = ++documentCount)
         return active
+    }
+
+    private fun showFailure(failure: TranslationFailure, raisedBy: TabState.Active) {
+        raisedBy.failure = failure
+        val error = if (failure.hasAppliedUnits) TranslationError.PARTLY_TRANSLATED else TranslationError.TRANSLATION_FAILED
+        errors.show(error) { if (tabState === raisedBy && !raisedBy.isStopped) retry() }
     }
 
     // a retry acts on the document that raised the error, never on whichever one the tab shows by the time it's tapped
