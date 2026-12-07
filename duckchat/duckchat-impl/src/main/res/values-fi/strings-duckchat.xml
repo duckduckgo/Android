@@ -309,6 +309,7 @@
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Poista tiedosto</string>
     <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Voit liittää vain %1$d tiedostoa keskustelua kohti.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Tätä sivua ei voi lukea. Yritä liittää se uudelleen.</string>
     <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Tiedosto ylittää %1$d Mt:n enimmäiskoon.</string>
     <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Yhdessä liitetiedostossa on enemmän sivuja kuin järjestelmämme tukee. Lataa palvelimeen tiedostoja, joissa on enintään %1$d sivua.</string>
     <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Liitettyjen tiedostojen kokonaiskoko ylittää %1$d Mt:n rajoituksen.</string>
