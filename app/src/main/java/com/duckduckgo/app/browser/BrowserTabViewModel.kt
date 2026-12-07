@@ -4372,7 +4372,6 @@ class BrowserTabViewModel @Inject constructor(
     private fun appLinkClicked(appLink: AppLink, hasGesture: Boolean) {
         val inCustomTab = customTab != null
         when {
-            inCustomTab && !customTabsFeature.handleTrustedCallers().isEnabled() -> command.value = OpenAppLink(appLink)
             appLinksHandler.isTrustedCaller(appLink, trustedCallerPackage(nonHttpLink = false, overridingDisabledAppLinks = false)) -> {
                 consumePlainTabTrust()
                 // The handoff opens another app, leaving a stale tab behind; leave it, but only once
@@ -4391,8 +4390,7 @@ class BrowserTabViewModel @Inject constructor(
         overridingDisabledAppLinks: Boolean,
     ): String? {
         val customTab = customTab ?: return plainTabTrustedCaller()
-        val enabled = customTabsFeature.handleTrustedCallers().isEnabled() &&
-            (!nonHttpLink || customTabsFeature.handleTrustedCallersNonHttpLinks().isEnabled()) &&
+        val enabled = (!nonHttpLink || customTabsFeature.handleTrustedCallersNonHttpLinks().isEnabled()) &&
             (!overridingDisabledAppLinks || customTabsFeature.handleTrustedCallersWhenAppLinksDisabled().isEnabled())
         return if (enabled) customTab.clientPackage ?: customTab.referrerPackage else null
     }
