@@ -425,4 +425,18 @@
     <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Most nem</string>
     <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Duck.ai bekapcsolása</string>
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">A Duck.ai maradjon kikapcsolva</string>
+
+    <!-- Duck.ai pasted text -->
+    <string name="duckAiPastedTextRemoveContentDescription">Beillesztett szöveg eltávolítása</string>
+    <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Szöveg szerkesztése</string>
+    <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Beillesztett szöveg</string>
+    <string name="duckAiPastedTextCounter" instruction="Character counter. First placeholder is the characters used, second is the maximum allowed">%1$d/%2$d</string>
+    <plurals name="duckAiPastedTextOverLimit" instruction="Counter in the pasted text sheet when the whole message is too long. First placeholder is the pasted text&apos;s character count, second is how many characters the whole message is over the limit">
+        <item quantity="one">%1$d karakter – Az üzenet %2$d karakterrel hosszabb a megengedettnél.</item>
+        <item quantity="other">%1$d karakter – Az üzenet %2$d karakterrel hosszabb a megengedettnél.</item>
+    </plurals>
+    <plurals name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. Placeholder is how many characters the message is over the limit">
+        <item quantity="one">Az üzenet beillesztett szöveget és fájlokat is beleszámítva %1$d karakterrel hosszabb a megengedettnél.</item>
+        <item quantity="other">Az üzenet beillesztett szöveget és fájlokat is beleszámítva %1$d karakterrel hosszabb a megengedettnél.</item>
+    </plurals>
 </resources>
