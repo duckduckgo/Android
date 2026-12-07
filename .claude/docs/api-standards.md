@@ -42,7 +42,7 @@ question and use its shape.
 | Does the flag only change my own UI or logic? | It's the consumer's flag | `fooFeature.showBarShortcut().isEnabled()` in foo-impl, not in `bar-api` |
 | Should your entry point appear in my surface? | Plugin contribution, absence means off | `interface FooEntryPointPlugin { fun item(): MenuItem }` |
 | Should this thing happen? | Behavior call that no-ops when disabled | `suspend fun showFooPrompt(activity: Activity)` |
-| Did it happen? My own logic depends on the answer. | Return a result | `suspend fun clearFooData(): Result<Boolean>` |
+| Did it happen? My own logic depends on the answer. | Return a result | `suspend fun clearFooData(): Result<Boolean>`, or a sealed or nullable type when there are more outcomes |
 | Is it right here, given my context? | Parameterized predicate | `fun shouldApplyFoo(uri: Uri): Boolean` |
 | Should I show, do or report your thing? I have a seam for it. | Owner contributes into the consumer's plugin point while the flag is on, absence means off | `BrowserFeatureStateReporterPlugin` in statistics-api. `DuckAiFeatureStateReporterPlugin` appends Duck.ai pixel params, and `:app` never reads the flags |
 | Which of several states are you in? | Mode enum or sealed type | `fun inputMode(): InputMode`. Retiring a flag stops producing one value, and the signature stays |
