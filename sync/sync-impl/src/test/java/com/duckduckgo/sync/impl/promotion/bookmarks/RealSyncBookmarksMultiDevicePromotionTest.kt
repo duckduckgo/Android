@@ -20,7 +20,6 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.sync.impl.ConnectedDevicesRepository
-import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.promotion.FakeSyncPromotionDataStore
 import com.duckduckgo.sync.impl.promotion.SyncPromotionAppInstall
 import com.duckduckgo.sync.impl.promotion.SyncPromotionDataStore.PromotionType.BookmarksScreen
@@ -43,7 +42,6 @@ class RealSyncBookmarksMultiDevicePromotionTest {
     val coroutineTestRule: CoroutineTestRule = CoroutineTestRule()
 
     private val syncPromotionFeature = FakeFeatureToggleFactory.create(SyncPromotionFeature::class.java)
-    private val syncFeature = FakeFeatureToggleFactory.create(SyncFeature::class.java)
     private val promotionDataStore = FakeSyncPromotionDataStore()
 
     // DeviceSyncState properties
@@ -62,7 +60,6 @@ class RealSyncBookmarksMultiDevicePromotionTest {
             on { isUserSignedInOnDevice() } doAnswer { isUserSignedIn }
         },
         syncPromotionFeature = syncPromotionFeature,
-        syncFeature = syncFeature,
         promotionDataStore = promotionDataStore,
         connectedDevicesRepository = mock<ConnectedDevicesRepository> {
             onBlocking { latestConnectedDeviceCount() } doAnswer { connectedDeviceCount }
@@ -108,14 +105,6 @@ class RealSyncBookmarksMultiDevicePromotionTest {
         configurePromotionToShow()
 
         syncPromotionFeature.leveragePromosRedesign().setRawStoredState(State(enable = false))
-        assertFalse(testee.canShowPromotion(savedBookmarks = 1))
-    }
-
-    @Test
-    fun `when connected devices refresh on sync is disabled cannot show promotion`() = runTest {
-        configurePromotionToShow()
-
-        syncFeature.refreshConnectedDevicesOnSync().setRawStoredState(State(enable = false))
         assertFalse(testee.canShowPromotion(savedBookmarks = 1))
     }
 
@@ -211,7 +200,6 @@ class RealSyncBookmarksMultiDevicePromotionTest {
         syncPromotionFeature.self().setRawStoredState(State(enable = true))
         syncPromotionFeature.bookmarks().setRawStoredState(State(enable = true))
         syncPromotionFeature.leveragePromosRedesign().setRawStoredState(State(enable = true))
-        syncFeature.refreshConnectedDevicesOnSync().setRawStoredState(State(enable = true))
         isSyncEnabled = true
         isUserSignedIn = true
         connectedDeviceCount = 1
