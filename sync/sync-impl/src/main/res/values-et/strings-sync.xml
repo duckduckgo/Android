@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Sync &amp; Backup funktsiooni juurde pääsemiseks avage seade.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup on lukustatud</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Oma paroolide sünkroonimine ja varundamine</string>
-    <string name="syncPromoSubtitlePasswords">Kontot pole vaja. Otsast lõpuni krüptimine tähendab, et keegi peale sinu ei näe sinu paroole, isegi mitte meie.</string>
-
-    <string name="syncPromoTitleBookmarks">Oma järjehoidjate sünkroonimine ja varundamine</string>
-    <string name="syncPromoSubtitleBookmarks">Kontot pole vaja. Otsast lõpuni krüptimine tähendab, et keegi peale sinu ei näe sinu järjehoidjaid, isegi mitte meie.</string>
-
-    <string name="syncPromoPrimaryButton">Sünkroonimise seadistamine</string>
-    <string name="syncPromoSecondaryButton">Ei, aitäh</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Hangi DuckDuckGo teistele seadmetele</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Hangi DuckDuckGo teistesse seadmetesse, et selle seadmega sünkroonida</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Synci lülitamine</string>
     <string name="sync_dialog_switch_account_secondary_button">Loobu</string>
     <string name="sync_dialog_switch_account_description">See seade on juba sünkroonitud, kas soovid kindlasti seda sünkroonida teise varukoopia või seadmega? Vahetamine ei eemalda selle seadmega juba sünkroonitud andmeid.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Järjehoidjate sünkroonimine seadmete vahel</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Peida</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Hangi töölaua brauser</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Ava seade, et seadistada Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Pääse ligi oma paroolidele mobiilis ja arvutis.</string>
     <string name="sync_passwords_import_promo_title_label">Pääse ligi oma paroolidele mobiilis ja arvutis.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sünkrooni ja varunda oma paroole mobiilis ja arvutis.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Pääse oma järjehoidjatele ligi nii mobiilis kui ka arvutis.</string>
     <string name="sync_bookmarks_import_promo_title_label">Pääse oma järjehoidjatele ligi nii mobiilis kui ka arvutis.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sünkrooni ja varunda oma järjehoidjad nii mobiilis kui ka arvutis.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sünkrooni ja varunda oma järjehoidjad</string>
     <string name="sync_bookmarks_promo_message">Otspunktkrüpteeritud. Keegi ei näe sinu järjehoidjaid, isegi mitte meie.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Kas sünkroonida järjehoidjad ka sinu töölauarakendusega?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Oma paroolide sünkroonimine ja varundamine</string>
     <string name="sync_passwords_promo_message">Otspunktkrüpteerimine tähendab, et keegi peale sinu ei näe sinu paroole, isegi mitte meie.</string>
     <string name="sync_passwords_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Kas sünkroonida paroolid ka sinu töölauarakendusega?</string>

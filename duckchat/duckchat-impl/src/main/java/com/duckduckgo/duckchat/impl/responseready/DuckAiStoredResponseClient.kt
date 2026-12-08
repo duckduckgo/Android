@@ -14,19 +14,21 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.autofill.impl.importing
+package com.duckduckgo.duckchat.impl.responseready
 
-import com.duckduckgo.codegen.annotations.ContributesRemoteFeature
+import com.duckduckgo.codegen.annotations.ContributesNonCachingServiceApi
 import com.duckduckgo.di.scopes.AppScope
-import com.duckduckgo.feature.toggles.api.Toggle
-import com.duckduckgo.feature.toggles.api.Toggle.DefaultFeatureValue
+import retrofit2.Response
+import retrofit2.http.GET
+import retrofit2.http.Path
 
-@ContributesRemoteFeature(
-    scope = AppScope::class,
-    featureName = "autofillImportRedesign",
-)
-interface AutofillImportRedesignFeature {
+/**
+ * Asks Sync whether a Duck.ai response has been stored yet. Only the status code matters: the body is declared as [Unit],
+ * so Retrofit closes it without reading or parsing it.
+ */
+@ContributesNonCachingServiceApi(AppScope::class)
+interface DuckAiStoredResponseClient {
 
-    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
-    fun self(): Toggle
+    @GET("https://sync.duckduckgo.com/sync/ai_chat_streams/{responseId}")
+    suspend fun getStoredResponse(@Path("responseId") responseId: String): Response<Unit>
 }
