@@ -21,10 +21,13 @@ import android.content.Context
 import android.content.DialogInterface
 import android.view.LayoutInflater
 import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import com.duckduckgo.app.browser.databinding.BottomSheetYoutubeShortcutBinding
-import com.duckduckgo.common.ui.applyBottomSystemBarInsetPadding
 import com.duckduckgo.common.ui.view.dialog.applyRebrandBottomSheetSpacing
 import com.duckduckgo.common.ui.view.getDimensionFromAttr
+import com.duckduckgo.common.ui.view.toPx
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.shape.CornerFamily
@@ -54,8 +57,16 @@ class YouTubeShortcutBottomSheetDialog(
             close = binding.youTubeShortcutCloseButton,
             content = binding.youTubeShortcutContent,
         )
+        binding.youTubeShortcutContent.updatePadding(
+            top = binding.youTubeShortcutContent.paddingTop - DRAG_HANDLE_OVERLAP_DP.toPx(context),
+        )
         setContentView(binding.root)
-        binding.root.applyBottomSystemBarInsetPadding()
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            binding.youTubeShortcutScroll.updatePadding(bottom = systemBars.bottom)
+            behavior.maxHeight = context.resources.displayMetrics.heightPixels - systemBars.top
+            insets
+        }
         behavior.state = BottomSheetBehavior.STATE_EXPANDED
         behavior.skipCollapsed = true
 
@@ -80,5 +91,9 @@ class YouTubeShortcutBottomSheetDialog(
             .setTopRightCorner(CornerFamily.ROUNDED, radius)
             .build()
         bottomSheet?.background = shapeDrawable
+    }
+
+    companion object {
+        private const val DRAG_HANDLE_OVERLAP_DP = 12
     }
 }
