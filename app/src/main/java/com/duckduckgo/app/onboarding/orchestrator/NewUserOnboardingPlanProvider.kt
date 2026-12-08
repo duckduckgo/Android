@@ -58,6 +58,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Unique
 import com.duckduckgo.app.widget.ui.WidgetCapabilities
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentManager
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -118,6 +119,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
     private val duckAiOnboardingDemo: DuckAiOnboardingDemo,
     private val onboardingExperimentMetrics: OnboardingExperimentMetrics,
     private val nextSteps: NextSteps,
+    private val youTubeShortcutExperimentManager: YouTubeShortcutExperimentManager,
     private val onboardingPrivacyConfigPersistedGate: OnboardingPrivacyConfigPersistedGate,
     private val onboardingPasswordImportExperimentManager: OnboardingPasswordImportExperimentManager,
     private val onboardingPreferenceCatalog: OnboardingPreferenceCatalog,
@@ -144,6 +146,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
 
         if (!ctx.isReinstall && onboardingPrivacyConfigPersistedGate.awaitPersisted()) {
             nextSteps.enroll()
+            youTubeShortcutExperimentManager.enroll()
         }
 
         return if (customAiOnboardingResolver.resolve()) {
