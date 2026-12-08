@@ -245,7 +245,8 @@ class RealTranslationSessionTest {
 
         assertEquals(PartlyTranslated, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true, stage = TranslationFailureStage.Translate)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "true", "stage" to "translate"))
     }
 
     @Test
@@ -256,7 +257,8 @@ class RealTranslationSessionTest {
 
         assertEquals(Idle, state.value)
         assertEquals(emptyList<List<Int>>(), messaging.appliedIds)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false, stage = TranslationFailureStage.Translate)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "false", "stage" to "translate"))
     }
 
     @Test
@@ -267,7 +269,8 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(Idle, state.value)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false, stage = TranslationFailureStage.Apply)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "false", "stage" to "apply"))
     }
 
     @Test
@@ -278,7 +281,8 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(PartlyTranslated, state.value)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true, stage = TranslationFailureStage.Apply)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "false", "stage" to "apply"))
     }
 
     @Test
@@ -290,7 +294,8 @@ class RealTranslationSessionTest {
 
         assertEquals(Idle, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false, stage = TranslationFailureStage.Apply)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "false", "stage" to "apply"))
     }
 
     @Test
@@ -301,6 +306,7 @@ class RealTranslationSessionTest {
 
         translate()
 
+        assertTrue(failures.isEmpty())
         assertTrue(states.filterIsInstance<Translating>().none { it.progress.isNaN() })
         assertEquals(Idle, state.value)
     }
@@ -312,7 +318,8 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(Idle, state.value)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false, stage = TranslationFailureStage.Extract)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "false", "stage" to "extract"))
     }
 
     @Test
@@ -323,7 +330,8 @@ class RealTranslationSessionTest {
 
         assertEquals(PartlyTranslated, state.value)
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
-        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true)), failures)
+        assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true, stage = TranslationFailureStage.Translate)), failures)
+        pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "true", "stage" to "translate"))
     }
 
     @Test
@@ -480,6 +488,7 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(listOf(TranslationError.OFFLINE to PAIR), errors)
+        pixel.verifyCountAndDaily("download_failed", mapOf("pair" to PAIR.key, "reason" to "offline"))
         verify(downloadPrompt, never()).confirmDownload(PAIR)
         verify(scheduler, never()).download(PAIR)
         assertEquals(Idle, state.value)
@@ -563,12 +572,16 @@ class RealTranslationSessionTest {
     @Test
     fun goBackToIdleAndReportTheErrorWhenTheDownloadCannotBeQueued() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
-        whenever(scheduler.download(PAIR)).thenReturn(DownloadRequest.Failed)
+        whenever(scheduler.download(PAIR)).thenReturn(DownloadRequest.Failed(IllegalStateException("private", IllegalArgumentException("private"))))
 
         translate()
 
         assertEquals(Idle, state.value)
         assertEquals(listOf(TranslationError.DOWNLOAD_FAILED to PAIR), errors)
+        pixel.verifyCountAndDaily(
+            "download_failed",
+            mapOf("pair" to PAIR.key, "reason" to "queue", "error" to "IllegalStateException", "cause" to "IllegalArgumentException"),
+        )
     }
 
     @Test
@@ -577,7 +590,7 @@ class RealTranslationSessionTest {
         val queuing = CompletableDeferred<Unit>()
         whenever(scheduler.download(PAIR)).doSuspendableAnswer {
             queuing.await()
-            DownloadRequest.Failed
+            DownloadRequest.Failed(IllegalStateException("private", IllegalArgumentException("private")))
         }
         translate()
 

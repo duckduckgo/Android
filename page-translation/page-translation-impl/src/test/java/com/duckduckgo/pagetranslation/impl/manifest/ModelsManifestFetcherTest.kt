@@ -16,7 +16,6 @@
 
 package com.duckduckgo.pagetranslation.impl.manifest
 
-import androidx.work.ListenableWorker.Result
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.pagetranslation.impl.manifest.RealModelsManifestFetcher.Companion.MANIFEST_URL
 import kotlinx.coroutines.test.runTest
@@ -72,8 +71,9 @@ class ModelsManifestFetcherTest {
     @Test
     fun passBodyAndETagToStoreWhenManifestChanged() = runTest {
         respondWith(OK, body = MANIFEST_BODY, etag = NEW_TAG)
+        whenever(store.replaceIfSupported(MANIFEST_BODY, NEW_TAG)).thenReturn(true)
 
-        assertEquals(Result.success(), fetcher.fetch())
+        assertEquals(ManifestFetchResult.Available, fetcher.fetch())
 
         verify(store).replaceIfSupported(MANIFEST_BODY, NEW_TAG)
     }
@@ -82,7 +82,7 @@ class ModelsManifestFetcherTest {
     fun keepStoredManifestWhenNotModified() = runTest {
         respondWith(NOT_MODIFIED)
 
-        assertEquals(Result.success(), fetcher.fetch())
+        assertEquals(ManifestFetchResult.Available, fetcher.fetch())
 
         verify(store, never()).replaceIfSupported(any(), any())
     }
@@ -91,18 +91,34 @@ class ModelsManifestFetcherTest {
     fun retryAndKeepStoredManifestWhenServerFails() = runTest {
         respondWith(SERVICE_UNAVAILABLE, body = SERVER_ERROR_BODY)
 
-        assertEquals(Result.retry(), fetcher.fetch())
+        assertEquals(ManifestFetchResult.Failed(ManifestFetchResult.Reason.Fetch), fetcher.fetch())
 
         verify(store, never()).replaceIfSupported(any(), any())
     }
 
     @Test
     fun retryAndKeepStoredManifestWhenRequestFails() = runTest {
-        whenever(call.execute()).thenThrow(IOException())
+        val exception = IOException()
+        whenever(call.execute()).thenThrow(exception)
 
-        assertEquals(Result.retry(), fetcher.fetch())
+        assertEquals(ManifestFetchResult.Failed(ManifestFetchResult.Reason.Fetch, exception), fetcher.fetch())
 
         verify(store, never()).replaceIfSupported(any(), any())
+    }
+
+    @Test
+    fun distinguishRejectedManifestsFromFailedWrites() = runTest {
+        respondWith(OK, body = MANIFEST_BODY, etag = NEW_TAG)
+        whenever(store.replaceIfSupported(MANIFEST_BODY, NEW_TAG)).thenReturn(false)
+        assertEquals(ManifestFetchResult.Failed(ManifestFetchResult.Reason.Rejected), fetcher.fetch())
+    }
+
+    @Test
+    fun reportAFailedWriteAsSaveFailure() = runTest {
+        respondWith(OK, body = MANIFEST_BODY, etag = NEW_TAG)
+        val exception = IOException()
+        whenever(store.replaceIfSupported(MANIFEST_BODY, NEW_TAG)).thenAnswer { throw exception }
+        assertEquals(ManifestFetchResult.Failed(ManifestFetchResult.Reason.Save, exception), fetcher.fetch())
     }
 
     private fun respondWith(code: Int, body: String = "", etag: String? = null) {

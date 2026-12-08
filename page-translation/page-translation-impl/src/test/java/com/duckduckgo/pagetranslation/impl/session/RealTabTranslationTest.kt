@@ -602,7 +602,7 @@ class RealTabTranslationTest {
         fun raise(error: TranslationError) = onError(error, PAIR)
 
         fun fail(pair: LanguagePair, hasAppliedUnits: Boolean) {
-            onFailed(TranslationFailure(pair, hasAppliedUnits))
+            onFailed(TranslationFailure(pair, hasAppliedUnits, TranslationFailureStage.Translate))
             onStateChanged(if (hasAppliedUnits) SessionState.PartlyTranslated else Idle)
         }
     }
