@@ -250,6 +250,7 @@
     <string name="singleTabFireDialogTitleDuckAi">Dzēst šo tērzēšanas sarunu?</string>
     <string name="singleTabFireDialogSubtitleSiteData">Dzēšot vietnes datus, tu vari tikt izrakstīts no kontiem.</string>
     <string name="singleTabFireDialogSubtitleDownloads">Tas atcels notiekošās lejupielādes.</string>
+    <string name="singleTabFireDialogSubtitleChatsNotDeletedTapSettings" instruction="Shown under the Fire Button confirmation title. %1$s is an icon of the settings button at the top of this sheet, which opens Settings &gt; Data Clearing, where the user can choose to also delete Duck.ai chats">Duck.ai tērzēšanas sarunas netiks dzēstas. Pieskaries %1$s, lai to mainītu.</string>
     <plurals name="tabsClearedSnackbarMessage">
         <item quantity="zero">%1$d cilnes un to dati izdzēsti</item>
         <item quantity="one" instruction="Placeholder is the number of tabs deleted, e.g. 1 tab and its data deleted">%1$d cilne un tās dati izdzēsti</item>
@@ -282,8 +283,8 @@
     <string name="settingsAutomaticallyClearWhenAppExit15Minutes">Iziešana no lietotnes, neaktīva 15 minūtes</string>
     <string name="settingsAutomaticallyClearWhenAppExit30Minutes">Iziešana no lietotnes, neaktīva 30 minūtes</string>
     <string name="settingsAutomaticallyClearWhenAppExit60Minutes">Iziešana no lietotnes, neaktīva 1 stundu</string>
-    <string name="settingsClearAiDataTitle">Dzēst Duck.ai tērzēšanas sarunas</string>
-    <string name="settingsClearAiDataDeleteMessage">Fire Button izdzēsīs arī Duck.ai vēsturi, ieskaitot piespraustās tērzēšanas.</string>
+    <string name="settingsDeleteAllIncludesAiChatsTitle" instruction="Title of a switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated. When the switch is on, that button also deletes Duck.ai chats">“Dzēst visu” attiecas arī uz Duck.ai sarunām</string>
+    <string name="settingsDeleteAllIncludesAiChatsMessage" instruction="Description under the Delete All Includes Duck.ai Chats switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated">Ja šis iestatījums ir ieslēgts, Fire Button komanda “Dzēst visu” izdzēš arī tavas Duck.ai sarunas, tostarp piespraustās.</string>
     <!-- About Activity -->
     <string name="aboutActivityTitle">Par DuckDuckGo</string>
     <string name="aboutActivityTitleNew">Par</string>
