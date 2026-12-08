@@ -64,7 +64,7 @@ class ModelsManifestWorkerTest {
         whenever(fetcher.fetch()).thenReturn(ManifestFetchResult.Failed(ManifestFetchResult.Reason.Fetch))
 
         assertEquals(Result.retry(), createWorker().doWork())
-        verify(pixel).fire("m_page_translation_manifest_unavailable_daily", mapOf("reason" to "fetch"), type = Pixel.PixelType.Daily())
+        verify(pixel).enqueueFire("m_page_translation_manifest_unavailable_daily", mapOf("reason" to "fetch"), type = Pixel.PixelType.Daily())
     }
 
     @Test
