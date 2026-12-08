@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Lås enheden op for at få adgang til Sync &amp; Backup.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup låst</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Synkroniser og sikkerhedskopier dine adgangskoder</string>
-    <string name="syncPromoSubtitlePasswords">En konto er ikke nødvendig. End-to-end-krypteret betyder, at ingen andre end dig kan se dine adgangskoder, ikke engang os.</string>
-
-    <string name="syncPromoTitleBookmarks">Synkroniser og sikkerhedskopier dine bogmærker</string>
-    <string name="syncPromoSubtitleBookmarks">En konto er ikke nødvendig. End-to-end-krypteret betyder, at ingen andre end dig kan se dine bogmærker, ikke engang os.</string>
-
-    <string name="syncPromoPrimaryButton">Opsætning af synkronisering</string>
-    <string name="syncPromoSecondaryButton">Nej tak</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Få DuckDuckGo på andre enheder</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Få DuckDuckGo på andre enheder for at synkronisere med denne</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Skift synkronisering</string>
     <string name="sync_dialog_switch_account_secondary_button">Annuller</string>
     <string name="sync_dialog_switch_account_description">Denne enhed er allerede synkroniseret. Er du sikker på, at du vil synkronisere den med en anden sikkerhedskopi eller enhed? Et skifte fjerner ikke data, der allerede er synkroniseret til denne enhed.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Synkroniser bogmærker på tværs af enheder</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Skjul</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Hent browser til computeren</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Lås enheden op for at konfigurere Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Få adgang til dine adgangskoder på mobil og computer.</string>
     <string name="sync_passwords_import_promo_title_label">Få adgang til dine adgangskoder på mobil og computer.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Start synkronisering</string>
-    <string name="sync_passwords_import_promo_title_toggle">Synkroniser og sikkerhedskopier dine adgangskoder på tværs af mobil og computer.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Få adgang til dine bogmærker på mobil og computer.</string>
     <string name="sync_bookmarks_import_promo_title_label">Få adgang til dine bogmærker på mobil og computer.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Start synkronisering</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Synkroniser og sikkerhedskopier dine bogmærker på mobil og computer.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Synkroniser og sikkerhedskopier dine bogmærker</string>
     <string name="sync_bookmarks_promo_message">End-to-end-krypteret. Ingen andre end dig kan se dine bogmærker, ikke engang os.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Start synkronisering</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Synkroniser bogmærker med din computer-app også?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Synkroniser og sikkerhedskopier dine adgangskoder</string>
     <string name="sync_passwords_promo_message">End-to-end-krypteret betyder, at ingen andre end dig kan se dine adgangskoder, ikke engang os.</string>
     <string name="sync_passwords_promo_primary_button_label">Start synkronisering</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Synkroniser adgangskoder med din computer-app også?</string>

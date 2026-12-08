@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Ontgrendel het apparaat om toegang te krijgen tot \'Synchronisatie en back-up\'.</string>
     <string name="sync_biometric_prompt_title">\'Synchronisatie en back-up\' vergrendeld</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Synchroniseer en maak een back-up van je wachtwoorden</string>
-    <string name="syncPromoSubtitlePasswords">Geen account nodig. Dankzij end-to-end versleuteling kan niemand behalve jij je wachtwoorden zien, zelfs wij niet.</string>
-
-    <string name="syncPromoTitleBookmarks">Synchroniseer en back-up je bladwijzers</string>
-    <string name="syncPromoSubtitleBookmarks">Geen account nodig. End-to-end versleuteling betekent dat niemand anders dan jij je bladwijzers kan zien, zelfs wij niet.</string>
-
-    <string name="syncPromoPrimaryButton">Synchronisatie instellen</string>
-    <string name="syncPromoSecondaryButton">Nee, bedankt</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">DuckDuckGo downloaden op andere apparaten</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Download DuckDuckGo op andere apparaten om met dit apparaat te synchroniseren</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Schakelen tussen synchronisatie</string>
     <string name="sync_dialog_switch_account_secondary_button">Annuleren</string>
     <string name="sync_dialog_switch_account_description">Dit apparaat is al gesynchroniseerd, weet je zeker dat je het met een andere back-up of een ander apparaat wilt synchroniseren? Als je overschakelt, worden er geen gegevens verwijderd die al met dit apparaat zijn gesynchroniseerd.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Bladwijzers op al je apparaten synchroniseren</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Verbergen</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Download de desktopbrowser</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Ontgrendel het apparaat om \'Sync &amp; Backup\' in te stellen</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Krijg toegang tot je wachtwoorden op mobiel en desktop.</string>
     <string name="sync_passwords_import_promo_title_label">Krijg toegang tot je wachtwoorden op mobiel en desktop.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Synchronisatie starten</string>
-    <string name="sync_passwords_import_promo_title_toggle">Synchroniseer &amp; maak een back-up van je wachtwoorden op mobiel en desktop.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Krijg toegang tot je bladwijzers op mobiel en desktop.</string>
     <string name="sync_bookmarks_import_promo_title_label">Krijg toegang tot je bladwijzers op mobiel en desktop.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Synchronisatie starten</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sync &amp; back-up je bladwijzers op mobiel en desktop.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Synchroniseer en back-up je bladwijzers</string>
     <string name="sync_bookmarks_promo_message">End-to-end versleuteld. Niemand kan je bladwijzers zien, zelfs wij niet.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Synchronisatie starten</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Wil je bladwijzers ook synchroniseren met je desktop-app?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Synchroniseer en maak een back-up van je wachtwoorden</string>
     <string name="sync_passwords_promo_message">Dankzij end-to-end versleuteling kan niemand behalve jij je wachtwoorden zien, zelfs wij niet.</string>
     <string name="sync_passwords_promo_primary_button_label">Synchronisatie starten</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Ook wachtwoorden synchroniseren met je desktop-app?</string>

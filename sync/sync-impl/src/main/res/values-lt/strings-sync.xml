@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Atrakinkite įrenginį, kad galėtumėte pasiekti funkciją „Sync &amp; Backup“.</string>
     <string name="sync_biometric_prompt_title">Funkcija „Sync &amp; Backup“ užrakinta</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Sinchronizuokite slaptažodžius ir sukurkite atsargines jų kopijas</string>
-    <string name="syncPromoSubtitlePasswords">Paskyros nereikia. Galutinis šifravimas (angl. „end-to-end encryption“) reiškia, kad niekas, išskyrus jus, negali pamatyti jūsų slaptažodžių, net mes.</string>
-
-    <string name="syncPromoTitleBookmarks">Sinchronizuokite žymes ir kurkite jų atsargines kopijas</string>
-    <string name="syncPromoSubtitleBookmarks">Paskyros nereikia. Galutinis šifravimas (angl. „end-to-end encryption“) reiškia, kad niekas, išskyrus jus, negali pamatyti jūsų žymių, net mes.</string>
-
-    <string name="syncPromoPrimaryButton">Nustatykite sinchronizavimą</string>
-    <string name="syncPromoSecondaryButton">Ne, dėkoju</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Atsisiųskite „DuckDuckGo“ į kitus įrenginius</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Atsisiųskite „DuckDuckGo“ į kitus įrenginius, kad sinchronizuotumėte su šiuo įrenginiu</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Perjungti sinchronizavimą</string>
     <string name="sync_dialog_switch_account_secondary_button">Atšaukti</string>
     <string name="sync_dialog_switch_account_description">Šis įrenginys jau sinchronizuotas, ar tikrai norite jį sinchronizuoti su kita atsargine kopija ar įrenginiu? Perjungiant nebus pašalinti jokie duomenys, jau sinchronizuoti su šiuo įrenginiu.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Sinchronizuoti žymes skirtinguose įrenginiuose</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Slėpti</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Gaukite kompiuterio naršyklę</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Atrakinkite įrenginį, kad galėtumėte nustatyti funkciją „Sync &amp; Backup“.</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Pasiek savo slaptažodžius mobiliajame įrenginyje ir kompiuteryje.</string>
     <string name="sync_passwords_import_promo_title_label">Pasiek savo slaptažodžius mobiliajame įrenginyje ir kompiuteryje.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Pradėti sinchronizavimą</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sinchronizuok savo slaptažodžius ir kurk atsargines jų kopijas mobiliajame įrenginyje ir kompiuteryje.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Pasiek savo žymeles mobiliajame įrenginyje ir kompiuteryje.</string>
     <string name="sync_bookmarks_import_promo_title_label">Pasiek savo žymes mobiliajame įrenginyje ir kompiuteryje.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Pradėti sinchronizavimą</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sinchronizuok savo žymes ir kurk atsargines jų kopijas mobiliajame įrenginyje ir kompiuteryje.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sinchronizuoti žymes ir kurti jų atsargines kopijas</string>
     <string name="sync_bookmarks_promo_message">Naudojamas ištisinis šifravimas. Niekas negali matyti tavo žymių, net ir mes.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Pradėti sinchronizavimą</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Sinchronizuoti žymes ir su kompiuterio programa?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Sinchronizuoti slaptažodžius ir kurti jų atsargines kopijas</string>
     <string name="sync_passwords_promo_message">Ištisinis šifravimas (angl. „end-to-end encryption“) reiškia, kad niekas, išskyrus jus, negali pamatyti jūsų slaptažodžių, net mes.</string>
     <string name="sync_passwords_promo_primary_button_label">Pradėti sinchronizavimą</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Sinchronizuoti slaptažodžius ir su kompiuterio programa?</string>

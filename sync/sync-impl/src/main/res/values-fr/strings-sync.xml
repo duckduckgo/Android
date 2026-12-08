@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Déverrouillez l\'appareil pour accéder à Sync &amp; Backup.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup verrouillé</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Synchronisez et sauvegardez vos mots de passe</string>
-    <string name="syncPromoSubtitlePasswords">Aucun compte n\'est nécessaire. Le cryptage de bout en bout signifie que personne d\'autre ne peut voir vos mots de passe, pas même nous.</string>
-
-    <string name="syncPromoTitleBookmarks">Synchronisez et sauvegardez vos signets</string>
-    <string name="syncPromoSubtitleBookmarks">Aucun compte n\'est nécessaire. Le cryptage de bout en bout signifie que personne d\'autre ne peut voir vos signets, pas même nous.</string>
-
-    <string name="syncPromoPrimaryButton">Configurer la synchronisation</string>
-    <string name="syncPromoSecondaryButton">Non merci</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Installer DuckDuckGo sur d\'autres appareils</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Installer DuckDuckGo sur d\'autres appareils pour une synchronisation avec celui-ci</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Changer de synchronisation</string>
     <string name="sync_dialog_switch_account_secondary_button">Annuler</string>
     <string name="sync_dialog_switch_account_description">Cet appareil est déjà synchronisé. Voulez-vous vraiment le synchroniser avec une autre sauvegarde ou un autre appareil ? Ce changement ne supprimera aucune donnée déjà synchronisée sur cet appareil.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Synchroniser les favoris sur plusieurs appareils</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Masquer</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Télécharger le navigateur de bureau</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Déverrouiller l\'appareil pour configurer Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Accède à tes mots de passe sur mobile et ordinateur.</string>
     <string name="sync_passwords_import_promo_title_label">Accédez à vos mots de passe sur mobile et sur ordinateur.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Démarrer la synchronisation</string>
-    <string name="sync_passwords_import_promo_title_toggle">Synchronise &amp; sauvegarde tes mots de passe sur mobile et ordinateur.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Accède à tes signets sur mobile et ordinateur.</string>
     <string name="sync_bookmarks_import_promo_title_label">Accédez à vos favoris sur mobile et sur ordinateur.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Démarrer la synchronisation</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Synchronise et sauvegarde tes signets sur mobile et ordinateur.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Synchronise et sauvegarde tes signets</string>
     <string name="sync_bookmarks_promo_message">Cryptage de bout en bout. Personne ne peut voir vos signets, pas même nous.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Démarrer la synchronisation</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Synchronise aussi tes favoris avec ton application de bureau ?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Synchronise et sauvegarde tes mots de passe</string>
     <string name="sync_passwords_promo_message">Le cryptage de bout en bout signifie que personne d’autre que toi ne peut voir tes mots de passe, pas même nous.</string>
     <string name="sync_passwords_promo_primary_button_label">Démarrer la synchronisation</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Synchronise tes mots de passe avec ton application de bureau aussi ?</string>
