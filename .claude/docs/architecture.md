@@ -113,8 +113,6 @@ The `lint-rules` module fails the build on these (UI/design-system rules are cov
 | `ServiceScope` | `Service` implementations |
 | `VpnScope` | VPN-process-specific services and receivers |
 
-Use `@SingleIn(AppScope::class)` — **not** `@Singleton` (javax). `@Singleton` conflicts with AppComponent's scope.
-
 ### Common annotations
 
 ```kotlin
@@ -211,20 +209,12 @@ private var dwellJob by ConflatedJob()
 dwellJob = scope.launch { /* cancels previous */ }
 ```
 
-In a Fragment, collect on `viewLifecycleOwner.lifecycleScope`, never the Fragment's own
-`lifecycleScope` — the latter outlives the view and leaks collectors across view recreation.
-
 ---
 
 ## Navigation
 
-Navigate between activities with `GlobalActivityStarter` (from `navigation-api`). Never construct or
-start an Intent directly — the starter keeps navigation decoupled across modules.
-
-**Do not** use `startIntent()` + `launcher.launch(intent)` — use `startForResult()` instead.
-`startIntent()` returns a nullable `Intent` and `launch(null)` crashes.
-
-Registering a screen, the overloads and deeplink support: `.claude/docs/navigation.md`.
+Navigate between activities with `GlobalActivityStarter` (from `navigation-api`), never by building and
+starting an Intent yourself. Registering a screen, the overloads and deeplink support: `.claude/docs/navigation.md`.
 
 Deciding whether typed input is a URL or a search query: `.claude/docs/url-classification.md`
 (`UriString.isWebUrl()` is not the answer).
@@ -248,7 +238,6 @@ import logcat.logcat   // correct
 - Coroutines: `CoroutineTestRule` + `runTest { }`
 - Test files mirror the class: `RealFoo.kt` → `RealFooTest.kt`
 - No coroutine test setup needed for pure logic classes
-- `RobolectricTestRunner` is banned in `@RunWith` (lint)
 
 UI tests are Maestro flows under `.maestro/`, grouped by feature area; the conventions for writing and
 running them are in `.claude/rules/maestro-ui-tests.md`.
