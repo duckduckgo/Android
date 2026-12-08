@@ -88,7 +88,7 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
         settings: ResponseReadyNotificationsSettings,
         onChatIdFound: suspend (String) -> Unit,
     ): Boolean = coroutineScope {
-        // Waits for the first lookup, so earlier statuses are not judged before the tab is known. Null while closed or marked deletable.
+        // Waits for the first lookup, so earlier signals are not judged before the tab is known. Null while closed or marked deletable.
         val tab = tabRepository.flowTabs.map { tabs -> tabs.firstOrNull { it.tabId == tabId && !it.deletable } }.stateIn(this)
         val chatId = async {
             knownChatId

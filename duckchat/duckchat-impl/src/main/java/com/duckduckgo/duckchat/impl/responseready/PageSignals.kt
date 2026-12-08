@@ -25,7 +25,7 @@ import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponseStatus.Stream
 
 enum class PageSignal { READY, START_ERROR_SETTLE, CANCEL_ERROR_SETTLE, NONE }
 
-/** Maps the page's statuses, received while the user is away, to [PageSignal]s for a response the user left. */
+/** Maps the page's statuses for one response to [PageSignal]s. It sees every status, on screen or away, so it remembers a `start_stream`. */
 internal class PageSignals {
 
     // After a `start_stream`, a reconnection can post `ready` without the response. So `ready` counts only after `streaming`.
