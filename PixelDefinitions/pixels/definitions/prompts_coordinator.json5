@@ -15,6 +15,7 @@
             },
             "petal",
             "promptExposureVersion",
+            "youTubeShortcutCohort",
             "appVersion"
         ]
     },
@@ -47,6 +48,7 @@
             },
             "petal",
             "promptExposureVersion",
+            "youTubeShortcutCohort",
             "appVersion"
         ]
     },
@@ -55,7 +57,7 @@
         "owners": ["aibrahim-"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
-        "parameters": ["promptDaysSinceInstall", "promptExposureVersion", "appVersion"]
+        "parameters": ["promptDaysSinceInstall", "promptExposureVersion", "youTubeShortcutCohort", "appVersion"]
     },
     "m_prompt_gap": {
         "description": "Fires when a prompt arbitrated by the Prompts Coordinator finishes, measuring the time since the previous one finished. Modals finish when they appear; the New Tab Page card finishes when it goes away. Only fires while the coordinator is enabled.",

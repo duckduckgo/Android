@@ -405,5 +405,11 @@
         "type": "string",
         "description": "Version of the prompt exposure pixels, bumped whenever the meaning of a parameter or the session sampling rate changes.",
         "enum": ["1"]
+    },
+    "youTubeShortcutCohort": {
+        "key": "youtube_shortcut_cohort",
+        "type": "string",
+        "description": "The user's cohort in the YouTube shortcut experiment. Only sent while the user is enrolled; omitted otherwise.",
+        "enum": ["control", "treatment"]
     }
 }
