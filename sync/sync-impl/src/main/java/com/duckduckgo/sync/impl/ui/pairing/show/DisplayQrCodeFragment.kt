@@ -161,7 +161,7 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
     private fun configureInstructions() {
         if (syncPairingUrlFeature.isEnabled) {
             val body = if (isTabPage) {
-                R.string.sync_simplified_qr_code_header_body_any_app
+                R.string.sync_simplified_qr_code_header_body_pairing_url_v2
             } else {
                 R.string.sync_simplified_qr_code_header_body_pairing_url
             }

@@ -205,12 +205,21 @@ class ReadSyncCodeActivity : DuckDuckGoActivity(), DisplayQrCodeFragment.Host {
         }
         // Selecting the pager's own page is a sync, as after a restore, and is never refused.
         binding.tabContainer.canSelectTab = { tab -> tab.position == binding.contentPager.currentItem || viewModel.canChangePage() }
+        val hasThreeTabs = Page.QR_CODE in pages
         val mediator = TabLayoutMediator(binding.tabContainer, binding.contentPager) { tab, position ->
-            tab.text = when (pages[position]) {
-                Page.SCANNER -> getString(R.string.sync_simplified_scanner_camera_tab_label)
-                Page.MANUAL_ENTRY -> getString(R.string.sync_simplified_scanner_manual_entry_tab_label)
-                Page.QR_CODE -> getString(R.string.sync_simplified_qr_code_screen_title)
-            }
+            tab.text = getString(
+                when (pages[position]) {
+                    Page.SCANNER -> when {
+                        hasThreeTabs -> R.string.sync_simplified_scanner_camera_tab_label_v2
+                        else -> R.string.sync_simplified_scanner_camera_tab_label
+                    }
+                    Page.MANUAL_ENTRY -> when {
+                        hasThreeTabs -> R.string.sync_simplified_scanner_manual_entry_tab_label_v2
+                        else -> R.string.sync_simplified_scanner_manual_entry_tab_label
+                    }
+                    Page.QR_CODE -> R.string.sync_simplified_qr_code_screen_title_v2
+                },
+            )
         }
         mediator.attach()
 

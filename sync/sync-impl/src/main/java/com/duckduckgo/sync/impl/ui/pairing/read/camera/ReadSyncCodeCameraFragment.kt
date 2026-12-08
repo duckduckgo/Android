@@ -147,7 +147,7 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
     private fun configureInstructions() {
         if (!syncPairingUrlFeature.isEnabled) return
         val body = if (Page.QR_CODE in syncCodeViewModel.pages) {
-            R.string.sync_simplified_scanner_camera_header_body_any_app
+            R.string.sync_simplified_scanner_camera_header_body_pairing_url_v3
         } else {
             R.string.sync_simplified_scanner_camera_header_body_pairing_url_v2
         }
