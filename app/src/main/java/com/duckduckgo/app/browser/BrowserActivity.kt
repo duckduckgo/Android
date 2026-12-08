@@ -336,6 +336,8 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
     private val pendingNativeInputLaunches = mutableMapOf<String, NativeInputLaunch>()
 
+    private var tabPickedInTabManager: String? = null
+
     private lateinit var renderer: BrowserStateRenderer
 
     private val binding: ActivityBrowserBinding by viewBinding()
@@ -1537,11 +1539,18 @@ open class BrowserActivity : DuckDuckGoActivity() {
             }
         }
 
+    fun onTabPickedInTabManager(tabId: String) {
+        tabPickedInTabManager = tabId
+    }
+
+    fun consumeTabPickedInTabManager(tabId: String): Boolean =
+        (tabPickedInTabManager == tabId).also { if (it) tabPickedInTabManager = null }
+
     fun requestNativeInputFocus(tabId: String) {
-        val fragment = supportFragmentManager.fragments
+        supportFragmentManager.fragments
             .filterIsInstance<BrowserTabFragment>()
             .firstOrNull { it.tabId == tabId }
-        if (fragment != null) fragment.requestNativeInputFocus() else pendingNativeInputLaunches.getOrPut(tabId) { NativeInputLaunch.FOCUS_INPUT }
+            ?.requestNativeInputFocus()
     }
 
     private fun observeDuckChatSharedCommands() {

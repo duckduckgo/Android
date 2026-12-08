@@ -25,13 +25,11 @@ import com.duckduckgo.app.tabs.DuckChatLaunch
 enum class NativeInputLaunch {
     IMAGE_GENERATION,
     CAMERA_CAPTURE,
-    FOCUS_INPUT,
     ;
 
-    fun toDuckChatLaunch(): DuckChatLaunch? = when (this) {
+    fun toDuckChatLaunch(): DuckChatLaunch = when (this) {
         IMAGE_GENERATION -> DuckChatLaunch.ImageGeneration()
         CAMERA_CAPTURE -> DuckChatLaunch.CameraCapture()
-        FOCUS_INPUT -> null
     }
 
     companion object {
