@@ -70,14 +70,6 @@ class RealPasswordsImportSyncPromotionTest {
     }
 
     @Test
-    fun `when passwords import promotion is disabled cannot show promotion`() = runTest {
-        configurePromotionToShow()
-
-        syncPromotionFeature.passwordsImport().setRawStoredState(State(enable = false))
-        assertFalse(testee.canShowPromotion(importedPasswords = 1))
-    }
-
-    @Test
     fun `when sync is disabled cannot show promotion`() = runTest {
         configurePromotionToShow()
 
@@ -95,7 +87,6 @@ class RealPasswordsImportSyncPromotionTest {
 
     private fun configurePromotionToShow() {
         syncPromotionFeature.self().setRawStoredState(State(enable = true))
-        syncPromotionFeature.passwordsImport().setRawStoredState(State(enable = true))
         isSyncEnabled = true
         isUserSignedIn = false
     }
