@@ -65,7 +65,10 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
         onChatIdFound: suspend (String) -> Unit,
     ): WaitResult =
         try {
-            when (withTimeoutOrNull(settings.timeout) { awaitReady(tabId, chatId, statuses, settings, onChatIdFound) }) {
+            val result = withTimeoutOrNull(settings.timeout) {
+                awaitReady(tabId, chatId, statuses, settings, onChatIdFound)
+            }
+            when (result) {
                 true -> WaitResult.Ready
                 false -> WaitResult.Stopped
                 null -> WaitResult.TimedOut
@@ -95,7 +98,7 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
                 ?: tab.mapNotNull { it?.url?.toUri()?.toChatIdOrNull(duckChat) }.firstOrNull()?.also { onChatIdFound(it) }
                 ?: return@async false
 
-            // Read once and frozen: a retry can mint an ID that never reaches the backend.
+            // Read only once. A retry can create a new ID that never reaches the backend.
             val storedResponseId = awaitPendingResponseId(chatId, settings.pollInterval)
 
             awaitStoredResponse(storedResponseId, settings.pollInterval)
@@ -109,8 +112,8 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
     }
 
     /**
-     * Returns once the page's statuses show the response is ready. Statuses are ignored while the tab is closed or not seen yet: the page
-     * posts `ready` shortly after a tab close aborts its fetch, while the backend may still be generating.
+     * Returns once the page's statuses show the response is ready. It ignores statuses while the tab is closed or not seen yet.
+     * Closing the tab aborts the page's fetch, and the page then posts `ready` while the backend may still be generating.
      */
     private suspend fun awaitPageReady(
         statuses: ReceiveChannel<PendingResponseStatus>,

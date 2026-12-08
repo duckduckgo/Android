@@ -26,7 +26,7 @@ interface DuckAiResponseReadyMonitor {
      *
      * [tabId] is the tab the response was left in.
      * If [chatId] is `null`, the monitor observes the tab's URL and when chat ID appears, hands it to [onChatIdFound].
-     * [statuses] are the page's statuses received while the user is away; they count only while that tab exists.
+     * [statuses] are the page's statuses received while the user is away. They count only while the tab is open.
      *
      * Only compatible with [RegularMode] tabs.
      */
