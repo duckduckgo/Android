@@ -33,7 +33,7 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -55,7 +55,7 @@ class YouTubeShortcutNotificationScheduler @Inject constructor(
     override fun onCreate(owner: LifecycleOwner) {
         appCoroutineScope.launch(dispatcherProvider.io()) {
             if (userStageStore.getUserAppStage() != AppStage.NEW) return@launch
-            userStageStore.userAppStageFlow().first { it != AppStage.NEW }
+            userStageStore.userAppStageFlow().firstOrNull { it != AppStage.NEW } ?: return@launch
 
             if (!experimentManager.isTreatment()) return@launch
             if (!notificationManager.areNotificationsEnabled()) return@launch
