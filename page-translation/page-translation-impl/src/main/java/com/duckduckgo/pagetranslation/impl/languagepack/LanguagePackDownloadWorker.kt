@@ -43,6 +43,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority.ERROR
 import logcat.logcat
 import javax.inject.Inject
+import kotlin.time.TimeSource
 import com.duckduckgo.mobile.android.R as CommonR
 
 @ContributesWorker(AppScope::class)
@@ -78,6 +79,7 @@ internal class LanguagePackDownloadWorker(
         directories.getStagingDirectory(pair).deleteRecursively()
         if (directories.getPackDirectory(pair).exists()) return@withContext Result.success()
 
+        val start = TimeSource.Monotonic.markNow()
         val result = try {
             download(pair)
         } catch (e: CancellationException) {
@@ -88,7 +90,10 @@ internal class LanguagePackDownloadWorker(
         }
         ensureActive()
         when (result) {
-            PackTransferResult.Success -> Result.success()
+            PackTransferResult.Success -> {
+                pixels.downloadCompleted(pair, start.elapsedNow())
+                Result.success()
+            }
             is PackTransferResult.Failed -> {
                 pixels.downloadFailed(pair, result.reason, result.exception)
                 failure(if (result.reason == PackTransferResult.Reason.Storage) Reason.NOT_ENOUGH_STORAGE else Reason.DOWNLOAD_ERROR)
