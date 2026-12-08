@@ -33,6 +33,8 @@ import com.duckduckgo.appbuildconfig.api.isInternalBuild
 import com.duckduckgo.common.ui.store.AppTheme
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.widget.SearchAndFavoritesWidget
+import com.duckduckgo.widget.SearchBoxWidget
+import com.duckduckgo.widget.SearchBoxWidgetAvailability
 import com.duckduckgo.widget.SearchOnlyWidget
 import com.duckduckgo.widget.SearchWidget
 import com.duckduckgo.widget.SearchWidgetLight
@@ -63,6 +65,7 @@ class AddWidgetCompatLauncher @Inject constructor(
 @Named("appWidgetManagerAddWidgetLauncher")
 class AppWidgetManagerAddWidgetLauncher @Inject constructor(
     private val appTheme: AppTheme,
+    private val searchBoxWidgetAvailability: SearchBoxWidgetAvailability,
 ) : AddWidgetLauncher {
     companion object {
         const val ACTION_ADD_WIDGET = "actionWidgetAdded"
@@ -75,8 +78,13 @@ class AppWidgetManagerAddWidgetLauncher @Inject constructor(
         context: Context,
         widgetType: WidgetType,
     ) {
+        val effectiveType = if (widgetType == WidgetType.SEARCH_BOX && !searchBoxWidgetAvailability.isReceiverEnabled()) {
+            WidgetType.SEARCH
+        } else {
+            widgetType
+        }
         val widgetLabel: String
-        val provider = when (widgetType) {
+        val provider = when (effectiveType) {
             WidgetType.SEARCH -> {
                 widgetLabel = context.getString(R.string.searchWidgetLabel)
                 val widgetClass = if (appTheme.isLightModeEnabled()) SearchWidgetLight::class.java else SearchWidget::class.java
@@ -89,6 +97,10 @@ class AppWidgetManagerAddWidgetLauncher @Inject constructor(
             WidgetType.SEARCH_AND_FAVORITES -> {
                 widgetLabel = context.getString(R.string.favoritesWidgetLabel)
                 ComponentName(context, SearchAndFavoritesWidget::class.java)
+            }
+            WidgetType.SEARCH_BOX -> {
+                widgetLabel = context.getString(R.string.searchBoxWidgetLabel)
+                ComponentName(context, SearchBoxWidget::class.java)
             }
         }
         AppWidgetManager.getInstance(context).requestPinAppWidget(provider, null, buildPendingIntent(context, widgetLabel))

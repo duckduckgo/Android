@@ -22,6 +22,7 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.widget.EmptyFavoritesWidgetItemFactory
 import com.duckduckgo.widget.FavoritesWidgetItemFactory
 import com.duckduckgo.widget.SearchAndFavoritesWidget
+import com.duckduckgo.widget.SearchBoxWidget
 import com.duckduckgo.widget.SearchOnlyWidget
 import com.duckduckgo.widget.SearchWidget
 import dev.zacsweers.metro.DependencyGraph
@@ -48,6 +49,8 @@ interface AppComponent {
     fun inject(searchWidget: SearchWidget)
 
     fun inject(searchOnlyWidget: SearchOnlyWidget)
+
+    fun inject(searchBoxWidget: SearchBoxWidget)
 
     fun inject(searchAndFavoritesWidget: SearchAndFavoritesWidget)
 
