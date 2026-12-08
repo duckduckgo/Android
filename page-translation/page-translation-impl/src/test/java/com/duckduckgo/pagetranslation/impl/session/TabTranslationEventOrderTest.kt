@@ -22,6 +22,7 @@ import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.error.TranslationError
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import kotlinx.coroutines.flow.StateFlow
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -46,7 +47,7 @@ class TabTranslationEventOrderTest {
         private val factory = RecordingSessionFactory()
         private var currentUrl = url(0)
         private val webView: WebView = mock { on { url } doAnswer { currentUrl } }
-        private val tabTranslation = RealTabTranslation(factory, AttachedWebView().also { it.attach(webView) }, mock())
+        private val tabTranslation = RealTabTranslation(factory, AttachedWebView().also { it.attach(webView) }, mock(), mock())
         private val log = mutableListOf<String>()
         private val undeliveredStarts = ArrayDeque<Int>()
         private val reportedDocuments = mutableListOf<Int>()
@@ -179,7 +180,7 @@ class TabTranslationEventOrderTest {
 
         override fun detect(text: String, content: TabContent, isBannerSuppressed: Boolean) = Unit
 
-        override fun translate(pair: LanguagePair) {
+        override fun translate(pair: LanguagePair, entry: TranslationEntry) {
             translated += pair
             onStateChanged(SessionState.Translating(progress = 0f))
         }

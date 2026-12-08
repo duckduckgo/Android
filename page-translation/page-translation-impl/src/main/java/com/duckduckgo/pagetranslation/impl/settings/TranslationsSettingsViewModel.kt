@@ -25,6 +25,8 @@ import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.settings.TranslationsSettingsViewState.PackRow
 import com.duckduckgo.pagetranslation.impl.store.TranslationPreferencesStore
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +45,7 @@ class TranslationsSettingsViewModel @Inject constructor(
     private val manifestStore: ModelsManifestStore,
     private val deviceLanguages: DeviceLanguages,
     private val dispatchers: DispatcherProvider,
+    private val pixels: PageTranslationPixels,
 ) : ViewModel() {
 
     /**
@@ -79,6 +82,7 @@ class TranslationsSettingsViewModel @Inject constructor(
     }.flowOn(dispatchers.io()).distinctUntilChanged()
 
     fun onAskToTranslateToggled(enabled: Boolean) {
+        pixels.fire(PageTranslationPixelNames.SETTINGS_ASK_TOGGLED, parameters = mapOf("enabled" to enabled.toString()))
         viewModelScope.launch { preferencesStore.setAskToTranslatePages(enabled) }
     }
 

@@ -30,4 +30,4 @@ sealed interface TranslationOffer {
     data class Translate(val pair: LanguagePair, val withBanner: Boolean) : TranslationOffer
 }
 
-data class Detection(val language: String, val isReliable: Boolean)
+data class Detection(val language: String?, val isReliable: Boolean)
