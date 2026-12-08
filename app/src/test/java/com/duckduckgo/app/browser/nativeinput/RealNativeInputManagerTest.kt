@@ -160,7 +160,7 @@ class RealNativeInputManagerTest {
         val widget = givenAutoFocusWidget(url = MutableStateFlow("https://duck.ai/chat?chatID=existing"))
 
         testee.onTabVisibilityChanged(true)
-        testee.focusPickedTab("https://duck.ai/chat?chatID=existing")
+        testee.requestChatInputFocus("https://duck.ai/chat?chatID=existing")
         shadowOf(Looper.getMainLooper()).idle()
 
         verify(widget).focusInput(any())
@@ -172,7 +172,7 @@ class RealNativeInputManagerTest {
         val widget = givenAutoFocusWidget(
             url = MutableStateFlow("https://duck.ai/chat?chatID=existing"),
             visibleBeforeShow = true,
-            beforeShow = { testee.focusPickedTab("https://duck.ai/chat?chatID=existing") },
+            beforeShow = { testee.requestChatInputFocus("https://duck.ai/chat?chatID=existing") },
         )
         shadowOf(Looper.getMainLooper()).idle()
 
@@ -186,7 +186,7 @@ class RealNativeInputManagerTest {
             url = MutableStateFlow("https://duck.ai/chat?chatID=existing"),
             visibleBeforeShow = true,
             beforeShow = {
-                testee.focusPickedTab("https://duck.ai/chat?chatID=existing")
+                testee.requestChatInputFocus("https://duck.ai/chat?chatID=existing")
                 testee.onTabVisibilityChanged(false)
             },
         )
@@ -204,7 +204,7 @@ class RealNativeInputManagerTest {
         val widgetRoot = requireNotNull(autoFocusWidgetRoot)
         widgetRoot.visibility = View.GONE
         testee.onTabVisibilityChanged(true)
-        testee.focusPickedTab("https://duck.ai/chat?chatID=a")
+        testee.requestChatInputFocus("https://duck.ai/chat?chatID=a")
         shadowOf(Looper.getMainLooper()).idle()
 
         url.value = "https://duck.ai/chat?chatID=b"
@@ -222,7 +222,7 @@ class RealNativeInputManagerTest {
         val widget = givenAutoFocusWidget(
             url = MutableStateFlow("https://duck.ai/chat?chatID=existing"),
             visibleBeforeShow = true,
-            beforeShow = { testee.focusPickedTab("https://example.com/") },
+            beforeShow = { testee.requestChatInputFocus("https://example.com/") },
         )
         shadowOf(Looper.getMainLooper()).idle()
 
@@ -236,7 +236,7 @@ class RealNativeInputManagerTest {
         val widget = givenAutoFocusWidget(url = MutableStateFlow(url))
 
         testee.onTabVisibilityChanged(true)
-        testee.focusPickedTab(url)
+        testee.requestChatInputFocus(url)
         shadowOf(Looper.getMainLooper()).idle()
 
         verify(widget, never()).focusInput(any())

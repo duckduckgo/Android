@@ -5399,7 +5399,7 @@ class BrowserTabFragment :
         val isVisible = isTabVisible()
         nativeInputManager.onTabVisibilityChanged(isVisible)
         if (isVisible && browserActivity?.consumeTabPickedInTabManager(tabId) == true) {
-            nativeInputManager.focusPickedTab(viewModel.liveSelectedTab.value?.takeIf { it.tabId == tabId }?.url)
+            nativeInputManager.requestChatInputFocus(viewModel.liveSelectedTab.value?.takeIf { it.tabId == tabId }?.url)
         }
         reportTranslationTabState(isVisible)
     }
