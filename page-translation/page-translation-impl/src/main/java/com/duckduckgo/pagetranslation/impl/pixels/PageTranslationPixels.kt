@@ -32,7 +32,7 @@ enum class TranslationEntry(val pixelValue: String) {
     Retry("retry"),
 }
 
-enum class Frequency { CountAndDaily, Daily, Standard }
+enum class Frequency { CountAndDaily, Daily, Standard, Unique }
 
 enum class PageTranslationPixelNames(
     override val pixelName: String,
@@ -52,6 +52,12 @@ enum class PageTranslationPixelNames(
     DOWNLOAD_COMPLETED("m_page_translation_download_completed", Frequency.Standard),
     VIEWPORT_TRANSLATED("m_page_translation_viewport_translated", Frequency.Standard),
     PAGE_TRANSLATED("m_page_translation_page_translated", Frequency.Standard),
+    OFFER_BANNER_DISMISSED("m_page_translation_offer_banner_dismissed"),
+    SETTINGS_PACK_DELETED("m_page_translation_settings_pack_deleted"),
+    SETTINGS_PACK_DELETE_UNDONE("m_page_translation_settings_pack_delete_undone"),
+    TRANSLATED("m_page_translation_translated_u", Frequency.Unique),
+    MODEL_LOADED("m_page_translation_model_loaded", Frequency.Standard),
+    MODEL_UPDATE_FAILED("m_page_translation_model_update_failed"),
 }
 
 class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
@@ -131,6 +137,10 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
         )
     }
 
+    fun modelLoaded(pair: LanguagePair, duration: Duration) {
+        fire(PageTranslationPixelNames.MODEL_LOADED, pair, mapOf("duration_ms" to bucket(duration.inWholeMilliseconds, 0, 250, 500, 1000, 2000)))
+    }
+
     private fun fire(
         event: PageTranslationPixelNames,
         pair: LanguagePair? = null,
@@ -151,6 +161,7 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
             }
             Frequency.Daily -> pixel.enqueueFire(event.pixelName, params, type = PixelType.Daily())
             Frequency.Standard -> pixel.enqueueFire(event, params)
+            Frequency.Unique -> pixel.enqueueFire(event, params, type = PixelType.Unique())
         }
     }
 

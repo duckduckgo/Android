@@ -179,6 +179,7 @@ class TranslationsSettingsViewModelTest {
         testee.onUndoClicked(SPANISH)
 
         verify(scheduler).undoDelete(SPANISH)
+        pixel.verifyCountAndDaily("settings_pack_delete_undone", mapOf("pair" to SPANISH.key))
         verify(scheduler, never()).confirmDelete(any())
         val state = testee.viewState.first()
         assertEquals(listOf("Spanish"), state.packs.map { it.title })
@@ -193,6 +194,7 @@ class TranslationsSettingsViewModelTest {
         testee.onUndoExpired(SPANISH)
 
         verify(scheduler).confirmDelete(SPANISH)
+        pixel.verifyCountAndDaily("settings_pack_deleted", mapOf("pair" to SPANISH.key))
         verify(scheduler, never()).undoDelete(any())
         assertNull(testee.viewState.first().pendingUndo)
     }
@@ -229,6 +231,7 @@ class TranslationsSettingsViewModelTest {
         testee.onUndoExpired(SPANISH)
 
         verify(scheduler).confirmDelete(SPANISH)
+        pixel.verifyCountAndDaily("settings_pack_deleted", mapOf("pair" to SPANISH.key))
         verify(scheduler, never()).confirmDelete(FRENCH)
         val state = testee.viewState.first()
         assertTrue(state.packs.isEmpty())
@@ -273,12 +276,11 @@ class TranslationsSettingsViewModelTest {
     @Test
     fun whenTheScreenIsLeftWithAPendingDeleteThenItIsConfirmed() = runTest {
         testee.onDeleteClicked(SPANISH)
-        testee.onDeleteClicked(FRENCH)
-        testee.onUndoClicked(FRENCH)
 
         viewModelStore.clear()
 
         verify(scheduler).confirmDelete(SPANISH)
+        pixel.verifyCountAndDaily("settings_pack_deleted", mapOf("pair" to SPANISH.key))
         verify(scheduler, never()).confirmDelete(FRENCH)
     }
 

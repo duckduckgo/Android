@@ -303,6 +303,7 @@ class RealTranslationSession(
         reportState(SessionState.Translated)
         if (queue.written > 0) {
             temperature?.let { pixels.pageTranslated(pair, packReady.elapsedNow(), it, queue.total, queue.written) }
+            pixels.fire(PageTranslationPixelNames.TRANSLATED)
         }
     }
 

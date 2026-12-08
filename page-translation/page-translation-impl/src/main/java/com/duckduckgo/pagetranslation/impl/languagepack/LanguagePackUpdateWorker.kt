@@ -28,10 +28,12 @@ import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.PAIR_KEY
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.ERROR
-import logcat.asLog
 import logcat.logcat
 import java.io.File
 import javax.inject.Inject
@@ -60,29 +62,33 @@ internal class LanguagePackUpdateWorker(
     lateinit var directories: LanguagePackDirectories
 
     @Inject
+    lateinit var pixels: PageTranslationPixels
+
+    @Inject
     lateinit var dispatchers: DispatcherProvider
 
     override suspend fun doWork(): Result = withContext(dispatchers.io()) {
         val pair = inputData.getString(PAIR_KEY)?.let(LanguagePair::fromKey) ?: return@withContext Result.success()
 
-        val isDone = try {
+        val result = try {
             update(pair)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logcat(ERROR) { "Page translation language pack update failed: ${e.asLog()}" }
-            false
+            logcat(ERROR) { "Page translation language pack update failed: ${e.javaClass.simpleName}" }
+            PackTransferResult.Failed(PackTransferResult.Reason.Other, e)
         }
 
         // a failed work fails every operation queued after it in the pair's chain, so an update that keeps failing gives up instead
-        when {
-            isDone || runAttemptCount + 1 >= MAX_ATTEMPTS -> Result.success()
-            else -> Result.retry()
-        }
+        ensureActive()
+        if (result !is PackTransferResult.Failed) return@withContext Result.success()
+        if (runAttemptCount + 1 < MAX_ATTEMPTS) return@withContext Result.retry()
+
+        pixels.fire(PageTranslationPixelNames.MODEL_UPDATE_FAILED, pair, exception = result.exception)
+        Result.success()
     }
 
-    /** Returns false when the update should be tried again. */
-    private suspend fun update(pair: LanguagePair): Boolean {
+    private suspend fun update(pair: LanguagePair): PackTransferResult {
         val packDirectory = directories.getPackDirectory(pair)
         val replacedDirectory = directories.getReplacedDirectory(pair)
         // a process killed mid-swap leaves the replaced pack, before or after the new one moved into place
@@ -90,24 +96,25 @@ internal class LanguagePackUpdateWorker(
             if (packDirectory.exists()) replacedDirectory.deleteRecursively() else replacedDirectory.renameTo(packDirectory)
         }
 
-        if (!feature.self().isEnabled() || !feature.translation().isEnabled()) return true
+        if (!feature.self().isEnabled() || !feature.translation().isEnabled()) return PackTransferResult.Success
 
         // a pack deleted or removed after the update was queued must stay uninstalled
-        if (!packDirectory.exists()) return true
+        if (!packDirectory.exists()) return PackTransferResult.Success
 
         // the next manifest fetch queues the update again
-        if (isNetworkMetered()) return true
+        if (isNetworkMetered()) return PackTransferResult.Success
 
-        val manifest = store.readManifest() ?: return true
-        val model = manifest.getModel(pair) ?: return true
-        if (installer.value.getInstalledVersion(packDirectory) == model.version) return true
+        val manifest = store.readManifest() ?: return PackTransferResult.Success
+        val model = manifest.getModel(pair) ?: return PackTransferResult.Success
+        if (installer.value.getInstalledVersion(packDirectory) == model.version) return PackTransferResult.Success
 
         val stagingDirectory = directories.getStagingDirectory(pair)
-        if (fetcher.value.fetch(manifest.baseUrl, model, stagingDirectory) {} is PackTransferResult.Failed) return false
+        val downloaded = fetcher.value.fetch(manifest.baseUrl, model, stagingDirectory) {}
+        if (downloaded is PackTransferResult.Failed) return downloaded
 
         return installer.value.install(pair, model, stagingDirectory) {
             engine.value.replacePack(pair) { swap(stagingDirectory, packDirectory, replacedDirectory) }
-        } == PackTransferResult.Success
+        }
     }
 
     private fun isNetworkMetered(): Boolean = applicationContext.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true

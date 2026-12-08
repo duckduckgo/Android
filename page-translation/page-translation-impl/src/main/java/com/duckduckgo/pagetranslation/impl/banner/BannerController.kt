@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -139,8 +138,20 @@ class BannerController(
     }
 
     private fun reduce(event: BannerEvent) {
-        _state.update { BannerStateMachine.reduce(it, event) }
+        val previous = state.value
+        val next = BannerStateMachine.reduce(previous, event)
+        _state.value = next
         recordOfferImpression()
+        val dismissed = (next as? BannerState.Hidden)?.reason as? HiddenReason.Dismissed
+        if (previous != next && dismissed != null) {
+            val reason = when (dismissed.by) {
+                Dismissal.Swipe -> "swipe"
+                Dismissal.Timeout -> "timeout"
+                Dismissal.AccessibilityAction -> "accessibility"
+                Dismissal.Translate -> return
+            }
+            pixels.fire(PageTranslationPixelNames.OFFER_BANNER_DISMISSED, parameters = mapOf("reason" to reason))
+        }
     }
 
     private companion object {
