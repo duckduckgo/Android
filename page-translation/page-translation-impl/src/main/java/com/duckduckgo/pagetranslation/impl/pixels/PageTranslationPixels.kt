@@ -23,6 +23,7 @@ import com.duckduckgo.pagetranslation.impl.languagepack.PackTransferResult
 import com.duckduckgo.pagetranslation.impl.manifest.ManifestFetchResult
 import com.duckduckgo.pagetranslation.impl.session.TranslationFailureStage
 import javax.inject.Inject
+import kotlin.time.Duration
 
 enum class TranslationEntry(val pixelValue: String) {
     Banner("banner"),
@@ -30,7 +31,7 @@ enum class TranslationEntry(val pixelValue: String) {
     Retry("retry"),
 }
 
-enum class Frequency { CountAndDaily, Daily }
+enum class Frequency { CountAndDaily, Daily, Standard }
 
 enum class PageTranslationPixelNames(
     override val pixelName: String,
@@ -47,6 +48,9 @@ enum class PageTranslationPixelNames(
     SETUP_FAILED("m_page_translation_setup_failed"),
     LANGUAGE_DETECTION_FAILED("m_page_translation_language_detection_failed"),
     MANIFEST_UNAVAILABLE("m_page_translation_manifest_unavailable_daily", Frequency.Daily),
+    DOWNLOAD_COMPLETED("m_page_translation_download_completed", Frequency.Standard),
+    VIEWPORT_TRANSLATED("m_page_translation_viewport_translated", Frequency.Standard),
+    PAGE_TRANSLATED("m_page_translation_page_translated", Frequency.Standard),
 }
 
 class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
@@ -96,6 +100,36 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
         fire(PageTranslationPixelNames.MANIFEST_UNAVAILABLE, parameters = mapOf("reason" to reason.pixelValue), exception = exception)
     }
 
+    fun downloadCompleted(pair: LanguagePair, duration: Duration) {
+        fire(PageTranslationPixelNames.DOWNLOAD_COMPLETED, pair, mapOf("duration" to bucket(duration.inWholeSeconds, 0, 2, 5, 10, 30, 60)))
+    }
+
+    fun viewportTranslated(pair: LanguagePair, duration: Duration, engine: String, units: Int) {
+        fire(
+            PageTranslationPixelNames.VIEWPORT_TRANSLATED,
+            pair,
+            mapOf("duration" to bucket(duration.inWholeSeconds, 0, 1, 2, 3, 5, 10), "engine" to engine, "units" to unitsBucket(units)),
+        )
+    }
+
+    fun pageTranslated(pair: LanguagePair, duration: Duration, engine: String, units: Int, written: Int) {
+        val coverage = when {
+            written == units -> "100"
+            written.toLong() * 100 >= units.toLong() * 90 -> "90-100"
+            else -> "0-90"
+        }
+        fire(
+            PageTranslationPixelNames.PAGE_TRANSLATED,
+            pair,
+            mapOf(
+                "duration" to bucket(duration.inWholeSeconds, 0, 5, 10, 20, 30, 60),
+                "engine" to engine,
+                "units" to unitsBucket(units),
+                "coverage" to coverage,
+            ),
+        )
+    }
+
     private fun fire(
         event: PageTranslationPixelNames,
         pair: LanguagePair? = null,
@@ -115,6 +149,7 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
                 pixel.enqueueFire("${event.pixelName}_d", params, type = PixelType.Daily())
             }
             Frequency.Daily -> pixel.enqueueFire(event.pixelName, params, type = PixelType.Daily())
+            Frequency.Standard -> pixel.enqueueFire(event, params)
         }
     }
 
@@ -122,6 +157,13 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
         val name = "${event.pixelName}_d"
         val tag = parameters.toSortedMap().entries.joinToString(separator = "", prefix = name) { "_${it.key}_${it.value}" }
         pixel.enqueueFire(name, parameters, type = PixelType.Daily(tag))
+    }
+
+    private fun unitsBucket(units: Int) = bucket(units.toLong(), 0, 100, 500, 2000)
+
+    private fun bucket(value: Long, vararg bounds: Int): String {
+        val index = bounds.indexOfLast { value >= it }.coerceAtLeast(0)
+        return bounds.getOrNull(index + 1)?.let { "${bounds[index]}-$it" } ?: "${bounds[index]}+"
     }
 
     private fun Throwable.pixelClassName(): String? = javaClass.simpleName.takeIf(CLASS_NAME::matches)
