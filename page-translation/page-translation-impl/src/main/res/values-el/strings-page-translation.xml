@@ -23,21 +23,29 @@
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Ερώτηση για μετάφραση σελίδων</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Πακέτα γλωσσών</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Δεν έχει γίνει ακόμα λήψη πακέτων γλωσσών</string>
-    <string name="pageTranslationDeleteLanguagePackDialogTitle" instruction="Confirmation dialog title. Placeholder is a language name, e.g. Spanish">Να διαγραφεί το πακέτο γλώσσας %1$s;</string>
+    <string name="pageTranslationSettingsPackOptions" instruction="Accessibility label of the button that opens the options for a downloaded language pack">Επιλογές πακέτου γλώσσας</string>
 
     <!-- Translate prompt -->
     <string name="pageTranslationPromptTitle">Να μεταφράσω αυτή τη σελίδα;</string>
-    <string name="pageTranslationPromptLanguages" instruction="Subtitle of the translate prompt. First placeholder is the page language, second is the target language, e.g. Spanish to English">Από %1$s σε %2$s</string>
     <string name="pageTranslationPromptTranslateButton" instruction="Button that translates the current web page">Μετάφραση</string>
+    <string name="pageTranslationBannerDismissAction" instruction="Accessibility action that closes the translation banner">Απόρριψη</string>
+
+    <!-- Translation progress banner -->
+    <string name="pageTranslationProgressDownloadingTitle" instruction="Title of the translation banner while the language pack needed to translate the page downloads">Λήψη πακέτου γλώσσας…</string>
+    <string name="pageTranslationProgressDownloadingSubtitle" instruction="Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. First placeholder is the languages, second is the size of the download">%1$s, %2$s</string>
+    <string name="pageTranslationProgressTranslatingTitle">Μετάφραση σελίδας…</string>
+    <string name="pageTranslationProgressTranslatedTitle">Η σελίδα μεταφράστηκε</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitle" instruction="Placeholder is a language name, e.g. Spanish">Λήψη πακέτου γλώσσας %1$s;</string>
-    <string name="pageTranslationDownloadSheetDescription" instruction="Placeholder is a language name, e.g. Spanish">Αυτή η εφάπαξ λήψη σάς επιτρέπει να μεταφράζετε ιδιωτικά σελίδες στα %1$s στη συσκευή σας.</string>
+    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Να γίνει λήψη πακέτου γλώσσας;</string>
+    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Αυτή η εφάπαξ λήψη σάς επιτρέπει να μεταφράζετε ιδιωτικά σελίδες σε αυτή τη γλώσσα στη συσκευή σας.</string>
+    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Γλώσσα: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Μέγεθος λήψης: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Λήψη και μετάφραση</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item. Placeholder is the target language name, e.g. English">Μετάφραση σελίδας στα %1$s</string>
+    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Μετάφραση σελίδας (%1$s)</string>
+    <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Γίνεται μετάφραση</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Εμφάνιση πρωτότυπης σελίδας</string>
 
     <!-- Snackbars -->
@@ -46,4 +54,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Επανάληψη</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Δεν υπάρχει αρκετός χώρος αποθήκευσης. Ελευθερώστε χώρο και προσπαθήστε ξανά.</string>
     <string name="pageTranslationLanguagePackOffline">Συνδεθείτε στο διαδίκτυο για να κάνετε λήψη του πακέτου γλώσσας</string>
+
+    <!-- Download notification -->
+    <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Λήψεις πακέτων γλωσσών</string>
+    <string name="pageTranslationDownloadNotificationTitle" instruction="Title of the notification shown while a language pack downloads in the background">Λήψη πακέτου γλώσσας</string>
 </resources>
