@@ -82,12 +82,6 @@ class RealPasswordsInBookmarksImportPromotionTest {
     }
 
     @Test
-    fun whenCrossFeaturePromoDisabledThenPromoCannotShow() = runTest {
-        autofillFeature.showCrossFeaturePromo().setRawStoredState(Toggle.State(enable = false))
-        assertFalse(testee.canShowPromotion(importedBookmarksCount = 1))
-    }
-
-    @Test
     fun whenGooglePasswordManagerImportDisabledThenPromoCannotShow() = runTest {
         autofillFeature.canImportFromGooglePasswordManager().setRawStoredState(Toggle.State(enable = false))
         assertFalse(testee.canShowPromotion(importedBookmarksCount = 1))
@@ -141,7 +135,6 @@ class RealPasswordsInBookmarksImportPromotionTest {
 
     private suspend fun configureAllConditionsToAllowPromo() {
         autofillFeature.self().setRawStoredState(Toggle.State(enable = true))
-        autofillFeature.showCrossFeaturePromo().setRawStoredState(Toggle.State(enable = true))
         autofillFeature.canImportFromGooglePasswordManager().setRawStoredState(Toggle.State(enable = true))
         whenever(autofillStore.getCredentialCount()).thenReturn(flowOf(Result.success(0)))
         configurePasswordImportAvailability(isAvailable = true)
