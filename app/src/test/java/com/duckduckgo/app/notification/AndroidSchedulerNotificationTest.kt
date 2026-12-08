@@ -41,12 +41,9 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.impl.utils.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
-import com.duckduckgo.app.global.install.AppInstallStore
 import com.duckduckgo.app.notification.model.SchedulableNotification
 import com.duckduckgo.common.test.CoroutineTestRule
-import com.duckduckgo.common.utils.CurrentTimeProvider
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -55,8 +52,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
-import java.time.LocalDateTime
-import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class AndroidNotificationSchedulerTest {
@@ -66,12 +61,6 @@ class AndroidNotificationSchedulerTest {
 
     private val mockClearNotification: SchedulableNotification = mock()
     private val mockPrivacyNotification: SchedulableNotification = mock()
-    private val mockAppInstallStore: AppInstallStore = mock()
-    private val fakeTimeProvider = object : CurrentTimeProvider {
-        override fun elapsedRealtime(): Long = 0
-        override fun currentTimeMillis(): Long = NOW
-        override fun localDateTimeNow(): LocalDateTime = LocalDateTime.now()
-    }
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private lateinit var workManager: WorkManager
@@ -88,8 +77,6 @@ class AndroidNotificationSchedulerTest {
             notificationManager,
             mockClearNotification,
             mockPrivacyNotification,
-            mockAppInstallStore,
-            fakeTimeProvider,
         )
     }
 
@@ -144,64 +131,6 @@ class AndroidNotificationSchedulerTest {
         assertNoNotificationScheduled()
     }
 
-    @Test
-    fun whenFirstUseWasLessThanADayAgoThenYouTubeShortcutNotificationIsScheduledForOneDayAfterFirstUse() = runTest {
-        givenFirstUse(NOW - TimeUnit.HOURS.toMillis(1))
-
-        testee.scheduleNextNotification()
-
-        val scheduled = getYouTubeShortcutWorkers()
-        assertEquals(1, scheduled.size)
-        assertEquals(TimeUnit.HOURS.toMillis(23), scheduled.single().initialDelayMillis)
-    }
-
-    @Test
-    fun whenFirstUseWasMoreThanADayAgoThenYouTubeShortcutNotificationIsNotScheduled() = runTest {
-        givenFirstUse(NOW - TimeUnit.HOURS.toMillis(25))
-
-        testee.scheduleNextNotification()
-
-        assertTrue(getYouTubeShortcutWorkers().isEmpty())
-    }
-
-    @Test
-    fun whenRescheduledThenYouTubeShortcutNotificationKeepsSingleWork() = runTest {
-        givenFirstUse(NOW - TimeUnit.HOURS.toMillis(1))
-
-        testee.scheduleNextNotification()
-        testee.scheduleNextNotification()
-
-        assertEquals(1, getYouTubeShortcutWorkers().size)
-    }
-
-    @Test
-    fun whenFirstUseNotRecordedYetThenYouTubeShortcutNotificationIsScheduledForOneDayFromNow() = runTest {
-        givenUnusedAppNotificationsCannotShow()
-        whenever(mockAppInstallStore.hasInstallTimestampRecorded()).thenReturn(false)
-
-        testee.scheduleNextNotification()
-
-        assertEquals(TimeUnit.DAYS.toMillis(1), getYouTubeShortcutWorkers().single().initialDelayMillis)
-    }
-
-    private suspend fun givenFirstUse(timestamp: Long) {
-        givenUnusedAppNotificationsCannotShow()
-        whenever(mockAppInstallStore.hasInstallTimestampRecorded()).thenReturn(true)
-        whenever(mockAppInstallStore.installTimestamp).thenReturn(timestamp)
-    }
-
-    private suspend fun givenUnusedAppNotificationsCannotShow() {
-        whenever(mockPrivacyNotification.canShow()).thenReturn(false)
-        whenever(mockClearNotification.canShow()).thenReturn(false)
-    }
-
-    private fun getYouTubeShortcutWorkers(): List<WorkInfo> {
-        return workManager
-            .getWorkInfosForUniqueWork(NotificationScheduler.YOUTUBE_SHORTCUT_WORK_NAME)
-            .get()
-            .filter { it.state == WorkInfo.State.ENQUEUED }
-    }
-
     private fun assertNotificationScheduled(
         workerName: String?,
         tag: String = NotificationScheduler.UNUSED_APP_WORK_REQUEST_TAG,
@@ -233,9 +162,5 @@ class AndroidNotificationSchedulerTest {
             .getWorkInfosByTag(tag)
             .get()
             .filter { it.state == WorkInfo.State.ENQUEUED }
-    }
-
-    companion object {
-        private const val NOW = 1_800_000_000_000L
     }
 }

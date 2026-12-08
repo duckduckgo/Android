@@ -21,7 +21,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.work.WorkManager
 import com.duckduckgo.app.fire.AutomaticDataClearing
-import com.duckduckgo.app.global.install.AppInstallStore
 import com.duckduckgo.app.notification.*
 import com.duckduckgo.app.notification.AndroidNotificationScheduler
 import com.duckduckgo.app.notification.NotificationScheduler
@@ -31,7 +30,6 @@ import com.duckduckgo.app.notification.model.PrivacyProtectionNotification
 import com.duckduckgo.app.notification.model.SchedulableNotificationPlugin
 import com.duckduckgo.app.privacy.db.PrivacyProtectionCountDao
 import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentManager
-import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.di.scopes.AppScope
@@ -88,16 +86,12 @@ object NotificationModule {
         notificationManager: NotificationManagerCompat,
         clearDataNotification: ClearDataNotification,
         privacyProtectionNotification: PrivacyProtectionNotification,
-        appInstallStore: AppInstallStore,
-        currentTimeProvider: CurrentTimeProvider,
     ): AndroidNotificationScheduler {
         return NotificationScheduler(
             workManager,
             notificationManager,
             clearDataNotification,
             privacyProtectionNotification,
-            appInstallStore,
-            currentTimeProvider,
         )
     }
 

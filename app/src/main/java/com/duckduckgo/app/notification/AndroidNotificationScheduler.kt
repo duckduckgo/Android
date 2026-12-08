@@ -20,13 +20,11 @@ import android.content.Context
 import androidx.annotation.WorkerThread
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.*
-import com.duckduckgo.app.global.install.AppInstallStore
 import com.duckduckgo.app.notification.model.ClearDataNotification
 import com.duckduckgo.app.notification.model.PrivacyProtectionNotification
 import com.duckduckgo.app.notification.model.SchedulableNotification
 import com.duckduckgo.app.youtubeshortcut.notification.YouTubeShortcutNotification
 import com.duckduckgo.codegen.annotations.ContributesWorker
-import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.HasMemberInjections
 import logcat.LogPriority.VERBOSE
@@ -46,8 +44,6 @@ class NotificationScheduler(
     private val notificationManager: NotificationManagerCompat,
     private val clearDataNotification: SchedulableNotification,
     private val privacyNotification: SchedulableNotification,
-    private val appInstallStore: AppInstallStore,
-    private val currentTimeProvider: CurrentTimeProvider,
 ) : AndroidNotificationScheduler {
 
     override suspend fun scheduleNextNotification() {
@@ -59,20 +55,7 @@ class NotificationScheduler(
 
         if (notificationManager.areNotificationsEnabled()) {
             scheduleUnusedAppNotifications()
-            scheduleYouTubeShortcutNotification()
         }
-    }
-
-    private fun scheduleYouTubeShortcutNotification() {
-        val now = currentTimeProvider.currentTimeMillis()
-        val firstUse = if (appInstallStore.hasInstallTimestampRecorded()) appInstallStore.installTimestamp else now
-        val delayMillis = firstUse + TimeUnit.DAYS.toMillis(YOUTUBE_SHORTCUT_DELAY_DURATION_IN_DAYS) - now
-        if (delayMillis <= 0) return
-
-        val request = OneTimeWorkRequestBuilder<YouTubeShortcutNotificationWorker>()
-            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-            .build()
-        workManager.enqueueUniqueWork(YOUTUBE_SHORTCUT_WORK_NAME, ExistingWorkPolicy.KEEP, request)
     }
 
     private suspend fun scheduleUnusedAppNotifications() {
@@ -113,8 +96,6 @@ class NotificationScheduler(
         const val UNUSED_APP_WORK_REQUEST_TAG = "com.duckduckgo.notification.schedule"
         const val CLEAR_DATA_DELAY_DURATION_IN_DAYS = 3L
         const val PRIVACY_DELAY_DURATION_IN_DAYS = 1L
-        const val YOUTUBE_SHORTCUT_DELAY_DURATION_IN_DAYS = 1L
-        const val YOUTUBE_SHORTCUT_WORK_NAME = "com.duckduckgo.notification.youtubeshortcut"
     }
 }
 
