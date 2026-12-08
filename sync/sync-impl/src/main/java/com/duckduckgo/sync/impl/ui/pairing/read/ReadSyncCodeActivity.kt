@@ -203,7 +203,8 @@ class ReadSyncCodeActivity : DuckDuckGoActivity(), DisplayQrCodeFragment.Host {
                 }
             }
         }
-        binding.tabContainer.canChangeSelection = viewModel::canChangePage
+        // Selecting the pager's own page is a sync, as after a restore, and is never refused.
+        binding.tabContainer.canSelectTab = { tab -> tab.position == binding.contentPager.currentItem || viewModel.canChangePage() }
         val mediator = TabLayoutMediator(binding.tabContainer, binding.contentPager) { tab, position ->
             tab.text = when (pages[position]) {
                 Page.SCANNER -> getString(R.string.sync_simplified_scanner_camera_tab_label)

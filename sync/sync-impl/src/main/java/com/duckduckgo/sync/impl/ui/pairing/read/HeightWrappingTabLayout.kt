@@ -33,17 +33,15 @@ class HeightWrappingTabLayout @JvmOverloads constructor(
 ) : TabLayout(context, attrs, defStyleAttr) {
 
     /**
-     * Consulted before a different tab is selected by touch, keyboard or accessibility. Returning false keeps the current tab.
+     * Consulted before a tab is selected, by touch, keyboard, accessibility or a pager sync. Returning false keeps the current tab.
      */
-    var canChangeSelection: () -> Boolean = { true }
+    var canSelectTab: (Tab) -> Boolean = { true }
 
     override fun selectTab(
         tab: Tab?,
         updateIndicator: Boolean,
     ) {
-        val current = getTabAt(selectedTabPosition)
-        val switchesTab = tab != null && current != null && tab != current
-        if (switchesTab && !canChangeSelection()) return
+        if (tab != null && !canSelectTab(tab)) return
         super.selectTab(tab, updateIndicator)
     }
 
