@@ -31,10 +31,9 @@ import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
 import com.duckduckgo.pagetranslation.impl.R
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState.Failed.Reason
-import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFetcher.FetchResult.FAILURE
-import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFetcher.FetchResult.NOT_ENOUGH_STORAGE
-import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFetcher.FetchResult.SUCCESS
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -43,7 +42,6 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.ERROR
-import logcat.asLog
 import logcat.logcat
 import javax.inject.Inject
 import com.duckduckgo.mobile.android.R as CommonR
@@ -69,6 +67,9 @@ internal class LanguagePackDownloadWorker(
     lateinit var directories: LanguagePackDirectories
 
     @Inject
+    lateinit var pixels: PageTranslationPixels
+
+    @Inject
     lateinit var dispatchers: DispatcherProvider
 
     override suspend fun doWork(): Result = withContext(dispatchers.io()) {
@@ -78,26 +79,34 @@ internal class LanguagePackDownloadWorker(
         directories.getStagingDirectory(pair).deleteRecursively()
         if (directories.getPackDirectory(pair).exists()) return@withContext Result.success()
 
-        try {
+        val result = try {
             download(pair)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            logcat(ERROR) { "Page translation language pack download failed: ${e.asLog()}" }
-            failure(Reason.DOWNLOAD_ERROR)
+            logcat(ERROR) { "Page translation language pack download failed: ${e.javaClass.simpleName}" }
+            PackTransferResult.Failed(PackTransferResult.Reason.Other, e)
+        }
+        ensureActive()
+        when (result) {
+            PackTransferResult.Success -> Result.success()
+            is PackTransferResult.Failed -> {
+                pixels.fire(PageTranslationPixelNames.DOWNLOAD_FAILED, pair, mapOf("reason" to result.reason.pixelValue), result.exception)
+                failure(if (result.reason == PackTransferResult.Reason.Storage) Reason.NOT_ENOUGH_STORAGE else Reason.DOWNLOAD_ERROR)
+            }
         }
     }
 
-    private suspend fun download(pair: LanguagePair): Result {
-        if (!feature.translation().isEnabled()) return failure(Reason.DOWNLOAD_ERROR)
+    private suspend fun download(pair: LanguagePair): PackTransferResult {
+        if (!feature.translation().isEnabled()) return PackTransferResult.Failed(PackTransferResult.Reason.Other)
 
         val manifest = store.readManifest()
-        val model = manifest?.getModel(pair) ?: return failure(Reason.DOWNLOAD_ERROR)
+        val model = manifest?.getModel(pair) ?: return PackTransferResult.Failed(PackTransferResult.Reason.Other)
 
         // WorkManager keeps the progress of a stopped attempt, but the fetcher starts over
         setProgress(workDataOf(DOWNLOADED_BYTES_KEY to 0L, TOTAL_BYTES_KEY to model.totalBytes))
 
-        val result = coroutineScope {
+        return coroutineScope {
             val fetch = async {
                 val stagingDirectory = directories.getStagingDirectory(pair)
                 val fetchResult = fetcher.value.fetch(
@@ -107,14 +116,13 @@ internal class LanguagePackDownloadWorker(
                 ) { downloadedBytes ->
                     setProgress(workDataOf(DOWNLOADED_BYTES_KEY to downloadedBytes, TOTAL_BYTES_KEY to model.totalBytes))
                 }
-                if (fetchResult != SUCCESS) return@async fetchResult
+                if (fetchResult is PackTransferResult.Failed) return@async fetchResult
 
-                val isInstalled = installer.value.install(
+                installer.value.install(
                     pair,
                     model,
                     stagingDirectory,
                 ) { stagingDirectory.renameTo(directories.getPackDirectory(pair)) }
-                if (isInstalled) SUCCESS else FAILURE
             }
             val stopWhenDisabled = launch {
                 feature.translation().enabled().firstOrNull { isEnabled -> !isEnabled } ?: return@launch
@@ -126,16 +134,10 @@ internal class LanguagePackDownloadWorker(
             } catch (_: CancellationException) {
                 // rethrows when the system stopped the job, otherwise the feature was turned off
                 ensureActive()
-                FAILURE
+                PackTransferResult.Failed(PackTransferResult.Reason.Other)
             } finally {
                 stopWhenDisabled.cancel()
             }
-        }
-
-        return when (result) {
-            SUCCESS -> Result.success()
-            NOT_ENOUGH_STORAGE -> failure(Reason.NOT_ENOUGH_STORAGE)
-            FAILURE -> failure(Reason.DOWNLOAD_ERROR)
         }
     }
 

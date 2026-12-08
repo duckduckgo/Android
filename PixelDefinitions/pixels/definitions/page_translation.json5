@@ -80,5 +80,139 @@
                 "description": "New state of Ask to Translate Pages."
             }
         ]
+    },
+    "m_page_translation_translation_failed": {
+        "description": "A translation run fails after its language pack is ready.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "stage",
+                "type": "string",
+                "description": "Step where the run failed.",
+                "enum": ["extract", "translate", "apply"]
+            },
+            {
+                "key": "partial",
+                "type": "boolean",
+                "description": "Whether the page is already partly translated."
+            },
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            }
+        ]
+    },
+    "m_page_translation_download_failed": {
+        "description": "The browser cannot queue, download, or install a language pack.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "Reason the download failed.",
+                "enum": ["offline", "storage", "http", "hash", "queue", "other"]
+            },
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Simple class name of the exception when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            },
+            {
+                "key": "cause",
+                "type": "string",
+                "description": "Simple class name of the underlying cause when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            }
+        ]
+    },
+    "m_page_translation_setup_failed": {
+        "description": "Translate-kit fails to initialize in this process.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "component",
+                "type": "string",
+                "description": "Component that failed to initialize.",
+                "enum": ["translate-kit"]
+            },
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Simple class name of the exception when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            },
+            {
+                "key": "cause",
+                "type": "string",
+                "description": "Simple class name of the underlying cause when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            }
+        ]
+    },
+    "m_page_translation_language_detection_failed": {
+        "description": "Translate-kit throws while detecting the language of a page.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Simple class name of the exception when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            },
+            {
+                "key": "cause",
+                "type": "string",
+                "description": "Simple class name of the underlying cause when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            }
+        ]
+    },
+    "m_page_translation_manifest_unavailable_daily": {
+        "description": "A manifest fetch attempt fails while the device has no stored manifest.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "Step where obtaining the manifest failed.",
+                "enum": ["fetch", "save", "rejected"]
+            },
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Simple class name of the exception when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            },
+            {
+                "key": "cause",
+                "type": "string",
+                "description": "Simple class name of the underlying cause when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            }
+        ]
     }
 }

@@ -19,7 +19,6 @@ package com.duckduckgo.pagetranslation.impl.languagepack
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pagetranslation.impl.ModelsHttpClient
-import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFetcher.FetchResult
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.TranslationModel
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CoroutineScope
@@ -44,16 +43,26 @@ import java.io.OutputStream
 import java.net.HttpURLConnection.HTTP_OK
 import javax.inject.Inject
 
-interface LanguagePackFetcher {
-    enum class FetchResult { SUCCESS, NOT_ENOUGH_STORAGE, FAILURE }
+sealed interface PackTransferResult {
+    data object Success : PackTransferResult
+    data class Failed(val reason: Reason, val exception: Exception? = null) : PackTransferResult
 
+    enum class Reason(val pixelValue: String) {
+        Storage("storage"),
+        Http("http"),
+        Hash("hash"),
+        Other("other"),
+    }
+}
+
+interface LanguagePackFetcher {
     /** Downloads every file of [model] into [stagingDirectory], replacing what an earlier run left there. */
     suspend fun fetch(
         baseUrl: String,
         model: TranslationModel,
         stagingDirectory: File,
         onProgress: suspend (downloadedBytes: Long) -> Unit,
-    ): FetchResult
+    ): PackTransferResult
 }
 
 @ContributesBinding(AppScope::class)
@@ -73,15 +82,15 @@ class RealLanguagePackFetcher internal constructor(
         model: TranslationModel,
         stagingDirectory: File,
         onProgress: suspend (downloadedBytes: Long) -> Unit,
-    ): FetchResult = withContext(dispatchers.io()) {
+    ): PackTransferResult = withContext(dispatchers.io()) {
         if (!stagingDirectory.deleteRecursively() || !stagingDirectory.mkdirs()) {
             logcat(ERROR) { "Could not prepare the page translation language pack staging directory" }
-            return@withContext FetchResult.FAILURE
+            return@withContext PackTransferResult.Failed(PackTransferResult.Reason.Other)
         }
 
         val result = download(baseUrl, model, stagingDirectory, onProgress)
         // a failed download is never resumed, so its files would only take up space
-        if (result != FetchResult.SUCCESS) stagingDirectory.deleteRecursively()
+        if (result != PackTransferResult.Success) stagingDirectory.deleteRecursively()
 
         result
     }
@@ -91,16 +100,16 @@ class RealLanguagePackFetcher internal constructor(
         model: TranslationModel,
         stagingDirectory: File,
         onProgress: suspend (downloadedBytes: Long) -> Unit,
-    ): FetchResult {
+    ): PackTransferResult {
         // the downloaded files and their decompressed copies sit side by side until the pack is installed
         val requiredBytes = model.files.values.sumOf { it.bytes + it.decompressedSize }
-        if (getUsableSpace(stagingDirectory) < requiredBytes) return FetchResult.NOT_ENOUGH_STORAGE
+        if (getUsableSpace(stagingDirectory) < requiredBytes) return PackTransferResult.Failed(PackTransferResult.Reason.Storage)
 
         var downloadedBytes = 0L
         var reportedBytes = 0L
         try {
             for ((key, file) in model.files) {
-                val url = (baseUrl + file.path).toHttpUrlOrNull() ?: return FetchResult.FAILURE
+                val url = (baseUrl + file.path).toHttpUrlOrNull() ?: return PackTransferResult.Failed(PackTransferResult.Reason.Other)
 
                 val call = client.value.newCall(Request.Builder().url(url).build())
                 val cancelWhenStopped = call.cancelWhenStopped()
@@ -108,7 +117,7 @@ class RealLanguagePackFetcher internal constructor(
                     call.execute().use { response ->
                         if (response.code != HTTP_OK) {
                             logcat(ERROR) { "Page translation language pack request failed" }
-                            return FetchResult.FAILURE
+                            return PackTransferResult.Failed(PackTransferResult.Reason.Http)
                         }
 
                         currentCoroutineContext().ensureActive()
@@ -128,18 +137,23 @@ class RealLanguagePackFetcher internal constructor(
                 reportedBytes = downloadedBytes
                 onProgress(downloadedBytes)
             }
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             // a stopped job must not touch the staging directory, because a Retry's job may already be using it
             currentCoroutineContext().ensureActive()
 
             // another pair's download can fill the volume after the check above passed
-            if (getUsableSpace(stagingDirectory) < requiredBytes - downloadedBytes) return FetchResult.NOT_ENOUGH_STORAGE
+            if (getUsableSpace(stagingDirectory) < requiredBytes - downloadedBytes) {
+                return PackTransferResult.Failed(
+                    PackTransferResult.Reason.Storage,
+                    e,
+                )
+            }
 
             logcat(ERROR) { "Could not download page translation language pack" }
-            return FetchResult.FAILURE
+            return PackTransferResult.Failed(PackTransferResult.Reason.Other, e)
         }
 
-        return FetchResult.SUCCESS
+        return PackTransferResult.Success
     }
 
     private suspend fun copyWithProgress(input: InputStream, output: OutputStream, onBytes: suspend (copiedBytes: Int) -> Unit) {
