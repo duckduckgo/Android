@@ -45,6 +45,7 @@ dependencies {
     implementation project(':feature-toggles-api')
     implementation project(':prompts-coordinator-api')
     implementation project(':statistics-api')
+    implementation AndroidX.activity
     implementation AndroidX.lifecycle.common
     implementation AndroidX.lifecycle.process
     implementation Square.logcat
