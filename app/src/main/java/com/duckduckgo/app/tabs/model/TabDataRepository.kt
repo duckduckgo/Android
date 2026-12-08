@@ -566,7 +566,8 @@ class TabDataRepository(
         databaseExecutor().scheduleDirect {
             val tab = tabsDao.tab(tabId)
             if (tab == null) {
-                logcat(WARN) { "Cannot find tab for tab ID" }
+                logcat(WARN) { "Cannot find tab for tab ID, deleting its previews" }
+                deleteOldPreviewImages(tabId)
                 return@scheduleDirect
             }
             tabsDao.updateTab(tab.copy(tabPreviewFile = fileName))
