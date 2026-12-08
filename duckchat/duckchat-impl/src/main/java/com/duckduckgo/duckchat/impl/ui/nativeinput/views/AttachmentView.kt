@@ -295,6 +295,7 @@ class AttachmentView(
 
         val imagesContainer = ImageAttachmentsContainerView(context).also {
             it.onAttachmentRemoved = { id -> vm.removeImageAttachment(id, isEditMode) }
+            it.onPendingRemoved = { vm.removePendingImage() }
         }
         row.addView(imagesContainer)
         imageAttachmentsContainer = imagesContainer
@@ -353,6 +354,7 @@ class AttachmentView(
         (stateIds - containerIds).forEach { id ->
             state.images.find { it.id == id }?.let { imagesView.addAttachment(it) }
         }
+        imagesView.showPending(state.pendingImage)
     }
 
     private fun syncFiles(state: AttachmentViewModel.AttachmentState) {
@@ -442,7 +444,8 @@ class AttachmentView(
         host?.attachmentChanged(
             hasStandaloneAttachments = state.hasStandaloneAttachments,
             hasUploadAttachments = state.images.isNotEmpty() || state.files.isNotEmpty(),
-            limitExceeded = state.promptLength?.isOverLimit == true || !isEditMode && (
+            // Blocks sending, like an exceeded limit, until the image is in.
+            limitExceeded = state.isImageLoading || state.promptLength?.isOverLimit == true || !isEditMode && (
                 state.imageLimitError != null ||
                     state.fileLimitError != null ||
                     state.fileSizeError != null ||
