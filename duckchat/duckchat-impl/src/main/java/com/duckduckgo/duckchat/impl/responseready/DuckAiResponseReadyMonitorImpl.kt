@@ -31,14 +31,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
@@ -65,14 +67,9 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
         onChatIdFound: suspend (String) -> Unit,
     ): WaitResult =
         try {
-            val result = withTimeoutOrNull(settings.timeout) {
+            withTimeoutOrNull(settings.timeout) {
                 awaitReady(tabId, chatId, statuses, settings, onChatIdFound)
-            }
-            when (result) {
-                true -> WaitResult.Ready
-                false -> WaitResult.Stopped
-                null -> WaitResult.TimedOut
-            }
+            }?.let { WaitResult.Ready } ?: WaitResult.TimedOut
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -86,33 +83,33 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
         statuses: ReceiveChannel<PendingResponseStatus>,
         settings: ResponseReadyNotificationsSettings,
         onChatIdFound: suspend (String) -> Unit,
-    ): Boolean = coroutineScope {
-        // Null until the tab is seen, and again once it is closed or marked deletable.
-        val tab = MutableStateFlow<TabEntity?>(null)
-        launch {
-            tabRepository.flowTabs.collect { tabs -> tab.value = tabs.firstOrNull { it.tabId == tabId && !it.deletable } }
+    ) = coroutineScope {
+        // Waits for the first lookup, so earlier statuses are not judged before the tab is known. Null while closed or marked deletable.
+        val tab = tabRepository.flowTabs.map { tabs -> tabs.firstOrNull { it.tabId == tabId && !it.deletable } }.stateIn(this)
+        val chatId = async {
+            knownChatId ?: tab.mapNotNull { it?.url?.toUri()?.toChatIdOrNull(duckChat) }.first().also { onChatIdFound(it) }
         }
-        val pageReady = async { awaitPageReady(statuses, tab, settings.errorSettle) }
+        val pageReady = async {
+            awaitPageReady(statuses, tab, settings.errorSettle)
+            // The notification opens the chat, so a ready page waits for its ID too.
+            chatId.await()
+        }
         val stored = async {
-            val chatId = knownChatId
-                ?: tab.mapNotNull { it?.url?.toUri()?.toChatIdOrNull(duckChat) }.firstOrNull()?.also { onChatIdFound(it) }
-                ?: return@async false
-
             // Read only once. A retry can create a new ID that never reaches the backend.
-            val storedResponseId = awaitPendingResponseId(chatId, settings.pollInterval)
+            val storedResponseId = awaitPendingResponseId(chatId.await(), settings.pollInterval)
 
-            awaitStoredResponse(storedResponseId, settings.pollInterval)
+            // A Sync check that stops leaves the page signals to finish the wait.
+            if (!awaitStoredResponse(storedResponseId, settings.pollInterval)) awaitCancellation()
         }
-        val ready = select {
-            pageReady.onAwait { true }
-            stored.onAwait { it }
+        select {
+            pageReady.onAwait {}
+            stored.onAwait {}
         }
         coroutineContext.cancelChildren()
-        ready
     }
 
     /**
-     * Returns once the page's statuses show the response is ready. It ignores statuses while the tab is closed or not seen yet.
+     * Returns once the page's statuses show the response is ready. It ignores statuses while the tab is closed.
      * Closing the tab aborts the page's fetch, and the page then posts `ready` while the backend may still be generating.
      */
     private suspend fun awaitPageReady(

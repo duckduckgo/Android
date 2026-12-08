@@ -22,7 +22,7 @@ import kotlinx.coroutines.channels.ReceiveChannel
 interface DuckAiResponseReadyMonitor {
 
     /**
-     * Suspends until a response the user left is ready, the wait stops due to API or internal errors, or it times out.
+     * Suspends until a response the user left is ready, the wait fails on an internal error, or it times out.
      *
      * [tabId] is the tab the response was left in.
      * If [chatId] is `null`, the monitor observes the tab's URL and when chat ID appears, hands it to [onChatIdFound].

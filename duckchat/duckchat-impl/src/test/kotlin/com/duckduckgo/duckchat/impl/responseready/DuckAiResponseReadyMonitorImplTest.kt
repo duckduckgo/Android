@@ -102,8 +102,8 @@ class DuckAiResponseReadyMonitorImplTest {
     }
 
     @Test
-    fun `when Sync returns 410 then Stopped`() {
-        assertStopped(410)
+    fun `when Sync returns 410 then polling stops and page ready still gives Ready`() {
+        assertSyncStopsAndPageFinishes(410)
     }
 
     @Test
@@ -265,18 +265,18 @@ class DuckAiResponseReadyMonitorImplTest {
     }
 
     @Test
-    fun `when Sync returns 400 then Stopped`() {
-        assertStopped(400)
+    fun `when Sync returns 400 then polling stops and page ready still gives Ready`() {
+        assertSyncStopsAndPageFinishes(400)
     }
 
     @Test
-    fun `when Sync returns 401 then Stopped`() {
-        assertStopped(401)
+    fun `when Sync returns 401 then polling stops and page ready still gives Ready`() {
+        assertSyncStopsAndPageFinishes(401)
     }
 
     @Test
-    fun `when Sync returns 403 then Stopped`() {
-        assertStopped(403)
+    fun `when Sync returns 403 then polling stops and page ready still gives Ready`() {
+        assertSyncStopsAndPageFinishes(403)
     }
 
     @Test
@@ -332,14 +332,32 @@ class DuckAiResponseReadyMonitorImplTest {
     }
 
     @Test
-    fun `when tab state not known yet then page ready is ignored`() {
-        whenever(tabRepository.flowTabs).thenReturn(MutableSharedFlow())
+    fun `when page ready arrives before the tab is looked up then it counts once the tab is seen`() {
+        val lookups = MutableSharedFlow<List<TabEntity>>()
+        whenever(tabRepository.flowTabs).thenReturn(lookups)
         saveChat("A", pendingUser("r1"))
         val (wait, result) = startAwait()
 
         pageStatus(wait, "ready")
-
         assertFalse(result.isCompleted)
+
+        coroutineRule.testScope.launch { lookups.emit(tabs.value) }
+        runCurrent()
+        assertEquals(WaitResult.Ready, result.getCompleted())
+    }
+
+    @Test
+    fun `when page ready arrives before the tab url has the chat id then Ready waits for the id`() {
+        tabs.value = listOf(TabEntity(tabId = "t1", url = DUCK_AI_URL))
+        val (wait, result) = startAwait(chatId = null)
+
+        pageStatus(wait, "ready")
+        assertFalse(result.isCompleted)
+
+        tabs.value = listOf(TabEntity(tabId = "t1", url = chatUrl("B")))
+        runCurrent()
+        assertEquals(WaitResult.Ready, result.getCompleted())
+        assertEquals(listOf("B"), foundChatIds)
     }
 
     @Test
@@ -505,15 +523,17 @@ class DuckAiResponseReadyMonitorImplTest {
         assertEquals(2, requestTimes.size)
     }
 
-    private fun assertStopped(code: Int) {
+    private fun assertSyncStopsAndPageFinishes(code: Int) {
         syncAnswers(code)
         saveChat("A", pendingUser("r1"))
 
-        val (_, result) = startAwait()
-        advance(180.seconds)
-
-        assertEquals(WaitResult.Stopped, result.getCompleted())
+        val (wait, result) = startAwait()
+        advance(60.seconds)
+        assertFalse(result.isCompleted)
         assertEquals(1, requestTimes.size)
+
+        pageStatus(wait, "ready")
+        assertEquals(WaitResult.Ready, result.getCompleted())
     }
 
     private fun assertRateLimitWait(code: Int) {
