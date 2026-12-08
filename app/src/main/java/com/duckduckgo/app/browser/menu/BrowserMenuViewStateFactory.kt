@@ -112,7 +112,7 @@ class RealBrowserMenuViewStateFactory @Inject constructor(
             isEmailSignedIn = browserViewState.isEmailSignedIn,
             showAutofill = browserViewState.showAutofill,
             showFireMenuItem = browserViewState.fireButton is HighlightableButton.Visible,
-            showDownloadDot = newDownloadState.hasNewDownload(),
+            newDownloadCount = newDownloadState.newDownloadCount(),
             canGoForward = browserViewState.canGoForward,
             showInternalFeedback = appBuildConfig.isInternalBuild(),
         )
@@ -126,7 +126,7 @@ class RealBrowserMenuViewStateFactory @Inject constructor(
         return BrowserMenuViewState.DuckAi(
             canPrintPage = browserViewState.canPrintPage,
             showAutofill = browserViewState.showAutofill,
-            showDownloadDot = newDownloadState.hasNewDownload(),
+            newDownloadCount = newDownloadState.newDownloadCount(),
             showDuckChatHistoryOption = browserViewState.showDuckChatHistoryOption,
             showDuckAiSection = duckAiFeatureState.showPopupMenuShortcut.value,
             showDuckChatVoiceOption = duckAiFeatureState.showVoiceChatEntry.value,
@@ -160,7 +160,7 @@ class RealBrowserMenuViewStateFactory @Inject constructor(
             canFireproofSite = browserViewState.canFireproofSite,
             isFireproofWebsite = browserViewState.isFireproofWebsite,
             showFireMenuItem = browserViewState.fireButton is HighlightableButton.Visible,
-            showDownloadDot = newDownloadState.hasNewDownload(),
+            newDownloadCount = newDownloadState.newDownloadCount(),
             isEmailSignedIn = browserViewState.isEmailSignedIn,
             canChangeBrowsingMode = browserViewState.canChangeBrowsingMode && browserViewState.currentPdfCachedUri == null,
             isDesktopBrowsingMode = browserViewState.isDesktopBrowsingMode,
