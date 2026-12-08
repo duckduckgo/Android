@@ -23,21 +23,29 @@
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Chiedi di tradurre le pagine</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Pacchetti linguistici</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Non è ancora stato scaricato nessun pacchetto linguistico</string>
-    <string name="pageTranslationDeleteLanguagePackDialogTitle" instruction="Confirmation dialog title. Placeholder is a language name, e.g. Spanish">Eliminare il pacchetto linguistico %1$s?</string>
+    <string name="pageTranslationSettingsPackOptions" instruction="Accessibility label of the button that opens the options for a downloaded language pack">Opzioni del pacchetto linguistico</string>
 
     <!-- Translate prompt -->
     <string name="pageTranslationPromptTitle">Tradurre questa pagina?</string>
-    <string name="pageTranslationPromptLanguages" instruction="Subtitle of the translate prompt. First placeholder is the page language, second is the target language, e.g. Spanish to English">da %1$s a %2$s</string>
     <string name="pageTranslationPromptTranslateButton" instruction="Button that translates the current web page">Traduci</string>
+    <string name="pageTranslationBannerDismissAction" instruction="Accessibility action that closes the translation banner">Ignora</string>
+
+    <!-- Translation progress banner -->
+    <string name="pageTranslationProgressDownloadingTitle" instruction="Title of the translation banner while the language pack needed to translate the page downloads">Download del pacchetto linguistico in corso…</string>
+    <string name="pageTranslationProgressDownloadingSubtitle" instruction="Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. First placeholder is the languages, second is the size of the download">%1$s, %2$s</string>
+    <string name="pageTranslationProgressTranslatingTitle">Traduzione della pagina in corso…</string>
+    <string name="pageTranslationProgressTranslatedTitle">Pagina tradotta</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitle" instruction="Placeholder is a language name, e.g. Spanish">Scaricare il pacchetto linguistico %1$s?</string>
-    <string name="pageTranslationDownloadSheetDescription" instruction="Placeholder is a language name, e.g. Spanish">Questo download una tantum ti consente di tradurre privatamente sul tuo dispositivo le pagine in %1$s.</string>
+    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Scaricare il pacchetto linguistico?</string>
+    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Questo download una tantum ti consente di tradurre privatamente sul tuo dispositivo le pagine in questa lingua.</string>
+    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Lingua: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Dimensione del download: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Scarica e traduci</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item. Placeholder is the target language name, e.g. English">Traduci la pagina in %1$s</string>
+    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Traduci la pagina (%1$s)</string>
+    <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Traduzione in corso</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Mostra la pagina originale</string>
 
     <!-- Snackbars -->
@@ -46,4 +54,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Riprova</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Spazio di archiviazione insufficiente. Libera spazio e riprova.</string>
     <string name="pageTranslationLanguagePackOffline">Connettiti a Internet per scaricare il pacchetto linguistico</string>
+
+    <!-- Download notification -->
+    <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Download dei pacchetti linguistici</string>
+    <string name="pageTranslationDownloadNotificationTitle" instruction="Title of the notification shown while a language pack downloads in the background">Download del pacchetto linguistico in corso</string>
 </resources>
