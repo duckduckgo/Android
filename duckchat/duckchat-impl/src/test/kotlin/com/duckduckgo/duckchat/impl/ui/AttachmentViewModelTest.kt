@@ -732,6 +732,15 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenATemporaryLimitErrorIsReportedThenTheFooterShowsItAsTemporary() = runTest {
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+
+        errorStore.shown(errorScope).test {
+            assertEquals(NativeInputError.Lifetime.TEMPORARY, awaitItem()?.lifetime)
+        }
+    }
+
+    @Test
     fun whenTheLimitErrorStopsApplyingThenTheFooterClears() = runTest {
         viewModel.reportLimitError(errorScope, "Too many pages")
 

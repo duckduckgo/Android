@@ -56,6 +56,7 @@ import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintCommand
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintCommands
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
 import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
@@ -107,6 +108,7 @@ class AttachmentView(
     private var textSelectionsContainer: TextSelectionAttachmentsContainerView? = null
     private var limitErrorView: TextView? = null
     private var footerError: String? = null
+    private var footerErrorLifetime = NativeInputError.Lifetime.PERSISTENT
     private var footerErrorTabId: String? = null
     private val attachButton: ImageView = buildAttachButton()
 
@@ -277,6 +279,12 @@ class AttachmentView(
         updateContainerVisibility(container)
         updateLimitError(inCardError)
         footerError = errorMessage.takeIf { footerErrors }
+        // A rejected selection leaves Send enabled, so it must not hide the Required rows like a persistent error does.
+        footerErrorLifetime = if (errorMessage != null && errorMessage == state.textSelectionLimitError) {
+            NativeInputError.Lifetime.TEMPORARY
+        } else {
+            NativeInputError.Lifetime.PERSISTENT
+        }
         reportFooterError()
         notifyStateChanged(state)
     }
@@ -298,7 +306,7 @@ class AttachmentView(
     private fun reportFooterError() {
         footerErrorTabId = host?.tabId()
         val scope = footerErrorTabId?.let { NativeInputErrorScope(it, contextual = isContextual) }
-        viewModel?.reportLimitError(scope, footerError)
+        viewModel?.reportLimitError(scope, footerError, footerErrorLifetime)
     }
 
     private fun syncFiles(
