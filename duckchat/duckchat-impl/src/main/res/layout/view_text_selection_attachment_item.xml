@@ -32,8 +32,8 @@
 
     <ImageView
         android:id="@+id/textSelectionIcon"
-        android:layout_width="@dimen/keyline_6"
-        android:layout_height="@dimen/keyline_6"
+        android:layout_width="@dimen/keyline_5"
+        android:layout_height="@dimen/keyline_5"
         android:importantForAccessibility="no"
         app:srcCompat="@drawable/ic_text_select_color_24" />
 
