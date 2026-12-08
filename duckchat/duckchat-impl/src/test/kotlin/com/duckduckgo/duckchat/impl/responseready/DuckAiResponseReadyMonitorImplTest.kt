@@ -132,10 +132,10 @@ class DuckAiResponseReadyMonitorImplTest {
         saveChat("A", pendingUser("r1"))
         syncAnswers(404)
         val wait = TestWait()
-        wait.statuses.trySend(PendingResponseStatus.from("start_stream:auto_retry_last_prompt"))
+        wait.send("start_stream:auto_retry_last_prompt")
         val result = launchAwait(wait)
 
-        wait.statuses.trySend(PendingResponseStatus.from("ready"))
+        wait.send("ready")
         advance(1.seconds)
 
         assertFalse(result.isCompleted)
@@ -493,8 +493,13 @@ class DuckAiResponseReadyMonitorImplTest {
     }
 
     private class TestWait {
-        val statuses = Channel<PendingResponseStatus>(capacity = Channel.UNLIMITED)
+        private val pageSignals = PageSignals()
+        val signals = Channel<PageSignal>(capacity = Channel.UNLIMITED)
         lateinit var job: Job
+
+        fun send(status: String) {
+            signals.trySend(pageSignals.onStatus(PendingResponseStatus.from(status)))
+        }
     }
 
     private fun startAwait(tabId: String = "t1", chatId: String? = "A"): Pair<TestWait, CompletableDeferred<WaitResult>> {
@@ -505,7 +510,7 @@ class DuckAiResponseReadyMonitorImplTest {
     private fun launchAwait(wait: TestWait, tabId: String = "t1", chatId: String? = "A"): CompletableDeferred<WaitResult> {
         val result = CompletableDeferred<WaitResult>()
         wait.job = coroutineRule.testScope.launch {
-            result.complete(testee.await(tabId, chatId, wait.statuses, settings) { foundChatIds += it })
+            result.complete(testee.await(tabId, chatId, wait.signals, settings) { foundChatIds += it })
         }
         runCurrent()
         return result
@@ -550,7 +555,7 @@ class DuckAiResponseReadyMonitorImplTest {
     }
 
     private fun pageStatus(wait: TestWait, status: String) {
-        wait.statuses.trySend(PendingResponseStatus.from(status))
+        wait.send(status)
         runCurrent()
     }
 

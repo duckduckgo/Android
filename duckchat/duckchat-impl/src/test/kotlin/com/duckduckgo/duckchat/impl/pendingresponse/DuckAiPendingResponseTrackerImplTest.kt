@@ -30,6 +30,7 @@ import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responding.DuckAiRespondingServiceController
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyMonitor
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifier
+import com.duckduckgo.duckchat.impl.responseready.PageSignal
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsSettings
 import com.duckduckgo.duckchat.impl.responseready.WaitResult
 import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
@@ -246,7 +247,7 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     @Test
-    fun `when away then statuses are forwarded`() {
+    fun `when away then page signals are forwarded`() {
         promptInChat()
         switchToOtherSite()
         status("streaming")
@@ -257,13 +258,23 @@ class DuckAiPendingResponseTrackerImplTest {
         assertEquals(
             listOf(
                 "await t1 A",
-                "status Streaming",
-                "status StartStream",
-                "status Error",
-                "status Ready",
+                "signal NONE",
+                "signal CANCEL_ERROR_SETTLE",
+                "signal START_ERROR_SETTLE",
+                "signal NONE",
             ),
             effects,
         )
+    }
+
+    @Test
+    fun `when the page restarts a stream on screen and the user leaves before it streams then ready is not a ready signal`() {
+        promptInChat()
+        status("start_stream:restart_stream_reconnection")
+        switchToOtherSite()
+        status("ready")
+
+        assertEquals(listOf("await t1 A", "signal NONE"), effects)
     }
 
     @Test
@@ -279,13 +290,13 @@ class DuckAiPendingResponseTrackerImplTest {
     @Test
     fun `when returned after ready while away then a later leave awaits nothing`() {
         promptInChat()
-        status("loading")
+        status("streaming")
         switchToOtherSite()
         status("ready")
         onChat("t1", "A")
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A", "status Ready", "wait cancelled t1", "cancel A"), effects)
+        assertEquals(listOf("await t1 A", "signal READY", "wait cancelled t1", "cancel A"), effects)
     }
 
     @Test
@@ -471,6 +482,7 @@ class DuckAiPendingResponseTrackerImplTest {
         notifier.cancelFailure = IllegalStateException("notifier failure")
 
         promptInChat()
+        status("streaming")
         switchToOtherSite()
         onChat("t1", "A")
         switchToOtherSite()
@@ -484,7 +496,7 @@ class DuckAiPendingResponseTrackerImplTest {
                 "wait cancelled t1",
                 "cancel A failed",
                 "await t1 A",
-                "status Ready",
+                "signal READY",
                 "wait cancelled t1",
                 "cancel A failed",
                 "keepAlive false",
@@ -545,7 +557,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onLaunchLandingResolved(tabId = "t1", url = chatUrl("A"))
         idle()
 
-        assertEquals(listOf("await t1 null", "status StartStream", "wait cancelled t1", "cancel A"), effects)
+        assertEquals(listOf("await t1 null", "signal CANCEL_ERROR_SETTLE", "wait cancelled t1", "cancel A"), effects)
     }
 
     @Test
@@ -556,7 +568,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("start_stream:new_prompt")
         onChat(tabId = "t1", chatId = "A")
 
-        assertEquals(listOf("await t1 null", "status StartStream", "wait cancelled t1", "cancel A"), effects)
+        assertEquals(listOf("await t1 null", "signal CANCEL_ERROR_SETTLE", "wait cancelled t1", "cancel A"), effects)
     }
 
     @Test
@@ -568,7 +580,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("start_stream:new_prompt")
         idle()
 
-        assertEquals(listOf("await t1 null", "status StartStream"), effects)
+        assertEquals(listOf("await t1 null", "signal CANCEL_ERROR_SETTLE"), effects)
     }
 
     @Test
@@ -615,13 +627,13 @@ class DuckAiPendingResponseTrackerImplTest {
     @Test
     fun `when user returns after ready while away then keep alive turns off`() {
         promptInChat()
-        status("loading")
+        status("streaming")
         switchToOtherSite()
         status("ready")
         onChat("t1", "A")
 
         assertEquals(
-            listOf("keepAlive true", "await t1 A", "status Ready", "wait cancelled t1", "cancel A", "keepAlive false"),
+            listOf("keepAlive true", "await t1 A", "signal READY", "wait cancelled t1", "cancel A", "keepAlive false"),
             log,
         )
     }
@@ -928,7 +940,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onClose()
         status("start_stream:auto_retry_last_prompt")
 
-        assertEquals(listOf("keepAlive true", "await t1 null", "status StartStream"), log)
+        assertEquals(listOf("keepAlive true", "await t1 null", "signal CANCEL_ERROR_SETTLE"), log)
     }
 
     @Test
@@ -937,7 +949,7 @@ class DuckAiPendingResponseTrackerImplTest {
         switchToOtherSite()
         status("start_stream:auto_retry_last_prompt")
 
-        assertEquals(listOf("keepAlive true", "await t1 null", "status StartStream"), log)
+        assertEquals(listOf("keepAlive true", "await t1 null", "signal CANCEL_ERROR_SETTLE"), log)
     }
 
     @Test
@@ -1069,7 +1081,7 @@ class DuckAiPendingResponseTrackerImplTest {
         override suspend fun await(
             tabId: String,
             chatId: String?,
-            statuses: ReceiveChannel<PendingResponseStatus>,
+            signals: ReceiveChannel<PageSignal>,
             settings: ResponseReadyNotificationsSettings,
             onChatIdFound: suspend (String) -> Unit,
         ): WaitResult = coroutineScope {
@@ -1077,7 +1089,7 @@ class DuckAiPendingResponseTrackerImplTest {
             val result = CompletableDeferred<WaitResult>()
             waits += result
             chatIdCallbacks += onChatIdFound
-            val statusLog = launch { for (status in statuses) log += "status ${status::class.simpleName}" }
+            val signalLog = launch { for (signal in signals) log += "signal $signal" }
             try {
                 // Logs when the wait is cancelled, not when its coroutine next runs on the IO dispatcher.
                 suspendCancellableCoroutine { continuation ->
@@ -1085,7 +1097,7 @@ class DuckAiPendingResponseTrackerImplTest {
                     result.invokeOnCompletion { continuation.resume(result.getCompleted()) }
                 }
             } finally {
-                statusLog.cancel()
+                signalLog.cancel()
             }
         }
 

@@ -23,7 +23,6 @@ import com.duckduckgo.browsermode.api.RegularMode
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.toChatIdOrNull
-import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponseStatus
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.binding
@@ -62,13 +61,13 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
     override suspend fun await(
         tabId: String,
         chatId: String?,
-        statuses: ReceiveChannel<PendingResponseStatus>,
+        signals: ReceiveChannel<PageSignal>,
         settings: ResponseReadyNotificationsSettings,
         onChatIdFound: suspend (String) -> Unit,
     ): WaitResult =
         try {
             withTimeoutOrNull(settings.timeout) {
-                awaitReady(tabId, chatId, statuses, settings, onChatIdFound)
+                awaitReady(tabId, chatId, signals, settings, onChatIdFound)
             }?.let { WaitResult.Ready } ?: WaitResult.TimedOut
         } catch (e: CancellationException) {
             throw e
@@ -80,7 +79,7 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
     private suspend fun awaitReady(
         tabId: String,
         knownChatId: String?,
-        statuses: ReceiveChannel<PendingResponseStatus>,
+        signals: ReceiveChannel<PageSignal>,
         settings: ResponseReadyNotificationsSettings,
         onChatIdFound: suspend (String) -> Unit,
     ) = coroutineScope {
@@ -90,7 +89,7 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
             knownChatId ?: tab.mapNotNull { it?.url?.toUri()?.toChatIdOrNull(duckChat) }.first().also { onChatIdFound(it) }
         }
         val pageReady = async {
-            awaitPageReady(statuses, tab, settings.errorSettle)
+            awaitPageReady(signals, tab, settings.errorSettle)
             // The notification opens the chat, so a ready page waits for its ID too.
             chatId.await()
         }
@@ -109,20 +108,19 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
     }
 
     /**
-     * Returns once the page's statuses show the response is ready. It ignores statuses while the tab is closed.
+     * Returns once the page's signals show the response is ready. It ignores signals while the tab is closed.
      * Closing the tab aborts the page's fetch, and the page then posts `ready` while the backend may still be generating.
      */
     private suspend fun awaitPageReady(
-        statuses: ReceiveChannel<PendingResponseStatus>,
+        signals: ReceiveChannel<PageSignal>,
         tab: StateFlow<TabEntity?>,
         errorSettle: Duration,
     ) = coroutineScope {
         val ready = CompletableDeferred<Unit>()
-        val signals = PageSignals()
         var errorSettleTimer: Job? = null
         launch {
-            for (status in statuses) {
-                when (signals.onStatus(status)) {
+            for (signal in signals) {
+                when (signal) {
                     PageSignal.READY -> if (tab.value != null) ready.complete(Unit)
                     PageSignal.START_ERROR_SETTLE -> if (tab.value != null && errorSettleTimer?.isActive != true) {
                         errorSettleTimer = launch {

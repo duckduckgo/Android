@@ -23,7 +23,7 @@ import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponseStatus.Ready
 import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponseStatus.StartStream
 import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponseStatus.Streaming
 
-internal enum class PageSignal { READY, START_ERROR_SETTLE, CANCEL_ERROR_SETTLE, NONE }
+enum class PageSignal { READY, START_ERROR_SETTLE, CANCEL_ERROR_SETTLE, NONE }
 
 /** Maps the page's statuses, received while the user is away, to [PageSignal]s for a response the user left. */
 internal class PageSignals {
