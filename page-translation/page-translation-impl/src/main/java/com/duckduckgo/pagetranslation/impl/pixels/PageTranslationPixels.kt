@@ -84,10 +84,10 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
         }
         when (event.frequency) {
             Frequency.CountAndDaily -> {
-                pixel.fire("${event.pixelName}_c", params)
-                pixel.fire("${event.pixelName}_d", params, type = PixelType.Daily())
+                pixel.enqueueFire("${event.pixelName}_c", params)
+                pixel.enqueueFire("${event.pixelName}_d", params, type = PixelType.Daily())
             }
-            Frequency.Daily -> pixel.fire(event.pixelName, params, type = PixelType.Daily())
+            Frequency.Daily -> pixel.enqueueFire(event.pixelName, params, type = PixelType.Daily())
         }
     }
 
