@@ -34,7 +34,6 @@ import com.duckduckgo.autofill.api.promotion.BookmarksImportScreenPromotionPlugi
 import com.duckduckgo.autofill.api.promotion.BookmarksImportScreenPromotionPlugin.Callback
 import com.duckduckgo.autofill.api.promotion.BookmarksImportScreenPromotionPlugin.Companion.PRIORITY_KEY_SYNC_PROMO
 import com.duckduckgo.autofill.api.promotion.BookmarksImportScreenPromotionPlugin.ImportResult
-import com.duckduckgo.browser.ui.promo.PromoMessageView.ActionStyle
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.codegen.annotations.PriorityKey
@@ -70,13 +69,9 @@ class SyncBookmarksImportPromotionPlugin @Inject constructor(
 ) : BookmarksImportScreenPromotionPlugin {
 
     @Volatile
-    private var promoActionStyle = ActionStyle.Buttons
-
-    @Volatile
     private var useUpdatedCopy = false
 
     override suspend fun isEligible(data: ImportResult): Boolean {
-        promoActionStyle = if (promotion.shouldUseToggle()) ActionStyle.Toggle else ActionStyle.Buttons
         useUpdatedCopy = promotion.shouldUseUpdatedCopy()
         return promotion.canShowPromotion(data.successCount)
     }
@@ -89,7 +84,6 @@ class SyncBookmarksImportPromotionPlugin @Inject constructor(
             layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
             this.callback = callback
             useUpdatedCopy = this@SyncBookmarksImportPromotionPlugin.useUpdatedCopy
-            actionStyle = promoActionStyle
         }
     }
 }
@@ -115,13 +109,6 @@ class SyncBookmarksImportPromotionView @JvmOverloads constructor(
             updateTitle()
         }
 
-    internal var actionStyle: ActionStyle
-        get() = binding.promoMessage.actionStyle
-        set(value) {
-            binding.promoMessage.actionStyle = value
-            updateTitle()
-        }
-
     private val binding: ViewSyncBookmarksImportPromotionBinding by viewBinding()
 
     private val viewModel: SyncBookmarksImportPromotionViewModel by lazy {
@@ -133,7 +120,6 @@ class SyncBookmarksImportPromotionView @JvmOverloads constructor(
     init {
         binding.promoMessage.apply {
             onPrimaryButtonClicked { viewModel.setUpSync() }
-            onToggleClicked { viewModel.setUpSync() }
         }
     }
 
@@ -156,7 +142,6 @@ class SyncBookmarksImportPromotionView @JvmOverloads constructor(
     private fun updateTitle() {
         binding.promoMessage.title = context.getString(
             when {
-                actionStyle == ActionStyle.Toggle -> R.string.sync_bookmarks_import_promo_title_toggle
                 useUpdatedCopy -> R.string.sync_bookmarks_import_promo_title_label
                 else -> R.string.sync_bookmarks_import_promo_title
             },

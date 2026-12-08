@@ -24,7 +24,6 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.findViewTreeViewModelStoreOwner
 import androidx.lifecycle.lifecycleScope
-import com.duckduckgo.browser.ui.promo.PromoMessageView.ActionStyle
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.isRebrandAreaEnabled
 import com.duckduckgo.common.ui.view.MessageCta.Message
@@ -60,9 +59,7 @@ class SyncBookmarksPromotion @Inject constructor(
 
     override suspend fun getView(context: Context, numberSavedBookmarks: Int): View? {
         return when {
-            setUpPromotion.canShowPromotion(numberSavedBookmarks) -> SyncBookmarksSetUpPromotionView(context).apply {
-                actionStyle = if (setUpPromotion.shouldUseToggle()) ActionStyle.Toggle else ActionStyle.Buttons
-            }
+            setUpPromotion.canShowPromotion(numberSavedBookmarks) -> SyncBookmarksSetUpPromotionView(context)
             syncPromotions.canShowBookmarksPromotion(numberSavedBookmarks) -> SyncBookmarksPromotionView(context)
             else -> null
         }
