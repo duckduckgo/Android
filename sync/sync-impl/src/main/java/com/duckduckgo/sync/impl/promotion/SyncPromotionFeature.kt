@@ -51,9 +51,6 @@ interface SyncPromotionFeature {
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun bookmarkAddedDialog(): Toggle
 
-    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
-    fun bookmarksImport(): Toggle
-
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
     fun shouldShowToggleInPromos(): Toggle
 }
