@@ -58,12 +58,15 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion
 import com.duckduckgo.browser.ui.PulseAnimation
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.common.ui.view.addBottomShadow
+import com.duckduckgo.common.ui.view.bindIncognitoKeyboard
+import com.duckduckgo.common.ui.view.setIncognitoKeyboardEnabled
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.ViewViewModelFactory
 import com.duckduckgo.common.utils.extensions.showKeyboard
@@ -80,6 +83,7 @@ import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.helper.PendingNativeFile
 import com.duckduckgo.duckchat.impl.helper.PendingNativeImage
+import com.duckduckgo.duckchat.impl.models.ReasoningMode
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterCoordinator
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterDockLayout
@@ -97,6 +101,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.EditPromptScreenParams
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
 import com.duckduckgo.navigation.api.GlobalActivityStarter
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import com.duckduckgo.subscriptions.api.SubscriptionScreens.SubscriptionPurchase
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.tabs.TabLayout
@@ -108,10 +113,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 import logcat.logcat
 import org.json.JSONArray
@@ -140,6 +145,9 @@ interface NativeInputWidget {
 
     /** Fired when the user asks to start using the weekly allowance (→ submitStartUsingWeeklyLimitAction). */
     var onStartUsingWeeklyLimit: (() -> Unit)?
+
+    /** Fired when a footer asks the page to open the default model setting (→ submitOpenSettingsAction on the Default AI Model picker). */
+    var onDefaultModelSettingsRequested: (() -> Unit)?
 
     var onCustomizeResponsesClicked: (() -> Unit)?
     val isModelMenuVisible: Boolean
@@ -195,18 +203,19 @@ interface NativeInputWidget {
         onPageContextRemoved: () -> Unit,
     )
     fun storePendingPrompt(query: String)
-    fun configure(tabId: String, isDuckAiMode: Boolean, isBottom: Boolean, forceImageGeneration: Boolean = false)
+    fun configure(tabId: String, isDuckAiMode: Boolean, isBottom: Boolean, launch: DuckChatLaunch = DuckChatLaunch.Open())
     fun setOmnibarPosition(isBottom: Boolean)
     fun configureContextual(tabId: String)
     fun configureForEdit(sessionId: String)
     fun setFooterSuppressed(suppressed: Boolean)
-    fun adoptEditAttachments(images: List<SubmittedImage>, files: List<SubmittedFile>)
+    fun adoptEditAttachments(images: List<SubmittedImage>, files: List<SubmittedFile>, pastedTexts: List<String>)
     fun isWidgetBottom(): Boolean
     fun setWidgetPosition(isBottom: Boolean)
     fun setWidgetRootView(view: View)
 
-    fun bindTextSelections(tabId: String, textSelection: String?)
     fun getTextSelectionsJson(): JSONArray?
+    fun getPastedTextsJson(): JSONArray?
+    fun addAttachments(tabId: String, textSelection: String?, files: List<Uri>)
 
     /**
      * Binds a reactive source of the active chat id for this tab.
@@ -298,6 +307,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
     lateinit var browserMode: BrowserMode
 
     @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
+
+    @Inject
     lateinit var appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles
 
     @Inject
@@ -332,6 +344,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private var isStreaming: Boolean = false
     private var attachmentLimitExceeded: Boolean = false
     private var hasStandaloneAttachments: Boolean = false
+    private var hasUploadAttachments: Boolean = false
 
     // Set by the manager; the toggle-row back arrow is the inverse of this (fills in while the nav bar is hidden).
     private var navBarVisible: Boolean = false
@@ -355,6 +368,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     override var onInputFocusChanged: ((focused: Boolean) -> Unit)? = null
     override var onChangeModelSubmitted: ((modelId: String) -> Unit)? = null
     override var onStartUsingWeeklyLimit: (() -> Unit)? = null
+    override var onDefaultModelSettingsRequested: (() -> Unit)? = null
     override var onCustomizeResponsesClicked: (() -> Unit)? = null
     override var onImageClick: (() -> Unit)? = null
     override var onVoiceSearchClick: (() -> Unit)? = null
@@ -388,14 +402,16 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private var askAboutPageAction: (() -> Unit)? = null
     private var pageContextRemovedAction: (() -> Unit)? = null
     private var pendingPageContext: PageContextAttachment? = null
-    private var pendingTextSelectionsTabId: String? = null
+    private var pendingAttachmentsTabId: String? = null
     private var pendingTextSelection: String? = null
+    private var pendingFiles: List<Uri> = emptyList()
 
     // adoptEditAttachments() can be called (from EditPromptActivity.onCreate) before the widget is
     // attached, when the attachment ViewModel cannot be resolved yet, so the values are held here and
     // applied by applyPendingAttachmentState().
     private var pendingAdoptedImages: List<SubmittedImage> = emptyList()
     private var pendingAdoptedFiles: List<SubmittedFile> = emptyList()
+    private var pendingAdoptedPastedTexts: List<String> = emptyList()
 
     // True when this widget instance hosts the contextual sheet. Set in configureContextual();
     // never reset. Used to prevent the shared per-tab NativeInputStateProvider from leaking
@@ -404,6 +420,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // with inputContext=BROWSER and toggleVisible=true/false that would otherwise show the
     // toggle row and reset the parent card's corners.
     private var isContextualWidget: Boolean = false
+    private var isContextualEntry: Boolean = false
 
     // True when this widget instance is hosting the fullscreen edit-message surface, configured
     // via configureForEdit() against a synthetic per-tab state key rather than a real tab.
@@ -491,6 +508,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         configureInputBehavior()
         configureTabBehavior()
         applyModeSpecificInputBehaviour(isSearchTab = true)
+        inputField.bindIncognitoKeyboard { isIncognitoKeyboardEnabled() }
         configureShadow()
     }
 
@@ -569,7 +587,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
         inputField.apply {
             if (isSearchTab) {
                 hint = context.getString(R.string.input_screen_search_hint)
-                imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_ACTION_GO
+                imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_GO
+                setIncognitoKeyboardEnabled(isIncognitoKeyboardEnabled())
                 setRawInputType(
                     InputType.TYPE_CLASS_TEXT or
                         InputType.TYPE_TEXT_VARIATION_URI or
@@ -585,10 +604,19 @@ class NativeInputModeWidget @JvmOverloads constructor(
                 maxLines = CHAT_MIN_LINES
             }
             post {
+                // The line count changes between modes, and an unfocused field never scrolls its cursor back into
+                // view, so it would keep the old mode's vertical offset and draw its text under the toggle.
+                scrollTo(scrollX, 0)
                 requestLayout()
             }
         }
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).restartInput(inputField)
+    }
+
+    // init configures the input before injection, so it keeps the incognito keyboard until the input field attaches and reads it again.
+    private fun isIncognitoKeyboardEnabled(): Boolean {
+        if (!::incognitoKeyboard.isInitialized || !::browserMode.isInitialized) return true
+        return incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode)
     }
 
     private fun configureShadow() {
@@ -784,9 +812,12 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
         chatStateJob?.cancel()
         chatStateJob = viewModel.chatState
-            .drop(1)
-            .onEach { state ->
+            .withIndex()
+            .onEach { (index, state) ->
                 setChatStreaming(state == ChatState.STREAMING || state == ChatState.LOADING)
+                // The state current at (re)subscription can have changed while the widget was off screen, so it
+                // still resyncs streaming. Only later changes hide or show the input.
+                if (index == 0) return@onEach
                 when (state) {
                     ChatState.HIDE -> {
                         isFocussed = hasInputFocus()
@@ -1012,16 +1043,24 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private fun updateSelectedTab(toggle: TabLayout, state: NativeInputState) {
         val targetIndex = if (state.toggleSelection == NativeInputState.ToggleSelection.DUCK_AI) 1 else 0
         if (toggle.selectedTabPosition != targetIndex) {
-            toggle.getTabAt(targetIndex)?.select()
+            syncingTabFromState = true
+            try {
+                toggle.getTabAt(targetIndex)?.select()
+            } finally {
+                syncingTabFromState = false
+            }
         }
     }
+
+    // A selection copied from state must not be written back to it. The state can be a stale replay from this tab's
+    // previous input (a new widget reads it before configure()'s reset lands), and writing it back would make that
+    // stale selection win over the reset and over an explicit pick.
+    private var syncingTabFromState = false
 
     private fun updateToggleVisibility(toggle: TabLayout, state: NativeInputState) {
         // Always sync the TabLayout selection to state.toggleSelection so a tab switch (which
         // resets the stored selection via configure()) doesn't leave the previous tab's position
-        // showing. updateSelectedTab is a no-op when current and target match; the resulting
-        // onTabSelected listener call is gated by pushToggleSelectionIfUserDriven which guards
-        // against feedback loops.
+        // showing. updateSelectedTab is a no-op when current and target match.
         updateSelectedTab(toggle, state)
         updateToggleVisibilityForState()
     }
@@ -1147,7 +1186,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // would make the chat-tab selection sticky in state and prevent updateSelectedTab() from
     // reverting it to the context-derived default when applyState() next fires.
     private fun pushToggleSelectionIfUserDriven() {
-        if (nativeInputState?.toggleVisible != true) return
+        if (syncingTabFromState || nativeInputState?.toggleVisible != true) return
         val selection = if (isChatTabSelected()) {
             NativeInputState.ToggleSelection.DUCK_AI
         } else {
@@ -1169,7 +1208,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
         // value at tab-selection time gets corrected via `restartInput`.
         val newLineOnEnter = isDuckAiPageContext() || isWidgetBottom() || termsAreBlockingKeyboardSubmit()
         val actionFlag = if (newLineOnEnter) EditorInfo.IME_ACTION_NONE else EditorInfo.IME_ACTION_GO
-        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or actionFlag
+        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or actionFlag
+        setIncognitoKeyboardEnabled(isIncognitoKeyboardEnabled())
         val baseInputType = InputType.TYPE_CLASS_TEXT or
             InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         setRawInputType(
@@ -1244,6 +1284,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
             hasFileAttachment = hasFileAttachment,
             addressBarEntryPoint = nextDuckAiEntryPoint,
             submitMethod = submitMethod,
+            isContextualEntry = isContextualEntry,
         )
         // Fires alongside prompt_submitted, but only when the input is in a Duck.ai chat context
         // (a prompt sent from within an active chat) — not omnibar submissions that start a new chat.
@@ -1324,18 +1365,28 @@ class NativeInputModeWidget @JvmOverloads constructor(
     }
 
     override fun selectChatTab() {
-        if (inputModeSwitch.selectedTabPosition != 1) {
-            inputModeSwitch.getTabAt(1)?.select()
-        }
+        defaultTogglePositionRequest++
+        selectTab(1)
     }
 
     override fun selectSearchTab() {
-        if (inputModeSwitch.selectedTabPosition != 0) {
-            inputModeSwitch.getTabAt(0)?.select()
+        defaultTogglePositionRequest++
+        selectTab(0)
+    }
+
+    private fun selectTab(position: Int) {
+        if (inputModeSwitch.selectedTabPosition != position) {
+            inputModeSwitch.getTabAt(position)?.select()
         }
     }
 
+    // The default lands only once the widget is attached and its state has emitted, which can be after the host has
+    // already picked a tab, for example on a hidden tab that comes into view. An explicit pick bumps this so the
+    // late default doesn't override it.
+    private var defaultTogglePositionRequest = 0
+
     override fun applyDefaultTogglePosition() {
+        val request = ++defaultTogglePositionRequest
         doOnAttach {
             findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
                 // Wait for the first state emission so we know whether the toggle row is even shown.
@@ -1344,8 +1395,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
                 // into the search-only experience.
                 val state = viewModel.state.firstOrNull() ?: return@launch
                 if (!state.toggleVisible) return@launch
+                if (request != defaultTogglePositionRequest) return@launch
                 if (viewModel.resolvedTogglePosition() == NativeInputState.ToggleSelection.DUCK_AI) {
-                    selectChatTab()
+                    selectTab(1)
                 }
             }
         }
@@ -1489,16 +1541,22 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun getPageContext(): PageContextAttachment? = attachmentViewModel?.getPageContext()
 
-    override fun bindTextSelections(tabId: String, textSelection: String?) {
-        pendingTextSelectionsTabId = tabId
-        pendingTextSelection = textSelection
-        attachmentViewModel?.let { vm ->
-            vm.bindTextSelections(tabId, textSelection)
-            pendingTextSelection = null
-        }
-    }
-
     override fun getTextSelectionsJson(): JSONArray? = attachmentViewModel?.getTextSelectionsJson()
+
+    override fun getPastedTextsJson(): JSONArray? = attachmentViewModel?.getPastedTextsJson()
+
+    override fun addAttachments(tabId: String, textSelection: String?, files: List<Uri>) {
+        val viewModel = attachmentViewModel
+        if (viewModel == null) {
+            pendingAttachmentsTabId = tabId
+            pendingTextSelection = textSelection
+            pendingFiles = files
+            return
+        }
+        pendingTextSelection = null
+        pendingFiles = emptyList()
+        viewModel.addAttachments(tabId, textSelection, files)
+    }
 
     override fun setContextualAttachmentActions(
         onAskAboutPage: () -> Unit,
@@ -1519,6 +1577,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         val files = attachmentViewModel?.getFileAttachments()?.map {
             PendingNativeFile(base64Data = it.base64Data, fileName = it.fileName, mimeType = it.mimeType)
         } ?: emptyList()
+        val pastedTexts = attachmentViewModel?.getPastedTexts()?.map { it.content } ?: emptyList()
         // Only the Duck.ai tab shows the ToS footer. A chat sent from elsewhere (the search-only address bar) has not
         // shown the terms, so it must not accept them.
         viewModel.storePendingPrompt(
@@ -1528,6 +1587,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
             getSelectedTool(),
             images,
             files,
+            pastedTexts,
             carriesTermsConsent = isChatTabSelected(),
         )
         attachmentViewModel?.clearAttachmentsForNewChat()
@@ -1539,7 +1599,11 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // instance is shared across tabs).
     private fun publishGatingSnapshot() {
         viewModel.setHasText(inputField.text?.isNotEmpty() == true)
-        viewModel.setAttachmentState(hasAttachments = hasStandaloneAttachments, limitExceeded = attachmentLimitExceeded)
+        viewModel.setAttachmentState(
+            hasAttachments = hasStandaloneAttachments,
+            hasUploadAttachments = hasUploadAttachments,
+            limitExceeded = attachmentLimitExceeded,
+        )
         viewModel.setVoiceSearchAvailable(voiceSearchAvailable)
         viewModel.setVoiceChatAvailable(voiceChatAvailable)
     }
@@ -1548,14 +1612,29 @@ class NativeInputModeWidget @JvmOverloads constructor(
         (parent as? NativeInputLayout)?.setOmnibarPosition(isBottom)
     }
 
-    override fun configure(tabId: String, isDuckAiMode: Boolean, isBottom: Boolean, forceImageGeneration: Boolean) {
+    override fun configure(tabId: String, isDuckAiMode: Boolean, isBottom: Boolean, launch: DuckChatLaunch) {
         activeTabId = tabId
         setOmnibarPosition(isBottom)
         doOnAttach {
-            viewModel.configure(tabId, isDuckAiMode, isBottom, forceImageGeneration)
+            viewModel.configure(tabId, isDuckAiMode, isBottom, launch)
             publishGatingSnapshot()
             if (isDuckAiMode) selectChatTab()
+            if (shouldLaunchCameraCapture(isDuckAiMode, launch, viewModel.supportsImageUpload())) launchCameraCapture()
         }
+    }
+
+    // Same sink the attach menu's "Take photo" feeds, reached through the ViewModel the attachment plugin shares,
+    // so the launch needs no attachment view to exist yet.
+    private fun launchCameraCapture() {
+        requestCameraCapture { uris ->
+            val images = uris?.toList().orEmpty()
+            if (images.isNotEmpty()) attachmentViewModel?.onImagesPicked(images, AttachmentViewModel.ImageSource.CAMERA)
+        }
+    }
+
+    /** Whether the contextual sheet shows its entry input, where a prompt starts a new chat, rather than a running chat. */
+    fun setContextualEntry(isEntry: Boolean) {
+        isContextualEntry = isEntry
     }
 
     override fun configureContextual(tabId: String) {
@@ -1563,6 +1642,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         isContextualWidget = true
         doOnAttach {
             viewModel.configureContextual(tabId)
+            attachmentViewModel?.bindTextSelections(tabId)
             publishGatingSnapshot()
             selectChatTab()
         }
@@ -1607,10 +1687,12 @@ class NativeInputModeWidget @JvmOverloads constructor(
     override fun adoptEditAttachments(
         images: List<SubmittedImage>,
         files: List<SubmittedFile>,
+        pastedTexts: List<String>,
     ) {
         pendingAdoptedImages = images
         pendingAdoptedFiles = files
-        attachmentViewModel?.adopt(images, files)
+        pendingAdoptedPastedTexts = pastedTexts
+        attachmentViewModel?.adopt(images, files, pastedTexts)
     }
 
     /**
@@ -1620,9 +1702,11 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private fun applyPendingAttachmentState() {
         val viewModel = attachmentViewModel ?: return
         pendingPageContext?.let { viewModel.setPageContext(it) }
-        pendingTextSelectionsTabId?.let { bindTextSelections(it, pendingTextSelection) }
-        if (hasPendingAdoptedAttachments(pendingAdoptedImages, pendingAdoptedFiles)) {
-            viewModel.adopt(pendingAdoptedImages, pendingAdoptedFiles)
+        pendingAttachmentsTabId?.let { tabId ->
+            if (pendingTextSelection != null || pendingFiles.isNotEmpty()) addAttachments(tabId, pendingTextSelection, pendingFiles)
+        }
+        if (hasPendingAdoptedAttachments(pendingAdoptedImages, pendingAdoptedFiles, pendingAdoptedPastedTexts)) {
+            viewModel.adopt(pendingAdoptedImages, pendingAdoptedFiles, pendingAdoptedPastedTexts)
         }
     }
 
@@ -1928,12 +2012,20 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun attachmentChanged(
         hasStandaloneAttachments: Boolean,
+        hasUploadAttachments: Boolean,
         limitExceeded: Boolean,
         supportsUpload: Boolean,
     ) {
         attachmentLimitExceeded = limitExceeded
         this.hasStandaloneAttachments = hasStandaloneAttachments
-        if (isAttachedToWindow) viewModel.setAttachmentState(hasAttachments = hasStandaloneAttachments, limitExceeded = limitExceeded)
+        this.hasUploadAttachments = hasUploadAttachments
+        if (isAttachedToWindow) {
+            viewModel.setAttachmentState(
+                hasAttachments = hasStandaloneAttachments,
+                hasUploadAttachments = hasUploadAttachments,
+                limitExceeded = limitExceeded,
+            )
+        }
         updateNewLineButtonVisibility()
     }
 
@@ -1950,6 +2042,14 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun changeModelSubmitted(modelId: String) {
         onChangeModelSubmitted?.invoke(modelId)
+    }
+
+    override fun pickNewChatModel(modelId: String) {
+        viewModel.pickNewChatModel(modelId)
+    }
+
+    override fun pickNewChatReasoningMode(mode: ReasoningMode) {
+        viewModel.pickNewChatReasoningMode(mode)
     }
 
     override fun requestCameraCapture(callback: ValueCallback<Array<Uri>>) {
@@ -2021,9 +2121,16 @@ class NativeInputModeWidget @JvmOverloads constructor(
         onStartUsingWeeklyLimit?.invoke()
     }
 
+    override fun openDefaultModelSettings() {
+        onDefaultModelSettingsRequested?.invoke()
+    }
+
     override fun openSubscriptionPurchase(origin: String) {
         globalActivityStarter.start(context, SubscriptionPurchase(origin = origin, featurePage = DUCK_AI_FEATURE_PAGE))
     }
+
+    internal val isInputBlocked: Boolean
+        get() = nativeInputBlock.isBlocked
 
     internal fun setFooterInputBlocked(blocked: Boolean) {
         nativeInputBlock.set(blocked)
@@ -2139,7 +2246,14 @@ internal fun shouldShowInputControls(
 internal fun hasPendingAdoptedAttachments(
     pendingImages: List<SubmittedImage>,
     pendingFiles: List<SubmittedFile>,
-): Boolean = pendingImages.isNotEmpty() || pendingFiles.isNotEmpty()
+    pendingPastedTexts: List<String>,
+): Boolean = pendingImages.isNotEmpty() || pendingFiles.isNotEmpty() || pendingPastedTexts.isNotEmpty()
+
+internal fun shouldLaunchCameraCapture(
+    isDuckAiMode: Boolean,
+    launch: DuckChatLaunch,
+    supportsImageUpload: Boolean,
+): Boolean = isDuckAiMode && launch is DuckChatLaunch.CameraCapture && supportsImageUpload
 
 /**
  * Plugin controls (model picker, reasoning picker, options, attach button) are shown only on

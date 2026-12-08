@@ -23,6 +23,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.Intent.EXTRA_TEXT
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -65,8 +66,10 @@ import com.duckduckgo.app.browser.defaultbrowsing.prompts.ui.DefaultBrowserBotto
 import com.duckduckgo.app.browser.mode.AppShortcutDuckAi
 import com.duckduckgo.app.browser.mode.BrowserLaunchSource
 import com.duckduckgo.app.browser.mode.DuckAiPinShortcut
+import com.duckduckgo.app.browser.mode.DuckAiWidget
 import com.duckduckgo.app.browser.mode.InAppNavigation
 import com.duckduckgo.app.browser.mode.SearchWidgetDuckAi
+import com.duckduckgo.app.browser.nativeinput.NativeInputLaunch
 import com.duckduckgo.app.browser.omnibar.OmnibarEntryConverter
 import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.browser.omnibar.applyAddressBarRebrandRadius
@@ -87,7 +90,6 @@ import com.duckduckgo.app.browser.tabs.transition.PendingNewTabTransitions
 import com.duckduckgo.app.browser.tabs.transition.TabPagerSwipeGate
 import com.duckduckgo.app.browser.tabs.transition.capturePicture
 import com.duckduckgo.app.di.AppCoroutineScope
-import com.duckduckgo.app.fire.AppShortcutDataClearer
 import com.duckduckgo.app.fire.DataClearer
 import com.duckduckgo.app.fire.DataClearerForegroundAppRestartPixel
 import com.duckduckgo.app.global.ApplicationClearDataState
@@ -145,6 +147,8 @@ import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
+import com.duckduckgo.duckchat.api.DuckChatHistoryParams
+import com.duckduckgo.duckchat.api.DuckChatHistorySource
 import com.duckduckgo.duckchat.api.InputMode
 import com.duckduckgo.duckchat.api.viewmodel.DuckChatSharedViewModel
 import com.duckduckgo.feedback.api.FeedbackScreenNoParams
@@ -176,6 +180,7 @@ import com.duckduckgo.mobile.android.R as CommonR
 private fun BrowserLaunchSource.toDuckChatEntryPoint(): DuckChatEntryPoint? = when (this) {
     AppShortcutDuckAi, DuckAiPinShortcut -> DuckChatEntryPoint.ICON_SHORTCUT
     SearchWidgetDuckAi -> DuckChatEntryPoint.WIDGET_QUICK_ACTIONS
+    DuckAiWidget -> DuckChatEntryPoint.WIDGET_DUCK_AI
     else -> null
 }
 
@@ -186,9 +191,6 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var settingsDataStore: SettingsDataStore
-
-    @Inject
-    lateinit var appShortcutDataClearer: AppShortcutDataClearer
 
     @Inject
     lateinit var androidBrowserConfigFeature: AndroidBrowserConfigFeature
@@ -332,6 +334,8 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
     private val pendingInputModeTargets = mutableMapOf<String, InputMode>()
 
+    private val pendingNativeInputLaunches = mutableMapOf<String, NativeInputLaunch>()
+
     private lateinit var renderer: BrowserStateRenderer
 
     private val binding: ActivityBrowserBinding by viewBinding()
@@ -406,6 +410,9 @@ open class BrowserActivity : DuckDuckGoActivity() {
     // launch creates doesn't exist yet, so the flag is held here and consumed by that tab's fragment
     // the first time it shows the native input (see BrowserTabFragment.consumeDuckAiForceImageGeneration).
     private var pendingDuckChatForceImageGeneration: Boolean = false
+
+    // Same one-shot as above, for a launch that starts the new chat on a chosen model.
+    private var pendingDuckChatOverrideModelId: String? = null
 
     private val startBookmarksActivityForResult =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result: ActivityResult ->
@@ -864,6 +871,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
         logcat(INFO) { "Opening new tab, url: $url, tabId: $tabId" }
         val fragment = BrowserTabFragment.newInstance(tabId, url, skipHome, isExternal, launchingAppPackage)
         fragment.inputModeTarget = consumeInputModeTargetForTab(tabId)
+        fragment.nativeInputLaunch = consumeNativeInputLaunchForTab(tabId)
         addOrReplaceNewTab(fragment, tabId)
         currentTab = fragment
         return fragment
@@ -897,6 +905,10 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
     fun consumeInputModeTargetForTab(tabId: String): InputMode? {
         return pendingInputModeTargets.remove(tabId)
+    }
+
+    fun consumeNativeInputLaunchForTab(tabId: String): NativeInputLaunch? {
+        return pendingNativeInputLaunches.remove(tabId)
     }
 
     private fun selectTab(tab: TabEntity?) {
@@ -1051,21 +1063,6 @@ open class BrowserActivity : DuckDuckGoActivity() {
             return
         }
 
-        if (intent.getBooleanExtra(PERFORM_FIRE_ON_ENTRY_EXTRA, false)) {
-            appCoroutineScope.launch(dispatcherProvider.io()) {
-                // The legitimate shortcut goes through [FireShortcutTrampolineActivity]; this legacy handler is only active if FF disabled.
-                if (androidBrowserConfigFeature.useFireAppShortcutTrampoline().isEnabled()) {
-                    logcat(INFO) {
-                        "$PERFORM_FIRE_ON_ENTRY_EXTRA received but fireShortcutTrampoline kill switch is on; ignoring"
-                    }
-                    return@launch
-                }
-                logcat(INFO) { "Clearing everything as a result of $PERFORM_FIRE_ON_ENTRY_EXTRA flag being set" }
-                appShortcutDataClearer.clearFromAppShortcut(currentBrowserMode)
-            }
-            return
-        }
-
         if (intent.getBooleanExtra(NOTIFY_DATA_CLEARED_EXTRA, false)) {
             logcat(INFO) { "Should notify data cleared" }
             Toast.makeText(applicationContext, R.string.fireDataCleared, Toast.LENGTH_LONG).show()
@@ -1097,27 +1094,47 @@ open class BrowserActivity : DuckDuckGoActivity() {
             return
         }
 
+        if (intent.getBooleanExtra(OPEN_DUCK_CHAT_HISTORY, false)) {
+            globalActivityStarter.start(this, DuckChatHistoryParams(DuckChatHistorySource.WIDGET))
+            return
+        }
+
         if (intent.getBooleanExtra(OPEN_DUCK_CHAT, false)) {
             val textSelection = intent.getStringExtra(DUCK_CHAT_TEXT_SELECTION)
             if (intent.getBooleanExtra(DUCK_CHAT_CONTEXTUAL, false)) {
                 currentTab?.launchContextualDuckAi(textSelection)
                 return
             }
-            pendingDuckChatTextSelection = textSelection
+            if (intent.getBooleanExtra(DUCK_CHAT_VOICE, false)) {
+                // openVoiceDuckChat reports the entry and relaunches this activity with the voice URL.
+                val entryPoint = intent.getStringExtra(DUCK_CHAT_ENTRY_POINT_EXTRA)
+                    ?.let { runCatching { DuckChatEntryPoint.valueOf(it) }.getOrNull() }
+                    ?: DuckChatEntryPoint.DEEP_LINK_OTHER
+                duckChat.openVoiceDuckChat(entryPoint)
+                return
+            }
+            val files = intent.clipData?.let { clip -> (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } }.orEmpty()
             val sourceTabId = intent.getStringExtra(SOURCE_TAB_ID_EXTRA)
             pendingDuckChatForceImageGeneration = intent.getBooleanExtra(DUCK_CHAT_FORCE_IMAGE_GENERATION, false)
-            intent.getStringExtra(DUCK_CHAT_ENTRY_POINT_EXTRA)?.let { source ->
-                runCatching { DuckChatEntryPoint.valueOf(source) }
-                    .getOrNull()
-                    ?.let { duckChat.reportDuckChatEntry(it, opensNewTab = true, hasPrompt = false) }
-            }
+            pendingDuckChatOverrideModelId = intent.getStringExtra(DUCK_CHAT_OVERRIDE_MODEL_ID)
+            val entryPoint = intent.getStringExtra(DUCK_CHAT_ENTRY_POINT_EXTRA)?.let { runCatching { DuckChatEntryPoint.valueOf(it) }.getOrNull() }
+            val duckChatUrl = intent.getStringExtra(DUCK_CHAT_URL)
             // Only in-app launches animate, so a widget or another app beside the browser doesn't.
             val newTabTransition = if (intent.getBooleanExtra(IN_APP_NAVIGATION_EXTRA, false)) {
                 startIntentNewTabTransition(intent, fromTabId = currentTab?.tabId)
             } else {
                 null
             }
-            launchDuckAi(url = intent.getStringExtra(DUCK_CHAT_URL), sourceTabId = sourceTabId, newTabTransition = newTabTransition)
+            launchDuckAi(
+                url = duckChatUrl,
+                sourceTabId = sourceTabId,
+                newTabTransition = newTabTransition,
+                nativeInputLaunch = intent.nativeInputLaunch(),
+                textSelection = textSelection,
+                files = files,
+                entryPoint = entryPoint,
+                reuseEmptyTab = duckChatUrl == null && entryPoint == DuckChatEntryPoint.WIDGET_DUCK_AI,
+            )
             return
         }
 
@@ -1391,14 +1408,44 @@ open class BrowserActivity : DuckDuckGoActivity() {
         globalActivityStarter.start(this, DownloadsScreenNoParams)
     }
 
-    private var pendingDuckChatTextSelection: String? = null
-    fun consumePendingDuckChatTextSelection(): String? = pendingDuckChatTextSelection.also { pendingDuckChatTextSelection = null }
+    private val pendingDuckChatAttachments = mutableMapOf<String, Pair<String?, List<Uri>>>()
+    fun consumeDuckChatAttachmentsForTab(tabId: String): Pair<String?, List<Uri>> = pendingDuckChatAttachments.remove(tabId) ?: (null to emptyList())
+
+    private fun Intent.nativeInputLaunch(): NativeInputLaunch? = NativeInputLaunch.fromName(getStringExtra(NATIVE_INPUT_LAUNCH_ACTION_EXTRA))
 
     private fun launchDuckAi(
         url: String?,
         sourceTabId: String? = null,
         newTabTransition: PendingNewTabTransition? = null,
+        nativeInputLaunch: NativeInputLaunch? = null,
+        entryPoint: DuckChatEntryPoint? = null,
+        reuseEmptyTab: Boolean = false,
+        textSelection: String? = null,
+        files: List<Uri> = emptyList(),
     ) {
+        if (reuseEmptyTab) {
+            // Held open so the first-frame gate waits for the reused tab instead of settling on the current one.
+            val landingId = onIntentOpening()
+            lifecycleScope.launch {
+                val emptyTabId = viewModel.findEmptyDuckAiTabId()
+                if (emptyTabId == null) {
+                    launchDuckAi(url, sourceTabId, newTabTransition, nativeInputLaunch, entryPoint, reuseEmptyTab = false, textSelection, files)
+                    return@launch
+                }
+                entryPoint?.let { duckChat.reportDuckChatEntry(it, opensNewTab = false, hasPrompt = false) }
+                // The launch below delivers the image action itself, so the one-shot flag must not outlive it.
+                consumeDuckChatForceImageGeneration()
+                isDuckChatVisible = true
+                // Swiping tabs tag their fragments by adapter id, so the tab id is matched on the fragment itself.
+                val fragment = supportFragmentManager.fragments.filterIsInstance<BrowserTabFragment>().firstOrNull { it.tabId == emptyTabId }
+                if (nativeInputLaunch != null && fragment == null) pendingNativeInputLaunches[emptyTabId] = nativeInputLaunch
+                openExistingTab(emptyTabId).join()
+                onIntentLanded(emptyTabId, landingId)
+                if (nativeInputLaunch != null) fragment?.applyNativeInputLaunch(nativeInputLaunch)
+            }
+            return
+        }
+        entryPoint?.let { duckChat.reportDuckChatEntry(it, opensNewTab = true, hasPrompt = false) }
         isDuckChatVisible = true
         // The tab to return to when this Duck.ai tab is closed.
         // Use to the current tab if no explicit tab id is passed.
@@ -1406,13 +1453,26 @@ open class BrowserActivity : DuckDuckGoActivity() {
         val returnTabId = sourceTabId ?: currentTab?.tabId
         val fullScreenUrl = url ?: duckChat.getDuckChatUrl("", false)
         if (swipingTabsFeature.isEnabled) {
-            openNewTabInCurrentMode(fullScreenUrl, returnTabId, skipHome = false, isExternal = false, newTabTransition = newTabTransition)
+            openNewTabInCurrentMode(
+                fullScreenUrl,
+                returnTabId,
+                skipHome = false,
+                isExternal = false,
+                newTabTransition = newTabTransition,
+                nativeInputLaunch = nativeInputLaunch,
+                duckChatTextSelection = textSelection,
+                duckChatFiles = files,
+            )
         } else {
             val landingId = onIntentOpening()
             lifecycleScope.launch {
                 val tabId = viewModel.onOpenInNewTabRequested(query = fullScreenUrl, sourceTabId = returnTabId, skipHome = false)
+                if (textSelection != null || files.isNotEmpty()) pendingDuckChatAttachments[tabId] = textSelection to files
                 onIntentLanded(tabId, landingId)
                 newTabTransition?.let { registerNewTabTransition(tabId, it) }
+                if (nativeInputLaunch != null) {
+                    pendingNativeInputLaunches[tabId] = nativeInputLaunch
+                }
             }
         }
     }
@@ -1428,6 +1488,10 @@ open class BrowserActivity : DuckDuckGoActivity() {
      */
     fun consumeDuckChatForceImageGeneration(): Boolean =
         pendingDuckChatForceImageGeneration.also { pendingDuckChatForceImageGeneration = false }
+
+    /** The model the Duck.ai tab being opened should start its new chat on, if any. One-shot, like [consumeDuckChatForceImageGeneration]. */
+    fun consumeDuckChatOverrideModelId(): String? =
+        pendingDuckChatOverrideModelId.also { pendingDuckChatOverrideModelId = null }
 
     fun closeDuckChatFullScreen() {
         isDuckChatVisible = false
@@ -1473,7 +1537,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             }
         }
 
-    fun onTabSelectedFromSwitcher(tabId: String) {
+    fun requestNativeInputFocus(tabId: String) {
         supportFragmentManager.fragments
             .filterIsInstance<BrowserTabFragment>()
             .firstOrNull { it.tabId == tabId }
@@ -1626,8 +1690,12 @@ open class BrowserActivity : DuckDuckGoActivity() {
             duckChatUrl: String? = null,
             duckChatSessionActive: Boolean = false,
             duckChatForceImageGeneration: Boolean = false,
+            duckChatVoice: Boolean = false,
+            openDuckChatHistory: Boolean = false,
+            duckChatOverrideModelId: String? = null,
             deletedTabCount: Int = 0,
             launchingAppPackage: String? = null,
+            nativeInputLaunch: NativeInputLaunch? = null,
         ): Intent {
             val intent = Intent(context, BrowserActivity::class.java)
             intent.putExtra(EXTRA_TEXT, queryExtra)
@@ -1648,7 +1716,11 @@ open class BrowserActivity : DuckDuckGoActivity() {
             intent.putExtra(DUCK_CHAT_URL, duckChatUrl)
             intent.putExtra(DUCK_CHAT_SESSION_ACTIVE, duckChatSessionActive)
             intent.putExtra(DUCK_CHAT_FORCE_IMAGE_GENERATION, duckChatForceImageGeneration)
+            intent.putExtra(DUCK_CHAT_VOICE, duckChatVoice)
+            intent.putExtra(OPEN_DUCK_CHAT_HISTORY, openDuckChatHistory)
+            intent.putExtra(DUCK_CHAT_OVERRIDE_MODEL_ID, duckChatOverrideModelId)
             intent.putExtra(DELETED_TAB_COUNT_EXTRA, deletedTabCount)
+            intent.putExtra(NATIVE_INPUT_LAUNCH_ACTION_EXTRA, nativeInputLaunch?.name)
             intent.putExtra(LAUNCH_REQUIRES_REGULAR_MODE, launchSource.requiresRegularMode)
             intent.putExtra(IN_APP_NAVIGATION_EXTRA, launchSource == InAppNavigation)
             intent.putExtra(LAUNCH_SOURCE_PIXEL_VALUE, launchSource.toPixelLaunchSourceValue())
@@ -1656,7 +1728,6 @@ open class BrowserActivity : DuckDuckGoActivity() {
         }
 
         const val NEW_SEARCH_EXTRA = "NEW_SEARCH_EXTRA"
-        const val PERFORM_FIRE_ON_ENTRY_EXTRA = "PERFORM_FIRE_ON_ENTRY_EXTRA"
         const val NOTIFY_DATA_CLEARED_EXTRA = "NOTIFY_DATA_CLEARED_EXTRA"
         const val LAUNCH_FROM_DEFAULT_BROWSER_DIALOG = "LAUNCH_FROM_DEFAULT_BROWSER_DIALOG"
         const val LAUNCH_FROM_FAVORITES_WIDGET = "LAUNCH_FROM_FAVORITES_WIDGET"
@@ -1685,6 +1756,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
         private const val IDLE_RETURN_FIRST_FRAME_TIMEOUT_MS = 500L
         private const val OPEN_DUCK_CHAT = "OPEN_DUCK_CHAT_EXTRA"
+        const val OPEN_DUCK_CHAT_HISTORY = "OPEN_DUCK_CHAT_HISTORY_EXTRA"
         private const val DUCK_CHAT_CONTEXTUAL = "DUCK_CHAT_CONTEXTUAL_EXTRA"
         private const val DUCK_CHAT_TEXT_SELECTION = "DUCK_CHAT_TEXT_SELECTION_EXTRA"
         private const val DUCK_CHAT_ENTRY_POINT_EXTRA = "DUCK_CHAT_ENTRY_POINT_EXTRA"
@@ -1692,6 +1764,9 @@ open class BrowserActivity : DuckDuckGoActivity() {
         private const val DUCK_CHAT_URL = "DUCK_CHAT_URL"
         private const val DUCK_CHAT_SESSION_ACTIVE = "DUCK_CHAT_SESSION_ACTIVE"
         private const val DUCK_CHAT_FORCE_IMAGE_GENERATION = "DUCK_CHAT_FORCE_IMAGE_GENERATION"
+        private const val DUCK_CHAT_VOICE = "DUCK_CHAT_VOICE"
+        private const val NATIVE_INPUT_LAUNCH_ACTION_EXTRA = "NATIVE_INPUT_LAUNCH_ACTION_EXTRA"
+        private const val DUCK_CHAT_OVERRIDE_MODEL_ID = "DUCK_CHAT_OVERRIDE_MODEL_ID"
 
         private const val MAX_ACTIVE_TABS = 40
         private const val KEY_TAB_PAGER_STATE = "tabPagerState"
@@ -2060,6 +2135,9 @@ open class BrowserActivity : DuckDuckGoActivity() {
         inputModeTarget: InputMode? = null,
         newTabTransition: PendingNewTabTransition? = null,
         launchingAppPackage: String? = null,
+        nativeInputLaunch: NativeInputLaunch? = null,
+        duckChatTextSelection: String? = null,
+        duckChatFiles: List<Uri> = emptyList(),
     ) {
         val landingId = onIntentOpening()
         lifecycleScope.launch {
@@ -2076,12 +2154,21 @@ open class BrowserActivity : DuckDuckGoActivity() {
                 if (inputModeTarget != null) {
                     pendingInputModeTargets[tabId] = inputModeTarget
                 }
+                if (nativeInputLaunch != null) {
+                    pendingNativeInputLaunches[tabId] = nativeInputLaunch
+                }
+                if (duckChatTextSelection != null || duckChatFiles.isNotEmpty()) {
+                    pendingDuckChatAttachments[tabId] = duckChatTextSelection to duckChatFiles
+                }
             } else {
                 val tabId = viewModel.onNewTabRequested()
                 onIntentLanded(tabId, landingId)
                 newTabTransition?.let { registerNewTabTransition(tabId, it) }
                 if (inputModeTarget != null) {
                     pendingInputModeTargets[tabId] = inputModeTarget
+                }
+                if (nativeInputLaunch != null) {
+                    pendingNativeInputLaunches[tabId] = nativeInputLaunch
                 }
             }
         }
@@ -2122,6 +2209,24 @@ open class BrowserActivity : DuckDuckGoActivity() {
                     fragment.messageFromPreviousTab = message
                 }
             }
+    }
+
+    /**
+     * Leaves a Duck.ai chat for Search without closing it: lands on an open New Tab Page, or a new one, with the input on Search.
+     */
+    fun openSearchNewTabPage() {
+        lifecycleScope.launch {
+            val emptyTabId = viewModel.findEmptyNewTabPageTabId()
+            if (emptyTabId == null) {
+                launchNewTab(inputModeTarget = InputMode.SEARCH, animated = true)
+                return@launch
+            }
+            isDuckChatVisible = false
+            // Swiping tabs tag their fragments by adapter id, so the tab id is matched on the fragment itself.
+            val fragment = supportFragmentManager.fragments.filterIsInstance<BrowserTabFragment>().firstOrNull { it.tabId == emptyTabId }
+            if (fragment == null) pendingInputModeTargets[emptyTabId] = InputMode.SEARCH else fragment.armInputModeTarget(InputMode.SEARCH)
+            openExistingTab(emptyTabId)
+        }
     }
 
     fun openExistingTab(tabId: String) =
@@ -2192,13 +2297,9 @@ open class BrowserActivity : DuckDuckGoActivity() {
     }
 
     private fun bindMockupToolbars() {
-        val mockupBrowserMenuIcon = com.duckduckgo.mobile.android.R.drawable.ic_menu_hamburger_24
         val isAddressBarRebrandEnabled = appBrandDesignUpdateToggles.addressBar().isEnabled()
         val rebrandInputRadius = resources.getDimension(CommonR.dimen.rebrandInputRadius)
         val legacyInputRadius = resources.getDimension(CommonR.dimen.largeShapeCornerRadius)
-        binding.topMockupToolbar.browserMenuImageView.setImageResource(mockupBrowserMenuIcon)
-        binding.bottomMockupToolbar.browserMenuImageView.setImageResource(mockupBrowserMenuIcon)
-        binding.navigationBarMockup.browserMenuImageView.setImageResource(mockupBrowserMenuIcon)
 
         when (settingsDataStore.omnibarType) {
             OmnibarType.SINGLE_TOP, OmnibarType.SPLIT -> {

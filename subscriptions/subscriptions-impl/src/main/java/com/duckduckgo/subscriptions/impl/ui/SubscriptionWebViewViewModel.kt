@@ -28,6 +28,7 @@ import com.duckduckgo.navigation.api.GlobalActivityStarter.ActivityParams
 import com.duckduckgo.networkprotection.api.NetworkProtectionAccessState
 import com.duckduckgo.pir.api.PirFeature
 import com.duckduckgo.pir.api.dashboard.PirFeatureState.ENABLED
+import com.duckduckgo.subscriptions.api.SubscriptionOnboardingFeature
 import com.duckduckgo.subscriptions.api.SubscriptionStatus
 import com.duckduckgo.subscriptions.impl.CurrentPurchase
 import com.duckduckgo.subscriptions.impl.Experiment
@@ -135,6 +136,8 @@ class SubscriptionWebViewViewModel @Inject constructor(
 
     private var pendingScheduleNotificationDaysBeforeCancel: Int? = null
 
+    private var awaitingReturnFromNotificationSettings = false
+
     // Origin the offer webview was launched with, captured when the paywall is shown, so the subscribe
     // (primary CTA) click can be attributed to the same subscription-funnel entry point.
     private var launchOrigin: String? = null
@@ -214,7 +217,10 @@ class SubscriptionWebViewViewModel @Inject constructor(
             "subscriptionsWelcomeAddEmailClicked" -> subscriptionsWelcomeAddEmailClicked()
             "getUserSettings" -> id?.let { getUserSettings(it) }
             "requestNotificationsPermission" -> id?.let { requestNotificationsPermission(it) }
+            "showNotificationsDeniedDialog" -> id?.let { showNotificationsDeniedDialog(it, data) }
             "completeStripePayment" -> completeStripePayment(featureName, method, id)
+            "showFeatureInfo" -> showFeatureInfo(data)
+            "requestCancellation" -> requestCancellation()
             else -> {
                 // NOOP
             }
@@ -242,12 +248,15 @@ class SubscriptionWebViewViewModel @Inject constructor(
             shouldShowRationale -> NOTIFICATIONS_PERMISSION_NOT_DETERMINED
             else -> NOTIFICATIONS_PERMISSION_DENIED
         }
-        viewModelScope.launch {
+        viewModelScope.launch(dispatcherProvider.io()) {
             val response = JsCallbackData(
                 featureName = "useSubscription",
                 method = "getUserSettings",
                 id = id,
-                params = JSONObject().apply { put("notificationsPermission", status) },
+                params = JSONObject().apply {
+                    put("notificationsPermission", status)
+                    put("notificationsDeniedDialog", subscriptionsFeature.notificationsDeniedDialogMessaging().isEnabled())
+                },
             )
             command.send(SendResponseToJs(response))
         }
@@ -270,6 +279,56 @@ class SubscriptionWebViewViewModel @Inject constructor(
             )
             command.send(SendResponseToJs(response))
         }
+    }
+
+    private fun showNotificationsDeniedDialog(id: String, data: JSONObject?) {
+        viewModelScope.launch(dispatcherProvider.io()) {
+            if (!subscriptionsFeature.notificationsDeniedDialogMessaging().isEnabled()) return@launch
+            val days = runCatching { data?.getInt("days") }.getOrNull()
+            if (days == null || days <= 0) {
+                sendNotificationsDeniedDialogResponse(id, NOTIFICATIONS_DENIED_DIALOG_NOT_NOW)
+            } else {
+                command.send(ShowNotificationsDeniedDialog(id, days))
+            }
+        }
+    }
+
+    fun onNotificationsDeniedDialogOpenSettings(id: String) {
+        awaitingReturnFromNotificationSettings = true
+        viewModelScope.launch {
+            sendNotificationsDeniedDialogResponse(id, NOTIFICATIONS_DENIED_DIALOG_OPEN_SETTINGS)
+            command.send(OpenNotificationSettings)
+        }
+    }
+
+    fun onResume(notificationsEnabled: () -> Boolean) {
+        if (!awaitingReturnFromNotificationSettings) return
+        awaitingReturnFromNotificationSettings = false
+        val status = if (notificationsEnabled()) NOTIFICATIONS_PERMISSION_GRANTED else NOTIFICATIONS_PERMISSION_DENIED
+        viewModelScope.launch {
+            val event = SubscriptionEventData(
+                featureName = PURCHASE_COMPLETED_FEATURE_NAME,
+                subscriptionName = NOTIFICATIONS_PERMISSION_CHANGED_SUBSCRIPTION_NAME,
+                params = JSONObject().apply { put("notificationsPermission", status) },
+            )
+            command.send(SendJsEvent(event))
+        }
+    }
+
+    fun onNotificationsDeniedDialogNotNow(id: String) {
+        viewModelScope.launch {
+            sendNotificationsDeniedDialogResponse(id, NOTIFICATIONS_DENIED_DIALOG_NOT_NOW)
+        }
+    }
+
+    private suspend fun sendNotificationsDeniedDialogResponse(id: String, action: String) {
+        val response = JsCallbackData(
+            featureName = "useSubscription",
+            method = "showNotificationsDeniedDialog",
+            id = id,
+            params = JSONObject().apply { put("action", action) },
+        )
+        command.send(SendResponseToJs(response))
     }
 
     fun onSubscriptionRestored() = viewModelScope.launch {
@@ -333,6 +392,29 @@ class SubscriptionWebViewViewModel @Inject constructor(
             }
         }
     }
+    private fun showFeatureInfo(data: JSONObject?) {
+        val feature = when (runCatching { data?.getString("feature") }.getOrNull()) {
+            NETP -> SubscriptionOnboardingFeature.VPN
+            ITR, ROW_ITR -> SubscriptionOnboardingFeature.ITR
+            PIR -> SubscriptionOnboardingFeature.PIR
+            DUCK_AI -> SubscriptionOnboardingFeature.DUCK_AI
+            else -> null
+        }
+        viewModelScope.launch {
+            if (feature == null) {
+                pixelSender.reportCancellationFlowFeatureInfoFailure()
+            } else {
+                command.send(ShowFeatureInfo(feature))
+            }
+        }
+    }
+
+    private fun requestCancellation() {
+        viewModelScope.launch {
+            command.send(RequestStoreCancellation)
+        }
+    }
+
     private fun activateSubscription() {
         viewModelScope.launch(dispatcherProvider.io()) {
             if (!subscriptionsManager.subscriptionStatus().isActive()) {
@@ -902,12 +984,16 @@ class SubscriptionWebViewViewModel @Inject constructor(
         data object RestoreSubscription : Command()
         data class ComputeUserSettings(val id: String) : Command()
         data class RequestNotificationsPermission(val id: String) : Command()
+        data class ShowNotificationsDeniedDialog(val id: String, val days: Int) : Command()
+        data object OpenNotificationSettings : Command()
         data object GoToITR : Command()
         data object GoToPIR : Command()
         data object GoToPIRDashboard : Command()
         data class GoToNetP(val activityParams: ActivityParams) : Command()
         data object GoToDuckAI : Command()
         data object Reload : Command()
+        data class ShowFeatureInfo(val feature: SubscriptionOnboardingFeature) : Command()
+        data object RequestStoreCancellation : Command()
     }
 
     companion object {
@@ -918,5 +1004,8 @@ class SubscriptionWebViewViewModel @Inject constructor(
         private const val NOTIFICATIONS_PERMISSION_GRANTED = "granted"
         private const val NOTIFICATIONS_PERMISSION_DENIED = "denied"
         private const val NOTIFICATIONS_PERMISSION_NOT_DETERMINED = "notDetermined"
+        private const val NOTIFICATIONS_DENIED_DIALOG_OPEN_SETTINGS = "openSettings"
+        private const val NOTIFICATIONS_DENIED_DIALOG_NOT_NOW = "notNow"
+        private const val NOTIFICATIONS_PERMISSION_CHANGED_SUBSCRIPTION_NAME = "onNotificationsPermissionChanged"
     }
 }

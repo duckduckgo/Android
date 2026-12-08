@@ -8,8 +8,6 @@ import com.duckduckgo.app.browser.AddressDisplayFormatter
 import com.duckduckgo.app.browser.DuckDuckGoUrlDetectorImpl
 import com.duckduckgo.app.browser.animations.AddressBarTrackersAnimationManager
 import com.duckduckgo.app.browser.customtabs.CustomTabPixelNames
-import com.duckduckgo.app.browser.menu.BrowserMenuHighlight
-import com.duckduckgo.app.browser.menu.BrowserViewMode
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode
 import com.duckduckgo.app.browser.omnibar.OmnibarLayoutViewModel.Command
 import com.duckduckgo.app.browser.omnibar.OmnibarLayoutViewModel.Command.LaunchNativeInput
@@ -69,7 +67,6 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -90,12 +87,6 @@ class OmnibarLayoutViewModelTest {
     private val duckPlayer: DuckPlayer = mock()
     private val pixel: Pixel = mock()
     private val userBrowserProperties: UserBrowserProperties = mock()
-
-    private val highlightFlow = MutableStateFlow(false)
-
-    private val browserMenuHighlight: BrowserMenuHighlight = mock {
-        on { shouldShowHighlightForMode(any()) } doReturn highlightFlow
-    }
 
     private val duckChat: DuckChat = mock()
     private val duckAiFeatureState: DuckAiFeatureState = mock()
@@ -124,6 +115,9 @@ class OmnibarLayoutViewModelTest {
     }
     private val fakeProgressBarUpgradeFeature = FakeFeatureToggleFactory.create(ProgressBarUpgradeFeature::class.java)
     private val fakeAppBrandDesignUpdateToggles = FakeFeatureToggleFactory.create(AppBrandDesignUpdateToggles::class.java)
+    private val fakeDuckAiBackButtonFeature = FakeFeatureToggleFactory.create(DuckAiBackButtonFeature::class.java).apply {
+        self().setRawStoredState(State(enable = false))
+    }
 
     private lateinit var fakeStandardizedLeadingIconToggle: StandardizedLeadingIconFeatureToggle
     private lateinit var fakeOmnibarPreFillKillSwitch: OmnibarPreFillKillSwitch
@@ -196,7 +190,6 @@ class OmnibarLayoutViewModelTest {
             pixel = pixel,
             userBrowserProperties = userBrowserProperties,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
-            browserMenuHighlight = browserMenuHighlight,
             duckChat = duckChat,
             duckAiFeatureState = duckAiFeatureState,
             duckChatInputModeState = duckChatInputModeState,
@@ -207,6 +200,7 @@ class OmnibarLayoutViewModelTest {
             standardizedLeadingIconToggle = fakeStandardizedLeadingIconToggle,
             omnibarPreFillKillSwitch = fakeOmnibarPreFillKillSwitch,
             progressBarUpgradeFeature = fakeProgressBarUpgradeFeature,
+            duckAiBackButtonFeature = fakeDuckAiBackButtonFeature,
             appBrandDesignUpdateToggles = fakeAppBrandDesignUpdateToggles,
         )
     }
@@ -889,42 +883,32 @@ class OmnibarLayoutViewModelTest {
     }
 
     @Test
-    fun `when highlight flow emits true, then viewState shows highlight`() = runTest {
-        highlightFlow.value = true
+    fun `when menu highlight is set, then viewState shows highlight`() = runTest {
+        testee.onMenuHighlightChanged(true)
 
         testee.viewState.test {
-            val viewState = awaitItem()
-            assertTrue(viewState.showBrowserMenuHighlight)
+            assertTrue(expectMostRecentItem().showBrowserMenuHighlight)
         }
     }
 
     @Test
-    fun `when highlight flow emits false, then viewState does not show highlight`() = runTest {
-        highlightFlow.value = false
+    fun `when menu highlight is cleared, then viewState does not show highlight`() = runTest {
+        testee.onMenuHighlightChanged(true)
+        testee.onMenuHighlightChanged(false)
 
         testee.viewState.test {
-            val viewState = awaitItem()
-            assertFalse(viewState.showBrowserMenuHighlight)
+            assertFalse(expectMostRecentItem().showBrowserMenuHighlight)
         }
     }
 
     @Test
-    fun `when onViewModeChanged NewTab, then highlight is queried for NewTab mode`() = runTest {
+    fun `when view mode changes, then the menu highlight is kept`() = runTest {
+        testee.onMenuHighlightChanged(true)
+
         testee.onViewModeChanged(ViewMode.NewTab)
 
         testee.viewState.test {
-            awaitItem()
-            verify(browserMenuHighlight).shouldShowHighlightForMode(eq(BrowserViewMode.NewTab))
-        }
-    }
-
-    @Test
-    fun `when onViewModeChanged CustomTab, then highlight is queried for CustomTab mode`() = runTest {
-        testee.onViewModeChanged(ViewMode.CustomTab(0, null, null, false))
-
-        testee.viewState.test {
-            awaitItem()
-            verify(browserMenuHighlight).shouldShowHighlightForMode(eq(BrowserViewMode.CustomTab))
+            assertTrue(expectMostRecentItem().showBrowserMenuHighlight)
         }
     }
 
@@ -1769,6 +1753,56 @@ class OmnibarLayoutViewModelTest {
             val viewState = expectMostRecentItem()
             assertTrue(viewState.showDuckAISidebar)
             assertTrue(viewState.showDuckAIHeader)
+        }
+    }
+
+    @Test
+    fun whenDuckAILoadedAndBackButtonEnabledThenBackShown() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = true))
+        initializeViewModel()
+
+        givenDuckAILoaded()
+
+        testee.viewState.test {
+            assertTrue(expectMostRecentItem().showDuckAiBack)
+        }
+    }
+
+    @Test
+    fun whenDuckAILoadedAndBackButtonDisabledThenBackHidden() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = false))
+        initializeViewModel()
+
+        givenDuckAILoaded()
+
+        testee.viewState.test {
+            assertFalse(expectMostRecentItem().showDuckAiBack)
+        }
+    }
+
+    @Test
+    fun whenSiteLoadedAndBackButtonEnabledThenBackHidden() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = true))
+        initializeViewModel()
+
+        givenSiteLoaded(RANDOM_URL)
+
+        testee.viewState.test {
+            assertFalse(expectMostRecentItem().showDuckAiBack)
+        }
+    }
+
+    @Test
+    fun whenDuckAILoadedAndVoiceSessionActiveOnSelectedTabThenBackHidden() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = true))
+        selectedTabFlow.value = TabEntity(tabId = "tab1", position = 0)
+        activeVoiceSessionsFlow.value = setOf("tab1")
+        initializeViewModel()
+
+        givenDuckAILoaded()
+
+        testee.viewState.test {
+            assertFalse(expectMostRecentItem().showDuckAiBack)
         }
     }
 

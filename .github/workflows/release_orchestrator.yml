@@ -30,6 +30,8 @@ jobs:
     secrets: inherit
 
   upload-internal:
+    permissions:
+      contents: write
     needs: upload-play-store
     uses: ./.github/workflows/release_upload_internal.yml
     with:

@@ -16,12 +16,9 @@
 
 package com.duckduckgo.app.global.shortcut
 
-import android.content.Intent
 import android.os.Bundle
-import com.duckduckgo.app.browser.BrowserActivity
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.fire.AppShortcutDataClearer
-import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
@@ -48,8 +45,6 @@ class FireShortcutTrampolineActivity : DuckDuckGoActivity() {
 
     @Inject lateinit var dispatcherProvider: DispatcherProvider
 
-    @Inject lateinit var androidBrowserConfigFeature: AndroidBrowserConfigFeature
-
     @Inject lateinit var appShortcutDataClearer: AppShortcutDataClearer
 
     @Inject lateinit var currentBrowserMode: BrowserMode
@@ -59,17 +54,6 @@ class FireShortcutTrampolineActivity : DuckDuckGoActivity() {
         logcat(INFO) { "Clearing everything as a result of the Clear Data launcher shortcut" }
         appCoroutineScope.launch(dispatcherProvider.io()) {
             try {
-                // Kill switch off: delegate to BrowserActivity so already-migrated pinned shortcuts still honor the data clearing.
-                if (!androidBrowserConfigFeature.useFireAppShortcutTrampoline().isEnabled()) {
-                    logcat(INFO) { "useFireAppShortcutTrampoline kill switch is off; delegating Clear Data shortcut to BrowserActivity" }
-                    val delegate = Intent(this@FireShortcutTrampolineActivity, BrowserActivity::class.java).apply {
-                        action = Intent.ACTION_VIEW
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        putExtra(BrowserActivity.PERFORM_FIRE_ON_ENTRY_EXTRA, true)
-                    }
-                    startActivity(delegate)
-                    return@launch
-                }
                 appShortcutDataClearer.clearFromAppShortcut(currentBrowserMode)
             } finally {
                 finish()

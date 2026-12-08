@@ -26,7 +26,6 @@ import com.duckduckgo.common.utils.formatters.time.SyncDateProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
-import com.duckduckgo.duckchat.impl.sync.DuckChatSyncDataManager.Adapters.Companion.patchResponseAdapter
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import com.duckduckgo.sync.api.engine.DeletableDataManager
 import com.duckduckgo.sync.api.engine.DeletableType
@@ -40,10 +39,6 @@ import com.duckduckgo.sync.api.engine.SyncMergeResult
 import com.duckduckgo.sync.api.engine.SyncableDataPersister
 import com.duckduckgo.sync.api.engine.SyncableDataProvider
 import com.duckduckgo.sync.api.engine.SyncableType
-import com.squareup.moshi.Json
-import com.squareup.moshi.JsonAdapter
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
@@ -53,7 +48,6 @@ import logcat.LogPriority
 import logcat.LogPriority.INFO
 import logcat.logcat
 import javax.inject.Inject
-import kotlin.jvm.java
 
 @ContributesIntoSet(scope = AppScope::class, binding = binding<DeletableDataManager>())
 @ContributesIntoSet(scope = AppScope::class, binding = binding<SyncableDataProvider>())
@@ -139,18 +133,26 @@ class DuckChatSyncDataManager @Inject constructor(
         conflictResolution: SyncableDataPersister.SyncConflictResolution,
     ): SyncMergeResult {
         if (changes.jsonString.isNotEmpty() && changes.type == SyncableType.DUCK_AI_CHATS) {
-            val response = runCatching {
-                patchResponseAdapter.fromJson(changes.jsonString)!!
+            val entries = runCatching {
+                parseAcknowledgedEntries(changes.jsonString)
             }.getOrElse {
                 logcat(INFO) { "DuckChat-Sync: error parsing patch response ${it.message}" }
                 return SyncMergeResult.Error(reason = "Error parsing patch response ${it.message}")
             }
 
-            val entryIds = response.aiChats.entries.map { it.id }.toSet()
-            logcat { "DuckChat-Sync: patch successful for ${entryIds.size} entries" }
+            logcat { "DuckChat-Sync: patch successful for ${entries.size} entries" }
+            val (deletions, updates) = entries.partition { it.deleted }
             appCoroutineScope.launch(dispatchers.io()) {
-                duckChatSyncRepository.removePendingChatDeletions(entryIds)
-                duckChatSyncRepository.removePendingChatUpdates(entryIds)
+                if (deletions.isNotEmpty()) {
+                    duckChatSyncRepository.removePendingChatDeletions(deletions.map { it.id }.toSet())
+                }
+                if (updates.isNotEmpty()) {
+                    val pinnedById = duckAiChatStore.getChats().associate { it.chatId to it.pinned }
+                    val settledUpdates = updates.filter { (pinnedById[it.id] ?: it.pinned) == it.pinned }
+                    if (settledUpdates.isNotEmpty()) {
+                        duckChatSyncRepository.removePendingChatUpdates(settledUpdates.map { it.id }.toSet())
+                    }
+                }
             }
         }
         return SyncMergeResult.Success()
@@ -203,8 +205,11 @@ class DuckChatSyncDataManager @Inject constructor(
             "DuckChat-Sync: formatting patch request — ${pendingDeletions.size} deletion(s), ${pendingUpdates.size} update(s)"
         }
 
+        val batchingEnabled = duckChatFeature.syncChatsPatchBatching().isEnabled()
+        val batchLimit = if (batchingEnabled) MAX_PATCH_BATCH_SIZE else Int.MAX_VALUE
+
         val jsonArray = org.json.JSONArray()
-        pendingDeletions.forEach { chatId ->
+        pendingDeletions.take(batchLimit).forEach { chatId ->
             jsonArray.put(
                 org.json.JSONObject().apply {
                     put("id", chatId)
@@ -213,11 +218,12 @@ class DuckChatSyncDataManager @Inject constructor(
             )
         }
 
-        if (pendingUpdates.isNotEmpty()) {
+        if (pendingUpdates.isNotEmpty() && jsonArray.length() < batchLimit) {
             val now = SyncDateProvider.now()
             val byId = duckAiChatStore.getChats().associateBy { it.chatId }
-            pendingUpdates.forEach { chatId ->
-                val chat = byId[chatId] ?: return@forEach
+            val staleUpdates = pendingUpdates.filterNot { it in byId }.toSet()
+            if (staleUpdates.isNotEmpty()) duckChatSyncRepository.removePendingChatUpdates(staleUpdates)
+            pendingUpdates.mapNotNull { byId[it] }.take(batchLimit - jsonArray.length()).forEach { chat ->
                 jsonArray.put(
                     org.json.JSONObject().apply {
                         put("id", chat.chatId)
@@ -240,18 +246,23 @@ class DuckChatSyncDataManager @Inject constructor(
         )
     }
 
-    private class Adapters {
-        companion object {
-            private val moshi = Moshi.Builder()
-                .add(KotlinJsonAdapterFactory()).build()
-            val patchResponseAdapter: JsonAdapter<SyncPatchResponse> =
-                moshi.adapter(SyncPatchResponse::class.java)
+    private companion object {
+        const val MAX_PATCH_BATCH_SIZE = 100
+    }
+
+    private fun parseAcknowledgedEntries(json: String): List<AcknowledgedEntry> {
+        val entries = org.json.JSONObject(json).getJSONObject(SyncableType.DUCK_AI_CHATS.field).getJSONArray("entries")
+        return (0 until entries.length()).map { index ->
+            val entry = entries.getJSONObject(index)
+            AcknowledgedEntry(
+                id = entry.getString("id"),
+                deleted = entry.hasValue("deleted"),
+                pinned = entry.hasValue("pinned"),
+            )
         }
     }
 
-    data class SyncPatchResponse(@property:Json(name = "ai_chats") val aiChats: AiChatsResponse) {
-        data class AiChatsResponse(val entries: List<AiChatEntry>) {
-            data class AiChatEntry(val id: String, val deleted: String? = null)
-        }
-    }
+    private fun org.json.JSONObject.hasValue(key: String) = (opt(key) as? String)?.isNotEmpty() == true
+
+    private data class AcknowledgedEntry(val id: String, val deleted: Boolean, val pinned: Boolean)
 }

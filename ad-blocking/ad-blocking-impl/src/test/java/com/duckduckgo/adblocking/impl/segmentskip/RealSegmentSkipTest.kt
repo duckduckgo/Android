@@ -16,34 +16,96 @@
 
 package com.duckduckgo.adblocking.impl.segmentskip
 
-import android.annotation.SuppressLint
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 
-@SuppressLint("DenyListedApi") // setRawStoredState
 @RunWith(AndroidJUnit4::class)
 class RealSegmentSkipTest {
 
-    private val feature = FakeFeatureToggleFactory.create(SegmentSkipFeature::class.java)
+    @get:Rule
+    val coroutineRule = CoroutineTestRule(StandardTestDispatcher())
+
+    private val enabled = MutableStateFlow(true)
+    private val toggle: Toggle = mock {
+        on { enabled() }.thenReturn(enabled)
+        on { isEnabled() }.thenAnswer { enabled.value }
+    }
+    private val softLaunchEnabled = MutableStateFlow(false)
+    private val softLaunchToggle: Toggle = mock {
+        on { enabled() }.thenReturn(softLaunchEnabled)
+        on { isEnabled() }.thenAnswer { softLaunchEnabled.value }
+    }
+    private val feature: SegmentSkipFeature = mock {
+        on { mvpEnabled() }.thenReturn(toggle)
+        on { softLaunchEnabled() }.thenReturn(softLaunchToggle)
+    }
     private val segmentsProvider = FakeSegmentsProvider()
     private val userPreferences = FakeUserPreferences()
     private val gate = FakeHashPrefixGate()
-    private val segmentSkip = RealSegmentSkip(feature, segmentsProvider, gate, userPreferences)
+    private val segmentSkip = RealSegmentSkip(feature, segmentsProvider, gate, userPreferences, coroutineRule.testScope)
 
     @Before
     fun setup() {
         setEnabled(true)
+        coroutineRule.testScope.runCurrent()
+    }
+
+    @Test
+    fun configStartsDisabledAndNeverReadsToggleSynchronously() {
+        val toggle = mock<Toggle>()
+        val mockFeature = mock<SegmentSkipFeature>()
+        whenever(mockFeature.mvpEnabled()).thenReturn(toggle)
+        whenever(mockFeature.softLaunchEnabled()).thenReturn(softLaunchToggle)
+        whenever(toggle.enabled()).thenReturn(MutableStateFlow(true))
+        whenever(toggle.isEnabled()).thenThrow(IllegalStateException("synchronous toggle read"))
+        val subject = RealSegmentSkip(mockFeature, segmentsProvider, gate, userPreferences, coroutineRule.testScope)
+
+        assertEquals(SegmentSkipConfig(false, SegmentSkipSkipMode.MANUAL), subject.config())
+        coroutineRule.testScope.runCurrent()
+        assertEquals(SegmentSkipConfig(true, SegmentSkipSkipMode.MANUAL), subject.config())
+    }
+
+    @Test
+    fun configRemainsDisabledUntilModeLoads() {
+        val pendingMode = MutableSharedFlow<SegmentSkipMode>(replay = 1)
+        val pendingPreferences = mock<SegmentSkipUserPreferences>()
+        whenever(pendingPreferences.modeFlow()).thenReturn(pendingMode)
+        val subject = RealSegmentSkip(feature, segmentsProvider, gate, pendingPreferences, coroutineRule.testScope)
+        coroutineRule.testScope.runCurrent()
+
+        assertEquals(SegmentSkipConfig(false, SegmentSkipSkipMode.MANUAL), subject.config())
+        pendingMode.tryEmit(SegmentSkipMode.ALWAYS_SKIP)
+        coroutineRule.testScope.runCurrent()
+        assertEquals(SegmentSkipConfig(true, SegmentSkipSkipMode.AUTO), subject.config())
+    }
+
+    @Test
+    fun whenToggleChangesThenConfigKeepsStoredSkipMode() {
+        userPreferences.mode.value = SegmentSkipMode.ALWAYS_SKIP
+        coroutineRule.testScope.runCurrent()
+        setEnabled(false)
+        coroutineRule.testScope.runCurrent()
+        assertEquals(SegmentSkipConfig(false, SegmentSkipSkipMode.AUTO), segmentSkip.config())
+        setEnabled(true)
+        coroutineRule.testScope.runCurrent()
+        assertEquals(SegmentSkipConfig(true, SegmentSkipSkipMode.AUTO), segmentSkip.config())
     }
 
     @Test
@@ -54,6 +116,7 @@ class RealSegmentSkipTest {
     @Test
     fun whenDisabledThenConfigIsNotEnabled() {
         setEnabled(false)
+        coroutineRule.testScope.runCurrent()
 
         assertFalse(segmentSkip.config().enabled)
     }
@@ -61,6 +124,7 @@ class RealSegmentSkipTest {
     @Test
     fun whenModeIsAlwaysSkipThenConfigIsEnabledWithAutoSkipMode() {
         userPreferences.mode.value = SegmentSkipMode.ALWAYS_SKIP
+        coroutineRule.testScope.runCurrent()
 
         assertEquals(SegmentSkipConfig(enabled = true, skipMode = SegmentSkipSkipMode.AUTO), segmentSkip.config())
     }
@@ -68,6 +132,7 @@ class RealSegmentSkipTest {
     @Test
     fun whenModeIsOffThenConfigIsNotEnabled() {
         userPreferences.mode.value = SegmentSkipMode.OFF
+        coroutineRule.testScope.runCurrent()
 
         assertFalse(segmentSkip.config().enabled)
     }
@@ -109,6 +174,17 @@ class RealSegmentSkipTest {
     }
 
     @Test
+    fun whenOnlySoftLaunchEnabledThenConfigIsEnabledAndSegmentsAreLookedUp() = runTest {
+        setEnabled(false)
+        softLaunchEnabled.value = true
+        coroutineRule.testScope.runCurrent()
+
+        assertEquals(SegmentSkipConfig(true, SegmentSkipSkipMode.MANUAL), segmentSkip.config())
+        segmentSkip.getSegments(VALID_ID)
+        assertEquals(listOf(VALID_ID), segmentsProvider.requestedIds)
+    }
+
+    @Test
     fun whenDisabledThenGetSegmentsReturnsEmptyWithoutLookup() = runTest {
         setEnabled(false)
 
@@ -131,16 +207,16 @@ class RealSegmentSkipTest {
     }
 
     private fun setEnabled(enabled: Boolean) {
-        feature.self().setRawStoredState(State(enable = true))
-        feature.mvpEnabled().setRawStoredState(State(enable = enabled))
+        this.enabled.value = enabled
     }
 
     private class FakeUserPreferences : SegmentSkipUserPreferences {
         val mode = MutableStateFlow(SegmentSkipMode.ALWAYS_ASK)
 
         override fun modeFlow(): Flow<SegmentSkipMode> = mode
-        override fun cachedMode(): SegmentSkipMode = mode.value
-        override suspend fun setMode(mode: SegmentSkipMode): Boolean {
+        override fun consentFlow(): Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false)
+        override fun cachedConsent(): Boolean = false
+        override suspend fun setMode(mode: SegmentSkipMode, userConsent: Boolean): Boolean {
             val changed = this.mode.value != mode
             this.mode.value = mode
             return changed

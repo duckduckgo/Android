@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Sync &amp; Backup funktsiooni juurde pääsemiseks avage seade.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup on lukustatud</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Oma paroolide sünkroonimine ja varundamine</string>
-    <string name="syncPromoSubtitlePasswords">Kontot pole vaja. Otsast lõpuni krüptimine tähendab, et keegi peale sinu ei näe sinu paroole, isegi mitte meie.</string>
-
-    <string name="syncPromoTitleBookmarks">Oma järjehoidjate sünkroonimine ja varundamine</string>
-    <string name="syncPromoSubtitleBookmarks">Kontot pole vaja. Otsast lõpuni krüptimine tähendab, et keegi peale sinu ei näe sinu järjehoidjaid, isegi mitte meie.</string>
-
-    <string name="syncPromoPrimaryButton">Sünkroonimise seadistamine</string>
-    <string name="syncPromoSecondaryButton">Ei, aitäh</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Hangi DuckDuckGo teistele seadmetele</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Hangi DuckDuckGo teistesse seadmetesse, et selle seadmega sünkroonida</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Synci lülitamine</string>
     <string name="sync_dialog_switch_account_secondary_button">Loobu</string>
     <string name="sync_dialog_switch_account_description">See seade on juba sünkroonitud, kas soovid kindlasti seda sünkroonida teise varukoopia või seadmega? Vahetamine ei eemalda selle seadmega juba sünkroonitud andmeid.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Järjehoidjate sünkroonimine seadmete vahel</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Peida</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Hangi töölaua brauser</string>
@@ -214,6 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Sünkroonimiseks skanni QR-kood</string>
     <string name="sync_simplified_scanner_camera_header_body">Ava <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b>\n<annotation type="gap">\n</annotation>ja mine <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sünkrooni teise seadmega</annotation></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Ava <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo töölauarakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b> QR-koodi saamiseks.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Sain aru</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo vajab juurdepääsu sinu kaamerale.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">QR-koodi skannimiseks on vaja kaamera luba.</string>
@@ -223,6 +210,7 @@
     <!-- Scanner screen: manual entry tab -->
     <string name="sync_simplified_scanner_manual_entry_header_headline">Sisesta sünkroonimiskood</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Ava oma teine <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo rakendus</annotation></b>\n<annotation type="gap">\n</annotation>Vali <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sünkrooni teise seadmega</annotation> › <annotation type="highlight">Kopeeri tekstikood</annotation></string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ava teine <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo rakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b> ja kopeeri tekstikood.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Näidiskood:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Kleebi sünkroonimiskood</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Kahjuks on kleebitud kood kehtetu.</string>
@@ -231,6 +219,7 @@
     <string name="sync_simplified_qr_code_screen_title">QR-kood</string>
     <string name="sync_simplified_qr_code_header_headline">Skanni teisest seadmest</string>
     <string name="sync_simplified_qr_code_header_body">Ava teises seadmes <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>ja mine menüüsse <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sünkrooni teise seadmega</annotation> ja skanni see kood:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ava teises seadmes <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b> ja skanni see kood:</string>
     <string name="sync_simplified_qr_code_copy_button">Kopeeri tekstikood</string>
     <string name="sync_simplified_qr_code_share_button">Jaga</string>
     <string name="sync_simplified_qr_code_copied_message">Taastamiskood kopeeritud</string>
@@ -303,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Ava seade, et seadistada Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Pääse ligi oma paroolidele mobiilis ja arvutis.</string>
     <string name="sync_passwords_import_promo_title_label">Pääse ligi oma paroolidele mobiilis ja arvutis.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sünkrooni ja varunda oma paroole mobiilis ja arvutis.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Pääse oma järjehoidjatele ligi nii mobiilis kui ka arvutis.</string>
     <string name="sync_bookmarks_import_promo_title_label">Pääse oma järjehoidjatele ligi nii mobiilis kui ka arvutis.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sünkrooni ja varunda oma järjehoidjad nii mobiilis kui ka arvutis.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sünkrooni ja varunda oma järjehoidjad</string>
     <string name="sync_bookmarks_promo_message">Otspunktkrüpteeritud. Keegi ei näe sinu järjehoidjaid, isegi mitte meie.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Kas sünkroonida järjehoidjad ka sinu töölauarakendusega?</string>
@@ -348,11 +330,66 @@
     <string name="sync_passwords_promo_title">Oma paroolide sünkroonimine ja varundamine</string>
     <string name="sync_passwords_promo_message">Otspunktkrüpteerimine tähendab, et keegi peale sinu ei näe sinu paroole, isegi mitte meie.</string>
     <string name="sync_passwords_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Kas sünkroonida paroolid ka sinu töölauarakendusega?</string>
     <string name="sync_passwords_multi_device_promo_message">Sync &amp; Backup on selles seadmes sisse lülitatud.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Ühenda</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Hangi rakendus</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Seadme tegevus</string>
+    <string name="syncAuditLogListLabel">Viimati sünkroonitud või eemaldatud seadmed:</string>
+    <string name="syncAuditLogErrorV2">Seadme tegevus pole ajutiselt saadaval.</string>
+    <string name="syncAuditLogLoadMoreError">Varasem tegevus pole ajutiselt saadaval. Puudutage uuesti proovimiseks.</string>
+    <string name="syncAuditLogEmpty">TEil pole hiljutist tegevust</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sünkroonitud on ainult see seade.</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Sünkroonitud</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Eemaldatud</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Uus sünkroonitud seade</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Uued sünkroonitud seadmed</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">See telefon sünkroonis seadmega %1$s.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s ja %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s ja %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s ja veel %2$d</item>
+        <item quantity="other">%1$s ja veel %2$d</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Vaata tegevust</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Uued sünkroonitud seadmed</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Uus sünkroonitud seade</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Uued sünkroonitud seadmed</string>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">See telefon sünkroonis teise seadmega.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">See telefon sünkroonis %1$d seadmega.</item>
+        <item quantity="other">See telefon sünkroonis %1$d seadmega.</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Just nüüd</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">%1$d minut tagasi</item>
+        <item quantity="other">%1$d minutit tagasi</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">%1$d tund tagasi</item>
+        <item quantity="other">%1$d tundi tagasi</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">%1$d päev tagasi</item>
+        <item quantity="other">%1$d päeva tagasi</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">%1$d kuu tagasi</item>
+        <item quantity="other">%1$d kuud tagasi</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">%1$d aasta tagasi</item>
+        <item quantity="other">%1$d aastat tagasi</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Uutest ühendustest teavitamine</string>
+    <string name="syncNewLoginNotificationsDescription">Saad teavituse iga kord, kui Sync &amp; Backupi lisatakse uus seade.</string>
+    <string name="syncNewLoginNotificationsEnable">Luba teavitused</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">DuckDuckGo jaoks on vaja teavitusluba</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Lülita DuckDuckGo teavitused süsteemi seadetes sisse, et uue seadme teavitused aktiveerida.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Ava Sätted…</string>
 </resources>

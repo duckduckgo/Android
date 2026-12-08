@@ -143,6 +143,24 @@ class BrowserMenuBottomSheetTest {
     }
 
     @Test
+    fun whenRenderNewTabPageMenuWithFireMenuItemThenFireMenuItemIsVisible() {
+        val viewState = BrowserMenuViewState.NewTabPage(showFireMenuItem = true)
+
+        dialog.render(viewState)
+
+        assertTrue(dialog.fireMenuItem.isVisible)
+    }
+
+    @Test
+    fun whenRenderNewTabPageMenuWithoutFireMenuItemThenFireMenuItemIsHidden() {
+        val viewState = BrowserMenuViewState.NewTabPage(showFireMenuItem = false)
+
+        dialog.render(viewState)
+
+        assertFalse(dialog.fireMenuItem.isVisible)
+    }
+
+    @Test
     fun whenRenderDuckAiMenuThenFireMenuItemIsHidden() {
         val viewState = BrowserMenuViewState.DuckAi(pageContextHeader = PageContextHeaderState.DuckAi(tabId = "tab1", title = null))
 
@@ -312,22 +330,46 @@ class BrowserMenuBottomSheetTest {
     }
 
     @Test
-    fun whenRenderBrowserMenuWithShowDownloadDotTrueThenDownloadDotIndicatorIsVisible() {
-        val viewState = BrowserMenuViewState.Browser(showDownloadDot = true)
+    fun whenRenderBrowserMenuWithNewDownloadsThenDownloadsShowsTheirCount() {
+        dialog.render(BrowserMenuViewState.Browser(newDownloadCount = 2))
 
-        dialog.render(viewState)
-
-        assertTrue(dialog.downloadsMenuItem.showDotIndicator)
+        val badge = downloadsCountBadge()
+        assertTrue(badge.isVisible)
+        assertEquals("2", badge.text.toString())
+        assertFalse(dialog.downloadsMenuItem.showDotIndicator)
     }
 
     @Test
-    fun whenRenderBrowserMenuWithShowDownloadDotFalseThenDownloadDotIndicatorIsHidden() {
-        val viewState = BrowserMenuViewState.Browser(showDownloadDot = false)
+    fun whenRenderBrowserMenuWithMoreThan99NewDownloadsThenDownloadsShowsCappedCount() {
+        dialog.render(BrowserMenuViewState.Browser(newDownloadCount = 150))
 
-        dialog.render(viewState)
-
-        assertFalse(dialog.downloadsMenuItem.showDotIndicator)
+        assertEquals("99+", downloadsCountBadge().text.toString())
     }
+
+    @Test
+    fun whenRenderBrowserMenuWithNoNewDownloadsThenDownloadsCountIsHidden() {
+        dialog.render(BrowserMenuViewState.Browser(newDownloadCount = 2))
+        dialog.render(BrowserMenuViewState.Browser(newDownloadCount = 0))
+
+        assertFalse(downloadsCountBadge().isVisible)
+    }
+
+    @Test
+    fun whenRenderNewTabPageMenuWithNewDownloadsThenDownloadsShowsTheirCount() {
+        dialog.render(BrowserMenuViewState.NewTabPage(newDownloadCount = 4))
+
+        assertEquals("4", downloadsCountBadge().text.toString())
+    }
+
+    @Test
+    fun whenRenderDuckAiMenuWithNewDownloadsThenDownloadsShowsTheirCount() {
+        dialog.render(BrowserMenuViewState.DuckAi(newDownloadCount = 5))
+
+        assertEquals("5", downloadsCountBadge().text.toString())
+    }
+
+    private fun downloadsCountBadge(): TextView =
+        dialog.downloadsMenuItem.findViewById(MobileR.id.countBadge)
 
     @Test
     fun whenDialogShownThenPeekHeightIsEightyPercentOfScreenHeight() {

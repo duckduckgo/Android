@@ -351,15 +351,6 @@ class DuckAiResponseAttentionTrackerImplTest {
     }
 
     @Test
-    fun `when the response wait wide event toggle is off then tracking continues`() {
-        duckChatFeature.sendDuckAiResponseWaitWideEvent().setRawStoredState(Toggle.State(enable = false))
-        promptInChat()
-        switchToOtherSite()
-
-        assertEquals(listOf("await t1 A"), effects)
-    }
-
-    @Test
     fun `when the gate turns off mid-response then the response is dropped`() {
         promptInChat()
         status("loading")

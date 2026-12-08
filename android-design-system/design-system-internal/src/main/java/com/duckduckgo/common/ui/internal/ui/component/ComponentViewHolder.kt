@@ -57,6 +57,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
 import coil3.compose.rememberAsyncImagePainter
 import com.airbnb.lottie.compose.LottieAnimation
@@ -103,6 +106,7 @@ import com.duckduckgo.common.ui.compose.text.DaxText
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.internal.R
 import com.duckduckgo.common.ui.internal.ui.setupThemedComposeView
+import com.duckduckgo.common.ui.isRebrandAreaEnabled
 import com.duckduckgo.common.ui.menu.PopupMenu
 import com.duckduckgo.common.ui.view.MessageCta
 import com.duckduckgo.common.ui.view.MessageCta.Message
@@ -340,6 +344,12 @@ sealed class ComponentViewHolder(val view: View) : RecyclerView.ViewHolder(view)
     ) : ComponentViewHolder(inflate(parent, R.layout.component_info_panel)) {
 
         init {
+            if (view.context.isRebrandAreaEnabled(CommonR.attr.daxRebrandInfoPanels)) {
+                view.findViewById<View>(R.id.info_panel_protections).isVisible = true
+                view.findViewById<View>(R.id.compose_label).updateLayoutParams<ConstraintLayout.LayoutParams> {
+                    topToBottom = R.id.info_panel_protections
+                }
+            }
             view.setupThemedComposeView(R.id.info_panel_tooltip_compose, isDarkTheme = isDarkTheme) {
                 DaxInfoPanel(
                     body = "This is a Tooltip Compose Info Panel, interesting information can be shown here",
@@ -371,6 +381,7 @@ sealed class ComponentViewHolder(val view: View) : RecyclerView.ViewHolder(view)
         private val isDarkTheme: Boolean,
     ) : ComponentViewHolder(inflate(parent, R.layout.component_remote_message)) {
         override fun bind(component: Component) {
+            val rebrandEnabled = view.context.isRebrandAreaEnabled(CommonR.attr.daxRebrandRmfCards)
             val smallMessage = Message(title = "Small Message", subtitle = "Body text goes here. This component doesn't have buttons")
             val bigSingleMessage = Message(
                 topIllustration = CommonR.drawable.announcement_96,
@@ -443,6 +454,25 @@ sealed class ComponentViewHolder(val view: View) : RecyclerView.ViewHolder(view)
             view.findViewById<MessageCta>(R.id.big_two_actions_update_remote_message).apply {
                 setMessage(bigTwoActionsUpdateMessage)
             }
+
+            bindRebrandTwoActions(
+                R.id.side_by_side_remote_message,
+                R.id.side_by_side_remote_message_compose,
+                bigTwoActionsMessage.copy(action = "Try DuckDuckGo Pro", action2 = "No"),
+                rebrandEnabled,
+            )
+            bindRebrandTwoActions(
+                R.id.long_primary_remote_message,
+                R.id.long_primary_remote_message_compose,
+                bigTwoActionsMessage.copy(action = "Subscribe to DuckDuckGo Pro", action2 = "No"),
+                rebrandEnabled,
+            )
+            bindRebrandTwoActions(
+                R.id.long_secondary_remote_message,
+                R.id.long_secondary_remote_message_compose,
+                bigTwoActionsMessage.copy(action = "Subscribe to DuckDuckGo Pro", action2 = "Remind me next week"),
+                rebrandEnabled,
+            )
 
             view.findViewById<MessageCta>(R.id.promo_single_remote_message).apply {
                 setMessage(promoSingleMessage)
@@ -577,6 +607,31 @@ sealed class ComponentViewHolder(val view: View) : RecyclerView.ViewHolder(view)
                     onDismissed = {
                         view.findViewById<ComposeView>(R.id.big_two_actions_server_image_remote_message_compose).gone()
                     },
+                    modifier = Modifier.padding(dimensionResource(CommonR.dimen.keyline_4)),
+                )
+            }
+        }
+        private fun bindRebrandTwoActions(
+            viewId: Int,
+            composeId: Int,
+            message: Message,
+            rebrandEnabled: Boolean,
+        ) {
+            val messageView = view.findViewById<MessageCta>(viewId)
+            val composeView = view.findViewById<ComposeView>(composeId)
+            messageView.isVisible = rebrandEnabled
+            composeView.isVisible = rebrandEnabled
+            if (!rebrandEnabled) return
+
+            messageView.setMessage(message)
+            composeView.setupThemedComposeView(isDarkTheme = isDarkTheme) {
+                DaxBigTwoActionsMessage(
+                    topIllustration = painterResource(CommonR.drawable.duckduckgo_96),
+                    title = "Compose Big Two Actions",
+                    body = message.subtitle,
+                    primaryAction = DaxAction(text = message.action, onClick = {}),
+                    secondaryAction = DaxAction(text = message.action2, onClick = {}),
+                    onDismissed = { composeView.gone() },
                     modifier = Modifier.padding(dimensionResource(CommonR.dimen.keyline_4)),
                 )
             }

@@ -34,7 +34,6 @@ import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
-import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.nativeinput.footer.FakeNativeInputFooterHost
@@ -76,8 +75,6 @@ class AttachmentPrivacyFooterPluginTest {
         com.duckduckgo.mobile.android.R.style.Theme_DuckDuckGo_Light,
     )
     private val feature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java, ioDispatcher = coroutineRule.testDispatcher)
-    private val inputState = MutableStateFlow(NativeInputState.zero().copy(hasAttachments = true))
-    private val stateProvider: NativeInputStateProvider = mock()
     private val hostContext = MutableStateFlow(duckAiContext())
     private val host = FakeNativeInputFooterHost(
         draft = NativeInputFooterDraft(hasImages = true, fileMimeTypes = emptyList(), selectedTool = null),
@@ -90,7 +87,6 @@ class AttachmentPrivacyFooterPluginTest {
 
     @Before
     fun setUp() {
-        whenever(stateProvider.state).thenReturn(inputState)
         feature.attachmentPrivacyDisclaimer().setRawStoredState(Toggle.State(enable = true))
         dataStore = PreferenceDataStoreFactory.create(
             scope = coroutineRule.testScope,
@@ -99,7 +95,6 @@ class AttachmentPrivacyFooterPluginTest {
         store = AttachmentPrivacyDisclaimerStore(dataStore)
         testee = AttachmentPrivacyFooterPlugin(
             duckChatFeature = feature,
-            stateProvider = stateProvider,
             store = store,
             pixels = pixels,
             browserNav = browserNav,
@@ -117,7 +112,7 @@ class AttachmentPrivacyFooterPluginTest {
 
     @Test
     fun whenNoAttachmentStagedThenFooterHidden() = runTest {
-        inputState.value = inputState.value.copy(hasAttachments = false)
+        hostContext.value = duckAiContext(hasUploadAttachments = false)
 
         testee.createFooter(context, hostContext, host).state.test {
             assertFalse(awaitItem().visible)
@@ -188,9 +183,9 @@ class AttachmentPrivacyFooterPluginTest {
             assertTrue(store.shown.first())
             expectNoEvents()
 
-            inputState.value = inputState.value.copy(hasAttachments = false)
+            hostContext.value = duckAiContext(hasUploadAttachments = false)
             assertFalse(awaitItem().visible)
-            inputState.value = inputState.value.copy(hasAttachments = true)
+            hostContext.value = duckAiContext()
             assertTrue(awaitItem().visible)
 
             hostContext.value = duckAiContext(promptSubmissions = 1)
@@ -252,6 +247,7 @@ class AttachmentPrivacyFooterPluginTest {
         isInputFocused: Boolean = true,
         promptSubmissions: Int = 0,
         inputContext: NativeInputState.InputContext = NativeInputState.InputContext.DUCK_AI,
+        hasUploadAttachments: Boolean = true,
     ) = NativeInputFooterContext(
         isDuckAiSelected = isDuckAiSelected,
         isEditing = isEditing,
@@ -259,5 +255,6 @@ class AttachmentPrivacyFooterPluginTest {
         isInputFocused = isInputFocused,
         inputContext = inputContext,
         promptSubmissions = promptSubmissions,
+        hasUploadAttachments = hasUploadAttachments,
     )
 }

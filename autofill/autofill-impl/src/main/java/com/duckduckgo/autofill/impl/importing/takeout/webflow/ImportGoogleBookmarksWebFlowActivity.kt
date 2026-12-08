@@ -30,7 +30,6 @@ import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.autofill.api.ImportFromGoogleLauncher.BookmarksImportParams
 import com.duckduckgo.autofill.impl.R
 import com.duckduckgo.autofill.impl.databinding.ActivityImportGoogleBookmarksWebflowBinding
-import com.duckduckgo.autofill.impl.importing.AutofillImportRedesignFeature
 import com.duckduckgo.autofill.impl.importing.takeout.webflow.ImportGoogleBookmarksViewModel.Command
 import com.duckduckgo.autofill.impl.importing.takeout.webflow.ImportGoogleBookmarksViewModel.ViewMode
 import com.duckduckgo.autofill.impl.importing.takeout.webflow.ImportGoogleBookmarksViewModel.ViewState
@@ -66,25 +65,14 @@ class ImportGoogleBookmarksWebFlowActivity :
     @Inject
     lateinit var importViewModelFactory: ImportGoogleBookmarksViewModel.Factory
 
-    @Inject
-    lateinit var importRedesignFeature: AutofillImportRedesignFeature
-
     val binding: ActivityImportGoogleBookmarksWebflowBinding by viewBinding()
 
     private val viewModel by viewModels<ImportGoogleBookmarksViewModel> {
-        ImportGoogleBookmarksViewModel.Factory.Provider(importViewModelFactory, getImportParams(), isRedesignEnabled)
+        ImportGoogleBookmarksViewModel.Factory.Provider(importViewModelFactory, getImportParams())
     }
-
-    private var isRedesignEnabled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // we keep the design the flow started with, so a remote flag update can't switch the UI mid-import after recreation
-        isRedesignEnabled = if (savedInstanceState?.containsKey(KEY_IS_REDESIGN_ENABLED) == true) {
-            savedInstanceState.getBoolean(KEY_IS_REDESIGN_ENABLED)
-        } else {
-            importRedesignFeature.self().isEnabled()
-        }
         enableTransparentEdgeToEdge()
         setContentView(binding.root)
         configureToolbar()
@@ -94,20 +82,10 @@ class ImportGoogleBookmarksWebFlowActivity :
         observeViewModel()
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(KEY_IS_REDESIGN_ENABLED, isRedesignEnabled)
-    }
-
     private fun configureEdgeToEdgeInsets() {
-        if (isRedesignEnabled) {
-            // we paint the status bar strip with the page color instead of the toolbar-colored scrim,
-            // so moving between the web flow and the progress and result screens has no visible seam
-            edgeToEdgeHandler.applyStatusBarAndHorizontalInsets(binding.root, installScrim = false)
-        } else {
-            edgeToEdgeHandler.applyHorizontalSystemBarInsets(binding.root)
-            edgeToEdgeHandler.applyStatusBarInsets(binding.includeToolbar.appBarLayout)
-        }
+        // we paint the status bar strip with the page color instead of the toolbar-colored scrim,
+        // so moving between the web flow and the progress and result screens has no visible seam
+        edgeToEdgeHandler.applyStatusBarAndHorizontalInsets(binding.root, installScrim = false)
         edgeToEdgeHandler.applyNavigationBarInsets(binding.fragmentContainer, drawBehindGestureNav = true)
     }
 
@@ -136,29 +114,19 @@ class ImportGoogleBookmarksWebFlowActivity :
             }
 
             is ViewMode.Success -> showResultFragment {
-                if (isRedesignEnabled) {
-                    ImportFinishedRedesignFragment.newInstanceSuccess(
-                        importedCount = viewState.viewMode.importedCount,
-                        params = getImportParams(),
-                    )
-                } else {
-                    ImportFinishedFragment.newInstanceSuccess(
-                        bookmarksImported = viewState.viewMode.importedCount,
-                    )
-                }
+                ImportFinishedRedesignFragment.newInstanceSuccess(
+                    importedCount = viewState.viewMode.importedCount,
+                    params = getImportParams(),
+                )
             }
 
             is ViewMode.Error -> showResultFragment {
-                if (isRedesignEnabled) {
-                    ImportFinishedRedesignFragment.newInstanceError(
-                        params = getImportParams(),
-                    )
-                } else {
-                    ImportFinishedFragment.newInstanceFailure(getString(R.string.importBookmarksErrorGenericMessage))
-                }
+                ImportFinishedRedesignFragment.newInstanceError(
+                    params = getImportParams(),
+                )
             }
         }
-        binding.includeToolbar.appBarLayout.isVisible = !isRedesignEnabled || viewState.viewMode is ViewMode.WebFlow
+        binding.includeToolbar.appBarLayout.isVisible = viewState.viewMode is ViewMode.WebFlow
         updateToolbarTitle(viewState.viewMode)
     }
 
@@ -180,13 +148,8 @@ class ImportGoogleBookmarksWebFlowActivity :
 
     private fun showProgressOverlay() {
         if (supportFragmentManager.findFragmentByTag(PROGRESS_OVERLAY_TAG) != null) return
-        val progressFragment = if (isRedesignEnabled) {
-            ImportGoogleBookmarksInProgressRedesignFragment.newInstance()
-        } else {
-            ImportGoogleBookmarksAutomationInProgressViewFragment.newInstance()
-        }
         supportFragmentManager.commit {
-            add(R.id.fragment_container, progressFragment, PROGRESS_OVERLAY_TAG)
+            add(R.id.fragment_container, ImportGoogleBookmarksInProgressRedesignFragment.newInstance(), PROGRESS_OVERLAY_TAG)
         }
     }
 
@@ -212,7 +175,7 @@ class ImportGoogleBookmarksWebFlowActivity :
             )
             viewModel.onWebFlowFinished(importResult)
         }
-        supportFragmentManager.setFragmentResultListener(ImportFinishedFragment.RESULT_KEY_DONE, this) { _, _ ->
+        supportFragmentManager.setFragmentResultListener(ImportFinishedRedesignFragment.RESULT_KEY_DONE, this) { _, _ ->
             viewModel.onResultScreenDoneClicked()
         }
     }
@@ -236,15 +199,13 @@ class ImportGoogleBookmarksWebFlowActivity :
         }
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
-        if (isRedesignEnabled) {
-            val pageBackground = getColorFromAttr(CommonR.attr.daxColorSurfaceTertiary)
-            binding.root.setBackgroundColor(pageBackground)
-            binding.includeToolbar.appBarLayout.setBackgroundColor(pageBackground)
-            binding.includeToolbar.toolbar.setBackgroundColor(pageBackground)
-        }
-        // the redesign starts without a toolbar, and we can't wait for the first view state because it may arrive after the first frame
-        binding.includeToolbar.appBarLayout.isVisible = !isRedesignEnabled
-        binding.includeToolbar.topBrowserOutlineStroke.isVisible = !isRedesignEnabled
+        val pageBackground = getColorFromAttr(CommonR.attr.daxColorSurfaceTertiary)
+        binding.root.setBackgroundColor(pageBackground)
+        binding.includeToolbar.appBarLayout.setBackgroundColor(pageBackground)
+        binding.includeToolbar.toolbar.setBackgroundColor(pageBackground)
+        // the flow starts without a toolbar, and we can't wait for the first view state because it may arrive after the first frame
+        binding.includeToolbar.appBarLayout.isVisible = false
+        binding.includeToolbar.topBrowserOutlineStroke.isVisible = false
     }
 
     private fun updateToolbarTitle(viewMode: ViewMode) {
@@ -273,7 +234,6 @@ class ImportGoogleBookmarksWebFlowActivity :
         private const val WEB_FLOW_TAG = "web_flow"
         private const val RESULT_TAG = "result"
         private const val PROGRESS_OVERLAY_TAG = "progress_overlay"
-        private const val KEY_IS_REDESIGN_ENABLED = "is_redesign_enabled"
         private const val UNKNOWN_LAUNCH_SOURCE = "unknown"
     }
 }

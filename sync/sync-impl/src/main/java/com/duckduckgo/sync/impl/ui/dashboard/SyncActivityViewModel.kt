@@ -17,15 +17,15 @@
 package com.duckduckgo.sync.impl.ui.dashboard
 
 import android.content.Context
+import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.app.di.AppCoroutineScope
-import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
-import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.settings.api.SettingsPageFeature
 import com.duckduckgo.sync.api.SyncAutoRestore
 import com.duckduckgo.sync.api.SyncState.OFF
@@ -40,7 +40,12 @@ import com.duckduckgo.sync.impl.Result.Success
 import com.duckduckgo.sync.impl.SyncAccountRepository
 import com.duckduckgo.sync.impl.SyncAuthCode
 import com.duckduckgo.sync.impl.SyncFeatureToggle
+import com.duckduckgo.sync.impl.auditlog.AuditLogCheckStateStore
 import com.duckduckgo.sync.impl.auditlog.LoginAuditLogFeature
+import com.duckduckgo.sync.impl.auditlog.NewLoginNotificationPermission
+import com.duckduckgo.sync.impl.auditlog.NewLoginNotificationPermission.Step
+import com.duckduckgo.sync.impl.auditlog.NewLoginNotificationSetting
+import com.duckduckgo.sync.impl.auditlog.NewLoginNotifier
 import com.duckduckgo.sync.impl.auth.AuthPrompt
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Request
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
@@ -51,13 +56,15 @@ import com.duckduckgo.sync.impl.onSuccess
 import com.duckduckgo.sync.impl.pixels.SyncAccountOperation
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
+import com.duckduckgo.sync.impl.pixels.SyncPixels.ConnectMethod
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TurnOffOption
 import com.duckduckgo.sync.impl.promotion.SyncGetOnOtherPlatformsLaunchSource
 import com.duckduckgo.sync.impl.promotion.SyncGetOnOtherPlatformsLaunchSource.SOURCE_PROMOTION_BOOKMARK_ADDED_DIALOG
 import com.duckduckgo.sync.impl.promotion.SyncGetOnOtherPlatformsLaunchSource.SOURCE_SYNC_DISABLED
 import com.duckduckgo.sync.impl.promotion.SyncGetOnOtherPlatformsLaunchSource.SOURCE_SYNC_ENABLED
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.AskDeleteServerData
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.AskEditDevice
 import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityViewModel.Command.AskTurnOffSync
@@ -75,7 +82,11 @@ import com.duckduckgo.sync.impl.ui.dashboard.SyncDeviceListItem.SyncedDevice
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl
 import com.duckduckgo.sync.impl.ui.toAutoRestorePixelSource
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedFactory
+import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -84,8 +95,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -96,10 +111,9 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import logcat.logcat
 import java.io.File
-import javax.inject.Inject
 
-@ContributesViewModel(ActivityScope::class)
-class SyncActivityViewModel @Inject constructor(
+class SyncActivityViewModel @AssistedInject constructor(
+    @Assisted private val screenLaunchSource: String,
     private val deviceAuthenticator: SyncDeviceAuthenticator,
     private val recoveryCodePDF: RecoveryCodePDF,
     private val clipboard: ClipboardInteractor,
@@ -115,11 +129,17 @@ class SyncActivityViewModel @Inject constructor(
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val syncSetupWideEvent: SyncSetupWideEvent,
     private val loginAuditLogFeature: LoginAuditLogFeature,
+    private val auditLogStateStore: AuditLogCheckStateStore,
+    private val newLoginNotifier: NewLoginNotifier,
+    private val newLoginNotificationPermission: NewLoginNotificationPermission,
+    private val newLoginNotificationSetting: NewLoginNotificationSetting,
 ) : ViewModel() {
 
     private val syncStateObserverJob = ConflatedJob()
     private val backgroundRefreshJob = ConflatedJob()
     private val fetchDevicesJob = ConflatedJob()
+    private val newDeviceBannerJob = ConflatedJob()
+    private val newLoginNotificationsJob = ConflatedJob()
 
     // @Volatile because loadAutoRestoreState() writes these on the IO dispatcher while
     // onScreenExit() reads them from a different coroutine launched on the IO dispatcher.
@@ -135,10 +155,14 @@ class SyncActivityViewModel @Inject constructor(
     // It lives outside viewState because signedOutState() would reset it.
     private val isContentHidden = MutableStateFlow(false)
 
+    private val newDeviceBanner = MutableStateFlow<NewDeviceBanner?>(null)
+
+    private val newLoginNotifications = MutableStateFlow<NewLoginNotificationsLoad>(NewLoginNotificationsLoad.Loading)
+
     val authPrompts: StateFlow<AuthPrompt?> = deviceAuthenticator.currentPrompt
 
-    init {
-        syncPixels.fireSyncSettingsShown()
+    fun onScreenOpened() {
+        syncPixels.fireSyncSettingsShown(screenLaunchSource)
     }
 
     fun commands(): Flow<Command> = command.receiveAsFlow().onStart {
@@ -150,6 +174,14 @@ class SyncActivityViewModel @Inject constructor(
             observeState()
         }.combine(isContentHidden) { state, isContentHidden ->
             state.copy(isContentHidden = isContentHidden)
+        }.combine(newDeviceBanner) { state, banner ->
+            state.copy(newDeviceBanner = banner)
+        }.combine(newLoginNotifications) { state, load ->
+            val notifications = (load as? NewLoginNotificationsLoad.Loaded)?.state
+            state.copy(
+                newLoginNotifications = notifications,
+                showNotifyMe = state.showAccount && load is NewLoginNotificationsLoad.Loaded && notifications == null,
+            )
         }.flowOn(dispatchers.io())
 
     private fun observeState() {
@@ -165,13 +197,50 @@ class SyncActivityViewModel @Inject constructor(
                 } else {
                     updateSignedInState()
                 }
+                refreshNewLoginNotifications()
             }.onStart {
+                refreshNewLoginNotifications()
                 initViewStateThisDeviceState()
                 fetchRemoteDevices()
                 syncEngine.triggerSync(FEATURE_READ)
                 schedulePeriodicRefresh()
             }.flowOn(dispatchers.io())
             .launchIn(viewModelScope)
+        observeNewDeviceBanner()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeNewDeviceBanner() {
+        // Sign-out clears the pending logins without the store's flow emitting, so start again on each sign-in and sign-out.
+        newDeviceBannerJob += syncStateMonitor.syncState()
+            .map { it != OFF }
+            .distinctUntilChanged()
+            .flatMapLatest { newDeviceBannerUpdates() }
+            .onEach { newDeviceBanner.value = it }
+            .flowOn(dispatchers.io())
+            .launchIn(viewModelScope)
+    }
+
+    private suspend fun newDeviceBannerUpdates(): Flow<NewDeviceBanner?> {
+        val canShow = syncAccountRepository.isSignedIn() && loginAuditLogFeature.isNotificationEnabled()
+        if (!canShow) return flowOf(null)
+        return auditLogStateStore.pendingLogins().map { NewDeviceBanner.from(it) }
+    }
+
+    private fun refreshNewLoginNotifications() {
+        newLoginNotificationsJob += viewModelScope.launch(dispatchers.io()) {
+            newLoginNotifications.value = NewLoginNotificationsLoad.Loaded(loadNewLoginNotifications())
+        }
+    }
+
+    private suspend fun loadNewLoginNotifications(): NewLoginNotificationsViewState? {
+        if (!syncAccountRepository.isSignedIn() || !loginAuditLogFeature.isNotificationEnabled()) return null
+        val enabled = newLoginNotificationSetting.isEnabled()
+        val canPost = newLoginNotificationPermission.canPost()
+        return NewLoginNotificationsViewState(
+            switchOn = enabled && canPost,
+            showCard = enabled && !canPost && !newLoginNotificationSetting.isCardDismissed(),
+        )
     }
 
     private fun schedulePeriodicRefresh() {
@@ -250,6 +319,19 @@ class SyncActivityViewModel @Inject constructor(
         val isThisDeviceSyncing: Boolean = false,
         val isContentHidden: Boolean = false,
         val showDeviceActivity: Boolean = false,
+        val newDeviceBanner: NewDeviceBanner? = null,
+        val newLoginNotifications: NewLoginNotificationsViewState? = null,
+        val showNotifyMe: Boolean = false,
+    )
+
+    private sealed interface NewLoginNotificationsLoad {
+        data object Loading : NewLoginNotificationsLoad
+        data class Loaded(val state: NewLoginNotificationsViewState?) : NewLoginNotificationsLoad
+    }
+
+    data class NewLoginNotificationsViewState(
+        val switchOn: Boolean,
+        val showCard: Boolean,
     )
 
     sealed class SetupFlows {
@@ -258,12 +340,17 @@ class SyncActivityViewModel @Inject constructor(
     }
 
     sealed class Command {
-        data object SyncWithAnotherDevice : Command()
-        data object AddAnotherDevice : Command()
-        data class DeepLinkIntoSetup(val barcodeSyncUrl: SyncBarcodeUrl, val isSignedIn: Boolean) : Command()
-        data class AskSetupSyncDeepLink(val syncBarcodeUrl: SyncBarcodeUrl) : Command()
-        data object IntroCreateAccount : Command()
-        data object IntroRecoverSyncData : Command()
+        data class SyncWithAnotherDevice(val launchSource: String) : Command()
+        data class AddAnotherDevice(val launchSource: String) : Command()
+        data class DeepLinkIntoSetup(
+            val barcodeSyncUrl: SyncBarcodeUrl,
+            val isSignedIn: Boolean,
+            val launchSource: String,
+        ) : Command()
+
+        data class AskSetupSyncDeepLink(val syncBarcodeUrl: SyncBarcodeUrl, val launchSource: String) : Command()
+        data class IntroCreateAccount(val launchSource: String) : Command()
+        data class IntroRecoverSyncData(val launchSource: String) : Command()
         data class AskTurnOffSync(
             val thisDevice: ConnectedDevice,
             val allDevices: List<ConnectedDevice>,
@@ -287,71 +374,90 @@ class SyncActivityViewModel @Inject constructor(
         data class LaunchSyncGetOnOtherPlatforms(val source: SyncGetOnOtherPlatformsLaunchSource) : Command()
         data class LaunchLearnMore(val url: String) : Command()
         data object LaunchDeviceActivity : Command()
-        data class ShowPreviousSessionReady(val syncEntryPoint: SyncEntryPoint) : Command()
+        data object RequestNotificationPermission : Command()
+        data object AskOpenNotificationSettings : Command()
+        data class OpenNotificationSettings(val intent: Intent) : Command()
+        data class ShowPreviousSessionReady(val syncEntryPoint: SyncEntryPoint, val launchSource: String) : Command()
         data class LaunchOriginalFlow(
             val syncEntryPoint: SyncEntryPoint,
             val isAuthRequired: Boolean,
+            val launchSource: String,
         ) : Command()
     }
 
     fun onSyncWithAnotherDevice() {
+        startSyncWithAnotherDevice(screenLaunchSource)
+    }
+
+    private fun startSyncWithAnotherDevice(launchSource: String) {
+        syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
+        syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
         viewModelScope.launch(dispatchers.io()) {
             if (syncAutoRestore.canRestore()) {
-                command.send(ShowPreviousSessionReady(SyncEntryPoint.ADD_DEVICE))
+                command.send(ShowPreviousSessionReady(SyncEntryPoint.ADD_DEVICE, launchSource))
             } else {
-                withAuthentication(AuthenticationSource.SETTINGS_NOT_SYNCED) {
-                    command.send(Command.SyncWithAnotherDevice)
+                withAuthentication(AuthenticationSource.SETTINGS_NOT_SYNCED, pairing = true) {
+                    command.send(Command.SyncWithAnotherDevice(launchSource))
                 }
             }
         }
     }
 
     fun onAddAnotherDevice() {
+        startAddAnotherDevice(screenLaunchSource)
+    }
+
+    private fun startAddAnotherDevice(launchSource: String) {
+        syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
+        syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.MULTI_DEVICE)
         viewModelScope.launch {
-            withAuthentication(AuthenticationSource.SETTINGS_SYNCED) {
-                command.send(Command.AddAnotherDevice)
+            withAuthentication(AuthenticationSource.SETTINGS_SYNCED, pairing = true) {
+                command.send(Command.AddAnotherDevice(launchSource))
             }
         }
     }
 
-    fun onSyncThisDevice(launchSource: SyncLaunchSource = SyncLaunchSource.Other) {
+    fun onSyncThisDevice() {
         syncPixels.fireBackupThisDeviceTapped()
-        startSyncThisDevice(launchSource)
+        startSyncThisDevice(screenLaunchSource)
     }
 
-    private fun startSyncThisDevice(launchSource: SyncLaunchSource) {
+    private fun startSyncThisDevice(launchSource: String) {
         viewState.update { it.setThisDeviceSyncInProgress() }
         viewModelScope.launch(dispatchers.io()) {
-            syncSetupWideEvent.onFlowStarted(launchSource)
+            syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.SINGLE_DEVICE)
+            syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.SINGLE_DEVICE)
             if (syncAutoRestore.canRestore()) {
-                command.send(ShowPreviousSessionReady(SyncEntryPoint.SYNC_NEW_ACCOUNT))
+                command.send(ShowPreviousSessionReady(SyncEntryPoint.SYNC_NEW_ACCOUNT, launchSource))
             } else {
-                command.send(IntroCreateAccount)
+                command.send(IntroCreateAccount(launchSource))
             }
         }
     }
 
     fun onRecoverYourSyncedData() {
+        val launchSource = screenLaunchSource
+        syncSetupWideEvent.onFlowStarted(launchSource, SetupMode.RECOVERY)
+        syncSetupWideEvent.onUnifiedFlowStarted(launchSource, SetupMode.RECOVERY)
         syncPixels.fireRecoverSyncDataTapped()
         viewModelScope.launch(dispatchers.io()) {
             if (syncAutoRestore.canRestore()) {
-                command.send(ShowPreviousSessionReady(SyncEntryPoint.RECOVER_SYNCED_DATA))
+                command.send(ShowPreviousSessionReady(SyncEntryPoint.RECOVER_SYNCED_DATA, launchSource))
             } else {
                 syncPixels.fireAutoRestoreSettingsManualRecoveryShown()
-                command.send(Command.IntroRecoverSyncData)
+                command.send(Command.IntroRecoverSyncData(launchSource))
             }
         }
     }
 
-    fun onContinueSetupAfterSkipRestore(syncEntryPoint: SyncEntryPoint?) {
-        if (syncEntryPoint == null) return
+    fun onContinueSetupAfterSkipRestore(syncEntryPoint: SyncEntryPoint, launchSource: String) {
         viewModelScope.launch(dispatchers.io()) {
             val source = syncEntryPoint.toAutoRestorePixelSource()
             when (val result = syncAutoRestoreManager.clearAutoRestoreData()) {
                 is Success -> {
                     syncPixels.fireAutoRestorePreservedAccountCleared(source)
                     // We only get here after the previous session screen authenticated the user, so we don't ask again.
-                    command.send(Command.LaunchOriginalFlow(syncEntryPoint, isAuthRequired = false))
+                    command.send(Command.LaunchOriginalFlow(syncEntryPoint, isAuthRequired = false, launchSource))
                 }
                 is Error -> {
                     viewState.update { it.setThisDeviceSyncIdle() }
@@ -360,6 +466,7 @@ class SyncActivityViewModel @Inject constructor(
                         errorCode = result.code.toString(),
                         errorMessage = result.reason,
                     )
+                    syncSetupWideEvent.onUnifiedSessionRestoreFailed(SetupFailureReason.LOCAL_STORAGE_FAILED)
                     command.send(ShowError(R.string.sync_general_error, result.reason))
                 }
             }
@@ -406,10 +513,13 @@ class SyncActivityViewModel @Inject constructor(
         showAccountDetailsIfNeeded()
     }
 
+    fun onPairingDismissed() {
+        syncSetupWideEvent.onUnifiedUserClosed()
+    }
+
     fun onConnectionCancelled() {
-        viewModelScope.launch {
-            syncSetupWideEvent.onFlowCancelled()
-        }
+        onPairingDismissed()
+        syncSetupWideEvent.onFlowCancelled()
         showAccountDetailsIfNeeded()
     }
 
@@ -644,6 +754,60 @@ class SyncActivityViewModel @Inject constructor(
         }
     }
 
+    fun onNewDeviceBannerReviewClicked() {
+        onDeviceActivityClicked()
+    }
+
+    fun onNewDeviceBannerCloseClicked() {
+        val shown = newDeviceBanner.value?.entryIds ?: return
+        viewModelScope.launch(dispatchers.io()) {
+            // Only the logins on screen: one found while the user tapped Close must still show.
+            auditLogStateStore.update { state -> state.copy(pendingLogins = state.pendingLogins.filterNot { it.entryId in shown }) }
+            newLoginNotifier.cancel()
+        }
+    }
+
+    fun onNewLoginNotificationsToggled(enabled: Boolean, shouldShowRationale: Boolean) {
+        viewModelScope.launch(dispatchers.io()) {
+            newLoginNotificationSetting.setEnabled(enabled)
+            if (enabled) {
+                when (newLoginNotificationPermission.nextStep(shouldShowRationale)) {
+                    Step.NONE -> Unit
+                    Step.REQUEST_PERMISSION -> command.send(Command.RequestNotificationPermission)
+                    Step.OPEN_SETTINGS -> command.send(Command.AskOpenNotificationSettings)
+                }
+            }
+            refreshNewLoginNotifications()
+        }
+    }
+
+    fun onOpenNotificationSettingsConfirmed() {
+        viewModelScope.launch(dispatchers.io()) {
+            command.send(Command.OpenNotificationSettings(newLoginNotificationPermission.settingsIntent()))
+        }
+    }
+
+    fun onEnableNotificationsClicked(shouldShowRationale: Boolean) {
+        viewModelScope.launch(dispatchers.io()) {
+            when (newLoginNotificationPermission.nextStep(shouldShowRationale)) {
+                Step.NONE -> refreshNewLoginNotifications()
+                Step.REQUEST_PERMISSION -> command.send(Command.RequestNotificationPermission)
+                Step.OPEN_SETTINGS -> command.send(Command.OpenNotificationSettings(newLoginNotificationPermission.settingsIntent()))
+            }
+        }
+    }
+
+    fun onEnableNotificationsCardCloseClicked() {
+        viewModelScope.launch(dispatchers.io()) {
+            newLoginNotificationSetting.dismissCard()
+            refreshNewLoginNotifications()
+        }
+    }
+
+    fun onNotificationPermissionResult() {
+        refreshNewLoginNotifications()
+    }
+
     fun onLearnMoreClicked() {
         viewModelScope.launch {
             command.send(Command.LaunchLearnMore(LEARN_MORE_URL))
@@ -679,11 +843,13 @@ class SyncActivityViewModel @Inject constructor(
     private suspend fun withAuthentication(
         source: AuthenticationSource,
         request: Request = Request(),
+        pairing: Boolean = false,
         action: suspend () -> Unit,
     ) {
         // We show the settings because the prompt would otherwise appear over a blank screen.
         isContentHidden.value = false
         val response = deviceAuthenticator.authenticate(source, request)
+        if (pairing && response !is Response.Allowed) syncSetupWideEvent.onUnifiedUserClosed()
 
         when (response) {
             is Response.Allowed -> action()
@@ -733,52 +899,68 @@ class SyncActivityViewModel @Inject constructor(
                 logcat { "Sync-setup: failed to parse setup URL $setupUrl" }
                 return@launch
             }
+            syncSetupWideEvent.onFlowStarted(screenLaunchSource, SetupMode.MULTI_DEVICE)
+            syncSetupWideEvent.onUnifiedFlowStarted(screenLaunchSource, SetupMode.MULTI_DEVICE)
+            syncSetupWideEvent.onUnifiedCodeInputStarted(ConnectMethod.LINK)
             when (parsed.protocolVersion) {
                 SyncBarcodeUrl.ProtocolVersion.V1 -> {
                     // V1 URL-based sync setup only accepts exchange codes
                     if (syncAccountRepository.parseSyncAuthCode(setupUrl) !is SyncAuthCode.Exchange) {
+                        syncSetupWideEvent.onUnifiedCodeRejected()
                         logcat { "Sync-setup: v1 deep-link URL does not carry an exchange code; ignoring silently" }
                         return@launch
                     }
-                    command.send(Command.AskSetupSyncDeepLink(parsed))
+                    syncSetupWideEvent.onUnifiedConfirmationScreenShown()
+                    command.send(Command.AskSetupSyncDeepLink(parsed, screenLaunchSource))
                 }
                 SyncBarcodeUrl.ProtocolVersion.V2 -> {
                     // V2 exchanges have their own user confirmation built into the protocol
                     // (the Joiner/Host confirmation surfaced by the runner)
                     logcat { "Sync-setup: v2 deep link; bypassing legacy confirmation dialog" }
-                    withAuthentication(AuthenticationSource.DEEP_LINK, DEEP_LINK_AUTH_REQUEST) {
-                        command.send(Command.DeepLinkIntoSetup(parsed, syncAccountRepository.isSignedIn()))
+                    withAuthentication(AuthenticationSource.DEEP_LINK, DEEP_LINK_AUTH_REQUEST, pairing = true) {
+                        command.send(Command.DeepLinkIntoSetup(parsed, syncAccountRepository.isSignedIn(), screenLaunchSource))
                     }
                 }
             }
         }
     }
 
-    fun processSyncWithDesktopDeepLink(launchSource: SyncLaunchSource) {
+    /**
+     * Starts the Sync flow and returns whether the settings start hidden. Only creating an account opens without the settings
+     * behind it; adding a device and joining an account open over them. The real decision waits for the account read below,
+     * so we go by the cached sign-in state and hide when it isn't known yet. We return the value so the caller can apply it
+     * on the first frame, before the view state arrives.
+     */
+    fun processSourceDeepLink(joinExistingAccount: Boolean, offerDesktopApp: Boolean): Boolean {
+        val hidesContent = !joinExistingAccount && syncAccountRepository.cachedIsSignedIn() != true
+        isContentHidden.value = hidesContent
         viewModelScope.launch(dispatchers.io()) {
-            if (syncAccountRepository.isSignedIn()) {
-                command.send(Command.AskSyncWithDesktop)
-            } else {
-                processSourceDeepLink(launchSource)
-            }
-        }
-    }
-
-    fun processSourceDeepLink(launchSource: SyncLaunchSource) {
-        isContentHidden.value = launchSource !in MULTI_DEVICE_PROMOTIONS
-        viewModelScope.launch(dispatchers.io()) {
+            val isSignedIn = syncAccountRepository.isSignedIn()
+            val setupFlow = if (joinExistingAccount) SetupFlows.SignInFlow else SetupFlows.CreateAccountFlow
             when {
-                syncAccountRepository.isSignedIn() -> onAddAnotherDevice()
-                SetupFlows.CreateAccountFlow in disabledSetupFlows() -> isContentHidden.value = false
-                else -> startSyncThisDevice(launchSource)
+                isSignedIn && offerDesktopApp -> {
+                    // We show the settings because the sheet would otherwise appear over a blank screen.
+                    isContentHidden.value = false
+                    command.send(Command.AskSyncWithDesktop)
+                }
+                isSignedIn -> startAddAnotherDevice(screenLaunchSource)
+                setupFlow in disabledSetupFlows() -> isContentHidden.value = false
+                joinExistingAccount -> startSyncWithAnotherDevice(screenLaunchSource)
+                else -> startSyncThisDevice(screenLaunchSource)
             }
         }
+        return hidesContent
     }
 
-    fun onUserAgreedToDeepLinkIntoSync(barcodeSyncUrl: SyncBarcodeUrl) {
+    fun onUserDeclinedDeepLinkIntoSync() {
+        syncSetupWideEvent.onUnifiedConfirmationDeclined()
+    }
+
+    fun onUserAgreedToDeepLinkIntoSync(barcodeSyncUrl: SyncBarcodeUrl, launchSource: String) {
+        syncSetupWideEvent.onUnifiedConfirmationAccepted()
         viewModelScope.launch(dispatchers.io()) {
-            withAuthentication(AuthenticationSource.DEEP_LINK, DEEP_LINK_AUTH_REQUEST) {
-                command.send(Command.DeepLinkIntoSetup(barcodeSyncUrl, syncAccountRepository.isSignedIn()))
+            withAuthentication(AuthenticationSource.DEEP_LINK, DEEP_LINK_AUTH_REQUEST, pairing = true) {
+                command.send(Command.DeepLinkIntoSetup(barcodeSyncUrl, syncAccountRepository.isSignedIn(), launchSource))
             }
         }
     }
@@ -791,11 +973,21 @@ class SyncActivityViewModel @Inject constructor(
         )
         private const val LEARN_MORE_URL =
             "https://duckduckgo.com/duckduckgo-help-pages/sync-and-backup/recovery-codes-and-troubleshooting#data-expiration"
+    }
 
-        val MULTI_DEVICE_PROMOTIONS = setOf(
-            SyncLaunchSource.PromotionBookmarksMultiDevice,
-            SyncLaunchSource.PromotionPasswordsMultiDevice,
-            SyncLaunchSource.PromotionBookmarkAddedDialogMultiDevice,
-        )
+    @AssistedFactory
+    interface Factory {
+        fun create(screenLaunchSource: String): SyncActivityViewModel
+
+        class Provider(
+            private val assistedFactory: Factory,
+            private val screenLaunchSource: String,
+        ) : ViewModelProvider.Factory {
+
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return assistedFactory.create(screenLaunchSource) as T
+            }
+        }
     }
 }

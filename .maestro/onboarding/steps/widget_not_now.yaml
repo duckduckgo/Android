@@ -1,0 +1,5 @@
+appId: com.duckduckgo.mobile.android
+---
+- assertVisible:
+    id: "widgetPromptTitle"
+- tapOn: "Not Now"

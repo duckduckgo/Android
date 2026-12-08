@@ -17,10 +17,13 @@
 package com.duckduckgo.duckchat.impl.contextual
 
 import androidx.lifecycle.ViewModel
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.duckchat.impl.DuckChatConstants.PDF_MIME_TYPE
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
+import com.duckduckgo.duckchat.impl.models.modelSourceFor
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
@@ -54,6 +57,8 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
     private val inputOutcomeTracker: InputOutcomeTracker,
     private val entryWideEvent: DuckAiEntryWideEvent,
+    private val duckChatFeature: DuckChatFeature,
+    private val browserMode: BrowserMode,
 ) : ViewModel() {
 
     data class ViewState(
@@ -124,13 +129,13 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     /** A suggested prompt was picked; suggestions are page-specific, so attach the context before submit. */
     fun onSuggestionSubmitted(prompt: NativeInputPrompt) {
         if (_viewState.value.attachedContext == null && !hasTextSelections()) latestValidPageContext?.let { attach(it) }
-        fireUnifiedInputPromptSubmitted()
+        fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
         submit(prompt, carriesTermsConsent = false)
     }
 
     fun onSummarizeSubmitted(prompt: NativeInputPrompt) {
-        fireUnifiedInputPromptSubmitted()
+        fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
         submit(prompt, carriesTermsConsent = false)
     }
@@ -139,11 +144,23 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         submit(prompt, voice = voice)
     }
 
-    private fun fireUnifiedInputPromptSubmitted() {
+    // Falls back to the global selection exactly like the sheet does for the request, so the pixels report what is sent.
+    // These are only offered on the entry, so each one starts a new chat; the sheet drops the tab's pick on open, so there
+    // is never an onboarding model.
+    private fun fireUnifiedInputPromptSubmitted(prompt: NativeInputPrompt) {
+        val sentModelId = prompt.modelId ?: modelManager.getSelectedModelId()
+        val sentReasoningEffort = prompt.reasoningEffort ?: modelManager.getResolvedReasoningEffort()
+        val modelSource = modelSourceFor(
+            isResetEnabled = duckChatFeature.resetModelForNewChats().isEnabled(),
+            global = modelManager.modelState.value,
+            onboardingModelId = null,
+            sentModelId = sentModelId,
+            sentReasoningEffort = sentReasoningEffort,
+        )
         duckChatPixels.firePromptSubmitted(
             selectedTool = "none",
-            modelId = modelManager.getSelectedModelId(),
-            reasoningEffort = modelManager.getResolvedReasoningEffort(),
+            modelId = sentModelId,
+            reasoningEffort = sentReasoningEffort,
             hasImageAttachment = false,
             hasFileAttachment = false,
             hasText = true,
@@ -152,6 +169,8 @@ class DuckChatContextualEntryViewModel @Inject constructor(
             tabId = tabId,
             pageType = DuckChatPixelPageType.CONTEXTUAL,
             addressBarEntryPoint = null,
+            modelSource = modelSource,
+            browserMode = browserMode,
         )
     }
 
