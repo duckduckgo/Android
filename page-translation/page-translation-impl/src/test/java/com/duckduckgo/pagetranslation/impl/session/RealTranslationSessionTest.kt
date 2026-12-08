@@ -239,13 +239,28 @@ class RealTranslationSessionTest {
         downloadStates.value = LanguagePackDownloadState.Downloaded
         runCurrent()
 
-        verify(pixel).fire(
+        verify(pixel).enqueueFire(
             PageTranslationPixelNames.VIEWPORT_TRANSLATED,
             mapOf("pair" to PAIR.key, "duration" to "2-3", "engine" to "cold", "units" to "0-100"),
         )
-        verify(pixel).fire(
+        verify(pixel).enqueueFire(
             PageTranslationPixelNames.PAGE_TRANSLATED,
             mapOf("pair" to PAIR.key, "duration" to "10-20", "engine" to "cold", "units" to "0-100", "coverage" to "100"),
+        )
+    }
+
+    @Test
+    fun reportTheWholePageUnitsWithTheViewport() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true)) + List(150) { createPlainUnit(it + 1, "b") }
+        messaging.applyReply = { PageReply.Replied(it.size) }
+
+        translate()
+
+        verify(pixel).enqueueFire(
+            org.mockito.kotlin.eq(PageTranslationPixelNames.VIEWPORT_TRANSLATED),
+            org.mockito.kotlin.argThat { get("units") == "100-500" },
+            any(),
+            any(),
         )
     }
 
@@ -257,7 +272,7 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(Translated, state.value)
-        verify(pixel).fire(
+        verify(pixel).enqueueFire(
             PageTranslationPixelNames.PAGE_TRANSLATED,
             mapOf("pair" to PAIR.key, "duration" to "0-5", "engine" to "cold", "units" to "0-100", "coverage" to "0-90"),
         )
@@ -270,7 +285,7 @@ class RealTranslationSessionTest {
 
         translate()
 
-        verify(pixel).fire(
+        verify(pixel).enqueueFire(
             PageTranslationPixelNames.PAGE_TRANSLATED,
             mapOf("pair" to PAIR.key, "duration" to "0-5", "engine" to "cold", "units" to "0-100", "coverage" to "90-100"),
         )
@@ -355,8 +370,8 @@ class RealTranslationSessionTest {
         translate()
 
         assertTrue(failures.isEmpty())
-        verify(pixel, never()).fire(org.mockito.kotlin.eq(PageTranslationPixelNames.VIEWPORT_TRANSLATED), any(), any(), any())
-        verify(pixel, never()).fire(org.mockito.kotlin.eq(PageTranslationPixelNames.PAGE_TRANSLATED), any(), any(), any())
+        verify(pixel, never()).enqueueFire(org.mockito.kotlin.eq(PageTranslationPixelNames.VIEWPORT_TRANSLATED), any(), any(), any())
+        verify(pixel, never()).enqueueFire(org.mockito.kotlin.eq(PageTranslationPixelNames.PAGE_TRANSLATED), any(), any(), any())
         assertTrue(states.filterIsInstance<Translating>().none { it.progress.isNaN() })
         assertEquals(Idle, state.value)
     }

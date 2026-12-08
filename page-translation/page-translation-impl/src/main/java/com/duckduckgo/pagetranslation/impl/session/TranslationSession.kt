@@ -295,7 +295,7 @@ class RealTranslationSession(
             queue.advance(batch)
             currentCoroutineContext().ensureActive()
             if (queue.next == queue.viewportSize && queue.written > 0) {
-                temperature?.let { pixels.viewportTranslated(pair, packReady.elapsedNow(), it.pixelValue, queue.done) }
+                temperature?.let { pixels.viewportTranslated(pair, packReady.elapsedNow(), it.pixelValue, queue.total) }
             }
             reportProgress()
         }

@@ -187,7 +187,7 @@ class LanguagePackDownloadWorkerTest {
 
         assertEquals(Result.success(), createWorker().doWork())
 
-        verify(pixel).fire(PageTranslationPixelNames.DOWNLOAD_COMPLETED, mapOf("pair" to PAIR.key, "duration" to "0-2"))
+        verify(pixel).enqueueFire(PageTranslationPixelNames.DOWNLOAD_COMPLETED, mapOf("pair" to PAIR.key, "duration" to "0-2"))
         verify(fetcher).fetch(eq(BASE_URL), eq(MODEL), eq(context.filesDir.resolve(STAGING_PATH)), any())
         verify(installer).install(eq(PAIR), eq(MODEL), eq(context.filesDir.resolve(STAGING_PATH)), any())
         assertTrue(context.filesDir.resolve(PACK_PATH).exists())
