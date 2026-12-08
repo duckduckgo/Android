@@ -93,7 +93,7 @@ class RealTranslationEngineTest {
     fun detectNothingWhenNoLanguageIsFound() = runEngineTest {
         library.detection = LanguageResult(language = null, isReliable = false, topLanguages = emptyList())
 
-        assertNull(call { engine.detectLanguage("1234", visible) })
+        assertEquals(Detection(null, isReliable = false), call { engine.detectLanguage("1234", visible) })
     }
 
     @Test
