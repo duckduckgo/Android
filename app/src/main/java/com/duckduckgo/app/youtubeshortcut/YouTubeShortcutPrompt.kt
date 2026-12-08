@@ -52,7 +52,7 @@ class RealYouTubeShortcutPrompt @Inject constructor(
     override suspend fun claimPromptFor(url: String): Boolean = withContext(dispatcherProvider.io()) {
         if (!duckPlayer.isYouTubeUrl(url.toUri())) return@withContext false
         claimMutex.withLock {
-            val canShow = !hasPromptBeenShown() &&
+            val canShow = !isPromptShown() &&
                 experimentManager.isTreatment() &&
                 addToHomeCapabilityDetector.isAddToHomeSupported()
             if (canShow) preferences.edit { putBoolean(KEY_PROMPT_SHOWN, true) }
@@ -61,8 +61,10 @@ class RealYouTubeShortcutPrompt @Inject constructor(
     }
 
     override suspend fun hasPromptBeenShown(): Boolean = withContext(dispatcherProvider.io()) {
-        preferences.getBoolean(KEY_PROMPT_SHOWN, false)
+        claimMutex.withLock { isPromptShown() }
     }
+
+    private fun isPromptShown(): Boolean = preferences.getBoolean(KEY_PROMPT_SHOWN, false)
 
     companion object {
         const val SHORTCUT_TITLE = "YouTube"
