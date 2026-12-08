@@ -16,6 +16,8 @@
 
 package com.duckduckgo.adblocking.impl.domain
 
+import com.duckduckgo.adblocking.api.scriptlet.ScriptletSignatureValidator
+import com.duckduckgo.adblocking.api.scriptlet.ScriptletValidationResult
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -29,19 +31,6 @@ import java.security.PublicKey
 import java.security.Signature
 import java.util.Base64
 import javax.inject.Inject
-
-sealed interface ScriptletValidationResult {
-    data object Valid : ScriptletValidationResult
-    sealed interface Invalid : ScriptletValidationResult {
-        data object Encoding : Invalid
-        data object SignatureFormat : Invalid
-        data object SignatureVerificationFailed : Invalid
-    }
-}
-
-interface ScriptletSignatureValidator {
-    fun validate(content: ByteArray, signatureBase64: String): ScriptletValidationResult
-}
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)

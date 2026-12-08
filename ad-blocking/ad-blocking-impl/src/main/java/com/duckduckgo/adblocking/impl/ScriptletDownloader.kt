@@ -16,6 +16,7 @@
 
 package com.duckduckgo.adblocking.impl
 
+import com.duckduckgo.adblocking.api.scriptlet.ScriptletDownloader
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -25,10 +26,6 @@ import okhttp3.Request
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Named
-
-interface ScriptletDownloader {
-    suspend fun download(url: String): Result<ByteArray>
-}
 
 @ContributesBinding(AppScope::class)
 class RealScriptletDownloader @Inject constructor(
