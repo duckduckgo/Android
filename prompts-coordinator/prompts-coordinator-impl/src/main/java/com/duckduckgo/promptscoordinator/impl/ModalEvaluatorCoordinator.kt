@@ -47,7 +47,7 @@ import javax.inject.Inject
  *
  * Key behaviors:
  * - A pass only considers evaluators declaring the [ModalTrigger] that started it
- * - No pass runs in a foreground arrival that came with an intent (see [ForegroundArrivalTracker])
+ * - No pass runs in a foreground arrival that came with an intent (see [ForegroundArrivalClassifier])
  * - Evaluators are sorted by priority (lowest number = highest priority)
  * - Only one evaluator runs per coordinated pass
  * - Evaluators blocked by 24-hour window are skipped entirely (evaluate() not called)
@@ -70,7 +70,7 @@ class ModalEvaluatorCoordinator @Inject constructor(
     private val dispatchers: DispatcherProvider,
     private val promptExposureReporter: PromptExposureReporter,
     private val customTabDetector: CustomTabDetector,
-    private val foregroundArrivalTracker: ForegroundArrivalTracker,
+    private val foregroundArrivalClassifier: ForegroundArrivalClassifier,
     private val promptsCoordinatorFeature: PromptsCoordinatorFeature,
 ) : MainProcessLifecycleObserver, NewTabPageModalTrigger {
 
@@ -87,7 +87,7 @@ class ModalEvaluatorCoordinator @Inject constructor(
 
     private fun coordinateEvaluation(trigger: ModalTrigger) {
         // Read on the calling thread so the pass is tied to the arrival that triggered it, not to whichever is current once it runs.
-        val arrivalId = foregroundArrivalTracker.arrival.value.id
+        val arrivalId = foregroundArrivalClassifier.arrival.value.id
         appCoroutineScope.launch(dispatchers.io()) {
             if (!canArrivalShowPrompts(arrivalId)) {
                 logcat { "ModalEvaluatorCoordinator: Evaluation skipped for trigger $trigger, the app was opened with an intent" }
@@ -103,7 +103,7 @@ class ModalEvaluatorCoordinator @Inject constructor(
      */
     private suspend fun canArrivalShowPrompts(arrivalId: Int): Boolean {
         if (!promptsCoordinatorFeature.skipPromptsOnIntentLaunch().isEnabled()) return true
-        val arrival = foregroundArrivalTracker.arrival.first { it.id != arrivalId || it is Arrival.Settled }
+        val arrival = foregroundArrivalClassifier.arrival.first { it.id != arrivalId || it is Arrival.Settled }
         return arrival == Arrival.Settled(arrivalId, canShowPrompts = true)
     }
 

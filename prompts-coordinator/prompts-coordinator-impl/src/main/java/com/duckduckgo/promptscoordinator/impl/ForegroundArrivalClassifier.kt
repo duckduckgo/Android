@@ -67,7 +67,7 @@ sealed interface Arrival {
     binding = binding<MainProcessLifecycleObserver>(),
 )
 @SingleIn(AppScope::class)
-class ForegroundArrivalTracker @Inject constructor() : ActivityLifecycleCallbacks, MainProcessLifecycleObserver {
+class ForegroundArrivalClassifier @Inject constructor() : ActivityLifecycleCallbacks, MainProcessLifecycleObserver {
 
     private val _arrival = MutableStateFlow<Arrival>(Arrival.Pending(0))
     val arrival: StateFlow<Arrival> = _arrival.asStateFlow()

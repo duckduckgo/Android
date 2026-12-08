@@ -63,7 +63,7 @@ class ModalEvaluatorCoordinatorTest {
     private val mockPromptExposureReporter: PromptExposureReporter = mock()
     private val mockCustomTabDetector: CustomTabDetector = mock()
     private val application: Application = ApplicationProvider.getApplicationContext()
-    private val arrivalTracker = ForegroundArrivalTracker()
+    private val arrivalClassifier = ForegroundArrivalClassifier()
     private val feature = FakeFeatureToggleFactory.create(PromptsCoordinatorFeature::class.java)
     private lateinit var activity: ActivityController<ComponentActivity>
 
@@ -81,15 +81,15 @@ class ModalEvaluatorCoordinatorTest {
             dispatchers = coroutinesTestRule.testDispatcherProvider,
             promptExposureReporter = mockPromptExposureReporter,
             customTabDetector = mockCustomTabDetector,
-            foregroundArrivalTracker = arrivalTracker,
+            foregroundArrivalClassifier = arrivalClassifier,
             promptsCoordinatorFeature = feature,
         )
-        application.registerActivityLifecycleCallbacks(arrivalTracker)
+        application.registerActivityLifecycleCallbacks(arrivalClassifier)
     }
 
     @After
     fun tearDown() {
-        application.unregisterActivityLifecycleCallbacks(arrivalTracker)
+        application.unregisterActivityLifecycleCallbacks(arrivalClassifier)
     }
 
     @Test
@@ -510,7 +510,7 @@ class ModalEvaluatorCoordinatorTest {
     }
 
     private fun stopProcess() {
-        arrivalTracker.onStop(mockLifecycleOwner)
+        arrivalClassifier.onStop(mockLifecycleOwner)
         testee.onStop(mockLifecycleOwner)
     }
 

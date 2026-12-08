@@ -35,67 +35,67 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-class ForegroundArrivalTrackerTest {
+class ForegroundArrivalClassifierTest {
 
     private val application: Application = ApplicationProvider.getApplicationContext()
     private val processOwner: LifecycleOwner = mock()
-    private val tracker = ForegroundArrivalTracker()
+    private val classifier = ForegroundArrivalClassifier()
 
     @Before
     fun setUp() {
-        application.registerActivityLifecycleCallbacks(tracker)
+        application.registerActivityLifecycleCallbacks(classifier)
     }
 
     @After
     fun tearDown() {
-        application.unregisterActivityLifecycleCallbacks(tracker)
+        application.unregisterActivityLifecycleCallbacks(classifier)
     }
 
     @Test
     fun whenNothingHappenedYetThenArrivalIsPending() {
-        assertEquals(Arrival.Pending(0), tracker.arrival.value)
+        assertEquals(Arrival.Pending(0), classifier.arrival.value)
     }
 
     @Test
     fun whenOpenedFromTheLauncherThenArrivalHasNoIntent() {
         launch(launcherIntent())
 
-        assertEquals(Arrival.Settled(0, canShowPrompts = true), tracker.arrival.value)
+        assertEquals(Arrival.Settled(0, canShowPrompts = true), classifier.arrival.value)
     }
 
     @Test
     fun whenOpenedWithALinkThenArrivalHasAnIntent() {
         launch(linkIntent())
 
-        assertEquals(Arrival.Settled(0, canShowPrompts = false), tracker.arrival.value)
+        assertEquals(Arrival.Settled(0, canShowPrompts = false), classifier.arrival.value)
     }
 
     @Test
     fun whenOpenedFromRecentsThenArrivalHasNoIntent() {
         launch(linkIntent().addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
 
-        assertEquals(Arrival.Settled(0, canShowPrompts = true), tracker.arrival.value)
+        assertEquals(Arrival.Settled(0, canShowPrompts = true), classifier.arrival.value)
     }
 
     @Test
     fun whenRecreatedAfterProcessDeathAndResumedThenArrivalCanShowPrompts() {
         Robolectric.buildActivity(ComponentActivity::class.java, Intent()).create(Bundle()).start().resume()
 
-        assertEquals(Arrival.Settled(0, canShowPrompts = true), tracker.arrival.value)
+        assertEquals(Arrival.Settled(0, canShowPrompts = true), classifier.arrival.value)
     }
 
     @Test
     fun whenRecreatedAfterProcessDeathWithANewIntentThenArrivalCannotShowPrompts() {
         Robolectric.buildActivity(ComponentActivity::class.java, Intent()).create(Bundle()).start().newIntent(linkIntent()).resume()
 
-        assertEquals(Arrival.Settled(0, canShowPrompts = false), tracker.arrival.value)
+        assertEquals(Arrival.Settled(0, canShowPrompts = false), classifier.arrival.value)
     }
 
     @Test
     fun whenRecreatedActivityDropsItsSavedStateThenItsOldIntentDoesNotSettleTheArrival() {
         Robolectric.buildActivity(StateDroppingActivity::class.java, Intent()).create(Bundle()).start().resume()
 
-        assertEquals(Arrival.Settled(0, canShowPrompts = true), tracker.arrival.value)
+        assertEquals(Arrival.Settled(0, canShowPrompts = true), classifier.arrival.value)
     }
 
     @Test
@@ -103,7 +103,7 @@ class ForegroundArrivalTrackerTest {
     fun whenOnApi28ThenACreateLeavesTheArrivalToTheFirstResume() {
         launch(linkIntent()).resume()
 
-        assertEquals(Arrival.Settled(0, canShowPrompts = true), tracker.arrival.value)
+        assertEquals(Arrival.Settled(0, canShowPrompts = true), classifier.arrival.value)
     }
 
     @Test
@@ -111,7 +111,7 @@ class ForegroundArrivalTrackerTest {
         launch(launcherIntent())
         launch(Intent())
 
-        assertEquals(Arrival.Settled(0, canShowPrompts = true), tracker.arrival.value)
+        assertEquals(Arrival.Settled(0, canShowPrompts = true), classifier.arrival.value)
     }
 
     @Test
@@ -121,7 +121,7 @@ class ForegroundArrivalTrackerTest {
 
         activity.start().resume()
 
-        assertEquals(Arrival.Settled(1, canShowPrompts = true), tracker.arrival.value)
+        assertEquals(Arrival.Settled(1, canShowPrompts = true), classifier.arrival.value)
     }
 
     @Test
@@ -131,7 +131,7 @@ class ForegroundArrivalTrackerTest {
 
         activity.start().newIntent(linkIntent()).resume()
 
-        assertEquals(Arrival.Settled(1, canShowPrompts = false), tracker.arrival.value)
+        assertEquals(Arrival.Settled(1, canShowPrompts = false), classifier.arrival.value)
     }
 
     @Test
@@ -140,7 +140,7 @@ class ForegroundArrivalTrackerTest {
 
         activity.newIntent(linkIntent())
 
-        assertEquals(Arrival.Settled(0, canShowPrompts = true), tracker.arrival.value)
+        assertEquals(Arrival.Settled(0, canShowPrompts = true), classifier.arrival.value)
     }
 
     @Test
@@ -149,7 +149,7 @@ class ForegroundArrivalTrackerTest {
 
         leaveForeground(activity)
 
-        assertEquals(Arrival.Pending(1), tracker.arrival.value)
+        assertEquals(Arrival.Pending(1), classifier.arrival.value)
     }
 
     private fun launch(intent: Intent): ActivityController<ComponentActivity> =
@@ -157,7 +157,7 @@ class ForegroundArrivalTrackerTest {
 
     private fun leaveForeground(activity: ActivityController<ComponentActivity>) {
         activity.pause().stop()
-        tracker.onStop(processOwner)
+        classifier.onStop(processOwner)
     }
 
     private fun launcherIntent() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
