@@ -2212,6 +2212,13 @@
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
+    "m_aichat_ntp_input_chats_button_tapped": {
+        "description": "User tapped the chats button in the top bar of the New Tab Page's browser input, shown while Duck.ai is selected and the input card sits at the bottom (duckAiNtpToggleAnimation). Opens the Duck.ai chats, as the chats button of a Duck.ai chat's address bar does; that button fires m_aichat_omnibar_sidebar_button_tapped instead.",
+        "owners": ["aitorvs"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion"]
+    },
     "aichat_new_chat_shown": {
         "description": "A full-screen Duck.ai New Chat is shown. Once per New Chat, whether or not the hints flag is on, as the denominator for how many New Chats reach a first prompt.",
         "owners": ["karlenDimla"],

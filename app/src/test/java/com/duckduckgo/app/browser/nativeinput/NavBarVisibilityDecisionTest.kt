@@ -54,6 +54,12 @@ class NavBarVisibilityDecisionTest {
     }
 
     @Test
+    fun `nav bar stays past the interaction latch while the placement keeps it`() {
+        assertTrue(shouldShowNavBar(isBrowserContext = true, interactionLatched = true, keepsNavBarWhileTyping = true))
+        assertFalse(shouldShowNavBar(isBrowserContext = false, interactionLatched = true, keepsNavBarWhileTyping = true))
+    }
+
+    @Test
     fun `nav bar never shows outside the browser context`() {
         assertFalse(shouldShowNavBar(isBrowserContext = false, interactionLatched = false))
         assertFalse(shouldShowNavBar(isBrowserContext = false, interactionLatched = true))

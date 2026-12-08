@@ -15253,6 +15253,29 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenNewTabPageInputChatsPressedThenChatsTapPixelFiresAsCountAndDailyOnceAndChatHistoryOpens() = runTest {
+        whenever(mockDuckAiFeatureState.nativeDuckAiSidebar).thenReturn(MutableStateFlow(true))
+        testee.browserViewState.value = browserViewState().copy(showDuckChatHistoryOption = true)
+
+        testee.onNewTabPageInputChatsPressed()
+
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_NTP_INPUT_CHATS_BUTTON_TAPPED_COUNT)
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_NTP_INPUT_CHATS_BUTTON_TAPPED_DAILY, type = Pixel.PixelType.Daily())
+        assertCommandIssued<Command.LaunchDuckChatHistory> { assertEquals(DuckChatHistorySource.SIDEBAR, source) }
+    }
+
+    @Test
+    fun whenDuckChatSidebarButtonPressedThenNewTabPageInputChatsPixelIsNotFired() = runTest {
+        whenever(mockDuckAiFeatureState.nativeDuckAiSidebar).thenReturn(MutableStateFlow(true))
+        testee.browserViewState.value = browserViewState().copy(showDuckChatHistoryOption = true)
+
+        testee.onDuckChatSidebarButtonPressed()
+
+        verify(mockPixel, never()).fire(eq(DuckChatPixelName.DUCK_CHAT_NTP_INPUT_CHATS_BUTTON_TAPPED_COUNT), any(), any(), any())
+        verify(mockPixel, never()).fire(eq(DuckChatPixelName.DUCK_CHAT_NTP_INPUT_CHATS_BUTTON_TAPPED_DAILY), any(), any(), any())
+    }
+
+    @Test
     fun whenDuckChatSidebarButtonPressedAndNativeSidebarDisabledThenLegacySidebarEventEmitted() = runTest {
         val expectedEvent = SubscriptionEventData(
             featureName = "event1",

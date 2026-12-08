@@ -23,10 +23,16 @@ import android.view.ViewGroup
 import android.view.ViewGroup.MarginLayoutParams
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.widget.NestedScrollView
 import com.duckduckgo.app.browser.R
+import com.duckduckgo.app.browser.newtab.BottomUpLinearLayout
+import com.duckduckgo.app.browser.newtab.PlacementFade
+import com.duckduckgo.common.ui.view.gone
+import kotlin.math.roundToInt
 
 class NativeInputLayoutCoordinator(
     private val rootView: ViewGroup,
@@ -66,6 +72,9 @@ class NativeInputLayoutCoordinator(
     private var isContentReflowSuspended: Boolean = false
     private var isReflowSuspendRequested: Boolean = false
     private var isImeAnimating: Boolean = false
+
+    // Set while the New Tab Page hangs off the card and through its move back; its own slide moves the cards then.
+    private var isNewTabPageMoving: Boolean = false
 
     fun buildWidgetLayoutParams(isBottom: Boolean, topInsetPx: Int = 0): ViewGroup.LayoutParams {
         return CoordinatorLayout.LayoutParams(
@@ -216,6 +225,125 @@ class NativeInputLayoutCoordinator(
         widgetView.addOnAttachStateChangeListener(attachListener)
     }
 
+    /** Re-anchors the autocomplete overlays to a widget that moved between the top and the bottom while open. */
+    fun moveAutocompleteLayout(widgetView: View, isBottom: Boolean) {
+        clearAutocompleteLayoutResources?.invoke()
+        configureAutocompleteLayout(widgetView, isBottom)
+    }
+
+    /**
+     * Re-anchors the content offset to a widget that moved between the top and the bottom while open. The reflow
+     * transition goes straight back in, so the content glides to its new inset alongside the card.
+     */
+    fun moveContentOffset(widgetView: View, isBottom: Boolean) {
+        val navBarInset = navBarInsetPx
+        clearContentOffsetResources?.invoke()
+        configureContentOffset(widgetView, isBottom, navBarInset)
+        enableContentLayoutTransition()
+    }
+
+    /**
+     * Hangs the New Tab Page off an input card at the bottom. The page's stack (return hatch, then the page's own
+     * sections) is laid out bottom-up and fills the scroll view, whose bottom is the edge the content offset pads the
+     * page to: the input's top on screen, translation included. When the stack overflows it scrolls normally and starts
+     * at its bottom, next to the input. The page keeps its logo still in the free space above (CardAnchoredLinearLayout).
+     *
+     * [topCardShadowGap] is how far the card's bounds reach below its visible surface while it sits at the top (its
+     * compat shadow padding): the top layout's gap starts at the bounds, so the bottom gap adds it to match.
+     */
+    fun anchorNewTabPageToCard(anchored: Boolean, animate: Boolean, topCardShadowGap: Int = 0) {
+        val stack = rootView.findViewById<BottomUpLinearLayout?>(R.id.newTabRootLayout) ?: return
+        val container = rootView.findViewById<View?>(R.id.newTabContainerLayout) ?: return
+        val scrollView = rootView.findViewById<NestedScrollView?>(R.id.newTabContainerScrollView) ?: return
+        if (stack.isStackedFromBottom == anchored) return
+        // The return hatch (and anything else stacked beside the page) fades out and back in around the card's slide,
+        // laid out at its new place at once; the page fades its own sections.
+        val besideThePage = (0 until stack.childCount).map(stack::getChildAt).filter { it !== container }
+        if (animate && stack.isLaidOut) besideThePage.forEach { PlacementFade.start(it) } else besideThePage.forEach { PlacementFade.cancel(it) }
+        stack.isStackedFromBottom = anchored
+        // The content-reflow transition would move the scroll view's edges on its own clock, leaving the bottom-anchored
+        // stack where the old edges put it until it ends. The offset lands at once instead, behind the sections' fade, and
+        // the reflow comes back after the move.
+        isNewTabPageMoving = true
+        syncContentReflow()
+        if (anchored) {
+            restoreNewTabPageAnchoring = anchorToBottom(scrollView, stack, container, topCardShadowGap)
+        } else {
+            restoreNewTabPageAnchoring?.invoke()
+            restoreNewTabPageAnchoring = null
+            rootView.postDelayed(
+                {
+                    if (!isNewTabPageAnchored) {
+                        isNewTabPageMoving = false
+                        syncContentReflow()
+                    }
+                },
+                RealNativeInputAnimator.ANIMATION_DURATION_MS,
+            )
+        }
+        reapplyContentOffset?.invoke()
+    }
+
+    private var restoreNewTabPageAnchoring: (() -> Unit)? = null
+    private val isNewTabPageAnchored: Boolean get() = restoreNewTabPageAnchoring != null
+
+    /** Bottom, on screen, of the input's nav bar when it shows across the top; null when nothing sits there. */
+    private fun topChromeBottomInWindow(): Int? {
+        val navBar = rootView.findViewById<View?>(R.id.inputModeWidgetNavLayout)?.takeIf { it.isShown } ?: return null
+        val top = IntArray(2).also { navBar.getLocationInWindow(it) }[1]
+        return top + navBar.height
+    }
+
+    private fun anchorToBottom(scrollView: NestedScrollView, stack: ViewGroup, container: View, topCardShadowGap: Int): () -> Unit {
+        val wasFillViewport = scrollView.isFillViewport
+        val containerParams = container.layoutParams as? LinearLayout.LayoutParams
+        val previousHeight = containerParams?.height
+        val previousWeight = containerParams?.weight
+        scrollView.isFillViewport = true
+        // The nearest card keeps its own top-down spacing (BottomUpLinearLayout mirrors it below the card); the top
+        // layout also measures from the top card's bounds, which reach below its visible surface by its shadow padding,
+        // so that much goes below the stack. Its shadow is drawn into that space, not clipped.
+        val previousPaddingBottom = stack.paddingBottom
+        val previousClipToPadding = stack.clipToPadding
+        stack.setPadding(stack.paddingLeft, stack.paddingTop, stack.paddingRight, topCardShadowGap)
+        stack.clipToPadding = false
+        // When the stack fits, the page's container takes the space it leaves, so the page spans the free space its logo
+        // is drawn in and the logo isn't clipped by the page's edge.
+        container.updateLayoutParams<LinearLayout.LayoutParams> {
+            height = 0
+            weight = 1f
+        }
+        // The stroke edges the page's bottom for a bottom omnibar; with the page padded to the input it would draw a
+        // line across the stack just above the card.
+        val bottomStroke = rootView.findViewById<View?>(R.id.bottomNtpOutlineStroke)
+        val bottomStrokeVisibility = bottomStroke?.visibility
+        bottomStroke?.gone()
+
+        // Re-anchored only when the content or the viewport changes size, so a user scrolling up isn't pulled back.
+        var anchoredFor: Pair<Int, Int>? = null
+        val keepScrolledToBottom = ViewTreeObserver.OnGlobalLayoutListener {
+            val viewport = scrollView.height - scrollView.paddingTop - scrollView.paddingBottom
+            val sizes = stack.height to viewport
+            if (sizes == anchoredFor) return@OnGlobalLayoutListener
+            anchoredFor = sizes
+            scrollView.scrollTo(0, bottomScrollY(stack.height, scrollView.height, scrollView.paddingTop, scrollView.paddingBottom))
+        }
+        val observer = scrollView.viewTreeObserver.also { it.addOnGlobalLayoutListener(keepScrolledToBottom) }
+        return {
+            (observer.takeIf { it.isAlive } ?: scrollView.viewTreeObserver).removeOnGlobalLayoutListener(keepScrolledToBottom)
+            scrollView.isFillViewport = wasFillViewport
+            stack.setPadding(stack.paddingLeft, stack.paddingTop, stack.paddingRight, previousPaddingBottom)
+            stack.clipToPadding = previousClipToPadding
+            // Top-down, the page reads from its top again rather than from where the anchored stack was scrolled to.
+            scrollView.scrollTo(0, 0)
+            container.updateLayoutParams<LinearLayout.LayoutParams> {
+                if (previousHeight != null) height = previousHeight
+                if (previousWeight != null) weight = previousWeight
+            }
+            if (bottomStroke != null && bottomStrokeVisibility != null) bottomStroke.visibility = bottomStrokeVisibility
+        }
+    }
+
     // Clears the CoordinatorLayout behavior and raises elevation so the view floats over
     // the legacy AppBar. Returns a lambda that restores the previous state.
     private fun View.floatOverLegacyOmnibar(): () -> Unit {
@@ -327,6 +455,10 @@ class NativeInputLayoutCoordinator(
         }
 
         fun computeDeltaTop(view: View, anchorBottomInWindow: Int): Int {
+            if (isNewTabPageAnchored) {
+                val viewTop = IntArray(2).also { view.getLocationInWindow(it) }[1]
+                return anchoredContentTopInset(topChromeBottomInWindow(), viewTop)
+            }
             val logoOnly = isLogoOnlyContent(view)
             val widgetTopOffsetPx = if (!logoOnly && !isBottom) {
                 val viewLocation = IntArray(2).also { view.getLocationInWindow(it) }
@@ -366,6 +498,11 @@ class NativeInputLayoutCoordinator(
                 return
             }
             val anchorLocation = IntArray(2).also { anchor.getLocationInWindow(it) }
+            // While the card slides between the top and the bottom with the New Tab Page hanging off it, the page is
+            // laid out against where the card comes to rest, not where the slide has it this frame.
+            if (isNewTabPageAnchored || isNewTabPageMoving || CardSlide.isRunning(anchor)) {
+                anchorLocation[1] = (exactWindowTop(anchor) - anchor.translationY).roundToInt()
+            }
             val widgetTopInWindow = IntArray(2).also { widgetView.getLocationInWindow(it) }[1]
             val widgetBottomInWindow = anchorLocation[1] + anchor.height
             val anchorBottomInWindow = contentAnchorBottom(
@@ -373,7 +510,9 @@ class NativeInputLayoutCoordinator(
                 widgetBottomInWindow = widgetBottomInWindow,
                 visibleFooterExtent = visibleFooterExtent(widgetBottomInWindow),
             )
-            applyOffsetWithBottom(anchorTopInWindow = widgetTopInWindow, anchorBottomInWindow = anchorBottomInWindow)
+            // Hanging off the card, the page ends at the card's visible top, the edge the top layout measures its gap from.
+            val anchorTopInWindow = if (isNewTabPageAnchored) anchorLocation[1] + anchor.paddingTop else widgetTopInWindow
+            applyOffsetWithBottom(anchorTopInWindow = anchorTopInWindow, anchorBottomInWindow = anchorBottomInWindow)
         }
 
         // Called from the animators' onUpdate before the layout pass. Projects the card's visual bottom
@@ -554,12 +693,12 @@ class NativeInputLayoutCoordinator(
     }
 
     /**
-     * Single writer of the suspended state: the transition is parked while either a [suspendContentReflow] caller
-     * or the keyboard needs it off, and only reinstalled once both have ended. Called without a group (no widget attached)
+     * Single writer of the suspended state: the transition is parked while a [suspendContentReflow] caller, the
+     * keyboard or a New Tab Page hanging off the card needs it off, and only reinstalled once all have ended. Called without a group (no widget attached)
      * it no-ops; the next [configureContentOffset] re-applies the current reasons to the new group.
      */
     private fun syncContentReflow() {
-        val suspend = isReflowSuspendRequested || isImeAnimating
+        val suspend = isReflowSuspendRequested || isImeAnimating || isNewTabPageMoving
         if (suspend == isContentReflowSuspended) return
         val group = contentTransitionGroup ?: return
         isContentReflowSuspended = suspend
@@ -670,6 +809,13 @@ internal fun isLogoOnly(logoVisible: Boolean, hatchHeightPx: Int, onboardingCtaV
     logoVisible && hatchHeightPx <= 0 && !onboardingCtaVisible && !sectionsVisible
 
 /**
+ * Top inset of a New Tab Page hanging off an input at the bottom: only what the top chrome actually overlaps, so the
+ * free space above the cards starts right below the top bar.
+ */
+internal fun anchoredContentTopInset(topChromeBottomInWindow: Int?, viewTopInWindow: Int): Int =
+    maxOf(0, (topChromeBottomInWindow ?: viewTopInWindow) - viewTopInWindow)
+
+/**
  * The top padding the NTP/browser content needs to clear the input-mode chrome.
  *
  * - Logo-only content is never inset, so the centered logo doesn't shift between Search and the taller
@@ -685,6 +831,10 @@ internal fun contentTopInset(isBottom: Boolean, isLogoOnly: Boolean, navBarInset
         isBottom -> navBarInsetPx
         else -> maxOf(0, widgetTopOffsetPx)
     }
+
+/** Scroll position that shows the bottom of [contentHeight] in a scroll view of [viewHeight] with the given padding. */
+internal fun bottomScrollY(contentHeight: Int, viewHeight: Int, paddingTop: Int, paddingBottom: Int): Int =
+    maxOf(0, contentHeight - (viewHeight - paddingTop - paddingBottom))
 
 internal fun contentAnchorBottom(isBottom: Boolean, widgetBottomInWindow: Int, visibleFooterExtent: Int): Int =
     if (isBottom) widgetBottomInWindow else widgetBottomInWindow + visibleFooterExtent

@@ -6249,6 +6249,12 @@ class BrowserTabViewModel @Inject constructor(
         }
     }
 
+    fun onNewTabPageInputChatsPressed() {
+        pixel.fire(DuckChatPixelName.DUCK_CHAT_NTP_INPUT_CHATS_BUTTON_TAPPED_COUNT)
+        pixel.fire(DuckChatPixelName.DUCK_CHAT_NTP_INPUT_CHATS_BUTTON_TAPPED_DAILY, type = Pixel.PixelType.Daily())
+        onDuckChatSidebarButtonPressed()
+    }
+
     fun onDuckChatSidebarButtonPressed() {
         if (duckAiFeatureState.nativeDuckAiSidebar.value) {
             openDuckChatHistory(DuckChatHistorySource.SIDEBAR)

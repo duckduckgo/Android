@@ -119,7 +119,7 @@
                     android:paddingEnd="@dimen/keyline_empty"
                     android:paddingBottom="@dimen/keyline_empty">
 
-                    <EditText
+                    <com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputEditText
                         android:id="@+id/inputField"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"

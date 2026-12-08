@@ -80,6 +80,13 @@ interface NativeInputAnimator {
         onFrame: (onScreenHeightPx: Int) -> Unit = {},
         onComplete: () -> Unit = {},
     )
+
+    /**
+     * Slides [card] in from [fromTranslationY] to where it now rests, for an open input that moved between the top and
+     * the bottom, then calls [onEnd]. Cancelled by [cancelAnimation], which leaves the card at rest without calling [onEnd].
+     */
+    fun animateCardSlide(card: View, fromTranslationY: Float, onEnd: () -> Unit = {})
+
     fun cancelAnimation()
 
     /** Cancels only the enter/exit morph; leaves an in-flight nav-bar slide running. */
@@ -96,6 +103,7 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
     private var navBarAnimator: ValueAnimator? = null
     private var animationCleanup: (() -> Unit)? = null
     private var pendingPreDraw: Pair<View, ViewTreeObserver.OnPreDrawListener>? = null
+    private var slidingCard: View? = null
 
     private var omnibarCornerRadius = 0f
     private var widgetCornerRadius = 0f
@@ -339,7 +347,27 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
         )
     }
 
+    override fun animateCardSlide(card: View, fromTranslationY: Float, onEnd: () -> Unit) {
+        cancelCardSlide()
+        slidingCard = card
+        // Follows the card's resting place on screen, so a later pass that still moves the input (the bottom pinning
+        // settling, the keyboard) is absorbed into this one slide instead of a jump at its end.
+        slideToRestOnScreen(card, fromTranslationY) {
+            if (slidingCard === card) slidingCard = null
+            onEnd()
+        }
+    }
+
+    private fun cancelCardSlide() {
+        slidingCard?.let { card ->
+            CardSlide.cancel(card)
+            card.translationY = 0f
+        }
+        slidingCard = null
+    }
+
     override fun cancelAnimation() {
+        cancelCardSlide()
         cancelMorphAnimation()
         navBarAnimator?.cancel()
         navBarAnimator = null

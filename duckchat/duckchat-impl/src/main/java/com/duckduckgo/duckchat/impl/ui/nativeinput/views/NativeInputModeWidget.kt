@@ -126,7 +126,11 @@ interface NativeInputWidget {
 
     var text: String
     var onBack: (() -> Unit)?
+
+    /** [animate] is true when the user tapped the toggle, false when the selection was made in code. */
     var onSearchSelected: ((animate: Boolean) -> Unit)?
+
+    /** [animate] is true when the user tapped the toggle, false when the selection was made in code. */
     var onChatSelected: ((animate: Boolean) -> Unit)?
     var onClearTextTapped: (() -> Unit)?
     var onFireButtonTapped: (() -> Unit)?
@@ -175,6 +179,12 @@ interface NativeInputWidget {
     fun submitMessage(message: String?)
     fun setToggleVisible(visible: Boolean)
 
+    /**
+     * Lets the host take a back press while the keyboard is up, before the keyboard closes on it. [handler] returns true
+     * when it handled the press. Null, the default, leaves back to the keyboard as usual.
+     */
+    fun setBackBeforeKeyboardHandler(handler: (() -> Boolean)?)
+
     /** Whether the input nav bar is currently on screen. The toggle-row back arrow fills in as the back
      *  affordance only while the nav bar (which carries its own back arrow) is hidden. */
     fun setNavBarVisible(visible: Boolean)
@@ -211,6 +221,13 @@ interface NativeInputWidget {
     fun adoptEditAttachments(images: List<SubmittedImage>, files: List<SubmittedFile>, pastedTexts: List<String>)
     fun isWidgetBottom(): Boolean
     fun setWidgetPosition(isBottom: Boolean)
+
+    /**
+     * Marks a bottom position as a placement the host only shows (the New Tab Page input hanging at the Duck.ai
+     * composer's place), so the field keeps the keyboard setup of the address bar it belongs to: Enter submits. False,
+     * the default, keeps a real bottom address bar's setup, where Enter inserts a newline.
+     */
+    fun setBottomPlacementIsVisualOnly(visualOnly: Boolean)
     fun setWidgetRootView(view: View)
 
     fun getTextSelectionsJson(): JSONArray?
@@ -570,9 +587,10 @@ class NativeInputModeWidget @JvmOverloads constructor(
                 override fun onTabSelected(tab: TabLayout.Tab) {
                     val isSearchTab = tab.position == 0
                     applyModeSpecificInputBehaviour(isSearchTab = isSearchTab)
+                    val userTapped = !selectingTabInCode && !syncingTabFromState
                     when (tab.position) {
-                        0 -> onSearchSelected?.invoke(true)
-                        1 -> onChatSelected?.invoke(true)
+                        0 -> onSearchSelected?.invoke(userTapped)
+                        1 -> onChatSelected?.invoke(userTapped)
                     }
                 }
 
@@ -1009,7 +1027,10 @@ class NativeInputModeWidget @JvmOverloads constructor(
         val previousState = nativeInputState
         val firstStateEmission = previousState == null
         val contextChanged = previousState?.inputContext != state.inputContext
-        val positionChanged = previousState?.isBottom != state.isBottom
+        // Only a position change that changes what Enter does needs the keyboard set up again.
+        val bottomEnterBehaviour = usesBottomEnterBehaviour(state.isBottom, bottomPlacementIsVisualOnly)
+        val positionChanged = appliedBottomEnterBehaviour != bottomEnterBehaviour
+        appliedBottomEnterBehaviour = bottomEnterBehaviour
         // chatId flips from null to non-null when a chat is created; the hint depends on it
         // (see `applyChatInputType`), so re-apply the input type to swap the placeholder.
         val chatIdChanged = previousState?.chatId != state.chatId
@@ -1206,20 +1227,22 @@ class NativeInputModeWidget @JvmOverloads constructor(
         // return affordance there. We read position from `isWidgetBottom()` (state-driven), and
         // `applyState` re-fires this on the first state emission / position change so a stale
         // value at tab-selection time gets corrected via `restartInput`.
-        val newLineOnEnter = isDuckAiPageContext() || isWidgetBottom() || termsAreBlockingKeyboardSubmit()
-        val actionFlag = if (newLineOnEnter) EditorInfo.IME_ACTION_NONE else EditorInfo.IME_ACTION_GO
-        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or actionFlag
-        setIncognitoKeyboardEnabled(isIncognitoKeyboardEnabled())
-        val baseInputType = InputType.TYPE_CLASS_TEXT or
-            InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        setRawInputType(
-            if (newLineOnEnter) baseInputType or InputType.TYPE_TEXT_FLAG_MULTI_LINE else baseInputType,
+        val newLineOnEnter = newLineOnEnter(
+            isDuckAiPage = isDuckAiPageContext(),
+            usesBottomEnterBehaviour = usesBottomEnterBehaviour(),
+            termsBlockSubmit = termsAreBlockingKeyboardSubmit(),
         )
+        imeOptions = chatImeOptions(newLineOnEnter)
+        setIncognitoKeyboardEnabled(isIncognitoKeyboardEnabled())
+        setRawInputType(chatInputType(newLineOnEnter))
         setHorizontallyScrolling(false)
     }
 
     private fun shouldSubmitOnHardwareEnter(): Boolean =
-        !(isChatTabSelected() && (isDuckAiPageContext() || isWidgetBottom() || termsAreBlockingKeyboardSubmit()))
+        !(
+            isChatTabSelected() &&
+                newLineOnEnter(isDuckAiPageContext(), usesBottomEnterBehaviour(), termsAreBlockingKeyboardSubmit())
+            )
 
     // The edit surface never shows Ask, so it keeps submitting from the keyboard.
     private fun termsAreBlockingKeyboardSubmit(): Boolean = termsRequired && !isEditWidget
@@ -1376,9 +1399,17 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     private fun selectTab(position: Int) {
         if (inputModeSwitch.selectedTabPosition != position) {
-            inputModeSwitch.getTabAt(position)?.select()
+            selectingTabInCode = true
+            try {
+                inputModeSwitch.getTabAt(position)?.select()
+            } finally {
+                selectingTabInCode = false
+            }
         }
     }
+
+    // Lets the host tell a selection made in code from a tap on the toggle, so it can place the input without animating.
+    private var selectingTabInCode = false
 
     // The default lands only once the widget is attached and its state has emitted, which can be after the host has
     // already picked a tab, for example on a hidden tab that comes into view. An explicit pick bumps this so the
@@ -1410,6 +1441,10 @@ class NativeInputModeWidget @JvmOverloads constructor(
                 viewModel.saveLastUsedTogglePosition(position.name)
             }
         }
+    }
+
+    override fun setBackBeforeKeyboardHandler(handler: (() -> Boolean)?) {
+        (inputField as? NativeInputEditText)?.onBackBeforeKeyboard = handler
     }
 
     override fun setToggleVisible(visible: Boolean) {
@@ -1610,6 +1645,9 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun setOmnibarPosition(isBottom: Boolean) {
         (parent as? NativeInputLayout)?.setOmnibarPosition(isBottom)
+        // Restyling the card resets this widget's padding to the surface default; once there is state, the
+        // state-driven vertical padding is ours to keep, or an input that moved while open would end up shorter.
+        if (nativeInputState != null) applyVerticalPaddingForFocus()
     }
 
     override fun configure(tabId: String, isDuckAiMode: Boolean, isBottom: Boolean, launch: DuckChatLaunch) {
@@ -1711,6 +1749,18 @@ class NativeInputModeWidget @JvmOverloads constructor(
     }
 
     override fun isWidgetBottom(): Boolean = nativeInputState?.isBottom ?: false
+
+    // Set before the position it qualifies, so the state carrying that position already finds it.
+    private var bottomPlacementIsVisualOnly = false
+
+    // Whether the last applied state put Enter in its bottom (newline) behaviour; null before any state.
+    private var appliedBottomEnterBehaviour: Boolean? = null
+
+    override fun setBottomPlacementIsVisualOnly(visualOnly: Boolean) {
+        bottomPlacementIsVisualOnly = visualOnly
+    }
+
+    private fun usesBottomEnterBehaviour(): Boolean = usesBottomEnterBehaviour(isWidgetBottom(), bottomPlacementIsVisualOnly)
 
     override fun setWidgetPosition(isBottom: Boolean) {
         doOnAttach {
@@ -2185,6 +2235,28 @@ internal fun NativeInputState.shouldShowToggleRowBack(
     isNavBarVisible: Boolean,
     isEditing: Boolean = false,
 ): Boolean = !isEditing && toggleVisible && inputContext == NativeInputState.InputContext.BROWSER && !isNavBarVisible
+
+/**
+ * Whether Enter inserts a newline in the chat field rather than submitting: on a Duck.ai chat page, in a real bottom
+ * address bar (no on-screen newline button there), or while the terms block submitting from the keyboard. A bottom
+ * placement the host only shows ([NativeInputWidget.setBottomPlacementIsVisualOnly]) keeps Enter submitting.
+ */
+internal fun newLineOnEnter(isDuckAiPage: Boolean, usesBottomEnterBehaviour: Boolean, termsBlockSubmit: Boolean): Boolean =
+    isDuckAiPage || usesBottomEnterBehaviour || termsBlockSubmit
+
+/** A bottom position gives Enter its bottom-bar (newline) behaviour unless the host only shows the input down there. */
+internal fun usesBottomEnterBehaviour(isBottom: Boolean, bottomPlacementIsVisualOnly: Boolean): Boolean =
+    isBottom && !bottomPlacementIsVisualOnly
+
+/** The chat field's IME options, before the incognito-keyboard flag: Enter submits (Go) unless it inserts a newline. */
+internal fun chatImeOptions(newLineOnEnter: Boolean): Int =
+    EditorInfo.IME_FLAG_NO_EXTRACT_UI or if (newLineOnEnter) EditorInfo.IME_ACTION_NONE else EditorInfo.IME_ACTION_GO
+
+/** The chat field's input type: single line when Enter submits, multi-line when it inserts a newline. */
+internal fun chatInputType(newLineOnEnter: Boolean): Int {
+    val base = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    return if (newLineOnEnter) base or InputType.TYPE_TEXT_FLAG_MULTI_LINE else base
+}
 
 internal fun NativeInputState.shouldShowCardRowBack(isEditing: Boolean = false): Boolean =
     !isEditing && !toggleVisible && inputContext == NativeInputState.InputContext.BROWSER

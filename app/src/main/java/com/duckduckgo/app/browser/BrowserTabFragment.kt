@@ -1491,6 +1491,10 @@ class BrowserTabFragment :
                     }
                 },
                 onSearchSubmitted = { query -> onUserSubmittedText(query) },
+                showNewTabPageContentOverPage = { showNewTabPageContentOverPage() },
+                hideNewTabPageContentOverPage = { hideNewTabPageContentOverPage() },
+                onSystemBackClosedInput = { viewModel.onBackInteraction() },
+                onChatsPressed = { viewModel.onNewTabPageInputChatsPressed() },
                 onDuckAiChatSubmitted = { query, modelId, reasoningEffort, selectedTool, imagesJson, filesJson, selectionsJson, pastedJson ->
                     viewModel.onDuckAiChatPromptSubmitted()
                     contentScopeScripts.sendSubscriptionEvent(
@@ -4052,6 +4056,27 @@ class BrowserTabFragment :
         binding.autoCompleteSuggestionsList.addOnScrollListener(
             autoCompleteKeyboardDismissScrollListener,
         )
+    }
+
+    // The return hatch's visibility from before an input over a page showed the New Tab Page content; null when not shown.
+    private var hatchVisibilityBeforeContentOverPage: Int? = null
+
+    // A page's input hanging at the Duck.ai composer shows the New Tab Page's sections and logo, as on the New Tab Page.
+    // The tab may never have built that content, so it is built here. The return hatch stays hidden: it is about the New
+    // Tab Page itself, and a page shows none behind its input.
+    private fun showNewTabPageContentOverPage() {
+        // Built once per view: each build starts a collector that lives as long as the view, so a round trip only shows
+        // and hides what is already there. A tab that showed its New Tab Page already has the content.
+        buildNewTabPageContentOnce(newBrowserTab.newTabContainerLayout) { renderer.addNewTabPageContent() }
+        newBrowserTab.newTabRootLayout.show()
+        if (hatchVisibilityBeforeContentOverPage == null) hatchVisibilityBeforeContentOverPage = newTabReturnHatchView.visibility
+        newTabReturnHatchView.gone()
+    }
+
+    private fun hideNewTabPageContentOverPage() {
+        newBrowserTab.newTabRootLayout.gone()
+        hatchVisibilityBeforeContentOverPage?.let { newTabReturnHatchView.visibility = it }
+        hatchVisibilityBeforeContentOverPage = null
     }
 
     private fun configureNewTab() {
@@ -6917,6 +6942,11 @@ class BrowserTabFragment :
         }
     }
 
+    fun refocusNativeInputAfterReturnHatchBurn() {
+        if (!isAdded) return
+        nativeInputManager.refocusInputAfterReturnHatchBurn()
+    }
+
     fun onContextualSheetFireComplete() {
         sharedContextualViewModel.onContextualFireConfirmed()
     }
@@ -7102,4 +7132,11 @@ internal fun ViewMode.toTabContent(): TabContent = when (this) {
 internal fun ViewMode.afterDuckAiFullScreenDisabled(url: String): ViewMode = when (this) {
     ViewMode.Error, ViewMode.SSLWarning, ViewMode.MaliciousSiteWarning, ViewMode.NewTab, is Pdf -> this
     is Browser, is CustomTab, ViewMode.DuckAI -> Browser(url)
+}
+
+/** Runs [build] the first time it is asked for [container], unless the container already has content. */
+internal fun buildNewTabPageContentOnce(container: ViewGroup, build: () -> Unit) {
+    if (container.childCount > 0 || container.getTag(R.id.newTabPageContentRequestedOverPage) != null) return
+    container.setTag(R.id.newTabPageContentRequestedOverPage, true)
+    build()
 }

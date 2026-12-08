@@ -100,12 +100,15 @@ class NewTabPageViewModel @AssistedInject constructor(
         val onboardingComplete: Boolean = false,
         val favourites: List<Favorite>? = null,
         val lowPriorityMessage: LowPriorityMessage? = null,
+        /** The tab's input card sits at the Duck.ai composer, where favourites give way to the Duck.ai logo. */
+        val favouritesYieldToDuckAi: Boolean = false,
     ) {
 
         private val isLoadingContent = favourites == null
+        val showFavourites = !favouritesYieldToDuckAi && favourites?.isNotEmpty() == true
         private val hasContentThatDisplacesHomeLogo = onboardingComplete &&
             message != null ||
-            favourites?.isNotEmpty() == true
+            showFavourites
         private val hasLowPriorityMessage = lowPriorityMessage != null
 
         val showFireTabEmptyState = isFireMode
@@ -220,6 +223,10 @@ class NewTabPageViewModel @AssistedInject constructor(
                 it.copy(appTpEnabled = appTrackingProtection.isEnabled())
             }
         }
+    }
+
+    fun onFavouritesYieldToDuckAi(yieldToDuckAi: Boolean) {
+        _viewState.update { it.copy(favouritesYieldToDuckAi = yieldToDuckAi) }
     }
 
     private fun reportRemoteMessageCardExposure(message: RemoteMessage?, onboardingComplete: Boolean) {
