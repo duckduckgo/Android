@@ -14,24 +14,25 @@
   ~ limitations under the License.
   -->
 
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/youTubeShortcutSheet"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="wrap_content"
+    android:background="@drawable/rounded_top_corners_bottom_sheet_drawable"
+    android:orientation="vertical">
 
-    <LinearLayout
-        android:id="@+id/youTubeShortcutSheet"
+    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+        android:id="@+id/youTubeShortcutDragHandle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <ScrollView
+        android:id="@+id/youTubeShortcutScroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/rounded_top_corners_bottom_sheet_drawable"
-        android:orientation="vertical">
-
-        <com.google.android.material.bottomsheet.BottomSheetDragHandleView
-            android:id="@+id/youTubeShortcutDragHandle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="-12dp" />
+        android:clipToPadding="false">
 
         <LinearLayout
             android:id="@+id/youTubeShortcutContent"
@@ -103,6 +104,6 @@
 
         </LinearLayout>
 
-    </LinearLayout>
+    </ScrollView>
 
-</ScrollView>
+</LinearLayout>
