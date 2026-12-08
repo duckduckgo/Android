@@ -49,7 +49,7 @@ import javax.inject.Inject
  * the sites in the `videoSites` sub-feature follow the Protections toggle.
  */
 interface AdBlockingVideoSites {
-    fun shouldInject(url: String): Boolean
+    fun shouldInject(url: String?): Boolean
 }
 
 data class VideoSitesSettings(
@@ -85,7 +85,8 @@ class RealAdBlockingVideoSites @Inject constructor(
         refresh()
     }
 
-    override fun shouldInject(url: String): Boolean {
+    override fun shouldInject(url: String?): Boolean {
+        if (url == null) return false
         val uri = url.toUri()
         if (domains.none { UriString.sameOrSubdomain(uri, it) }) return false
         return !userAllowListRepository.isUrlInUserAllowList(url) && !unprotectedTemporary.isAnException(url)

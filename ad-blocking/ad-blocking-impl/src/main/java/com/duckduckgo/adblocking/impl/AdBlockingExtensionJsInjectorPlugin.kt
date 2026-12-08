@@ -62,7 +62,7 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
             logcat { "Status checker rejected injection, skipping" }
             return
         }
-        if (!domainMatcher.matches(url) && !(url != null && videoSites.shouldInject(url))) {
+        if (!domainMatcher.matches(url) && !videoSites.shouldInject(url)) {
             logcat { "No domains matching, skipping" }
             return
         }

@@ -124,6 +124,13 @@ class RealAdBlockingVideoSitesTest {
     }
 
     @Test
+    fun whenUrlIsNullThenDoesNotInject() {
+        givenVideoSites(enabled = true)
+
+        assertFalse(videoSites.shouldInject(null))
+    }
+
+    @Test
     fun whenHostOnlyEndsWithDomainNameThenDoesNotInject() {
         givenVideoSites(enabled = true)
 
