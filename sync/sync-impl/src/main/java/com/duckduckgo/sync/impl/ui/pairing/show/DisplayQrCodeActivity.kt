@@ -29,6 +29,8 @@ import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.sync.impl.databinding.ActivityDisplayQrCodeBinding
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
 import com.duckduckgo.sync.impl.ui.pairing.SyncPairingResult
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 import com.duckduckgo.mobile.android.R as CommonR
 
@@ -60,10 +62,12 @@ class DisplayQrCodeActivity : DuckDuckGoActivity(), DisplayQrCodeFragment.Host {
 
         if (savedInstanceState == null) {
             supportFragmentManager.commit {
-                replace(binding.fragmentContainer.id, DisplayQrCodeFragment.instance(syncEntryPoint, launchSource))
+                replace(binding.fragmentContainer.id, DisplayQrCodeFragment.instance(syncEntryPoint, launchSource, padsNavigationBar = true))
             }
         }
     }
+
+    override val isQrCodePageActive: Flow<Boolean> = flowOf(true)
 
     override fun onPairingResult(result: SyncPairingResult) {
         setResult(SyncPairingResult.RESULT_SYNC_COMPLETED, SyncPairingResult.resultIntent(result))

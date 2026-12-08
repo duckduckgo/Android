@@ -60,6 +60,7 @@ import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.ViewState
 import com.duckduckgo.sync.impl.ui.pairing.showExchangeV2PairingError
 import com.duckduckgo.sync.impl.ui.pairing.showLeadingProgressSpinner
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
@@ -69,6 +70,12 @@ import com.duckduckgo.mobile.android.R as CommonR
 class DisplayQrCodeFragment : DuckDuckGoFragment() {
 
     interface Host {
+        /**
+         * Whether the code is the page the user chose. The code-showing session runs only while this is true,
+         * and each time it turns true a new session shows a new code.
+         */
+        val isQrCodePageActive: Flow<Boolean>
+
         fun onPairingResult(result: SyncPairingResult)
 
         fun onCloseRequested()
@@ -105,6 +112,9 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
             "Missing fragment argument: '$LAUNCH_SOURCE_ARG'"
         }
 
+    private val padsNavigationBar: Boolean
+        get() = requireArguments().getBoolean(PADS_NAVIGATION_BAR_ARG)
+
     private val viewModel by viewModels<DisplayQrCodeViewModel> {
         Provider(vmFactory, syncEntryPoint, launchSource)
     }
@@ -127,7 +137,9 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
     ) {
         super.onViewCreated(view, savedInstanceState)
 
-        edgeToEdgeHandler.applyScrollableNavigationBarInsets(binding.contentScrollView)
+        if (padsNavigationBar) {
+            edgeToEdgeHandler.applyScrollableNavigationBarInsets(binding.contentScrollView)
+        }
         configureInstructions()
         configureCodeButtons()
 
@@ -159,6 +171,12 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
     private fun observeViewModel() {
         val viewLifecycle = viewLifecycleOwner.lifecycle
         val viewScope = viewLifecycleOwner.lifecycleScope
+
+        // Not tied to started or resumed: sharing the code pauses the screen, and the shared code must stay valid.
+        host
+            .isQrCodePageActive
+            .onEach { viewModel.onPageActiveChanged(it) }
+            .launchIn(viewScope)
 
         viewModel
             .viewState
@@ -306,14 +324,17 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
     companion object {
         private const val ENTRY_POINT_ARG = "entry_point"
         private const val LAUNCH_SOURCE_ARG = "launch_source"
+        private const val PADS_NAVIGATION_BAR_ARG = "pads_navigation_bar"
 
         fun instance(
             syncEntryPoint: SyncEntryPoint,
             launchSource: String,
+            padsNavigationBar: Boolean,
         ) = DisplayQrCodeFragment().apply {
             arguments = bundleOf(
                 ENTRY_POINT_ARG to syncEntryPoint,
                 LAUNCH_SOURCE_ARG to launchSource,
+                PADS_NAVIGATION_BAR_ARG to padsNavigationBar,
             )
         }
     }
