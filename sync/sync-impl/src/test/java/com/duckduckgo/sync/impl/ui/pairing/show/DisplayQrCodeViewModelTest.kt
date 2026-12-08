@@ -238,6 +238,32 @@ class DisplayQrCodeViewModelTest {
     }
 
     @Test
+    fun `reasserting the active page keeps the running session`() = runTest {
+        val sessions = FakeSessions()
+        whenever(codeDispatcher.presentV2()).thenAnswer { sessions.flow() }
+        val testee = createTestee()
+
+        testee.onPageActiveChanged(true)
+        testee.onPageActiveChanged(true)
+
+        assertEquals(1, sessions.started)
+        assertEquals(1, sessions.live)
+        assertEquals("encoded-code", testee.viewState.value.bitmap?.displayCode)
+    }
+
+    @Test
+    fun `clearing the view model stops the session`() = runTest {
+        val sessions = FakeSessions()
+        whenever(codeDispatcher.presentV2()).thenAnswer { sessions.flow() }
+        val testee = createTestee()
+        assertEquals(1, sessions.live)
+
+        ViewModelStore().apply { put("presentation", testee) }.clear()
+
+        assertEquals(0, sessions.live)
+    }
+
+    @Test
     fun `clearing presentation leaves the attempt open for scanning or pasting`() = runTest {
         val testee = createTestee()
         ViewModelStore().apply { put("presentation", testee) }.clear()
