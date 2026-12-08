@@ -1,0 +1,110 @@
+{
+    "onboarding_completed": {
+        "description": "User saw every required onboarding dialog, so the app stage became established. Not sent when the onboarding time limit ends onboarding. Sent on D0 and D0-7",
+        "enum": ["1"]
+    },
+    "download_reason_onboarding_completed_search": {
+        "description": "User in the 'search' download-reason segment saw every required onboarding dialog, so the app stage became established. Not sent when the onboarding time limit ends onboarding. Sent on D0 and D0-7",
+        "enum": ["1"]
+    },
+    "download_reason_onboarding_completed_ai-chat": {
+        "description": "User in the 'ai-chat' download-reason segment saw every required onboarding dialog, so the app stage became established. Not sent when the onboarding time limit ends onboarding. Sent on D0 and D0-7",
+        "enum": ["1"]
+    },
+    "download_reason_onboarding_completed_no-ai": {
+        "description": "User in the 'no-ai' download-reason segment saw every required onboarding dialog, so the app stage became established. Not sent when the onboarding time limit ends onboarding. Sent on D0 and D0-7",
+        "enum": ["1"]
+    },
+    "download_reason_onboarding_completed_ad-blocking": {
+        "description": "User in the 'ad-blocking' download-reason segment saw every required onboarding dialog, so the app stage became established. Not sent when the onboarding time limit ends onboarding. Sent on D0 and D0-7",
+        "enum": ["1"]
+    },
+    "set_default": {
+        "description": "User made DuckDuckGo the default browser from the onboarding system prompt or quick setup, on D0",
+        "enum": ["1"]
+    },
+    "download_reason_selected_search": {
+        "description": "User selected the 'search' download reason on D0",
+        "enum": ["1"]
+    },
+    "download_reason_selected_ai-chat": {
+        "description": "User selected the 'ai-chat' download reason on D0",
+        "enum": ["1"]
+    },
+    "download_reason_selected_no-ai": {
+        "description": "User selected the 'no-ai' download reason on D0",
+        "enum": ["1"]
+    },
+    "download_reason_selected_ad-blocking": {
+        "description": "User selected the 'ad-blocking' download reason on D0",
+        "enum": ["1"]
+    },
+    "download_reason_app_use_search": {
+        "description": "App use retention for the 'search' download-reason segment on D1, D5-7 and D8-14",
+        "enum": ["1"]
+    },
+    "download_reason_app_use_ai-chat": {
+        "description": "App use retention for the 'ai-chat' download-reason segment on D1, D5-7 and D8-14",
+        "enum": ["1"]
+    },
+    "download_reason_app_use_no-ai": {
+        "description": "App use retention for the 'no-ai' download-reason segment on D1, D5-7 and D8-14",
+        "enum": ["1"]
+    },
+    "download_reason_app_use_ad-blocking": {
+        "description": "App use retention for the 'ad-blocking' download-reason segment on D1, D5-7 and D8-14",
+        "enum": ["1"]
+    },
+    "download_reason_search_retention_search": {
+        "description": "Search retention (searches and Duck.ai prompts) for the 'search' download-reason segment: 1 search on D0, D1, D5-7 and D8-14, and 4+ searches on D5-7 and D8-14",
+        "enum": ["1", "4", "6", "11", "21", "30"]
+    },
+    "download_reason_search_retention_ai-chat": {
+        "description": "Search retention (searches and Duck.ai prompts) for the 'ai-chat' download-reason segment: 1 search on D0, D1, D5-7 and D8-14, and 4+ searches on D5-7 and D8-14",
+        "enum": ["1", "4", "6", "11", "21", "30"]
+    },
+    "download_reason_search_retention_no-ai": {
+        "description": "Search retention (searches and Duck.ai prompts) for the 'no-ai' download-reason segment: 1 search on D0, D1, D5-7 and D8-14, and 4+ searches on D5-7 and D8-14",
+        "enum": ["1", "4", "6", "11", "21", "30"]
+    },
+    "download_reason_search_retention_ad-blocking": {
+        "description": "Search retention (searches and Duck.ai prompts) for the 'ad-blocking' download-reason segment: 1 search on D0, D1, D5-7 and D8-14, and 4+ searches on D5-7 and D8-14",
+        "enum": ["1", "4", "6", "11", "21", "30"]
+    },
+    "download_reason_search_only_search": {
+        "description": "Searches without Duck.ai prompts for the 'search' download-reason segment, with the same windows as download_reason_search_retention_search",
+        "enum": ["1", "4", "6", "11", "21", "30"]
+    },
+    "download_reason_search_only_ai-chat": {
+        "description": "Searches without Duck.ai prompts for the 'ai-chat' download-reason segment, with the same windows as download_reason_search_retention_ai-chat",
+        "enum": ["1", "4", "6", "11", "21", "30"]
+    },
+    "download_reason_search_only_no-ai": {
+        "description": "Searches without Duck.ai prompts for the 'no-ai' download-reason segment, with the same windows as download_reason_search_retention_no-ai",
+        "enum": ["1", "4", "6", "11", "21", "30"]
+    },
+    "download_reason_search_only_ad-blocking": {
+        "description": "Searches without Duck.ai prompts for the 'ad-blocking' download-reason segment, with the same windows as download_reason_search_retention_ad-blocking",
+        "enum": ["1", "4", "6", "11", "21", "30"]
+    },
+    "download_reason_ai_prompt_search": {
+        "description": "Sent a Duck.ai prompt, for the 'search' download-reason segment, on D0, D1, D5-7 and D8-14",
+        "enum": ["1"]
+    },
+    "download_reason_ai_prompt_ai-chat": {
+        "description": "Sent a Duck.ai prompt, for the 'ai-chat' download-reason segment, on D0, D1, D5-7 and D8-14",
+        "enum": ["1"]
+    },
+    "download_reason_ai_prompt_no-ai": {
+        "description": "Sent a Duck.ai prompt, for the 'no-ai' download-reason segment, on D0, D1, D5-7 and D8-14",
+        "enum": ["1"]
+    },
+    "download_reason_ai_prompt_ad-blocking": {
+        "description": "Sent a Duck.ai prompt, for the 'ad-blocking' download-reason segment, on D0, D1, D5-7 and D8-14",
+        "enum": ["1"]
+    },
+    "search_only": {
+        "description": "Searches without Duck.ai prompts, with the same thresholds and windows as the standard search metric: 1 search on each day D0 to D14 and on D1-4, D5-7 and D8-14, and 4+ searches on D5-7 and D8-14",
+        "enum": ["1", "4", "6", "11", "21", "30"]
+    }
+}

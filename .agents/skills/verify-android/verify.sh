@@ -60,7 +60,9 @@ serial() {
   esac
 }
 
+# prove.py points VERIFY_EVIDENCE_DIR at its attempt folder, so a proof's captures never mix with another run's.
 evidence_dir() {
+  if [[ -n "${VERIFY_EVIDENCE_DIR:-}" ]]; then mkdir -p "$VERIFY_EVIDENCE_DIR"; echo "$VERIFY_EVIDENCE_DIR"; return; fi
   local s; s="$(serial)"
   local d="$EVIDENCE_ROOT/$(run_id)/$(label "$s" | tr -c 'A-Za-z0-9._-\n' '_')"
   mkdir -p "$d"; echo "$d"
@@ -315,7 +317,8 @@ cmd_doctor() {
   else echo "FAIL $s not online"; ok=0; fi
   if owned "$s"; then
     kill -0 "$(cat "$STATE/dev/$s/pid")" 2>/dev/null && echo "INFO emulator started by this run" || { echo "FAIL emulator process gone"; ok=0; }
-  else echo "INFO user's device: no reset, uninstall or data clearing without asking"; fi
+  else echo "INFO user's device: no reset, uninstall or data clearing without asking"
+       echo "INFO user's device: screenshots and video can show notifications; turn on Do Not Disturb before a run you publish"; fi
   command -v android >/dev/null && echo "PASS android CLI for driving" || { echo "FAIL android CLI not on PATH"; ok=0; }
   command -v node >/dev/null && echo "PASS node $(node --version) for web commands" || { echo "FAIL node not on PATH"; ok=0; }
   echo "INFO worktree $(git -C "$REPO" rev-parse --abbrev-ref HEAD)@$(git -C "$REPO" rev-parse --short HEAD), dirty files: $(git -C "$REPO" status --porcelain | wc -l | tr -d ' ')"
@@ -337,6 +340,11 @@ layout_json() {
   local out rc=0
   out="$(android layout --device "$(serial)" 2>/dev/null)" || rc=$?
   uilog "android layout" "$rc"
+  if [[ -z "$out" || "${out:0:1}" != "[" ]]; then
+    # The VPN globe can keep the UI from becoming idle even when its controls are ready.
+    rc=0; out="$(android layout --device "$(serial)" --no-idle 2>/dev/null)" || rc=$?
+    uilog "android layout --no-idle" "$rc"
+  fi
   if [[ -z "$out" || "${out:0:1}" != "[" ]]; then
     sleep 1; rc=0; out="$(android layout --device "$(serial)" 2>/dev/null)" || rc=$?
     uilog "android layout (retry)" "$rc"
@@ -392,12 +400,28 @@ cmd_scroll() {
   done
 }
 
+# Swipes across an element's width, as a finger does: left starts on its right side. The default 80 ms is a quick fling.
+cmd_swipe() {
+  local sel="${1:?usage: verify.sh swipe <selector> left|right [ms]}" dir="${2:?usage: verify.sh swipe <selector> left|right [ms]}" ms="${3:-80}" b l t r bt y w
+  [[ "$dir" == left || "$dir" == right ]] || die "usage: verify.sh swipe <selector> left|right [ms]"
+  b="$(lp get "$sel" 1 | python3 -I -c 'import json, re, sys; print(*re.findall(r"-?\d+", json.load(sys.stdin).get("bounds") or ""))')" \
+    || die "not on screen: $sel"
+  read -r l t r bt <<<"$b"
+  [[ -n "$bt" ]] || die "no bounds for $sel"
+  y=$(((t + bt) / 2)); w=$((r - l))
+  if [[ "$dir" == left ]]; then a shell input swipe $((l + w * 8 / 10)) "$y" $((l + w * 2 / 10)) "$y" "$ms"
+  else a shell input swipe $((l + w * 2 / 10)) "$y" $((l + w * 8 / 10)) "$y" "$ms"; fi
+  echo "swiped $sel $dir in ${ms} ms"
+}
+
 # The resumed activity's class name, for example SettingsActivity. Prints "-" when another app is in front.
 cmd_where() {
   local dump top
   # Read it whole first: grep -m1 on the live pipe makes dumpsys fail with SIGPIPE under pipefail.
   dump="$(a shell dumpsys activity activities | tr -d '\r')"
-  top="$(grep -m1 'topResumedActivity' <<<"$dump" | grep -o '[A-Za-z0-9_.]*/[A-Za-z0-9_.$]*' | head -1 || true)"
+  # API 31 prints no topResumedActivity line, only mResumedActivity.
+  top="$( { grep -m1 'topResumedActivity' <<<"$dump" || grep -m1 'mResumedActivity' <<<"$dump"; } \
+    | grep -o '[A-Za-z0-9_.]*/[A-Za-z0-9_.$]*' | head -1 || true)"
   if [[ "${top%%/*}" == "$PKG" ]]; then echo "${top##*.}"; else echo "-"; fi
 }
 
@@ -455,6 +479,8 @@ cmd_checked() { lp checked "${1:?usage: verify.sh checked <resource-id> [index]}
 # Screenshot plus the element tree beside it, and a sidecar naming the activity and commit.
 cmd_shot() {
   local name="${1:?usage: verify.sh shot <name>.png}" d; d="$(evidence_dir)"
+  # Evidence is uploaded for reviewers, so an open notification shade must not put the user's notifications in it.
+  a shell cmd statusbar collapse >/dev/null 2>&1 || true
   a exec-out screencap -p > "$d/$name"
   [[ -s "$d/$name" ]] || die "screencap returned nothing"
   (layout_json) > "$d/$name.layout.json" 2>/dev/null || true
@@ -470,11 +496,22 @@ cmd_record() {
     start)
       local name="${2:?usage: verify.sh record start <name>.mp4}"
       [[ -f "$d/record" ]] && cmd_record stop >/dev/null
+      # Some OEM builds (OnePlus OxygenOS) deny the shell user screenrecord (exit 127, "inaccessible"); only then
+      # film from the host with scrcpy, which needs no on-device binary. Every other device keeps screenrecord.
+      if [[ "$(a shell 'screenrecord --help >/dev/null 2>&1; echo $?' | tr -d '\r')" == 127 ]] && command -v scrcpy >/dev/null; then
+        ( exec scrcpy -s "$s" --no-playback --no-window --no-audio --time-limit 170 --record "$(evidence_dir)/$name" >/dev/null 2>&1 ) &
+        echo "$! $name scrcpy" > "$d/record"; echo "recording $name (scrcpy)"; return
+      fi
       ( "$ADB" -s "$s" shell screenrecord --time-limit 170 "/sdcard/verify-$name" >/dev/null 2>&1 ) &
       echo "$! $name" > "$d/record"; echo "recording $name" ;;
     stop)
       [[ -f "$d/record" ]] || { echo "not recording"; return; }
-      local pid name; read -r pid name < "$d/record"
+      local pid name how; read -r pid name how < "$d/record"
+      if [[ "$how" == scrcpy ]]; then
+        kill -TERM "$pid" 2>/dev/null || true
+        for _ in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+        rm -f "${d:?}/record"; echo "$(evidence_dir)/$name"; return
+      fi
       a shell pkill -INT screenrecord >/dev/null 2>&1 || true
       for _ in $(seq 1 10); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
       sleep 1
@@ -566,7 +603,8 @@ cmd_probe() {
   local hosts="${1:?$usage}" mode="${2:-single}" timeout="${3:-3000}" run="$RANDOM$RANDOM" lines="" wait_s n
   case "$mode" in single|window|split|late-sni|ip) ;; *) die "$usage" ;; esac
   probe_install
-  a shell am start -S -W -n "$PROBE_PKG/.ProbeActivity" \
+  # A quick probe can finish before Android has a window for -W to wait on. The DONE marker tracks its work.
+  a shell am start -n "$PROBE_PKG/.ProbeActivity" \
     --es hosts "$hosts" --es mode "$mode" --ei timeout "$timeout" --es run "$run" >/dev/null
   # One host can take up to 2x timeout (connect + read) before the probe logs DONE.
   n="$(tr ',' '\n' <<<"$hosts" | grep -c .)"
@@ -668,7 +706,7 @@ cmd_cleanup() {
 }
 
 case "${1:-}" in
-  devices|use|on|each|boot|build|install|doctor|tap|type|key|scroll|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
+  devices|use|on|each|boot|build|install|doctor|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
   *) cat >&2 <<EOF
 usage: verify.sh devices                      attached devices and AVDs on this machine
        verify.sh use <serial>...              choose the device(s) to verify on
@@ -680,6 +718,7 @@ usage: verify.sh devices                      attached devices and AVDs on this 
        verify.sh tap <selector> [--index N]   selector: id:X, text:X, text~:X, desc:X, desc~:X
        verify.sh type <selector> <text>       focus, clear and type into a native field
        verify.sh key back|home|enter|tab      verify.sh scroll up|down [times]
+       verify.sh swipe <selector> left|right [ms]   a quick horizontal fling across an element
        verify.sh assert visible|not-visible <selector> | text <selector> <expected> | where <Activity>
        verify.sh wait <selector> [secs]       verify.sh where
        verify.sh ui | layout | windows | text [<id>] | checked <id> [index]

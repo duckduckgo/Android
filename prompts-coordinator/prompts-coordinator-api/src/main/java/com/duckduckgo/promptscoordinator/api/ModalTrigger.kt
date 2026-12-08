@@ -22,7 +22,7 @@ package com.duckduckgo.promptscoordinator.api
  */
 enum class ModalTrigger {
 
-    /** The app process came to the foreground (process-level onResume). */
+    /** The app process came to the foreground (process-level onStart). */
     APP_RESUME,
 
     /** The New Tab Page was rendered, including mid-session renders that produce no [APP_RESUME]. */

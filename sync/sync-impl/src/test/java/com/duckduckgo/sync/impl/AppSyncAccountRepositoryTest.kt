@@ -177,6 +177,29 @@ class AppSyncAccountRepositoryTest {
     }
 
     @Test
+    fun whenCreateAccountSucceedsThenAccountCreatedStepRecorded() {
+        prepareToProvideDeviceIds()
+        prepareForCreateAccountSuccess()
+
+        syncRepo.createAccount()
+
+        verify(syncSetupWideEvent).onUnifiedAccountCreated()
+    }
+
+    @Test
+    fun whenCreateAccountFailsThenAccountCreatedStepNotRecorded() {
+        prepareToProvideDeviceIds()
+        prepareForEncryption()
+        whenever(nativeLib.generateAccountKeys(userId = anyString(), password = anyString())).thenReturn(accountKeys)
+        whenever(anyCreateAccountCall())
+            .thenReturn(accountCreatedFailDupUser)
+
+        syncRepo.createAccount()
+
+        verify(syncSetupWideEvent, never()).onUnifiedAccountCreated()
+    }
+
+    @Test
     fun whenUserSignedInCreatesAccountThenReturnAlreadySignedInError() {
         whenever(syncStore.isSignedIn()).thenReturn(true)
 
@@ -517,6 +540,24 @@ class AppSyncAccountRepositoryTest {
             secretKey = secretKey,
             token = token,
         )
+    }
+
+    @Test
+    fun whenLogoutSucceedsAndJoinNewAccountFailsThenReturnLoginError() {
+        givenAuthenticatedDevice()
+        doAnswer {
+            givenUnauthenticatedDevice()
+            logoutSuccess
+        }.`when`(syncApi).logout(token, deviceId)
+        prepareForLoginSuccess()
+        whenever(syncApi.login(userId, hashedPassword, deviceId, deviceName, deviceFactor)).thenReturn(loginFailed)
+
+        val result = syncRepo.logoutAndJoinNewAccount(jsonRecoveryKeyEncoded) as Error
+
+        assertEquals(LOGIN_FAILED.code, result.code)
+        verify(syncApi).logout(token, deviceId)
+        verify(syncApi).login(userId, hashedPassword, deviceId, deviceName, deviceFactor)
+        verify(syncPixels).fireUserSwitchedLoginError()
     }
 
     @Test

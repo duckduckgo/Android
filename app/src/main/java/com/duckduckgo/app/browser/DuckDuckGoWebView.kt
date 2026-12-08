@@ -46,11 +46,13 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewCompat.WebMessageListener
 import com.duckduckgo.app.browser.navigation.safeCopyBackForwardList
 import com.duckduckgo.app.browser.uilock.BrowserUiLockFeature
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.android.support.AndroidSupportInjection
 import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.duckchat.api.DuckAiTextSelectionDecorator
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.ERROR
@@ -61,7 +63,7 @@ import javax.inject.Inject
 /**
  * WebView subclass which allows the WebView to
  *   - hide the toolbar when placed in a CoordinatorLayout
- *   - add the flag so that users' typing isn't used for personalisation
+ *   - add the flag so that users' typing isn't used for personalisation, while the incognito keyboard is enabled
  *
  * Originally based on https://github.com/takahirom/webview-in-coordinatorlayout for scrolling behaviour
  */
@@ -102,6 +104,12 @@ class DuckDuckGoWebView :
 
     @Inject
     lateinit var duckAiTextSelectionDecorator: DuckAiTextSelectionDecorator
+
+    @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
+
+    @Inject
+    lateinit var browserMode: BrowserMode
 
     constructor(context: Context) : this(context, null)
     constructor(
@@ -305,13 +313,17 @@ class DuckDuckGoWebView :
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val inputConnection = super.onCreateInputConnection(outAttrs) ?: return null
 
-        addNoPersonalisedFlag(outAttrs)
+        if (isIncognitoKeyboardEnabled()) {
+            outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        }
 
         return inputConnection
     }
 
-    private fun addNoPersonalisedFlag(outAttrs: EditorInfo) {
-        outAttrs.imeOptions = outAttrs.imeOptions or IME_FLAG_NO_PERSONALIZED_LEARNING
+    // The keyboard only connects to an attached view, so injection has run; if it somehow hasn't, keep the safe default.
+    private fun isIncognitoKeyboardEnabled(): Boolean {
+        if (!::incognitoKeyboard.isInitialized || !::browserMode.isInitialized) return true
+        return incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -635,13 +647,5 @@ class DuckDuckGoWebView :
         }.getOrElse { e ->
             logcat(ERROR) { "Error calling addDocumentStartJavaScript: ${e.asLog()}" }
         }
-    }
-
-    companion object {
-        /*
-         * Taken from EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-         * We can't use that value directly as it was only added on Oreo, but we can apply the value anyway.
-         */
-        private const val IME_FLAG_NO_PERSONALIZED_LEARNING = 0x1000000
     }
 }

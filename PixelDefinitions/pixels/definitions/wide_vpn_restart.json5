@@ -33,9 +33,104 @@
                 "enum": ["apptp", "netp", "other"]
             },
             {
+                "key": "feature.data.ext.coalesced_requests",
+                "description": "How many later restart requests were merged into this restart while it was queued behind another VPN operation, bucketed",
+                "enum": ["0", "1", "2-4", "5+"]
+            },
+            {
+                "key": "feature.data.ext.trigger",
+                "description": "Why the restart was requested: the reason given by the first request that queued it",
+                "enum": [
+                    "user_action",
+                    "new_app",
+                    "config_change",
+                    "dns_change",
+                    "connectivity_loss",
+                    "failure_recovery",
+                    "server_migration",
+                    "rekey",
+                    "timezone_change",
+                    "feature_registered",
+                    "feature_unregistered",
+                    "internal",
+                    "unknown"
+                ]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.user_action",
+                "description": "Parameter present if a restart request with trigger user_action was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.new_app",
+                "description": "Parameter present if a restart request with trigger new_app was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.config_change",
+                "description": "Parameter present if a restart request with trigger config_change was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.dns_change",
+                "description": "Parameter present if a restart request with trigger dns_change was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.connectivity_loss",
+                "description": "Parameter present if a restart request with trigger connectivity_loss was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.failure_recovery",
+                "description": "Parameter present if a restart request with trigger failure_recovery was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.server_migration",
+                "description": "Parameter present if a restart request with trigger server_migration was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.rekey",
+                "description": "Parameter present if a restart request with trigger rekey was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.timezone_change",
+                "description": "Parameter present if a restart request with trigger timezone_change was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.feature_registered",
+                "description": "Parameter present if a restart request with trigger feature_registered was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.feature_unregistered",
+                "description": "Parameter present if a restart request with trigger feature_unregistered was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.internal",
+                "description": "Parameter present if a restart request with trigger internal was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
+                "key": "feature.data.ext.merged_trigger.unknown",
+                "description": "Parameter present if a restart request with trigger unknown was merged into this restart while it was queued",
+                "enum": ["true"]
+            },
+            {
                 "key": "feature.data.ext.failure_reason",
                 "description": "Phase that failed. Only present on FAILURE events.",
-                "enum": ["null_tunnel_failed", "network_stack_prepare_failed", "tunnel_establish_failed", "network_stack_start_failed"]
+                "enum": [
+                    "null_tunnel_failed",
+                    "network_stack_prepare_failed",
+                    "tunnel_establish_failed",
+                    "network_stack_start_failed",
+                    "network_stack_stop_failed"
+                ]
             },
             {
                 "key": "feature.data.ext.restart_duration_ms_bucketed",

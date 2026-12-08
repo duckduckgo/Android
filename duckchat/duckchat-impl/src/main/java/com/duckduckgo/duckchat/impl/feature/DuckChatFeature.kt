@@ -110,6 +110,20 @@ interface DuckChatFeature {
     fun nativeInputNavBar(): Toggle
 
     /**
+     * @return `true` when a long plain-text paste into the native Duck.ai input becomes a pasted-text attachment.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun nativeInputPastedText(): Toggle
+
+    /**
+     * @return `true` when an image or file pasted into the native Duck.ai input becomes an attachment.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun nativeInputPasteAttachments(): Toggle
+
+    /**
      * @return `true` when the Input Screen onboarding wide event should be sent
      * If the remote feature is not present defaults to `internal`
      */
@@ -148,6 +162,9 @@ interface DuckChatFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun supportsSyncChatsDeletion(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun syncChatsPatchBatching(): Toggle
 
     /**
      * @return `true` when the tab attachment feature (@-mention tabs in chat) is enabled
@@ -249,13 +266,6 @@ interface DuckChatFeature {
     fun sendDuckAiSessionWideEvent(): Toggle
 
     /**
-     * @return `true` when the Duck.ai response wait wide event should be sent
-     * If the remote feature is not present defaults to `internal`
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun sendDuckAiResponseWaitWideEvent(): Toggle
-
-    /**
      * @return `true` when Duck.ai response-ready notifications run. Defaults to `false`.
      */
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
@@ -288,18 +298,11 @@ interface DuckChatFeature {
     fun contextualEntryDismissOnTabChange(): Toggle
 
     /**
-     * @return `true` when the "Ask Duck.ai" text selection menu item is enabled.
+     * @return `true` when "Ask Duck.ai" is offered in the system share sheet.
      * If the remote feature is not present defaults to `INTERNAL`.
      */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun duckAiTextSelectionAction(): Toggle
-
-    /**
-     * @return `true` when native Duck.ai usage-limit and high-usage model notices may be shown.
-     * If the remote feature is not present defaults to `internal`.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun duckAiUsageWarnings(): Toggle
+    fun duckAiShareSheetAction(): Toggle
 
     /**
      * @return `true` when the Duck.ai Terms of Service consent is handled by the native input
@@ -339,4 +342,37 @@ interface DuckChatFeature {
 
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun newChatHints(): Toggle
+
+    /**
+     * @return `true` when the Duck.ai home-screen widget can be added from the launcher's widget picker.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun duckAiWidget(): Toggle
+
+    /**
+     * @return `true` when the Duck.ai home-screen widget follows the system colour palette on Android 12+.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun duckAiWidgetDynamicColors(): Toggle
+
+    /**
+     * @return `true` when every new Duck.ai chat starts on the tier default model, and a pick only applies to the
+     * next chat in the tab it was made in. When `false`, a pick becomes the model for all future chats.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun resetModelForNewChats(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun userDefaultModel(): Toggle
+
+    /**
+     * @return `true` when the native input uses the simplified prompt box. Shares its name with the iOS flag
+     * so both platforms read the same remote config key.
+     * If the remote feature is not present defaults to `false`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun unifiedToggleInputSimplifiedPromptBox(): Toggle
 }

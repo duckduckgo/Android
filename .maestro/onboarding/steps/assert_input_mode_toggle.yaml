@@ -1,0 +1,34 @@
+appId: com.duckduckgo.mobile.android
+---
+# Opens a new tab, where the native input shows its Search/Duck.ai switch only when the input was set up
+# with AI. VISIBLE: true | false
+- tapOn:
+    id: "tabsButton"
+- tapOn:
+    id: "newTabToolbarButton"
+# A new tab can still carry an onboarding CTA that hides the native input.
+- tapOn:
+    text: "Skip"
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: "omnibarTextInput"
+    commands:
+      - tapOn:
+          id: "omnibarTextInput"
+- assertVisible:
+    id: "inputModeWidget"
+- runFlow:
+    when:
+      true: ${VISIBLE == 'true'}
+    commands:
+      - assertVisible:
+          id: "inputModeSwitch"
+- runFlow:
+    when:
+      true: ${VISIBLE == 'false'}
+    commands:
+      - assertNotVisible:
+          id: "inputModeSwitch"
+- hideKeyboard

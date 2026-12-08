@@ -89,7 +89,7 @@ class RealReturnSessionWideEventTest {
         whenever(duckChatInputModeState.getInitialToggleSelection()).thenReturn(NativeInputState.ToggleSelection.SEARCH)
 
         whenever(wideEventClient.flowStart(any(), anyOrNull(), any(), any(), any(), any())).thenReturn(Result.success(123L))
-        whenever(wideEventClient.intervalStart(any(), any(), anyOrNull(), anyOrNull())).thenReturn(Result.success(Unit))
+        whenever(wideEventClient.intervalStart(any(), any(), anyOrNull(), anyOrNull(), any())).thenReturn(Result.success(Unit))
         whenever(wideEventClient.intervalEnd(any(), any())).thenReturn(Result.success(100.milliseconds))
         whenever(wideEventClient.flowFinish(any(), any(), any())).thenReturn(Result.success(Unit))
         whenever(wideEventClient.flowAbort(any())).thenReturn(Result.success(Unit))
@@ -290,7 +290,7 @@ class RealReturnSessionWideEventTest {
     }
 
     @Test
-    fun `when session starts then it declares definition version 1_0_1`() = runTest {
+    fun `when session starts then it declares definition version 1_0_4`() = runTest {
         startSession()
         coroutineRule.testScope.testScheduler.advanceUntilIdle()
 
@@ -300,7 +300,7 @@ class RealReturnSessionWideEventTest {
             metadata = any(),
             cleanupPolicy = any(),
             samplingProbability = any(),
-            definition = eq(WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 2))),
+            definition = eq(WideEventDefinition(version = WideEventDefinition.Version(minor = 0, patch = 4))),
         )
     }
 

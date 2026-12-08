@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Oldd fel az eszközt a Szinkronizálás és biztonsági mentés funkció eléréséhez.</string>
     <string name="sync_biometric_prompt_title">A Szinkronizálás és biztonsági mentés funkció zárolva</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Jelszavak szinkronizálása és biztonsági mentése</string>
-    <string name="syncPromoSubtitlePasswords">Nincs szükség fiókra. A végpontok közötti titkosítás azt jelenti, hogy rajtad kívül senki sem láthatja a jelszavaidat, még mi sem.</string>
-
-    <string name="syncPromoTitleBookmarks">Könyvjelzők szinkronizálása és biztonsági mentése</string>
-    <string name="syncPromoSubtitleBookmarks">Nincs szükség fiókra. A végpontok közötti titkosítás azt jelenti, hogy rajtad kívül senki sem láthatja a könyvjelzőidet, még mi sem.</string>
-
-    <string name="syncPromoPrimaryButton">Szinkronizálás beállítása</string>
-    <string name="syncPromoSecondaryButton">Nem, köszönöm</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">DuckDuckGo letöltése más eszközökre</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">DuckDuckGo letöltése más eszközökre ezen eszközzel való szinkronizáláshoz</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Váltás másik szinkronizálási lehetőségre</string>
     <string name="sync_dialog_switch_account_secondary_button">Mégsem</string>
     <string name="sync_dialog_switch_account_description">Ez az eszköz már szinkronizálva van. Biztosan szinkronizálni szeretnéd egy másik biztonsági mentéssel vagy eszközzel? A váltás nem távolítja el ezzel az eszközzel már szinkronizált adatokat.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Könyvjelzők eszközök közötti szinkronizálása</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Elrejtés</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Asztali böngésző letöltése</string>
@@ -214,6 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Olvasd be a QR-kódot a szinkronizáláshoz</string>
     <string name="sync_simplified_scanner_camera_header_body">Nyisd meg a <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b>\n<annotation type="gap">\n</annotation>alkalmazást, és lépj a <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Szinkronizálás másik eszközzel</annotation> menüpontra</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Nyisd meg a <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo asztali verzióját</annotation></b>\n<annotation type="gap">\n</annotation>a QR-kód megjelenítéséhez nyisd meg a következő webcímet: <b><annotation type="url">%1$s</annotation></b>.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Értem</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">A DuckDuckGónak hozzá kell férnie a kamerádhoz.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">A QR-kód beolvasásához kamera-hozzáférési engedély szükséges.</string>
@@ -223,6 +210,7 @@
     <!-- Scanner screen: manual entry tab -->
     <string name="sync_simplified_scanner_manual_entry_header_headline">Add meg a szinkronizálási kódot</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Nyisd meg a másik <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo alkalmazást</annotation></b>\n<annotation type="gap">\n</annotation>Lépj a <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Szinkronizálás másik eszközzel</annotation> › <annotation type="highlight">Szöveges kód másolása</annotation> menüpontra</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Nyisd meg a másik <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo alkalmazást</annotation></b>\n<annotation type="gap">\n</annotation>lépj a <b><annotation type="url">%1$s</annotation></b> címre, és másold ki a szöveges kódot.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Példakód:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Szinkronizálási kód beillesztése</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Sajnáljuk, a beillesztett kód érvénytelen.</string>
@@ -231,6 +219,7 @@
     <string name="sync_simplified_qr_code_screen_title">QR-kód</string>
     <string name="sync_simplified_qr_code_header_headline">Beolvasás másik eszközről</string>
     <string name="sync_simplified_qr_code_header_body">Egy másik eszközön nyisd meg a <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>alkalmazást, és lépj a <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Szinkronizálás másik eszközzel</annotation> menüpontra, majd olvasd be ezt a kódot:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Nyisd meg a másik <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b> alkalmazást\n<annotation type="gap">\n</annotation>lépj a megnyitandó <b><annotation type="url">%1$s</annotation></b> URL-re, és olvasd be ezt a kódot:</string>
     <string name="sync_simplified_qr_code_copy_button">Szöveges kód másolása</string>
     <string name="sync_simplified_qr_code_share_button">Megosztás</string>
     <string name="sync_simplified_qr_code_copied_message">Helyreállítási kód másolva</string>
@@ -303,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Oldd fel az eszközt a Sync &amp; Backup funkció beállításához</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Férj hozzá a jelszavaidhoz mobilon és asztali gépen.</string>
     <string name="sync_passwords_import_promo_title_label">Férj hozzá a jelszavaidhoz mobilon és asztali gépen.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Szinkronizálás indítása</string>
-    <string name="sync_passwords_import_promo_title_toggle">A Sync &amp; Backup segítségével szinkronizáld a jelszavaidat mobilon és asztali gépen.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Férj hozzá a könyvjelzőidhez mobilon és asztali gépen.</string>
     <string name="sync_bookmarks_import_promo_title_label">Férj hozzá a könyvjelzőidhez mobilon és asztali gépen.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Szinkronizálás indítása</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">A Sync &amp; Backup segítségével szinkronizáld a könyvjelzőidet mobilon és asztali gépen.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Könyvjelzők szinkronizálása és biztonsági mentése</string>
     <string name="sync_bookmarks_promo_message">Végpontok közötti titkosítás. Senki sem láthatja a könyvjelzőidet, még mi sem.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Szinkronizálás indítása</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">A könyvjelzőket is szinkronizálod az asztali alkalmazással?</string>
@@ -348,11 +330,66 @@
     <string name="sync_passwords_promo_title">Jelszavak szinkronizálása és biztonsági mentése</string>
     <string name="sync_passwords_promo_message">A végpontok közötti titkosítás azt jelenti, hogy rajtad kívül senki sem láthatja a jelszavaidat, még mi sem.</string>
     <string name="sync_passwords_promo_primary_button_label">Szinkronizálás indítása</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">A jelszavakat az asztali alkalmazással is szinkronizálod?</string>
     <string name="sync_passwords_multi_device_promo_message">A Sync &amp; Backup engedélyezve van ezen az eszközön.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Csatlakozás</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Alkalmazás letöltése</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Eszköztevékenység</string>
+    <string name="syncAuditLogListLabel">Legutóbb szinkronizált vagy eltávolított eszközök:</string>
+    <string name="syncAuditLogErrorV2">Az eszköztevékenységek átmenetileg nem érhetők el.</string>
+    <string name="syncAuditLogLoadMoreError">A régebbi tevékenység átmenetileg nem érhető el. Koppints az újrapróbálkozáshoz.</string>
+    <string name="syncAuditLogEmpty">Nincs legutóbbi tevékenységed</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Csak ez az eszköz van szinkronizálva.</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Szinkronizálva</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Eltávolítva</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Új szinkronizált eszköz</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Új szinkronizált eszközök</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">Ez a telefon a következőkkel szinkronizált: %1$s.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s és %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s és %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s és további %2$d</item>
+        <item quantity="other">%1$s és további %2$d</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Tevékenység áttekintése</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Új szinkronizált eszközök</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Új szinkronizált eszköz</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Új szinkronizált eszközök</string>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Ez a telefon egy másik eszközzel szinkronizálódott.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Ez a telefon %1$d eszközzel szinkronizálódott.</item>
+        <item quantity="other">Ez a telefon %1$d eszközzel szinkronizálódott.</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Épp most</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">%1$d perccel ezelőtt</item>
+        <item quantity="other">%1$d perccel ezelőtt</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">%1$d órával ezelőtt</item>
+        <item quantity="other">%1$d órával ezelőtt</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">%1$d nappal ezelőtt</item>
+        <item quantity="other">%1$d nappal ezelőtt</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">%1$d hónappal ezelőtt</item>
+        <item quantity="other">%1$d hónappal ezelőtt</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">%1$d évvel ezelőtt</item>
+        <item quantity="other">%1$d évvel ezelőtt</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Értesítés az új kapcsolatokról</string>
+    <string name="syncNewLoginNotificationsDescription">Értesítést kapsz, valahányszor új eszköz kerül hozzáadásra a Sync &amp; Backup szolgáltatáshoz.</string>
+    <string name="syncNewLoginNotificationsEnable">Értesítések engedélyezése</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">Értesítési engedélyt igényel a DuckDuckGo számára</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Az új eszköz értesítéseinek bekapcsolásához engedélyezd a DuckDuckGo értesítéseit a rendszerbeállításokban.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Beállítások megnyitása…</string>
 </resources>

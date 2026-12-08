@@ -17,6 +17,7 @@
 package com.duckduckgo.duckchat.impl.ui
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Base64
@@ -30,19 +31,27 @@ import com.duckduckgo.browsermode.api.BrowserModeStateHolder
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.impl.DuckChatInternal
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.AttachmentLimits
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.FileLimits
 import com.duckduckgo.duckchat.impl.models.ImageLimits
 import com.duckduckgo.duckchat.impl.models.ModelState
+import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
+import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModel
+import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModelProvider
 import com.duckduckgo.duckchat.impl.nativeinput.RealNativeInputStateStore
+import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
+import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ConversationFileUsage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PageContextAttachment
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PromptLength
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedImage
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachment
@@ -50,8 +59,11 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentProcessor
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.AvailableTools
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
+import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -89,7 +101,9 @@ class AttachmentViewModelTest {
     private val modelManager: DuckAiModelManager = mock<DuckAiModelManager>().also {
         whenever(it.modelState).thenReturn(modelStateFlow)
     }
+    private val resources: Resources = mock()
     private val context: Context = mock<Context>().also {
+        whenever(it.resources).thenReturn(resources)
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatImageAttachmentLimitPerConversation, 5))
             .thenReturn("Conversation limit reached")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckAiTextSelectionLimitReached, TextSelectionRepository.MAX_SELECTIONS))
@@ -134,12 +148,29 @@ class AttachmentViewModelTest {
     private lateinit var viewModel: AttachmentViewModel
 
     private val selectionJourney: DuckAiSelectionJourneyWideEvent = mock()
+    private val simplifiedPromptBox = MutableStateFlow(false)
+    private val pastedTextEnabled = MutableStateFlow(false)
+    private val duckChatFeature: DuckChatFeature = mock<DuckChatFeature>().also { feature ->
+        val toggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(simplifiedPromptBox) }
+        whenever(feature.unifiedToggleInputSimplifiedPromptBox()).thenReturn(toggle)
+        val pastedTextToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(pastedTextEnabled) }
+        whenever(feature.nativeInputPastedText()).thenReturn(pastedTextToggle)
+    }
+    private val effectiveModelProvider = object : EffectiveModelProvider {
+        override val effectiveModel: Flow<EffectiveModel> = MutableStateFlow(EffectiveModel.Unresolved)
+        override fun onRecoveryModelPicked(chatId: String?, modelId: String) = Unit
+        override fun clearRecoveryModelPick(chatId: String?) = Unit
+    }
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
     private val textSelectionPayloadBuilder: TextSelectionPayloadBuilder = mock()
 
     @Before
     fun setUp() {
-        viewModel = AttachmentViewModel(
+        viewModel = buildViewModel()
+    }
+
+    private fun buildViewModel(): AttachmentViewModel =
+        AttachmentViewModel(
             duckChatInternal = duckChatInternal,
             dispatchers = coroutineRule.testDispatcherProvider,
             modelManager = modelManager,
@@ -152,7 +183,13 @@ class AttachmentViewModelTest {
             textSelectionRepository = textSelectionRepository,
             textSelectionPayloadBuilder = textSelectionPayloadBuilder,
             selectionJourney = selectionJourney,
+            duckChatFeature = duckChatFeature,
+            availableTools = AvailableTools(nativeInputStateStore, modelManager, effectiveModelProvider),
         )
+
+    private fun enablePastedText() {
+        pastedTextEnabled.value = true
+        viewModel = buildViewModel()
     }
 
     private fun selectDuckAiTab(tabId: String = "tab-duckai") {
@@ -164,10 +201,55 @@ class AttachmentViewModelTest {
     }
 
     @Test
-    fun whenModelsListIsEmptyThenSupportsUploadIsTrue() = runTest {
-        modelStateFlow.value = ModelState(models = emptyList())
+    fun whenSimplifiedPromptBoxFlagChangesThenMergedMenuFollows() = runTest {
+        assertFalse(viewModel.isMergedMenu.value)
+
+        simplifiedPromptBox.value = true
+        advanceUntilIdle()
+        assertTrue(viewModel.isMergedMenu.value)
+
+        simplifiedPromptBox.value = false
+        advanceUntilIdle()
+        assertFalse(viewModel.isMergedMenu.value)
+    }
+
+    @Test
+    fun whenToolPickedFromMergedMenuThenItIsReportedAsSelectedAndPixelFires() = runTest {
+        selectDuckAiTab()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.onToolPickedFromMergedMenu(Tool.WEB_SEARCH))
+        verify(duckChatPixels).fireWebSearchSelected(DuckChatPixelSurface.DUCK_AI)
+    }
+
+    @Test
+    fun whenActiveToolPickedAgainFromMergedMenuThenNothingChanges() = runTest {
+        nativeInputStateStore.publish(
+            "tab-active",
+            NativeInputState.zero().copy(inputContext = NativeInputState.InputContext.DUCK_AI, selectedTool = Tool.WEB_SEARCH.rawValue),
+        )
+        selectedTabFlow.value = TabEntity(tabId = "tab-active", position = 0)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.onToolPickedFromMergedMenu(Tool.WEB_SEARCH))
+        verify(duckChatPixels, never()).fireWebSearchSelected(any())
+    }
+
+    @Test
+    fun whenModelsListIsEmptyAndFeatureEnabledThenSupportsUploadIsTrue() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        modelStateFlow.value = ModelState(models = emptyList(), selectedModelId = "m1")
 
         assertTrue(viewModel.attachmentState.value.supportsUpload)
+    }
+
+    @Test
+    fun whenModelsListIsEmptyAndFeatureDisabledThenSupportsUploadIsFalse() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(false)
+        modelStateFlow.value = ModelState(models = emptyList(), selectedModelId = "m1")
+
+        assertFalse(viewModel.attachmentState.value.supportsUpload)
+        assertFalse(viewModel.attachmentState.value.supportsImageUpload)
     }
 
     @Test
@@ -214,6 +296,24 @@ class AttachmentViewModelTest {
         val mimeTypes = viewModel.attachmentState.value.acceptedMimeTypes
         assertTrue(mimeTypes.contains("application/pdf"))
         assertTrue(mimeTypes.contains("text/plain"))
+    }
+
+    @Test
+    fun whenNewChatPickDoesNotSupportImageUploadThenImageUploadFollowsThePickNotTheGlobalModel() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        val global = aModel(id = "global", supportsImageUpload = true)
+        val picked = aModel(id = "picked", supportsImageUpload = false)
+        modelStateFlow.value = ModelState(models = listOf(global, picked), selectedModelId = "global")
+        assertTrue(viewModel.attachmentState.value.supportsImageUpload)
+
+        nativeInputStateStore.publish(
+            "tab-duckai",
+            NativeInputState.zero().copy(inputContext = NativeInputState.InputContext.DUCK_AI, newChatModelId = "picked"),
+        )
+        selectedTabFlow.value = TabEntity(tabId = "tab-duckai", position = 0)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.attachmentState.value.supportsImageUpload)
     }
 
     @Test
@@ -295,7 +395,7 @@ class AttachmentViewModelTest {
 
     @Test
     fun whenAtSelectionLimitThenNoLimitErrorUntilAnotherIsAttempted() = runTest {
-        viewModel.bindTextSelections("tab-1", textSelection = null)
+        viewModel.bindTextSelections("tab-1")
         repeat(TextSelectionRepository.MAX_SELECTIONS) { textSelectionRepository.add("tab-1", "selection $it", "https://example.com") }
 
         assertNull(viewModel.attachmentState.value.textSelectionLimitError)
@@ -303,7 +403,7 @@ class AttachmentViewModelTest {
 
     @Test
     fun whenSelectionRefusedAtLimitThenLimitErrorShown() = runTest {
-        viewModel.bindTextSelections("tab-1", textSelection = null)
+        viewModel.bindTextSelections("tab-1")
         repeat(TextSelectionRepository.MAX_SELECTIONS) { textSelectionRepository.add("tab-1", "selection $it", "https://example.com") }
 
         textSelectionRepository.add("tab-1", "one too many", "https://example.com")
@@ -313,7 +413,7 @@ class AttachmentViewModelTest {
 
     @Test
     fun whenSelectionRemovedAfterLimitThenLimitErrorCleared() = runTest {
-        viewModel.bindTextSelections("tab-1", textSelection = null)
+        viewModel.bindTextSelections("tab-1")
         repeat(TextSelectionRepository.MAX_SELECTIONS) { textSelectionRepository.add("tab-1", "selection $it", "https://example.com") }
         textSelectionRepository.add("tab-1", "one too many", "https://example.com")
         val target = textSelectionRepository.selections("tab-1").value.first()
@@ -325,7 +425,7 @@ class AttachmentViewModelTest {
 
     @Test
     fun whenOnlyTextSelectionsAttachedThenHasNoStandaloneAttachments() = runTest {
-        viewModel.bindTextSelections("tab-1", "selected words")
+        viewModel.addAttachments("tab-1", textSelection = "selected words", files = emptyList())
 
         assertTrue(viewModel.attachmentState.value.hasAttachments)
         assertFalse(viewModel.attachmentState.value.hasStandaloneAttachments)
@@ -354,15 +454,15 @@ class AttachmentViewModelTest {
     }
 
     @Test
-    fun whenBoundWithTextSelectionThenItIsAttachedToThatTab() = runTest {
-        viewModel.bindTextSelections("tab-1", "selected words")
+    fun whenTextSelectionAddedThenItIsAttachedToThatTab() = runTest {
+        viewModel.addAttachments("tab-1", textSelection = "selected words", files = emptyList())
 
         assertEquals(listOf("selected words"), viewModel.attachmentState.value.textSelections.map { it.text })
     }
 
     @Test
-    fun whenBoundWithoutTextSelectionThenNothingIsAttached() = runTest {
-        viewModel.bindTextSelections("tab-1", textSelection = null)
+    fun whenBoundWithNoSelectionsThenNothingIsAttached() = runTest {
+        viewModel.bindTextSelections("tab-1")
 
         assertTrue(viewModel.attachmentState.value.textSelections.isEmpty())
     }
@@ -371,15 +471,15 @@ class AttachmentViewModelTest {
     fun whenBoundToADifferentTabThenOtherTabsSelectionsAreNotShown() = runTest {
         textSelectionRepository.add("tab-other", "not mine", "https://example.com")
 
-        viewModel.bindTextSelections("tab-1", textSelection = null)
+        viewModel.bindTextSelections("tab-1")
 
         assertTrue(viewModel.attachmentState.value.textSelections.isEmpty())
     }
 
     @Test
     fun whenTextSelectionRemovedThenItIsDroppedFromState() = runTest {
-        viewModel.bindTextSelections("tab-1", "keep me")
-        viewModel.bindTextSelections("tab-1", "remove me")
+        viewModel.addAttachments("tab-1", textSelection = "keep me", files = emptyList())
+        viewModel.addAttachments("tab-1", textSelection = "remove me", files = emptyList())
         val idToRemove = viewModel.attachmentState.value.textSelections.last().id
 
         viewModel.removeTextSelection(idToRemove)
@@ -389,7 +489,7 @@ class AttachmentViewModelTest {
 
     @Test
     fun whenTextSelectionsConsumedThenTheyAreClearedFromState() = runTest {
-        viewModel.bindTextSelections("tab-1", "selected words")
+        viewModel.addAttachments("tab-1", textSelection = "selected words", files = emptyList())
 
         viewModel.getTextSelectionsJson()
 
@@ -399,7 +499,7 @@ class AttachmentViewModelTest {
 
     @Test
     fun whenNoTextSelectionsToConsumeThenJourneyNotSubmitted() = runTest {
-        viewModel.bindTextSelections("tab-1", textSelection = null)
+        viewModel.bindTextSelections("tab-1")
 
         viewModel.getTextSelectionsJson()
 
@@ -491,7 +591,7 @@ class AttachmentViewModelTest {
     fun whenProcessFileReturnsNullThenFileNotAdded() = runTest {
         val uri: Uri = mock()
 
-        viewModel.onFilesPicked(listOf(uri))
+        viewModel.onFilesPicked(listOf(uri), AttachmentEntryPoint.ATTACHMENT_MENU)
         advanceUntilIdle()
 
         assertTrue(viewModel.attachmentState.value.files.isEmpty())
@@ -823,10 +923,168 @@ class AttachmentViewModelTest {
         val file = aFileAttachment()
         fileAttachmentProcessor.givenProcessFileReturns(fileUri, file)
 
-        viewModel.onMixedAttachmentsPicked(listOf(fileUri))
+        viewModel.onMixedAttachmentsPicked(listOf(fileUri), AttachmentViewModel.ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
         advanceUntilIdle()
 
         assertEquals(1, viewModel.attachmentState.value.files.size)
+    }
+
+    @Test
+    fun whenFileAddedBeforeModelsLoadThenItIsAttachedOnceTheyLoad() = runTest {
+        val uri = givenSharedPdf("content://com.other.app.provider/doc.pdf", providerPackage = "com.other.app")
+        modelStateFlow.value = ModelState()
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+
+        modelStateFlow.value = ModelState(models = listOf(aModel(id = "m1", supportedFileTypes = listOf("application/pdf"))), selectedModelId = "m1")
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.attachmentState.value.files.size)
+    }
+
+    @Test
+    fun whenFileFromAnotherAppsProviderAddedThenItIsAttached() = runTest {
+        val uri = givenSharedPdf("content://com.other.app.provider/doc.pdf", providerPackage = "com.other.app")
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.attachmentState.value.files.size)
+    }
+
+    @Test
+    fun whenFileFromOwnProviderAddedThenItIsDropped() = runTest {
+        val uri = givenSharedPdf("content://com.duckduckgo.provider/private.pdf", providerPackage = ownPackage)
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+    }
+
+    @Test
+    fun whenDownloadFromOwnProviderAddedThenItIsAttached() = runTest {
+        val uri = givenSharedPdf("content://$ownPackage.provider/external_files/Download/doc.pdf", providerPackage = ownPackage)
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.attachmentState.value.files.size)
+    }
+
+    @Test
+    fun whenAppSpecificExternalFileFromOwnProviderAddedThenItIsDropped() = runTest {
+        val uri = givenSharedPdf("content://$ownPackage.provider/external_files/Download/../Android/data/doc.pdf", providerPackage = ownPackage)
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+    }
+
+    @Test
+    fun whenOwnProviderPathCannotBeResolvedThenItIsDroppedWithoutCrashing() = runTest {
+        val uri = givenSharedPdf("content://$ownPackage.provider/external_files/Download/a%00.pdf", providerPackage = ownPackage)
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+    }
+
+    @Test
+    fun whenOwnProviderFileAddedWithEncodedUserIdPrefixThenItIsDropped() = runTest {
+        val uri = givenSharedPdf("content://0%40$ownPackage.provider/sync/recovery.pdf", providerPackage = ownPackage)
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+    }
+
+    @Test
+    fun whenOwnProviderFileAddedWithUserIdPrefixThenItIsDropped() = runTest {
+        val uri = givenSharedPdf("content://0@$ownPackage.provider/sync/recovery.pdf", providerPackage = ownPackage)
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+    }
+
+    @Test
+    fun whenFileSchemeUriAddedThenItIsDropped() = runTest {
+        val uri = givenSharedPdf("file:///data/data/com.duckduckgo/private.pdf", providerPackage = null)
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+    }
+
+    @Test
+    fun whenFileTypeUnsupportedBySelectedModelAddedThenItIsDropped() = runTest {
+        val uri = givenSharedPdf("content://com.other.app.provider/doc.pdf", providerPackage = "com.other.app")
+        modelStateFlow.value = ModelState(
+            models = listOf(
+                aModel(id = "m1", supportedFileTypes = listOf("text/plain")),
+                aModel(id = "m2", supportedFileTypes = listOf("application/pdf")),
+            ),
+            selectedModelId = "m1",
+        )
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+    }
+
+    @Test
+    fun whenImageSharedAndImageUploadDisabledThenItIsDropped() = runTest {
+        val uri = givenSharedPdf("content://com.other.app.provider/photo.jpg", providerPackage = "com.other.app")
+        whenever(context.contentResolver.getType(uri)).thenReturn("image/jpeg")
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(false)
+        modelStateFlow.value = ModelState(models = listOf(aModel(id = "m1", supportsImageUpload = true)), selectedModelId = "m1")
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.images.isEmpty())
+    }
+
+    @Test
+    fun whenImageSharedAndImageUploadEnabledThenItIsAdded() = runTest {
+        val uri = givenSharedPdf("content://com.other.app.provider/photo.jpg", providerPackage = "com.other.app")
+        whenever(context.contentResolver.getType(uri)).thenReturn("image/jpeg")
+        whenever(context.contentResolver.openInputStream(uri)).thenReturn(java.io.ByteArrayInputStream(ByteArray(8)))
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        modelStateFlow.value = ModelState(models = listOf(aModel(id = "m1", supportsImageUpload = true)), selectedModelId = "m1")
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.attachmentState.value.images.size)
+    }
+
+    private val ownPackage = "com.duckduckgo.mobile.android"
+
+    private fun givenSharedPdf(rawUri: String, providerPackage: String?): Uri {
+        val uri = Uri.parse(rawUri)
+        val contentResolver: android.content.ContentResolver = mock()
+        val packageManager: android.content.pm.PackageManager = mock()
+        whenever(context.contentResolver).thenReturn(contentResolver)
+        whenever(context.packageManager).thenReturn(packageManager)
+        whenever(context.packageName).thenReturn(ownPackage)
+        whenever(contentResolver.getType(uri)).thenReturn("application/pdf")
+        modelStateFlow.value = ModelState(models = listOf(aModel(id = "m1", supportedFileTypes = listOf("application/pdf"))), selectedModelId = "m1")
+        uri.authority?.substringAfterLast('@')?.let { authority ->
+            val provider = providerPackage?.let { android.content.pm.ProviderInfo().apply { packageName = it } }
+            whenever(packageManager.resolveContentProvider(authority, 0)).thenReturn(provider)
+        }
+        fileAttachmentProcessor.givenProcessFileReturns(uri, aFileAttachment())
+        return uri
     }
 
     @Test
@@ -836,7 +1094,7 @@ class AttachmentViewModelTest {
         val imageUri: Uri = mock()
         whenever(contentResolver.getType(imageUri)).thenReturn("image/jpeg")
 
-        viewModel.onMixedAttachmentsPicked(listOf(imageUri))
+        viewModel.onMixedAttachmentsPicked(listOf(imageUri), AttachmentViewModel.ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
         advanceUntilIdle()
 
         assertTrue(viewModel.attachmentState.value.files.isEmpty())
@@ -854,7 +1112,7 @@ class AttachmentViewModelTest {
         fileAttachmentProcessor.givenProcessFileReturns(fileUri, file)
         whenever(contentResolver.openInputStream(imageUri)).thenReturn(null)
 
-        viewModel.onMixedAttachmentsPicked(listOf(imageUri, fileUri))
+        viewModel.onMixedAttachmentsPicked(listOf(imageUri, fileUri), AttachmentViewModel.ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
         advanceUntilIdle()
 
         assertEquals(1, viewModel.attachmentState.value.files.size)
@@ -868,7 +1126,7 @@ class AttachmentViewModelTest {
         val uri: Uri = mock()
         whenever(contentResolver.getType(uri)).thenReturn("application/pdf")
 
-        viewModel.onMixedAttachmentsPicked(listOf(uri))
+        viewModel.onMixedAttachmentsPicked(listOf(uri), AttachmentViewModel.ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
         advanceUntilIdle()
 
         assertTrue(viewModel.attachmentState.value.files.isEmpty())
@@ -883,10 +1141,32 @@ class AttachmentViewModelTest {
         val file = aFileAttachment()
         fileAttachmentProcessor.givenProcessFileReturns(uri, file)
 
-        viewModel.onMixedAttachmentsPicked(listOf(uri))
+        viewModel.onMixedAttachmentsPicked(listOf(uri), AttachmentViewModel.ImageSource.PHOTO_LIBRARY, AttachmentEntryPoint.SHARE)
         advanceUntilIdle()
 
         assertEquals(1, viewModel.attachmentState.value.files.size)
+    }
+
+    @Test
+    fun whenAttachMenuShownThenAttachMenuShownPixelFiredWithSurface() = runTest {
+        selectDuckAiTab()
+        advanceUntilIdle()
+
+        viewModel.onAttachMenuShown()
+
+        verify(duckChatPixels).fireAttachMenuShown(DuckChatPixelSurface.DUCK_AI)
+    }
+
+    @Test
+    fun whenAttachMenuItemSelectedThenItemSelectedPixelFiredWithItemAndSurface() = runTest {
+        selectDuckAiTab()
+        advanceUntilIdle()
+
+        AttachMenuItem.entries.forEach { viewModel.onAttachMenuItemSelected(it) }
+
+        AttachMenuItem.entries.forEach {
+            verify(duckChatPixels).fireAttachMenuItemSelected(it, DuckChatPixelSurface.DUCK_AI)
+        }
     }
 
     @Test
@@ -973,7 +1253,7 @@ class AttachmentViewModelTest {
         addFiles(aFileAttachment())
         advanceUntilIdle()
 
-        verify(duckChatPixels).fireFileAttached(any())
+        verify(duckChatPixels).fireFileAttached(any(), any())
     }
 
     @Test
@@ -981,7 +1261,7 @@ class AttachmentViewModelTest {
         addFiles(aFileAttachment())
         advanceUntilIdle()
 
-        verify(duckChatPixels, never()).fireFileValidationFailed(any(), any())
+        verify(duckChatPixels, never()).fireFileValidationFailed(any(), any(), any())
     }
 
     @Test
@@ -992,8 +1272,8 @@ class AttachmentViewModelTest {
         addFiles(aFileAttachment(sizeBytes = maxBytes + 1))
         advanceUntilIdle()
 
-        verify(duckChatPixels).fireFileValidationFailed(eq("size_exceeded"), any())
-        verify(duckChatPixels, never()).fireFileAttached(any())
+        verify(duckChatPixels).fireFileValidationFailed(eq("size_exceeded"), any(), any())
+        verify(duckChatPixels, never()).fireFileAttached(any(), any())
     }
 
     @Test
@@ -1007,8 +1287,8 @@ class AttachmentViewModelTest {
         addFiles(aFileAttachment())
         advanceUntilIdle()
 
-        verify(duckChatPixels).fireFileValidationFailed(eq("count_exceeded"), any())
-        verify(duckChatPixels, never()).fireFileAttached(any())
+        verify(duckChatPixels).fireFileValidationFailed(eq("count_exceeded"), any(), any())
+        verify(duckChatPixels, never()).fireFileAttached(any(), any())
     }
 
     @Test
@@ -1018,19 +1298,131 @@ class AttachmentViewModelTest {
         addFiles(aFileAttachment(pageCount = 11))
         advanceUntilIdle()
 
-        verify(duckChatPixels).fireFileValidationFailed(eq("page_count_exceeded"), any())
-        verify(duckChatPixels, never()).fireFileAttached(any())
+        verify(duckChatPixels).fireFileValidationFailed(eq("page_count_exceeded"), any(), any())
+        verify(duckChatPixels, never()).fireFileAttached(any(), any())
     }
 
     @Test
     fun whenProcessFileReturnsNullThenValidationFailedPixelFiredWithOther() = runTest {
         val uri: Uri = mock()
 
-        viewModel.onFilesPicked(listOf(uri))
+        viewModel.onFilesPicked(listOf(uri), AttachmentEntryPoint.ATTACHMENT_MENU)
         advanceUntilIdle()
 
-        verify(duckChatPixels).fireFileValidationFailed(eq("other"), any())
-        verify(duckChatPixels, never()).fireFileAttached(any())
+        verify(duckChatPixels).fireFileValidationFailed(eq("other"), any(), any())
+        verify(duckChatPixels, never()).fireFileAttached(any(), any())
+    }
+
+    @Test
+    fun whenFilePickedFromNewChatHintThenFileAttachedPixelHasNewChatHintEntryPoint() = runTest {
+        addFiles(aFileAttachment(), entryPoint = AttachmentEntryPoint.NEW_CHAT_HINT)
+        advanceUntilIdle()
+
+        verify(duckChatPixels).fireFileAttached(any(), eq(AttachmentEntryPoint.NEW_CHAT_HINT))
+    }
+
+    @Test
+    fun whenFilePickedFromAttachmentMenuThenFileAttachedPixelHasAttachmentMenuEntryPoint() = runTest {
+        addFiles(aFileAttachment(), entryPoint = AttachmentEntryPoint.ATTACHMENT_MENU)
+        advanceUntilIdle()
+
+        verify(duckChatPixels).fireFileAttached(any(), eq(AttachmentEntryPoint.ATTACHMENT_MENU))
+    }
+
+    @Test
+    fun whenFileFromNewChatHintExceedsSizeLimitThenValidationFailedPixelHasNewChatHintEntryPoint() = runTest {
+        val maxBytes = 5L * 1024 * 1024
+        val limits = FileLimits(maxFileSizeBytes = maxBytes, maxTotalFileSizeBytes = 100L * 1024 * 1024)
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(files = limits))
+        addFiles(aFileAttachment(sizeBytes = maxBytes + 1), entryPoint = AttachmentEntryPoint.NEW_CHAT_HINT)
+        advanceUntilIdle()
+
+        verify(duckChatPixels).fireFileValidationFailed(eq("size_exceeded"), any(), eq(AttachmentEntryPoint.NEW_CHAT_HINT))
+    }
+
+    @Test
+    fun whenProcessFileReturnsNullForNewChatHintThenValidationFailedPixelHasNewChatHintEntryPoint() = runTest {
+        viewModel.onFilesPicked(listOf(mock()), AttachmentEntryPoint.NEW_CHAT_HINT)
+        advanceUntilIdle()
+
+        verify(duckChatPixels).fireFileValidationFailed(eq("other"), any(), eq(AttachmentEntryPoint.NEW_CHAT_HINT))
+    }
+
+    @Test
+    fun whenFileSharedIntoDuckAiThenFileAttachedPixelHasShareEntryPoint() = runTest {
+        val uri = givenSharedPdf("content://com.other.app.provider/doc.pdf", providerPackage = "com.other.app")
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        verify(duckChatPixels).fireFileAttached(any(), eq(AttachmentEntryPoint.SHARE))
+    }
+
+    @Test
+    fun whenSharedFileFailsProcessingThenValidationFailedPixelHasShareEntryPoint() = runTest {
+        val uri = givenSharedPdf("content://com.other.app.provider/doc.pdf", providerPackage = "com.other.app")
+        fileAttachmentProcessor.givenProcessFileReturns(uri, null)
+
+        viewModel.addAttachments("tab-1", textSelection = null, files = listOf(uri))
+        advanceUntilIdle()
+
+        verify(duckChatPixels).fireFileValidationFailed(eq("other"), any(), eq(AttachmentEntryPoint.SHARE))
+    }
+
+    @Test
+    fun whenImagePastedFromAnotherAppThenItIsAttachedWithPasteSource() = runTest {
+        givenPasteAttachments(enabled = true)
+        val uri = givenCopiedImage("content://media/external/images/media/1")
+
+        val consumed = viewModel.onContentPasted(listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(consumed)
+        assertEquals(1, viewModel.attachmentState.value.images.size)
+        verify(duckChatPixels).fireImageAttached(eq("paste"), any())
+    }
+
+    @Test
+    fun whenFilePastedFromOwnProviderThenItIsDropped() = runTest {
+        givenPasteAttachments(enabled = true)
+        val uri = givenSharedPdf("content://com.duckduckgo.provider/private.pdf", providerPackage = ownPackage)
+
+        viewModel.onContentPasted(listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+    }
+
+    @Test
+    fun whenPasteAttachmentsDisabledThenPastedFileIsNotConsumed() = runTest {
+        givenPasteAttachments(enabled = false)
+        val uri = givenSharedPdf("content://com.other.app.provider/doc.pdf", providerPackage = "com.other.app")
+
+        val consumed = viewModel.onContentPasted(listOf(uri))
+        advanceUntilIdle()
+
+        assertFalse(consumed)
+        assertTrue(viewModel.attachmentState.value.files.isEmpty())
+    }
+
+    private fun givenPasteAttachments(enabled: Boolean) {
+        val toggle: Toggle = mock<Toggle>().also { whenever(it.isEnabled()).thenReturn(enabled) }
+        whenever(duckChatFeature.nativeInputPasteAttachments()).thenReturn(toggle)
+        viewModel = buildViewModel()
+    }
+
+    private fun givenCopiedImage(rawUri: String): Uri {
+        val uri = Uri.parse(rawUri)
+        val contentResolver: android.content.ContentResolver = mock()
+        val packageManager: android.content.pm.PackageManager = mock()
+        whenever(context.contentResolver).thenReturn(contentResolver)
+        whenever(context.packageManager).thenReturn(packageManager)
+        whenever(context.packageName).thenReturn(ownPackage)
+        whenever(contentResolver.getType(uri)).thenReturn("image/png")
+        whenever(contentResolver.openInputStream(uri)).thenReturn(java.io.ByteArrayInputStream(ByteArray(8)))
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        modelStateFlow.value = ModelState(models = listOf(aModel(id = "m1", supportsImageUpload = true)), selectedModelId = "m1")
+        return uri
     }
 
     private fun givenImageDecodes(): Uri {
@@ -1060,11 +1452,11 @@ class AttachmentViewModelTest {
         viewModel.imageAttachments.value += newImages
     }
 
-    private fun addFiles(vararg attachments: FileAttachment) {
+    private fun addFiles(vararg attachments: FileAttachment, entryPoint: AttachmentEntryPoint = AttachmentEntryPoint.ATTACHMENT_MENU) {
         for (attachment in attachments) {
             val uri: Uri = mock()
             fileAttachmentProcessor.givenProcessFileReturns(uri, attachment)
-            viewModel.onFilesPicked(listOf(uri))
+            viewModel.onFilesPicked(listOf(uri), entryPoint)
         }
     }
 
@@ -1255,6 +1647,141 @@ class AttachmentViewModelTest {
         advanceUntilIdle()
 
         assertTrue(firstRoundBitmap.isRecycled)
+    }
+
+    @Test
+    fun whenPastedTextDisabledThenLongInsertionStaysInline() = runTest {
+        assertFalse(viewModel.onTextInserted("a".repeat(5_000)))
+
+        assertTrue(viewModel.getPastedTexts().isEmpty())
+        assertNull(viewModel.attachmentState.value.promptLength)
+    }
+
+    @Test
+    fun whenLongTextInsertedThenItBecomesAStandaloneAttachment() = runTest {
+        enablePastedText()
+
+        assertTrue(viewModel.onTextInserted("a".repeat(4_000)))
+        advanceUntilIdle()
+
+        val state = viewModel.attachmentState.value
+        assertEquals(1, state.pastedTexts.size)
+        assertTrue(state.hasAttachments)
+        assertTrue(state.hasStandaloneAttachments)
+    }
+
+    @Test
+    fun whenShortTextInsertedThenItStaysInline() = runTest {
+        enablePastedText()
+
+        assertFalse(viewModel.onTextInserted("a".repeat(3_999)))
+        advanceUntilIdle()
+
+        assertFalse(viewModel.attachmentState.value.hasAttachments)
+    }
+
+    @Test
+    fun whenPastedTextsAddedThenJsonKeepsPasteOrder() = runTest {
+        enablePastedText()
+        val first = "first\n" + "a".repeat(4_000)
+        val second = "second " + "b".repeat(4_000)
+
+        viewModel.onTextInserted(first)
+        viewModel.onTextInserted(second)
+
+        val json = viewModel.getPastedTextsJson()!!
+        assertEquals(2, json.length())
+        assertEquals(first, json.getJSONObject(0).getString("content"))
+        assertEquals(second, json.getJSONObject(1).getString("content"))
+        assertEquals(setOf("content"), json.getJSONObject(0).keys().asSequence().toSet())
+    }
+
+    @Test
+    fun whenNoPastedTextsThenJsonIsNull() = runTest {
+        assertNull(viewModel.getPastedTextsJson())
+    }
+
+    @Test
+    fun whenPastedTextEditedThenContentAndLengthFollow() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+        val id = viewModel.getPastedTexts().first().id
+
+        viewModel.updatePastedText(id, "short")
+
+        assertEquals("short", viewModel.getPastedTexts().single().content)
+        assertEquals(5, viewModel.attachmentState.value.promptLength?.count)
+    }
+
+    @Test
+    fun whenPastedTextRemovedThenItLeavesThePayload() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        viewModel.removePastedText(viewModel.getPastedTexts().first().id)
+
+        assertNull(viewModel.getPastedTextsJson())
+    }
+
+    @Test
+    fun whenAttachmentsClearedThenPastedTextsCleared() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        viewModel.clearAttachments()
+
+        assertTrue(viewModel.getPastedTexts().isEmpty())
+        assertFalse(viewModel.attachmentState.value.hasAttachments)
+    }
+
+    @Test
+    fun whenPastedTextsAdoptedThenTheyRoundTripToJson() = runTest {
+        viewModel.adopt(images = emptyList(), files = emptyList(), pastedTexts = listOf("one", "two"))
+        advanceUntilIdle()
+
+        val json = viewModel.getPastedTextsJson()!!
+        assertEquals(listOf("one", "two"), (0 until json.length()).map { json.getJSONObject(it).getString("content") })
+        assertTrue(viewModel.attachmentState.value.hasStandaloneAttachments)
+    }
+
+    @Test
+    fun whenTypedAndPastedTextExceedLimitThenPromptIsOverLimitWithError() = runTest {
+        whenever(resources.getQuantityString(com.duckduckgo.duckchat.impl.R.plurals.duckAiPromptTooLong, 1, 1)).thenReturn("Too long")
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(12_000))
+
+        viewModel.setTypedLength(4_001)
+        advanceUntilIdle()
+
+        val state = viewModel.attachmentState.value
+        assertEquals(PromptLength(count = 16_001, limit = 16_000), state.promptLength)
+        assertEquals("Too long", state.promptLengthError)
+    }
+
+    @Test
+    fun whenImageAttachedThenPromptIsMeasuredAgainstTheModelImageLimit() = runTest {
+        enablePastedText()
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(images = ImageLimits(maxInputCharsWithAttachments = 4_200)))
+        viewModel.onTextInserted("a".repeat(4_000))
+        addImages(1)
+
+        viewModel.setTypedLength(201)
+        advanceUntilIdle()
+
+        val promptLength = viewModel.attachmentState.value.promptLength!!
+        assertEquals(PromptLength(count = 4_201, limit = 4_200), promptLength)
+        assertTrue(promptLength.isOverLimit)
+    }
+
+    @Test
+    fun whenTypedTextAloneExceedsLimitThenPromptIsOverLimit() = runTest {
+        enablePastedText()
+
+        viewModel.setTypedLength(16_001)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.promptLength!!.isOverLimit)
+        assertFalse(viewModel.attachmentState.value.hasAttachments)
     }
 
     private fun validPngBase64(): String {

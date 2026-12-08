@@ -27,6 +27,7 @@ import com.duckduckgo.pir.impl.callbacks.PirCallbacks
 import com.duckduckgo.pir.impl.common.BrokerStepsParser
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.ScanStep
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStepActions.ScanStepActions
+import com.duckduckgo.pir.impl.common.FakePirGatedActionDelayProvider
 import com.duckduckgo.pir.impl.common.PirJob.RunType
 import com.duckduckgo.pir.impl.common.PirWebViewCountProvider
 import com.duckduckgo.pir.impl.common.PirWebViewDataCleaner
@@ -66,6 +67,7 @@ class RealPirScanTest {
     private val mockCallbacks: PluginPoint<PirCallbacks> = mock()
     private val mockPirRemoteFeatures: PirRemoteFeatures = mock()
     private val mockWorkQueueToggle: Toggle = mock()
+    private val mockRendererGoneRecoveryToggle: Toggle = mock()
     private val mockContext: Context = mock()
     private val mockPirActionsRunner: RealPirActionsRunner = mock()
     private val mockWebViewDataCleaner: PirWebViewDataCleaner = mock()
@@ -78,6 +80,8 @@ class RealPirScanTest {
 
         whenever(mockPirRemoteFeatures.workQueueScheduling()).thenReturn(mockWorkQueueToggle)
         whenever(mockWorkQueueToggle.isEnabled()).thenReturn(true)
+        whenever(mockPirRemoteFeatures.rendererGoneRecovery()).thenReturn(mockRendererGoneRecoveryToggle)
+        whenever(mockRendererGoneRecoveryToggle.isEnabled()).thenReturn(false)
 
         testee = RealPirScan(
             repository = mockRepository,
@@ -87,7 +91,7 @@ class RealPirScanTest {
             pirActionsRunnerFactory = mockPirActionsRunnerFactory,
             currentTimeProvider = mockCurrentTimeProvider,
             dispatcherProvider = coroutineRule.testDispatcherProvider,
-            pirWorkDistributor = RealPirWorkDistributor(mockPirRemoteFeatures),
+            pirWorkDistributor = RealPirWorkDistributor(mockPirRemoteFeatures, FakePirGatedActionDelayProvider()),
             callbacks = mockCallbacks,
             webViewDataCleaner = mockWebViewDataCleaner,
             pirWebViewCountProvider = mockPirWebViewCountProvider,

@@ -60,10 +60,9 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     PREONBOARDING_CHOOSE_SEARCH_EXPERIENCE_IMPRESSIONS_UNIQUE("m_preonboarding_choose_search_experience_impressions_unique"),
     PREONBOARDING_AICHAT_SELECTED("m_preonboarding_aichat_selected"),
     PREONBOARDING_SEARCH_ONLY_SELECTED("m_preonboarding_search_only_selected"),
-    NEW_ADDRESS_BAR_PICKER_V2_DISPLAYED_COUNT("m_aichat_new_address_bar_picker_v2_displayed_count"),
-    NEW_ADDRESS_BAR_PICKER_V2_DISPLAYED_DAILY("m_aichat_new_address_bar_picker_v2_displayed_daily"),
-    NEW_ADDRESS_BAR_PICKER_V2_CONFIRMED_COUNT("m_aichat_new_address_bar_picker_v2_confirmed_count"),
-    NEW_ADDRESS_BAR_PICKER_V2_CONFIRMED_DAILY("m_aichat_new_address_bar_picker_v2_confirmed_daily"),
+    DUCK_AI_TOGGLE_MIGRATION_FLIPPED_COUNT("m_aichat_duckai_toggle_migration_flipped_count"),
+    DUCK_AI_TOGGLE_MIGRATION_FLIPPED_DAILY("m_aichat_duckai_toggle_migration_flipped_daily"),
+    DUCK_AI_TOGGLE_MIGRATION_REVERTED("m_aichat_duckai_toggle_migration_reverted"),
     AI_CHAT_DUCK_AI_DIRECT_NAVIGATION_COUNT("m_aichat_duck_ai_direct_navigation_count"),
     AI_CHAT_DUCK_AI_DIRECT_NAVIGATION_DAILY("m_aichat_duck_ai_direct_navigation_daily"),
     AI_CHAT_UNIFIED_INPUT_CHAT_HEADER_UPGRADE_TAPPED("m_aichat_unified_input_chat_header_upgrade_tapped"),
@@ -522,6 +521,7 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     GET_DESKTOP_BROWSER_DISMISSED("m_get_desktop_browser_dismissed"),
 
     AICHAT_VOICE_SESSION_DIGITAL_ASSISTANT_STARTED("m_aichat_voice_session_digital-assistant_started"),
+    DUCK_CHAT_DUCKAI_DAU_TOGGLE_NEVER_ENABLED("m_aichat_duckai_dau_toggle_never_enabled"),
 
     WEBVIEW_SESSION_LARGE_BYTES("webview_session_large_bytes"),
 

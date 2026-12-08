@@ -76,6 +76,7 @@ import com.duckduckgo.duckchat.api.DuckChatHistorySource
 import com.duckduckgo.duckchat.api.viewmodel.DuckChatSharedViewModel
 import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.R
+import com.duckduckgo.duckchat.impl.clienttools.RealDuckAiToolPermissionPrompts
 import com.duckduckgo.duckchat.impl.databinding.FragmentContextualDuckAiWebviewBinding
 import com.duckduckgo.duckchat.impl.feature.AIChatDownloadFeature
 import com.duckduckgo.duckchat.impl.helper.DuckChatJSHelper
@@ -101,6 +102,7 @@ import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.cancellable
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -144,6 +146,9 @@ class DuckChatContextualWebViewFragment :
 
     @Inject
     lateinit var duckChatJSHelper: DuckChatJSHelper
+
+    @Inject
+    lateinit var toolPermissionPrompts: RealDuckAiToolPermissionPrompts
 
     @Inject
     lateinit var subscriptionsJSHelper: SubscriptionsJSHelper
@@ -252,6 +257,7 @@ class DuckChatContextualWebViewFragment :
                 )
             }
         }
+        toolPermissionPrompts.register(this, viewModel.viewState.map { it.tabId }, contextual = true)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -273,6 +279,8 @@ class DuckChatContextualWebViewFragment :
             }
 
             it.webViewClient = webViewClient
+            // A reload or a new page ends the chat that asked, so its waiting tool calls must not run.
+            webViewClient.onPageStartedListener = { cancelPendingClientToolCalls() }
             webViewClient
                 .onPageFinishedListener = { url ->
                 viewModel.onChatPageLoaded(url)
@@ -350,10 +358,10 @@ class DuckChatContextualWebViewFragment :
                 setSupportZoom(false)
             }
 
-            it.setDownloadListener { url, _, contentDisposition, mimeType, _ ->
+            it.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
                 appCoroutineScope.launch(dispatcherProvider.io()) {
                     if (aiChatDownloadFeature.self().isEnabled()) {
-                        requestFileDownload(url, contentDisposition, mimeType)
+                        requestFileDownload(url, userAgent, contentDisposition, mimeType)
                     }
                 }
             }
@@ -478,6 +486,10 @@ class DuckChatContextualWebViewFragment :
                 viewModel.onContextualClose()
                 startActivity(browserNav.openInNewTab(requireContext(), query))
             },
+            onDefaultModelSettingsRequested = {
+                viewModel.onContextualClose()
+                startActivity(browserNav.openInNewTab(requireContext(), duckChat.getDuckChatSettingsUrl()))
+            },
             onCameraCaptureRequested = { callback ->
                 launchCameraCapture(callback)
             },
@@ -493,6 +505,7 @@ class DuckChatContextualWebViewFragment :
                     imagesJson = submitted.imagesJson,
                     filesJson = submitted.filesJson,
                     selectionsJson = submitted.selectionsJson,
+                    pastedJson = submitted.pastedJson,
                 )
             },
             onAskAboutPage = { viewModel.onAskAboutPageClicked() },
@@ -930,6 +943,7 @@ class DuckChatContextualWebViewFragment :
 
     private fun requestFileDownload(
         url: String,
+        userAgent: String?,
         contentDisposition: String?,
         mimeType: String,
     ) {
@@ -940,6 +954,7 @@ class DuckChatContextualWebViewFragment :
             subfolder = Environment.DIRECTORY_DOWNLOADS,
             fileName = "duck.ai_${System.currentTimeMillis()}",
             browserMode = browserMode,
+            userAgent = userAgent,
         )
 
         if (hasWriteStoragePermission()) {
@@ -1020,10 +1035,15 @@ class DuckChatContextualWebViewFragment :
 
     override fun onDestroyView() {
         bottomSheetBehavior.removeBottomSheetCallback(bottomSheetCallback)
+        cancelPendingClientToolCalls()
         super.onDestroyView()
         appCoroutineScope.launch(dispatcherProvider.io()) {
             cookieManager?.flush()
         }
+    }
+
+    private fun cancelPendingClientToolCalls() {
+        duckChatJSHelper.cancelPendingClientToolCalls(viewModel.viewState.value.tabId, contextual = true)
     }
 
     companion object {
