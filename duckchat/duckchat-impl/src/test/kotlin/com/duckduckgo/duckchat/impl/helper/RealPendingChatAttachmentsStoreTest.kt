@@ -96,6 +96,26 @@ class RealPendingChatAttachmentsStoreTest {
     }
 
     @Test
+    fun whenItsModeIsClearedAfterTheChatTookItThenTheDownloadIsStillCancelled() {
+        val token = testee.put(PendingChatAttachment.Image(download, model, BrowserMode.FIRE))
+        testee.take(token, BrowserMode.FIRE)
+
+        testee.clear(setOf(BrowserMode.FIRE))
+
+        assertTrue(download.isCancelled)
+    }
+
+    @Test
+    fun whenAnotherModeIsClearedThenATakenDownloadKeepsRunning() {
+        val token = testee.put(image)
+        testee.take(token, BrowserMode.REGULAR)
+
+        testee.clear(setOf(BrowserMode.FIRE))
+
+        assertFalse(download.isCancelled)
+    }
+
+    @Test
     fun whenAnotherModeIsClearedThenTheAttachmentStays() {
         val token = testee.put(image)
 
