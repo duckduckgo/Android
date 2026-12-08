@@ -54,6 +54,7 @@ import logcat.logcat
 import java.io.File
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
 
 /** One piece of a page's text, as the C-S-S bundle's extract returns it. */
 data class TranslationUnit(val text: String, val isHtml: Boolean)
@@ -197,7 +198,12 @@ class RealTranslationEngine @Inject constructor(
         if (packVersion == failedPackVersion) return null
 
         return try {
-            library.loadTranslator(createModelSpec(pair, packDirectory)).also { loadedTranslator = LoadedTranslator(pair, it) }
+            val spec = createModelSpec(pair, packDirectory)
+            val start = TimeSource.Monotonic.markNow()
+            val translator = library.loadTranslator(spec)
+            loadedTranslator = LoadedTranslator(pair, translator)
+            pixels.modelLoaded(pair, start.elapsedNow())
+            translator
         } catch (e: IllegalArgumentException) {
             logcat(ERROR) { "Page translation language pack failed to load: ${e.asLog()}" }
             failedPackVersion = packVersion
