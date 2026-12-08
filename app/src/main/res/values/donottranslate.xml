@@ -105,4 +105,7 @@
 
     <string name="duckAiBackButtonContentDescription" instruction="Button in a Duck.ai chat that opens a new tab to search">Back</string>
 
+    <string name="youTubeShortcutPromptTitle">Add a shortcut to ad-free YouTube</string>
+    <string name="youTubeShortcutPromptDescription">Our Home screen shortcut sends you directly to YouTube to watch ad-free in DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton">Add Home Screen Shortcut</string>
 </resources>
