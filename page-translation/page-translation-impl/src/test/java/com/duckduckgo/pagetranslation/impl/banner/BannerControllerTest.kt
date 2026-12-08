@@ -16,8 +16,12 @@
 
 package com.duckduckgo.pagetranslation.impl.banner
 
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,7 +53,22 @@ class BannerControllerTest {
     }
     private val tabTranslation: TabTranslation = mock { on { bannerOffer } doReturn offers }
 
-    private val testee = BannerController(progressSource, tabTranslation, TIMEOUT, TRANSLATED, FILL)
+    private val pixel: Pixel = mock()
+    private val testee = BannerController(progressSource, tabTranslation, PageTranslationPixels(pixel), TIMEOUT, TRANSLATED, FILL)
+
+    @Test
+    fun reportAnOfferOnceWhenItBecomesVisible() = runTest {
+        start(onScreen = false)
+        offers.value = first
+        runCurrent()
+        org.mockito.kotlin.verifyNoInteractions(pixel)
+
+        testee.setOnScreen(true)
+        testee.setOnScreen(false)
+        testee.setOnScreen(true)
+
+        pixel.verifyCountAndDaily("offer_banner_shown", mapOf("pair" to "es-en"))
+    }
 
     private fun TestScope.showFirst() {
         start()
@@ -158,6 +177,7 @@ class BannerControllerTest {
             BannerController(
                 progressSource,
                 tabTranslation,
+                PageTranslationPixels(pixel),
                 Long.MAX_VALUE,
             )
         backgroundScope.launch { noAutoDismiss.run() }
@@ -216,7 +236,7 @@ class BannerControllerTest {
 
         testee.onTranslate()
 
-        verify(tabTranslation).translate(pair)
+        verify(tabTranslation).translate(pair, TranslationEntry.Banner)
     }
 
     @Test
@@ -387,7 +407,7 @@ class BannerControllerTest {
 
         testee.onTranslate()
 
-        verify(tabTranslation, never()).translate(any())
+        verify(tabTranslation, never()).translate(any(), any())
     }
 
     @Test

@@ -20,6 +20,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
@@ -27,6 +28,8 @@ import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.TranslationModel
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import com.duckduckgo.pagetranslation.impl.settings.TranslationsSettingsViewState.PackRow
 import com.duckduckgo.pagetranslation.impl.store.TranslationPreferencesStore
 import kotlinx.coroutines.flow.Flow
@@ -62,6 +65,7 @@ class TranslationsSettingsViewModelTest {
             askToTranslate.value = enabled
         }
     }
+    private val pixel: Pixel = mock()
     private val scheduler: LanguagePackScheduler = mock()
     private val manifestStore: ModelsManifestStore = mock()
     private val deviceLanguages = object : DeviceLanguages {
@@ -87,6 +91,7 @@ class TranslationsSettingsViewModelTest {
                     manifestStore,
                     deviceLanguages,
                     coroutineRule.testDispatcherProvider,
+                    PageTranslationPixels(pixel),
                 ) as T
             },
         )[TranslationsSettingsViewModel::class.java]
@@ -147,6 +152,7 @@ class TranslationsSettingsViewModelTest {
             assertTrue(awaitItem().askToTranslate)
 
             testee.onAskToTranslateToggled(false)
+            pixel.verifyCountAndDaily("settings_ask_toggled", mapOf("enabled" to "false"))
 
             assertFalse(awaitItem().askToTranslate)
             assertFalse(askToTranslate.value)

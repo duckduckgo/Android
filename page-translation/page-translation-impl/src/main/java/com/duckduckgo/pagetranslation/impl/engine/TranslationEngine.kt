@@ -76,7 +76,7 @@ sealed interface BatchTranslation {
  * A caller that's canceled while its call waits drops it. A call that's already running finishes and its result is dropped.
  */
 interface TranslationEngine {
-    /** Returns null when page translation is off, translate-kit isn't loaded, or it detects no language or fails. */
+    /** Returns null when page translation is off, translate-kit isn't loaded, or detection throws. */
     suspend fun detectLanguage(text: String, isVisible: () -> Boolean): Detection?
 
     /** Translates [units] with [pair]'s installed language pack, replacing another pair's loaded translator. */
@@ -142,7 +142,7 @@ class RealTranslationEngine @Inject constructor(
             logcat(ERROR) { "Page translation language detection failed: ${e.asLog()}" }
             return@runCall null
         }
-        result.language?.let { Detection(it, result.isReliable) }
+        Detection(result.language, result.isReliable)
     }
 
     override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation =
