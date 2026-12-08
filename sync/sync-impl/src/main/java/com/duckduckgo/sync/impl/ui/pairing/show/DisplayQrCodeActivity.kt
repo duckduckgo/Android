@@ -19,66 +19,25 @@ package com.duckduckgo.sync.impl.ui.pairing.show
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.viewModels
-import androidx.annotation.StringRes
 import androidx.core.content.IntentCompat
-import androidx.core.view.isGone
-import androidx.core.view.isVisible
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.flowWithLifecycle
-import androidx.lifecycle.lifecycleScope
+import androidx.fragment.app.commit
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
-import com.duckduckgo.common.ui.view.dialog.CustomAlertDialogBuilder
-import com.duckduckgo.common.ui.view.dialog.DaxAlertDialog
-import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
-import com.duckduckgo.sync.impl.R
-import com.duckduckgo.sync.impl.ShareAction
 import com.duckduckgo.sync.impl.databinding.ActivityDisplayQrCodeBinding
-import com.duckduckgo.sync.impl.databinding.DialogSyncCheckOtherDeviceBinding
-import com.duckduckgo.sync.impl.databinding.DialogSyncConnectingBinding
-import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
-import com.duckduckgo.sync.impl.setup.SyncPairingUrl
-import com.duckduckgo.sync.impl.setup.SyncPairingUrlFeature
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
 import com.duckduckgo.sync.impl.ui.pairing.SyncPairingResult
-import com.duckduckgo.sync.impl.ui.pairing.exchangeV2ConfirmationMessage
-import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.Command
-import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.Command.Close
-import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.Command.SetPairingResult
-import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.Command.ShareCode
-import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.Command.ShowMessage
-import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.Command.ShowV2Error
-import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.DialogType
-import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.Factory
-import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.Factory.Provider
-import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeViewModel.ViewState
-import com.duckduckgo.sync.impl.ui.pairing.showExchangeV2PairingError
-import com.duckduckgo.sync.impl.ui.pairing.showLeadingProgressSpinner
-import com.google.android.material.snackbar.Snackbar
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
 import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
-class DisplayQrCodeActivity : DuckDuckGoActivity() {
-    @Inject
-    lateinit var syncPairingUrlFeature: SyncPairingUrlFeature
-
+class DisplayQrCodeActivity : DuckDuckGoActivity(), DisplayQrCodeFragment.Host {
     private val binding by viewBinding<ActivityDisplayQrCodeBinding>()
 
     @Inject
-    lateinit var vmFactory: Factory
-
-    @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
-
-    @Inject
-    lateinit var shareAction: ShareAction
 
     private val launchSource
         get() = requireNotNull(intent.getStringExtra(LAUNCH_SOURCE_EXTRA_KEY)) {
@@ -90,13 +49,6 @@ class DisplayQrCodeActivity : DuckDuckGoActivity() {
             "Missing intent extra: '$ORIGINAL_FLOW_EXTRA_KEY'"
         }
 
-    private val viewModel by viewModels<DisplayQrCodeViewModel> {
-        Provider(vmFactory, syncEntryPoint, launchSource)
-    }
-
-    private var visibleDialog: DaxAlertDialog? = null
-    private var visibleDialogType: DialogType? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -105,174 +57,20 @@ class DisplayQrCodeActivity : DuckDuckGoActivity() {
         configureEdgeToEdgeInsets()
 
         configureToolbar()
-        configureInstructions()
-        configureCodeButtons()
 
-        observeViewModel()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        visibleDialog?.dismiss()
-        visibleDialog = null
-    }
-
-    private fun configureInstructions() {
-        if (syncPairingUrlFeature.isEnabled) {
-            binding.pairingHeader.setBody(
-                R.string.sync_simplified_qr_code_header_body_pairing_url,
-                SyncPairingUrl.INSTRUCTIONS_URL,
-            )
+        if (savedInstanceState == null) {
+            supportFragmentManager.commit {
+                replace(binding.fragmentContainer.id, DisplayQrCodeFragment.instance(syncEntryPoint, launchSource))
+            }
         }
     }
 
-    private fun configureCodeButtons() {
-        binding.copyCodeButton.setOnClickListener { viewModel.onCopyCodeClicked() }
-        binding.shareButton.setOnClickListener { viewModel.onShareCodeClicked() }
+    override fun onPairingResult(result: SyncPairingResult) {
+        setResult(SyncPairingResult.RESULT_SYNC_COMPLETED, SyncPairingResult.resultIntent(result))
     }
 
-    private fun observeViewModel() {
-        viewModel
-            .viewState
-            .flowWithLifecycle(lifecycle)
-            .onEach { render(it) }
-            .launchIn(lifecycleScope)
-
-        viewModel
-            .commands
-            .flowWithLifecycle(lifecycle, Lifecycle.State.CREATED)
-            .onEach { processCommand(it) }
-            .launchIn(lifecycleScope)
-    }
-
-    private fun render(viewState: ViewState) {
-        val bitmapWrapper = viewState.bitmap
-        if (bitmapWrapper != null) {
-            binding.qrCodeImage.setImageBitmap(bitmapWrapper.bitmap)
-            binding.qrCodeText.text = bitmapWrapper.displayCode
-        }
-        binding.loadingIndicator.isGone = bitmapWrapper != null
-        binding.qrCodeContent.isVisible = bitmapWrapper != null
-
-        renderDialog(viewState.dialog)
-    }
-
-    private fun renderDialog(dialogType: DialogType?) {
-        if (dialogType == visibleDialogType) return
-
-        visibleDialogType = dialogType
-        visibleDialog?.dismiss()
-        visibleDialog = when (dialogType) {
-            is DialogType.HostConfirmation -> showHostConfirmationDialog(dialogType.peerName, dialogType.peerKind)
-            is DialogType.JoinerConfirmation -> showJoinerConfirmationDialog(dialogType.peerName, dialogType.peerKind)
-            is DialogType.Connecting -> showConnectingDialog()
-            is DialogType.CheckOtherDevice -> showCheckOtherDeviceDialog()
-            null -> null
-        }
-    }
-
-    private fun processCommand(command: Command) {
-        when (command) {
-            is ShowMessage -> showMessage(command.message)
-            is ShareCode -> shareText(command.code)
-            is SetPairingResult -> setResult(SyncPairingResult.RESULT_SYNC_COMPLETED, SyncPairingResult.resultIntent(command.result))
-            is ShowV2Error -> showV2Error(command)
-            is Close -> finish()
-        }
-    }
-
-    private fun showHostConfirmationDialog(peerName: String?, peerKind: PeerKind?): DaxAlertDialog {
-        val dialog = TextAlertDialogBuilder(this)
-            .setTitle(R.string.sync_simplified_pairing_dialog_host_title)
-            .setMessage(exchangeV2ConfirmationMessage(peerName, peerKind))
-            .setPositiveButton(R.string.sync_simplified_pairing_dialog_host_primary_button)
-            .setNegativeButton(R.string.sync_simplified_pairing_dialog_host_secondary_button)
-            .addEventListener(
-                object : TextAlertDialogBuilder.EventListener() {
-                    override fun onPositiveButtonClicked() {
-                        viewModel.onHostConfirmed()
-                    }
-
-                    override fun onNegativeButtonClicked() {
-                        viewModel.onHostDenied()
-                    }
-                },
-            )
-        dialog.show()
-        return dialog
-    }
-
-    private fun showJoinerConfirmationDialog(peerName: String?, peerKind: PeerKind?): DaxAlertDialog {
-        val dialog = TextAlertDialogBuilder(this)
-            .setTitle(R.string.sync_simplified_pairing_dialog_joiner_title)
-            .setMessage(exchangeV2ConfirmationMessage(peerName, peerKind))
-            .setPositiveButton(R.string.sync_simplified_pairing_dialog_joiner_primary_button)
-            .setNegativeButton(R.string.sync_simplified_pairing_dialog_joiner_secondary_button)
-            .addEventListener(
-                object : TextAlertDialogBuilder.EventListener() {
-                    override fun onPositiveButtonClicked() {
-                        viewModel.onJoinerConfirmed()
-                    }
-
-                    override fun onNegativeButtonClicked() {
-                        viewModel.onJoinerDenied()
-                    }
-                },
-            )
-        dialog.show()
-        return dialog
-    }
-
-    private fun showConnectingDialog(): DaxAlertDialog {
-        val content = DialogSyncConnectingBinding.inflate(layoutInflater)
-        content.connectingLabel.showLeadingProgressSpinner()
-
-        val dialog = CustomAlertDialogBuilder(this)
-            .setTitle(R.string.sync_simplified_pairing_dialog_connecting_title)
-            .setView(content)
-            .setNegativeButton(CommonR.string.cancel)
-            .addEventListener(
-                object : CustomAlertDialogBuilder.EventListener() {
-                    override fun onNegativeButtonClicked() {
-                        viewModel.onConnectingCancelled()
-                    }
-                },
-            )
-        dialog.show()
-        return dialog
-    }
-
-    private fun showCheckOtherDeviceDialog(): DaxAlertDialog {
-        val content = DialogSyncCheckOtherDeviceBinding.inflate(layoutInflater)
-        content.checkOtherDeviceLabel.showLeadingProgressSpinner()
-
-        val dialog = CustomAlertDialogBuilder(this)
-            .setTitle(R.string.sync_simplified_pairing_dialog_check_other_device_title)
-            .setView(content)
-            .setNegativeButton(CommonR.string.cancel)
-            .addEventListener(
-                object : CustomAlertDialogBuilder.EventListener() {
-                    override fun onNegativeButtonClicked() {
-                        viewModel.onCheckOtherDeviceCancelled()
-                    }
-                },
-            )
-        dialog.show()
-        return dialog
-    }
-
-    private fun showMessage(@StringRes message: Int) {
-        Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).show()
-    }
-
-    private fun shareText(text: String) {
-        shareAction.shareText(this, text)
-    }
-
-    private fun showV2Error(error: ShowV2Error) {
-        showExchangeV2PairingError(error.content) {
-            viewModel.onErrorDialogDismissed()
-        }
+    override fun onCloseRequested() {
+        finish()
     }
 
     private fun configureToolbar() {
@@ -284,7 +82,6 @@ class DisplayQrCodeActivity : DuckDuckGoActivity() {
     private fun configureEdgeToEdgeInsets() {
         edgeToEdgeHandler.applyHorizontalSystemBarInsets(binding.root)
         edgeToEdgeHandler.applyStatusBarInsets(binding.includeToolbar.appBarLayout)
-        edgeToEdgeHandler.applyScrollableNavigationBarInsets(binding.contentScrollView)
     }
 
     companion object {
