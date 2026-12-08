@@ -44,7 +44,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,7 +88,10 @@ class RealExchangeV2RunnerTest {
     private val syncFeature = FakeFeatureToggleFactory.create(SyncFeature::class.java)
     private val advertisedVersion: AdvertisedExchangeV2Version = mock()
 
-    private fun newRunner(): RealExchangeV2Runner =
+    // Unlike coroutineTestRule, starts stay queued until runCurrent(), so a test can cancel before one runs.
+    private val queuedStarts = CoroutineTestRule(StandardTestDispatcher())
+
+    private fun newRunner(coroutines: CoroutineTestRule = coroutineTestRule): RealExchangeV2Runner =
         RealExchangeV2Runner(
             smFactory = factory,
             clock = clock,
@@ -98,8 +103,8 @@ class RealExchangeV2RunnerTest {
             syncDeviceIds = syncDeviceIds,
             advertisedExchangeV2Version = advertisedVersion,
             syncFeature = syncFeature,
-            appScope = coroutineTestRule.testScope,
-            dispatchers = coroutineTestRule.testDispatcherProvider,
+            appScope = coroutines.testScope,
+            dispatchers = coroutines.testDispatcherProvider,
         )
 
     @Before fun stubWireDeps() {
@@ -927,6 +932,49 @@ class RealExchangeV2RunnerTest {
             .filterIsInstance<ExchangeV2Event.SessionError>()
             .any { it.message.contains("Pairing failed") }
         assertFalse("cancellation must not surface as a 'Pairing failed' error", spurious)
+    }
+
+    @Test fun `cancel before startPresent gets to run leaves no session behind`() = queuedStarts.testScope.runTest {
+        val runner = newRunner(queuedStarts)
+        runner.startPresent()
+
+        runner.cancel()
+        runCurrent()
+
+        assertNull(runner.currentState)
+        assertTrue(runner.events.replayCache.none { it is ExchangeV2Event.SessionStarted })
+        verify(channel, never()).createChannel(any(), anyOrNull())
+        verify(channel, never()).poll(any(), any(), anyOrNull())
+    }
+
+    @Test fun `cancel before startScan gets to run leaves no session behind`() = queuedStarts.testScope.runTest {
+        val runner = newRunner(queuedStarts)
+        runner.startScan("")
+
+        runner.cancel()
+        runCurrent()
+
+        assertNull(runner.currentState)
+        assertTrue(runner.events.replayCache.none { it is ExchangeV2Event.SessionStarted || it is ExchangeV2Event.SessionError })
+        verify(channel, never()).createChannel(any(), anyOrNull())
+        verify(channel, never()).sendMessage(any(), any(), any(), any(), anyOrNull())
+        verify(channel, never()).poll(any(), any(), anyOrNull())
+    }
+
+    @Test fun `start, cancel, start leaves exactly one session, owned by the last start`() = queuedStarts.testScope.runTest {
+        val runner = newRunner(queuedStarts)
+        runner.startScan("")
+        runner.cancel()
+        runner.startPresent()
+
+        runCurrent()
+
+        val started = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionStarted>()
+        assertEquals(listOf(PairingRole.Presenter), started.map { it.pairingRole })
+        assertSame(ExchangeV2State.Bootstrapped, runner.currentState)
+        verify(channel, org.mockito.kotlin.times(1)).createChannel(any(), anyOrNull())
+        verify(channel, org.mockito.kotlin.times(1)).poll(any(), any(), anyOrNull())
+        verify(channel, never()).sendMessage(any(), any(), any(), any(), anyOrNull())
     }
 
     @Test fun `startScan with a failed channel bootstrap aborts cleanly without the misleading reach-Presenter error`() = runTest {
