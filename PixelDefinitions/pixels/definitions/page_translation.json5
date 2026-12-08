@@ -307,5 +307,105 @@
                 "enum": ["0-90", "90-100", "100"]
             }
         ]
+    },
+    "m_page_translation_offer_banner_dismissed": {
+        "description": "The offer banner is dismissed by a gesture, accessibility action, or timeout.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction", "scheduled"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "How the offer banner was dismissed.",
+                "enum": ["swipe", "timeout", "accessibility"]
+            }
+        ]
+    },
+    "m_page_translation_settings_pack_deleted": {
+        "description": "A delete in Settings is finalized.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction", "scheduled"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            }
+        ]
+    },
+    "m_page_translation_settings_pack_delete_undone": {
+        "description": "The user undoes a language pack delete in Settings.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            }
+        ]
+    },
+    "m_page_translation_translated_u": {
+        "description": "The first page translation to write text on this installation.",
+        "owners": ["0nko"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_page_translation_model_loaded": {
+        "description": "Translate-kit loads a translator for a language pair.",
+        "owners": ["0nko"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "duration_ms",
+                "type": "string",
+                "description": "Elapsed milliseconds to load the translator, bucketed.",
+                "enum": ["0-250", "250-500", "500-1000", "1000-2000", "2000+"]
+            }
+        ]
+    },
+    "m_page_translation_model_update_failed": {
+        "description": "A background language pack update exhausts its retries.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Simple class name of the exception when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            },
+            {
+                "key": "cause",
+                "type": "string",
+                "description": "Simple class name of the underlying cause when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            }
+        ]
     }
 }

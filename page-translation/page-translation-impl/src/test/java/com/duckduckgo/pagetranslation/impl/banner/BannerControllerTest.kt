@@ -111,6 +111,20 @@ class BannerControllerTest {
         advanceTimeBy(2)
 
         assertEquals(BannerState.Hidden(HiddenReason.Dismissed(1, Dismissal.Timeout)), testee.state.value)
+        pixel.verifyCountAndDaily("offer_banner_dismissed", mapOf("reason" to "timeout"))
+    }
+
+    @Test
+    fun reportDismissalBySwipeOrAccessibility() = runTest {
+        showFirst()
+        testee.onDismiss(Dismissal.Swipe)
+        testee.onDismiss(Dismissal.Swipe)
+        pixel.verifyCountAndDaily("offer_banner_dismissed", mapOf("reason" to "swipe"))
+
+        offers.value = second
+        runCurrent()
+        testee.onDismiss(Dismissal.AccessibilityAction)
+        pixel.verifyCountAndDaily("offer_banner_dismissed", mapOf("reason" to "accessibility"))
     }
 
     @Test
@@ -358,6 +372,7 @@ class BannerControllerTest {
         advanceTimeBy(TIMEOUT + 1)
 
         assertEquals(BannerState.Hidden(HiddenReason.Dismissed(1, Dismissal.Timeout)), testee.state.value)
+        pixel.verifyCountAndDaily("offer_banner_dismissed", mapOf("reason" to "timeout"))
     }
 
     @Test
