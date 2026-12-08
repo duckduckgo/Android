@@ -27,13 +27,23 @@ enum class TranslationEntry(val pixelValue: String) {
     Retry("retry"),
 }
 
-enum class PageTranslationPixelNames(override val pixelName: String) : Pixel.PixelName {
+enum class Frequency { CountAndDaily, Daily }
+
+enum class PageTranslationPixelNames(
+    override val pixelName: String,
+    val frequency: Frequency = Frequency.CountAndDaily,
+) : Pixel.PixelName {
     OFFER_BANNER_SHOWN("m_page_translation_offer_banner_shown"),
     OFFER_NOT_OFFERED("m_page_translation_offer_not_offered"),
     TRANSLATE_STARTED("m_page_translation_translate_started"),
     DOWNLOAD_SHEET_SHOWN("m_page_translation_download_sheet_shown"),
     SHOW_ORIGINAL("m_page_translation_show_original"),
     SETTINGS_ASK_TOGGLED("m_page_translation_settings_ask_toggled"),
+    TRANSLATION_FAILED("m_page_translation_translation_failed"),
+    DOWNLOAD_FAILED("m_page_translation_download_failed"),
+    SETUP_FAILED("m_page_translation_setup_failed"),
+    LANGUAGE_DETECTION_FAILED("m_page_translation_language_detection_failed"),
+    MANIFEST_UNAVAILABLE("m_page_translation_manifest_unavailable_daily", Frequency.Daily),
 }
 
 class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
@@ -59,11 +69,26 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
         parameters = mapOf("enabled" to enabled.toString()),
     )
 
-    private fun fire(event: PageTranslationPixelNames, pair: LanguagePair? = null, parameters: Map<String, String> = emptyMap()) {
+    fun fire(
+        event: PageTranslationPixelNames,
+        pair: LanguagePair? = null,
+        parameters: Map<String, String> = emptyMap(),
+        exception: Throwable? = null,
+    ) {
         if (pair != null && (!LANGUAGE_CODE.matches(pair.source) || !LANGUAGE_CODE.matches(pair.target))) return
-        val params = if (pair == null) parameters else parameters + ("pair" to pair.key)
-        pixel.fire("${event.pixelName}_c", params)
-        pixel.fire("${event.pixelName}_d", params, type = PixelType.Daily())
+        val params = buildMap {
+            putAll(parameters)
+            pair?.let { put("pair", it.key) }
+            exception?.pixelClassName()?.let { put("error", it) }
+            exception?.cause?.pixelClassName()?.let { put("cause", it) }
+        }
+        when (event.frequency) {
+            Frequency.CountAndDaily -> {
+                pixel.fire("${event.pixelName}_c", params)
+                pixel.fire("${event.pixelName}_d", params, type = PixelType.Daily())
+            }
+            Frequency.Daily -> pixel.fire(event.pixelName, params, type = PixelType.Daily())
+        }
     }
 
     private fun fireDaily(event: PageTranslationPixelNames, parameters: Map<String, String> = emptyMap()) {
@@ -72,7 +97,10 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
         pixel.fire(name, parameters, type = PixelType.Daily(tag))
     }
 
+    private fun Throwable.pixelClassName(): String? = javaClass.simpleName.takeIf(CLASS_NAME::matches)
+
     private companion object {
+        val CLASS_NAME = Regex("[A-Za-z_$][A-Za-z0-9_$]{0,119}")
         val LANGUAGE_CODE = Regex("[a-z]{2,3}")
     }
 }

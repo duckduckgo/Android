@@ -60,7 +60,7 @@ interface ModelsManifestStore {
     suspend fun getEtagForRequest(): String?
 
     /** Replaces the stored manifest and its ETag, unless the body isn't a manifest this app supports. */
-    suspend fun replaceIfSupported(body: String, etag: String?)
+    suspend fun replaceIfSupported(body: String, etag: String?): Boolean
 }
 
 @SingleIn(AppScope::class)
@@ -107,10 +107,10 @@ class RealModelsManifestStore internal constructor(
         null
     }
 
-    override suspend fun replaceIfSupported(body: String, etag: String?): Unit = withContext(dispatchers.io()) {
+    override suspend fun replaceIfSupported(body: String, etag: String?): Boolean = withContext(dispatchers.io()) {
         if (parse(body) == null) {
             logcat(ERROR) { "Rejected page translation models manifest" }
-            return@withContext
+            return@withContext false
         }
 
         // preserve the previous file and ETag if the update fails
@@ -130,6 +130,7 @@ class RealModelsManifestStore internal constructor(
                 prefs[ETAG] = etag
             }
         }
+        true
     }
 
     private fun getManifestFile(isAlternateFile: Boolean): File {

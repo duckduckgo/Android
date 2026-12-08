@@ -85,7 +85,7 @@ sealed interface DownloadRequest {
     data object Unavailable : DownloadRequest
 
     /** WorkManager couldn't queue the download. */
-    data object Failed : DownloadRequest
+    data class Failed(val exception: RuntimeException) : DownloadRequest
 }
 
 interface LanguagePackScheduler {
@@ -170,7 +170,7 @@ class RealLanguagePackScheduler @Inject constructor(
             throw e
         } catch (e: RuntimeException) {
             logcat(ERROR) { "Page translation language pack download couldn't be queued: ${e.asLog()}" }
-            DownloadRequest.Failed
+            DownloadRequest.Failed(e)
         }
     }
 
