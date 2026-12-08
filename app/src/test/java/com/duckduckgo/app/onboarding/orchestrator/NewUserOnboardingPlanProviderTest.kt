@@ -1422,6 +1422,38 @@ class NewUserOnboardingPlanProviderTest {
         verify(onboardingInputScreenLaunchTarget).setOpenOnDuckAi()
     }
 
+    @Test
+    fun `when custom ai reinstall on the segmented ai path skips to quick setup then the input opens on the duck ai tab`() = runTest {
+        whenever(appBuildConfig.isAppReinstall()).thenReturn(true)
+        startCustomAiOnSegmentedAiPath()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.INITIAL_REINSTALL_USER)
+        orchestrator.onEvent(NewUserOnboardingEvent.SkipRequested)
+        assertStep(NewUserOnboardingStepIds.QUICK_SETUP)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.QuickSetupConfirmed(OmnibarType.SINGLE_TOP, withAi = true))
+
+        assertEquals(Skipped(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID), orchestrator.state.value)
+        verify(onboardingInputScreenLaunchTarget).setOpenOnDuckAi()
+    }
+
+    @Test
+    fun `when custom ai install on the segmented ai path skips restore to quick setup then the input opens on the duck ai tab`() = runTest {
+        whenever(syncAutoRestore.canRestore()).thenReturn(true)
+        startCustomAiOnSegmentedAiPath()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.SYNC_RESTORE)
+        orchestrator.onEvent(NewUserOnboardingEvent.SkipRequested)
+        assertStep(NewUserOnboardingStepIds.QUICK_SETUP)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.QuickSetupConfirmed(OmnibarType.SINGLE_TOP, withAi = true))
+
+        assertEquals(Skipped(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID), orchestrator.state.value)
+        verify(onboardingInputScreenLaunchTarget).setOpenOnDuckAi()
+    }
+
     // endregion
 
     @Test

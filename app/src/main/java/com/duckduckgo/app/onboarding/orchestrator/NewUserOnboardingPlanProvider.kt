@@ -194,6 +194,9 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         appCoroutineScope.launch(dispatchers.io()) { if (isDuckAiModelChoiceEnabled()) duckAiModelChoice.prefetch() }
         appCoroutineScope.launch(dispatchers.io()) { togglePositionChoice?.prefetch() }
 
+        // Quick setup ends the run without entering the AI Chat path, and its button still promises AI Chat.
+        ctx.onFinish { onboardingInputScreenLaunchTarget.setOpenOnDuckAi() }
+
         val enterAiChatPath: suspend () -> LinearOnboardingTransition = {
             onboardingStore.setDownloadReason(DownloadReasonSelection.AI_CHAT)
             SwitchTo(segmentedAiPlan(ctx, togglePositionChoice, showPasswordImport = false))
@@ -576,7 +579,10 @@ class NewUserOnboardingPlanProvider @Inject constructor(
 
                         when (selection) {
                             DownloadReasonSelection.SEARCH -> SwitchTo(segmentedSearchPlan(ctx, showPasswordImport))
-                            DownloadReasonSelection.AI_CHAT -> SwitchTo(segmentedAiPlan(ctx, togglePositionChoice, showPasswordImport))
+                            DownloadReasonSelection.AI_CHAT -> {
+                                ctx.onFinish { onboardingInputScreenLaunchTarget.setOpenOnDuckAi() }
+                                SwitchTo(segmentedAiPlan(ctx, togglePositionChoice, showPasswordImport))
+                            }
                             DownloadReasonSelection.NO_AI -> SwitchTo(segmentedNoAiPlan(ctx, duckAiStateChoice, showPasswordImport))
                             DownloadReasonSelection.BLOCK_ADS -> SwitchTo(segmentedBlockAdsPlan(ctx, showPasswordImport))
                         }
@@ -615,7 +621,6 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         showPasswordImport: Boolean,
     ): LinearOnboardingPlan {
         applyInputModeSelection(ctx, withAi = true, fireTelemetry = false)
-        ctx.onFinish { onboardingInputScreenLaunchTarget.setOpenOnDuckAi() }
         return sidePlan(
             id = SEGMENTED_AI_PLAN_ID,
             steps = buildList {
