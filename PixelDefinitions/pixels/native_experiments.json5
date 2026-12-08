@@ -26,6 +26,19 @@
                     "enum": ["1"]
                 }
             }
+        },
+        "youTubeShortcutPromptExperiment": {
+            "cohorts": ["control", "treatment"],
+            "metrics": {
+                "shortcut_used": {
+                    "description": "App opened from the YouTube home screen shortcut added through the prompt, reported for the d1-7 and d5-7 windows after enrolment",
+                    "enum": ["1"]
+                },
+                "notifications_disabled": {
+                    "description": "App notifications found turned off in the d1-3 window after enrolment, as a guardrail for the day-1 notification",
+                    "enum": ["1"]
+                }
+            }
         }
     }
 }

@@ -41,6 +41,7 @@
                     "remote_message_card",
                     "new_address_bar_picker",
                     "import_passwords_google",
+                    "youtube_shortcut_prompt",
                     "other"
                 ]
             },
