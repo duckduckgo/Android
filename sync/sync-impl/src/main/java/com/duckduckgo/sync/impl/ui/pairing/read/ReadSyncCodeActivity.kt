@@ -199,7 +199,7 @@ class ReadSyncCodeActivity : DuckDuckGoActivity(), DisplayQrCodeFragment.Host {
                 return when (pages[position]) {
                     Page.SCANNER -> ReadSyncCodeCameraFragment.instance(syncEntryPoint, launchSource)
                     Page.MANUAL_ENTRY -> ReadSyncCodeManualFragment.instance(syncEntryPoint, launchSource)
-                    Page.QR_CODE -> DisplayQrCodeFragment.instance(syncEntryPoint, launchSource, padsNavigationBar = false)
+                    Page.QR_CODE -> DisplayQrCodeFragment.instance(syncEntryPoint, launchSource, isTabPage = true)
                 }
             }
         }

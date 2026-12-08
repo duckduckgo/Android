@@ -34,6 +34,7 @@ import com.duckduckgo.common.ui.DuckDuckGoFragment
 import com.duckduckgo.common.ui.view.dialog.CustomAlertDialogBuilder
 import com.duckduckgo.common.ui.view.dialog.DaxAlertDialog
 import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
+import com.duckduckgo.common.ui.view.getColorFromAttr
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.sync.impl.R
@@ -112,8 +113,8 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
             "Missing fragment argument: '$LAUNCH_SOURCE_ARG'"
         }
 
-    private val padsNavigationBar: Boolean
-        get() = requireArguments().getBoolean(PADS_NAVIGATION_BAR_ARG)
+    private val isTabPage: Boolean
+        get() = requireArguments().getBoolean(IS_TAB_PAGE_ARG)
 
     private val viewModel by viewModels<DisplayQrCodeViewModel> {
         Provider(vmFactory, syncEntryPoint, launchSource)
@@ -137,7 +138,10 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
     ) {
         super.onViewCreated(view, savedInstanceState)
 
-        if (padsNavigationBar) {
+        if (isTabPage) {
+            // The pairing screen pads its pager for the navigation bar, and its pages sit on the surface colour.
+            binding.root.setBackgroundColor(requireContext().getColorFromAttr(CommonR.attr.daxColorSurface))
+        } else {
             edgeToEdgeHandler.applyScrollableNavigationBarInsets(binding.contentScrollView)
         }
         configureInstructions()
@@ -324,17 +328,17 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
     companion object {
         private const val ENTRY_POINT_ARG = "entry_point"
         private const val LAUNCH_SOURCE_ARG = "launch_source"
-        private const val PADS_NAVIGATION_BAR_ARG = "pads_navigation_bar"
+        private const val IS_TAB_PAGE_ARG = "is_tab_page"
 
         fun instance(
             syncEntryPoint: SyncEntryPoint,
             launchSource: String,
-            padsNavigationBar: Boolean,
+            isTabPage: Boolean,
         ) = DisplayQrCodeFragment().apply {
             arguments = bundleOf(
                 ENTRY_POINT_ARG to syncEntryPoint,
                 LAUNCH_SOURCE_ARG to launchSource,
-                PADS_NAVIGATION_BAR_ARG to padsNavigationBar,
+                IS_TAB_PAGE_ARG to isTabPage,
             )
         }
     }

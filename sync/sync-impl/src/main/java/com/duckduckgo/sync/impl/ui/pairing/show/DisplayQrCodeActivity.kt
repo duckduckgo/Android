@@ -62,7 +62,7 @@ class DisplayQrCodeActivity : DuckDuckGoActivity(), DisplayQrCodeFragment.Host {
 
         if (savedInstanceState == null) {
             supportFragmentManager.commit {
-                replace(binding.fragmentContainer.id, DisplayQrCodeFragment.instance(syncEntryPoint, launchSource, padsNavigationBar = true))
+                replace(binding.fragmentContainer.id, DisplayQrCodeFragment.instance(syncEntryPoint, launchSource, isTabPage = false))
             }
         }
     }
