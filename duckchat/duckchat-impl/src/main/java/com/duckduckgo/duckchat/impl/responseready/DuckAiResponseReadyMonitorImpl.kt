@@ -66,9 +66,14 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
         onChatIdFound: suspend (String) -> Unit,
     ): WaitResult =
         try {
-            withTimeoutOrNull(settings.timeout) {
+            val result = withTimeoutOrNull(settings.timeout) {
                 awaitReady(tabId, chatId, signals, settings, onChatIdFound)
-            }?.let { WaitResult.Ready } ?: WaitResult.TimedOut
+            }
+            when (result) {
+                true -> WaitResult.Ready
+                false -> WaitResult.Stopped
+                null -> WaitResult.TimedOut
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -82,7 +87,7 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
         signals: ReceiveChannel<PageSignal>,
         settings: ResponseReadyNotificationsSettings,
         onChatIdFound: suspend (String) -> Unit,
-    ) = coroutineScope {
+    ): Boolean = coroutineScope {
         // Waits for the first lookup, so earlier statuses are not judged before the tab is known. Null while closed or marked deletable.
         val tab = tabRepository.flowTabs.map { tabs -> tabs.firstOrNull { it.tabId == tabId && !it.deletable } }.stateIn(this)
         val chatId = async {
@@ -99,14 +104,14 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
             // Read only once. A retry can create a new ID that never reaches the backend.
             val storedResponseId = awaitPendingResponseId(chatId.await(), settings.pollInterval)
 
-            // A Sync check that stops leaves the page signals to finish the wait.
-            if (!awaitStoredResponse(storedResponseId, settings.pollInterval)) awaitCancellation()
+            awaitStoredResponse(storedResponseId, settings.pollInterval)
         }
-        select {
-            pageReady.onAwait {}
-            stored.onAwait {}
+        val ready = select {
+            pageReady.onAwait { true }
+            stored.onAwait { it }
         }
         coroutineContext.cancelChildren()
+        ready
     }
 
     /**

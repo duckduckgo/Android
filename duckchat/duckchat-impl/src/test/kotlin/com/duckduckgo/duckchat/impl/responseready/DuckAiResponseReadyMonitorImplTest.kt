@@ -102,8 +102,8 @@ class DuckAiResponseReadyMonitorImplTest {
     }
 
     @Test
-    fun `when Sync returns 410 then polling stops and page ready still gives Ready`() {
-        assertSyncStopsAndPageFinishes(410)
+    fun `when Sync returns 410 then Stopped`() {
+        assertStopped(410)
     }
 
     @Test
@@ -265,18 +265,18 @@ class DuckAiResponseReadyMonitorImplTest {
     }
 
     @Test
-    fun `when Sync returns 400 then polling stops and page ready still gives Ready`() {
-        assertSyncStopsAndPageFinishes(400)
+    fun `when Sync returns 400 then Stopped`() {
+        assertStopped(400)
     }
 
     @Test
-    fun `when Sync returns 401 then polling stops and page ready still gives Ready`() {
-        assertSyncStopsAndPageFinishes(401)
+    fun `when Sync returns 401 then Stopped`() {
+        assertStopped(401)
     }
 
     @Test
-    fun `when Sync returns 403 then polling stops and page ready still gives Ready`() {
-        assertSyncStopsAndPageFinishes(403)
+    fun `when Sync returns 403 then Stopped`() {
+        assertStopped(403)
     }
 
     @Test
@@ -528,17 +528,15 @@ class DuckAiResponseReadyMonitorImplTest {
         assertEquals(2, requestTimes.size)
     }
 
-    private fun assertSyncStopsAndPageFinishes(code: Int) {
+    private fun assertStopped(code: Int) {
         syncAnswers(code)
         saveChat("A", pendingUser("r1"))
 
-        val (wait, result) = startAwait()
-        advance(60.seconds)
-        assertFalse(result.isCompleted)
-        assertEquals(1, requestTimes.size)
+        val (_, result) = startAwait()
+        advance(180.seconds)
 
-        pageStatus(wait, "ready")
-        assertEquals(WaitResult.Ready, result.getCompleted())
+        assertEquals(WaitResult.Stopped, result.getCompleted())
+        assertEquals(1, requestTimes.size)
     }
 
     private fun assertRateLimitWait(code: Int) {
