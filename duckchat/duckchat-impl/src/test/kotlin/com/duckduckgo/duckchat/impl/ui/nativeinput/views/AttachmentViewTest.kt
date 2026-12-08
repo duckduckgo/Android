@@ -38,6 +38,7 @@ import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintCommands
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
 import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel
 import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel.AttachmentState
@@ -56,6 +57,8 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -151,7 +154,22 @@ class AttachmentViewTest {
         attachments.value = AttachmentState(fileSizeError = "File too large")
 
         assertFalse(container.isVisible)
-        verify(viewModel).reportLimitError(NativeInputErrorScope("tab", contextual = false), "File too large")
+        verify(viewModel).reportLimitError(NativeInputErrorScope("tab", contextual = false), "File too large", NativeInputError.Lifetime.PERSISTENT)
+    }
+
+    @Test
+    fun whenErrorsShowInTheFooterThenTheTextSelectionLimitGoesToTheFooterAsTemporary() {
+        errorFooterEnabled.value = true
+        whenever(host.tabId()).thenReturn("tab")
+        attach()
+
+        attachments.value = AttachmentState(textSelectionLimitError = "Selection limit reached")
+
+        verify(viewModel).reportLimitError(
+            NativeInputErrorScope("tab", contextual = false),
+            "Selection limit reached",
+            NativeInputError.Lifetime.TEMPORARY,
+        )
     }
 
     @Test
@@ -163,7 +181,7 @@ class AttachmentViewTest {
 
         attachments.value = AttachmentState()
 
-        verify(viewModel, atLeastOnce()).reportLimitError(NativeInputErrorScope("tab", contextual = false), null)
+        verify(viewModel, atLeastOnce()).reportLimitError(eq(NativeInputErrorScope("tab", contextual = false)), isNull(), any())
     }
 
     @Test
