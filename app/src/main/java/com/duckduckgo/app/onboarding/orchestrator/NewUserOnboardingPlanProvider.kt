@@ -397,6 +397,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
     private fun syncRestoreStep(
         firstDialog: SuspendMemo<FirstDialog>,
         quickSetupPlan: LinearOnboardingPlan,
+        nextStep: suspend () -> LinearOnboardingTransition = { Advance },
     ): NewUserOnboardingActivityStep {
         val pixelName = OnboardingPixelName.ONBOARDING_WELCOME
         return NewUserOnboardingActivityStep(
@@ -407,10 +408,11 @@ class NewUserOnboardingPlanProvider @Inject constructor(
             transition = { event ->
                 when (event) {
                     is NewUserOnboardingEvent.RestoreRequested -> {
+                        val nextStep = nextStep()
                         pixel.fire(PREONBOARDING_SYNC_RESTORE_TAPPED_UNIQUE, type = Unique())
                         onboardingPixelSender.fire(pixelName, OnboardingPixelAction.Clicked(engaged = true))
                         syncAutoRestore.restoreSyncAccount()
-                        Advance
+                        nextStep
                     }
 
                     is NewUserOnboardingEvent.SkipRequested -> {
@@ -429,6 +431,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         firstDialog: SuspendMemo<FirstDialog>,
         quickSetupPlan: LinearOnboardingPlan,
         isCustomAiPlan: Boolean = false,
+        nextStep: suspend () -> LinearOnboardingTransition = { Advance },
     ): NewUserOnboardingActivityStep {
         val pixelName = OnboardingPixelName.ONBOARDING_WELCOME
         return NewUserOnboardingActivityStep(
@@ -453,8 +456,9 @@ class NewUserOnboardingPlanProvider @Inject constructor(
             transition = { event ->
                 when (event) {
                     is NewUserOnboardingEvent.ContinueClicked -> {
+                        val nextStep = nextStep()
                         onboardingPixelSender.fire(pixelName, OnboardingPixelAction.Clicked(engaged = true))
-                        Advance
+                        nextStep
                     }
 
                     is NewUserOnboardingEvent.SkipRequested -> {
@@ -471,6 +475,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
 
     private fun initialStep(
         firstDialog: SuspendMemo<FirstDialog>,
+        nextStep: suspend () -> LinearOnboardingTransition = { Advance },
     ): NewUserOnboardingActivityStep {
         val pixelName = OnboardingPixelName.ONBOARDING_WELCOME
         return NewUserOnboardingActivityStep(
@@ -481,8 +486,9 @@ class NewUserOnboardingPlanProvider @Inject constructor(
             transition = { event ->
                 when {
                     event is NewUserOnboardingEvent.ContinueClicked -> {
+                        val nextStep = nextStep()
                         onboardingPixelSender.fire(pixelName, OnboardingPixelAction.Clicked(engaged = true))
-                        Advance
+                        nextStep
                     }
 
                     else -> Stay
