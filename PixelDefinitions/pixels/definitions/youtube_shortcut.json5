@@ -1,0 +1,99 @@
+// YouTube shortcut experiment (youTubeShortcutPrompt): funnel from the notification and the in-browser prompt to the home screen shortcut being added and used.
+{
+    "youtube_shortcut_notification_shown": {
+        "description": "Fires when the experiment's day-1 notification is posted to an enrolled user: the YouTube shortcut notification in the treatment arm, or the Privacy Protection notification it replaces in the control arm. Once per install.",
+        "owners": ["catalinradoiu"],
+        "triggers": ["scheduled"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "notification",
+                "type": "string",
+                "description": "Which notification was posted, matching the experiment arm.",
+                "enum": ["youtube_shortcut", "privacy_protection"]
+            },
+            {
+                "key": "days_since_install",
+                "type": "string",
+                "description": "Local calendar days between install and the notification, bucketed.",
+                "enum": ["0", "1", "2", "3", "4", "5", "6", "7_13", "14_plus"]
+            },
+            {
+                "key": "app_used_last_24h",
+                "type": "boolean",
+                "description": "Whether the app was opened in the 24 hours before the notification. Always false for privacy_protection, which only goes to users who have not opened the app for 24 hours."
+            }
+        ]
+    },
+    "youtube_shortcut_notification_opened": {
+        "description": "Fires when an enrolled user taps the experiment's notification: the YouTube shortcut notification in the treatment arm, or the Privacy Protection notification in the control arm. Once per install.",
+        "owners": ["catalinradoiu"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "notification",
+                "type": "string",
+                "description": "Which notification was tapped, matching the experiment arm.",
+                "enum": ["youtube_shortcut", "privacy_protection"]
+            },
+            {
+                "key": "days_since_install",
+                "type": "string",
+                "description": "Local calendar days between install and the notification being posted, bucketed. Carries the same value as the shown pixel.",
+                "enum": ["0", "1", "2", "3", "4", "5", "6", "7_13", "14_plus"]
+            },
+            {
+                "key": "app_used_last_24h",
+                "type": "boolean",
+                "description": "Whether the app was opened in the 24 hours before the notification was posted. Carries the same value as the shown pixel."
+            }
+        ]
+    },
+    "youtube_shortcut_prompt_shown": {
+        "description": "Fires when the bottom sheet offering to add the YouTube shortcut is shown to a treatment user. Shown at most once per install, on the first YouTube visit or after tapping the notification.",
+        "owners": ["catalinradoiu"],
+        "triggers": ["impression"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "How the user reached YouTube when the prompt was shown.",
+                "enum": ["youtube_visit", "notification"]
+            }
+        ]
+    },
+    "youtube_shortcut_prompt_add_clicked": {
+        "description": "Fires when the user taps 'Add Shortcut' on the YouTube shortcut bottom sheet, which opens the system sheet to add the shortcut to the home screen.",
+        "owners": ["catalinradoiu"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "source",
+                "type": "string",
+                "description": "How the user reached YouTube when the prompt was shown.",
+                "enum": ["youtube_visit", "notification"]
+            }
+        ]
+    },
+    "youtube_shortcut_added": {
+        "description": "Fires when the launcher confirms the YouTube shortcut was pinned to the home screen, after the user accepted the system sheet opened from the prompt. Some launchers never send this confirmation, so it can undercount.",
+        "owners": ["catalinradoiu"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "youtube_shortcut_used": {
+        "description": "Fires when the app is opened from the YouTube home screen shortcut added through the prompt. Other pinned page shortcuts do not fire it.",
+        "owners": ["catalinradoiu"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion"]
+    }
+}
