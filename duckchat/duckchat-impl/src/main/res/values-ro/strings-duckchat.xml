@@ -310,6 +310,7 @@
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Elimină fișierul</string>
     <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Poți atașa doar %1$d fișiere per conversație.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Această pagină nu poate fi citită. Încearcă să o atașezi din nou.</string>
     <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Fișierul depășește dimensiunea maximă de %1$d MB.</string>
     <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Unul dintre fișierele atașate are mai multe pagini decât acceptăm. Încarcă fișiere cu %1$d pagini sau mai puține.</string>
     <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Fișierele atașate depășesc limita totală de %1$d MB.</string>
