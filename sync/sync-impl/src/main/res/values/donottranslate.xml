@@ -16,7 +16,10 @@
 
 <resources>
     <!-- Scanner screen: camera tab -->
-    <string name="sync_simplified_scanner_camera_header_body_any_app" instruction="Placeholder is a short web address like duck.com/pair">Open <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">another&#160;DuckDuckGo&#160;App</annotation></b>,\n<annotation type="gap">\n</annotation>go to <b><annotation type="url">%1$s</annotation></b> to get the QR&#160;code.</string>
+    <string name="sync_simplified_scanner_camera_header_body_any_app" instruction="Placeholder is a short web address like duck.com/pair">Open another <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo&#160;App</annotation></b>,\n<annotation type="gap">\n</annotation>go to <b><annotation type="url">%1$s</annotation></b> to get the QR&#160;code.</string>
+
+    <!-- Show-code screen as a tab of the pairing screen -->
+    <string name="sync_simplified_qr_code_header_body_any_app" instruction="Placeholder is a short web address like duck.com/pair">Open another <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo&#160;App</annotation></b>,\n<annotation type="gap">\n</annotation>go to <b><annotation type="url">%1$s</annotation></b> and scan this code:</string>
 
     <!-- Scanner screen: manual entry tab -->
     <string name="sync_simplified_scanner_manual_entry_example_code">eyJyZWNvdmVyeSI6eyJ1c2VyX2lkIjoiNjgwRDQ1QjUtNUU2RS00MzQ3LTlDNDQtQjZGQkU4MEZDNEE3IiwicHJpbWFyelkasd92V9rZXkiOiJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFPSJ9fQ==</string>
