@@ -25,6 +25,7 @@ import com.duckduckgo.app.cta.model.CtaId
 import com.duckduckgo.app.cta.model.DismissedCta
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.global.DefaultRoleBrowserDialog
+import com.duckduckgo.app.onboarding.CustomAiOnboardingFeature
 import com.duckduckgo.app.onboarding.CustomAiOnboardingPixelName
 import com.duckduckgo.app.onboarding.CustomAiOnboardingResolver
 import com.duckduckgo.app.onboarding.DuckAiOnboardingAvailability
@@ -116,6 +117,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
     private val dismissedCtaDao: DismissedCtaDao,
     private val onboardingInputScreenLaunchTarget: OnboardingInputScreenLaunchTarget,
     private val customAiOnboardingResolver: CustomAiOnboardingResolver,
+    private val customAiOnboardingFeature: CustomAiOnboardingFeature,
     private val duckAiOnboardingDemo: DuckAiOnboardingDemo,
     private val onboardingExperimentMetrics: OnboardingExperimentMetrics,
     private val nextSteps: NextSteps,
@@ -149,20 +151,66 @@ class NewUserOnboardingPlanProvider @Inject constructor(
             youTubeShortcutExperimentManager.enroll()
         }
 
-        return if (customAiOnboardingResolver.resolve()) {
-            // in custom AI onboarding path, the input toggle is enabled by default
-            duckChat.setCosmeticInputScreenUserSetting(enabled = true)
-            onboardingStore.storeInputScreenSelection(selected = true)
-
-            // prepare in-context CTAs
-            duckAiOnboardingDemo.arm()
-
-            pixel.fire(CustomAiOnboardingPixelName.PLAN_STARTED, type = Unique())
-
-            buildCustomAiPlan(ctx, onCompleted, onSkipped)
-        } else {
-            buildSegmentedPlan(ctx, onCompleted, onSkipped)
+        if (!customAiOnboardingResolver.resolve()) {
+            return buildSegmentedPlan(ctx, onCompleted, onSkipped)
         }
+
+        pixel.fire(CustomAiOnboardingPixelName.PLAN_STARTED, type = Unique())
+
+        if (useSegmentedAiPath()) {
+            return buildCustomAiSegmentedPlan(ctx, onCompleted, onSkipped)
+        }
+
+        // in custom AI onboarding path, the input toggle is enabled by default
+        duckChat.setCosmeticInputScreenUserSetting(enabled = true)
+        onboardingStore.storeInputScreenSelection(selected = true)
+
+        // prepare in-context CTAs
+        duckAiOnboardingDemo.arm()
+
+        return buildCustomAiPlan(ctx, onCompleted, onSkipped)
+    }
+
+    private suspend fun useSegmentedAiPath(): Boolean = withContext(dispatchers.io()) {
+        customAiOnboardingFeature.useSegmentedAiPath().isEnabled()
+    }
+
+    /**
+     * The segmented plan with the AI Chat download reason preselected: the welcome screen leads straight into the AI Chat path.
+     *
+     * It doesn't mark the run as segmented, so its pixels keep `flow=duckai`. It doesn't enroll in the password import
+     * experiment either, so these installs stay out of that experiment's segmented population.
+     * The welcome steps store the AI Chat reason before firing their clicked pixel, so that click always carries it.
+     */
+    private suspend fun buildCustomAiSegmentedPlan(
+        ctx: NewUserOnboardingPlanContext,
+        onCompleted: suspend () -> Unit,
+        onSkipped: suspend () -> Unit,
+    ): LinearOnboardingPlan {
+        val firstDialog = SuspendMemo { resolveFirstDialog(ctx.isReinstall) }
+        val quickSetupPlan = quickSetupPlan(ctx, forceWithAiInput = true)
+        val togglePositionChoice = singleChoiceDataPlugin(OnboardingSingleChoiceDataPlugin.Id.DuckAiNewTabTogglePosition)
+
+        appCoroutineScope.launch(dispatchers.io()) { if (isDuckAiModelChoiceEnabled()) duckAiModelChoice.prefetch() }
+        appCoroutineScope.launch(dispatchers.io()) { togglePositionChoice?.prefetch() }
+
+        val enterAiChatPath: suspend () -> LinearOnboardingTransition = {
+            onboardingStore.setDownloadReason(DownloadReasonSelection.AI_CHAT)
+            SwitchTo(segmentedAiPlan(ctx, togglePositionChoice, showPasswordImport = false))
+        }
+
+        return rootPlan(
+            ctx = ctx,
+            onCompleted = onCompleted,
+            onSkipped = onSkipped,
+            steps = buildList {
+                add(introAnimationStep())
+                add(notificationPermissionStep())
+                add(syncRestoreStep(firstDialog, quickSetupPlan, nextStep = enterAiChatPath))
+                add(initialReinstallUserStep(firstDialog, quickSetupPlan, nextStep = enterAiChatPath))
+                add(initialStep(firstDialog, nextStep = enterAiChatPath))
+            },
+        )
     }
 
     private suspend fun buildCustomAiPlan(
