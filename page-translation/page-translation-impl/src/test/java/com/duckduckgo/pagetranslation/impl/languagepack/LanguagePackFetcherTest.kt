@@ -18,7 +18,6 @@ package com.duckduckgo.pagetranslation.impl.languagepack
 
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DefaultDispatcherProvider
-import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFetcher.FetchResult
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.ModelFile
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.TranslationModel
 import kotlinx.coroutines.cancelAndJoin
@@ -76,7 +75,7 @@ class LanguagePackFetcherTest {
     fun downloadEveryFileOneAfterAnotherAndReportProgress() = runTest {
         respondWith(MODEL_URL to ok(MODEL_BODY), VOCAB_URL to ok(VOCAB_BODY))
 
-        assertEquals(FetchResult.SUCCESS, fetch())
+        assertEquals(PackTransferResult.Success, fetch())
 
         val requests = argumentCaptor<Request>().apply { verify(client, times(2)).newCall(capture()) }.allValues
         assertEquals(listOf(MODEL_URL, VOCAB_URL), requests.map { it.url.toString() })
@@ -91,7 +90,7 @@ class LanguagePackFetcherTest {
         stagingDirectory.resolve(LEFTOVER_FILE).writeText(LEFTOVER_FILE)
         respondWith(MODEL_URL to ok(MODEL_BODY), VOCAB_URL to ok(VOCAB_BODY))
 
-        assertEquals(FetchResult.SUCCESS, fetch())
+        assertEquals(PackTransferResult.Success, fetch())
 
         assertFalse(stagingDirectory.resolve(LEFTOVER_FILE).exists())
     }
@@ -100,7 +99,7 @@ class LanguagePackFetcherTest {
     fun failWithoutRequestsWhenStorageCannotHoldDownloadedAndDecompressedFiles() = runTest {
         usableSpace[0] = MODEL.files.values.sumOf { it.bytes + it.decompressedSize } - 1
 
-        assertEquals(FetchResult.NOT_ENOUGH_STORAGE, fetch())
+        assertEquals(PackTransferResult.Failed(PackTransferResult.Reason.Storage), fetch())
 
         verifyNoInteractions(client)
     }
@@ -109,7 +108,7 @@ class LanguagePackFetcherTest {
     fun failWhenServerRejectsAFile() = runTest {
         respondWith(MODEL_URL to ok(MODEL_BODY), VOCAB_URL to (NOT_FOUND to "".toResponseBody()))
 
-        assertEquals(FetchResult.FAILURE, fetch())
+        assertEquals(PackTransferResult.Failed(PackTransferResult.Reason.Http), fetch())
 
         assertFalse(stagingDirectory.exists())
     }
@@ -120,14 +119,18 @@ class LanguagePackFetcherTest {
         whenever(call.execute()).thenThrow(IOException())
         whenever(client.newCall(any())).thenReturn(call)
 
-        assertEquals(FetchResult.FAILURE, fetch())
+        val failure = fetch() as PackTransferResult.Failed
+        assertEquals(PackTransferResult.Reason.Other, failure.reason)
+        assertTrue(failure.exception is IOException)
     }
 
     @Test
     fun failWhenDownloadIsInterrupted() = runTest {
         respondWith(MODEL_URL to (OK to InterruptedBody()))
 
-        assertEquals(FetchResult.FAILURE, fetch())
+        val failure = fetch() as PackTransferResult.Failed
+        assertEquals(PackTransferResult.Reason.Other, failure.reason)
+        assertTrue(failure.exception is IOException)
     }
 
     @Test
@@ -135,7 +138,9 @@ class LanguagePackFetcherTest {
         usableSpace += 0L
         respondWith(MODEL_URL to (OK to InterruptedBody()))
 
-        assertEquals(FetchResult.NOT_ENOUGH_STORAGE, fetch())
+        val failure = fetch() as PackTransferResult.Failed
+        assertEquals(PackTransferResult.Reason.Storage, failure.reason)
+        assertTrue(failure.exception is IOException)
 
         assertFalse(stagingDirectory.exists())
     }
@@ -144,7 +149,13 @@ class LanguagePackFetcherTest {
     fun failWithoutRequestsWhenStagingDirectoryCannotBeCreated() = runTest {
         temporaryFolder.root.resolve(BLOCKING_FILE).writeText(BLOCKING_FILE)
 
-        assertEquals(FetchResult.FAILURE, fetcher.fetch(BASE_URL, MODEL, temporaryFolder.root.resolve(BLOCKING_FILE).resolve(PAIR)) {})
+        assertEquals(
+            PackTransferResult.Failed(
+                PackTransferResult.Reason.Other,
+            ),
+            fetcher.fetch(BASE_URL, MODEL, temporaryFolder.root.resolve(BLOCKING_FILE).resolve(PAIR)) {
+            },
+        )
 
         verifyNoInteractions(client)
     }

@@ -69,7 +69,7 @@ class LanguagePackInstallerTest {
 
     @Test
     fun installDecompressedFilesAndManifestEntry() = runTest {
-        assertTrue(install(MODEL))
+        assertEquals(PackTransferResult.Success, install(MODEL))
 
         assertFalse(stagingDirectory.exists())
         assertEquals(setOf("model.bin", "vocab.spm", MANIFEST_ENTRY_FILE_NAME), packDirectory.list()!!.toSet())
@@ -167,7 +167,7 @@ class LanguagePackInstallerTest {
 
     @Test
     fun failAndRemoveTheStagedPackWhenItCannotBeMovedIntoPlace() = runTest {
-        assertFalse(installer.install(PAIR, MODEL, stagingDirectory) { false })
+        assertEquals(PackTransferResult.Failed(PackTransferResult.Reason.Other), installer.install(PAIR, MODEL, stagingDirectory) { false })
 
         assertFalse(stagingDirectory.exists())
     }
@@ -194,7 +194,7 @@ class LanguagePackInstallerTest {
     ) { stagingDirectory.renameTo(packDirectory) }
 
     private suspend fun assertNotInstalled(model: TranslationModel) {
-        assertFalse(install(model))
+        assertTrue(install(model) is PackTransferResult.Failed)
 
         assertFalse(stagingDirectory.exists())
         assertFalse(packDirectory.exists())

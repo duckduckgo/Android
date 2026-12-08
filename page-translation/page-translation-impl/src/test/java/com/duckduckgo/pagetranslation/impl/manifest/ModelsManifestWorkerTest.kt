@@ -20,12 +20,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ListenableWorker.Result
 import androidx.work.testing.TestListenableWorkerBuilder
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -42,6 +44,7 @@ class ModelsManifestWorkerTest {
     val coroutineRule = CoroutineTestRule()
 
     private val feature = FakeFeatureToggleFactory.create(PageTranslationFeature::class.java)
+    private val pixel: Pixel = mock()
     private val fetcher: ModelsManifestFetcher = mock()
     private val store: ModelsManifestStore = mock()
     private val languagePackScheduler: LanguagePackScheduler = mock()
@@ -58,15 +61,16 @@ class ModelsManifestWorkerTest {
     @Test
     fun returnFetchResultWhenTranslationIsOn() = runTest {
         feature.translation().setRawStoredState(State(enable = true))
-        whenever(fetcher.fetch()).thenReturn(Result.retry())
+        whenever(fetcher.fetch()).thenReturn(ManifestFetchResult.Failed(ManifestFetchResult.Reason.Fetch))
 
         assertEquals(Result.retry(), createWorker().doWork())
+        verify(pixel).fire("m_page_translation_manifest_unavailable_daily", mapOf("reason" to "fetch"), type = Pixel.PixelType.Daily())
     }
 
     @Test
     fun removePacksOfPairsTheRefreshedManifestNoLongerLists() = runTest {
         feature.translation().setRawStoredState(State(enable = true))
-        whenever(fetcher.fetch()).thenReturn(Result.success())
+        whenever(fetcher.fetch()).thenReturn(ManifestFetchResult.Available)
         whenever(store.readManifest()).thenReturn(MANIFEST)
 
         assertEquals(Result.success(), createWorker().doWork())
@@ -77,7 +81,7 @@ class ModelsManifestWorkerTest {
     @Test
     fun updateOutdatedPacksToTheRefreshedManifest() = runTest {
         feature.translation().setRawStoredState(State(enable = true))
-        whenever(fetcher.fetch()).thenReturn(Result.success())
+        whenever(fetcher.fetch()).thenReturn(ManifestFetchResult.Available)
         whenever(store.readManifest()).thenReturn(MANIFEST)
 
         createWorker().doWork()
@@ -88,22 +92,22 @@ class ModelsManifestWorkerTest {
     @Test
     fun removeNoPacksWhenTheRefreshFails() = runTest {
         feature.translation().setRawStoredState(State(enable = true))
-        whenever(fetcher.fetch()).thenReturn(Result.retry())
+        whenever(fetcher.fetch()).thenReturn(ManifestFetchResult.Failed(ManifestFetchResult.Reason.Fetch))
         whenever(store.readManifest()).thenReturn(MANIFEST)
 
         createWorker().doWork()
 
-        verifyNoInteractions(languagePackScheduler)
+        verifyNoInteractions(languagePackScheduler, pixel)
     }
 
     @Test
     fun removeNoPacksWithoutAStoredManifest() = runTest {
         feature.translation().setRawStoredState(State(enable = true))
-        whenever(fetcher.fetch()).thenReturn(Result.success())
+        whenever(fetcher.fetch()).thenReturn(ManifestFetchResult.Available)
 
         createWorker().doWork()
 
-        verifyNoInteractions(languagePackScheduler)
+        verifyNoInteractions(languagePackScheduler, pixel)
     }
 
     private fun createWorker() = TestListenableWorkerBuilder<ModelsManifestWorker>(ApplicationProvider.getApplicationContext()).build().also {
@@ -111,6 +115,7 @@ class ModelsManifestWorkerTest {
         it.fetcher = lazyOf(fetcher)
         it.store = store
         it.languagePackScheduler = languagePackScheduler
+        it.pixels = PageTranslationPixels(pixel)
         it.dispatchers = coroutineRule.testDispatcherProvider
     }
 

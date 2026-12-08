@@ -37,6 +37,7 @@ import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferRules
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
@@ -88,7 +89,13 @@ interface TranslationSession {
  * The page couldn't be translated into [pair]: a batch failed, or nothing in the viewport was written. [hasAppliedUnits] when part
  * of the page was written before it.
  */
-data class TranslationFailure(val pair: LanguagePair, val hasAppliedUnits: Boolean)
+data class TranslationFailure(val pair: LanguagePair, val hasAppliedUnits: Boolean, val stage: TranslationFailureStage)
+
+enum class TranslationFailureStage(val pixelValue: String) {
+    Extract("extract"),
+    Translate("translate"),
+    Apply("apply"),
+}
 
 interface TranslationSessionFactory {
     /**
@@ -200,6 +207,7 @@ class RealTranslationSession(
             // a hidden tab's fragment is still resumed, so its sheet would open over the tab the user switched to
             if (!isVisible.value) return@launch
             if (!connectivity.isOnline()) {
+                pixels.fire(PageTranslationPixelNames.DOWNLOAD_FAILED, pair, mapOf("reason" to "offline"))
                 onError(TranslationError.OFFLINE, pair)
                 return@launch
             }
@@ -228,7 +236,8 @@ class RealTranslationSession(
         val downloadId = when (request) {
             is DownloadRequest.Queued -> request.id
             DownloadRequest.Unavailable -> return false
-            DownloadRequest.Failed -> {
+            is DownloadRequest.Failed -> {
+                pixels.fire(PageTranslationPixelNames.DOWNLOAD_FAILED, pair, mapOf("reason" to "queue"), request.exception)
                 onError(TranslationError.DOWNLOAD_FAILED, pair)
                 return false
             }
@@ -250,24 +259,30 @@ class RealTranslationSession(
         this is LanguagePackDownloadState.Downloaded || this is LanguagePackDownloadState.Failed || this is LanguagePackDownloadState.Idle
 
     private suspend fun translatePage(pair: LanguagePair) {
-        val queue = unfinished ?: extract(pair)
+        val queue = unfinished ?: extract(pair) ?: return
         unfinished = null
+        if (queue.total == 0) {
+            reportState(SessionState.Idle)
+            return
+        }
 
         fun reportProgress() = reportState(SessionState.Translating(progress = queue.done.toFloat() / queue.total))
 
-        if (queue.total > 0) reportProgress()
+        reportProgress()
         while (true) {
-            if (queue.next == queue.viewportSize && queue.written == 0) return fail(queue, hasAppliedUnits = false)
+            if (queue.next == queue.viewportSize && !queue.hasAppliedUnits) {
+                return fail(pair, TranslationFailureStage.Apply, hasAppliedUnits = false)
+            }
             val batch = queue.batches.getOrNull(queue.next) ?: break
 
             when (val outcome = translateBatch(pair, batch)) {
                 is BatchOutcome.Applied -> queue.written += outcome.count
-                BatchOutcome.NotTranslated -> return fail(queue, hasAppliedUnits = queue.written > 0)
+                is BatchOutcome.Failed -> return fail(pair, outcome.stage, hasAppliedUnits = queue.hasAppliedUnits, queue)
                 BatchOutcome.Unanswered -> {
                     // a page that answers late has most likely written it, and writing an HTML unit twice isn't proven safe
-                    queue.written += batch.units.size
+                    queue.hasUnconfirmedWrites = true
                     queue.advance(batch)
-                    return fail(queue, hasAppliedUnits = true)
+                    return fail(pair, TranslationFailureStage.Apply, hasAppliedUnits = true, queue)
                 }
             }
             queue.advance(batch)
@@ -276,18 +291,28 @@ class RealTranslationSession(
         reportState(SessionState.Translated)
     }
 
-    private suspend fun extract(pair: LanguagePair): PageQueue {
+    private suspend fun extract(pair: LanguagePair): PageQueue? {
         reportState(SessionState.Translating(progress = 0f))
         isVisible.first { it }
         messaging.inject(timeOrigin)
-        val units = (messaging.extract() as? PageReply.Replied)?.value.orEmpty()
+        val reply = messaging.extract()
+        if (reply !is PageReply.Replied) {
+            fail(pair, TranslationFailureStage.Extract, hasAppliedUnits = false)
+            return null
+        }
+        val units = reply.value
         val (viewport, rest) = planner.plan(units).partition { it.isViewport }
         return PageQueue(pair, viewport + rest, viewportSize = viewport.size)
     }
 
-    private fun fail(queue: PageQueue, hasAppliedUnits: Boolean) {
+    private fun fail(pair: LanguagePair, stage: TranslationFailureStage, hasAppliedUnits: Boolean, queue: PageQueue? = null) {
         if (hasAppliedUnits) unfinished = queue
-        onFailed(TranslationFailure(queue.pair, hasAppliedUnits))
+        pixels.fire(
+            PageTranslationPixelNames.TRANSLATION_FAILED,
+            pair,
+            mapOf("stage" to stage.pixelValue, "partial" to ((queue?.written ?: 0) > 0).toString()),
+        )
+        onFailed(TranslationFailure(pair, hasAppliedUnits, stage))
         reportState(if (hasAppliedUnits) SessionState.PartlyTranslated else SessionState.Idle)
     }
 
@@ -299,7 +324,7 @@ class RealTranslationSession(
     private suspend fun translateBatch(pair: LanguagePair, batch: TranslationBatch): BatchOutcome {
         isVisible.first { it }
         val result = engine.translate(pair, batch.units.map { TranslationUnit(it.text, it.isHtml) }) { isVisible.value }
-        if (result !is BatchTranslation.Translated) return BatchOutcome.NotTranslated
+        if (result !is BatchTranslation.Translated) return BatchOutcome.Failed(TranslationFailureStage.Translate)
 
         val updates = batch.units.zip(result.translations).mapNotNull { (unit, translation) ->
             translation?.let { UnitTranslation(unit.id, it, unit.isHtml) }
@@ -307,7 +332,7 @@ class RealTranslationSession(
         return when (val reply = messaging.apply(pair, updates)) {
             is PageReply.Replied -> BatchOutcome.Applied(reply.value)
             PageReply.Unanswered -> BatchOutcome.Unanswered
-            PageReply.NotSent -> BatchOutcome.NotTranslated
+            PageReply.NotSent -> BatchOutcome.Failed(TranslationFailureStage.Apply)
         }
     }
 
@@ -317,6 +342,8 @@ class RealTranslationSession(
         var next = 0
         var done = 0
         var written = 0
+        var hasUnconfirmedWrites = false
+        val hasAppliedUnits get() = written > 0 || hasUnconfirmedWrites
 
         fun advance(batch: TranslationBatch) {
             next++
@@ -327,8 +354,7 @@ class RealTranslationSession(
     private sealed interface BatchOutcome {
         data class Applied(val count: Int) : BatchOutcome
 
-        /** Nothing reached the page: the engine failed or the page couldn't be sent the result. */
-        data object NotTranslated : BatchOutcome
+        data class Failed(val stage: TranslationFailureStage) : BatchOutcome
 
         /** The page got the result but didn't confirm it, so it may have written some units. */
         data object Unanswered : BatchOutcome
