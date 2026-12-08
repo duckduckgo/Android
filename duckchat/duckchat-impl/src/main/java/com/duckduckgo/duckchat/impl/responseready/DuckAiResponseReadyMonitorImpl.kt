@@ -36,7 +36,7 @@ import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
@@ -86,7 +86,9 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
         // Waits for the first lookup, so earlier statuses are not judged before the tab is known. Null while closed or marked deletable.
         val tab = tabRepository.flowTabs.map { tabs -> tabs.firstOrNull { it.tabId == tabId && !it.deletable } }.stateIn(this)
         val chatId = async {
-            knownChatId ?: tab.mapNotNull { it?.url?.toUri()?.toChatIdOrNull(duckChat) }.first().also { onChatIdFound(it) }
+            knownChatId
+                ?: tab.mapNotNull { it?.url?.toUri()?.toChatIdOrNull(duckChat) }.firstOrNull()?.also { onChatIdFound(it) }
+                ?: awaitCancellation()
         }
         val pageReady = async {
             awaitPageReady(signals, tab, settings.errorSettle)
