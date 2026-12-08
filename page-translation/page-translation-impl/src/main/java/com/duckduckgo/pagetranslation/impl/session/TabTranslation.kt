@@ -25,6 +25,9 @@ import com.duckduckgo.pagetranslation.impl.error.TranslationErrorPresenter
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,7 +85,7 @@ interface TabTranslation {
      * a session or while its session isn't [SessionState.Idle].
      */
     @MainThread
-    fun translate(pair: LanguagePair)
+    fun translate(pair: LanguagePair, entry: TranslationEntry = TranslationEntry.Menu)
 
     /**
      * Stops translating and reloads the page, because a translated page can't be restored in place. The session stays until the
@@ -105,6 +108,7 @@ class RealTabTranslation @Inject constructor(
     private val sessionFactory: TranslationSessionFactory,
     private val attachedWebView: AttachedWebView,
     private val errors: TranslationErrorPresenter,
+    private val pixels: PageTranslationPixels,
 ) : TabTranslation {
     private val isVisible = MutableStateFlow(false)
     private var content = TabContent.WebPage
@@ -171,12 +175,12 @@ class RealTabTranslation @Inject constructor(
         if (content != TabContent.WebPage) endSession()
     }
 
-    override fun translate(pair: LanguagePair) {
+    override fun translate(pair: LanguagePair, entry: TranslationEntry) {
         val active = tabState as? TabState.Active ?: return
         active.failure = null
         active.isTranslationRequested = true
         publishOffer()
-        active.session.translate(pair)
+        active.session.translate(pair, entry)
     }
 
     override fun showOriginal() {
@@ -186,13 +190,16 @@ class RealTabTranslation @Inject constructor(
             it.stop()
             it.pendingReload = PendingReload(webView?.url)
         }
-        webView?.reload()
+        if (webView != null) {
+            pixels.fire(PageTranslationPixelNames.SHOW_ORIGINAL)
+            webView.reload()
+        }
     }
 
     override fun retry() {
         val active = tabState as? TabState.Active ?: return
         val failure = active.failure ?: return
-        translate(failure.pair)
+        translate(failure.pair, TranslationEntry.Retry)
     }
 
     private fun createSession(timeOrigin: Double): TabState.Active {
@@ -223,7 +230,7 @@ class RealTabTranslation @Inject constructor(
     // a retry acts on the document that raised the error, never on whichever one the tab shows by the time it's tapped
     private fun showError(error: TranslationError, pair: LanguagePair, raisedBy: TabState.Active) {
         val retry = {
-            if (tabState === raisedBy && !raisedBy.isStopped) translate(pair)
+            if (tabState === raisedBy && !raisedBy.isStopped) translate(pair, TranslationEntry.Retry)
         }
         errors.show(error, retry.takeIf { error == TranslationError.DOWNLOAD_FAILED })
     }

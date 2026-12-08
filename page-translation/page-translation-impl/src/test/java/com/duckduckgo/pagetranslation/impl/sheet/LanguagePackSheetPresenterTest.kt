@@ -27,11 +27,14 @@ import android.widget.TextView
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.R
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -72,7 +75,8 @@ class LanguagePackSheetPresenterTest {
     private val activityController = Robolectric.buildActivity(SheetTestActivity::class.java).setup()
     private val hostFragment = HostFragment()
     private val attachedWebView = AttachedWebView()
-    private val testee = LanguagePackSheetPresenter(attachedWebView, manifestStore)
+    private val pixel: Pixel = mock()
+    private val testee = LanguagePackSheetPresenter(attachedWebView, manifestStore, PageTranslationPixels(pixel))
 
     @Before
     fun setup() {
@@ -123,6 +127,7 @@ class LanguagePackSheetPresenterTest {
 
         assertNotNull(findSheet())
         assertTrue(answer.isActive)
+        pixel.verifyCountAndDaily("download_sheet_shown", mapOf("pair" to "es-en"))
         answer.cancel()
     }
 
@@ -154,6 +159,7 @@ class LanguagePackSheetPresenterTest {
         tap(R.id.languagePackSheetButton)
 
         assertTrue(answer.await())
+        pixel.verifyCountAndDaily("download_sheet_confirmed", mapOf("pair" to "es-en"))
         assertNull(findSheet())
     }
 

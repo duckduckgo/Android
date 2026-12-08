@@ -16,11 +16,14 @@
 
 package com.duckduckgo.pagetranslation.impl.offer
 
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import com.duckduckgo.pagetranslation.impl.store.TranslationPreferencesStore
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -35,7 +38,8 @@ class RealTranslationOfferRulesTest {
     private val preferencesStore: TranslationPreferencesStore = mock()
     private val deviceLanguages: DeviceLanguages = mock()
     private val manifestStore: ModelsManifestStore = mock()
-    private val testee = RealTranslationOfferRules(deviceLanguages, preferencesStore, manifestStore)
+    private val pixel: Pixel = mock()
+    private val testee = RealTranslationOfferRules(deviceLanguages, preferencesStore, manifestStore, PageTranslationPixels(pixel))
 
     private val pairs = setOf("fr-en", "de-en", "es-en", "en-fr", "en-en", "de-fr", "es-fr", "fr-fr")
 
@@ -82,16 +86,19 @@ class RealTranslationOfferRulesTest {
     @Test
     fun whenMainFrameHasNotFinishedLoadingThenNone() = runTest {
         assertEquals(TranslationOffer.None, decide(detection = null))
+        org.mockito.kotlin.verifyNoInteractions(pixel)
     }
 
     @Test
     fun whenDetectionIsNotReliableThenNone() = runTest {
         assertEquals(TranslationOffer.None, decide(detection = Detection("es", isReliable = false)))
+        pixel.verifyCountAndDaily("offer_not_offered", mapOf("reason" to "unreliable"))
     }
 
     @Test
     fun whenNoPairFromDetectedToPreferredLanguageThenNone() = runTest {
         assertEquals(TranslationOffer.None, decide(detection = Detection("ja", isReliable = true)))
+        pixel.verifyCountAndDaily("offer_not_offered", mapOf("reason" to "missing-language", "source_language" to "ja"))
     }
 
     @Test

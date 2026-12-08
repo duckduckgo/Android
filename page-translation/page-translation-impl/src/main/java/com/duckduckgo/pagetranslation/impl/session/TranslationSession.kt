@@ -37,6 +37,8 @@ import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferRules
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CoroutineDispatcher
@@ -72,7 +74,7 @@ interface TranslationSession {
      * session as partly translated, and translating it into the same pair again continues from the batch that failed.
      */
     @MainThread
-    fun translate(pair: LanguagePair)
+    fun translate(pair: LanguagePair, entry: TranslationEntry = TranslationEntry.Menu)
 
     /**
      * Stops detecting and translating and drops the request in flight. A download keeps running, and results that arrive later
@@ -115,6 +117,7 @@ class RealTranslationSessionFactory @Inject constructor(
     private val downloadPrompt: LanguagePackDownloadPrompt,
     private val offerRules: TranslationOfferRules,
     private val connectivity: Connectivity,
+    private val pixels: PageTranslationPixels,
     @AppCoroutineScope appScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
 ) : TranslationSessionFactory {
@@ -137,6 +140,7 @@ class RealTranslationSessionFactory @Inject constructor(
         downloadPrompt = downloadPrompt,
         offerRules = offerRules,
         connectivity = connectivity,
+        pixels = pixels,
         isVisible = isVisible,
         onOffer = onOffer,
         onStateChanged = onStateChanged,
@@ -158,6 +162,7 @@ class RealTranslationSession(
     private val downloadPrompt: LanguagePackDownloadPrompt,
     private val offerRules: TranslationOfferRules,
     private val connectivity: Connectivity,
+    private val pixels: PageTranslationPixels,
     private val isVisible: StateFlow<Boolean>,
     private val onOffer: (TranslationOffer) -> Unit,
     private val onStateChanged: (SessionState) -> Unit,
@@ -181,12 +186,13 @@ class RealTranslationSession(
         }
     }
 
-    override fun translate(pair: LanguagePair) {
+    override fun translate(pair: LanguagePair, entry: TranslationEntry) {
         val canContinue = state == SessionState.PartlyTranslated && unfinished?.pair == pair
         if ((state != SessionState.Idle && !canContinue) || job?.isActive == true) return
 
         job = scope.launch {
             if (isInstalled(pair)) {
+                pixels.translateStarted(pair, entry, downloaded = false)
                 translatePage(pair)
                 return@launch
             }
@@ -199,6 +205,7 @@ class RealTranslationSession(
             }
             if (!downloadPrompt.confirmDownload(pair)) return@launch
 
+            pixels.translateStarted(pair, entry, downloaded = true)
             val downloaded = download(pair)
             if (downloaded) translatePage(pair) else reportState(if (unfinished != null) SessionState.PartlyTranslated else SessionState.Idle)
         }
