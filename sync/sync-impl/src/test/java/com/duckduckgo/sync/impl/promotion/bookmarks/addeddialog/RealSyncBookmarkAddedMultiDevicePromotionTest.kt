@@ -94,14 +94,6 @@ class RealSyncBookmarkAddedMultiDevicePromotionTest {
     }
 
     @Test
-    fun `when redesign flag is disabled cannot show promotion`() = runTest {
-        configurePromotionToShow()
-
-        syncPromotionFeature.leveragePromosRedesign().setRawStoredState(State(enable = false))
-        assertFalse(testee.canShowPromotion())
-    }
-
-    @Test
     fun `when sync is disabled cannot show promotion`() = runTest {
         configurePromotionToShow()
 
@@ -192,7 +184,6 @@ class RealSyncBookmarkAddedMultiDevicePromotionTest {
     private fun configurePromotionToShow() {
         syncPromotionFeature.self().setRawStoredState(State(enable = true))
         syncPromotionFeature.bookmarkAddedDialog().setRawStoredState(State(enable = true))
-        syncPromotionFeature.leveragePromosRedesign().setRawStoredState(State(enable = true))
         isSyncEnabled = true
         isUserSignedIn = true
         connectedDeviceCount = 1

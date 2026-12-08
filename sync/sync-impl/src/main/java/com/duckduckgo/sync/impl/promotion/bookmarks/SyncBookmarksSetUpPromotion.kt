@@ -61,8 +61,7 @@ class RealSyncBookmarksSetUpPromotion @Inject constructor(
 
     private suspend fun isPromotionEnabled(): Boolean = withContext(dispatchers.io()) {
         syncPromotionFeature.self().isEnabled() &&
-            syncPromotionFeature.bookmarks().isEnabled() &&
-            syncPromotionFeature.leveragePromosRedesign().isEnabled()
+            syncPromotionFeature.bookmarks().isEnabled()
     }
 
     private suspend fun canTurnOnSync(): Boolean = withContext(dispatchers.io()) {
