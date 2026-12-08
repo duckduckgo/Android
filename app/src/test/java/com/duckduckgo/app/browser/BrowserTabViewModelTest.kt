@@ -277,6 +277,7 @@ import com.duckduckgo.app.trackerdetection.model.TrackerStatus
 import com.duckduckgo.app.trackerdetection.model.TrackerType
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.app.usage.search.SearchCountDao
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutPrompt
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.autoconsent.api.AutoconsentResult
 import com.duckduckgo.autoconsent.impl.pixels.AutoConsentPixel
@@ -509,6 +510,9 @@ class BrowserTabViewModelTest {
     private val mockFaviconManager: FaviconManager = mock()
 
     private val mockAddToHomeCapabilityDetector: AddToHomeCapabilityDetector = mock()
+    private val mockYouTubeShortcutPrompt: YouTubeShortcutPrompt = mock {
+        onBlocking { claimPromptFor(any()) } doReturn false
+    }
 
     private val mockDismissedCtaDao: DismissedCtaDao = mock()
 
@@ -1163,6 +1167,7 @@ class BrowserTabViewModelTest {
                 suggestQueryTimingProvider = object : SuggestQueryTimingProvider {
                     override fun timing(): SuggestQueryTiming? = suggestQueryTiming
                 },
+                youTubeShortcutPrompt = mockYouTubeShortcutPrompt,
             )
 
         if (loadData) {
@@ -10090,6 +10095,44 @@ class BrowserTabViewModelTest {
             ) { "someUrl" }
 
             verify(mockTabPageContextRepository, never()).storePageContext(anyString(), anyString(), anyString())
+        }
+
+    @Test
+    fun whenPageFinishedAndYouTubeShortcutPromptClaimedThenShowYouTubeShortcutPromptCommandIssued() =
+        runTest {
+            givenCurrentSite("https://m.youtube.com")
+            whenever(mockYouTubeShortcutPrompt.claimPromptFor("https://m.youtube.com")).thenReturn(true)
+
+            testee.pageFinished(mockWebView, WebViewNavigationState(mockStack, 100), "https://m.youtube.com")
+
+            assertCommandIssued<Command.ShowYouTubeShortcutPrompt>()
+        }
+
+    @Test
+    fun whenPageFinishedAndYouTubeShortcutPromptNotClaimedThenShowYouTubeShortcutPromptCommandNotIssued() =
+        runTest {
+            givenCurrentSite("https://example.com")
+            whenever(mockYouTubeShortcutPrompt.claimPromptFor(any())).thenReturn(false)
+
+            testee.pageFinished(mockWebView, WebViewNavigationState(mockStack, 100), "https://example.com")
+
+            assertCommandNotIssued<Command.ShowYouTubeShortcutPrompt>()
+        }
+
+    @Test
+    fun whenYouTubeShortcutAddClickedThenAddHomeShortcutCommandIssuedForYouTube() =
+        runTest {
+            val bitmap: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.RGB_565)
+            whenever(mockFaviconManager.loadFromDisk(any(), any())).thenReturn(bitmap)
+            loadUrl("https://m.youtube.com/watch?v=abc", "YouTube")
+
+            testee.onYouTubeShortcutAddClicked()
+
+            assertCommandIssued<Command.AddHomeShortcut> {
+                assertEquals(bitmap, this.icon)
+                assertEquals("https://m.youtube.com", this.url)
+                assertEquals("YouTube", this.title)
+            }
         }
 
     @Test
