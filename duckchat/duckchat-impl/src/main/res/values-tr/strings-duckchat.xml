@@ -309,6 +309,7 @@
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Dosyayı kaldır</string>
     <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Konuşma başına en fazla %1$d dosya ekleyebilirsiniz.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Bu sayfa okunamıyor. Tekrar eklemeyi dene.</string>
     <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Dosya, maksimum %1$d MB boyut sınırını aşıyor.</string>
     <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Ekli dosyalardan biri, desteklediğimizden daha fazla sayfa içeriyor. Lütfen %1$d veya daha az sayfa içeren dosyalar yükleyin.</string>
     <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Ekli dosyalar, toplam boyut sınırını (%1$d MB) aşıyor.</string>
