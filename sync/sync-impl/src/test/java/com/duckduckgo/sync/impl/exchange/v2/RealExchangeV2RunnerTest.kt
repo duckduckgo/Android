@@ -18,6 +18,7 @@ package com.duckduckgo.sync.impl.exchange.v2
 
 import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.sync.impl.Result
@@ -39,12 +40,15 @@ import com.duckduckgo.sync.store.SyncStore
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.google.testing.junit.testparameterinjector.TestParameters
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -65,6 +69,7 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.Base64
@@ -88,10 +93,10 @@ class RealExchangeV2RunnerTest {
     private val syncFeature = FakeFeatureToggleFactory.create(SyncFeature::class.java)
     private val advertisedVersion: AdvertisedExchangeV2Version = mock()
 
-    // Unlike coroutineTestRule, starts stay queued until runCurrent(), so a test can cancel before one runs.
-    private val queuedStarts = CoroutineTestRule(StandardTestDispatcher())
-
-    private fun newRunner(coroutines: CoroutineTestRule = coroutineTestRule): RealExchangeV2Runner =
+    private fun newRunner(
+        appScope: CoroutineScope = coroutineTestRule.testScope,
+        dispatchers: DispatcherProvider = coroutineTestRule.testDispatcherProvider,
+    ): RealExchangeV2Runner =
         RealExchangeV2Runner(
             smFactory = factory,
             clock = clock,
@@ -103,8 +108,8 @@ class RealExchangeV2RunnerTest {
             syncDeviceIds = syncDeviceIds,
             advertisedExchangeV2Version = advertisedVersion,
             syncFeature = syncFeature,
-            appScope = coroutines.testScope,
-            dispatchers = coroutines.testDispatcherProvider,
+            appScope = appScope,
+            dispatchers = dispatchers,
         )
 
     @Before fun stubWireDeps() {
@@ -934,8 +939,8 @@ class RealExchangeV2RunnerTest {
         assertFalse("cancellation must not surface as a 'Pairing failed' error", spurious)
     }
 
-    @Test fun `cancel before startPresent gets to run leaves no session behind`() = queuedStarts.testScope.runTest {
-        val runner = newRunner(queuedStarts)
+    @Test fun `cancel before startPresent gets to run leaves no session behind`() = runTest {
+        val runner = newRunner(backgroundScope, queuedDispatchers())
         runner.startPresent()
 
         runner.cancel()
@@ -947,8 +952,8 @@ class RealExchangeV2RunnerTest {
         verify(channel, never()).poll(any(), any(), anyOrNull())
     }
 
-    @Test fun `cancel before startScan gets to run leaves no session behind`() = queuedStarts.testScope.runTest {
-        val runner = newRunner(queuedStarts)
+    @Test fun `cancel before startScan gets to run leaves no session behind`() = runTest {
+        val runner = newRunner(backgroundScope, queuedDispatchers())
         runner.startScan("")
 
         runner.cancel()
@@ -961,8 +966,8 @@ class RealExchangeV2RunnerTest {
         verify(channel, never()).poll(any(), any(), anyOrNull())
     }
 
-    @Test fun `start, cancel, start leaves exactly one session, owned by the last start`() = queuedStarts.testScope.runTest {
-        val runner = newRunner(queuedStarts)
+    @Test fun `start, cancel, start leaves exactly one session, owned by the last start`() = runTest {
+        val runner = newRunner(backgroundScope, queuedDispatchers())
         runner.startScan("")
         runner.cancel()
         runner.startPresent()
@@ -972,8 +977,8 @@ class RealExchangeV2RunnerTest {
         val started = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionStarted>()
         assertEquals(listOf(PairingRole.Presenter), started.map { it.pairingRole })
         assertSame(ExchangeV2State.Bootstrapped, runner.currentState)
-        verify(channel, org.mockito.kotlin.times(1)).createChannel(any(), anyOrNull())
-        verify(channel, org.mockito.kotlin.times(1)).poll(any(), any(), anyOrNull())
+        verify(channel, times(1)).createChannel(any(), anyOrNull())
+        verify(channel, times(1)).poll(any(), any(), anyOrNull())
         verify(channel, never()).sendMessage(any(), any(), any(), any(), anyOrNull())
     }
 
@@ -1441,6 +1446,17 @@ class RealExchangeV2RunnerTest {
     }
 
     // ---- Helpers ----
+
+    // Unlike coroutineTestRule's, starts stay queued until runCurrent(), so a test can cancel before one runs.
+    private fun TestScope.queuedDispatchers(): DispatcherProvider {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        return object : DispatcherProvider {
+            override fun computation(): CoroutineDispatcher = dispatcher
+            override fun io(): CoroutineDispatcher = dispatcher
+            override fun main(): CoroutineDispatcher = dispatcher
+            override fun unconfined(): CoroutineDispatcher = dispatcher
+        }
+    }
 
     private fun givenOurVersion(version: ExchangeProtocolVersion.V2) {
         whenever(advertisedVersion.resolve()).thenReturn(version)
