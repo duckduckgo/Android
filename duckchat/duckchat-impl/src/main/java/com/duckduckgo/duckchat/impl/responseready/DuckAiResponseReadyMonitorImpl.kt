@@ -37,7 +37,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
@@ -92,7 +92,8 @@ class DuckAiResponseReadyMonitorImpl @Inject constructor(
         val pageReady = async { awaitPageReady(statuses, tab, settings.errorSettle) }
         val stored = async {
             val chatId = knownChatId
-                ?: tab.mapNotNull { it?.url?.toUri()?.toChatIdOrNull(duckChat) }.first().also { onChatIdFound(it) }
+                ?: tab.mapNotNull { it?.url?.toUri()?.toChatIdOrNull(duckChat) }.firstOrNull()?.also { onChatIdFound(it) }
+                ?: return@async false
 
             // Read once and frozen: a retry can mint an ID that never reaches the backend.
             val storedResponseId = awaitPendingResponseId(chatId, settings.pollInterval)
