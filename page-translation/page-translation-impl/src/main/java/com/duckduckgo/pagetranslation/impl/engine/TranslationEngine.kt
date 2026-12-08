@@ -63,10 +63,15 @@ sealed interface BatchTranslation {
      * One entry per unit, in the units' order: the translated text of a plain unit, translate-kit's JSON tree of an HTML unit,
      * or null for a unit that couldn't be translated.
      */
-    data class Translated(val translations: List<String?>) : BatchTranslation
+    data class Translated(val translations: List<String?>, val temperature: EngineTemperature) : BatchTranslation
 
     /** Page translation is off, translate-kit isn't loaded, or the pair's language pack isn't installed or failed to load. */
     data object Failed : BatchTranslation
+}
+
+enum class EngineTemperature(val pixelValue: String) {
+    Cold("cold"),
+    Warm("warm"),
 }
 
 /**
@@ -151,9 +156,11 @@ class RealTranslationEngine @Inject constructor(
 
     override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation =
         runCall(isVisible) {
+            val previous = loadedTranslator
             val translator = getTranslator(pair) ?: return@runCall BatchTranslation.Failed
+            val temperature = if (previous === loadedTranslator) EngineTemperature.Warm else EngineTemperature.Cold
 
-            BatchTranslation.Translated(translateUnits(translator, units))
+            BatchTranslation.Translated(translateUnits(translator, units), temperature)
         }
 
     override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean): Boolean {
