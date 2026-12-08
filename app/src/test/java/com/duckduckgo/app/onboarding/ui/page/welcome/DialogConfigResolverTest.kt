@@ -48,26 +48,18 @@ class DialogConfigResolverTest {
 
     @Test
     fun `resolves the comparison chart with the browser chart config`() {
-        val config = testee.resolve(NewUserOnboardingActivityDialog.ComparisonChart, isCustomAiFlow = false)!!
+        val config = testee.resolve(NewUserOnboardingActivityDialog.ComparisonChart, isCustomAiFlow = true)!!
 
         assertEquals(OnboardingBackground.Horizon, config.background)
         assertEquals(Embellishment.BottomWing, config.embellishment)
         assertEquals(CardArrowConfig.AtEnd, config.cardArrow)
-        val expectedChart = ComparisonChartConfig.Browser(isCustomAiCopy = false)
+        val expectedChart = ComparisonChartConfig.Browser
         assertEquals(ContentConfig.ComparisonChart(TextConfig.Resource(expectedChart.titleRes), expectedChart), config.content)
         assertEquals(
             CtaConfig(TextConfig.Resource(expectedChart.primaryCtaTextRes), CtaAction.Emit(NewUserOnboardingEvent.ContinueClicked)),
             config.primaryCta,
         )
         assertNull(config.secondaryCta)
-    }
-
-    @Test
-    fun `resolves the comparison chart with custom ai copy in the custom ai flow`() {
-        val config = testee.resolve(NewUserOnboardingActivityDialog.ComparisonChart, isCustomAiFlow = true)!!
-
-        val expectedChart = ComparisonChartConfig.Browser(isCustomAiCopy = true)
-        assertEquals(ContentConfig.ComparisonChart(TextConfig.Resource(expectedChart.titleRes), expectedChart), config.content)
     }
 
     @Test
@@ -311,10 +303,10 @@ class DialogConfigResolverTest {
 
     @Test
     fun `resolves the input screen with a submitting cta and ai preselected`() {
-        val config = testee.resolve(NewUserOnboardingActivityDialog.InputScreen(), isCustomAiFlow = false)!!
+        val config = testee.resolve(NewUserOnboardingActivityDialog.InputScreen, isCustomAiFlow = false)!!
 
-        assertEquals(OnboardingBackground.Shoreline, config.background)
-        assertEquals(Embellishment.LeftWing, config.embellishment)
+        assertEquals(OnboardingBackground.Horizon, config.background)
+        assertEquals(Embellishment.BottomWing, config.embellishment)
         assertEquals(CardArrowConfig.AtEnd, config.cardArrow)
         val content = config.content as ContentConfig.InputScreen
         assertEquals(TextConfig.Resource(R.string.preOnboardingInputScreenTitleUpdated), content.title)

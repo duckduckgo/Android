@@ -18,9 +18,7 @@ package com.duckduckgo.app.onboarding.orchestrator
 
 import androidx.annotation.StringRes
 import com.duckduckgo.app.onboarding.ui.page.ComparisonChartConfig
-import com.duckduckgo.app.onboarding.ui.page.OnboardingBackground
 import com.duckduckgo.app.onboarding.ui.page.welcome.ContentConfig
-import com.duckduckgo.app.onboarding.ui.page.welcome.Embellishment
 import com.duckduckgo.onboarding.api.OnboardingSingleChoiceDataPlugin.Option
 
 /**
@@ -47,10 +45,7 @@ sealed interface NewUserOnboardingActivityDialog {
 
     data class ImportComplete(val result: PasswordImportResult?) : NewUserOnboardingActivityDialog
     data class AddressBarPosition(val showSplitOption: Boolean) : NewUserOnboardingActivityDialog
-    data class InputScreen(
-        val embellishment: Embellishment = Embellishment.LeftWing,
-        val background: OnboardingBackground = OnboardingBackground.Shoreline,
-    ) : NewUserOnboardingActivityDialog
+    data object InputScreen : NewUserOnboardingActivityDialog
 
     /**
      * @param isSearchDefault when true, the search tab is pre-selected, otherwise, the Duck.ai tab is pre-selected.

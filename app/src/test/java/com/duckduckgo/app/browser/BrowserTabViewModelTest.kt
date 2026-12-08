@@ -839,7 +839,6 @@ class BrowserTabViewModelTest {
 
             fakeRememberDesktopModeFeature.self().setRawStoredState(State(enable = true))
 
-            fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = true))
             fakeCustomTabsFeature.handleTrustedCallersNonHttpLinks().setRawStoredState(State(enable = true))
 
             whenever(mockDuckChatJSHelper.enrichPageContextIfPossible(any(), any())).thenAnswer { it.getArgument<String>(1) }
@@ -7590,22 +7589,6 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenAppLinkClickedInCustomTabAndHandleTrustedCallersDisabledThenAlwaysOpenDirectlyEvenWhenPromptEnabled() {
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(false)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
-        appLinkCaptor.lastValue.invoke()
-        assertCommandIssued<Command.OpenAppLink> {
-            assertFalse(leaveTabOnLaunch)
-        }
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
     fun whenAppLinkClickedInCustomTabWithNoSessionButMatchingReferrerThenOpenDirectlyWithoutPrompt() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
@@ -7720,20 +7703,6 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenAskSettingAndTrustedCallerFlagsOffAndNoSessionAndGesturedAppLinkResolvesToReferrerAppThenLegacyPathOpensAppLinkWithoutPrompt() {
-        delegateAppLinksHandlerToRealImplementation()
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        setTrustedCallerFlags(enabled = false)
-        val appLink = appLinkResolvingTo("com.example.origin")
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = null, referrerPackage = "com.example.origin")
-
-        testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = true)
-
-        assertCommandIssued<Command.OpenAppLink>()
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
     fun whenCustomTabHasSessionAndAppLinkResolvesToClientAppThenAppLinkOpenedWithoutGesture() {
         delegateAppLinksHandlerToRealImplementation()
         val appLink = appLinkResolvingTo("com.example.origin")
@@ -7803,34 +7772,6 @@ class BrowserTabViewModelTest {
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.origin", referrerPackage = null)
 
         testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = false)
-
-        assertCommandNotIssued<Command.OpenAppLink>()
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
-    fun whenAskSettingAndTrustedCallerFlagsOffAndGesturedAppLinkResolvesToDifferentAppThanClientThenLegacyPathOpensAppLinkWithoutPrompt() {
-        delegateAppLinksHandlerToRealImplementation()
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        setTrustedCallerFlags(enabled = false)
-        val appLink = appLinkResolvingTo("com.google.android.youtube")
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.origin", referrerPackage = null)
-
-        testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = true)
-
-        assertCommandIssued<Command.OpenAppLink>()
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
-    fun whenNeverSettingAndTrustedCallerFlagsOffAndGesturedAppLinkResolvesToDifferentAppThanClientThenLegacyPathDoesNotOpenAppLink() {
-        delegateAppLinksHandlerToRealImplementation(appLinksEnabled = false)
-        setAppLinksSettingNever()
-        setTrustedCallerFlags(enabled = false)
-        val appLink = appLinkResolvingTo("com.google.android.youtube")
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.origin", referrerPackage = null)
-
-        testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = true)
 
         assertCommandNotIssued<Command.OpenAppLink>()
         assertCommandNotIssued<Command.ShowAppLinkPrompt>()
@@ -8233,7 +8174,6 @@ class BrowserTabViewModelTest {
 
     private fun setTrustedCallerFlags(enabled: Boolean) {
         val state = State(enable = enabled)
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(state)
         fakeCustomTabsFeature.handleTrustedCallersNonHttpLinks().setRawStoredState(state)
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(state)
         fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(state)
@@ -8309,21 +8249,6 @@ class BrowserTabViewModelTest {
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
         // The launch carve-out must receive only the verified (session) package, never the referrer fallback.
         verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), any(), any(), any(), appLinkCaptor.capture())
-    }
-
-    @Test
-    fun whenAppLinkClickedInCustomTabAndHandleTrustedCallersDisabledThenCloseTabFeatureIsInertEvenForTrustedCaller() {
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(State(enable = true))
-        val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
-        whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(true)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
-        appLinkCaptor.lastValue.invoke()
-        assertCommandIssued<Command.OpenAppLink> {
-            assertFalse(leaveTabOnLaunch)
-        }
     }
 
     @Test
@@ -8438,19 +8363,6 @@ class BrowserTabViewModelTest {
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = true))
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         whenever(mockAppLinksHandler.isTrustedCaller(urlType, "com.example.app")).thenReturn(false)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-
-        testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(false), any())
-    }
-
-    @Test
-    fun whenHandleAppLinkCalledInCustomTabWithNeverAndTrustedCallersDisabledThenHandlerMayNotOverride() {
-        whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(false)
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = true))
-        val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
 
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
@@ -8637,20 +8549,6 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenHandleNonHttpAppLinkCalledWithNeverAndTrustedCallersDisabledThenNavigateToFallback() {
-        whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(false)
-        fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = true))
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        val urlType = SpecialUrlDetector.UrlType.NonHttpAppLink("example://details", Intent(), exampleUrl)
-
-        assertTrue(testee.handleNonHttpAppLink(urlType, hasGesture = false))
-
-        assertCommandNotIssued<Command.HandleNonHttpAppLink>()
-        assertCommandIssued<NavigationCommand.Navigate> { assertEquals(exampleUrl, url) }
-    }
-
-    @Test
     fun whenHandleNonHttpAppLinkCalledWithNeverAndOverrideDisabledThenNavigateToFallback() {
         whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(false)
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = false))
@@ -8748,19 +8646,6 @@ class BrowserTabViewModelTest {
         assertCommandIssued<Command.HandleNonHttpAppLink> {
             assertNull(this.trustedCallerPackage)
             assertTrue(this.showConfirmation)
-        }
-    }
-
-    @Test
-    fun whenHandleNonHttpAppLinkCalledInCustomTabAndHandleTrustedCallersDisabledThenNoTrustedCallerPackageForwarded() {
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(true)
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        val urlType = SpecialUrlDetector.UrlType.NonHttpAppLink("example://details", Intent(), exampleUrl)
-        assertTrue(testee.handleNonHttpAppLink(urlType, hasGesture = false))
-        assertCommandIssued<Command.HandleNonHttpAppLink> {
-            assertNull(this.trustedCallerPackage)
         }
     }
 

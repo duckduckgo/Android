@@ -26,7 +26,6 @@ import androidx.lifecycle.findViewTreeViewModelStoreOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.statistics.pixels.Pixel
-import com.duckduckgo.browser.ui.promo.PromoMessageView.ActionStyle
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.viewbinding.viewBinding
@@ -68,12 +67,6 @@ class SyncBookmarksSetUpPromotionView @JvmOverloads constructor(
     @Inject
     lateinit var globalActivityStarter: GlobalActivityStarter
 
-    internal var actionStyle: ActionStyle
-        get() = binding.promoMessage.actionStyle
-        set(value) {
-            binding.promoMessage.actionStyle = value
-        }
-
     private val binding: ViewSyncBookmarksSetUpPromotionBinding by viewBinding()
 
     private val viewModel: SyncBookmarksSetUpPromotionViewModel by lazy {
@@ -85,7 +78,6 @@ class SyncBookmarksSetUpPromotionView @JvmOverloads constructor(
     init {
         binding.promoMessage.apply {
             onPrimaryButtonClicked { viewModel.setUpSync() }
-            onToggleClicked { viewModel.setUpSync() }
             onCloseButtonClicked { viewModel.dismissPromotion() }
         }
     }
