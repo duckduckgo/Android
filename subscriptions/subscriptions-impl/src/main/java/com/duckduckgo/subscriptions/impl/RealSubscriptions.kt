@@ -404,14 +404,6 @@ interface SubscriptionsFeature {
     }
 
     /**
-     * Controls the experiment attribution sent with purchase confirmation.
-     * When enabled, sends every active subscription experiment enrollment.
-     * When disabled, sends only the single legacy assignment.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun subscriptionConcurrentExperiments(): Toggle
-
-    /**
      * Kill-switch for checking subscription page messages against the committed back/forward entry as well as the
      * WebView url.
      */

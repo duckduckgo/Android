@@ -90,8 +90,6 @@ data class ConfirmationBody(
     val packageName: String,
     val purchaseToken: String,
     val experiments: List<ExperimentData>? = null,
-    val experimentName: String? = null,
-    val experimentCohort: String? = null,
 )
 
 data class ExperimentData(

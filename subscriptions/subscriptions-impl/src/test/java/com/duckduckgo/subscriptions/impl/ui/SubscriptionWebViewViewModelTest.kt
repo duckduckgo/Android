@@ -406,7 +406,7 @@ class SubscriptionWebViewViewModelTest {
     }
 
     @Test
-    fun whenBothExperimentPayloadsArePresentThenBothArePreservedRegardlessOfFlag() = runTest {
+    fun whenBothExperimentPayloadsArePresentThenBothArePreserved() = runTest {
         val json = """
             {
                 "id":"myId",
@@ -419,10 +419,7 @@ class SubscriptionWebViewViewModelTest {
             legacyExperiment = Experiment("legacyExperiment", "treatment"),
         )
 
-        for (enabled in listOf(false, true)) {
-            subscriptionsFeature.subscriptionConcurrentExperiments().setRawStoredState(Toggle.State(remoteEnableState = enabled))
-            assertPurchaseExperiments(json, expected)
-        }
+        assertPurchaseExperiments(json, expected)
     }
 
     @Test

@@ -744,14 +744,7 @@ class RealSubscriptionsManager @Inject constructor(
         val body = ConfirmationBody(packageName = packageName, purchaseToken = purchaseToken)
         if (pendingBillingFlow == BillingFlowType.CANCELLATION_UNDO) return body
         return try {
-            if (subscriptionsFeature.value.subscriptionConcurrentExperiments().isEnabled()) {
-                body.copy(experiments = buildExperimentsToReport())
-            } else {
-                body.copy(
-                    experimentName = experimentsAssigned.legacyExperiment?.name,
-                    experimentCohort = experimentsAssigned.legacyExperiment?.cohort,
-                )
-            }
+            body.copy(experiments = buildExperimentsToReport())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
