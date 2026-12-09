@@ -116,4 +116,13 @@
 
     <!-- Default model nudge footer -->
     <string name="duckChatDefaultModelNudgeFooterMessage">You can change your default model for all new chats in <annotation type="settings_link">Settings</annotation>.</string>
+
+    <!-- On-device AI -->
+    <string name="duckAiOnDeviceAiSectionHeader">On-Device AI</string>
+    <string name="duckAiOnDeviceAiInstallTitle">Install System AI</string>
+    <string name="duckAiOnDeviceAiInstallDescription">On-device AIs help analyze page content privately and reduce Duck.ai plan usage. The system AI will be used for actions like page summaries.</string>
+    <string name="duckAiOnDeviceAiInstallDialogTitle">Install a local AI to keep your chats private</string>
+    <string name="duckAiOnDeviceAiInstallDialogMessage">On-device AIs help analyze page content privately and reduce Duck.ai plan usage. The system AI will be used for future page summaries.</string>
+    <string name="duckAiOnDeviceAiInstallDialogInstall">Install</string>
+    <string name="duckAiOnDeviceAiInstallDialogNoThanks">No Thanks</string>
 </resources>
