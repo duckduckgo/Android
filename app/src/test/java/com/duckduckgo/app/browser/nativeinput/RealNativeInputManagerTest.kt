@@ -230,19 +230,6 @@ class RealNativeInputManagerTest {
     }
 
     @Test
-    fun whenChatWithSubmittedPromptIsPickedThenWidgetDoesNotFocus() = runTest {
-        whenever(duckAiChatStore.hasMigrated()).thenReturn(false)
-        val url = "https://duck.ai/chat?chatID=existing&prompt=1"
-        val widget = givenAutoFocusWidget(url = MutableStateFlow(url))
-
-        testee.onTabVisibilityChanged(true)
-        testee.requestChatInputFocus(url)
-        shadowOf(Looper.getMainLooper()).idle()
-
-        verify(widget, never()).focusInput(any())
-    }
-
-    @Test
     fun whenExistingConversationBecomesVisibleWithoutRequestThenWidgetDoesNotFocus() = runTest {
         whenever(duckAiChatStore.hasMigrated()).thenReturn(false)
         val widget = givenAutoFocusWidget(url = MutableStateFlow("https://duck.ai/chat?chatID=existing"), visibleBeforeShow = true)

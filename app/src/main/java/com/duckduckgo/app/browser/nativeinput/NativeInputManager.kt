@@ -291,7 +291,7 @@ class RealNativeInputManager @Inject constructor(
     override fun requestChatInputFocus(chatUrl: String?) {
         when (classifyDuckAiChatUrl(chatUrl, duckChat)) {
             DuckAiChatUrlType.NewChat -> requestTabInputFocus()
-            DuckAiChatUrlType.ExistingChat -> if (chatUrl?.toUri()?.getQueryParameter("prompt") != "1") {
+            DuckAiChatUrlType.ExistingChat -> {
                 requestTabInputFocus()
                 focusChatId = extractDuckAiChatId(chatUrl)
             }
