@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Télécharger et traduire</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Traduis la page (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Traduire la page</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Traduction en cours</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Afficher la page d’origine</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Pack linguistique supprimé</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Impossible de télécharger le pack linguistique</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Réessayer</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Réessayer</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Pas assez d’espace de stockage. Libère de l’espace et réessaie.</string>
     <string name="pageTranslationLanguagePackOffline">Connecte-toi à Internet pour télécharger le pack linguistique</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Impossible de traduire la page</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">La page n’a pas pu être entièrement traduite</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Téléchargements de packs linguistiques</string>
