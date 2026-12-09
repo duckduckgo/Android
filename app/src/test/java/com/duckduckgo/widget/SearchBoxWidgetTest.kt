@@ -28,6 +28,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.widget.api.HomeScreenWidgetLifecycle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -102,6 +103,19 @@ class SearchBoxWidgetTest {
         assertEquals(R.layout.search_box_widget_centered, views.firstValue.layoutId)
     }
 
+    @Config(sdk = [30])
+    @Test
+    fun whenWidgetUpdatedThenSearchIconHasClickIntent() {
+        val appWidgetManager: AppWidgetManager = mock()
+        testee.searchWidgetConfigurator = mock()
+
+        testee.onUpdate(context, appWidgetManager, intArrayOf(APP_WIDGET_ID))
+
+        val views = argumentCaptor<RemoteViews>()
+        verify(appWidgetManager).updateAppWidget(eq(APP_WIDGET_ID), views.capture())
+        assertTrue(views.firstValue.hasActionOn(R.id.searchButton))
+    }
+
     // Mirrors the platform: of the entries that fit the host area, the largest one is used.
     private fun variantAt(
         width: Float,
@@ -110,6 +124,17 @@ class SearchBoxWidgetTest {
         .filterKeys { it.width <= width && it.height <= height }
         .maxByOrNull { it.key.width * it.key.height }!!
         .value
+
+    // RemoteViews exposes no public way to read back the click wiring, and resources are not inflatable in this module's unit tests.
+    private fun RemoteViews.hasActionOn(viewId: Int): Boolean {
+        val actions = RemoteViews::class.java.getDeclaredField("mActions").apply { isAccessible = true }.get(this) as? List<*>
+        return actions.orEmpty().filterNotNull().any { action ->
+            val field = generateSequence<Class<*>>(action.javaClass) { it.superclass }
+                .flatMap { it.declaredFields.asSequence() }
+                .firstOrNull { it.name == "viewId" }
+            field?.apply { isAccessible = true }?.getInt(action) == viewId
+        }
+    }
 
     private companion object {
         const val APP_WIDGET_ID = 7

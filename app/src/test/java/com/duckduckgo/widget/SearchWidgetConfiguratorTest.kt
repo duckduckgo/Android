@@ -18,18 +18,22 @@ package com.duckduckgo.widget
 
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.duckduckgo.app.accessibility.AccessibilityScreens
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.feature.toggles.api.Toggle
+import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.voice.api.VoiceSearchAvailability
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,12 +63,17 @@ class SearchWidgetConfiguratorTest {
         on { addressBar() } doReturn addressBarToggle
     }
     private val remoteViews: RemoteViews = mock()
+    private val settingsIntent = Intent("test.OPEN_ACCESSIBILITY")
+    private val globalActivityStarter: GlobalActivityStarter = mock {
+        on { startIntent(any(), any<AccessibilityScreens.HighlightedItem>()) } doReturn settingsIntent
+    }
 
     private val testee = SearchWidgetConfigurator(
         voiceSearchAvailability,
         duckChat,
         coroutineTestRule.testDispatcherProvider,
         appBrandDesignUpdateToggles,
+        globalActivityStarter,
     )
 
     @Test
@@ -114,19 +123,19 @@ class SearchWidgetConfiguratorTest {
     }
 
     @Test
-    fun whenSearchBoxAndVoiceSearchUnavailableThenVoiceSearchStillShownAndClickable() = runTest {
+    fun whenSearchBoxAndVoiceSearchUnavailableThenVoiceSearchHiddenAndNotClickable() = runTest {
         whenever(voiceSearchAvailability.isVoiceSearchAvailable).thenReturn(false)
         givenDuckAi(enabled = true, openedBefore = true)
 
         testee.populateRemoteViews(context, remoteViews, SearchWidgetVariant.SEARCH_BOX, WidgetTheme.SYSTEM_DEFAULT)
 
-        verify(remoteViews).setViewVisibility(R.id.voiceSearch, View.VISIBLE)
-        verify(remoteViews).setOnClickPendingIntent(eq(R.id.voiceSearch), any())
+        verify(remoteViews).setViewVisibility(R.id.voiceSearch, View.GONE)
+        verify(remoteViews, never()).setOnClickPendingIntent(eq(R.id.voiceSearch), anyOrNull())
     }
 
     @Test
-    fun whenSearchBoxAndDuckAiDisabledThenOnlyVoiceSearchShown() = runTest {
-        whenever(voiceSearchAvailability.isVoiceSearchAvailable).thenReturn(false)
+    fun whenSearchBoxAndVoiceSearchAvailableThenVoiceSearchShownAndClickable() = runTest {
+        whenever(voiceSearchAvailability.isVoiceSearchAvailable).thenReturn(true)
         givenDuckAi(enabled = false, openedBefore = true)
 
         testee.populateRemoteViews(context, remoteViews, SearchWidgetVariant.SEARCH_BOX, WidgetTheme.SYSTEM_DEFAULT)
@@ -134,12 +143,12 @@ class SearchWidgetConfiguratorTest {
         verify(remoteViews).setViewVisibility(R.id.voiceSearch, View.VISIBLE)
         verify(remoteViews).setViewVisibility(R.id.duckAi, View.GONE)
         verify(remoteViews).setViewVisibility(R.id.separator, View.GONE)
-        verify(remoteViews).setViewVisibility(R.id.search, View.GONE)
+        verify(remoteViews).setOnClickPendingIntent(eq(R.id.voiceSearch), any())
     }
 
     @Test
-    fun whenSearchBoxAndDuckAiEnabledThenDuckAiAndSeparatorShownNextToVoiceSearch() = runTest {
-        whenever(voiceSearchAvailability.isVoiceSearchAvailable).thenReturn(false)
+    fun whenSearchBoxAndVoiceSearchAndDuckAiEnabledThenBothAndSeparatorShown() = runTest {
+        whenever(voiceSearchAvailability.isVoiceSearchAvailable).thenReturn(true)
         givenDuckAi(enabled = true, openedBefore = true)
 
         testee.populateRemoteViews(context, remoteViews, SearchWidgetVariant.SEARCH_BOX, WidgetTheme.SYSTEM_DEFAULT)
@@ -204,6 +213,93 @@ class SearchWidgetConfiguratorTest {
             ),
             requestCodes,
         )
+    }
+
+    @Test
+    fun whenSearchBoxAndVoiceSearchSupportedButNotEnabledThenMicShownAndOpensAccessibilityVoiceSetting() = runTest {
+        givenVoiceSearch(available = false, supported = true)
+        givenDuckAi(enabled = false, openedBefore = false)
+
+        testee.populateRemoteViews(context, remoteViews, SearchWidgetVariant.SEARCH_BOX, WidgetTheme.SYSTEM_DEFAULT)
+
+        verify(remoteViews).setViewVisibility(R.id.voiceSearch, View.VISIBLE)
+        verify(remoteViews).setViewVisibility(R.id.search, View.GONE)
+        verify(globalActivityStarter).startIntent(context, AccessibilityScreens.HighlightedItem("voiceSearch"))
+        val captor = argumentCaptor<PendingIntent>()
+        verify(remoteViews).setOnClickPendingIntent(eq(R.id.voiceSearch), captor.capture())
+        assertSame(settingsIntent, shadowOf(captor.firstValue).savedIntent)
+        assertEquals(1581, shadowOf(captor.firstValue).requestCode)
+    }
+
+    @Test
+    fun whenSearchBoxAndVoiceSearchSupportedButNotEnabledAndDuckAiEnabledThenSeparatorShown() = runTest {
+        givenVoiceSearch(available = false, supported = true)
+        givenDuckAi(enabled = true, openedBefore = true)
+
+        testee.populateRemoteViews(context, remoteViews, SearchWidgetVariant.SEARCH_BOX, WidgetTheme.SYSTEM_DEFAULT)
+
+        verify(remoteViews).setViewVisibility(R.id.voiceSearch, View.VISIBLE)
+        verify(remoteViews).setViewVisibility(R.id.separator, View.VISIBLE)
+    }
+
+    @Test
+    fun whenSearchBoxAndVoiceSearchUnsupportedThenMicHidden() = runTest {
+        givenVoiceSearch(available = false, supported = false)
+        givenDuckAi(enabled = false, openedBefore = false)
+
+        testee.populateRemoteViews(context, remoteViews, SearchWidgetVariant.SEARCH_BOX, WidgetTheme.SYSTEM_DEFAULT)
+
+        verify(remoteViews).setViewVisibility(R.id.voiceSearch, View.GONE)
+        verify(remoteViews).setViewVisibility(R.id.search, View.VISIBLE)
+        verify(remoteViews, never()).setOnClickPendingIntent(eq(R.id.voiceSearch), anyOrNull())
+    }
+
+    @Test
+    fun whenSearchBoxAndVoiceSearchAvailableThenMicStartsVoiceSearchAndNeverOpensSettings() = runTest {
+        givenVoiceSearch(available = true, supported = true)
+        givenDuckAi(enabled = false, openedBefore = false)
+
+        testee.populateRemoteViews(context, remoteViews, SearchWidgetVariant.SEARCH_BOX, WidgetTheme.SYSTEM_DEFAULT)
+
+        val captor = argumentCaptor<PendingIntent>()
+        verify(remoteViews).setOnClickPendingIntent(eq(R.id.voiceSearch), captor.capture())
+        assertEquals(1571, shadowOf(captor.firstValue).requestCode)
+        verify(globalActivityStarter, never()).startIntent(any(), any<AccessibilityScreens.HighlightedItem>())
+    }
+
+    @Test
+    fun whenOtherVariantsAndVoiceSearchSupportedButNotEnabledThenMicHidden() = runTest {
+        givenVoiceSearch(available = false, supported = true)
+        givenDuckAi(enabled = false, openedBefore = false)
+
+        listOf(SearchWidgetVariant.SEARCH, SearchWidgetVariant.SEARCH_ONLY, SearchWidgetVariant.SEARCH_AND_FAVORITES).forEach { variant ->
+            val views: RemoteViews = mock()
+            testee.populateRemoteViews(context, views, variant, WidgetTheme.SYSTEM_DEFAULT)
+
+            verify(views).setViewVisibility(R.id.voiceSearch, View.GONE)
+            verify(views, never()).setOnClickPendingIntent(eq(R.id.voiceSearch), anyOrNull())
+        }
+    }
+
+    @Test
+    fun whenSearchBoxAndSettingsIntentUnavailableThenMicHidden() = runTest {
+        givenVoiceSearch(available = false, supported = true)
+        givenDuckAi(enabled = false, openedBefore = false)
+        whenever(globalActivityStarter.startIntent(any(), any<AccessibilityScreens.HighlightedItem>())).thenReturn(null)
+
+        testee.populateRemoteViews(context, remoteViews, SearchWidgetVariant.SEARCH_BOX, WidgetTheme.SYSTEM_DEFAULT)
+
+        verify(remoteViews).setViewVisibility(R.id.voiceSearch, View.GONE)
+        verify(remoteViews).setViewVisibility(R.id.search, View.VISIBLE)
+        verify(remoteViews, never()).setOnClickPendingIntent(eq(R.id.voiceSearch), anyOrNull())
+    }
+
+    private fun givenVoiceSearch(
+        available: Boolean,
+        supported: Boolean,
+    ) {
+        whenever(voiceSearchAvailability.isVoiceSearchAvailable).thenReturn(available)
+        whenever(voiceSearchAvailability.isVoiceSearchSupported).thenReturn(supported)
     }
 
     private suspend fun givenDuckAi(

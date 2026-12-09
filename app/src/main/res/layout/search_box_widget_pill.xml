@@ -25,7 +25,7 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="@dimen/keyline_4"
-    android:paddingEnd="@dimen/keyline_1"
+    android:paddingEnd="@dimen/keyline_2"
     tools:ignore="DeprecatedWidgetInXml, InvalidColorAttribute">
 
     <ImageView
@@ -34,13 +34,25 @@
         android:layout_width="32dp"
         android:layout_height="32dp"
         android:layout_gravity="center_vertical"
-        android:src="@drawable/search_box_widget_logo_tinted"
+        android:src="@drawable/search_box_widget_logo_tonal"
         tools:ignore="ContentDescription" />
 
     <FrameLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1" />
+
+    <ImageView
+        android:id="@+id/searchButton"
+        style="@style/Widget.DuckDuckGo.SearchWidgetSearchIcon"
+        android:contentDescription="@string/searchWidgetTextHint"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:padding="@dimen/keyline_3"
+        android:src="@drawable/ic_find_search_24_daynight"
+        android:tint="@color/searchBoxWidgetIconColor"
+        android:visibility="visible"
+        tools:ignore="UseAppTint" />
 
     <ImageView
         android:id="@+id/voiceSearch"
@@ -51,7 +63,7 @@
         android:padding="@dimen/keyline_3"
         android:src="@drawable/ic_microphone_widget_daynight"
         android:tint="@color/searchBoxWidgetIconColor"
-        android:visibility="visible"
+        android:visibility="gone"
         tools:ignore="UseAppTint" />
 
     <ImageView

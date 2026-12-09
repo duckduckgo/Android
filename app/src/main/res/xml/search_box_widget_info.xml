@@ -18,17 +18,14 @@
 
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:description="@string/searchBoxWidgetDescription"
     android:initialLayout="@layout/search_box_widget"
     android:minWidth="280dp"
     android:minHeight="56dp"
     android:minResizeWidth="110dp"
     android:minResizeHeight="40dp"
-    android:previewImage="@drawable/image_preview_search_box_widget_daynight"
-    android:previewLayout="@layout/search_box_widget_preview"
     android:resizeMode="horizontal"
     android:targetCellWidth="4"
     android:targetCellHeight="1"
     android:updatePeriodMillis="86400000"
-    android:widgetCategory="home_screen|searchbox"
+    android:widgetCategory="searchbox"
     tools:targetApi="s" />

@@ -114,7 +114,9 @@ class SearchBoxWidget : AppWidgetProvider() {
         layoutId: Int,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, layoutId)
-        views.setOnClickPendingIntent(android.R.id.background, buildPendingIntent(context))
+        val searchIntent = buildPendingIntent(context)
+        views.setOnClickPendingIntent(android.R.id.background, searchIntent)
+        views.setOnClickPendingIntent(R.id.searchButton, searchIntent)
         searchWidgetConfigurator.populateRemoteViews(
             context = context,
             remoteViews = views,

@@ -116,5 +116,4 @@
 
     <!-- Placeholder copy for the Search Box widget, pending product sign-off and translation -->
     <string name="searchBoxWidgetLabel">Search Bar</string>
-    <string name="searchBoxWidgetDescription">Search the web or ask Duck.ai from your home screen search bar</string>
 </resources>

@@ -22,16 +22,15 @@ import com.duckduckgo.app.browser.R
 /**
  * The search widgets rendered by [SearchWidgetConfigurator].
  * [backgroundViewId] is the view that receives the themed background drawable, or null when the layout's own
- * resources provide it. [alwaysShowsVoiceSearch] keeps the mic visible even when voice search is unavailable, in
- * which case the tap lands on the search screen.
+ * resources provide it.
  */
 enum class SearchWidgetVariant(
     val allowsDuckAi: Boolean,
+    val offersVoiceSearchSetup: Boolean,
     @IdRes val backgroundViewId: Int?,
-    val alwaysShowsVoiceSearch: Boolean = false,
 ) {
-    SEARCH(allowsDuckAi = true, backgroundViewId = R.id.widgetContainer),
-    SEARCH_ONLY(allowsDuckAi = false, backgroundViewId = R.id.widgetContainer),
-    SEARCH_AND_FAVORITES(allowsDuckAi = true, backgroundViewId = R.id.widgetSearchBarContainer),
-    SEARCH_BOX(allowsDuckAi = true, backgroundViewId = null, alwaysShowsVoiceSearch = true),
+    SEARCH(allowsDuckAi = true, offersVoiceSearchSetup = false, backgroundViewId = R.id.widgetContainer),
+    SEARCH_ONLY(allowsDuckAi = false, offersVoiceSearchSetup = false, backgroundViewId = R.id.widgetContainer),
+    SEARCH_AND_FAVORITES(allowsDuckAi = true, offersVoiceSearchSetup = false, backgroundViewId = R.id.widgetSearchBarContainer),
+    SEARCH_BOX(allowsDuckAi = true, offersVoiceSearchSetup = true, backgroundViewId = null),
 }
