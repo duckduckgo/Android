@@ -44,6 +44,7 @@ dependencies {
     implementation project(':feedback-api')
     implementation project(':history-api')
     implementation project(':js-messaging-api')
+    implementation project(':local-models-api')
     implementation project(':navigation-api')
     implementation project(':new-tab-page-api')
     implementation project(':onboarding-api')
