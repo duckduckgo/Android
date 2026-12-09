@@ -71,12 +71,8 @@ class TabMenu @Inject constructor(
         tabMenus.detach(tabId, this)
     }
 
-    fun onMenuOpened(): (() -> Unit)? {
-        val state = current() as? TranslationMenuViewState.ShowOriginal ?: return null
-        if (!state.showDot) return null
-
-        val id = tabTranslation.unseenTranslation.value ?: return null
-        return { tabTranslation.acknowledgeTranslation(id) }
+    fun acknowledgeTranslation(id: Long) {
+        tabTranslation.acknowledgeTranslation(id)
     }
 
     fun onRowTapped() {

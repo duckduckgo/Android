@@ -61,7 +61,7 @@ class RealPageTranslation @Inject constructor(
     override fun getBannerView(context: Context): View = bannerFactory.create(context)
 
     override fun attach(tabId: String, webView: WebView) {
-        tabTranslation.onWebViewAttached()
+        tabTranslation.onWebViewAttached(tabId)
         attachedWebView.webView?.let {
             stopWatchingNavigation(it)
             tabTranslations.remove(it)

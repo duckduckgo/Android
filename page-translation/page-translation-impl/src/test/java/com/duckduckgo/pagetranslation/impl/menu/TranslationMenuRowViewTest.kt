@@ -47,7 +47,7 @@ class TranslationMenuRowViewTest {
         assertEquals(listOf("Translate Page", "English"), textViews.map { it.text.toString() })
         assertEquals("Translate Page, English", item.contentDescription.toString())
 
-        row.render(TranslationMenuViewState.ShowOriginal(showDot = false))
+        row.render(TranslationMenuViewState.ShowOriginal())
 
         assertFalse(textViews.last().isVisible)
         assertEquals("Show Original Page", item.contentDescription.toString())

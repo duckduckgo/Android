@@ -61,7 +61,11 @@ class RealTabTranslationTest {
     private val attachedWebView = AttachedWebView().also { it.attach(webView) }
     private val errors: TranslationErrorPresenter = mock()
     private val pixel: Pixel = mock()
-    private val tabTranslation = RealTabTranslation(sessionFactory, attachedWebView, errors, PageTranslationPixels(pixel))
+    private val bannerSites = FakeBannerSites()
+    private val tabTranslation = newTabTranslation()
+
+    private fun newTabTranslation() = RealTabTranslation(sessionFactory, attachedWebView, errors, PageTranslationPixels(pixel), bannerSites)
+        .also { it.onWebViewAttached(TAB) }
 
     private val session: FakeTranslationSession
         get() = sessionFactory.sessions.last()
@@ -103,12 +107,12 @@ class RealTabTranslationTest {
         val menu = TabMenu(tabTranslation, menus, RealTranslationMenuViewStateResolver())
         menu.onAttached("tab")
         menu.onTabStateChanged(isVisible = true, TabContent.WebPage)
-        val closeMenu = checkNotNull(menus.onMenuOpened())
-        assertEquals(TranslationMenuViewState.ShowOriginal(showDot = true), menus.visibleViewState.value)
+        val shown = menus.visibleViewState.value as TranslationMenuViewState.ShowOriginal
+        assertTrue(shown.showDot)
 
-        closeMenu()
+        menus.acknowledgeTranslation(checkNotNull(shown.unseenTranslation))
 
-        assertEquals(TranslationMenuViewState.ShowOriginal(showDot = false), menus.visibleViewState.value)
+        assertEquals(TranslationMenuViewState.ShowOriginal(), menus.visibleViewState.value)
         assertEquals(Translated, tabTranslation.state.value)
     }
 
@@ -170,6 +174,34 @@ class RealTabTranslationTest {
         session.offer(BANNER_OFFER)
 
         assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+    }
+
+    @Test
+    fun whenOnlyTheFragmentChangesBeforeTheBannerShowsThenTheOfferIsStillCurrent() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        val offer = checkNotNull(tabTranslation.bannerOffer.value)
+
+        whenever(webView.url).thenReturn("$URL#section")
+
+        assertTrue(tabTranslation.isCurrentBannerOffer(offer))
+    }
+
+    @Test
+    fun whenTheTabIsRecreatedThenASiteThatShowedTheBannerIsNotOfferedItAgain() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.onBannerShown(checkNotNull(tabTranslation.bannerOffer.value))
+
+        val recreated = newTabTranslation()
+        recreated.onNavigationStarted()
+        recreated.onDocumentLoaded(SECOND, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertEquals(BANNER_OFFER, recreated.offer.value)
+        assertNull(recreated.bannerOffer.value)
     }
 
     @Test
@@ -725,8 +757,19 @@ class RealTabTranslationTest {
         const val FIRST = 1732634400123.456
         const val SECOND = 1732634460123.456
         const val URL = "https://example.es/"
+        const val TAB = "tab"
         const val SAMPLE = "Hola, mundo"
         val BANNER_OFFER = TranslationOffer.Translate(PAIR, withBanner = true)
         const val OTHER_URL = "https://example.es/other"
+    }
+}
+
+private class FakeBannerSites : BannerSites {
+    private val sites = mutableSetOf<Pair<String, String>>()
+
+    override fun contains(tabId: String, site: String) = (tabId to site) in sites
+
+    override fun add(tabId: String, site: String) {
+        sites += tabId to site
     }
 }

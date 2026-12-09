@@ -23,6 +23,7 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.pagetranslation.impl.session.DocumentSampler
 import dev.zacsweers.metro.ContributesIntoSet
+import java.util.WeakHashMap
 import javax.inject.Inject
 import kotlin.time.TimeSource
 
@@ -32,12 +33,16 @@ class PageTranslationJsInjectorPlugin @Inject constructor(
     private val tabTranslations: WebViewTabTranslations,
     private val sampler: DocumentSampler,
 ) : JsInjectorPlugin {
+    // a page's URL can change while it is sampled (replaceState), so a sample belongs to the page only if no navigation started since
+    private val navigationStarts = WeakHashMap<WebView, Int>()
+
     override fun onPageStarted(
         webView: WebView,
         url: String?,
         isDesktopMode: Boolean?,
         activeExperiments: List<Toggle>,
     ) {
+        navigationStarts[webView] = (navigationStarts[webView] ?: 0) + 1
         tabTranslations.get(webView)?.onNavigationStarted()
     }
 
@@ -46,8 +51,9 @@ class PageTranslationJsInjectorPlugin @Inject constructor(
         val loadedAt = TimeSource.Monotonic.markNow()
         if (url != webView.url) return
 
+        val starts = navigationStarts[webView]
         sampler.sample(webView) {
-            if (tabTranslations.get(webView) === tab && url == webView.url) {
+            if (tabTranslations.get(webView) === tab && navigationStarts[webView] == starts) {
                 tab.onDocumentLoaded(it.timeOrigin, it.text, loadedAt)
             }
         }
