@@ -24,7 +24,6 @@ import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
-import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
 import dev.zacsweers.metro.ContributesBinding
@@ -54,7 +53,7 @@ class LanguagePackSheetPresenter @Inject constructor(
             val answer = pending?.takeIf { it.pair == LanguagePackSheetFragment.pairFromResult(result) } ?: return@setFragmentResultListener
             pending = null
             val confirmed = LanguagePackSheetFragment.isConfirmed(result)
-            if (confirmed) pixels.fire(PageTranslationPixelNames.DOWNLOAD_SHEET_CONFIRMED, answer.pair)
+            if (confirmed) pixels.downloadSheetConfirmed(answer.pair)
             answer.confirmed.complete(confirmed)
         }
     }
@@ -69,7 +68,7 @@ class LanguagePackSheetPresenter @Inject constructor(
 
         val answer = PendingAnswer(pair).also { pending = it }
         LanguagePackSheetFragment.newInstance(pair, sizeBytes).show(fragmentManager, LanguagePackSheetFragment.TAG)
-        pixels.fire(PageTranslationPixelNames.DOWNLOAD_SHEET_SHOWN, pair)
+        pixels.downloadSheetShown(pair)
         return try {
             answer.confirmed.await()
         } finally {

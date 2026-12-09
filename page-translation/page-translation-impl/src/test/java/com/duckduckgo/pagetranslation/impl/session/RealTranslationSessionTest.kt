@@ -138,7 +138,7 @@ class RealTranslationSessionTest {
 
     @Test
     fun reportTheOfferForTheDetectedLanguage() = runSessionTest {
-        val detection = Detection("es", isReliable = true)
+        val detection = Detection.Reliable("es")
         val offer = TranslationOffer.Translate(PAIR, withBanner = false)
         whenever(offerRules.decide(TabContent.WebPage, detection, bannerSuppressed = true)).thenReturn(offer)
 
@@ -156,7 +156,7 @@ class RealTranslationSessionTest {
         runCurrent()
 
         session.end()
-        engine.detection.complete(Detection("es", isReliable = true))
+        engine.detection.complete(Detection.Reliable("es"))
         runCurrent()
 
         assertTrue(offers.isEmpty())
