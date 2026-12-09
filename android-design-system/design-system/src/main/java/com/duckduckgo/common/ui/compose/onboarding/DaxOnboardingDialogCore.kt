@@ -129,7 +129,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
@@ -313,7 +312,7 @@ internal fun DaxOnboardingDialogCore(
         val target = tailPlacementFor(tail)
         if (!target.present) {
             // Keep the position until the tail is out of sight, including during an interrupted retraction.
-            snapshotFlow { renderedTailBandHeight() }.first { it == 0 }
+            snapshotFlow { renderedTailBandHeight() }.firstOrNull { it == 0 } ?: return@LaunchedEffect
             shell.tailPlacement.snapTo(target.toOffset())
             shell.tailMirror.snapTo(target.mirrorFraction)
             return@LaunchedEffect
