@@ -22,10 +22,12 @@ import android.graphics.Outline
 import android.os.Bundle
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.widget.LinearLayout
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
@@ -51,11 +53,13 @@ import com.duckduckgo.sync.impl.ui.pairing.read.camera.ReadSyncCodeCameraFragmen
 import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeContract
 import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeFragment
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
+import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
 class ReadSyncCodeActivity : DuckDuckGoActivity(), DisplayQrCodeFragment.Host {
@@ -206,6 +210,7 @@ class ReadSyncCodeActivity : DuckDuckGoActivity(), DisplayQrCodeFragment.Host {
         // Selecting the pager's own page is a sync, as after a restore, and is never refused.
         binding.tabContainer.canSelectTab = { tab -> tab.position == binding.contentPager.currentItem || viewModel.canChangePage() }
         val hasThreeTabs = Page.QR_CODE in pages
+        if (hasThreeTabs) stretchTabsToFullWidth()
         val mediator = TabLayoutMediator(binding.tabContainer, binding.contentPager) { tab, position ->
             tab.text = getString(
                 when (pages[position]) {
@@ -230,6 +235,16 @@ class ReadSyncCodeActivity : DuckDuckGoActivity(), DisplayQrCodeFragment.Host {
                 }
             },
         )
+    }
+
+    private fun stretchTabsToFullWidth() {
+        val margin = resources.getDimensionPixelSize(CommonR.dimen.keyline_4)
+        binding.tabContainer.updateLayoutParams<LinearLayout.LayoutParams> {
+            width = LinearLayout.LayoutParams.MATCH_PARENT
+            marginStart = margin
+            marginEnd = margin
+        }
+        binding.tabContainer.tabGravity = TabLayout.GRAVITY_FILL
     }
 
     private fun configureContentCorners() {

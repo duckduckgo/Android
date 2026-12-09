@@ -145,8 +145,15 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
     }
 
     private fun configureInstructions() {
+        val hasQrCodeTab = Page.QR_CODE in syncCodeViewModel.pages
+        if (hasQrCodeTab) {
+            val headline = R.string.sync_simplified_scanner_camera_header_headline_v2
+            binding.includeIntro.pairingHeader.setHeadline(headline)
+            binding.includeCamera.scannerHeader.setHeadline(headline)
+            binding.includeNoHardware.pairingHeader.setHeadline(headline)
+        }
         if (!syncPairingUrlFeature.isEnabled) return
-        val body = if (Page.QR_CODE in syncCodeViewModel.pages) {
+        val body = if (hasQrCodeTab) {
             R.string.sync_simplified_scanner_camera_header_body_pairing_url_v3
         } else {
             R.string.sync_simplified_scanner_camera_header_body_pairing_url_v2
