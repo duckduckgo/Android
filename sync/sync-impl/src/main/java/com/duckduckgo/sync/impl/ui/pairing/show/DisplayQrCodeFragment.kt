@@ -179,6 +179,7 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
     }
 
     private fun configureCodeButtons() {
+        binding.codeButtons.isStackForced = true
         binding.copyCodeButton.setOnClickListener { viewModel.onCopyCodeClicked() }
         binding.shareButton.setOnClickListener { viewModel.onShareCodeClicked() }
     }
