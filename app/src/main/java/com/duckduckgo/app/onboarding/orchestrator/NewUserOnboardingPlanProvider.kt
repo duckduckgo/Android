@@ -158,7 +158,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         pixel.fire(CustomAiOnboardingPixelName.PLAN_STARTED, type = Unique())
 
         if (useSegmentedAiPath()) {
-            return buildCustomAiSegmentedPlan(ctx, onCompleted, onSkipped)
+            return buildSegmentedPlan(ctx, onCompleted, onSkipped, directPath = DownloadReasonSelection.AI_CHAT)
         }
 
         // in custom AI onboarding path, the input toggle is enabled by default
@@ -173,44 +173,6 @@ class NewUserOnboardingPlanProvider @Inject constructor(
 
     private suspend fun useSegmentedAiPath(): Boolean = withContext(dispatchers.io()) {
         customAiOnboardingFeature.useSegmentedAiPath().isEnabled()
-    }
-
-    /**
-     * The segmented plan with the AI Chat download reason preselected: the welcome screen leads straight into the AI Chat path.
-     *
-     * It doesn't mark the run as segmented, so its pixels keep `flow=duckai`. It doesn't enroll in the password import
-     * experiment either, so these installs stay out of that experiment's segmented population.
-     * The welcome steps store the AI Chat reason before firing their clicked pixel, so that click always carries it.
-     */
-    private suspend fun buildCustomAiSegmentedPlan(
-        ctx: NewUserOnboardingPlanContext,
-        onCompleted: suspend () -> Unit,
-        onSkipped: suspend () -> Unit,
-    ): LinearOnboardingPlan {
-        val firstDialog = SuspendMemo { resolveFirstDialog(ctx.isReinstall) }
-        val quickSetupPlan = quickSetupPlan(ctx, forceWithAiInput = true)
-        val togglePositionChoice = singleChoiceDataPlugin(OnboardingSingleChoiceDataPlugin.Id.DuckAiNewTabTogglePosition)
-
-        appCoroutineScope.launch(dispatchers.io()) { if (isDuckAiModelChoiceEnabled()) duckAiModelChoice.prefetch() }
-        appCoroutineScope.launch(dispatchers.io()) { togglePositionChoice?.prefetch() }
-
-        val enterAiChatPath: suspend () -> LinearOnboardingTransition = {
-            onboardingStore.setDownloadReason(DownloadReasonSelection.AI_CHAT)
-            SwitchTo(segmentedAiPlan(ctx, togglePositionChoice, showPasswordImport = false))
-        }
-
-        return rootPlan(
-            ctx = ctx,
-            onCompleted = onCompleted,
-            onSkipped = onSkipped,
-            steps = buildList {
-                add(introAnimationStep())
-                add(notificationPermissionStep())
-                add(syncRestoreStep(firstDialog, quickSetupPlan, nextStep = enterAiChatPath))
-                add(initialReinstallUserStep(firstDialog, quickSetupPlan, nextStep = enterAiChatPath))
-                add(initialStep(firstDialog, nextStep = enterAiChatPath))
-            },
-        )
     }
 
     private suspend fun buildCustomAiPlan(
@@ -275,17 +237,29 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         ctx: NewUserOnboardingPlanContext,
         onCompleted: suspend () -> Unit,
         onSkipped: suspend () -> Unit,
+        directPath: DownloadReasonSelection? = null,
     ): LinearOnboardingPlan {
-        onboardingPixelSender.segmentedFlowStarted()
+        if (directPath == null) {
+            onboardingPixelSender.segmentedFlowStarted()
+        }
         val firstDialog = SuspendMemo { resolveFirstDialog(ctx.isReinstall) }
-        val quickSetupPlan = quickSetupPlan(ctx)
-        val showPasswordImport = onboardingPasswordImportExperimentManager.enroll() == OnboardingPasswordImportVariant.TREATMENT
+        val quickSetupPlan = quickSetupPlan(ctx, forceWithAiInput = directPath == DownloadReasonSelection.AI_CHAT)
         val togglePositionChoice = singleChoiceDataPlugin(OnboardingSingleChoiceDataPlugin.Id.DuckAiNewTabTogglePosition)
         val duckAiStateChoice = singleChoiceDataPlugin(OnboardingSingleChoiceDataPlugin.Id.DuckAiState)
 
         // Warms the options up while the user is still several screens away from the step that renders them.
         appCoroutineScope.launch(dispatchers.io()) { if (isDuckAiModelChoiceEnabled()) duckAiModelChoice.prefetch() }
         appCoroutineScope.launch(dispatchers.io()) { togglePositionChoice?.prefetch() }
+
+        // The welcome steps store the reason before firing their clicked pixel, so that click carries it.
+        val afterWelcome: suspend () -> LinearOnboardingTransition = if (directPath == null) {
+            { Advance }
+        } else {
+            {
+                onboardingStore.setDownloadReason(directPath)
+                SwitchTo(segmentedPathPlan(ctx, directPath, togglePositionChoice, duckAiStateChoice, showPasswordImport = false))
+            }
+        }
 
         return rootPlan(
             ctx = ctx,
@@ -294,10 +268,13 @@ class NewUserOnboardingPlanProvider @Inject constructor(
             steps = buildList {
                 add(introAnimationStep())
                 add(notificationPermissionStep())
-                add(syncRestoreStep(firstDialog, quickSetupPlan))
-                add(initialReinstallUserStep(firstDialog, quickSetupPlan))
-                add(initialStep(firstDialog))
-                add(downloadReasonStep(ctx, togglePositionChoice, duckAiStateChoice, showPasswordImport))
+                add(syncRestoreStep(firstDialog, quickSetupPlan, nextStep = afterWelcome))
+                add(initialReinstallUserStep(firstDialog, quickSetupPlan, nextStep = afterWelcome))
+                add(initialStep(firstDialog, nextStep = afterWelcome))
+                if (directPath == null) {
+                    val showPasswordImport = onboardingPasswordImportExperimentManager.enroll() == OnboardingPasswordImportVariant.TREATMENT
+                    add(downloadReasonStep(ctx, togglePositionChoice, duckAiStateChoice, showPasswordImport))
+                }
             },
         )
     }
@@ -574,17 +551,25 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                         onboardingPixelSender.fire(pixelName, OnboardingPixelAction.DownloadReasonClicked(selection))
                         onboardingExperimentMetrics.fireDownloadReasonSelectedMetric(selection)
 
-                        when (selection) {
-                            DownloadReasonSelection.SEARCH -> SwitchTo(segmentedSearchPlan(ctx, showPasswordImport))
-                            DownloadReasonSelection.AI_CHAT -> SwitchTo(segmentedAiPlan(ctx, togglePositionChoice, showPasswordImport))
-                            DownloadReasonSelection.NO_AI -> SwitchTo(segmentedNoAiPlan(ctx, duckAiStateChoice, showPasswordImport))
-                            DownloadReasonSelection.BLOCK_ADS -> SwitchTo(segmentedBlockAdsPlan(ctx, showPasswordImport))
-                        }
+                        SwitchTo(segmentedPathPlan(ctx, selection, togglePositionChoice, duckAiStateChoice, showPasswordImport))
                     }
                     else -> Stay
                 }
             },
         )
+    }
+
+    private suspend fun segmentedPathPlan(
+        ctx: NewUserOnboardingPlanContext,
+        path: DownloadReasonSelection,
+        togglePositionChoice: OnboardingSingleChoiceDataPlugin?,
+        duckAiStateChoice: OnboardingSingleChoiceDataPlugin?,
+        showPasswordImport: Boolean,
+    ): LinearOnboardingPlan = when (path) {
+        DownloadReasonSelection.SEARCH -> segmentedSearchPlan(ctx, showPasswordImport)
+        DownloadReasonSelection.AI_CHAT -> segmentedAiPlan(ctx, togglePositionChoice, showPasswordImport)
+        DownloadReasonSelection.NO_AI -> segmentedNoAiPlan(ctx, duckAiStateChoice, showPasswordImport)
+        DownloadReasonSelection.BLOCK_ADS -> segmentedBlockAdsPlan(ctx, showPasswordImport)
     }
 
     private suspend fun segmentedSearchPlan(ctx: NewUserOnboardingPlanContext, showPasswordImport: Boolean): LinearOnboardingPlan {
