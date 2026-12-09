@@ -25,7 +25,6 @@ import com.duckduckgo.pagetranslation.impl.error.TranslationErrorPresenter
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
-import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import dev.zacsweers.metro.ContributesBinding
@@ -191,7 +190,7 @@ class RealTabTranslation @Inject constructor(
             it.pendingReload = PendingReload(webView?.url)
         }
         if (webView != null) {
-            pixels.fire(PageTranslationPixelNames.SHOW_ORIGINAL)
+            pixels.showOriginal()
             webView.reload()
         }
     }

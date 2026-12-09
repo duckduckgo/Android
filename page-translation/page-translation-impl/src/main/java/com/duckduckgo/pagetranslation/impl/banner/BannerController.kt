@@ -16,7 +16,6 @@
 
 package com.duckduckgo.pagetranslation.impl.banner
 
-import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
@@ -70,7 +69,7 @@ class BannerController(
         val offer = ((state.value as? BannerState.Showing)?.content as? BannerContent.Offer)?.offer ?: return
         if (!onScreen.value || offer.document == lastShownDocument) return
         lastShownDocument = offer.document
-        pixels.fire(PageTranslationPixelNames.OFFER_BANNER_SHOWN, offer.pair)
+        pixels.offerBannerShown(offer.pair)
     }
 
     /**
