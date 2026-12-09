@@ -19,6 +19,7 @@ package com.duckduckgo.autoconsent.impl.handlers
 import android.webkit.WebView
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.autoconsent.api.AutoconsentCallback
+import com.duckduckgo.autoconsent.impl.CpmPerfLogger
 import com.duckduckgo.autoconsent.impl.MessageHandlerPlugin
 import com.duckduckgo.autoconsent.impl.adapters.JSONObjectAdapter
 import com.duckduckgo.autoconsent.impl.pixels.AutoConsentPixel
@@ -41,12 +42,14 @@ class ReportMessageHandlerPlugin @Inject constructor(
     private val autoconsentFeature: AutoconsentFeature,
     private val dispatcherProvider: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
+    private val cpmPerfLogger: CpmPerfLogger,
 ) : MessageHandlerPlugin {
 
     private val moshi by lazy { Moshi.Builder().add(JSONObjectAdapter()).build() }
 
     override fun process(messageType: String, jsonString: String, webView: WebView, autoconsentCallback: AutoconsentCallback) {
         if (supportedTypes.contains(messageType)) {
+            logCpmPerfReport(jsonString, webView)
             appCoroutineScope.launch(dispatcherProvider.main()) {
                 try {
                     val message: ReportMessage = parseMessage(jsonString) ?: return@launch
@@ -81,6 +84,19 @@ class ReportMessageHandlerPlugin @Inject constructor(
     }
 
     override val supportedTypes: List<String> = listOf("report")
+
+    /** CPM rule-count measurement only: logs a `report` that carries the instrumented bundle's `cpmPerf` snapshot. */
+    private fun logCpmPerfReport(jsonString: String, webView: WebView) {
+        if (!jsonString.contains("\"cpmPerf\"")) return
+        cpmPerfLogger.log(
+            mapOf(
+                "kind" to "report",
+                "webViewId" to System.identityHashCode(webView),
+                "receivedAtEpochMs" to cpmPerfLogger.epochMs(),
+            ),
+            rawJson = mapOf("message" to jsonString),
+        )
+    }
 
     private fun parseMessage(jsonString: String): ReportMessage? {
         val jsonAdapter: JsonAdapter<ReportMessage> = moshi.adapter(ReportMessage::class.java)

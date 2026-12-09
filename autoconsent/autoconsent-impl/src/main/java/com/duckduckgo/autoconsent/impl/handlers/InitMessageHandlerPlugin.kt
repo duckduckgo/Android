@@ -23,6 +23,7 @@ import com.duckduckgo.autoconsent.api.AutoconsentCallback
 import com.duckduckgo.autoconsent.api.AutoconsentResult
 import com.duckduckgo.autoconsent.impl.AutoconsentHeuristicModeProvider
 import com.duckduckgo.autoconsent.impl.AutoconsentReloadLoopDetector
+import com.duckduckgo.autoconsent.impl.CpmPerfLogger
 import com.duckduckgo.autoconsent.impl.MessageHandlerPlugin
 import com.duckduckgo.autoconsent.impl.adapters.JSONObjectAdapter
 import com.duckduckgo.autoconsent.impl.cache.AutoconsentSettingsCache
@@ -54,6 +55,7 @@ class InitMessageHandlerPlugin @Inject constructor(
     private val autoconsentPixelManager: AutoconsentPixelManager,
     private val reloadLoopDetector: AutoconsentReloadLoopDetector,
     private val heuristicModeProvider: AutoconsentHeuristicModeProvider,
+    private val cpmPerfLogger: CpmPerfLogger,
 ) : MessageHandlerPlugin {
 
     private val moshi = Moshi.Builder().add(JSONObjectAdapter()).build()
@@ -65,21 +67,42 @@ class InitMessageHandlerPlugin @Inject constructor(
         autoconsentCallback: AutoconsentCallback,
     ) {
         if (supportedTypes.contains(messageType)) {
+            // CPM rule-count measurement only: time the handler from the JS bridge call to the reply call.
+            val cpmStart = cpmPerfLogger.nowMs()
+            val cpmStartEpoch = cpmPerfLogger.epochMs()
+            val cpmTimes = mutableMapOf<String, Any?>()
+            var cpmMessage: InitMessage? = null
+            fun cpmLog(outcome: String, reply: String? = null) {
+                cpmPerfLogger.log(
+                    mapOf(
+                        "kind" to "init",
+                        "outcome" to outcome,
+                        "url" to cpmMessage?.url,
+                        "instanceId" to cpmMessage?.instanceId,
+                        "webViewId" to System.identityHashCode(webView),
+                        "handlerStartEpochMs" to cpmStartEpoch,
+                        "handlerMs" to cpmPerfLogger.nowMs() - cpmStart,
+                    ) + cpmTimes,
+                    measureBytesOf = reply,
+                )
+            }
             appCoroutineScope.launch(dispatcherProvider.io()) {
+                cpmTimes["toIoMs"] = cpmPerfLogger.nowMs() - cpmStart
                 try {
-                    val message: InitMessage = parseMessage(jsonString) ?: return@launch
+                    val message: InitMessage = parseMessage(jsonString) ?: return@launch cpmLog("malformed")
+                    cpmMessage = message
                     val url = message.url
                     val uri = url.toUri()
 
                     if (!uri.isHttp && !uri.isHttps) {
-                        return@launch
+                        return@launch cpmLog("nonHttp")
                     }
 
                     reloadLoopDetector.updateUrl(webView, url)
 
                     if (!settingsRepository.userSetting) {
                         autoconsentPixelManager.fireDailyPixel(AutoConsentPixel.AUTOCONSENT_DISABLED_FOR_SITE_DAILY)
-                        return@launch
+                        return@launch cpmLog("settingOff")
                     }
 
                     autoconsentPixelManager.fireDailyPixel(AutoConsentPixel.AUTOCONSENT_INIT_DAILY)
@@ -96,21 +119,35 @@ class InitMessageHandlerPlugin @Inject constructor(
                         ),
                     )
 
-                    val settings = settingsCache.getSettings() ?: return@launch
+                    val settings = settingsCache.getSettings() ?: return@launch cpmLog("noSettings")
                     val config = buildConfig(settings.disabledCMPs, settings.heuristicPopupSearchTimeout, webView)
-                    val initResp = if (autoconsentFeature.ruleFiltering().isEnabled()) {
+                    val cpmFilterStart = cpmPerfLogger.nowMs()
+                    val ruleFiltering = autoconsentFeature.ruleFiltering().isEnabled()
+                    val initResp = if (ruleFiltering) {
                         InitResp(config = config, rules = filterCompactRules(settings.compactRuleList, url))
                     } else {
                         InitResp(config = config, rules = AutoconsentRuleset(settings.compactRuleList))
                     }
+                    cpmTimes["filterMs"] = cpmPerfLogger.nowMs() - cpmFilterStart
+                    cpmTimes["ruleFiltering"] = ruleFiltering
+                    cpmTimes["sentRuleCount"] = ((initResp.rules.compact as? CompactRules)?.r?.size)
 
+                    val cpmSerializeStart = cpmPerfLogger.nowMs()
                     val response = ReplyHandler.constructReply(getMessage(initResp))
+                    cpmTimes["serializeMs"] = cpmPerfLogger.nowMs() - cpmSerializeStart
 
+                    val cpmMainWaitStart = cpmPerfLogger.nowMs()
                     withContext(dispatcherProvider.main()) {
+                        cpmTimes["mainWaitMs"] = cpmPerfLogger.nowMs() - cpmMainWaitStart
+                        val cpmReplyStart = cpmPerfLogger.nowMs()
                         webView.evaluateJavascript("javascript:$response", null)
+                        cpmTimes["replyCallMs"] = cpmPerfLogger.nowMs() - cpmReplyStart
+                        cpmTimes["handlerMs"] = cpmPerfLogger.nowMs() - cpmStart
                     }
+                    cpmLog("initResp", response)
                 } catch (e: Exception) {
                     logcat { e.localizedMessage }
+                    cpmLog("error")
                 }
             }
         }
@@ -244,6 +281,7 @@ class InitMessageHandlerPlugin @Inject constructor(
     data class InitMessage(
         val type: String,
         val url: String,
+        val instanceId: String?,
     )
 
     data class Config(

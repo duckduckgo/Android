@@ -60,6 +60,7 @@ class RealAutoconsent @Inject constructor(
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatcherProvider: DispatcherProvider,
     @IsMainProcess isMainProcess: Boolean,
+    private val cpmPerfLogger: CpmPerfLogger,
 ) : Autoconsent, PrivacyConfigCallbackPlugin {
 
     private lateinit var autoconsentJs: String
@@ -71,9 +72,29 @@ class RealAutoconsent @Inject constructor(
     }
 
     override fun injectAutoconsent(webView: WebView, url: String) {
-        if (isAutoconsentEnabled() && !urlInUserAllowList(url) && !isAnException(url)) {
-            webView.evaluateJavascript("javascript:${getFunctionsJS()}", null)
+        // CPM rule-count measurement only: log when and whether the bundle is injected.
+        val cpmStartEpoch = cpmPerfLogger.epochMs()
+        val cpmStart = cpmPerfLogger.nowMs()
+        var cpmEvalCallMs: Double? = null
+        val injected = isAutoconsentEnabled() && !urlInUserAllowList(url) && !isAnException(url)
+        val cpmDecisionMs = cpmPerfLogger.nowMs() - cpmStart
+        if (injected) {
+            val js = getFunctionsJS()
+            val cpmEvalStart = cpmPerfLogger.nowMs()
+            webView.evaluateJavascript("javascript:$js", null)
+            cpmEvalCallMs = cpmPerfLogger.nowMs() - cpmEvalStart
         }
+        cpmPerfLogger.log(
+            mapOf(
+                "kind" to "inject",
+                "url" to url,
+                "injected" to injected,
+                "webViewId" to System.identityHashCode(webView),
+                "injectStartEpochMs" to cpmStartEpoch,
+                "decisionMs" to cpmDecisionMs,
+                "evalCallMs" to cpmEvalCallMs,
+            ),
+        )
     }
 
     override fun addJsInterface(webView: WebView, autoconsentCallback: AutoconsentCallback) {
