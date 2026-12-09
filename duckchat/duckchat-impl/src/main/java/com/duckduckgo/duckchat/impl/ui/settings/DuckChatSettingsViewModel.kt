@@ -39,6 +39,7 @@ import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Comman
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.OpenLinkInNewTab
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.OpenShortcutSettings
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.ShowSearchAssistDialog
+import com.duckduckgo.localmodels.api.LocalModels
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.settings.api.HideAiGeneratedImages
 import com.duckduckgo.settings.api.SearchAssistVisibility
@@ -73,6 +74,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
     private val subscriptionOnboardingExperimentMetrics: SubscriptionOnboardingExperimentMetrics,
     private val browserToolsFeature: AiChatBrowserToolsFeature,
     private val duckChatDataStore: DuckChatDataStore,
+    private val localModels: LocalModels,
 ) : ViewModel() {
     private val commandChannel = Channel<Command>(capacity = 1, onBufferOverflow = DROP_OLDEST)
     val commands = commandChannel.receiveAsFlow()
@@ -245,6 +247,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
     fun onOnDeviceAiToggled(checked: Boolean) {
         viewModelScope.launch {
             duckChatDataStore.setOnDeviceAiEnabled(checked)
+            if (checked) localModels.setUp() else localModels.remove()
         }
     }
 
