@@ -92,6 +92,7 @@
 
                 <com.duckduckgo.common.ui.view.button.DaxButtonSecondary
                     android:id="@+id/shareButton"
+                    android:theme="?attr/syncQrCodeButtonTheme"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/keyline_3"
@@ -107,6 +108,7 @@
 
                 <com.duckduckgo.common.ui.view.button.DaxButtonSecondary
                     android:id="@+id/copyCodeButton"
+                    android:theme="?attr/syncQrCodeButtonTheme"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="@dimen/keyline_5"

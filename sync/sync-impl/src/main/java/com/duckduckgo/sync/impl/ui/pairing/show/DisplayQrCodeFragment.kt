@@ -17,6 +17,7 @@
 package com.duckduckgo.sync.impl.ui.pairing.show
 
 import android.os.Bundle
+import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -128,7 +129,12 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
-        _binding = FragmentDisplayQrCodeBinding.inflate(inflater, container, false)
+        val layoutInflater = if (isTabPage) {
+            inflater.cloneInContext(ContextThemeWrapper(inflater.context, R.style.ThemeOverlay_Sync_QrCodeTab))
+        } else {
+            inflater
+        }
+        _binding = FragmentDisplayQrCodeBinding.inflate(layoutInflater, container, false)
         return binding.root
     }
 
