@@ -80,7 +80,7 @@ class TabMenusTest {
 
         states.value = SessionState.Translated
 
-        assertEquals(TranslationMenuViewState.ShowOriginal(showDot = false), tabMenus.visibleViewState.value)
+        assertEquals(TranslationMenuViewState.ShowOriginal(), tabMenus.visibleViewState.value)
     }
 
     @Test
@@ -192,7 +192,7 @@ class TabMenusTest {
         attached("A", SessionState.Translated)
         attached("B")
 
-        assertEquals(TranslationMenuViewState.ShowOriginal(showDot = false), tabMenus.viewState("A").first())
+        assertEquals(TranslationMenuViewState.ShowOriginal(), tabMenus.viewState("A").first())
         assertEquals(translate, tabMenus.viewState("B").first())
         assertEquals(TranslationMenuViewState.Hidden, tabMenus.viewState("C").first())
     }
@@ -204,7 +204,7 @@ class TabMenusTest {
 
         old.onDetached()
 
-        assertEquals(TranslationMenuViewState.ShowOriginal(showDot = false), tabMenus.viewState("A").first())
+        assertEquals(TranslationMenuViewState.ShowOriginal(), tabMenus.viewState("A").first())
     }
 
     @Test
