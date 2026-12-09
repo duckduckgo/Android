@@ -32,7 +32,9 @@ import com.duckduckgo.app.tabs.model.PageTitleFetcher
 import com.duckduckgo.app.tabs.model.TabAtomicOperations
 import com.duckduckgo.app.tabs.model.TabDataRepository
 import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.app.tabs.model.awaitTabDatabaseOperation
 import com.duckduckgo.app.tabs.store.TabSwitcherDataStore
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.FireMode
 import com.duckduckgo.browsermode.api.RegularMode
 import com.duckduckgo.common.utils.CurrentTimeProvider
@@ -40,6 +42,7 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckAiPageContextLifecycle
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStatePublisher
+import com.duckduckgo.duckchat.impl.store.ContextualTabLookup
 import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
@@ -47,6 +50,7 @@ import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.firstOrNull
 
 @ContributesTo(AppScope::class)
 @BindingContainer
@@ -66,6 +70,24 @@ abstract class TabRepositoryModule {
     companion object {
 
         @Provides
+        fun provideContextualTabLookup(
+            @RegularMode regularTabs: TabsDao,
+            @FireMode fireTabs: Lazy<TabsDao>,
+        ): ContextualTabLookup = object : ContextualTabLookup {
+            override suspend fun contains(tabId: String, mode: BrowserMode): Boolean = awaitTabDatabaseOperation {
+                val tabs = if (mode == BrowserMode.REGULAR) regularTabs else fireTabs.value
+                tabs.tab(tabId) != null
+            }
+
+            override suspend fun missingTabs(tabIds: Set<String>): Set<String> {
+                if (tabIds.isEmpty()) return emptySet()
+                val unmatchedIds = tabIds - regularTabs.flowAllTabIds().firstOrNull().orEmpty().toSet()
+                if (unmatchedIds.isEmpty()) return emptySet()
+                return unmatchedIds - fireTabs.value.flowAllTabIds().firstOrNull().orEmpty().toSet()
+            }
+        }
+
+        @Provides
         @SingleIn(AppScope::class)
         @RegularMode
         fun provideRegularTabRepository(
@@ -78,7 +100,7 @@ abstract class TabRepositoryModule {
             @AppCoroutineScope appCoroutineScope: CoroutineScope,
             dispatchers: DispatcherProvider,
             adClickManager: AdClickManager,
-            webViewSessionStorage: WebViewSessionStorage,
+            @RegularMode webViewSessionStorage: WebViewSessionStorage,
             tabManagerFeatureFlags: TabManagerFeatureFlags,
             duckChatContextualDataStore: DuckChatContextualDataStore,
             tabVisitedSitesRepository: TabVisitedSitesRepository,
@@ -103,6 +125,7 @@ abstract class TabRepositoryModule {
             nativeInputStatePublisher = nativeInputStatePublisher,
             duckAiTabSessionRepository = duckAiTabSessionRepository,
             pageTitleFetcher = pageTitleFetcher,
+            browserMode = BrowserMode.REGULAR,
             pageContextJSHelper = pageContextJSHelper,
         )
 
@@ -119,7 +142,7 @@ abstract class TabRepositoryModule {
             @AppCoroutineScope appCoroutineScope: CoroutineScope,
             dispatchers: DispatcherProvider,
             adClickManager: AdClickManager,
-            webViewSessionStorage: WebViewSessionStorage,
+            @FireMode webViewSessionStorage: WebViewSessionStorage,
             tabManagerFeatureFlags: TabManagerFeatureFlags,
             duckChatContextualDataStore: DuckChatContextualDataStore,
             tabVisitedSitesRepository: TabVisitedSitesRepository,
@@ -144,6 +167,7 @@ abstract class TabRepositoryModule {
             nativeInputStatePublisher = nativeInputStatePublisher,
             duckAiTabSessionRepository = duckAiTabSessionRepository,
             pageTitleFetcher = pageTitleFetcher,
+            browserMode = BrowserMode.FIRE,
             pageContextJSHelper = pageContextJSHelper,
         )
     }

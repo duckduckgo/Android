@@ -51,7 +51,7 @@ class ImportGoogleBookmarksViewModelTest {
 
     private val promotionPlugins = mutableListOf<BookmarksImportScreenPromotionPlugin>()
 
-    private val testee = createViewModel(isRedesignEnabled = false)
+    private val testee = createViewModel()
 
     @Test
     fun `when created then journey started with launch source`() {
@@ -97,11 +97,11 @@ class ImportGoogleBookmarksViewModelTest {
     }
 
     @Test
-    fun `when web flow finished with success and redesign enabled then waiting kept until promo decided`() {
+    fun `when web flow finished with success then waiting kept until promo decided`() {
         val decision = CompletableDeferred<Boolean>()
         val plugin = FakePromotionPlugin { decision.await() }
         promotionPlugins += plugin
-        val testee = createViewModel(isRedesignEnabled = true)
+        val testee = createViewModel()
         testee.onWaitingForExportStarted()
 
         testee.onWebFlowFinished(ImportGoogleBookmarkResult.Success(importedCount = 10))
@@ -120,7 +120,7 @@ class ImportGoogleBookmarksViewModelTest {
         val first = FakePromotionPlugin { true }
         val second = FakePromotionPlugin { true }
         promotionPlugins += listOf(skipped, first, second)
-        val testee = createViewModel(isRedesignEnabled = true)
+        val testee = createViewModel()
 
         testee.onWebFlowFinished(ImportGoogleBookmarkResult.Success(importedCount = 10))
 
@@ -131,7 +131,7 @@ class ImportGoogleBookmarksViewModelTest {
     @Test
     fun `when no promo eligible then success shown without promo`() {
         promotionPlugins += FakePromotionPlugin { false }
-        val testee = createViewModel(isRedesignEnabled = true)
+        val testee = createViewModel()
 
         testee.onWebFlowFinished(ImportGoogleBookmarkResult.Success(importedCount = 10))
 
@@ -141,7 +141,7 @@ class ImportGoogleBookmarksViewModelTest {
     @Test
     fun `when promo not decided in time then success shown without promo`() = runTest {
         promotionPlugins += FakePromotionPlugin { awaitCancellation() }
-        val testee = createViewModel(isRedesignEnabled = true)
+        val testee = createViewModel()
         testee.onWaitingForExportStarted()
         testee.onWebFlowFinished(ImportGoogleBookmarkResult.Success(importedCount = 10))
         assertEquals(ViewMode.WaitingForExport, testee.viewState.value.viewMode)
@@ -149,17 +149,6 @@ class ImportGoogleBookmarksViewModelTest {
         advanceTimeBy(ImportGoogleBookmarksViewModel.PROMO_TIMEOUT + 1.milliseconds)
 
         assertEquals(ViewMode.Success(importedCount = 10, promo = null), testee.viewState.value.viewMode)
-    }
-
-    @Test
-    fun `when web flow finished with success and redesign disabled then promos not asked`() {
-        val plugin = FakePromotionPlugin { true }
-        promotionPlugins += plugin
-
-        testee.onWebFlowFinished(ImportGoogleBookmarkResult.Success(importedCount = 10))
-
-        assertEquals(ViewMode.Success(importedCount = 10, promo = null), testee.viewState.value.viewMode)
-        assertTrue(plugin.requests.isEmpty())
     }
 
     @Test
@@ -293,11 +282,8 @@ class ImportGoogleBookmarksViewModelTest {
         }
     }
 
-    private fun createViewModel(
-        isRedesignEnabled: Boolean,
-    ) = ImportGoogleBookmarksViewModel(
+    private fun createViewModel() = ImportGoogleBookmarksViewModel(
         params = BookmarksImportParams(launchSource = "bookmarks_screen"),
-        isRedesignEnabled = isRedesignEnabled,
         importJourney = mockImportJourney,
         promotionPlugins = object : PluginPoint<BookmarksImportScreenPromotionPlugin> {
             override fun getPlugins() = promotionPlugins

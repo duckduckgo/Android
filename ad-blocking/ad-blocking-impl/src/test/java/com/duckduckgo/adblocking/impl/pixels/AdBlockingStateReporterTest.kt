@@ -20,9 +20,9 @@ import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_STATE_DAILY
 import com.duckduckgo.adblocking.impl.domain.AdBlockingState
 import com.duckduckgo.adblocking.impl.domain.AdBlockingStatusChecker
-import com.duckduckgo.adblocking.impl.segmentskip.SegmentSkip
 import com.duckduckgo.adblocking.impl.segmentskip.SegmentSkipFeature
 import com.duckduckgo.adblocking.impl.segmentskip.SegmentSkipMode
+import com.duckduckgo.adblocking.impl.segmentskip.SegmentSkipUserPreferences
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -45,21 +45,22 @@ class AdBlockingStateReporterTest {
     private val pixel: Pixel = mock()
     private val owner: LifecycleOwner = mock()
 
-    private val segmentSkip: SegmentSkip = mock()
+    private val preferences: SegmentSkipUserPreferences = mock()
     private val feature = FakeFeatureToggleFactory.create(SegmentSkipFeature::class.java, ioDispatcher = coroutineRule.testDispatcher)
-    private val reporter = AdBlockingStateReporter(statusChecker, pixel, segmentSkip, feature, coroutineRule.testScope)
+    private val reporter = AdBlockingStateReporter(statusChecker, pixel, preferences, feature, coroutineRule.testScope)
 
     @org.junit.Before
     fun setup() {
         feature.self().setRawStoredState(Toggle.State(remoteEnableState = true))
         feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = true))
-        whenever(segmentSkip.modeFlow()).thenReturn(flowOf(SegmentSkipMode.OFF))
+        whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.OFF))
+        whenever(preferences.consentFlow()).thenReturn(flowOf(false))
     }
 
     @Test
     fun whenGateClosedThenSavedSkipIsReportedOff() {
         feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
-        whenever(segmentSkip.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
+        whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
         whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
         whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
 
@@ -68,14 +69,42 @@ class AdBlockingStateReporterTest {
 
         verify(pixel).fire(
             AD_BLOCKING_STATE_DAILY,
-            parameters = mapOf("segment_skip_status" to "off", "is_enabled" to "true", "user_opted_in" to "false"),
+            parameters = mapOf(
+                "segment_skip_status" to "off",
+                "is_enabled" to "true",
+                "user_opted_in" to "false",
+                "segment_skip_analytics_enabled" to "false",
+            ),
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenOnlySoftLaunchEnabledThenSavedSkipIsReported() {
+        feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
+        feature.softLaunchEnabled().setRawStoredState(Toggle.State(remoteEnableState = true))
+        whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
+        whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
+        whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
+
+        reporter.onResume(owner)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(pixel).fire(
+            AD_BLOCKING_STATE_DAILY,
+            parameters = mapOf(
+                "segment_skip_status" to "skip",
+                "is_enabled" to "true",
+                "user_opted_in" to "false",
+                "segment_skip_analytics_enabled" to "false",
+            ),
             type = Pixel.PixelType.Daily(),
         )
     }
 
     @Test
     fun whenGateOpenThenSavedSkipIsReported() {
-        whenever(segmentSkip.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
+        whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
         whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
         whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
 
@@ -84,7 +113,12 @@ class AdBlockingStateReporterTest {
 
         verify(pixel).fire(
             AD_BLOCKING_STATE_DAILY,
-            parameters = mapOf("segment_skip_status" to "skip", "is_enabled" to "true", "user_opted_in" to "false"),
+            parameters = mapOf(
+                "segment_skip_status" to "skip",
+                "is_enabled" to "true",
+                "user_opted_in" to "false",
+                "segment_skip_analytics_enabled" to "false",
+            ),
             type = Pixel.PixelType.Daily(),
         )
     }
@@ -99,7 +133,12 @@ class AdBlockingStateReporterTest {
 
         verify(pixel).fire(
             AD_BLOCKING_STATE_DAILY,
-            parameters = mapOf("segment_skip_status" to "off", "is_enabled" to "true", "user_opted_in" to "true"),
+            parameters = mapOf(
+                "segment_skip_status" to "off",
+                "is_enabled" to "true",
+                "user_opted_in" to "true",
+                "segment_skip_analytics_enabled" to "false",
+            ),
             type = Pixel.PixelType.Daily(),
         )
     }
@@ -114,7 +153,12 @@ class AdBlockingStateReporterTest {
 
         verify(pixel).fire(
             AD_BLOCKING_STATE_DAILY,
-            parameters = mapOf("segment_skip_status" to "off", "is_enabled" to "true", "user_opted_in" to "false"),
+            parameters = mapOf(
+                "segment_skip_status" to "off",
+                "is_enabled" to "true",
+                "user_opted_in" to "false",
+                "segment_skip_analytics_enabled" to "false",
+            ),
             type = Pixel.PixelType.Daily(),
         )
     }
@@ -129,7 +173,12 @@ class AdBlockingStateReporterTest {
 
         verify(pixel).fire(
             AD_BLOCKING_STATE_DAILY,
-            parameters = mapOf("segment_skip_status" to "off", "is_enabled" to "true", "user_opted_in" to "false"),
+            parameters = mapOf(
+                "segment_skip_status" to "off",
+                "is_enabled" to "true",
+                "user_opted_in" to "false",
+                "segment_skip_analytics_enabled" to "false",
+            ),
             type = Pixel.PixelType.Daily(),
         )
     }
@@ -144,7 +193,12 @@ class AdBlockingStateReporterTest {
 
         verify(pixel).fire(
             AD_BLOCKING_STATE_DAILY,
-            parameters = mapOf("segment_skip_status" to "off", "is_enabled" to "false", "user_opted_in" to "true"),
+            parameters = mapOf(
+                "segment_skip_status" to "off",
+                "is_enabled" to "false",
+                "user_opted_in" to "true",
+                "segment_skip_analytics_enabled" to "false",
+            ),
             type = Pixel.PixelType.Daily(),
         )
     }
@@ -159,7 +213,104 @@ class AdBlockingStateReporterTest {
 
         verify(pixel).fire(
             AD_BLOCKING_STATE_DAILY,
-            parameters = mapOf("segment_skip_status" to "off", "is_enabled" to "false", "user_opted_in" to "false"),
+            parameters = mapOf(
+                "segment_skip_status" to "off",
+                "is_enabled" to "false",
+                "user_opted_in" to "false",
+                "segment_skip_analytics_enabled" to "false",
+            ),
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenGateOpenAndSkipWithConsentThenAnalyticsEnabled() {
+        whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
+        whenever(preferences.consentFlow()).thenReturn(flowOf(true))
+        whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
+        whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
+
+        reporter.onResume(owner)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(pixel).fire(
+            AD_BLOCKING_STATE_DAILY,
+            parameters = mapOf(
+                "segment_skip_status" to "skip",
+                "is_enabled" to "true",
+                "user_opted_in" to "false",
+                "segment_skip_analytics_enabled" to "true",
+            ),
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenGateClosedAndConsentThenAnalyticsDisabled() {
+        feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
+        feature.softLaunchEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
+        whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
+        whenever(preferences.consentFlow()).thenReturn(flowOf(true))
+        whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
+        whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
+
+        reporter.onResume(owner)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(pixel).fire(
+            AD_BLOCKING_STATE_DAILY,
+            parameters = mapOf(
+                "segment_skip_status" to "off",
+                "is_enabled" to "true",
+                "user_opted_in" to "false",
+                "segment_skip_analytics_enabled" to "false",
+            ),
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenOnlySoftLaunchEnabledAndConsentThenAnalyticsEnabled() {
+        feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
+        feature.softLaunchEnabled().setRawStoredState(Toggle.State(remoteEnableState = true))
+        whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
+        whenever(preferences.consentFlow()).thenReturn(flowOf(true))
+        whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
+        whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
+
+        reporter.onResume(owner)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(pixel).fire(
+            AD_BLOCKING_STATE_DAILY,
+            parameters = mapOf(
+                "segment_skip_status" to "skip",
+                "is_enabled" to "true",
+                "user_opted_in" to "false",
+                "segment_skip_analytics_enabled" to "true",
+            ),
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenGateOpenAndAskWithoutConsentThenAnalyticsDisabled() {
+        whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_ASK))
+        whenever(preferences.consentFlow()).thenReturn(flowOf(false))
+        whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
+        whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
+
+        reporter.onResume(owner)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(pixel).fire(
+            AD_BLOCKING_STATE_DAILY,
+            parameters = mapOf(
+                "segment_skip_status" to "ask",
+                "is_enabled" to "true",
+                "user_opted_in" to "false",
+                "segment_skip_analytics_enabled" to "false",
+            ),
             type = Pixel.PixelType.Daily(),
         )
     }

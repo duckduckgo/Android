@@ -20,7 +20,6 @@ import android.annotation.SuppressLint
 import android.text.Editable
 import android.view.View
 import android.widget.ImageView
-import androidx.annotation.DrawableRes
 import androidx.appcompat.widget.Toolbar
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.postDelayed
@@ -43,6 +42,7 @@ import com.duckduckgo.app.browser.webview.BottomOmnibarBrowserContainerLayoutBeh
 import com.duckduckgo.app.global.model.PrivacyShield
 import com.duckduckgo.app.trackerdetection.model.Entity
 import com.duckduckgo.common.ui.view.KeyboardAwareEditText
+import com.duckduckgo.common.ui.view.bindIncognitoKeyboard
 import com.duckduckgo.common.ui.view.gone
 import com.duckduckgo.common.ui.view.hide
 import com.duckduckgo.common.ui.view.hideKeyboard
@@ -53,6 +53,9 @@ import com.duckduckgo.common.utils.extensions.replaceTextChangedListener
 import com.duckduckgo.common.utils.text.TextChangedWatcher
 import com.google.android.material.appbar.AppBarLayout.GONE
 import com.google.android.material.appbar.AppBarLayout.VISIBLE
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import logcat.logcat
 
 @SuppressLint("ClickableViewAccessibility")
@@ -82,6 +85,8 @@ class Omnibar(
         fun onDuckChatButtonPressed(anchor: View)
 
         fun onDuckAISidebarButtonPressed()
+
+        fun onDuckAiBackButtonPressed()
     }
 
     interface FindInPageListener {
@@ -239,12 +244,15 @@ class Omnibar(
             omnibarView.isUiLocked = value
         }
 
-    var viewMode: ViewMode = ViewMode.Browser(null)
-        private set
+    private val _viewMode = MutableStateFlow<ViewMode>(ViewMode.Browser(null))
+    val viewModeFlow: StateFlow<ViewMode> = _viewMode.asStateFlow()
+
+    val viewMode: ViewMode
+        get() = _viewMode.value
 
     fun setViewMode(newViewMode: ViewMode) {
         logcat { "Omnibar: setViewMode $newViewMode" }
-        viewMode = newViewMode
+        _viewMode.value = newViewMode
         when (newViewMode) {
             ViewMode.Error -> {
                 omnibarView.decorate(Mode(newViewMode))
@@ -292,7 +300,11 @@ class Omnibar(
         omnibarView.disableViewStateSaving()
     }
 
-    fun configureFindInPage(listener: FindInPageListener) {
+    fun configureFindInPage(
+        listener: FindInPageListener,
+        isIncognitoKeyboardEnabled: () -> Boolean,
+    ) {
+        findInPage.findInPageInput.bindIncognitoKeyboard(isIncognitoKeyboardEnabled)
         // we could move this to the layout once the refactor is do
         findInPage.findInPageInput.setOnFocusChangeListener { _, hasFocus ->
             listener.onFocusChanged(hasFocus, findInPage.findInPageInput.text.toString())
@@ -428,7 +440,7 @@ class Omnibar(
         omnibarView.setDraftTextIfNtpOrSerp(query)
     }
 
-    fun configureBrowserMenuIcon(@DrawableRes resId: Int) {
-        omnibarView.setMenuIcon(resId)
+    fun setMenuHighlighted(highlighted: Boolean) {
+        omnibarView.setMenuHighlighted(highlighted)
     }
 }

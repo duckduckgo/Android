@@ -85,18 +85,6 @@ class DataClearing @Inject constructor(
 ) : ManualDataClearing, AutomaticDataClearing {
 
     override suspend fun clearSingleTabData(tabId: String, replaceCurrentTab: Boolean, browserMode: BrowserMode): ClearDataResult {
-        suspend fun clearContextualChatDataIfNeeded(tabId: String) {
-            val isDuckAiChatHistoryClearingEnabled = fireDataStore.getManualClearOptions()
-                .contains(FireClearOption.DUCKAI_CHATS)
-
-            if (isDuckAiChatHistoryClearingEnabled) {
-                val contextualTabChatUrl = contextualDataStore.getTabChatUrl(tabId)
-                clearDuckAiChatIfNeeded(contextualTabChatUrl, browserMode)
-
-                contextualDataStore.clearTabChatUrl(tabId)
-            }
-        }
-
         logcat { "Performing single tab clear for tab: $tabId in mode: $browserMode" }
 
         val tabRepository = tabRepositoryProvider.forMode(browserMode)
@@ -114,6 +102,11 @@ class DataClearing @Inject constructor(
             }
         }
         val tabUrl = tabRepository.getTab(tabId)?.url
+        val contextualTabChatUrl = if (FireClearOption.DUCKAI_CHATS in fireDataStore.getManualClearOptions()) {
+            contextualDataStore.getTabChatUrl(tabId)
+        } else {
+            null
+        }
 
         // Reset this tab's URL before dispatching the chat clear: the tabs-cleanup plugin matches
         // tabs by chatID, and we don't want this tab caught by that match — it stays open with a
@@ -126,7 +119,7 @@ class DataClearing @Inject constructor(
         }
 
         clearDuckAiChatIfNeeded(tabUrl, browserMode)
-        clearContextualChatDataIfNeeded(tabId)
+        clearDuckAiChatIfNeeded(contextualTabChatUrl, browserMode)
         navigationHistory.removeHistoryForTab(tabId)
 
         logcat { "Single tab clear completed for tab: $tabId" }
@@ -158,7 +151,6 @@ class DataClearing @Inject constructor(
     }
 
     private suspend fun clearDuckAiChatIfNeeded(tabUrl: String?, browserMode: BrowserMode) {
-        logcat { "clearDuckAiChatIfNeeded url=$tabUrl mode=$browserMode" }
         if (tabUrl == null) return
         dataClearingTrigger.clearData(setOf(ClearableData.DuckChats.SelectedForMode(setOf(tabUrl), browserMode)))
     }

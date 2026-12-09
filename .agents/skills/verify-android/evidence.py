@@ -20,10 +20,9 @@ HEIGHT = 720  # legible at full size, small enough to upload
 
 def java():
     """The JDK verify.sh builds with, so drawing needs nothing an Android build doesn't."""
-    for home in (os.environ.get("JAVA_HOME_21"), "/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home",
-                 os.environ.get("JAVA_HOME")):
-        if home and (Path(home) / "bin" / "java").is_file():
-            return str(Path(home) / "bin" / "java")
+    p = subprocess.run([str(SKILL / "verify.sh"), "jdk"], capture_output=True, text=True)
+    if p.returncode == 0 and (Path(p.stdout.strip()) / "bin" / "java").is_file():
+        return str(Path(p.stdout.strip()) / "bin" / "java")
     return shutil.which("java")
 
 
@@ -35,7 +34,7 @@ def compose(jobs):
         return {}
     exe = java()
     if not exe:
-        return {out: "no java found (JDK 21 at JAVA_HOME_21 or on PATH)" for out in wanted}
+        return {out: "no java found (no JDK 21 for verify.sh jdk, and none on PATH)" for out in wanted}
     with tempfile.NamedTemporaryFile("w", suffix=".tsv", delete=False) as f:
         f.write("".join("\t".join(map(str, j)) + "\n" for j in jobs))
     try:

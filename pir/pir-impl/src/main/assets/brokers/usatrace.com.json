@@ -1,7 +1,7 @@
 {
   "name": "USA Trace",
   "url": "usatrace.com",
-  "version": "0.9.2",
+  "version": "0.10.0",
   "parent": "peoplefinders.com",
   "addedDatetime": 1674540000000,
   "optOutUrl": "https://www.usatrace.com/contact-us/",
@@ -10,7 +10,7 @@
       "name": "Quick People Trace",
       "url": "quickpeopletrace.com",
       "addedAt": 1791559037961,
-      "removedAt": null
+      "removedAt": 1796212838035
     }
   ],
   "steps": [
@@ -64,5 +64,5 @@
     "maintenanceScan": 120,
     "maxAttempts": -1
   },
-  "removedAt": null
+  "removedAt": 1796212838035
 }

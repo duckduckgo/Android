@@ -365,6 +365,12 @@ interface SubscriptionsFeature {
     fun notificationsPermissionMessaging(): Toggle
 
     /**
+     * Kill switch for the notifications denied dialog JS messaging
+     */
+    @Toggle.DefaultValue(defaultValue = DefaultFeatureValue.TRUE)
+    fun notificationsDeniedDialogMessaging(): Toggle
+
+    /**
      * When enabled, the Partnerships Hub entry point is shown in Settings.
      * The flag settings carry the hub URL to open.
      */
@@ -431,10 +437,31 @@ interface SubscriptionsFeature {
     fun stripeTierOptionsByCountry(): Toggle
 
     /**
-     * When enabled, Play subscribers see an option to undo a cancellation
+     * When enabled, Play subscribers in any language see an option to undo a cancellation
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
-    fun undoSubscriptionCancellation(): Toggle
+    fun undoSubscriptionCancellationAllLanguages(): Toggle
+
+    /**
+     * When enabled, the app keeps a backup refresh token and tries it before the Play Store when the backend
+     * rejects the main refresh token.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun backupRefreshToken(): Toggle
+
+    /**
+     * When enabled, the main process connects the Play Billing client before querying purchases for a store login
+     * (token refresh recovery and restore from the Play Store), instead of giving up when the client is not connected yet.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun connectBillingBeforeQueryingPurchases(): Toggle
+
+    /**
+     * When enabled, eligible Play subscribers see "Cancel Subscription" in Subscription Settings, which opens the
+     * cancellation flow before the Play Store
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun subscriptionCancellationFlow(): Toggle
 
     enum class PerformanceOptimizedPaywallsCohorts(override val cohortName: String) : CohortName {
         CONTROL("control"),

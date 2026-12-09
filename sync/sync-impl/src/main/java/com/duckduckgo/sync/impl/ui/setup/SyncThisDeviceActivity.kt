@@ -19,8 +19,8 @@ package com.duckduckgo.sync.impl.ui.setup
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.addCallback
 import androidx.activity.viewModels
-import androidx.core.content.IntentCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -36,7 +36,6 @@ import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.auth.AuthPromptRenderer
 import com.duckduckgo.sync.impl.databinding.ActivitySyncThisDeviceBinding
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
 import com.duckduckgo.sync.impl.ui.pairing.SyncPairingResult
 import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeContract
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceContract.Companion.RESULT_DEVICE_BACKED_UP
@@ -67,7 +66,7 @@ class SyncThisDeviceActivity : DuckDuckGoActivity() {
     lateinit var vmFactory: SyncThisDeviceViewModel.Factory
 
     private val launchSource
-        get() = requireNotNull(IntentCompat.getSerializableExtra(intent, LAUNCH_SOURCE_EXTRA_KEY, SyncLaunchSource::class.java)) {
+        get() = requireNotNull(intent.getStringExtra(LAUNCH_SOURCE_EXTRA_KEY)) {
             "Missing intent extra: '$LAUNCH_SOURCE_EXTRA_KEY'"
         }
 
@@ -88,7 +87,7 @@ class SyncThisDeviceActivity : DuckDuckGoActivity() {
                 finish()
             }
 
-            is ReadSyncCodeContract.Output.Dismissed -> Unit
+            is ReadSyncCodeContract.Output.Dismissed -> viewModel.onPairingDismissed()
         }
     }
 
@@ -100,6 +99,7 @@ class SyncThisDeviceActivity : DuckDuckGoActivity() {
         configureEdgeToEdgeInsets()
 
         configureToolbar()
+        configureBackNavigation()
         configureSyncWithAnotherCta()
         configureSyncWithThisCta()
 
@@ -172,6 +172,12 @@ class SyncThisDeviceActivity : DuckDuckGoActivity() {
         }
     }
 
+    private fun configureBackNavigation() {
+        onBackPressedDispatcher.addCallback(this) {
+            viewModel.onCloseClicked()
+        }
+    }
+
     private fun configureSyncWithAnotherCta() {
         binding.syncWithAnotherDeviceButton.setOnClickListener {
             viewModel.onSyncWithAnotherDeviceClicked()
@@ -213,7 +219,7 @@ class SyncThisDeviceActivity : DuckDuckGoActivity() {
 
         fun intent(
             context: Context,
-            launchSource: SyncLaunchSource,
+            launchSource: String,
             isAuthRequired: Boolean,
         ): Intent {
             return Intent(context, SyncThisDeviceActivity::class.java).apply {

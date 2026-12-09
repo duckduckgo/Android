@@ -30,6 +30,7 @@ import com.duckduckgo.browsermode.api.FireMode
 import com.duckduckgo.browsermode.api.RegularMode
 import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
@@ -99,5 +100,6 @@ class BrowserModeActivityModule {
         pixel: Pixel,
         customTabDetector: CustomTabDetector,
         activityMode: BrowserMode,
-    ): LongPressHandler = WebViewLongPressHandler(context, pixel, customTabDetector, activityMode)
+        duckAiAskActions: DuckAiAskActions,
+    ): LongPressHandler = WebViewLongPressHandler(context, pixel, customTabDetector, activityMode, duckAiAskActions)
 }
