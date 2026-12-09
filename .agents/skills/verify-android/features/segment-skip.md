@@ -32,7 +32,9 @@ Behaviour:
 - `segment-skip-state-pixel`: `adBlocking_state_daily` carries `segment_skip_status` (`ask`, `skip`, or `off` when the
   mode is Never or both sub-flags are off) next to `is_enabled` and `user_opted_in`. It reports the Segment Skip mode
   even with **Block Ads on YouTube** off (`is_enabled=false`, `segment_skip_status=skip` was seen); whether that's
-  intended is open.
+  intended is open. `segment_skip_analytics_enabled` is `true` only while Segment Skip is available, the mode isn't
+  Never, and the user consented to its telemetry (picked a mode while the consent notice showed); with both sub-flags
+  off it is `false` even though the consent stays saved, and it reads `true` again once a sub-flag is back on.
 - `segment-skip-settings`: the picker offers **Always**, **Ask to Skip**, **Never**, **Cancel** and **Save**; Save
   updates the row and fires `adBlocking_segmentSkip_settings_updated_count`, the choice persists when Ad Blocking is
   reopened, and Cancel keeps the saved mode. Saving Never withdraws consent, so the consent notice hides.
@@ -106,11 +108,22 @@ Read state with one `web eval` that works on both players:
   `adb shell run-as com.duckduckgo.mobile.android.debug rm files/sponsor-prefixes.bin`; after a relaunch it stays
   absent until the user picks a mode, then downloads within a few seconds. Delete `local.properties` when done, or
   every later `$V build` from that checkout carries the patch.
+- **Switching flags while keeping app data:** build one APK per patch (for example the soft-launch patch and one with
+  both sub-flags `disabled`) and `adb install -r -d` one over the other. Two things stop the new patch from landing on
+  its own. The app only saves a fetched config with a higher version (`PrivacyConfigPersister.kt`, logcat `Should
+  persist privacy config: false`), so after each install send the internal `RESET` broadcast
+  (`privacy-config/privacy-config-internal/README.md`) and wait for `CONFIG_OVERRIDE_RESET`; the patch still applies to
+  that download. And the feature's toggles aren't re-read while its remote `hash` is unchanged (`compareAndSetHash` in
+  the generated toggle store), so give each patch its own
+  `{ "op": "add", "path": "/features/segmentSkip/hash", "value": "verify-<name>" }`. With both, the row hides with
+  both sub-flags off and comes back with the saved mode when one is on again.
 - **State pixel:** the debug build logs `V RxBasedPixel: Pixel sent: adBlocking_state_daily with params: {...}`. It is
   daily: to fire it again, force-stop the app, pull `databases/pixels.db` with its `-wal` and `-shm` through
   `run-as ... cat` (the emulator image has no `sqlite3`), run `DELETE FROM daily_pixels_fired WHERE
   name='adBlocking_state_daily'` and `PRAGMA wal_checkpoint(TRUNCATE)` on the Mac, push it back through
-  `/data/local/tmp` with `run-as cp`, delete the device's `-wal` and `-shm`, and relaunch.
+  `/data/local/tmp` with `run-as cp`, delete the device's `-wal` and `-shm`, and relaunch. To see
+  `segment_skip_analytics_enabled=true`, use the soft-launch build: the default `mvpEnabled` mode is chosen without the
+  notice, so no consent is saved.
 - **Default mode and dataset:** on cleared data (`$V reset`, or ask first on the user's device), Ad Blocking's row reads
   **Ask to Skip** (`$V text secondaryText`) and `$V assert not-visible id:segmentSkipDisclaimer`. Poll
   `adb shell run-as com.duckduckgo.mobile.android.debug ls -l files/` until `sponsor-prefixes.bin` is listed.
