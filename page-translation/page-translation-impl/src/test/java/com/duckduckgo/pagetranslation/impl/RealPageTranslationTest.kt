@@ -43,7 +43,7 @@ class RealPageTranslationTest {
 
         assertSame(webView, attachedWebView.webView)
         inOrder(tabTranslation, messaging) {
-            verify(tabTranslation).onWebViewAttached()
+            verify(tabTranslation).onWebViewAttached("tab")
             verify(messaging).register(webView)
         }
     }

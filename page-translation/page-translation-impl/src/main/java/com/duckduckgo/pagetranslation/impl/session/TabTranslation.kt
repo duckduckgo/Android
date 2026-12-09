@@ -81,9 +81,9 @@ interface TabTranslation {
     @MainThread
     fun onNavigationStarted()
 
-    /** The tab attached a new WebView, whose navigations owe nothing to the previous one's. Ends the current session. */
+    /** The tab [tabId] attached a new WebView, whose navigations owe nothing to the previous one's. Ends the current session. */
     @MainThread
-    fun onWebViewAttached()
+    fun onWebViewAttached(tabId: String)
 
     /** Ends the current session, if any, and drops its results. */
     @MainThread
@@ -125,6 +125,7 @@ class RealTabTranslation @Inject constructor(
     private val attachedWebView: AttachedWebView,
     private val errors: TranslationErrorPresenter,
     private val pixels: PageTranslationPixels,
+    private val bannerSites: BannerSites,
 ) : TabTranslation {
     private val isVisible = MutableStateFlow(false)
     private var content = TabContent.WebPage
@@ -149,24 +150,25 @@ class RealTabTranslation @Inject constructor(
     private val reportedTimeOrigins = mutableSetOf<Double>()
 
     private var documentCount = 0L
-    private val sitesShownBanner = mutableSetOf<String>()
+    private var tabId: String? = null
 
     override fun acknowledgeTranslation(id: Long) {
         _unseenTranslation.compareAndSet(id, null)
     }
 
     override fun isCurrentBannerOffer(offer: BannerOffer): Boolean =
-        bannerOffer.value == offer && (tabState as? TabState.Active)?.url == attachedWebView.webView?.url
+        bannerOffer.value == offer && (tabState as? TabState.Active)?.url.withoutFragment() == attachedWebView.webView?.url.withoutFragment()
 
     override fun onBannerShown(offer: BannerOffer) {
         val active = tabState as? TabState.Active ?: return
-        if (active.document == offer.document) active.site?.let { sitesShownBanner.add(it) }
+        val tabId = tabId ?: return
+        if (active.document == offer.document) active.site?.let { bannerSites.add(tabId, it) }
     }
 
     override fun onSameDocumentNavigation(url: String) {
         val active = tabState as? TabState.Active ?: return
         if (active.url == url) return
-        val isFragmentOnly = active.url?.substringBefore('#') == url.substringBefore('#')
+        val isFragmentOnly = active.url.withoutFragment() == url.withoutFragment()
         active.url = url
         if (isFragmentOnly) return
         if (!active.isTranslationRequested || active.isStopped) {
@@ -207,7 +209,8 @@ class RealTabTranslation @Inject constructor(
         moveTo(if (reload != null) TabState.Reloading(reload) else TabState.NoDocument)
     }
 
-    override fun onWebViewAttached() {
+    override fun onWebViewAttached(tabId: String) {
+        this.tabId = tabId
         moveTo(TabState.NoDocument)
         expectedLateStarts = 0
         startsAwaitingDocument = 0
@@ -307,8 +310,15 @@ class RealTabTranslation @Inject constructor(
     private fun publishOffer() {
         val active = tabState as? TabState.Active
         _offer.value = active?.offer ?: TranslationOffer.Undecided
-        _bannerOffer.value = active?.takeUnless { it.site in sitesShownBanner }?.bannerOffer()
+        _bannerOffer.value = active?.takeUnless { hasShownBanner(it.site) }?.bannerOffer()
     }
+
+    private fun hasShownBanner(site: String?): Boolean {
+        val tabId = tabId ?: return false
+        return site != null && bannerSites.contains(tabId, site)
+    }
+
+    private fun String?.withoutFragment(): String? = this?.substringBefore('#')
 
     private sealed interface TabState {
         data object NoDocument : TabState
