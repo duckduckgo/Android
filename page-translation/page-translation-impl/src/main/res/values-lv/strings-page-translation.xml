@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Lejupielādēt un tulkot</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Tulkot lapu (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Tulkot lapu</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Notiek tulkošana</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Rādīt sākotnējo lapu</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Valodas pakotne izdzēsta</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Valodas pakotni neizdevās lejupielādēt</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Mēģināt vēlreiz</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Mēģināt vēlreiz</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Nepietiek vietas. Atbrīvo vietu un mēģini vēlreiz.</string>
     <string name="pageTranslationLanguagePackOffline">Pieslēdzies internetam, lai lejupielādētu valodas pakotni</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Lapu neizdevās iztulkot</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Lapu neizdevās iztulkot pilnībā</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Valodu pakotņu lejupielāde</string>
