@@ -1031,6 +1031,18 @@ class RealExchangeV2RunnerTest {
         verify(channel).deleteChannel(eq(presenterChannel), anyOrNull())
     }
 
+    @Test fun `startScan with an unusable code still ends the session it replaces`() = runTest {
+        val runner = newRunner()
+        runner.startPresent()
+        val presenterChannel = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionStarted>().last().ownChannelId
+        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.Unknown)
+
+        runner.startScan("not-a-code")
+
+        assertNull(runner.currentState)
+        verify(channel).deleteChannel(eq(presenterChannel), anyOrNull())
+    }
+
     @Test fun `cancel with a token before its start gets to run leaves no session behind`() = runTest {
         val runner = newRunner(backgroundScope, queuedDispatchers())
         val present = runner.startPresent()
