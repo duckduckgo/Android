@@ -36,6 +36,21 @@
         app:typography="body1"
         tools:text="Text label" />
 
+    <com.duckduckgo.common.ui.view.text.DaxTextView
+        android:id="@+id/secondaryText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="@dimen/keyline_2"
+        android:ellipsize="end"
+        android:importantForAccessibility="no"
+        android:maxLines="1"
+        android:visibility="gone"
+        app:textType="secondary"
+        app:typography="body1"
+        tools:text="English"
+        tools:visibility="visible" />
+
     <View
         android:id="@+id/dotIndicator"
         android:layout_width="8dp"
