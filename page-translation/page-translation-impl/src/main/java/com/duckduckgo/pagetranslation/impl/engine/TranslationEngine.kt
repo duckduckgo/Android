@@ -243,6 +243,8 @@ class RealTranslationEngine @Inject constructor(
     }
 
     private fun unloadTranslatorSoon() {
+        if (loadedPair.value == null) return
+
         appScope.launch(engineDispatcher) {
             idleUnloadJob.cancel()
             unloadTranslator()
