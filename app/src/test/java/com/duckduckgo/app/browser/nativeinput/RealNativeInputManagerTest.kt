@@ -47,6 +47,7 @@ import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
@@ -634,11 +635,11 @@ class RealNativeInputManagerTest {
             lifecycleOwner = lifecycleOwner,
             tabs = mock<LiveData<List<TabEntity>>>(),
             currentTabUrl = url,
-            forceImageGeneration = forceImageGeneration,
+            launch = if (forceImageGeneration) DuckChatLaunch.ImageGeneration() else DuckChatLaunch.Open(),
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
                 onSearchSubmitted = {},
-                onDuckAiChatSubmitted = { _, _, _, _, _, _, _ -> },
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
                 onChatSuggestionSelected = {},
                 onClearAutocomplete = {},
                 onStopTapped = {},
@@ -692,7 +693,7 @@ class RealNativeInputManagerTest {
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
                 onSearchSubmitted = {},
-                onDuckAiChatSubmitted = { _, _, _, _, _, _, _ -> },
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
                 onChatSuggestionSelected = {},
                 onClearAutocomplete = {},
                 onStopTapped = {},
@@ -700,7 +701,7 @@ class RealNativeInputManagerTest {
         )
 
         assertTrue(inspectedBeforeConfiguration)
-        verify(widgetDelegate).configure(tabId = "tab", isDuckAiMode = true, isBottom = true, forceImageGeneration = false)
+        verify(widgetDelegate).configure(tabId = "tab", isDuckAiMode = true, isBottom = true, launch = DuckChatLaunch.Open())
     }
 
     @Test
@@ -949,7 +950,7 @@ class RealNativeInputManagerTest {
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
                 onSearchSubmitted = {},
-                onDuckAiChatSubmitted = { _, _, _, _, _, _, _ -> },
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
                 onChatSuggestionSelected = {},
                 onClearAutocomplete = {},
                 onStopTapped = {},
@@ -1316,7 +1317,7 @@ class RealNativeInputManagerTest {
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = {},
                 onSearchSubmitted = {},
-                onDuckAiChatSubmitted = { _, _, _, _, _, _, _ -> },
+                onDuckAiChatSubmitted = { _, _, _, _, _, _, _, _ -> },
                 onChatSuggestionSelected = {},
                 onDuckAiQuerySubmitted = { query, entryPoint, voice ->
                     onVoiceFlag(voice)
@@ -1325,7 +1326,6 @@ class RealNativeInputManagerTest {
                 onClearAutocomplete = {},
                 onStopTapped = {},
             ),
-            forceImageGeneration = false,
         )
         return widget
     }
@@ -1339,7 +1339,6 @@ class RealNativeInputManagerTest {
             currentTabUrl = emptyFlow(),
             query = "",
             callbacks = mock<NativeInputCallbacks>(),
-            forceImageGeneration = false,
         )
     }
 

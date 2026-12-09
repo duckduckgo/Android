@@ -40,10 +40,13 @@ class SyncServerUnavailableInterceptor @Inject constructor(
         val isSyncEndpoint = chain.request().url.toString().contains(SyncService.SYNC_PROD_ENVIRONMENT_URL) ||
             chain.request().url.toString().contains(SyncService.SYNC_DEV_ENVIRONMENT_URL)
 
-        // The audit log has its own rate limit, so its 418/429 or success says nothing about whether data sync is available.
-        val isAuditLog = chain.request().url.encodedPath == SyncService.AUDIT_LOG_PATH
+        // A 418/429 or success from the audit log or AI chats says nothing about whether the rest of sync is available.
+        val path = chain.request().url.encodedPath
+        val isIgnoredEndpoint = path == SyncService.AUDIT_LOG_PATH ||
+            path == SyncService.AI_CHATS_PATH ||
+            path.startsWith("${SyncService.AI_CHATS_PATH}/")
 
-        if (!isSyncEndpoint || isAuditLog) {
+        if (!isSyncEndpoint || isIgnoredEndpoint) {
             return chain.proceed(chain.request())
         }
 

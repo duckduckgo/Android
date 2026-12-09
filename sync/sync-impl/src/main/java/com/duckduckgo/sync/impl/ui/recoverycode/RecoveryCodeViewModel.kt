@@ -25,6 +25,7 @@ import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.sync.impl.AccountErrorCodes.ALREADY_SIGNED_IN
 import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.RecoveryCodePDF
 import com.duckduckgo.sync.impl.Result.Error
@@ -34,6 +35,7 @@ import com.duckduckgo.sync.impl.SyncAccountRepository.AuthCode
 import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.pixels.SyncAccountOperation
 import com.duckduckgo.sync.impl.pixels.SyncPixels
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -150,11 +152,13 @@ class RecoveryCodeViewModel @Inject constructor(
             when (val result = syncAccountRepository.getRecoveryCode()) {
                 is Success<AuthCode> -> {
                     syncSetupWideEvent.onRecoveryCodeShown()
+                    syncSetupWideEvent.onUnifiedRecoveryCodeShown()
                     _viewState.update { it.copy(recoveryCode = result.data.rawCode) }
                 }
 
                 is Error -> {
                     syncSetupWideEvent.onRecoveryCodeGenerationFailed()
+                    syncSetupWideEvent.onUnifiedRecoveryCodeFailed(SetupFailureReason.RECOVERY_CODE_GENERATION_FAILED)
                     _commands.send(Command.ShowError(R.string.sync_simplified_error_dialog_recovery_code_body, result.reason))
                 }
             }
@@ -164,12 +168,17 @@ class RecoveryCodeViewModel @Inject constructor(
             if (syncAccountRepository.isSignedIn()) {
                 getAndShowRecoveryCode()
             } else {
-                when (syncAccountRepository.createAccount()) {
+                when (val result = syncAccountRepository.createAccount()) {
                     is Success<*> -> {
                         getAndShowRecoveryCode()
                     }
 
                     is Error -> {
+                        if (result.code == ALREADY_SIGNED_IN.code) {
+                            syncSetupWideEvent.onUnifiedAlreadySignedIn()
+                        } else {
+                            syncSetupWideEvent.onUnifiedAccountCreationFailed()
+                        }
                         _commands.send(Command.ShowError(R.string.sync_simplified_error_dialog_create_account_body))
                     }
                 }

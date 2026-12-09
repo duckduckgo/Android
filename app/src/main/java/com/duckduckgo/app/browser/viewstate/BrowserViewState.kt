@@ -33,7 +33,7 @@ data class BrowserViewState(
     val canChangeBrowsingMode: Boolean = false,
     val showPrivacyShield: HighlightableButton = HighlightableButton.Visible(enabled = false),
     val fireButton: HighlightableButton = HighlightableButton.Visible(),
-    val showMenuButton: HighlightableButton = HighlightableButton.Visible(),
+    val showBrowserMenuHighlight: Boolean = false,
     val showSelectDefaultBrowserMenuItem: Boolean = false,
     val canSharePage: Boolean = false,
     val canSaveSite: Boolean = false,

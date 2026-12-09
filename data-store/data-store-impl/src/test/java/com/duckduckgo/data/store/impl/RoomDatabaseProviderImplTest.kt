@@ -23,6 +23,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.data.store.api.DatabaseExecutor
+import com.duckduckgo.data.store.api.DestructiveMigration
 import com.duckduckgo.data.store.api.RoomDatabaseConfig
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
@@ -34,6 +35,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
@@ -69,13 +71,12 @@ class RoomDatabaseProviderImplTest {
         whenever(roomDatabaseBuilderFactory.createBuilder(eq(context), eq(TestDatabase::class.java), eq("test.db")))
             .thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.addMigrations(any())).thenReturn(mockRoomBuilder)
-        whenever(mockRoomBuilder.fallbackToDestructiveMigration()).thenReturn(mockRoomBuilder)
+        whenever(mockRoomBuilder.fallbackToDestructiveMigration(any())).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.openHelperFactory(any())).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.enableMultiInstanceInvalidation()).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.setJournalMode(any())).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.addCallback(any())).thenReturn(mockRoomBuilder)
-        @Suppress("DEPRECATION")
-        whenever(mockRoomBuilder.fallbackToDestructiveMigrationFrom(any<Int>())).thenReturn(mockRoomBuilder)
+        whenever(mockRoomBuilder.fallbackToDestructiveMigrationFrom(any<Boolean>(), *anyIntVararg())).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.setQueryExecutor(any())).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.setTransactionExecutor(any())).thenReturn(mockRoomBuilder)
         whenever(mockRoomBuilder.build()).thenReturn(mockDatabase)
@@ -184,13 +185,67 @@ class RoomDatabaseProviderImplTest {
     }
 
     @Test
-    fun whenFallbackToDestructiveMigrationEnabledThenFlagIsPassedToBuilder() = runTest {
+    @Suppress("DEPRECATION")
+    fun whenLegacyFallbackToDestructiveMigrationEnabledThenKnownTablesAreDropped() = runTest {
         prepareSubject(flagEnabled = true)
         val config = RoomDatabaseConfig(fallbackToDestructiveMigration = true)
 
         subject.buildRoomDatabase(TestDatabase::class.java, "test.db", config)
 
-        verify(mockRoomBuilder).fallbackToDestructiveMigration()
+        verify(mockRoomBuilder).fallbackToDestructiveMigration(false)
+    }
+
+    @Test
+    fun whenDestructiveMigrationAlwaysThenDropAllTablesIsPassedToBuilder() = runTest {
+        prepareSubject(flagEnabled = true)
+
+        subject.buildRoomDatabase(TestDatabase::class.java, "test.db", RoomDatabaseConfig(destructiveMigration = DestructiveMigration.Always()))
+        subject.buildRoomDatabase(
+            TestDatabase::class.java,
+            "test.db",
+            RoomDatabaseConfig(destructiveMigration = DestructiveMigration.Always(dropAllTables = true)),
+        )
+
+        verify(mockRoomBuilder).fallbackToDestructiveMigration(false)
+        verify(mockRoomBuilder).fallbackToDestructiveMigration(true)
+    }
+
+    @Test
+    fun whenDestructiveMigrationFromVersionsThenVersionsAndDropAllTablesArePassedToBuilder() = runTest {
+        prepareSubject(flagEnabled = true)
+        val config = RoomDatabaseConfig(destructiveMigration = DestructiveMigration.FromVersions(listOf(1, 2, 3), dropAllTables = true))
+
+        subject.buildRoomDatabase(TestDatabase::class.java, "test.db", config)
+
+        verify(mockRoomBuilder).fallbackToDestructiveMigrationFrom(true, 1, 2, 3)
+        verify(mockRoomBuilder, never()).fallbackToDestructiveMigration(any())
+    }
+
+    @Test
+    fun whenDestructiveMigrationDisabledThenNoFallbackIsPassedToBuilder() = runTest {
+        prepareSubject(flagEnabled = true)
+        val config = RoomDatabaseConfig(destructiveMigration = DestructiveMigration.Disabled)
+
+        subject.buildRoomDatabase(TestDatabase::class.java, "test.db", config)
+
+        verify(mockRoomBuilder, never()).fallbackToDestructiveMigration(any())
+        verify(mockRoomBuilder, never()).fallbackToDestructiveMigrationFrom(any<Boolean>(), *anyIntVararg())
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun whenDestructiveMigrationSetThenLegacyFlagsAreIgnored() = runTest {
+        prepareSubject(flagEnabled = true)
+        val config = RoomDatabaseConfig(
+            fallbackToDestructiveMigration = true,
+            fallbackToDestructiveMigrationFromVersion = listOf(1, 2),
+            destructiveMigration = DestructiveMigration.Disabled,
+        )
+
+        subject.buildRoomDatabase(TestDatabase::class.java, "test.db", config)
+
+        verify(mockRoomBuilder, never()).fallbackToDestructiveMigration(any())
+        verify(mockRoomBuilder, never()).fallbackToDestructiveMigrationFrom(any<Boolean>(), *anyIntVararg())
     }
 
     @Test
@@ -237,6 +292,7 @@ class RoomDatabaseProviderImplTest {
     }
 
     @Test
+    @Suppress("DEPRECATION")
     fun whenFallbackToDestructiveMigrationFromVersionProvidedThenVersionsArePassedToBuilder() = runTest {
         prepareSubject(flagEnabled = true)
         val versions = listOf(1, 2, 3)
@@ -244,7 +300,7 @@ class RoomDatabaseProviderImplTest {
 
         subject.buildRoomDatabase(TestDatabase::class.java, "test.db", config)
 
-        verify(mockRoomBuilder).fallbackToDestructiveMigrationFrom(1, 2, 3)
+        verify(mockRoomBuilder).fallbackToDestructiveMigrationFrom(false, 1, 2, 3)
     }
 
     @Test
@@ -257,7 +313,8 @@ class RoomDatabaseProviderImplTest {
         verify(mockRoomBuilder).setQueryExecutor(any())
         verify(mockRoomBuilder).setTransactionExecutor(any())
         verify(mockRoomBuilder, never()).addMigrations(any())
-        verify(mockRoomBuilder, never()).fallbackToDestructiveMigration()
+        verify(mockRoomBuilder, never()).fallbackToDestructiveMigration(any())
+        verify(mockRoomBuilder, never()).fallbackToDestructiveMigrationFrom(any<Boolean>(), *anyIntVararg())
         verify(mockRoomBuilder, never()).openHelperFactory(any())
         verify(mockRoomBuilder, never()).enableMultiInstanceInvalidation()
         verify(mockRoomBuilder, never()).setJournalMode(any())
@@ -335,4 +392,8 @@ class RoomDatabaseProviderImplTest {
             lazy { RealDatabaseExecutorProvider(databaseProviderFeature) },
         )
     }
+
+    // On Mockito 5 a plain any() in a vararg position matches a single element only. An IntArray type matcher matches the whole vararg.
+    // The one-element placeholder keeps the recorded argument count equal to the matcher count.
+    private fun anyIntVararg(): IntArray = ArgumentMatchers.any(IntArray::class.java) ?: intArrayOf(0)
 }

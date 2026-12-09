@@ -29,8 +29,10 @@ import com.duckduckgo.sync.impl.Result.Error
 import com.duckduckgo.sync.impl.RouteDecision
 import com.duckduckgo.sync.impl.SyncAccountRepository
 import com.duckduckgo.sync.impl.SyncAuthCode.Exchange
+import com.duckduckgo.sync.impl.SyncAuthCode.Recovery
 import com.duckduckgo.sync.impl.SyncAuthCode.Unknown
 import com.duckduckgo.sync.impl.SyncCodeDispatcher
+import com.duckduckgo.sync.impl.SyncCodeType
 import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.onFailure
@@ -39,17 +41,19 @@ import com.duckduckgo.sync.impl.pixels.SwitchedAccountDetector
 import com.duckduckgo.sync.impl.pixels.SyncPixelParameters
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.CodeVersion
+import com.duckduckgo.sync.impl.pixels.SyncPixels.ConnectMethod
 import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType.SYNC_CONNECT
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType.SYNC_EXCHANGE
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPath
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
 import com.duckduckgo.sync.impl.pixels.fireSetupCancelledIfDenied
 import com.duckduckgo.sync.impl.pixels.fireSetupFailed
+import com.duckduckgo.sync.impl.pixels.toSetupFailureReason
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
 import com.duckduckgo.sync.impl.ui.devices.ParcelableDevice
 import com.duckduckgo.sync.impl.ui.pairing.ExchangeV1PairingErrorContent
 import com.duckduckgo.sync.impl.ui.pairing.ExchangeV2PairingErrorContent
@@ -58,6 +62,7 @@ import com.duckduckgo.sync.impl.ui.pairing.exchangeV2AlreadyPairedError
 import com.duckduckgo.sync.impl.ui.pairing.exchangeV2UpgradeRequiredError
 import com.duckduckgo.sync.impl.ui.pairing.toExchangeV1PairingError
 import com.duckduckgo.sync.impl.ui.pairing.toExchangeV2PairingError
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -74,13 +79,14 @@ import kotlin.time.Duration.Companion.seconds
 
 class ProcessSyncCodeViewModel @AssistedInject constructor(
     @Assisted private val codeSource: SyncCodeSource,
-    @Assisted private val launchSource: SyncLaunchSource,
+    @Assisted private val launchSource: String,
     private val accountRepository: SyncAccountRepository,
     private val codeDispatcher: SyncCodeDispatcher,
     private val syncPixels: SyncPixels,
     private val syncAutoRestoreManager: SyncAutoRestoreManager,
     private val switchedAccountDetector: SwitchedAccountDetector,
     private val dispatchers: DispatcherProvider,
+    private val setupEvent: SyncSetupWideEvent,
 ) : ViewModel() {
     private val _commands = Channel<Command>(Channel.BUFFERED)
     internal val commands = _commands.receiveAsFlow()
@@ -104,6 +110,14 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
             syncPixels.fireSetupDeepLinkFlowStarted()
         }
 
+        val method = when (codeSource) {
+            is SyncCodeSource.Scanned -> ConnectMethod.SCAN_CODE
+            is SyncCodeSource.Pasted -> ConnectMethod.PASTE_CODE
+            is SyncCodeSource.DeepLink -> ConnectMethod.LINK
+            is SyncCodeSource.Restored -> null
+        }
+        setupEvent.onUnifiedPairingSessionReset()
+        if (method != null) setupEvent.onUnifiedCodeInputStarted(method)
         viewModelScope.launch(dispatchers.io()) {
             switchedAccountDetector.onPairingStarted()
             val decision = codeDispatcher.route(syncCode)
@@ -118,6 +132,7 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
     fun onUserCanceled() {
         when (codeSource) {
             is SyncCodeSource.DeepLink -> {
+                setupEvent.onUnifiedUserClosed()
                 syncPixels.fireSetupDeepLinkFlowAbandoned()
             }
 
@@ -167,22 +182,24 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
     }
 
     fun onUserAcceptedSwitchingAccount(encodedStringCode: String) {
+        setupEvent.onUnifiedConfirmationAccepted()
+        setupEvent.onUnifiedSyncPreparationStarted()
         _viewState.update { it.copy(dialog = null) }
         viewModelScope.launch(dispatchers.io()) {
             syncPixels.fireUserAcceptedSwitchingAccount()
             accountRepository.logoutAndJoinNewAccount(encodedStringCode)
                 .onSuccess {
                     syncPixels.fireUserSwitchedAccount()
-                    animationCompletionSignal.await()
                     sendSuccess()
                 }
                 .onFailure { failure ->
-                    _commands.send(Command.ShowV1Error(failure.toExchangeV1PairingError()))
+                    showV1Error(failure)
                 }
         }
     }
 
     fun onUserCancelledSwitchingAccount() {
+        setupEvent.onUnifiedAccountSwitchDeclined()
         _viewState.update { it.copy(dialog = null) }
         viewModelScope.launch {
             syncPixels.fireUserCancelledSwitchingAccount()
@@ -194,6 +211,18 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
     private suspend fun handleV1CodeDecision(decision: RouteDecision.Legacy) {
         _commands.send(Command.RunAcknowledgmentAnimation)
         val authCode = decision.authCode
+        when (authCode) {
+            is Unknown -> setupEvent.onUnifiedCodeRejected()
+            is Recovery -> {
+                setupEvent.onUnifiedSetupModeSelected(SetupMode.RECOVERY)
+                setupEvent.onUnifiedSyncPreparationStarted()
+            }
+            else -> {
+                setupEvent.onUnifiedSetupModeSelected(SetupMode.MULTI_DEVICE)
+                setupEvent.onUnifiedVersionNegotiated(ExchangeProtocolVersion.V1_0)
+                setupEvent.onUnifiedSyncPreparationStarted()
+            }
+        }
         withContext(dispatchers.io()) {
             val existingDeviceId = if (codeSource is SyncCodeSource.Restored) {
                 syncAutoRestoreManager.retrieveRecoveryPayload()?.deviceId
@@ -209,7 +238,6 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
 
                         else -> {
                             switchedAccountDetector.onPaired()
-                            animationCompletionSignal.await()
                             sendSuccess()
                         }
                     }
@@ -228,6 +256,7 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
                 .onSuccess { result ->
                     when (result) {
                         is AccountSwitchingRequired -> {
+                            setupEvent.onUnifiedConfirmationScreenShown()
                             syncPixels.fireAskUserToSwitchAccount()
                             _viewState.update { it.copy(dialog = DialogType.SwitchAccount(result.recoveryCode)) }
                             isPolling = false
@@ -235,7 +264,6 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
 
                         is LoggedIn -> {
                             switchedAccountDetector.onPaired()
-                            animationCompletionSignal.await()
                             sendSuccess()
                             isPolling = false
                         }
@@ -255,18 +283,30 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
             fireAutoRestoreFailurePixels(failure.code.toString(), failure.reason)
         }
         if (failure.code == ALREADY_SIGNED_IN.code) {
+            setupEvent.onUnifiedConfirmationScreenShown()
             syncPixels.fireAskUserToSwitchAccount()
             _viewState.update { it.copy(dialog = DialogType.SwitchAccount(syncCode)) }
         } else {
-            _commands.send(Command.ShowV1Error(failure.toExchangeV1PairingError()))
+            showV1Error(failure)
         }
     }
 
+    private suspend fun showV1Error(failure: Error) {
+        setupEvent.onUnifiedLegacyPairingFailed(failure.code.toSetupFailureReason())
+        _commands.send(Command.ShowV1Error(failure.toExchangeV1PairingError()))
+    }
+
     private suspend fun handleV2CodeDecision(decision: RouteDecision.V2InProgress) {
+        if (decision.codeType == SyncCodeType.RECOVERY) {
+            setupEvent.onUnifiedSetupModeSelected(SetupMode.RECOVERY)
+        } else {
+            setupEvent.onUnifiedSetupModeSelected(SetupMode.MULTI_DEVICE)
+        }
         decision.outcomes.collect(::processV2Outcome)
     }
 
     private suspend fun processV2Outcome(outcome: DispatchOutcome) {
+        setupEvent.onUnifiedPairingOutcome(outcome)
         syncPixels.fireSetupFailed(screenType, launchSource, outcome)
         syncPixels.fireSetupCancelledIfDenied(screenType, launchSource, outcome)
 
@@ -307,8 +347,6 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
                     _commands.send(Command.RunAcknowledgmentAnimation)
                 }
                 switchedAccountDetector.onPaired()
-                animationCompletionSignal.await()
-
                 sendSuccess(outcome.path, outcome.myRole, outcome.peerKind)
             }
 
@@ -352,8 +390,12 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
         myRole: SetupRole? = null,
         peerKind: PeerKind? = null,
     ) {
+        setupEvent.onUnifiedLoginSucceeded(codeSource.entryPoint)
+        animationCompletionSignal.await()
         fireLoginSuccessPixels(path, myRole, peerKind)
-        _commands.send(Command.SetPairingResult(pairingResult()))
+        val result = pairingResult()
+        if (result == SyncPairingResult.Failure) setupEvent.onUnifiedConnectedDeviceMissing(codeSource.entryPoint)
+        _commands.send(Command.SetPairingResult(result))
         _commands.send(Command.Close)
     }
 
@@ -487,13 +529,13 @@ class ProcessSyncCodeViewModel @AssistedInject constructor(
     interface Factory {
         fun create(
             codeSource: SyncCodeSource,
-            launchSource: SyncLaunchSource,
+            launchSource: String,
         ): ProcessSyncCodeViewModel
 
         class Provider(
             private val assistedFactory: Factory,
             private val codeSource: SyncCodeSource,
-            private val launchSource: SyncLaunchSource,
+            private val launchSource: String,
         ) : ViewModelProvider.Factory {
 
             @Suppress("UNCHECKED_CAST")

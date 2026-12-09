@@ -30,6 +30,8 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.annotation.VisibleForTesting
+import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.doOnLayout
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.AsyncListDiffer
@@ -77,6 +79,8 @@ import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.DuckAiTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.Tab.SelectableTab
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.TrackersAnimationInfoPanel.Companion.ANIMATED_TILE_DEFAULT_ALPHA
 import com.duckduckgo.app.tabs.ui.TabSwitcherItem.TrackersAnimationInfoPanel.Companion.ANIMATED_TILE_NO_REPLACE_ALPHA
+import com.duckduckgo.common.ui.isRebrandAreaEnabled
+import com.duckduckgo.common.ui.view.alignToFirstLine
 import com.duckduckgo.common.ui.view.gone
 import com.duckduckgo.common.ui.view.hide
 import com.duckduckgo.common.ui.view.show
@@ -124,6 +128,12 @@ class TabSwitcherAdapter(
 
     private val differ = AsyncListDiffer(this, TabSwitcherItemDiffCallback(isDragging = { isDragging }))
 
+    var crossfadeFirstPreview: Boolean = true
+
+    private var recyclerView: RecyclerView? = null
+    private var previewInMemory: InMemoryPreview? = null
+    private var hiddenPreviewTabId: String? = null
+
     init {
         setHasStableIds(true)
     }
@@ -159,7 +169,16 @@ class TabSwitcherAdapter(
                 TabSwitcherViewHolder.RichDuckAiGridViewHolder(duckAiTabGridItemRenderer.create(parent.context, lifecycleOwner.lifecycleScope))
             }
             TRACKER_ANIMATION_TILE_INFO_PANEL -> {
-                val binding = ItemTabSwitcherAnimationInfoPanelBinding.inflate(inflater, parent, false)
+                val isRebrandEnabled = parent.context.isRebrandAreaEnabled(CommonR.attr.daxRebrandInfoPanels)
+                val layout = if (isRebrandEnabled) {
+                    R.layout.item_tab_switcher_animation_info_panel_rebrand
+                } else {
+                    R.layout.item_tab_switcher_animation_info_panel
+                }
+                val binding = ItemTabSwitcherAnimationInfoPanelBinding.bind(inflater.inflate(layout, parent, false))
+                if (isRebrandEnabled) {
+                    binding.infoPanelText.alignToFirstLine(binding.infoPanelAnimatedImage)
+                }
                 TabSwitcherViewHolder.TrackerAnimationInfoPanelViewHolder(binding)
             }
             else -> throw IllegalArgumentException("Unknown viewType: $viewType")
@@ -267,6 +286,7 @@ class TabSwitcherAdapter(
         updateUnreadIndicator(holder, tab.tabEntity)
         loadFavicon(tab.tabEntity, glide, holder.favicon, holder)
         loadTabPreviewImage(tab.tabEntity, glide, holder.tabPreview, holder)
+        holder.tabPreview.alpha = if (tab.id == hiddenPreviewTabId) 0f else 1f
         loadSelectionState(holder, tab)
         attachTabClickListeners(
             tabViewHolder = holder,
@@ -581,7 +601,19 @@ class TabSwitcherAdapter(
         }
 
         val previewFile = tab.tabPreviewFile
-        if (tab.url.isNullOrBlank() && !tab.isAboutBlank) {
+        val inMemory = previewInMemory?.takeIf { it.tabId == tab.tabId && holder is TabSwitcherViewHolder.GridTabViewHolder }
+        if (inMemory != null) {
+            glide.clear(tabPreview)
+            tabPreview.doOnLayout { view ->
+                if (previewInMemory !== inMemory) return@doOnLayout
+                val fitted = inMemory.fittedTo(view.width, view.height)
+                if (fitted == null) {
+                    dropPreviewFromMemory(inMemory.tabId)
+                    return@doOnLayout
+                }
+                tabPreview.setImageDrawable(fitted.toDrawable(tabPreview.resources))
+            }
+        } else if (tab.url.isNullOrBlank() && !tab.isAboutBlank) {
             val placeholder = tabPreview.resolveThemedDrawableAttr(CommonR.attr.daxDrawableTabPlaceholderPreview)
             glide.load(placeholder)
                 .into(tabPreview)
@@ -597,9 +629,14 @@ class TabSwitcherAdapter(
                         return@launch
                     }
 
+                    val transition = if (!crossfadeFirstPreview && tabPreview.drawable == null) {
+                        DrawableTransitionOptions()
+                    } else {
+                        DrawableTransitionOptions.withCrossFade()
+                    }
                     try {
                         glide.load(cachedWebViewPreview)
-                            .transition(DrawableTransitionOptions.withCrossFade()).transform(
+                            .transition(transition).transform(
                                 fitAndClipBottom(),
                                 RoundedCorners(tabPreview.context.resources.getDimensionPixelSize(CommonR.dimen.smallShapeCornerRadius)),
                             )
@@ -613,6 +650,55 @@ class TabSwitcherAdapter(
         } else {
             glide.clear(tabPreview)
         }
+    }
+
+    fun showPreviewFromMemory(
+        tabId: String,
+        preview: (width: Int, height: Int) -> Bitmap,
+    ) {
+        previewInMemory = InMemoryPreview(tabId, preview)
+    }
+
+    fun releasePreviewSource() {
+        val preview = previewInMemory ?: return
+        preview.source = null
+        if (preview.fitted == null) dropPreviewFromMemory(preview.tabId)
+    }
+
+    private fun dropPreviewFromMemory(tabId: String) {
+        previewInMemory = null
+        val position = getAdapterPositionForTab(tabId).takeIf { it != RecyclerView.NO_POSITION } ?: return
+        recyclerView?.post { notifyItemChanged(position) } ?: notifyItemChanged(position)
+    }
+
+    fun setPreviewHidden(
+        tabId: String,
+        hidden: Boolean,
+    ) {
+        hiddenPreviewTabId = if (hidden) tabId else hiddenPreviewTabId.takeIf { it != tabId }
+        val holder = recyclerView?.findViewHolderForItemId(tabId.hashCode().toLong()) as? TabSwitcherViewHolder.GridTabViewHolder
+        holder?.tabPreview?.alpha = if (hidden) 0f else 1f
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        this.recyclerView = recyclerView
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        super.onDetachedFromRecyclerView(recyclerView)
+        this.recyclerView = null
+    }
+
+    private class InMemoryPreview(
+        val tabId: String,
+        var source: ((width: Int, height: Int) -> Bitmap)?,
+    ) {
+        var fitted: Bitmap? = null
+
+        fun fittedTo(width: Int, height: Int): Bitmap? =
+            fitted?.takeIf { it.width == width && it.height == height }
+                ?: source?.invoke(width, height)?.also { fitted = it }
     }
 
     override fun onViewRecycled(holder: ViewHolder) {

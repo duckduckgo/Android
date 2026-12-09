@@ -21,6 +21,7 @@ import app.cash.turbine.test
 import com.duckduckgo.app.FakeSettingsDataStore
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.LaunchShowOnAppLaunchScreen
 import com.duckduckgo.app.generalsettings.GeneralSettingsViewModel.Command.OpenMaliciousLearnMore
+import com.duckduckgo.app.generalsettings.keyboard.RealIncognitoKeyboard
 import com.duckduckgo.app.generalsettings.showonapplaunch.ShowOnAppLaunchFeature
 import com.duckduckgo.app.generalsettings.showonapplaunch.model.ShowOnAppLaunchOption.LastOpenedTab
 import com.duckduckgo.app.generalsettings.showonapplaunch.model.ShowOnAppLaunchOption.NewTabPage
@@ -30,8 +31,12 @@ import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.pixels.AppPixelName.SETTINGS_GENERAL_APP_LAUNCH_PRESSED
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
+import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.test.api.InMemorySharedPreferences
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
@@ -95,6 +100,12 @@ internal class GeneralSettingsViewModelTest {
 
     private val mockMaliciousSiteProtection: MaliciousSiteProtection = mock()
 
+    private val mockAppBuildConfig: AppBuildConfig = mock()
+
+    private val incognitoKeyboardPreferences = InMemorySharedPreferences()
+
+    private val mockSharedPreferencesProvider: SharedPreferencesProvider = mock()
+
     @Mock
     private lateinit var mockDuckChat: DuckChat
 
@@ -114,6 +125,8 @@ internal class GeneralSettingsViewModelTest {
             whenever(mockDuckChat.isEnabled()).thenReturn(false)
             whenever(mockDuckChat.observeInputScreenUserSettingEnabled()).thenReturn(flowOf(false))
             whenever(mockDuckChat.observeChatSuggestionsUserSettingEnabled()).thenReturn(flowOf(true))
+            whenever(mockAppBuildConfig.manufacturer).thenReturn("Google")
+            whenever(mockSharedPreferencesProvider.getSharedPreferences(any(), any(), any())).thenReturn(incognitoKeyboardPreferences)
         }
     }
 
@@ -529,6 +542,66 @@ internal class GeneralSettingsViewModelTest {
         }
     }
 
+    @Test
+    fun whenNotSamsungThenIncognitoKeyboardSettingShownAndOnByDefault() = runTest {
+        initTestee()
+
+        testee.viewState.test {
+            val state = awaitItem()!!
+            assertTrue(state.showIncognitoKeyboardSetting)
+            assertTrue(state.incognitoKeyboardEnabled)
+        }
+    }
+
+    @Test
+    fun whenSamsungThenIncognitoKeyboardSettingHidden() = runTest {
+        whenever(mockAppBuildConfig.manufacturer).thenReturn("samsung")
+
+        initTestee()
+
+        testee.viewState.test {
+            assertFalse(awaitItem()!!.showIncognitoKeyboardSetting)
+        }
+    }
+
+    @Test
+    fun whenIncognitoKeyboardPreviouslySwitchedOffThenViewStateShowsItOff() = runTest {
+        incognitoKeyboard().isUserEnabled = false
+
+        initTestee()
+
+        testee.viewState.test {
+            assertFalse(awaitItem()!!.incognitoKeyboardEnabled)
+        }
+    }
+
+    @Test
+    fun whenIncognitoKeyboardSwitchedOffThenStoredAndViewStateUpdated() = runTest {
+        initTestee()
+
+        testee.onIncognitoKeyboardSettingChanged(false)
+
+        assertFalse(incognitoKeyboard().shouldRequestIncognitoKeyboard(BrowserMode.REGULAR))
+        testee.viewState.test {
+            assertEquals(defaultViewState().copy(incognitoKeyboardEnabled = false), awaitItem())
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenIncognitoKeyboardSwitchedBackOnThenStoredAndViewStateUpdated() = runTest {
+        incognitoKeyboard().isUserEnabled = false
+        initTestee()
+
+        testee.onIncognitoKeyboardSettingChanged(true)
+
+        assertTrue(incognitoKeyboard().shouldRequestIncognitoKeyboard(BrowserMode.REGULAR))
+        testee.viewState.test {
+            assertEquals(defaultViewState(), awaitItem())
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
     private fun defaultViewState() = GeneralSettingsViewModel.ViewState(
         autoCompleteSuggestionsEnabled = true,
         autoCompleteRecentlyVisitedSitesSuggestionsUserEnabled = true,
@@ -539,6 +612,8 @@ internal class GeneralSettingsViewModelTest {
         showOnAppLaunchSelectedOption = LastOpenedTab,
         maliciousSiteProtectionEnabled = true,
         maliciousSiteProtectionFeatureAvailable = false,
+        showIncognitoKeyboardSetting = true,
+        incognitoKeyboardEnabled = true,
     )
 
     private fun initTestee() {
@@ -555,6 +630,9 @@ internal class GeneralSettingsViewModelTest {
             fakeBrowserConfigFeature,
             mockMaliciousSiteProtection,
             mockDuckChat,
+            incognitoKeyboard(),
         )
     }
+
+    private fun incognitoKeyboard() = RealIncognitoKeyboard(mockSharedPreferencesProvider, mockAppBuildConfig)
 }

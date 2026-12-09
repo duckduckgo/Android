@@ -12,8 +12,6 @@ private class FakeNetworkProtectionState : NetworkProtectionState {
     override suspend fun isEnabled(): Boolean = false
     override suspend fun isRunning(): Boolean = false
     override fun start() {}
-    override fun restart() {}
-    override fun clearVPNConfigurationAndRestart() {}
     override suspend fun stop() {}
     override fun clearVPNConfigurationAndStop() {}
     override fun serverLocation(): String? = null

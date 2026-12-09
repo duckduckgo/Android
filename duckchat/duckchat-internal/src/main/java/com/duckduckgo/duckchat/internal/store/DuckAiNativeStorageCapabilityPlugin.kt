@@ -16,10 +16,10 @@
 
 package com.duckduckgo.duckchat.internal.store
 
-import android.app.AlertDialog
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
+import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.internal.DuckAiDevCapabilityPlugin
 import dev.zacsweers.metro.ContributesIntoSet
@@ -56,10 +56,11 @@ class DuckAiNativeStorageCapabilityPlugin @Inject constructor(
                     "adb forward tcp:${server.port} tcp:${server.port}\n" +
                     "http://127.0.0.1:${server.port}/debug"
             }
-            AlertDialog.Builder(activityContext)
+            TextAlertDialogBuilder(activityContext)
                 .setTitle("Native Storage Debug")
                 .setMessage("Server running at:\nhttp://127.0.0.1:${server.port}/debug\n\n$networkSection")
-                .setPositiveButton("OK", null)
+                .setPositiveButton("OK")
+                .setCancellable(true)
                 .show()
         }
     }

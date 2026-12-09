@@ -28,9 +28,14 @@ Recipes reach their starting point the way a user does. `$V wait` for the first 
 - **Settings:** browser menu, `$V wait id:settingsMenuItem 5`, `$V tap id:settingsMenuItem`, `$V assert where SettingsActivity`.
 - **AI Features:** Settings, `$V scroll up`, `$V tap id:includeDuckChatSetting`, `$V assert where DuckChatSettingsActivity`.
 - **Developer Settings:** Settings, `$V scroll up 3` to Internal Features, `$V tap "text:Developer Settings"`, `$V assert where DevSettingsActivity`.
+- **Sync & Backup:** Sync Dev Settings, then `$V tap id:launchSyncSettingsButton` ("Launch Sync Settings"), `$V assert where SyncActivity`. `SyncActivity` isn't exported. The Settings row is in sync.md.
+- **Sync Dev Settings:** `adb shell am start --activity-clear-top -n com.duckduckgo.mobile.android.debug/com.duckduckgo.sync.internal.ui.SyncInternalSettingsActivity` (exported; the other exported dev screens are listed in sync.md), `$V assert where SyncInternalSettingsActivity`.
+- **Feature Flag Inventory:** Settings, `$V scroll up` until `text:Feature Flag Inventory` is visible (Internal Features; a row at the screen's edge sits under the navigation bar, so scroll once more), `$V tap "text:Feature Flag Inventory"`, `$V assert where FeatureToggleInventoryActivity`. `$V type id:internal_edit_text <flag>` (the search field; `searchName` is its wrapper and is not on screen), hide the keyboard with `adb -s <serial> shell input keyevent 111`, then `$V rows primaryText trailingSwitch` pairs each row's name with its switch index and state (a sub-flag is listed under its parent, so `resetModelForNewChats` is index 2 after `aiChat`) and `$V tap id:trailingSwitch --index <n>` only if it is wrong. `$V restart` applies the change.
 - **Duck.ai developer settings:** Settings, `$V scroll up 6`, `$V tap "text:Developer settings and tools"` (the subtitle; the title "Duck.ai" repeats), `$V assert where DuckAiDevActivity`. From there `$V tap "text:URL Settings"` (`DuckAiUrlSettingsActivity`) or `$V tap "text:Browser Tools"`.
+- **Translations settings:** Settings, `$V scroll up` until `text:Translations` is visible (the row exists only with the page translation flags on), `$V tap text:Translations`, `$V assert where TranslationsSettingsActivity`.
 - **Tab switcher:** `$V tap id:inputModeWidgetNavTabs` on the New Tab Page or `$V tap id:tabsMenu` on a page, `$V assert where TabSwitcherActivity`.
 - **Duck.ai chat:** browser menu, `$V tap id:newDuckChatMenuItem`, `$V wait id:duckAIHeader 25`.
+- **Subscription Settings:** (staging app, subscribed) Settings, `$V tap id:subscriptionSettingContainer`, `$V assert where SubscriptionSettingsActivity`. Unsubscribed, the same section holds `subscriptionGet` and `subscriptionRestore` (subscriptions.md).
 - **App Tracking Protection:** Settings, `$V scroll up` until `text:App Tracking Protection` is visible, `$V tap "text:App Tracking Protection"`: `VpnOnboardingActivity` until the user has onboarded, `DeviceShieldTrackerActivity` after (`steps.apptp`).
 
 ## Proof and skip reporting
@@ -51,11 +56,17 @@ Recipes reach their starting point the way a user does. `$V wait` for the first 
 | [duck-ai.md](duck-ai.md) | Duck.ai chat: open, ask, pickers, history | Duck.ai chat |
 | [ai-settings.md](ai-settings.md) | AI Features settings: Search Only vs Search & Duck.ai, New Tab Toggle Position, Duck.ai on/off, shortcuts, Without AI | AI Features |
 | [app-tracking-protection.md](app-tracking-protection.md) | App Tracking Protection: onboarding and VPN consent, on/off, per-app protection, report forms, dev settings, blocking trackers in another app | App Tracking Protection |
+| [vpn.md](vpn.md) | Subscription VPN: connect, route traffic, disconnect, switch countries, exclude apps, and coexist with App Tracking Protection | Settings > VPN on a VPN-entitled emulator |
+| [subscriptions.md](subscriptions.md) | Subscriptions on the staging app: paywall, Play sandbox purchase, switching tiers (Free, Plus, Pro), the subscribed Settings rows (VPN, Duck.ai, ITR, PIR), and running other recipes per tier | Settings, Subscription Settings |
+| [sync.md](sync.md) | Sync & Backup: turning Sync on and off, the login audit log check after real syncs (app open, background), Device Activity; setup through a debug broadcast | Sync & Backup, Sync Dev Settings |
+| [segment-skip.md](segment-skip.md) | Segment Skip: the segmentSkip flags (parent, mvpEnabled, softLaunchEnabled), skip-mode settings, dataset download, the state pixel, Ask to Skip, controls, Always with Undo Skip, Never, and Duck Player | Settings > Ad Blocking, a YouTube video with Duck Player set to Never or Always |
+| [page-translation.md](page-translation.md) | Page translation: the Translate banner on a foreign-language page, the language pack download, progress, Show Original, the offline error, swiping the banner, and Settings > Translations (Ask to Translate Pages, language packs) | a Spanish Wikipedia article (URLs in the recipe), Settings > Translations |
 
-Without a recipe yet: bookmarks, page forms, the rest of Settings, onboarding, sync, autofill and downloads.
-Not covered on purpose: anything that depends on a paid plan (Duck.ai's paid models, the subscription VPN, PIR,
-ITR), because the debug build can't reach a subscribed state through the UI. App Tracking Protection is free and
-has a recipe; the subscription VPN is a different feature.
+Without a recipe yet: bookmarks, page forms, the rest of Settings, onboarding, autofill and downloads.
+Paid plans: the debug build is subscribed only when its account already is, as in [vpn.md](vpn.md), and can't
+change tier. To check a change per tier (Duck.ai's paid models, PIR, ITR) or to buy, switch or drop a plan, use the
+subscriptions staging app (`$V build --staging <patch>`, `$V install --staging`) with a Play sandbox purchase; see
+[subscriptions.md](subscriptions.md). App Tracking Protection is free and has its own recipe.
 
 ## Proofs
 
@@ -78,7 +89,7 @@ ask the agent to turn it into a Maestro flow under `.maestro/` and commit that i
 After changing `prove.py`, run `../prove.py selftest`: it checks that a wrong expectation is FAIL, a broken step
 and a stale build are ERROR, a proof with no checks (or only `unverified` items) isn't a pass, pixels logged
 before `mark()` aren't counted, and, with no device (`selftest --offline` runs only these), that `pr-summary` is
-auto's scenario format and carries no local path, an evidence dir inside the checkout is refused, and an attempt
+dstack's scenario format and carries no local path, an evidence dir inside the checkout is refused, and an attempt
 folder gets its key frames, poster, `report.md` in scenario order and a self-contained `index.html`.
 
 ## Adding a feature

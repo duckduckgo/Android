@@ -139,11 +139,11 @@ class CustomAiOnboardingStoreImplTest {
     @Test
     fun `when referral arrives after resolve then isEnabled stays frozen`() = runTest {
         // Reviewer scenario: the run is chosen once by resolve(). A late-arriving referral signal must
-        // NOT flip isEnabled(), or end-of-journey CTAs would show custom-AI copy during the default plan.
+        // NOT flip isEnabled(), or end-of-journey CTAs would show custom-AI copy during the segmented plan.
         val store = store()
-        assertFalse(store.resolve()) // referral not present at decision time -> default plan
+        assertFalse(store.resolve()) // referral not present at decision time -> segmented plan
         store.process(mapOf("origin" to "funnel_playstore", "onboarding" to "ai")) // arrives too late
-        assertFalse(store.isEnabled()) // frozen: still the default-plan decision
+        assertFalse(store.isEnabled()) // frozen: still the segmented-plan decision
     }
 
     @Test

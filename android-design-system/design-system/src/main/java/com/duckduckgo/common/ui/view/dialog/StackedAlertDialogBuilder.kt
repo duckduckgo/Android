@@ -42,8 +42,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 /**
  * A single stacked button, paired with the [ButtonType] it should be rendered as.
  *
- * Use with [StackedAlertDialogBuilder.setStackedButtons] when a dialog needs a filled
- * primary/secondary action instead of the default ghost styling.
+ * Use with [StackedAlertDialogBuilder.setStackedButtons] to choose each button's emphasis.
+ * [ButtonType.GHOST] renders as Ghost with `dialogButtons` off and as Secondary with it on.
  */
 data class StackedButton(
     @StringRes val textId: Int,
@@ -63,8 +63,10 @@ class StackedAlertDialogBuilder(val context: Context) : DaxAlertDialog {
     internal class DefaultEventListener : EventListener()
 
     /**
-     * A button ready to be rendered. A null [type] means "use the builder's default styling",
-     * which keeps the ghost/destructive behaviour of [setStackedButtons] and [setDestructiveButtons].
+     * A null [type] uses the builder's default styling. With `dialogButtons` off, the default is
+     * Ghost, with tints for [setDestructiveButtons]. With the toggle on, the default is Primary
+     * for the first button and Secondary for the rest. In a destructive list, only the last
+     * button is Destructive and the others are Secondary.
      */
     private data class StackedButtonSpec(
         val text: CharSequence,
@@ -110,8 +112,11 @@ class StackedAlertDialogBuilder(val context: Context) : DaxAlertDialog {
     }
 
     /**
-     * Adds the given buttons, all rendered as ghost buttons, or tinted ghost buttons when
-     * [setDestructiveButtons] is enabled.
+     * Adds buttons with default styling. With `dialogButtons` off, the buttons are Ghost,
+     * with tints when [setDestructiveButtons] is enabled.
+     *
+     * With the toggle on, the first button is Primary and the rest are Secondary.
+     * In a destructive list, the last button is Destructive and the rest are Secondary.
      */
     fun setStackedButtons(@StringRes stackedButtonTextId: List<Int>): StackedAlertDialogBuilder {
         stackedButtonTextId.forEach {
@@ -121,11 +126,12 @@ class StackedAlertDialogBuilder(val context: Context) : DaxAlertDialog {
     }
 
     /**
-     * Adds the given buttons, each rendered as its own [StackedButton.type], so a dialog can mix a
-     * filled primary or secondary action with ghost ones.
+     * Adds buttons with explicit types. With `dialogButtons` off, each button uses its
+     * [StackedButton.type], which defaults to [ButtonType.GHOST].
      *
-     * [StackedButton.type] defaults to [ButtonType.GHOST], matching the styling of the
-     * [List]-of-string-resources overload. Types set here always win over [setDestructiveButtons].
+     * With the toggle on, [ButtonType.GHOST] and [ButtonType.GHOST_ALT] render as Secondary.
+     * Other types keep their style. In both cases, the explicit types take precedence over
+     * [setDestructiveButtons] and the positional defaults used by the resource-ID overload.
      */
     @JvmName("setStackedButtonsWithType")
     fun setStackedButtons(stackedButtons: List<StackedButton>): StackedAlertDialogBuilder {
@@ -195,6 +201,7 @@ class StackedAlertDialogBuilder(val context: Context) : DaxAlertDialog {
 
         dialog = dialogBuilder.create()
         setViews(binding, dialog!!)
+        binding.applySpacing()
 
         return this
     }
@@ -323,8 +330,16 @@ class StackedAlertDialogBuilder(val context: Context) : DaxAlertDialog {
         dialog: AlertDialog,
     ) {
         val buttonSpacing = context.resources.getDimensionPixelSize(R.dimen.keyline_2)
-        stackedButtonList.forEachIndexed { index, stackedButton ->
+        val isBrandDialogButtonsEnabled = context.isBrandDialogButtonsEnabled()
+        val buttons = stackedButtonList.mapIndexed { index, stackedButton ->
             val button = when {
+                isBrandDialogButtonsEnabled -> {
+                    context.dialogButtonView(
+                        stackedButton.type
+                            ?: brandStackedButtonType(index, stackedButtonList.lastIndex, isDestructiveVersion),
+                    )
+                }
+
                 stackedButton.type != null -> {
                     stackedButton.type.getView(context)
                 }
@@ -361,6 +376,20 @@ class StackedAlertDialogBuilder(val context: Context) : DaxAlertDialog {
                 button.setIconResource(it)
                 button.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
             }
+
+            button.setOnClickListener {
+                listener.onButtonClicked(index)
+                dialog.dismiss()
+            }
+            button
+        }
+
+        if (isBrandDialogButtonsEnabled) {
+            root.addBrandStackedDialogButtons(buttons)
+            return
+        }
+
+        buttons.forEachIndexed { index, button ->
             button.layoutParams = LinearLayout.LayoutParams(
                 if (isRebrandUpdate) LinearLayout.LayoutParams.MATCH_PARENT else LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -369,12 +398,6 @@ class StackedAlertDialogBuilder(val context: Context) : DaxAlertDialog {
                     topMargin = (buttonSpacing - button.insetTop - button.insetBottom).coerceAtLeast(0)
                 }
             }
-
-            button.setOnClickListener {
-                listener.onButtonClicked(index)
-                dialog.dismiss()
-            }
-
             root.addView(button)
         }
     }
@@ -385,6 +408,34 @@ class StackedAlertDialogBuilder(val context: Context) : DaxAlertDialog {
         }
         if (titleText.isEmpty()) {
             throw Exception("TextAlertDialog: You must always provide a Title")
+        }
+    }
+}
+
+/** Style for a brand stacked button the caller gave no type: Primary first, then Secondary, or a final Destructive when destructive. */
+private fun brandStackedButtonType(
+    index: Int,
+    lastIndex: Int,
+    isDestructive: Boolean,
+): ButtonType = when {
+    isDestructive && index == lastIndex -> ButtonType.DESTRUCTIVE
+    index == 0 && !isDestructive -> ButtonType.PRIMARY
+    else -> ButtonType.SECONDARY
+}
+
+/**
+ * Adds [buttons] to this vertical container top to bottom, each full width, with an 8dp gap between the visible button edges.
+ * The primary action goes first so it sits on top.
+ */
+private fun ViewGroup.addBrandStackedDialogButtons(buttons: List<MaterialButton>) {
+    val gap = resources.getDimensionPixelSize(R.dimen.keyline_2)
+    buttons.forEachIndexed { index, button ->
+        addView(button)
+        button.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            width = ViewGroup.LayoutParams.MATCH_PARENT
+            height = ViewGroup.LayoutParams.WRAP_CONTENT
+            val above = buttons.getOrNull(index - 1)
+            topMargin = if (above == null) 0 else (gap - above.insetBottom - button.insetTop).coerceAtLeast(0)
         }
     }
 }

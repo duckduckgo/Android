@@ -17,7 +17,9 @@
 package com.duckduckgo.app.statistics.user_segments
 
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.test.api.InMemorySharedPreferences
 import com.duckduckgo.data.store.api.FakeSharedPreferencesProvider
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -29,14 +31,51 @@ class UsageHistoryTest {
     @get:Rule
     val coroutineRule = CoroutineTestRule()
 
+    private val preferences = InMemorySharedPreferences()
+    private val preferencesProvider = object : SharedPreferencesProvider by FakeSharedPreferencesProvider() {
+        override fun getSharedPreferences(name: String, multiprocess: Boolean, migrate: Boolean) = preferences
+    }
     private lateinit var usageHistory: UsageHistory
 
     @Before
     fun setup() {
         usageHistory = SegmentStoreModule().provideSegmentStore(
-            FakeSharedPreferencesProvider(),
+            preferencesProvider,
             coroutineRule.testDispatcherProvider,
         )
+    }
+
+    @Test
+    fun whenAnEarlierDayIsAddedLateThenHistoryStaysInDayOrder() = runTest {
+        usageHistory.addSearchUsage("v106-1")
+        usageHistory.addSearchUsage("v105-7")
+        usageHistory.addSearchUsage("v106-2")
+
+        assertEquals(listOf("v105-7", "v106-1", "v106-2"), usageHistory.getSearchUsageHistory())
+    }
+
+    @Test
+    fun whenPersistedHistoryIsOutOfOrderThenItIsReadInDayOrder() = runTest {
+        preferences.edit().putString("KEY_SEARCH_DATES", "v106-1,v105-7").commit()
+
+        assertEquals(listOf("v105-7", "v106-1"), usageHistory.getSearchUsageHistory())
+    }
+
+    @Test
+    fun whenPersistedHistoryHasMalformedEntriesThenTheyAreSkippedOnRead() = runTest {
+        preferences.edit().putString("KEY_SEARCH_DATES", "v106-1,,vX,v105-7").commit()
+
+        assertEquals(listOf("v105-7", "v106-1"), usageHistory.getSearchUsageHistory())
+    }
+
+    @Test
+    fun whenPersistedHistoryHasMalformedEntriesThenNewUsageIsStillAddedAndStorageIsCleaned() = runTest {
+        preferences.edit().putString("KEY_SEARCH_DATES", "v120-1,v121-2,").commit()
+
+        usageHistory.addSearchUsage("v121-3")
+
+        assertEquals(listOf("v120-1", "v121-2", "v121-3"), usageHistory.getSearchUsageHistory())
+        assertEquals("v120-1,v121-2,v121-3", preferences.getString("KEY_SEARCH_DATES", null))
     }
 
     @Test

@@ -51,6 +51,7 @@ import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion
 import com.duckduckgo.browser.ui.tabs.TabSwitcherButton
@@ -107,6 +108,7 @@ class NativeInputCallbacks(
         imagesJson: JSONArray?,
         filesJson: JSONArray?,
         selectionsJson: JSONArray?,
+        pastedJson: JSONArray?,
     ) -> Unit,
     val onChatSuggestionSelected: (String) -> Unit,
     val duckAiEntryPointResolver: (DuckChatEntryPoint) -> DuckChatEntryPoint = { it },
@@ -115,6 +117,8 @@ class NativeInputCallbacks(
     val onChangeModelSubmitted: (modelId: String) -> Unit = {},
     /** User tapped "Start using weekly limit" on the usage card (→ submitStartUsingWeeklyLimitAction). */
     val onStartUsingWeeklyLimit: () -> Unit = {},
+    /** A footer asked the page to open the default model setting (→ submitOpenSettingsAction on the Default AI Model picker). */
+    val onDefaultModelSettingsRequested: () -> Unit = {},
     val onCustomizeResponsesClicked: () -> Unit = {},
     val onChatUrlSuggestionClicked: (AutoCompleteSuggestion) -> Unit = {},
     val onChatHistoryShortcutClicked: () -> Unit = {},
@@ -153,6 +157,9 @@ interface NativeInputManager {
     /** True when the widget is shown and its text field has focus. */
     fun hasInputFocus(): Boolean
 
+    /** Switches the widget already shown to [mode]. No-op when no widget is shown. */
+    fun selectInputMode(mode: InputMode)
+
     fun showNativeInput(
         tabId: String,
         layoutInflater: LayoutInflater,
@@ -162,9 +169,13 @@ interface NativeInputManager {
         query: String = "",
         callbacks: NativeInputCallbacks,
         initialInputMode: InputMode? = null,
-        forceImageGeneration: Boolean = false,
+        launch: DuckChatLaunch = DuckChatLaunch.Open(),
         textSelection: String? = null,
+        files: List<Uri> = emptyList(),
     )
+
+    /** Applies [launch] to the Duck.ai input already shown, which [showNativeInput] ignores. */
+    fun applyLaunch(tabId: String, launch: DuckChatLaunch)
 
     fun hideNativeInput(animate: Boolean = true, isNavigation: Boolean = false): Boolean
     fun handleDuckAiVoiceResult(query: String)
@@ -346,6 +357,15 @@ class RealNativeInputManager @Inject constructor(
         voiceSearchAvailability.observeVoiceSearchAvailability()
             .onEach { omnibarWidget()?.let { widget -> updateVoiceButtons(widget) } }
             .launchIn(lifecycleOwner.lifecycleScope)
+    }
+
+    override fun selectInputMode(mode: InputMode) {
+        if (!::rootView.isInitialized) return
+        val widget = omnibarWidget() ?: return
+        when (mode) {
+            InputMode.DUCK_AI -> widget.selectChatTab()
+            InputMode.SEARCH -> widget.selectSearchTab()
+        }
     }
 
     override fun isNativeInputShown(): Boolean {
@@ -635,8 +655,9 @@ class RealNativeInputManager @Inject constructor(
         query: String,
         callbacks: NativeInputCallbacks,
         initialInputMode: InputMode?,
-        forceImageGeneration: Boolean,
+        launch: DuckChatLaunch,
         textSelection: String?,
+        files: List<Uri>,
     ) {
         if (!::rootView.isInitialized) return
 
@@ -706,7 +727,7 @@ class RealNativeInputManager @Inject constructor(
             }
         }
         bindUrlCaching(widgetView)
-        attachWidget(widgetView, navBarView, isBottom, tabId, forceImageGeneration, textSelection)
+        attachWidget(widgetView, navBarView, isBottom, tabId, launch, textSelection, files)
         // Bottom omnibar: slide the nav bar in with open. Top omnibar: snap the bar so the enter
         // morph can run from the omnibar while the buttons appear without animating — a concurrent
         // top slide fights that morph (and was only needed for bottom chrome).
@@ -721,9 +742,14 @@ class RealNativeInputManager @Inject constructor(
         )
         syncBackArrowToNavBar()
         if (omnibarController.isDuckAiMode()) {
-            // Image generation and text selection focus the input themselves; arming on attach would let the
+            // Image generation and shared attachments focus the input themselves; arming on attach would let the
             // non-new-chat path close that keyboard again.
-            bindTabInputFocus(widgetView, lifecycleOwner, currentTabUrl, armOnAttach = !forceImageGeneration && textSelection == null)
+            bindTabInputFocus(
+                widgetView,
+                lifecycleOwner,
+                currentTabUrl,
+                armOnAttach = launch !is DuckChatLaunch.ImageGeneration && textSelection == null && files.isEmpty(),
+            )
         }
         lifecycleOwner.lifecycleScope.launch {
             if (currentTabUrl.firstOrNull()?.toUri()?.isDuckAiSettingsUrl(duckChat) == true) {
@@ -931,6 +957,7 @@ class RealNativeInputManager @Inject constructor(
                     val imagesJson = widget.getImageAttachmentsJson()
                     val filesJson = widget.getFileAttachmentsJson()
                     val selectionsJson = widget.getTextSelectionsJson()
+                    val pastedJson = widget.getPastedTextsJson()
                     widget.text = ""
                     widget.clearAttachments()
                     callbacks.onDuckAiChatSubmitted(
@@ -941,6 +968,7 @@ class RealNativeInputManager @Inject constructor(
                         imagesJson,
                         filesJson,
                         selectionsJson,
+                        pastedJson,
                     )
                     widget.clearSelectedTool()
                     widget.onPromptSubmitted()
@@ -981,6 +1009,7 @@ class RealNativeInputManager @Inject constructor(
         )
         widget.onChangeModelSubmitted = { modelId -> callbacks.onChangeModelSubmitted(modelId) }
         widget.onStartUsingWeeklyLimit = { callbacks.onStartUsingWeeklyLimit() }
+        widget.onDefaultModelSettingsRequested = { callbacks.onDefaultModelSettingsRequested() }
         widget.onBack = {
             hideNativeInput()
         }
@@ -1059,7 +1088,7 @@ class RealNativeInputManager @Inject constructor(
     /**
      * One layout serves both positions; the per-position placement that used to live in the two wrapper
      * XMLs is set here from [isBottom]: the row's side paddings, the card's resting margins, the inline nav
-     * buttons' gravity and margins, and the footer's bottom margin. The card's surface is set before attachment,
+     * buttons' gravity and margins. The card's surface is set before attachment,
      * since attaching starts state collection before configure runs. Its shape and horizontal insets stay
      * state-driven (the card's applyOmnibarShape); the leading fire is gated on bottom by the widget itself.
      */
@@ -1069,11 +1098,9 @@ class RealNativeInputManager @Inject constructor(
         // The card sits in the row LinearLayout, nested inside the footer dock, so reach it via the card
         // rather than the root's first child (which is the dock).
         val row = card.parent as View
-        val footer = view.findViewById<View>(R.id.nativeInputFooter)
         val res = view.resources
         val keyline1 = res.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_1)
         val keyline2 = res.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_2)
-        footer?.updateLayoutParams<MarginLayoutParams> { bottomMargin = if (isBottom) keyline2 else 0 }
         if (isBottom) {
             row.setPaddingRelative(keyline2, 0, keyline1, 0)
             card.updateLayoutParams<MarginLayoutParams> {
@@ -1518,8 +1545,9 @@ class RealNativeInputManager @Inject constructor(
         navBarView: View?,
         isBottom: Boolean,
         tabId: String,
-        forceImageGeneration: Boolean,
+        launch: DuckChatLaunch,
         textSelection: String?,
+        files: List<Uri>,
     ) {
         // Inflated from a ?attr/actionBarSize height, so layoutParams carries the resolved nav bar height.
         val navBarHeightPx = navBarView?.layoutParams?.height?.takeIf { it > 0 } ?: 0
@@ -1552,9 +1580,9 @@ class RealNativeInputManager @Inject constructor(
                 tabId = tabId,
                 isDuckAiMode = omnibarController.isDuckAiMode(),
                 isBottom = isBottom,
-                forceImageGeneration = forceImageGeneration,
+                launch = launch,
             )
-            textSelection?.let { bindTextSelections(tabId, it) }
+            if (textSelection != null || files.isNotEmpty()) addAttachments(tabId, textSelection, files)
         }
 
         applyWindowChrome(widgetView, isBottom)
@@ -1568,13 +1596,19 @@ class RealNativeInputManager @Inject constructor(
         // finishes before the enter morph.
         pendingEnterOwnsAnimating = enterStarted
 
-        if (forceImageGeneration) {
+        if (launch is DuckChatLaunch.ImageGeneration || textSelection != null || files.isNotEmpty()) {
             widgetView.doOnAttach {
                 if (widgetRoot === widgetView) {
                     widgetFrom(widgetView)?.focusInput(rootView.context as? Activity)
                 }
             }
         }
+    }
+
+    override fun applyLaunch(tabId: String, launch: DuckChatLaunch) {
+        val widget = omnibarWidget() ?: return
+        widget.configure(tabId = tabId, isDuckAiMode = true, isBottom = widget.isWidgetBottom(), launch = launch)
+        if (launch is DuckChatLaunch.ImageGeneration) widget.focusInput(rootView.context as? Activity)
     }
 
     override fun setInteractionLock(lock: InteractionLock) {
@@ -1629,9 +1663,6 @@ class RealNativeInputManager @Inject constructor(
                         com.duckduckgo.mobile.android.R.attr.daxColorDuckAiBackground,
                     ),
                 )
-            }
-            rootView.findViewById<View?>(R.id.browserLayout)?.let {
-                it.setPadding(it.paddingLeft, it.paddingTop, it.paddingRight, 0)
             }
         }
         // The root is at full height from the moment it attaches, so painting it now would mask the

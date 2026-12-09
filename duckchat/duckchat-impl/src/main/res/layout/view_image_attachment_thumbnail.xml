@@ -33,6 +33,7 @@
     <com.google.android.material.card.MaterialCardView
         android:layout_width="@dimen/keyline_6"
         android:layout_height="@dimen/keyline_6"
+        app:cardBackgroundColor="@android:color/transparent"
         app:cardCornerRadius="@dimen/chipImageCornerRadius"
         app:cardElevation="0dp"
         app:strokeWidth="0dp">
@@ -43,6 +44,14 @@
             android:layout_height="match_parent"
             android:importantForAccessibility="no"
             android:scaleType="centerCrop" />
+
+        <com.duckduckgo.duckchat.impl.ui.nativeinput.views.LoadingDotsView
+            android:id="@+id/thumbnailLoading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
 
     </com.google.android.material.card.MaterialCardView>
 

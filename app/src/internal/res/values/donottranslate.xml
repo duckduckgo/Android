@@ -156,6 +156,7 @@
     <string name="newTabTransitionDevSettingsDuration">Duration</string>
     <string name="newTabTransitionDevSettingsSlideLeft">Current page slides left by</string>
     <string name="newTabTransitionDevSettingsSlowMotion">Slow motion</string>
+    <string name="newTabTransitionDevSettingsSwitcherOpen">Switcher open</string>
     <string name="newTabTransitionDevSettingsReset">Reset</string>
     <string name="newTabTransitionDevSettingsPercent" instruction="Not translated">%1$d%%</string>
     <string name="newTabTransitionDevSettingsMilliseconds" instruction="Not translated">%1$d ms</string>

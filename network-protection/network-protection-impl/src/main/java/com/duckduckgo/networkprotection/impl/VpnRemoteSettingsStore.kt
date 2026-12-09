@@ -21,7 +21,8 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.feature.toggles.api.FeatureSettings
 import com.duckduckgo.feature.toggles.api.RemoteFeatureStoreNamed
-import com.duckduckgo.networkprotection.api.NetworkProtectionState
+import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.networkprotection.store.db.AutoExcludeDao
 import com.duckduckgo.networkprotection.store.db.VpnIncompatibleApp
 import com.squareup.moshi.Moshi
@@ -39,7 +40,7 @@ class VpnRemoteSettingsStore @Inject constructor(
     private val autoExcludeDao: AutoExcludeDao,
     @AppCoroutineScope private val coroutineScope: CoroutineScope,
     private val dispatcherProvider: DispatcherProvider,
-    private val networkProtectionState: NetworkProtectionState,
+    private val vpnFeaturesRegistry: VpnFeaturesRegistry,
 ) : FeatureSettings.Store {
 
     private val jsonAdapter = Moshi.Builder().build().adapter(AutoExcludeModel::class.java)
@@ -56,7 +57,7 @@ class VpnRemoteSettingsStore @Inject constructor(
 
                 // Restart VPN now that the lists were updated
                 coroutineScope.launch(dispatcherProvider.io()) {
-                    networkProtectionState.restart()
+                    vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.CONFIG_CHANGE)
                 }
             }
         }.onFailure {

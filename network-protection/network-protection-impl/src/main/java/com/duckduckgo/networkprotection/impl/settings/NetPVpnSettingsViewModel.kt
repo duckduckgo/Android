@@ -23,17 +23,20 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.extensions.isIgnoringBatteryOptimizations
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.feature.toggles.api.Toggle
-import com.duckduckgo.networkprotection.api.NetworkProtectionState
+import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.networkprotection.impl.pixels.NetworkProtectionPixels
 import com.duckduckgo.networkprotection.impl.snooze.VpnDisableOnCall
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,7 +54,8 @@ import javax.inject.Qualifier
 class NetPVpnSettingsViewModel @Inject constructor(
     private val dispatcherProvider: DispatcherProvider,
     private val netPSettingsLocalConfig: NetPSettingsLocalConfig,
-    private val networkProtectionState: NetworkProtectionState,
+    private val vpnFeaturesRegistry: VpnFeaturesRegistry,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val vpnDisableOnCall: VpnDisableOnCall,
     private val networkProtectionPixels: NetworkProtectionPixels,
     @BatteryOptimizationsApi private val isIgnoringBatteryOptimizations: BatteryOptimizationsChecker,
@@ -123,7 +127,10 @@ class NetPVpnSettingsViewModel @Inject constructor(
 
     override fun onPause(owner: LifecycleOwner) {
         if (shouldRestartVpn.getAndSet(false)) {
-            networkProtectionState.restart()
+            // the app scope lets the restart outlive this screen
+            appCoroutineScope.launch(dispatcherProvider.io()) {
+                vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.USER_ACTION)
+            }
         }
     }
 

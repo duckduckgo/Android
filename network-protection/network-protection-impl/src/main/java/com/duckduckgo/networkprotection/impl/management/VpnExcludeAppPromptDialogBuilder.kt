@@ -18,19 +18,25 @@ package com.duckduckgo.networkprotection.impl.management
 
 import android.content.Context
 import android.view.LayoutInflater
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePaddingRelative
+import com.duckduckgo.common.ui.isRebrandAreaEnabled
+import com.duckduckgo.common.ui.view.button.ButtonType
 import com.duckduckgo.common.ui.view.button.DaxButtonGhost
 import com.duckduckgo.common.ui.view.dialog.DaxAlertDialog
 import com.duckduckgo.common.ui.view.text.DaxTextView.TextType
 import com.duckduckgo.common.ui.view.text.DaxTextView.TextType.Secondary
 import com.duckduckgo.common.ui.view.text.DaxTextView.Typography
 import com.duckduckgo.common.ui.view.text.DaxTextView.Typography.Body1
-import com.duckduckgo.mobile.android.R
 import com.duckduckgo.networkprotection.impl.databinding.DialogVpnDisableBinding
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.duckduckgo.mobile.android.R as CommonR
 
 class VpnExcludeAppPromptDialogBuilder(val context: Context) : DaxAlertDialog {
 
@@ -105,7 +111,7 @@ class VpnExcludeAppPromptDialogBuilder(val context: Context) : DaxAlertDialog {
             )
         }
 
-        val dialogBuilder = MaterialAlertDialogBuilder(context, R.style.Widget_DuckDuckGo_Dialog)
+        val dialogBuilder = MaterialAlertDialogBuilder(context, CommonR.style.Widget_DuckDuckGo_Dialog)
             .setView(binding.root)
             .apply {
                 setCancelable(false)
@@ -148,6 +154,21 @@ class VpnExcludeAppPromptDialogBuilder(val context: Context) : DaxAlertDialog {
         dialog: AlertDialog,
     ) {
         val root = binding.vpnExcludeAppPromptDialogButtonLayout
+        if (context.isRebrandAreaEnabled(CommonR.attr.daxRebrandDialogButtons)) {
+            val buttons = stackedButtonList.mapIndexed { index, text ->
+                brandStackedButtonType(index, stackedButtonList.lastIndex, isDestructiveVersion).getView(context).apply {
+                    this.text = text
+                    setOnClickListener {
+                        listener.onButtonClicked(index, binding.vpnDontShowAgainMessage.isChecked)
+                        dialog.dismiss()
+                    }
+                }
+            }
+            root.addBrandStackedDialogButtons(buttons)
+            val bottomMargin = context.resources.getDimensionPixelSize(CommonR.dimen.keyline_5)
+            binding.root.updatePaddingRelative(bottom = bottomMargin - buttons.last().insetBottom)
+            return
+        }
         val buttonParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -159,7 +180,7 @@ class VpnExcludeAppPromptDialogBuilder(val context: Context) : DaxAlertDialog {
                     ghostButton.setTextColor(
                         ContextCompat.getColorStateList(
                             context,
-                            R.color.destructive_text_color_selector,
+                            CommonR.color.destructive_text_color_selector,
                         ),
                     )
                     ghostButton
@@ -170,7 +191,7 @@ class VpnExcludeAppPromptDialogBuilder(val context: Context) : DaxAlertDialog {
                     ghostButton.setTextColor(
                         ContextCompat.getColorStateList(
                             context,
-                            R.color.secondary_text_color_selector,
+                            CommonR.color.secondary_text_color_selector,
                         ),
                     )
                     ghostButton
@@ -199,6 +220,29 @@ class VpnExcludeAppPromptDialogBuilder(val context: Context) : DaxAlertDialog {
         }
         if (titleText.isEmpty()) {
             throw Exception("TextAlertDialog: You must always provide a Title")
+        }
+    }
+}
+
+private fun brandStackedButtonType(
+    index: Int,
+    lastIndex: Int,
+    isDestructive: Boolean,
+): ButtonType = when {
+    isDestructive && index == lastIndex -> ButtonType.DESTRUCTIVE
+    index == 0 && !isDestructive -> ButtonType.PRIMARY
+    else -> ButtonType.SECONDARY
+}
+
+private fun ViewGroup.addBrandStackedDialogButtons(buttons: List<MaterialButton>) {
+    val gap = resources.getDimensionPixelSize(CommonR.dimen.keyline_2)
+    buttons.forEachIndexed { index, button ->
+        addView(button)
+        button.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            width = ViewGroup.LayoutParams.MATCH_PARENT
+            height = ViewGroup.LayoutParams.WRAP_CONTENT
+            val above = buttons.getOrNull(index - 1)
+            topMargin = if (above == null) 0 else (gap - above.insetBottom - button.insetTop).coerceAtLeast(0)
         }
     }
 }

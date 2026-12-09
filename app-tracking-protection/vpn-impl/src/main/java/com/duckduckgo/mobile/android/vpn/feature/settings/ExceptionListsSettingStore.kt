@@ -21,8 +21,8 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.feature.toggles.api.FeatureSettings
 import com.duckduckgo.feature.toggles.api.RemoteFeatureStoreNamed
-import com.duckduckgo.mobile.android.vpn.AppTpVpnFeature
 import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.feature.AppTpRemoteFeatures
 import com.duckduckgo.mobile.android.vpn.store.VpnDatabase
 import com.duckduckgo.mobile.android.vpn.trackers.AppTrackerExceptionRule
@@ -67,7 +67,7 @@ class ExceptionListsSettingStore @Inject constructor(
 
                 // Restart VPN now that the lists were updated
                 appCoroutineScope.launch(dispatcherProvider.io()) {
-                    vpnFeaturesRegistry.refreshFeature(AppTpVpnFeature.APPTP_VPN)
+                    vpnFeaturesRegistry.requestReconfiguration(VpnRestartTrigger.CONFIG_CHANGE)
                 }
             }
         }.onFailure {

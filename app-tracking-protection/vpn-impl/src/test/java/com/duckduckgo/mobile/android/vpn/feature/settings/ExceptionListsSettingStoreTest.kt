@@ -17,8 +17,8 @@
 package com.duckduckgo.mobile.android.vpn.feature.settings
 
 import com.duckduckgo.common.test.CoroutineTestRule
-import com.duckduckgo.mobile.android.vpn.AppTpVpnFeature
 import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.dao.VpnAppTrackerBlockingDao
 import com.duckduckgo.mobile.android.vpn.dao.VpnAppTrackerSystemAppsOverridesDao
 import com.duckduckgo.mobile.android.vpn.store.VpnDatabase
@@ -131,6 +131,6 @@ class ExceptionListsSettingStoreTest {
         verify(mockVpnAppTrackerSystemAppsOverridesDao).upsertSystemAppOverrides(systemOverrides)
 
         advanceUntilIdle()
-        verify(mockVpnFeaturesRegistry).refreshFeature(AppTpVpnFeature.APPTP_VPN)
+        verify(mockVpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.CONFIG_CHANGE)
     }
 }

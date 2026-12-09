@@ -66,4 +66,20 @@ interface AppBrandDesignUpdateToggles {
 
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun badges(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun infoPanels(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun dialogSpacing(): Toggle
+
+    /** Gates the brand dialog buttons: filled Secondary instead of Ghost, and full-width buttons in stacked dialogs. */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun dialogButtons(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun bottomSheets(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun rmfCards(): Toggle
 }
