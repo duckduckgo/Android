@@ -46,6 +46,8 @@ import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
 import com.google.android.play.agesignals.model.AgeSignalsStatus
 import com.google.android.play.agesignals.model.ApplicableAgeFeature
 import com.google.android.play.agesignals.testing.FakeAgeSignalsManager
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -55,10 +57,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
+import java.io.IOException
 import java.time.LocalDateTime
 
 @SuppressLint("DenyListedApi")
@@ -87,12 +91,19 @@ class AgeSignalsLaunchTriggerTest {
         trigger = newTrigger(checker)
     }
 
-    private fun newTrigger(checker: AgeSignalsChecker) = AgeSignalsLaunchTrigger(
+    private val uncaught = mutableListOf<Throwable>()
+    private val crashReportingScope = CoroutineScope(coroutineRule.testDispatcher + CoroutineExceptionHandler { _, e -> uncaught += e })
+
+    private fun newTrigger(
+        checker: AgeSignalsChecker,
+        store: AgeSignalsStore = this.store,
+        scope: CoroutineScope = coroutineRule.testScope,
+    ) = AgeSignalsLaunchTrigger(
         feature,
         checker,
         store,
         AgeSignalsPixels(pixel),
-        coroutineRule.testScope,
+        scope,
         coroutineRule.testDispatcherProvider,
     )
 
@@ -270,6 +281,34 @@ class AgeSignalsLaunchTriggerTest {
         val outcome = realChecker.check { mock<Activity>() }
 
         assertEquals(Shared, outcome)
+        verifyNoInteractions(pixel)
+    }
+
+    @Test
+    fun whenTheCheckThrowsThenTheLaunchDoesNotCrashAndNoPixelFires() {
+        val throwing = object : AgeSignalsChecker {
+            override suspend fun check(currentActivity: () -> Activity?): AgeSignalsOutcome? = throw IOException("boom")
+        }
+
+        newTrigger(throwing, scope = crashReportingScope).onActivityResumed(mock<Activity>())
+
+        assertEquals(emptyList<Throwable>(), uncaught)
+        verifyNoInteractions(pixel)
+    }
+
+    @Test
+    fun whenTheStoreThrowsThenNeitherTheCheckNorThePromptCrashesTheLaunch() {
+        val failingStore: AgeSignalsStore = mock {
+            onBlocking { lastOutcome() } doAnswer { throw IOException("boom") }
+            onBlocking { recordPromptShown() } doAnswer { throw IOException("boom") }
+        }
+        val trigger = newTrigger(checker, failingStore, crashReportingScope)
+
+        trigger.onActivityResumed(mock<Activity>())
+        trigger.onActivityResumed(mock<AgeSharingConsentWrapperActivity>())
+
+        assertEquals(emptyList<Throwable>(), uncaught)
+        assertEquals(0, checker.runs)
         verifyNoInteractions(pixel)
     }
 

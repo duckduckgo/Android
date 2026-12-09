@@ -17,7 +17,7 @@
             {
                 "key": "error_code",
                 "type": "string",
-                "description": "Sent only when result is failure. The Play Age Signals error code, 'timeout' when a Play call took longer than 60 seconds, or 'unknown' for a code the app does not recognize",
+                "description": "Sent only when result is failure. The Play Age Signals error code, 'timeout' when a Play call took longer than 60 seconds, or 'unknown' for a code the app does not recognize or an unexpected error",
                 "enum": ["-1", "-2", "-3", "-4", "-5", "-6", "-7", "-8", "-9", "-10", "-11", "-100", "timeout", "unknown"]
             }
         ]

@@ -268,8 +268,8 @@ class AgeSignalsCheckerTest {
         assertNull(store.lastOutcome())
     }
 
-    @Test(expected = IllegalStateException::class)
-    fun whenTheManagerFailsWithAnotherExceptionThenItPropagatesAndNothingIsRecorded() = runTest {
+    @Test
+    fun whenAPlayTaskFailsWithAnotherExceptionThenAnUnknownFailureIsRecordedAtThatStep() = runTest {
         use(
             object : AgeSignalsManager by playManager() {
                 override fun getApplicableAgeFeatures(request: ApplicableAgeFeaturesRequest): Task<ApplicableAgeFeaturesResult> =
@@ -277,12 +277,25 @@ class AgeSignalsCheckerTest {
             },
         )
 
-        try {
-            checker.check { activity }
-        } finally {
-            assertNull(store.lastOutcome())
-            assertNull(store.lastFailure())
-        }
+        val returned = checker.check { activity }
+
+        assertEquals(Failed(APPLICABLE_FEATURES, AgeSignalsError.UNKNOWN), returned)
+        assertEquals(APPLICABLE_FEATURES to AgeSignalsError.UNKNOWN, store.lastFailure()?.let { it.step to it.error })
+        assertNull(store.lastOutcome())
+    }
+
+    @Test
+    fun whenAPlayCallThrowsDirectlyThenAnUnknownFailureIsRecordedAtThatStep() = runTest {
+        use(
+            object : AgeSignalsManager by playManager() {
+                override fun requestAgeSignalsAccess(request: AgeSignalsAccessRequest): Task<AgeSignalsAccessResult> =
+                    throw SecurityException("boom")
+            },
+        )
+
+        val returned = checker.check { activity }
+
+        assertEquals(Failed(REQUEST_ACCESS, AgeSignalsError.UNKNOWN), returned)
     }
 
     private fun <T : AgeSignalsManager> use(manager: T): T = manager.also { this.manager = it }

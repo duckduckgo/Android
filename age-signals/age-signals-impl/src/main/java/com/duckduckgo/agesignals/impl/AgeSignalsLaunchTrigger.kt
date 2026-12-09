@@ -25,8 +25,12 @@ import com.google.android.play.agesignals.AgeSharingConsentWrapperActivity
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import logcat.LogPriority.WARN
+import logcat.asLog
+import logcat.logcat
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -51,18 +55,30 @@ class AgeSignalsLaunchTrigger @Inject constructor(
         resumedActivity = WeakReference(activity)
 
         if (activity.javaClass.name == CONSENT_ACTIVITY) {
-            appCoroutineScope.launch {
+            launchGuarded {
                 store.recordPromptShown()
                 pixels.firePromptShown()
             }
         }
 
         if (launched.compareAndSet(false, true)) {
-            appCoroutineScope.launch(dispatchers.io()) {
-                if (!feature.self().isEnabled()) return@launch
-                if (store.lastOutcome()?.outcome?.isFinal == true) return@launch
-                val outcome = checker.check { resumedActivity.get() } ?: return@launch
+            launchGuarded {
+                if (!feature.self().isEnabled()) return@launchGuarded
+                if (store.lastOutcome()?.outcome?.isFinal == true) return@launchGuarded
+                val outcome = checker.check { resumedActivity.get() } ?: return@launchGuarded
                 pixels.fireCheck(outcome)
+            }
+        }
+    }
+
+    private fun launchGuarded(block: suspend () -> Unit) {
+        appCoroutineScope.launch(dispatchers.io()) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(WARN) { "Age signals: launch work failed: ${e.asLog()}" }
             }
         }
     }
