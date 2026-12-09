@@ -16,9 +16,6 @@
 
 package com.duckduckgo.app.tabs.ui
 
-/**
- * Tells a long-press that turns into a drag apart from one that stays in place.
- */
 class TabDragDetector(private val touchSlop: Int) {
 
     private var hasDragged = false

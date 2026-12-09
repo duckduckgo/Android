@@ -167,7 +167,7 @@ fun PopupMenu.showNextToTab(
     val margin = card.resources.getDimensionPixelSize(commonR.dimen.keyline_4)
     val insets = ViewCompat.getRootWindowInsets(screen)
         ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-    val cardLocation = IntArray(2).also(card::getLocationOnScreen)
+    val cardLocation = IntArray(2).also(card::getLocationInWindow)
     val cardLeft = cardLocation[0]
     val cardTop = cardLocation[1]
 
