@@ -17,6 +17,7 @@
 package com.duckduckgo.sync.impl.ui.pairing.show
 
 import android.os.Bundle
+import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -128,7 +129,12 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
-        _binding = FragmentDisplayQrCodeBinding.inflate(inflater, container, false)
+        val layoutInflater = if (isTabPage) {
+            inflater.cloneInContext(ContextThemeWrapper(inflater.context, R.style.ThemeOverlay_Sync_QrCodeTab))
+        } else {
+            inflater
+        }
+        _binding = FragmentDisplayQrCodeBinding.inflate(layoutInflater, container, false)
         return binding.root
     }
 
@@ -141,6 +147,11 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
         if (isTabPage) {
             // The pairing screen pads its pager for the navigation bar, and its pages sit on the surface colour.
             binding.root.setBackgroundColor(requireContext().getColorFromAttr(CommonR.attr.daxColorSurface))
+            binding.contentScrollView.fitQrCode(
+                qrCode = binding.qrCodeImage,
+                minSize = resources.getDimensionPixelSize(R.dimen.qrBarcodeMinSize),
+                maxSize = resources.getDimensionPixelSize(R.dimen.qrBarcodeSize),
+            )
         } else {
             edgeToEdgeHandler.applyScrollableNavigationBarInsets(binding.contentScrollView)
         }
@@ -173,6 +184,12 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
     }
 
     private fun configureCodeButtons() {
+        if (isTabPage) {
+            binding.shareButton.setText(R.string.sync_simplified_qr_code_share_button_v2)
+            binding.copyCodeButton.setText(R.string.sync_simplified_qr_code_copy_button_v2)
+        } else {
+            binding.codeButtons.isStackForced = true
+        }
         binding.copyCodeButton.setOnClickListener { viewModel.onCopyCodeClicked() }
         binding.shareButton.setOnClickListener { viewModel.onShareCodeClicked() }
     }

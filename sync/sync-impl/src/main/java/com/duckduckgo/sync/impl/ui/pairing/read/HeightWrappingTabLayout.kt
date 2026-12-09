@@ -55,10 +55,13 @@ class HeightWrappingTabLayout @JvmOverloads constructor(
             // Clear the 48dp minimum a previous measure pass may have set on the strip, then
             // pass an EXACTLY spec of the strip's natural height so super skips its default.
             strip.minimumHeight = 0
-            strip.measure(
-                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
-                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
-            )
+            val stripWidthSpec = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY) {
+                val width = (MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight).coerceAtLeast(0)
+                MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
+            } else {
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+            }
+            strip.measure(stripWidthSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
             var height = strip.measuredHeight + paddingTop + paddingBottom
             if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.AT_MOST) {
                 height = height.coerceAtMost(MeasureSpec.getSize(heightMeasureSpec))

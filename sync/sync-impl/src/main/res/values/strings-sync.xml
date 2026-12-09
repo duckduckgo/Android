@@ -233,6 +233,10 @@
     <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Open another <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo&#160;App</annotation></b>\n<annotation type="gap">\n</annotation>go to <b><annotation type="url">%1$s</annotation></b> and scan this code.</string>
     <string name="sync_simplified_qr_code_copy_button">Copy Text Code</string>
     <string name="sync_simplified_qr_code_share_button">Share</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Label of one of two buttons that share the width of the QR code panel. Keep it as short as possible.">Share</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Label of one of two buttons that share the width of the QR code panel. Keep it as short as possible.">Copy</string>
     <string name="sync_simplified_qr_code_copied_message">Recovery Code Copied</string>
 
     <!-- Pairing screen -->
