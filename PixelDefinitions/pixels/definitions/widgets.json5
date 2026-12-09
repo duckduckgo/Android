@@ -48,5 +48,19 @@
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
+    },
+    "m_search_box_widget_added": {
+        "description": "Triggered when a Search Box widget (hosted in the launcher search bar when DuckDuckGo is the default search engine app) is added on home screen",
+        "owners": ["GerardPaligot"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_search_box_widget_deleted": {
+        "description": "Triggered when the last Search Box widget is removed from home screen",
+        "owners": ["GerardPaligot"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion"]
     }
 }
