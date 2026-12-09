@@ -69,6 +69,7 @@ internal fun AnimatedDaxOnboardingStepIndicator(
     step: DaxOnboardingDialogStep?,
     animate: Boolean,
     modifier: Modifier = Modifier,
+    skipFadeOut: Boolean = false,
 ) {
     var previousStep by remember { mutableStateOf<DaxOnboardingDialogStep?>(null) }
     val transition = remember(step, animate) { StepTransition(step = step, previousStep = previousStep, animate = animate) }
@@ -76,7 +77,12 @@ internal fun AnimatedDaxOnboardingStepIndicator(
 
     SideEffect { previousStep = step }
 
-    LaunchedEffect(transition) {
+    LaunchedEffect(skipFadeOut) {
+        if (skipFadeOut && transition.fadeOut) exited = true
+    }
+
+    LaunchedEffect(transition, exited) {
+        if (exited) return@LaunchedEffect
         val duration = DaxOnboardingDialogDefaults.StepIndicatorTransitionDuration.inWholeMilliseconds.toInt()
         if (transition.fadeOut) {
             transition.alpha.animateTo(

@@ -273,6 +273,25 @@ class DaxOnboardingDialogRenderingTest {
     }
 
     @Test
+    fun replacementMorphFollowsParentHeightWhenTheViewHostAllowsMoreRoom() {
+        state.availableHeightPx = 2_000
+        parentHeight.value = 170.dp
+        showDialog()
+        val small = cardBounds().height
+        compose.runOnIdle {
+            animate.value = true
+            contentKey.value = "second"
+            contentHeight.value = 300.dp
+        }
+        frames()
+        advance(280)
+        assertTrue(state.isAnimating)
+        compose.runOnIdle { parentHeight.value = 400.dp }
+
+        assertMorphGrowsWithoutJumping(small)
+    }
+
+    @Test
     fun nestedOnboardingThemeRendersAtNonDefaultFontScale() {
         compose.setContent {
             DuckDuckGoTheme(isDarkTheme = false) {

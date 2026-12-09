@@ -33,6 +33,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,6 +88,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -204,21 +208,30 @@ internal fun DaxOnboardingDialogCore(
     val latestTailExtended by rememberUpdatedState(tailExtended)
     val latestHeaderImage by rememberUpdatedState(headerImage)
     val requestSkip = intro.requestSkip
-    val latestAnimating by rememberUpdatedState(!settled)
-    val latestRequestSkip by rememberUpdatedState(requestSkip)
+    val latestIntro by rememberUpdatedState(intro)
     val finishAnimationLabel = stringResource(R.string.onboardingDialogFinishAnimation)
     val introGestureGate = Modifier.pointerInput(Unit) {
-        awaitPointerEventScope {
-            var consumeGesture = false
-            do {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (!consumeGesture && event.changes.any { it.pressed && !it.previousPressed } && latestAnimating) {
-                    consumeGesture = true
-                    latestRequestSkip()
+        awaitEachGesture {
+            val down = awaitFirstDown(pass = PointerEventPass.Initial)
+            val pressedIntro = latestIntro
+            if (pressedIntro.settled) return@awaitEachGesture
+
+            // Block child clicks even if the intro finishes before the pointer is released.
+            down.consume()
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull() ?: return@awaitEachGesture
+                if (change.isConsumed || change.isOutOfBounds(size, extendedTouchPadding) ||
+                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                ) {
+                    return@awaitEachGesture
                 }
-                if (consumeGesture) event.changes.forEach { it.consume() }
-                if (event.changes.none { it.pressed }) consumeGesture = false
-            } while (true)
+                if (change.changedToUp()) {
+                    change.consume()
+                    if (pressedIntro === latestIntro) pressedIntro.requestSkip()
+                    return@awaitEachGesture
+                }
+                if (awaitPointerEvent(PointerEventPass.Final).changes.any { it.isConsumed }) return@awaitEachGesture
+            }
         }
     }
 
@@ -240,7 +253,7 @@ internal fun DaxOnboardingDialogCore(
                 if (replacingEnteredShell) {
                     val sizes = snapshotFlow { cardSizeTracker.lastSize }.filterNotNull()
                     if (cardSizeTracker.bounded) {
-                        // A host can raise the available height after the replacement is first measured, so the morph retargets.
+                        // The height limit can change after the replacement is measured.
                         sizes.mapLatest { shell.cardSize.animateTo(it, boundsTween(boundsAnimationDuration)) }.firstOrNull()
                     } else {
                         sizes.firstOrNull()?.let { shell.cardSize.snapTo(it) }
@@ -273,7 +286,12 @@ internal fun DaxOnboardingDialogCore(
 
     fun hostMaximumCardHeight() = state.availableHeightPx?.let { (it - dismissOffsetPx).coerceAtLeast(0) }
 
-    fun updateCardSize(size: DaxOnboardingCardSize, maximum: Int = hostMaximumCardHeight() ?: cardSizeTracker.measuredMaxHeight) {
+    fun maximumCardHeight(parentMaximum: Int) = minOf(hostMaximumCardHeight() ?: Constraints.Infinity, parentMaximum)
+
+    fun updateCardSize(
+        size: DaxOnboardingCardSize,
+        maximum: Int = maximumCardHeight(cardSizeTracker.placedMaxHeight ?: cardSizeTracker.measuredMaxHeight),
+    ) {
         cardSizeTracker.naturalSize = size
         val target = size.copy(height = size.height.coerceAtMost(maximum))
         cardSizeTracker.lastSize = target
@@ -291,7 +309,7 @@ internal fun DaxOnboardingDialogCore(
         }
     }
     LaunchedEffect(cardSizeTracker, state, dismissOffsetPx, animate, motionScale, boundsAnimationDuration) {
-        snapshotFlow { hostMaximumCardHeight() ?: cardSizeTracker.placedMaxHeight }.filterNotNull().collect { maximum ->
+        snapshotFlow { maximumCardHeight(cardSizeTracker.placedMaxHeight ?: Constraints.Infinity) }.collect { maximum ->
             val size = cardSizeTracker.naturalSize ?: return@collect
             if (size.height.coerceAtMost(maximum) != cardSizeTracker.lastSize?.height) updateCardSize(size, maximum)
         }
@@ -560,6 +578,7 @@ internal fun DaxOnboardingDialogCore(
         AnimatedDaxOnboardingStepIndicator(
             step = step,
             animate = animate && motionScale != 0f && !inInspectionMode,
+            skipFadeOut = intro.skipRequested,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(end = DaxOnboardingDialogDefaults.StepIndicatorEndInset)
