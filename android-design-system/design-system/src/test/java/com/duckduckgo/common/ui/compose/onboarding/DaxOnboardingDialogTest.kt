@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.compose.theme.OnboardingTheme
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -95,6 +96,7 @@ class DaxOnboardingDialogTest {
     private val title = mutableStateOf("A title long enough to keep typing while a pointer gesture is in progress")
     private val animate = mutableStateOf(true)
     private val mounted = mutableStateOf(true)
+    private var step by mutableStateOf<DaxOnboardingDialogStep?>(null)
     private val ctaEnabled = mutableStateOf(true)
     private val registerReady = mutableStateOf(true)
     private val finished = mutableListOf<String>()
@@ -166,6 +168,61 @@ class DaxOnboardingDialogTest {
         assertEquals(listOf("first"), finished)
         tap(position)
         assertEquals(1, clicks)
+    }
+
+    @Test
+    fun cancelledPressKeepsTheIntroRunning() {
+        showDialog()
+        advance(1_000)
+        val position = ctaPosition()
+
+        compose.onRoot().performTouchInput { down(position) }
+        advanceRecompositionFrames()
+        assertTrue(state.isAnimating)
+        compose.onRoot().performTouchInput { cancel() }
+        advanceRecompositionFrames()
+
+        assertTrue(state.isAnimating)
+        assertEquals(0, clicks)
+    }
+
+    @Test
+    fun dragReleasedInsideTheDialogKeepsTheIntroRunning() {
+        showDialog()
+        advance(1_000)
+        val position = ctaPosition()
+        compose.onRoot().performTouchInput {
+            down(position)
+            moveTo(position - Offset(0f, 60f))
+            up()
+        }
+        advanceRecompositionFrames()
+
+        assertTrue(state.isAnimating)
+        assertEquals(0, clicks)
+    }
+
+    @Test
+    fun skippingTheReplacementIntroRemovesTheFadingStepLabel() {
+        step = DaxOnboardingDialogStep(2, (1..5).map { "$it of 5" }.toImmutableList())
+        showDialog()
+        finishAnimation()
+        val previousLabel = compose.onNodeWithText("2 of 5")
+        previousLabel.assertExists()
+
+        compose.runOnIdle {
+            step = null
+            contentKey.value = "second"
+        }
+        advanceRecompositionFrames()
+        assertTrue(state.isAnimating)
+        previousLabel.assertExists()
+
+        compose.runOnIdle { state.skip() }
+        advanceRecompositionFrames()
+
+        assertFalse(state.isAnimating)
+        previousLabel.assertDoesNotExist()
     }
 
     @Test
@@ -765,6 +822,7 @@ class DaxOnboardingDialogTest {
             animate = animate.value,
             headerImage = if (header) ColorPainter(Color.Red) else null,
             primaryCta = DaxOnboardingDialogCta("Continue", enabled = ctaEnabled.value) { clicks++ },
+            step = step,
             dismiss = DaxOnboardingDialogDismiss("Close") { dismissals++ },
             onIntroFinished = {
                 finished.add(it)
