@@ -373,16 +373,16 @@ class RealNativeInputManager @Inject constructor(
     }
 
     // An input left open when the app went to the background comes back like a fresh open in the new visit: focused with
-    // the keyboard up and its text selected so typing replaces it, and that consumes the visit. On any other page than the
-    // results page, an address the user has edited is left alone, so the next keystroke doesn't replace the edit. It runs
-    // once the window has focus again, after the tab resumed: by then a hidden tab knows it is hidden, and an input
-    // removed on resume is gone.
+    // the keyboard up and its text selected so typing replaces it. On any other page than the results page, an address the
+    // user has edited is left alone, so the next keystroke doesn't replace the edit. Any input still open consumes the visit,
+    // selected or not, so a query searched from it belongs to this visit. It runs once the window has focus again, after
+    // the tab resumed: by then a hidden tab knows it is hidden, and an input removed on resume is gone.
     private fun selectTextOnReturn(visit: Int) {
         if (visit != appForegroundVisits.current.value || visit == lastOpenedInVisit) return
         if (!tabVisibility.value || omnibarController.isDuckAiMode()) return
+        if (omnibarWidget() != null) lastOpenedInVisit = visit
         val widget = omnibarWidget()?.takeIf { it.text.isNotEmpty() && !it.isChatTabSelected() } ?: return
         if (!openedOnSearchResultsPage && widget.text != openedWithText) return
-        lastOpenedInVisit = visit
         widget.focusInput(rootView.context as? Activity)
         widget.selectAllText()
     }

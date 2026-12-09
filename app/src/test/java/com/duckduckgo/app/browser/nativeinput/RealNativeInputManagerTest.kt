@@ -1139,6 +1139,9 @@ class RealNativeInputManagerTest {
         override var onSearchSelected: ((animate: Boolean) -> Unit)? = null
         override var onChatSelected: ((animate: Boolean) -> Unit)? = null
         var selectAllTextCalls = 0
+        var chatTabSelected = false
+
+        override fun isChatTabSelected(): Boolean = chatTabSelected
 
         fun switchToDuckAi() {
             onChatSelected?.invoke(true)
@@ -1486,6 +1489,37 @@ class RealNativeInputManagerTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertEquals(1, open.selectAllTextCalls)
+    }
+
+    @Test
+    fun whenEmptyInputOpenWhileAppReturnsThenQuerySearchedFromItKeepsCursorAtEnd() {
+        givenBrowserInputReady()
+        showPrefilledWidget("", onSearchResultsPage = false)
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(0, showPrefilledWidget(QUERY, onSearchResultsPage = true).selectAllTextCalls)
+    }
+
+    @Test
+    fun whenEditedWebsiteAddressOpenWhileAppReturnsThenQuerySearchedFromItKeepsCursorAtEnd() {
+        givenBrowserInputReady()
+        showPrefilledWidget(URL, onSearchResultsPage = false).text = "draft"
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(0, showPrefilledWidget(QUERY, onSearchResultsPage = true).selectAllTextCalls)
+    }
+
+    @Test
+    fun whenDuckAiTabSelectedWhileAppReturnsThenQuerySearchedFromItKeepsCursorAtEnd() {
+        givenBrowserInputReady()
+        showPrefilledWidget(QUERY, onSearchResultsPage = true)
+        showPrefilledWidget(QUERY, onSearchResultsPage = true).chatTabSelected = true
+        appForegroundVisits.current.value++
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(0, showPrefilledWidget(QUERY, onSearchResultsPage = true).selectAllTextCalls)
     }
 
     @Test
