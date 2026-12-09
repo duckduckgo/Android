@@ -189,7 +189,7 @@ without `<video>`, so link `index.html` when a video matters.
 
 **Publishing it in a PR.** When dstack's auto skill opens the PR, it runs the proof with `--evidence-dir` set to
 the evidence directory it allocated, uploads that directory and writes `## Verification` from the attempt or
-compare folder, so neither `publish` nor `pr-summary` is needed. The PR body's header fields follow `.claude/docs/contributions.md` (PR body), with
+compare folder, so neither `publish` nor `pr-summary` is needed. The PR body's header lines follow `AGENTS.md` (PR body header), with
 `Evidence URL` set to the run's served `index.html`.
 
 For a PR opened by hand, `$P publish` the run, then paste `$P pr-summary` of it under the template's Description.

@@ -18,10 +18,7 @@ Use the imperative mood in the subject line (e.g. "Add feature X", not "Added fe
 
 ## PR body
 
-Every PR body starts with the header fields of `.github/PULL_REQUEST_TEMPLATE.md`, in the template's order,
-with nothing above them: `Task/Issue URL:` (the Asana task URL), then `Tech Design URL`, `API Proposals URL(s)`
-and `Evidence URL`, filled or left blank. The merge and Asana sync workflows read `Task/Issue URL:`, and the API
-Proposal check reads its own field.
+Every PR body carries the header lines in `AGENTS.md` (PR body header).
 
 When dstack's auto skill opens or updates the PR, it writes the rest of the body in its own format. Otherwise,
 fill in the rest of the template:
