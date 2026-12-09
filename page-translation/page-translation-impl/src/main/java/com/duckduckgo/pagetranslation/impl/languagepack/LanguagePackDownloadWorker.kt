@@ -32,7 +32,6 @@ import com.duckduckgo.pagetranslation.impl.R
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState.Failed.Reason
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
-import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -91,7 +90,7 @@ internal class LanguagePackDownloadWorker(
         when (result) {
             PackTransferResult.Success -> Result.success()
             is PackTransferResult.Failed -> {
-                pixels.fire(PageTranslationPixelNames.DOWNLOAD_FAILED, pair, mapOf("reason" to result.reason.pixelValue), result.exception)
+                pixels.downloadFailed(pair, result.reason, result.exception)
                 failure(if (result.reason == PackTransferResult.Reason.Storage) Reason.NOT_ENOUGH_STORAGE else Reason.DOWNLOAD_ERROR)
             }
         }

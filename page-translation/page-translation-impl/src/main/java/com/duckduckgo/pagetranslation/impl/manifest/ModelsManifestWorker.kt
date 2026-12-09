@@ -24,7 +24,6 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
-import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -58,11 +57,7 @@ internal class ModelsManifestWorker(
         val result = fetcher.value.fetch()
         val manifest = store.readManifest()
         if (result is ManifestFetchResult.Failed && manifest == null) {
-            pixels.fire(
-                PageTranslationPixelNames.MANIFEST_UNAVAILABLE,
-                parameters = mapOf("reason" to result.reason.pixelValue),
-                exception = result.exception,
-            )
+            pixels.manifestUnavailable(result.reason, result.exception)
         }
 
         if (result is ManifestFetchResult.Failed && result.reason != ManifestFetchResult.Reason.Rejected) {
