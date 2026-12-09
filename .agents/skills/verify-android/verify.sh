@@ -49,7 +49,7 @@ STAGING_PKG="com.duckduckgo.dev.android"
 APK_DIR="$REPO/app/build/outputs/apk/internal/debug"
 VERIFY_ROOT="$REPO/build/verify"
 STATE="$VERIFY_ROOT/state"
-EVIDENCE_ROOT="$VERIFY_ROOT/evidence"
+EVIDENCE_ROOT="${VERIFY_EVIDENCE_ROOT:-$HOME/.cache/ddg-verify-android/evidence}"
 
 VERIFY_AVD="ddg_verify_api34"
 SETTLED_MARKER="$HOME/.android/avd/$VERIFY_AVD.avd/verify-settled"
