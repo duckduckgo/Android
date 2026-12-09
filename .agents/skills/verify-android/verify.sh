@@ -6,13 +6,42 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+die() { echo "verify: $*" >&2; exit 1; }
+
+# The platform defaults come before adb on PATH: a PATH adb can be a standalone platform-tools without the emulator.
+find_sdk() {
+  local d adb
+  adb="$(command -v adb || true)"
+  for d in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" \
+    "$(sed -n 's/^sdk\.dir=//p' "$REPO/local.properties" 2>/dev/null | tail -1)" \
+    "$HOME/Android/Sdk" "$HOME/Library/Android/sdk" "${adb:+$(dirname "$(dirname "$adb")")}"; do
+    [[ -n "$d" && -x "$d/platform-tools/adb" ]] && { echo "$d"; return; }
+  done
+  die "no Android SDK found: set ANDROID_HOME (tried ANDROID_HOME, ANDROID_SDK_ROOT, sdk.dir in local.properties, ~/Android/Sdk, ~/Library/Android/sdk and adb on PATH)"
+}
+SDK="$(find_sdk)" || exit 1
 # Worktrees this tool builds in (base, staging) may have no local.properties; Gradle finds the SDK from this.
 export ANDROID_HOME="$SDK"
 ADB="$SDK/platform-tools/adb"
 EMULATOR="$SDK/emulator/emulator"
-export JAVA_HOME="${JAVA_HOME_21:-/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home}"
-export PATH="$JAVA_HOME/bin:$HOME/.local/bin:$SDK/platform-tools:$PATH"
+export PATH="$HOME/.local/bin:$SDK/platform-tools:$PATH"
+
+# Only build and the probe need a JDK, and the build needs 21 for the Metro compiler plugin.
+use_jdk21() {
+  local h
+  if [[ -n "${JAVA_HOME_21:-}" ]]; then h="$JAVA_HOME_21"
+  else
+    for h in "${JAVA_HOME:-}" /usr/lib/jvm/*21* \
+      "$( [[ -x /usr/libexec/java_home ]] && /usr/libexec/java_home -v 21 2>/dev/null || true)" \
+      /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ""; do
+      [[ -n "$h" && -x "$h/bin/java" ]] && "$h/bin/java" -version 2>&1 | grep -q 'version "21[".]' && break
+    done
+    [[ -n "$h" ]] || die "no JDK 21 found: set JAVA_HOME_21 (tried JAVA_HOME, /usr/lib/jvm/*21*, /usr/libexec/java_home -v 21 and Homebrew openjdk@21)"
+  fi
+  export JAVA_HOME="$h" PATH="$h/bin:$PATH"
+}
+
+SHA256=(sha256sum); command -v sha256sum >/dev/null || SHA256=(shasum -a 256)
 
 DEBUG_PKG="com.duckduckgo.mobile.android.debug"
 # The subscriptions staging build (build --staging) is a separate app: Play Console knows it by this id.
@@ -25,9 +54,8 @@ EVIDENCE_ROOT="$VERIFY_ROOT/evidence"
 VERIFY_AVD="ddg_verify_api34"
 SETTLED_MARKER="$HOME/.android/avd/$VERIFY_AVD.avd/verify-settled"
 SETTLE_SECS="${SETTLE_SECS:-240}"
-VERIFY_IMAGE="system-images/android-34/google_apis_playstore/arm64-v8a/"
-
-die() { echo "verify: $*" >&2; exit 1; }
+if [[ "$(uname -m)" == x86_64 ]]; then VERIFY_ABI=x86_64 VERIFY_ARCH=x86_64; else VERIFY_ABI=arm64-v8a VERIFY_ARCH=arm64; fi
+VERIFY_IMAGE="system-images/android-34/google_apis_playstore/$VERIFY_ABI/"
 
 online_serials() { "$ADB" devices | awk 'NR > 1 && $2 == "device" { print $1 }'; }
 user_avds() { "$EMULATOR" -list-avds 2>/dev/null | grep -v "^$VERIFY_AVD$" || true; }
@@ -68,7 +96,7 @@ serial() {
 evidence_dir() {
   if [[ -n "${VERIFY_EVIDENCE_DIR:-}" ]]; then mkdir -p "$VERIFY_EVIDENCE_DIR"; echo "$VERIFY_EVIDENCE_DIR"; return; fi
   local s; s="$(serial)"
-  local d="$EVIDENCE_ROOT/$(run_id)/$(label "$s" | tr -c 'A-Za-z0-9._-\n' '_')"
+  local d="$EVIDENCE_ROOT/$(run_id)/$(label "$s" | LC_ALL=C tr -c 'A-Za-z0-9._\n-' '_')"
   mkdir -p "$d"; echo "$d"
 }
 # prove.py sets VERIFY_UI_LOG to the run's ui.log, so a failed run shows every device command and its exit code.
@@ -138,8 +166,8 @@ ensure_verify_avd() {
   cat > "$dir/config.ini" <<EOF
 AvdId=$VERIFY_AVD
 avd.ini.displayname=DDG verify API 34
-abi.type=arm64-v8a
-hw.cpu.arch=arm64
+abi.type=$VERIFY_ABI
+hw.cpu.arch=$VERIFY_ARCH
 image.sysdir.1=$VERIFY_IMAGE
 tag.id=google_apis_playstore
 PlayStore.enabled=true
@@ -230,7 +258,7 @@ print(json.dumps({"head": head, "dirty": dirty, "fingerprint": h.hexdigest()}))
 PY
 }
 
-file_sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
+file_sha256() { "${SHA256[@]}" "$1" | cut -d' ' -f1; }
 installed_sha256() {
   local path; path="$(a shell pm path "${1:-$(pkg)}" 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -1 || true)"
   [[ -n "$path" ]] && a shell sha256sum "$path" | tr -d '\r' | cut -d' ' -f1
@@ -248,6 +276,7 @@ assemble() {
   echo "$newest"
 }
 cmd_build() {
+  use_jdk21
   if [[ "${1:-}" == "--base" ]]; then
     local ref="${2:?usage: verify.sh build --base <ref> [--staging <patch>], e.g. origin/develop}"
     [[ "${3:-}" == "--staging" ]] && { cmd_build_base "$ref" "${4:?usage: verify.sh build --base <ref> --staging <patch>}"; return; }
@@ -647,12 +676,12 @@ PROBE_DIR="$HERE/probe"
 # under the source hash would be reused by every later run.
 probe_apk() {
   local hash apk bt platform out keystore="$HOME/.android/debug.keystore"
-  hash="$(cd "$PROBE_DIR" && find . -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-16)"
+  hash="$(cd "$PROBE_DIR" && find . -type f | LC_ALL=C sort | xargs "${SHA256[@]}" | "${SHA256[@]}" | cut -c1-16)"
   apk="$BUILDS/probe-$hash.apk"
   [[ -f "$apk" ]] && { echo "$apk"; return; }
   # Stable releases only: preview platforms and rc build-tools sort last but may be incomplete.
-  bt="$SDK/build-tools/$(ls "$SDK/build-tools" | grep -E '^[0-9]+(\.[0-9]+)*$' | sort -V | tail -1)"
-  platform="$SDK/platforms/$(ls "$SDK/platforms" | grep -E '^android-[0-9]+$' | sort -V | tail -1)/android.jar"
+  bt="$SDK/build-tools/$(ls "$SDK/build-tools" | grep -E '^[0-9]+(\.[0-9]+)*$' | LC_ALL=C sort -V | tail -1)"
+  platform="$SDK/platforms/$(ls "$SDK/platforms" | grep -E '^android-[0-9]+$' | LC_ALL=C sort -V | tail -1)/android.jar"
   [[ -x "$bt/d8" && -f "$platform" ]] || die "the probe needs SDK build-tools and a platform in $SDK"
   out="$(mktemp -d)" || die "couldn't make a temporary folder for the probe"
   echo "building the probe app with $(basename "$bt") and $(basename "$(dirname "$platform")") ..." >&2
@@ -683,6 +712,7 @@ with zipfile.ZipFile(sys.argv[1], "a") as apk: apk.write(sys.argv[2], "classes.d
 }
 
 probe_install() {
+  use_jdk21
   local apk want out; apk="$(probe_apk)"; want="$(file_sha256 "$apk")"
   [[ "$(installed_sha256 "$PROBE_PKG")" == "$want" ]] && return
   if ! out="$(a install -r "$apk" 2>&1)"; then
@@ -1029,13 +1059,18 @@ cmd_staging_patch() { python3 -I "$HERE/staging_patch.py" --out "$VERIFY_ROOT/st
 # Records where a patch came from when staging_patch.py left a <patch>.source.json beside it.
 patch_source() { [[ -f "$1.source.json" ]] && cat "$1.source.json" || echo null; }
 
+# The SDK this tool found, so prove.py runs the same adb.
+cmd_sdk() { echo "$SDK"; }
+# The JDK build uses, so evidence.py draws with it too.
+cmd_jdk() { use_jdk21; echo "$JAVA_HOME"; }
+
 cmd_logcat() { local d; d="$(evidence_dir)"; a logcat -d > "$d/logcat-$(date +%H%M%S).txt"; echo "$d"; }
 
 # Undoes only what the run did: stops recordings, removes its own adb forwards, and stops emulators
 # it started. The user's devices and emulators keep running.
 cmd_cleanup() {
   local s d
-  for s in $( { selected; ls "$STATE/dev" 2>/dev/null; } | sort -u); do
+  for s in $( { selected; ls "$STATE/dev" 2>/dev/null; } | LC_ALL=C sort -u); do
     d="$STATE/dev/$s"
     if "$ADB" devices | grep -q "^$s[[:space:]]*device"; then
       [[ -f "$d/record" ]] && (VERIFY_SERIAL="$s"; cmd_record stop >/dev/null 2>&1) || true
@@ -1055,7 +1090,7 @@ cmd_cleanup() {
 
 case "${1:-}" in
   staging-patch) shift; cmd_staging_patch "$@" ;;
-  devices|use|on|each|boot|build|install|doctor|subs|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
+  devices|use|on|each|boot|build|install|doctor|subs|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|sdk|jdk|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
   *) cat >&2 <<EOF
 usage: verify.sh devices                      attached devices and AVDs on this machine
        verify.sh use <serial>...              choose the device(s) to verify on

@@ -16,11 +16,13 @@ Driving and evidence use the `android` CLI and `adb`, as the `android-cli` skill
 `screencap` and `screenrecord` for evidence, and Chrome DevTools inside WebViews. Every state a recipe
 needs is reached through the UI, the way a user gets there.
 
-Prerequisites: the `android` CLI (`~/.local/bin/android`), JDK 21 at `/opt/homebrew/opt/openjdk@21` (override
-with `JAVA_HOME_21`), the Android SDK, `node` 22+, `jq`, `python3`, `local.properties` with `sdk.dir`, and
-submodules (`git submodule update --init --recursive`). The fallback AVD needs
-`system-images;android-34;google_apis_playstore;arm64-v8a`. The PR images are drawn by `Compose.java` with that
-same JDK, so they need nothing more; `ffmpeg` (`brew install ffmpeg`) is optional and makes the poster the video's
+Prerequisites (macOS or Linux): the `android` CLI (`~/.local/bin/android`), JDK 21, the Android SDK, `node` 22+,
+`jq`, `python3`, `local.properties` with `sdk.dir`, and submodules (`git submodule update --init --recursive`).
+`verify.sh` finds the SDK through `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `sdk.dir`, `~/Android/Sdk`,
+`~/Library/Android/sdk` or `adb` on `PATH`, and JDK 21 through `JAVA_HOME_21`, `JAVA_HOME`, `/usr/lib/jvm/*21*`,
+`/usr/libexec/java_home` or Homebrew's `openjdk@21`. The fallback AVD needs
+`system-images;android-34;google_apis_playstore;arm64-v8a` (`x86_64` on an x86_64 host). The PR images are drawn by
+`Compose.java` with that same JDK, so they need nothing more; `ffmpeg` is optional and makes the poster the video's
 last frame instead of the last screenshot.
 
 ## Choose the device
