@@ -323,7 +323,9 @@ class RealTranslationSession(
 
     private fun fail(pair: LanguagePair, stage: TranslationFailureStage, hasAppliedUnits: Boolean, queue: PageQueue? = null) {
         if (hasAppliedUnits) unfinished = queue
-        pixels.translationFailed(pair, stage, partial = (queue?.written ?: 0) > 0)
+        val partial = (queue?.written ?: 0) > 0
+        pixels.translationFailed(pair, stage, partial = partial)
+        if (partial) pixels.translated()
         onFailed(TranslationFailure(pair, hasAppliedUnits, stage))
         reportState(if (hasAppliedUnits) SessionState.PartlyTranslated else SessionState.Idle)
     }
