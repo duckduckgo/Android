@@ -53,8 +53,14 @@ class TranslationBannerView @JvmOverloads constructor(
     private var mainDispatcher: CoroutineDispatcher? = null
     private var scope: CoroutineScope? = null
 
-    private val binding = ViewTranslationBannerBinding.inflate(LayoutInflater.from(context), this)
-    private val card: View = binding.translationBannerCard
+    // every tab gets a banner but few pages are offered one, so the layout is only inflated when the banner first shows
+    private var inflated: ViewTranslationBannerBinding? = null
+    private val binding: ViewTranslationBannerBinding
+        get() = inflated ?: ViewTranslationBannerBinding.inflate(LayoutInflater.from(context), this).also {
+            inflated = it
+            setUp(it)
+        }
+    private val card: View get() = binding.translationBannerCard
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val minFlingVelocity = ViewConfiguration.get(context).scaledMinimumFlingVelocity * FLING_FACTOR
     private var downX = 0f
@@ -67,11 +73,16 @@ class TranslationBannerView @JvmOverloads constructor(
     init {
         visibility = GONE
         clipChildren = false
+    }
+
+    private fun setUp(binding: ViewTranslationBannerBinding) {
+        val card = binding.translationBannerCard
         ViewCompat.setAccessibilityLiveRegion(card, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE)
         ViewCompat.addAccessibilityAction(card, context.getString(R.string.pageTranslationBannerDismissAction)) { _, _ ->
             controller?.onDismiss(Dismissal.AccessibilityAction)
             true
         }
+        binding.translationBannerButton.setOnClickListener { controller?.onTranslate() }
     }
 
     fun bind(
@@ -82,7 +93,6 @@ class TranslationBannerView @JvmOverloads constructor(
         this.controller = controller
         this.deviceLanguages = deviceLanguages
         this.mainDispatcher = mainDispatcher
-        binding.translationBannerButton.setOnClickListener { controller.onTranslate() }
     }
 
     override fun onAttachedToWindow() {
@@ -102,7 +112,7 @@ class TranslationBannerView @JvmOverloads constructor(
         controller?.setInteracting(false)
         scope?.cancel()
         scope = null
-        card.animate().cancel()
+        inflated?.translationBannerCard?.animate()?.cancel()
         dismissing = false
         velocityTracker?.recycle()
         velocityTracker = null
@@ -110,6 +120,7 @@ class TranslationBannerView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val card = inflated?.translationBannerCard ?: return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         val params = card.layoutParams as MarginLayoutParams
         val available = MeasureSpec.getSize(widthMeasureSpec) - params.marginStart - params.marginEnd
         val maxWidth = resources.getDimensionPixelSize(R.dimen.translationBannerMaxWidth)
@@ -199,7 +210,7 @@ class TranslationBannerView @JvmOverloads constructor(
     }
 
     private fun renderProgress(fraction: Float) {
-        val indicator = binding.translationBannerProgress
+        val indicator = inflated?.translationBannerProgress ?: return
         val value = (fraction.coerceIn(0f, 1f) * PROGRESS_MAX).roundToInt()
         // the translation starts its own fill after the download, which must jump back to empty rather than spin backwards
         indicator.setProgressCompat(value, indicator.isShown && value > indicator.progress)

@@ -40,4 +40,9 @@ class TranslationBannerFactoryTest {
     fun whenPageTranslationIsOffThenTheTabGetsAnEmptyViewInsteadOfTheBanner() {
         assertEquals(View::class.java, factory.create(context).javaClass)
     }
+
+    @Test
+    fun whenTheBannerIsCreatedThenItsLayoutIsNotInflatedUntilItShows() {
+        assertEquals(0, TranslationBannerView(context).childCount)
+    }
 }
