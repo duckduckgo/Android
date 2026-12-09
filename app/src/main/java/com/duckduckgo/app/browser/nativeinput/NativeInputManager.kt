@@ -289,14 +289,8 @@ class RealNativeInputManager @Inject constructor(
     }
 
     override fun requestChatInputFocus(chatUrl: String?) {
-        when (classifyDuckAiChatUrl(chatUrl, duckChat)) {
-            DuckAiChatUrlType.NewChat -> requestTabInputFocus()
-            DuckAiChatUrlType.ExistingChat -> {
-                requestTabInputFocus()
-                focusChatId = extractDuckAiChatId(chatUrl)
-            }
-            else -> Unit
-        }
+        requestTabInputFocus()
+        focusChatId = extractDuckAiChatId(chatUrl)
     }
 
     private fun releaseInputFocus() {
@@ -806,6 +800,7 @@ class RealNativeInputManager @Inject constructor(
                 currentTabUrl.onEach { url ->
                     val urlType = classifyDuckAiChatUrl(url, duckChat)
                     inputFocusUrlType = urlType
+                    if (focusChatId != null && url != null && extractDuckAiChatId(url) != focusChatId) consumeInputFocusRequest()
                     val isFirstUrl = previousUrlType == null
                     if (armOnAttach || !isFirstUrl) {
                         when (urlType) {
@@ -1056,7 +1051,7 @@ class RealNativeInputManager @Inject constructor(
 
     private fun removeWidget(): Boolean {
         inputFocusJob.cancel()
-        if (widgetRoot != null) consumeInputFocusRequest()
+        if (focusChatId == null) consumeInputFocusRequest()
         inputFocusUrlType = DuckAiChatUrlType.NotDuckAi
         newChatHintsView?.let(rootView::removeView)
         newChatHintsView = null
