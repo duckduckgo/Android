@@ -196,11 +196,18 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">Show QR Code</string>
     <string name="sync_simplified_scanner_camera_tab_label">Scan QR</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Enter Code</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">Scan QR</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">Enter Code</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">QR Code</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Scan QR&#160;code to sync</string>
     <string name="sync_simplified_scanner_camera_header_body">Open <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo&#160;for&#160;Desktop</annotation></b>\n<annotation type="gap">\n</annotation>and go to <annotation type="highlight">Sync&#160;&amp;&#160;Backup</annotation> › <annotation type="highlight">Sync&#160;With&#160;Another&#160;Device</annotation></string>
     <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Open <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo&#160;for&#160;Desktop</annotation></b>\n<annotation type="gap">\n</annotation>go to <b><annotation type="url">%1$s</annotation></b> to get the QR&#160;code.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Open another <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo&#160;App</annotation></b>,\n<annotation type="gap">\n</annotation>go to <b><annotation type="url">%1$s</annotation></b> to get the QR&#160;code.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Got It</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo needs to access your&#160;camera.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Camera permissions are required to scan the QR&#160;code.</string>
@@ -220,6 +227,7 @@
     <string name="sync_simplified_qr_code_header_headline">Scan from another device</string>
     <string name="sync_simplified_qr_code_header_body">On another device, open <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>and go to <annotation type="highlight">Sync&#160;&amp;&#160;Backup</annotation> › <annotation type="highlight">Sync&#160;With&#160;Another&#160;Device</annotation> and scan this code:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Open another <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>go to <b><annotation type="url">%1$s</annotation></b> and scan this code:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Open another <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo&#160;App</annotation></b>,\n<annotation type="gap">\n</annotation>go to <b><annotation type="url">%1$s</annotation></b> and scan this code:</string>
     <string name="sync_simplified_qr_code_copy_button">Copy Text Code</string>
     <string name="sync_simplified_qr_code_share_button">Share</string>
     <string name="sync_simplified_qr_code_copied_message">Recovery Code Copied</string>
