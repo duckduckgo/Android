@@ -47,18 +47,12 @@ internal fun PageTranslationFeature.settings(): PageTranslationSettings {
         null
     } ?: return defaults
 
-    fun positiveInt(key: String, default: Int): Int {
-        val value = settings.opt(key)
-        return when (value) {
-            is Int -> value.takeIf { it > 0 } ?: default
-            else -> default
-        }
-    }
+    fun int(key: String, default: Int, min: Int = 1): Int = (settings.opt(key) as? Int)?.takeIf { it >= min } ?: default
 
     return PageTranslationSettings(
-        sampleLength = positiveInt("sampleLength", defaults.sampleLength),
-        batchCharacterLimit = positiveInt("batchCharacterLimit", defaults.batchCharacterLimit),
-        bannerDelayMilliseconds = positiveInt("bannerDelayMilliseconds", defaults.bannerDelayMilliseconds),
-        bannerDismissDelayMilliseconds = positiveInt("bannerDismissDelayMilliseconds", defaults.bannerDismissDelayMilliseconds),
+        sampleLength = int("sampleLength", defaults.sampleLength),
+        batchCharacterLimit = int("batchCharacterLimit", defaults.batchCharacterLimit),
+        bannerDelayMilliseconds = int("bannerDelayMilliseconds", defaults.bannerDelayMilliseconds, min = 0),
+        bannerDismissDelayMilliseconds = int("bannerDismissDelayMilliseconds", defaults.bannerDismissDelayMilliseconds),
     )
 }
