@@ -1,8 +1,10 @@
 """Common paths from features/README.md, shared by the proofs. Each raises Error when it can't get there."""
+import json
 import re
 import time
 from ipaddress import ip_address
 
+import layout
 from prove import Error, verify
 
 
@@ -171,6 +173,11 @@ def apptp(android):
 
 
 APP = "com.duckduckgo.mobile.android.debug"
+
+
+def app(android):
+    """The package under test: the debug app, or com.duckduckgo.dev.android after install --staging."""
+    return getattr(android, "package", APP)
 PROBE_PACKAGE = "dev.verifyandroid.probe"
 VPN_MANAGEMENT = "NetworkProtectionManagementActivity"
 VPN_SWITCH = "id:trailingSwitch"
@@ -195,18 +202,31 @@ def vpn_up(android):
     """Whether this app's VPN is up: AppTP's, or NetP's, which the app also runs (require_netp_off rules NetP's out).
     Another app's VPN doesn't count."""
     # ConnectivityService prints one network agent per line; a VPN's names the app that established it.
-    owner = re.compile(rf"OwnerUid: {uid(android, APP)}\b")
+    owner = re.compile(rf"OwnerUid: {uid(android, app(android))}\b")
     return any(owner.search(line) for line in vpn_agents(android))
 
 
 def netp_row(android):
-    """On Settings: the label under its VPN row, "On" or "Off"; None when there is no VPN row (no subscription)."""
-    lines = android.lines()
-    for i, line in enumerate(lines):
-        if line[:2] == ["primaryText", "VPN"]:
-            return next((l[1] for l in lines[i + 1:i + 3] if l[0] == "label"), None)
-    return None
+    """On Settings: the label under its VPN row, "On" or "Off"; None when there is no VPN row (no subscription).
+    The label is the one on the `netpPSetting` row's line: in text order it can trail other rows (a Plus account's
+    Duck.ai row sits between them), and the layout gives centres only, so the row's centre decides."""
+    try:
+        data = json.loads(verify("layout").stdout)
+    except ValueError:
+        data = []
+    if any(isinstance(w, dict) and "content" in w for w in data):
+        data = layout.flatten(n for w in data if isinstance(w, dict) and w.get("type") == "APPLICATION"
+                              for n in w.get("content") or [])
+    def y(node):
+        centre = layout.point(str(node.get("center") or ""))
+        return centre[1] if len(centre) == 2 else None
 
+    rows = [y(n) for n in data if layout.rid(n) == "netpPSetting" and y(n) is not None]
+    if not rows:
+        return None
+    labels = [n for n in data if layout.rid(n) == "label" and n.get("text") and y(n) is not None]
+    near = min(labels, key=lambda n: abs(y(n) - rows[0]), default=None)
+    return near["text"] if near and abs(y(near) - rows[0]) <= 40 else None
 
 def vpn_settings(android):
     if android.where() == VPN_MANAGEMENT:

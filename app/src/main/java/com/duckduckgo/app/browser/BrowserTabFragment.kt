@@ -136,7 +136,9 @@ import com.duckduckgo.app.browser.commands.Command.OpenBrokenSiteLearnMore
 import com.duckduckgo.app.browser.commands.Command.ReportBrokenSiteError
 import com.duckduckgo.app.browser.commands.Command.ShowBackNavigationHistory
 import com.duckduckgo.app.browser.commands.NavigationCommand
+import com.duckduckgo.app.browser.contextmenu.AskDuckAiTarget
 import com.duckduckgo.app.browser.contextmenu.LongPressPopupMenu
+import com.duckduckgo.app.browser.contextmenu.canAskDuckAiAboutImageAt
 import com.duckduckgo.app.browser.contextmenu.longPressMenuConfigFor
 import com.duckduckgo.app.browser.cookies.ThirdPartyCookieManager
 import com.duckduckgo.app.browser.customtabs.CustomTabActivity
@@ -350,6 +352,7 @@ import com.duckduckgo.downloads.api.DownloadConfirmationDialogListener
 import com.duckduckgo.downloads.api.DownloadsFileActions
 import com.duckduckgo.downloads.api.FileDownloader
 import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiTermsConsent
 import com.duckduckgo.duckchat.api.DuckAiToolPermissionPrompts
@@ -703,6 +706,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var fireModeAvailability: FireModeAvailability
+
+    @Inject
+    lateinit var duckAiAskActions: DuckAiAskActions
 
     @Inject
     lateinit var tabManagerFeatureFlags: TabManagerFeatureFlags
@@ -2634,10 +2640,11 @@ class BrowserTabFragment :
         val pendingLaunch = nativeInputLaunch.also { nativeInputLaunch = null }
         val (textSelection, files) = browserActivity?.consumeDuckChatAttachmentsForTab(tabId) ?: (null to emptyList())
         val overrideModelId = if (nativeInputManager.isNativeInputShown()) null else browserActivity?.consumeDuckChatOverrideModelId()
+        val attachments = browserActivity?.consumeDuckChatAttachmentsLaunchForTab(tabId)
         showNativeInput(
             launch = when {
                 forceImageGeneration -> DuckChatLaunch.ImageGeneration()
-                else -> pendingLaunch?.toDuckChatLaunch() ?: DuckChatLaunch.Open(overrideModelId = overrideModelId)
+                else -> pendingLaunch?.toDuckChatLaunch() ?: attachments ?: DuckChatLaunch.Open(overrideModelId = overrideModelId)
             },
             textSelection = textSelection,
             files = files,
@@ -3103,6 +3110,10 @@ class BrowserTabFragment :
 
             is Command.ShowToast -> {
                 Toast.makeText(requireActivity(), it.textResId, Toast.LENGTH_LONG).show()
+            }
+
+            is Command.ShowSnackbar -> {
+                binding.rootView.makeSnackbarWithNoBottomInset(it.textResId, Snackbar.LENGTH_LONG).show()
             }
 
             is Command.HideKeyboardForChat -> {
@@ -5128,7 +5139,8 @@ class BrowserTabFragment :
         // Mirror WebViewLongPressHandler.isLinkSupported: only network/data URLs get a menu, so
         // tel:/mailto:/javascript: anchors fall through to native handling (which shows nothing) as before.
         if (!URLUtil.isNetworkUrl(target.url) && !URLUtil.isDataUrl(target.url)) return false
-        if (longPressMenuConfigFor(target.type, browserMode == BrowserMode.FIRE) == null) return false
+        val canAskAboutImage = canAskDuckAiAboutImageAt(target.imageUrl) && duckAiAskActions.canAskAboutImage()
+        val config = longPressMenuConfigFor(target.type, browserMode == BrowserMode.FIRE, canAskAboutImage) ?: return false
 
         lastLongPressUrl = target.url
 
@@ -5141,11 +5153,13 @@ class BrowserTabFragment :
             layoutInflater = layoutInflater,
             target = target,
             isFireMode = browserMode == BrowserMode.FIRE,
+            canAskAboutImage = canAskAboutImage,
             listener = longPressMenuListener,
         ).show(binding.rootView, screenX, screenY)
         if (shown) {
             // Parity with the native long-press menu, which fires LONG_PRESS when the menu is shown.
             pixel.fire(AppPixelName.LONG_PRESS, mapOf(PixelParameter.BROWSER_MODE to browserMode.name.lowercase()))
+            config.askDuckAiTarget?.let { pixel.fire(AppPixelName.LONG_PRESS_ASK_DUCK_AI_SHOWN, it.pixelParams()) }
         }
         return shown
     }
@@ -5165,6 +5179,9 @@ class BrowserTabFragment :
         override fun onOpenImageInNewTab(imageUrl: String) =
             dispatchLongPress(AppPixelName.LONG_PRESS_OPEN_IMAGE_IN_BACKGROUND_TAB, RequiredAction.OpenInNewBackgroundTab(imageUrl))
 
+        override fun onAskDuckAi(imageUrl: String, target: AskDuckAiTarget) =
+            dispatchLongPress(AppPixelName.LONG_PRESS_ASK_DUCK_AI_CLICKED, RequiredAction.AskDuckAiAboutImage(imageUrl), target.pixelParams())
+
         override fun onCopyLinkText() = copyLinkTextFromLongPress()
     }
 
@@ -5178,13 +5195,14 @@ class BrowserTabFragment :
     private fun dispatchLongPress(
         pixelName: AppPixelName,
         action: RequiredAction,
+        rowParams: Map<String, String> = emptyMap(),
     ) {
         val params = when (pixelName) {
             AppPixelName.LONG_PRESS_NEW_TAB, AppPixelName.LONG_PRESS_NEW_FIRE_TAB, AppPixelName.LONG_PRESS_NEW_BACKGROUND_TAB ->
                 mapOf(PixelParameter.BROWSER_MODE to browserMode.name.lowercase())
             else -> emptyMap()
         }
-        pixel.fire(pixelName, params)
+        pixel.fire(pixelName, params + rowParams)
         val actionUrl = when (action) {
             is RequiredAction.OpenInNewTab -> action.url
             is RequiredAction.OpenInFireTab -> action.url
@@ -5192,6 +5210,7 @@ class BrowserTabFragment :
             is RequiredAction.CopyLink -> action.url
             is RequiredAction.ShareLink -> action.url
             is RequiredAction.DownloadFile -> action.url
+            is RequiredAction.AskDuckAiAboutImage -> action.url
             RequiredAction.None -> null
         }
         val target = LongPressTarget(url = actionUrl ?: lastLongPressUrl, type = HitTestResult.SRC_ANCHOR_TYPE)

@@ -35,6 +35,7 @@ Recipes reach their starting point the way a user does. `$V wait` for the first 
 - **Translations settings:** Settings, `$V scroll up` until `text:Translations` is visible (the row exists only with the page translation flags on), `$V tap text:Translations`, `$V assert where TranslationsSettingsActivity`.
 - **Tab switcher:** `$V tap id:inputModeWidgetNavTabs` on the New Tab Page or `$V tap id:tabsMenu` on a page, `$V assert where TabSwitcherActivity`.
 - **Duck.ai chat:** browser menu, `$V tap id:newDuckChatMenuItem`, `$V wait id:duckAIHeader 25`.
+- **Subscription Settings:** (staging app, subscribed) Settings, `$V tap id:subscriptionSettingContainer`, `$V assert where SubscriptionSettingsActivity`. Unsubscribed, the same section holds `subscriptionGet` and `subscriptionRestore` (subscriptions.md).
 - **App Tracking Protection:** Settings, `$V scroll up` until `text:App Tracking Protection` is visible, `$V tap "text:App Tracking Protection"`: `VpnOnboardingActivity` until the user has onboarded, `DeviceShieldTrackerActivity` after (`steps.apptp`).
 
 ## Proof and skip reporting
@@ -56,13 +57,16 @@ Recipes reach their starting point the way a user does. `$V wait` for the first 
 | [ai-settings.md](ai-settings.md) | AI Features settings: Search Only vs Search & Duck.ai, New Tab Toggle Position, Duck.ai on/off, shortcuts, Without AI | AI Features |
 | [app-tracking-protection.md](app-tracking-protection.md) | App Tracking Protection: onboarding and VPN consent, on/off, per-app protection, report forms, dev settings, blocking trackers in another app | App Tracking Protection |
 | [vpn.md](vpn.md) | Subscription VPN: connect, route traffic, disconnect, switch countries, exclude apps, and coexist with App Tracking Protection | Settings > VPN on a VPN-entitled emulator |
+| [subscriptions.md](subscriptions.md) | Subscriptions on the staging app: paywall, Play sandbox purchase, switching tiers (Free, Plus, Pro), the subscribed Settings rows (VPN, Duck.ai, ITR, PIR), and running other recipes per tier | Settings, Subscription Settings |
 | [sync.md](sync.md) | Sync & Backup: turning Sync on and off, the login audit log check after real syncs (app open, background), Device Activity; setup through a debug broadcast | Sync & Backup, Sync Dev Settings |
 | [segment-skip.md](segment-skip.md) | Segment Skip: the segmentSkip flags (parent, mvpEnabled, softLaunchEnabled), skip-mode settings, dataset download, the state pixel, Ask to Skip, controls, Always with Undo Skip, Never, and Duck Player | Settings > Ad Blocking, a YouTube video with Duck Player set to Never or Always |
 | [page-translation.md](page-translation.md) | Page translation: the Translate banner on a foreign-language page, the language pack download, progress, Show Original, the offline error, swiping the banner, and Settings > Translations (Ask to Translate Pages, language packs) | a Spanish Wikipedia article (URLs in the recipe), Settings > Translations |
 
 Without a recipe yet: bookmarks, page forms, the rest of Settings, onboarding, autofill and downloads.
-Duck.ai's paid models, PIR and ITR are outside this map. The subscription VPN recipe starts with an
-emulator already signed in to a test subscription that includes VPN.
+Paid plans: the debug build is subscribed only when its account already is, as in [vpn.md](vpn.md), and can't
+change tier. To check a change per tier (Duck.ai's paid models, PIR, ITR) or to buy, switch or drop a plan, use the
+subscriptions staging app (`$V build --staging <patch>`, `$V install --staging`) with a Play sandbox purchase; see
+[subscriptions.md](subscriptions.md). App Tracking Protection is free and has its own recipe.
 
 ## Proofs
 

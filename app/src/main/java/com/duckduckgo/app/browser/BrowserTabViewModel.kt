@@ -401,6 +401,7 @@ import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
@@ -650,6 +651,7 @@ class BrowserTabViewModel @Inject constructor(
     private val trackerStatsWriter: TrackerStatsWriter,
     private val suggestQueryTimingProvider: SuggestQueryTimingProvider,
     private val youTubeShortcutPrompt: YouTubeShortcutPrompt,
+    private val duckAiAskActions: DuckAiAskActions,
 ) : ViewModel(),
     WebViewClientListener,
     EditSavedSiteListener,
@@ -814,6 +816,7 @@ class BrowserTabViewModel @Inject constructor(
     private var favouriteSerpLogoUrl: String? = null
     private var pdfDownloadJob = ConflatedJob()
     private var suggestRedirectJob = ConflatedJob()
+    private val askDuckAiJob = ConflatedJob()
 
     private var site: Site? = null
         set(value) {
@@ -3762,7 +3765,7 @@ class BrowserTabViewModel @Inject constructor(
         menu: ContextMenu,
     ) {
         logcat(INFO) { "Long pressed on ${target.type}, (url=${target.url}), (image url = ${target.imageUrl})" }
-        longPressHandler.handleLongPress(target.type, target.url, menu)
+        longPressHandler.handleLongPress(target.type, target.url, menu, target.imageUrl)
     }
 
     fun userSelectedItemFromLongPressMenu(
@@ -3826,6 +3829,15 @@ class BrowserTabViewModel @Inject constructor(
 
             is RequiredAction.CopyLink -> {
                 command.value = CopyLink(requiredAction.url)
+                true
+            }
+
+            is RequiredAction.AskDuckAiAboutImage -> {
+                askDuckAiJob += viewModelScope.launch {
+                    if (!duckAiAskActions.askAboutImage(requiredAction.url, currentBrowserViewState().isDesktopBrowsingMode)) {
+                        command.value = Command.ShowSnackbar(R.string.askDuckAiAboutImageFailed)
+                    }
+                }
                 true
             }
 

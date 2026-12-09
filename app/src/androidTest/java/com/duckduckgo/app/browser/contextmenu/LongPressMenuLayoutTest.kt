@@ -60,6 +60,7 @@ class LongPressMenuLayoutTest {
             R.id.longPressUrlHeader,
             R.id.longPressDownloadImage,
             R.id.longPressOpenImageInNewTab,
+            R.id.longPressAskDuckAi,
         ).forEach { assertNotNull(view.findViewById<View>(it)) }
     }
 
@@ -70,6 +71,7 @@ class LongPressMenuLayoutTest {
             R.id.longPressUrlHeader,
             R.id.longPressDownloadImage,
             R.id.longPressOpenImageInNewTab,
+            R.id.longPressAskDuckAi,
             R.id.longPressOpenInNewTab,
             R.id.longPressOpenInBackgroundTab,
             R.id.longPressFireTabDivider,
