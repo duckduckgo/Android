@@ -292,4 +292,163 @@ class RealScriptletUpdaterTest {
         verify(validator, never()).validate(any(), any())
         verify(repository, never()).storeScriptlets(any(), any())
     }
+
+    @Test
+    fun whenContentScriptsJsonReferencesScriptletsThenTheyAreDownloadedAndStoredWithIt() = runTest {
+        val settings = contentScriptsSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(
+            settings,
+            contentScripts = contentScriptsJson(
+                """{"group": "allUsers", "js": ["scriptlets/main/site-fix.js", "scriptlets/isolated/site-fix.js"], "matches": ["<all_urls>"]}""",
+            ),
+        )
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(repository).storeScriptlets(
+            eq("2026.3.9"),
+            check { stored ->
+                assertEquals(
+                    setOf(CONTENT_SCRIPTS_NAME, isolatedPath, mainPath, "scriptlets/main/site-fix.js", "scriptlets/isolated/site-fix.js"),
+                    stored.keys,
+                )
+            },
+        )
+    }
+
+    @Test
+    fun whenScriptletIsNotReferencedByContentScriptsJsonThenItIsNotDownloaded() = runTest {
+        val settings = contentScriptsSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(
+            settings,
+            contentScripts = contentScriptsJson(
+                """{"group": "allUsers", "js": ["scriptlets/main/site-fix.js"], "matches": ["<all_urls>"]}""",
+                """{"group": "someoneElse", "js": ["scriptlets/main/unknown-group.js"], "matches": ["<all_urls>"]}""",
+            ),
+        )
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(downloader, never()).download(urlFor("scriptlets/main/unreferenced.js"))
+        verify(downloader, never()).download(urlFor("scriptlets/main/unknown-group.js"))
+        verify(repository).storeScriptlets(
+            eq("2026.3.9"),
+            check { stored -> assertEquals(setOf(CONTENT_SCRIPTS_NAME, isolatedPath, mainPath, "scriptlets/main/site-fix.js"), stored.keys) },
+        )
+    }
+
+    @Test
+    fun whenContentScriptsJsonIsMissingThenReferencedNamesAreNotDownloaded() = runTest {
+        val settings = contentScriptsSettings().let { it.copy(scriptlets = it.scriptlets - CONTENT_SCRIPTS_NAME) }
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(settings, contentScripts = "")
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(downloader, never()).download(urlFor("scriptlets/main/site-fix.js"))
+        verify(repository).storeScriptlets(eq("2026.3.9"), check { stored -> assertEquals(setOf(isolatedPath, mainPath), stored.keys) })
+    }
+
+    @Test
+    fun whenContentScriptsJsonIsEmptyThenItIsNotStoredAndNothingElseIsDownloaded() = runTest {
+        val settings = contentScriptsSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(settings, contentScripts = "")
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(downloader, never()).download(urlFor("scriptlets/main/site-fix.js"))
+        verify(repository).storeScriptlets(eq("2026.3.9"), check { stored -> assertEquals(setOf(isolatedPath, mainPath), stored.keys) })
+    }
+
+    @Test
+    fun whenContentScriptsJsonCannotBeParsedThenItIsNotStored() = runTest {
+        val settings = contentScriptsSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(settings, contentScripts = "not json")
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(repository).storeScriptlets(eq("2026.3.9"), check { stored -> assertEquals(setOf(isolatedPath, mainPath), stored.keys) })
+    }
+
+    @Test
+    fun whenReferencedScriptletIsEmptyThenItIsNotStored() = runTest {
+        val settings = contentScriptsSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(
+            settings,
+            contentScripts = contentScriptsJson(
+                """{"group": "allUsers", "js": ["scriptlets/main/site-fix.js"], "matches": ["<all_urls>"]}""",
+            ),
+            overrides = mapOf("scriptlets/main/site-fix.js" to ByteArray(0)),
+        )
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(repository).storeScriptlets(
+            eq("2026.3.9"),
+            check { stored -> assertEquals(setOf(CONTENT_SCRIPTS_NAME, isolatedPath, mainPath), stored.keys) },
+        )
+    }
+
+    @Test
+    fun whenContentScriptsJsonFailsValidationThenNothingIsDownloadedOrStored() = runTest {
+        val settings = contentScriptsSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(
+            settings,
+            contentScripts = contentScriptsJson(
+                """{"group": "allUsers", "js": ["scriptlets/main/site-fix.js"], "matches": ["<all_urls>"]}""",
+            ),
+        )
+        whenever(validator.validate(any(), eq("sig-$CONTENT_SCRIPTS_NAME")))
+            .thenReturn(ScriptletValidationResult.Invalid.SignatureVerificationFailed)
+
+        assertEquals(ScriptletUpdateResult.Retry, updater.update(settings))
+        verify(downloader, never()).download(urlFor("scriptlets/main/site-fix.js"))
+        verify(repository, never()).storeScriptlets(any(), any())
+    }
+
+    @Test
+    fun whenReferencedScriptletFailsToDownloadThenNothingIsStored() = runTest {
+        val settings = contentScriptsSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(
+            settings,
+            contentScripts = contentScriptsJson(
+                """{"group": "allUsers", "js": ["scriptlets/main/site-fix.js"], "matches": ["<all_urls>"]}""",
+            ),
+        )
+        whenever(downloader.download(urlFor("scriptlets/main/site-fix.js"))).thenReturn(kotlin.Result.failure(IOException("boom")))
+
+        assertEquals(ScriptletUpdateResult.Retry, updater.update(settings))
+        verify(repository, never()).storeScriptlets(any(), any())
+        verify(pixel).enqueueFire(AD_BLOCKING_SCRIPTLETS_FETCH_ERROR_COUNT)
+    }
+
+    private fun urlFor(name: String) = "https://cdn.example/$name"
+
+    private fun contentScriptsJson(vararg entries: String) = """{"contentScripts": [${entries.joinToString()}]}"""
+
+    private fun contentScriptsSettings(): AdBlockingExtensionSettings {
+        val names = listOf(
+            CONTENT_SCRIPTS_NAME,
+            isolatedPath,
+            mainPath,
+            "scriptlets/main/site-fix.js",
+            "scriptlets/isolated/site-fix.js",
+            "scriptlets/main/unreferenced.js",
+            "scriptlets/main/unknown-group.js",
+        )
+        return validSettings.copy(scriptlets = names.associateWith { ScriptletEntry(url = urlFor(it), signature = "sig-$it") })
+    }
+
+    private suspend fun givenValidDownloads(
+        settings: AdBlockingExtensionSettings,
+        contentScripts: String,
+        overrides: Map<String, ByteArray> = emptyMap(),
+    ) {
+        settings.scriptlets.forEach { (name, entry) ->
+            val bytes = overrides[name] ?: if (name == CONTENT_SCRIPTS_NAME) contentScripts.toByteArray() else "content of $name".toByteArray()
+            whenever(downloader.download(entry.url)).thenReturn(kotlin.Result.success(bytes))
+            whenever(validator.validate(bytes, entry.signature)).thenReturn(ScriptletValidationResult.Valid)
+        }
+    }
 }
