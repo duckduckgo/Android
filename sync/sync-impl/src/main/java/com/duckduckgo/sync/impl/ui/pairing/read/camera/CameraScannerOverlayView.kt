@@ -93,7 +93,9 @@ class CameraScannerOverlayView @JvmOverloads constructor(
     private fun rebuildGeometry() {
         if (width == 0 || height == 0) return
 
-        setCutoutBounds(cutoutRect, width, height, cutoutSizeFraction)
+        val side = cutoutSide(cutoutSizeFraction)
+        val top = cutoutTop(side)
+        cutoutRect.set((width - side) / 2, top, (width + side) / 2, top + side)
 
         scrimPath.reset()
         scrimPath.addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
@@ -110,6 +112,24 @@ class CameraScannerOverlayView @JvmOverloads constructor(
         }
     }
 
+    fun expandedCutoutSizeFraction(headerBottom: Int): Float {
+        val minDimension = minOf(width, height).toFloat()
+        val clearance = headerBottom + CUTOUT_HEADER_GAP_DP.toPx()
+        val maxSide = height - clearance / CUTOUT_TOP_SPACE_FRACTION
+        return CUTOUT_FRACTION_END
+            .coerceAtMost(maxSide / minDimension)
+            .coerceAtLeast(CUTOUT_MIN_SIDE_DP.toPx() / minDimension)
+    }
+
+    fun expandedCutoutCenterY(headerBottom: Int): Float {
+        val side = cutoutSide(expandedCutoutSizeFraction(headerBottom))
+        return cutoutTop(side) + side / 2
+    }
+
+    private fun cutoutSide(sizeFraction: Float): Float = minOf(width, height) * sizeFraction
+
+    private fun cutoutTop(side: Float): Float = (height - side) * CUTOUT_TOP_SPACE_FRACTION
+
     private fun buildTopLeftCutoutCorner() {
         val r = cornerRadius
         val arm = cutoutRect.width() * ARM_LENGTH_FRACTION
@@ -123,18 +143,10 @@ class CameraScannerOverlayView @JvmOverloads constructor(
     }
 
     companion object {
-        const val CUTOUT_TOP_SPACE_FRACTION = 0.55f
-
-        fun setCutoutBounds(
-            out: RectF,
-            width: Int,
-            height: Int,
-            sizeFraction: Float,
-        ) {
-            val side = minOf(width, height) * sizeFraction
-            val top = (height - side) * CUTOUT_TOP_SPACE_FRACTION
-            out.set((width - side) / 2, top, (width + side) / 2, top + side)
-        }
+        private const val CUTOUT_TOP_SPACE_FRACTION = 0.55f
+        private const val CUTOUT_FRACTION_END = 0.72f
+        private const val CUTOUT_HEADER_GAP_DP = 16
+        private const val CUTOUT_MIN_SIDE_DP = 140f
 
         private val MIRROR_SCALES = listOf(1f, -1f)
         private const val SCRIM_COLOR = 0x80000000.toInt()
