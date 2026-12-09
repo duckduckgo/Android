@@ -248,6 +248,7 @@
     <string name="singleTabFireDialogTitleDuckAi">Vil du slette denne chatten?</string>
     <string name="singleTabFireDialogSubtitleSiteData">Hvis du sletter nettstedsdata, kan du bli logget ut av kontoer.</string>
     <string name="singleTabFireDialogSubtitleDownloads">Dette avbryter pågående nedlastinger.</string>
+    <string name="singleTabFireDialogSubtitleChatsNotDeletedTapSettings" instruction="Shown under the Fire Button confirmation title. %1$s is an icon of the settings button at the top of this sheet, which opens Settings &gt; Data Clearing, where the user can choose to also delete Duck.ai chats">Duck.ai-chatter blir ikke slettet. Trykk på %1$s for å endre dette.</string>
     <plurals name="tabsClearedSnackbarMessage">
         <item quantity="one" instruction="Placeholder is the number of tabs deleted, e.g. 1 tab and its data deleted">%1$d fane og dens data er slettet</item>
         <item quantity="other" instruction="Placeholder is the number of tabs deleted, e.g. 3 tabs and their data deleted">%1$d faner og deres data er slettet</item>
@@ -279,8 +280,8 @@
     <string name="settingsAutomaticallyClearWhenAppExit15Minutes">når appen lukkes eller har vært inaktiv i 15 minutter</string>
     <string name="settingsAutomaticallyClearWhenAppExit30Minutes">når appen lukkes eller har vært inaktiv i 30 minutter</string>
     <string name="settingsAutomaticallyClearWhenAppExit60Minutes">når appen lukkes eller har vært inaktiv i 1 time</string>
-    <string name="settingsClearAiDataTitle">Slett Duck.ai-chatter</string>
-    <string name="settingsClearAiDataDeleteMessage">Fire Button sletter også Duck.ai-historikken, inkludert festede chatter.</string>
+    <string name="settingsDeleteAllIncludesAiChatsTitle" instruction="Title of a switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated. When the switch is on, that button also deletes Duck.ai chats">Slett alt inkluderer også Duck.ai-chatter</string>
+    <string name="settingsDeleteAllIncludesAiChatsMessage" instruction="Description under the Delete All Includes Duck.ai Chats switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated">Når dette er slått på, slettes også Duck.ai-chattene, inkludert festede chatter, når du velger Slett alt med Fire Button.</string>
     <!-- About Activity -->
     <string name="aboutActivityTitle">Om DuckDuckGo</string>
     <string name="aboutActivityTitleNew">Om</string>

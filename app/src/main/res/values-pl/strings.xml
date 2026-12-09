@@ -252,6 +252,7 @@
     <string name="singleTabFireDialogTitleDuckAi">Usunąć ten czat?</string>
     <string name="singleTabFireDialogSubtitleSiteData">Usunięcie danych witryny może spowodować wylogowanie z kont.</string>
     <string name="singleTabFireDialogSubtitleDownloads">Spowoduje to anulowanie trwającego pobierania.</string>
+    <string name="singleTabFireDialogSubtitleChatsNotDeletedTapSettings" instruction="Shown under the Fire Button confirmation title. %1$s is an icon of the settings button at the top of this sheet, which opens Settings &gt; Data Clearing, where the user can choose to also delete Duck.ai chats">Czaty w Duck.ai nie zostaną usunięte. Dotknij %1$s, aby to zmienić.</string>
     <plurals name="tabsClearedSnackbarMessage">
         <item quantity="one" instruction="Placeholder is the number of tabs deleted, e.g. 1 tab and its data deleted">Usunięto %1$d kartę wraz z danymi</item>
         <item quantity="few">Usunięto %1$d karty wraz z danymi</item>
@@ -285,8 +286,8 @@
     <string name="settingsAutomaticallyClearWhenAppExit15Minutes">Zamknięcie aplikacji, brak aktywności przez 15 minut</string>
     <string name="settingsAutomaticallyClearWhenAppExit30Minutes">Zamknięcie aplikacji, brak aktywności przez 30 minut</string>
     <string name="settingsAutomaticallyClearWhenAppExit60Minutes">Zamknięcie aplikacji, nieaktywna przez 1 godzinę</string>
-    <string name="settingsClearAiDataTitle">Usuń czaty Duck.ai</string>
-    <string name="settingsClearAiDataDeleteMessage">Przycisk Fire Button usunie także historię Duck.ai, w tym przypięte czaty.</string>
+    <string name="settingsDeleteAllIncludesAiChatsTitle" instruction="Title of a switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated. When the switch is on, that button also deletes Duck.ai chats">Opcja „Usuń wszystko” obejmuje czaty Duck.ai</string>
+    <string name="settingsDeleteAllIncludesAiChatsMessage" instruction="Description under the Delete All Includes Duck.ai Chats switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated">Gdy ta opcja jest włączona, wybranie opcji „Usuń wszystko” za pomocą przycisku Fire Button spowoduje również usunięcie Twoich czatów Duck.ai, również tych przypiętych.</string>
     <!-- About Activity -->
     <string name="aboutActivityTitle">O DuckDuckGo</string>
     <string name="aboutActivityTitleNew">Informacje</string>
