@@ -87,15 +87,15 @@
                 android:id="@+id/comparisonChartHeaderRightIconCard"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                app:cardBackgroundColor="#DE5833"
-                app:cardCornerRadius="8dp"
+                app:cardBackgroundColor="@color/comparison_chart_ddg_card_background"
+                app:cardCornerRadius="@dimen/comparison_chart_ddg_card_corner_radius"
                 app:cardElevation="0dp"
                 tools:ignore="InvalidColorAttribute">
 
                 <ImageView
                     android:id="@+id/comparisonChartHeaderRightIcon"
-                    android:layout_width="31.5dp"
-                    android:layout_height="31.5dp"
+                    android:layout_width="@dimen/comparison_chart_ddg_icon_size"
+                    android:layout_height="@dimen/comparison_chart_ddg_icon_size"
                     android:layout_gravity="center"
                     android:importantForAccessibility="no"
                     app:srcCompat="@drawable/ddg_logo_full_bleed" />
