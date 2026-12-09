@@ -14,7 +14,7 @@
   ~ limitations under the License.
   -->
 
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<com.duckduckgo.sync.impl.ui.pairing.show.QrCodeFitScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/contentScrollView"
@@ -137,4 +137,4 @@
             </androidx.constraintlayout.widget.ConstraintLayout>
         </FrameLayout>
     </LinearLayout>
-</ScrollView>
+</com.duckduckgo.sync.impl.ui.pairing.show.QrCodeFitScrollView>
