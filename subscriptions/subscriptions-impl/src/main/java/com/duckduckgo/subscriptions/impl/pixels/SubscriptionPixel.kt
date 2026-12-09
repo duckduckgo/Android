@@ -398,6 +398,11 @@ enum class SubscriptionPixel(
         withSuffix = false,
         includedParameters = setOf(APP_VERSION),
     ),
+    PLAY_PRODUCTS_UNAVAILABLE(
+        baseName = "m_subscription_play_products_unavailable",
+        type = Daily(),
+        includedParameters = setOf(APP_VERSION),
+    ),
     ;
 
     constructor(
@@ -426,6 +431,7 @@ object SubscriptionPixelParameter {
     const val ENTRY = "entry"
     const val DAYS_SINCE_PURCHASE = "days_since_purchase"
     const val ERROR_CODE = "error_code"
+    const val INSTALLER = "installer"
 }
 
 internal val PixelType.pixelNameSuffix: String
