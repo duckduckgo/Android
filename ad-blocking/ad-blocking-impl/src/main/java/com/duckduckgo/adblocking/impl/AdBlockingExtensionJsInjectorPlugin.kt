@@ -95,7 +95,7 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
         // Android has no isolated world, so every entry runs in the page's main world whatever its `world` says.
         entries.forEach { entry ->
             val shouldRun = when (entry.contentScript.group) {
-                ContentScriptGroup.AD_BLOCKING -> adBlockingOn && (entry.contentScript.appliesTo(uri) || onVideoSite)
+                ContentScriptGroup.AD_BLOCKING -> adBlockingOn && (entry.contentScript.appliesTo(uri) || (entry.runsOnVideoSites && onVideoSite))
                 ContentScriptGroup.ALL_USERS -> allUsersOn && entry.contentScript.appliesTo(uri)
             }
             if (shouldRun) {
@@ -117,7 +117,13 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
                 contentScript.js
                     .mapNotNull(contentByName::get)
                     .takeUnless { it.isEmpty() }
-                    ?.let { files -> ContentScriptPayload(contentScript, files.joinToString(separator = "\n")) }
+                    ?.let { files ->
+                        ContentScriptPayload(
+                            contentScript = contentScript,
+                            script = files.joinToString(separator = "\n"),
+                            runsOnVideoSites = contentScript.js.all { it in ALLOWED_SCRIPTLET_NAMES },
+                        )
+                    }
             },
         )
     }
@@ -134,8 +140,13 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
         data class ContentScripts(val entries: List<ContentScriptPayload>) : Payload
     }
 
+    /**
+     * [runsOnVideoSites] is true for entries made only of the uBlock Origin bundles. These also run on YouTube and on the
+     * `videoSites` domains (where that sub-feature checks Protections), whatever their own matches say.
+     */
     private data class ContentScriptPayload(
         val contentScript: ContentScript,
         val script: String,
+        val runsOnVideoSites: Boolean,
     )
 }

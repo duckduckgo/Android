@@ -81,6 +81,7 @@ class AdBlockingExtensionJsInjectorPluginTest {
     private val feature = FakeFeatureToggleFactory.create(AdBlockingExtensionFeature::class.java)
 
     private val adBlockingExampleEntry = """{"group": "adBlocking", "js": ["scriptlets/main/a.js"], "matches": ["*://example.com/*"]}"""
+    private val ublockEntry = """{"group": "adBlocking", "js": ["$mainName"], "matches": ["*://*.youtube.com/*"]}"""
     private val allUsersExampleEntry = """{"group": "allUsers", "js": ["scriptlets/main/a.js"], "matches": ["*://example.com/*"]}"""
 
     private val plugin by lazy {
@@ -339,7 +340,7 @@ class AdBlockingExtensionJsInjectorPluginTest {
     fun whenContentScriptsStoredThenAllowlistedScriptletsAreNotInjectedOutsideTheirEntries() {
         scriptletsFlow.value = contentScriptsScriptlets(
             """{"group": "adBlocking", "js": ["scriptlets/main/a.js"], "matches": ["*://*.youtube.com/*"]}""",
-        ) + Scriptlet(name = mainName, content = "console.log('ublock')")
+        )
 
         plugin.onPageStarted(webView, url = "https://www.youtube.com/watch", isDesktopMode = null)
 
@@ -370,14 +371,52 @@ class AdBlockingExtensionJsInjectorPluginTest {
     }
 
     @Test
-    fun whenAdBlockingEntryDoesNotMatchButUrlIsVideoSiteThenEntryIsInjected() {
+    fun whenUblockEntryDoesNotMatchButUrlIsVideoSiteThenEntryIsInjected() {
         whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
         whenever(videoSites.shouldInject("https://www.pornhub.com/")).thenReturn(true)
-        scriptletsFlow.value = contentScriptsScriptlets(adBlockingExampleEntry)
+        scriptletsFlow.value = contentScriptsScriptlets(ublockEntry)
 
         plugin.onPageStarted(webView, url = "https://www.pornhub.com/", isDesktopMode = null)
 
+        verify(webView).evaluateJavascript(eq("javascript:console.log('ublock')"), isNull())
+    }
+
+    @Test
+    fun whenUblockEntryDoesNotMatchButUrlIsYouTubeNocookieThenEntryIsInjected() {
+        scriptletsFlow.value = contentScriptsScriptlets(ublockEntry)
+
+        plugin.onPageStarted(webView, url = "https://www.youtube-nocookie.com/embed/1", isDesktopMode = null)
+
+        verify(webView).evaluateJavascript(eq("javascript:console.log('ublock')"), isNull())
+    }
+
+    @Test
+    fun whenOtherAdBlockingEntryDoesNotMatchThenItIsNotInjectedOnYouTubeOrVideoSites() {
+        whenever(mockDomainMatcher.matches("https://www.youtube.com/watch")).thenReturn(true)
+        whenever(mockDomainMatcher.matches("https://www.pornhub.com/")).thenReturn(false)
+        whenever(mockDomainMatcher.matches("https://example.com/page")).thenReturn(false)
+        whenever(videoSites.shouldInject("https://www.pornhub.com/")).thenReturn(true)
+        scriptletsFlow.value = contentScriptsScriptlets(adBlockingExampleEntry)
+
+        plugin.onPageStarted(webView, url = "https://www.youtube.com/watch", isDesktopMode = null)
+        plugin.onPageStarted(webView, url = "https://www.pornhub.com/", isDesktopMode = null)
+        verify(webView, never()).evaluateJavascript(any(), isNull())
+
+        plugin.onPageStarted(webView, url = "https://example.com/page", isDesktopMode = null)
         verify(webView).evaluateJavascript(eq("javascript:console.log('a')"), isNull())
+    }
+
+    @Test
+    fun whenAdBlockingEntryMixesUblockAndOtherFilesThenItIsNotInjectedOnVideoSites() {
+        whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
+        whenever(videoSites.shouldInject("https://www.pornhub.com/")).thenReturn(true)
+        scriptletsFlow.value = contentScriptsScriptlets(
+            """{"group": "adBlocking", "js": ["$mainName", "scriptlets/main/a.js"], "matches": ["*://*.youtube.com/*"]}""",
+        )
+
+        plugin.onPageStarted(webView, url = "https://www.pornhub.com/", isDesktopMode = null)
+
+        verify(webView, never()).evaluateJavascript(any(), isNull())
     }
 
     @Test
@@ -473,5 +512,6 @@ class AdBlockingExtensionJsInjectorPluginTest {
         Scriptlet(name = "scriptlets/main/b.js", content = "console.log('b')"),
         Scriptlet(name = "scriptlets/main/c.js", content = "console.log('c')"),
         Scriptlet(name = "scriptlets/main/d.js", content = "console.log('d')"),
+        Scriptlet(name = mainName, content = "console.log('ublock')"),
     )
 }
