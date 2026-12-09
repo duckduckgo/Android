@@ -124,8 +124,10 @@ interface ExchangeV2Runner {
      *
      * Starts in [ExchangeV2State.Negotiating]: the code already identifies the peer, so unlike the
      * Presenter this side has no hello to wait for.
+     *
+     * The returned token ends this session, and only this one, via [cancel].
      */
-    fun startScan(pastedUrl: String)
+    fun startScan(pastedUrl: String): SessionToken
 
     /**
      * Open a session for a peer to scan and publish a linking code for it. Returns immediately; the
@@ -133,14 +135,23 @@ interface ExchangeV2Runner {
      * completes.
      *
      * Starts in [ExchangeV2State.Bootstrapped], waiting for the peer's hello.
+     *
+     * The returned token ends this session, and only this one, via [cancel].
      */
-    fun startPresent()
+    fun startPresent(): SessionToken
 
     /**
      * Tear down the active session. Suspends until done, so callers can sequence work after it
      * (e.g. sign-out, which invalidates the recovery code).
      */
     suspend fun cancel()
+
+    /**
+     * Tear down the session [token] was returned for, or drop its start if it has not run yet. A no-op
+     * once a later start or cancel was called, so a caller that is late to clean up can't end a
+     * session someone else started.
+     */
+    suspend fun cancel(token: SessionToken)
 
     /**
      * Drive the state machine with something that didn't come off the wire, such as the user
@@ -223,7 +234,7 @@ class RealExchangeV2Runner @Inject constructor(
     // Entry points
     // -----------------------------------------------------------------------
 
-    override fun startScan(pastedUrl: String) {
+    override fun startScan(pastedUrl: String): SessionToken {
         val generation = startGeneration.incrementAndGet()
         appScope.launch(dispatchers.io()) {
             mutex.withLock {
@@ -260,9 +271,10 @@ class RealExchangeV2Runner @Inject constructor(
                 startSessionTimer()
             }
         }
+        return SessionToken(generation)
     }
 
-    override fun startPresent() {
+    override fun startPresent(): SessionToken {
         val generation = startGeneration.incrementAndGet()
         appScope.launch(dispatchers.io()) {
             // No pre-flight account check: per spec §"Exchange Share Recovery Code" a Host without
@@ -293,6 +305,7 @@ class RealExchangeV2Runner @Inject constructor(
                 startSessionTimer()
             }
         }
+        return SessionToken(generation)
     }
 
     /**
@@ -344,6 +357,17 @@ class RealExchangeV2Runner @Inject constructor(
         // NonCancellable: teardown must finish even when the caller's coroutine is itself being
         // cancelled (e.g. the dispatcher cancels this from a flow's onCompletion).
         withContext(NonCancellable) { mutex.withLock { cancelLocked(ExchangeV2Message.Bye.Reason.Cancelled) } }
+    }
+
+    override suspend fun cancel(token: SessionToken) {
+        val cancelGeneration = token.generation + 1
+        if (!startGeneration.compareAndSet(token.generation, cancelGeneration)) return
+        withContext(NonCancellable) {
+            mutex.withLock {
+                // A start called after the bump abandons this session itself, and may already have replaced it.
+                if (startGeneration.get() == cancelGeneration) cancelLocked(ExchangeV2Message.Bye.Reason.Cancelled)
+            }
+        }
     }
 
     /**
@@ -1135,6 +1159,10 @@ class RealExchangeV2Runner @Inject constructor(
         )
     }
 }
+
+/** Identifies one [ExchangeV2Runner.startScan] or [ExchangeV2Runner.startPresent] call. */
+@JvmInline
+value class SessionToken internal constructor(internal val generation: Long)
 
 private data class OwnChannelData(
     val id: String,

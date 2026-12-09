@@ -1004,6 +1004,45 @@ class RealExchangeV2RunnerTest {
         assertFalse(runner.events.replayCache.last() is ExchangeV2Event.SessionEnded)
     }
 
+    @Test fun `cancel with a stale token leaves the newer session running`() = runTest {
+        val runner = newRunner()
+        val scan = runner.startScan("")
+        runner.startPresent()
+        val presenterChannel = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionStarted>().last().ownChannelId
+
+        runner.cancel(scan)
+
+        assertSame(PairingRole.Presenter, runner.pairingRole)
+        assertSame(ExchangeV2State.Bootstrapped, runner.currentState)
+        verify(channel, never()).deleteChannel(eq(presenterChannel), anyOrNull())
+        assertFalse(runner.events.replayCache.last() is ExchangeV2Event.SessionEnded)
+    }
+
+    @Test fun `cancel with the current token ends that session`() = runTest {
+        val runner = newRunner()
+        val present = runner.startPresent()
+        val presenterChannel = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionStarted>().last().ownChannelId
+
+        runner.cancel(present)
+
+        assertNull(runner.currentState)
+        val ended = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionEnded>().single()
+        assertEquals(Bye.Reason.Cancelled, ended.byeReason)
+        verify(channel).deleteChannel(eq(presenterChannel), anyOrNull())
+    }
+
+    @Test fun `cancel with a token before its start gets to run leaves no session behind`() = runTest {
+        val runner = newRunner(backgroundScope, queuedDispatchers())
+        val present = runner.startPresent()
+
+        runner.cancel(present)
+        runCurrent()
+
+        assertNull(runner.currentState)
+        assertTrue(runner.events.replayCache.none { it is ExchangeV2Event.SessionStarted })
+        verify(channel, never()).createChannel(any(), anyOrNull())
+    }
+
     @Test fun `startScan with a failed channel bootstrap aborts cleanly without the misleading reach-Presenter error`() = runTest {
         whenever(channel.createChannel(any(), anyOrNull())).thenReturn(Result.Error(reason = "relay 500"))
         val runner = newRunner()
