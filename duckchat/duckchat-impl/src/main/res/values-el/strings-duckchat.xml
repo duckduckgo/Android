@@ -305,6 +305,8 @@
     <string name="attachmentTakePhoto">Τραβήξτε φωτογραφία</string>
     <string name="attachmentAttachPhoto">Προσθήκη εικόνας</string>
     <string name="attachmentAttachFile">Προσθήκη αρχείου</string>
+    <string name="attachmentAddImages" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more images to a message">Προσθήκη εικόνων</string>
+    <string name="attachmentAddFiles" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more files to a message">Προσθήκη αρχείων</string>
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Αφαίρεση αρχείου</string>
