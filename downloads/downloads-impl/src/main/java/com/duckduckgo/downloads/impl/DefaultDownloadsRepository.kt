@@ -92,6 +92,7 @@ class DefaultDownloadsRepository @Inject constructor(
             contentLength = this.contentLength,
             filePath = this.filePath,
             createdAt = this.createdAt,
+            fromRegularMode = this.fromRegularMode,
         )
 
     private fun List<DownloadEntity>.mapToDownloadItems(): List<DownloadItem> =
@@ -105,6 +106,7 @@ class DefaultDownloadsRepository @Inject constructor(
             contentLength = this.contentLength,
             filePath = this.filePath,
             createdAt = this.createdAt,
+            fromRegularMode = this.fromRegularMode,
         )
 
     private fun List<DownloadItem>.mapToDownloadEntities(): List<DownloadEntity> =

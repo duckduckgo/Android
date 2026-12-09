@@ -219,6 +219,7 @@ class DefaultDownloadsRepositoryTest {
         contentLength = 100L,
         createdAt = "2022-02-04",
         filePath = "/",
+        fromRegularMode = true,
     )
 
     private fun otherItem() = DownloadItem(
@@ -228,6 +229,7 @@ class DefaultDownloadsRepositoryTest {
         contentLength = 120L,
         createdAt = "2022-02-06",
         filePath = "/",
+        fromRegularMode = true,
     )
 
     private fun oneEntity() = DownloadEntity(
@@ -238,6 +240,7 @@ class DefaultDownloadsRepositoryTest {
         contentLength = 100L,
         createdAt = "2022-02-04",
         filePath = "/",
+        fromRegularMode = true,
     )
 
     private fun otherEntity() = DownloadEntity(
@@ -248,5 +251,6 @@ class DefaultDownloadsRepositoryTest {
         contentLength = 120L,
         createdAt = "2022-02-06",
         filePath = "/",
+        fromRegularMode = true,
     )
 }

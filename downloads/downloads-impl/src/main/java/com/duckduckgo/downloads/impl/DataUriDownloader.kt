@@ -18,6 +18,7 @@ package com.duckduckgo.downloads.impl
 
 import android.util.Base64
 import androidx.annotation.WorkerThread
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.formatters.time.DatabaseDateFormatter
 import com.duckduckgo.downloads.api.DownloadFailReason
 import com.duckduckgo.downloads.api.DownloadFailReason.DataUriParseException
@@ -60,6 +61,7 @@ class DataUriDownloader @Inject constructor(
                             contentLength = 0L,
                             filePath = file.absolutePath,
                             createdAt = DatabaseDateFormatter.timestamp(),
+                            fromRegularMode = pending.browserMode == BrowserMode.REGULAR,
                         ),
                     )
 

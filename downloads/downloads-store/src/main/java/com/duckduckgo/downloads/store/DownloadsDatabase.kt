@@ -18,12 +18,23 @@ package com.duckduckgo.downloads.store
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     exportSchema = true,
-    version = 1,
+    version = 2,
     entities = [DownloadEntity::class],
 )
 abstract class DownloadsDatabase : RoomDatabase() {
     abstract fun downloadsDao(): DownloadsDao
 }
+
+/** Existing rows default to false: their browser mode was never recorded, so they may be Fire mode downloads. */
+val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE downloads ADD COLUMN fromRegularMode INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2)
