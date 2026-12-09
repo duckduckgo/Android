@@ -131,7 +131,7 @@ and reference `"petal"` from `params_dictionary.json` in the definition's `param
 
 ## Pixel Definition Files
 
-Every pixel fired in code **must** have a corresponding entry in a definition file under `PixelDefinitions/pixels/definitions/`. Without this, the pixel validation CI check will fail.
+Every pixel fired in code **must** have a corresponding entry in a definition file under `PixelDefinitions/pixels/definitions/`.
 
 - Find the appropriate definition file for your feature area (or create a new one)
 - Add an entry keyed by the full pixel name
