@@ -143,15 +143,7 @@ class BannerController(
         _state.value = next
         recordOfferImpression()
         val dismissed = (next as? BannerState.Hidden)?.reason as? HiddenReason.Dismissed
-        if (previous != next && dismissed != null) {
-            val reason = when (dismissed.by) {
-                Dismissal.Swipe -> "swipe"
-                Dismissal.Timeout -> "timeout"
-                Dismissal.AccessibilityAction -> "accessibility"
-                Dismissal.Translate -> return
-            }
-            pixels.fire(PageTranslationPixelNames.OFFER_BANNER_DISMISSED, parameters = mapOf("reason" to reason))
-        }
+        if (previous != next && dismissed != null) pixels.offerBannerDismissed(dismissed.by)
     }
 
     private companion object {
