@@ -93,9 +93,7 @@ class CameraScannerOverlayView @JvmOverloads constructor(
     private fun rebuildGeometry() {
         if (width == 0 || height == 0) return
 
-        val side = minOf(width, height) * cutoutSizeFraction
-        val top = (height - side) * CUTOUT_TOP_SPACE_FRACTION
-        cutoutRect.set((width - side) / 2, top, (width + side) / 2, top + side)
+        setCutoutBounds(cutoutRect, width, height, cutoutSizeFraction)
 
         scrimPath.reset()
         scrimPath.addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
@@ -126,6 +124,17 @@ class CameraScannerOverlayView @JvmOverloads constructor(
 
     companion object {
         const val CUTOUT_TOP_SPACE_FRACTION = 0.55f
+
+        fun setCutoutBounds(
+            out: RectF,
+            width: Int,
+            height: Int,
+            sizeFraction: Float,
+        ) {
+            val side = minOf(width, height) * sizeFraction
+            val top = (height - side) * CUTOUT_TOP_SPACE_FRACTION
+            out.set((width - side) / 2, top, (width + side) / 2, top + side)
+        }
 
         private val MIRROR_SCALES = listOf(1f, -1f)
         private const val SCRIM_COLOR = 0x80000000.toInt()
