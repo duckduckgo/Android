@@ -37,7 +37,6 @@ import com.duckduckgo.pagetranslation.impl.messaging.PageTranslationMessaging
 import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferRules
-import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
@@ -207,7 +206,7 @@ class RealTranslationSession(
             // a hidden tab's fragment is still resumed, so its sheet would open over the tab the user switched to
             if (!isVisible.value) return@launch
             if (!connectivity.isOnline()) {
-                pixels.fire(PageTranslationPixelNames.DOWNLOAD_FAILED, pair, mapOf("reason" to "offline"))
+                pixels.downloadFailedOffline(pair)
                 onError(TranslationError.OFFLINE, pair)
                 return@launch
             }
@@ -237,7 +236,7 @@ class RealTranslationSession(
             is DownloadRequest.Queued -> request.id
             DownloadRequest.Unavailable -> return false
             is DownloadRequest.Failed -> {
-                pixels.fire(PageTranslationPixelNames.DOWNLOAD_FAILED, pair, mapOf("reason" to "queue"), request.exception)
+                pixels.downloadFailedToQueue(pair, request.exception)
                 onError(TranslationError.DOWNLOAD_FAILED, pair)
                 return false
             }
@@ -307,11 +306,7 @@ class RealTranslationSession(
 
     private fun fail(pair: LanguagePair, stage: TranslationFailureStage, hasAppliedUnits: Boolean, queue: PageQueue? = null) {
         if (hasAppliedUnits) unfinished = queue
-        pixels.fire(
-            PageTranslationPixelNames.TRANSLATION_FAILED,
-            pair,
-            mapOf("stage" to stage.pixelValue, "partial" to ((queue?.written ?: 0) > 0).toString()),
-        )
+        pixels.translationFailed(pair, stage, partial = (queue?.written ?: 0) > 0)
         onFailed(TranslationFailure(pair, hasAppliedUnits, stage))
         reportState(if (hasAppliedUnits) SessionState.PartlyTranslated else SessionState.Idle)
     }
