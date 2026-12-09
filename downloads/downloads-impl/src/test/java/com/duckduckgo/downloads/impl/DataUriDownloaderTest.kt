@@ -46,7 +46,7 @@ class DataUriDownloaderTest {
     }
 
     @Test
-    fun whenDataUriIsInvalidThenOnErrorCalledWithUrl() {
+    fun whenDataUriIsInvalidThenOnErrorCalledWithoutRetryUrl() {
         val url = "data:invalid"
         val pending = buildPendingDownload(url)
 
@@ -54,7 +54,7 @@ class DataUriDownloaderTest {
 
         dataUriDownloader.download(pending, mockCallback)
 
-        verify(mockCallback).onError(url = url, reason = DownloadFailReason.DataUriParseException)
+        verify(mockCallback).onError(url = null, reason = DownloadFailReason.DataUriParseException)
         verify(mockCallback, never()).onStart(any())
         verify(mockCallback, never()).onSuccess(any(), any(), any(), anyOrNull())
     }
@@ -82,7 +82,7 @@ class DataUriDownloaderTest {
     }
 
     @Test
-    fun whenDataUriIsValidButWriteFailsThenOnErrorCalledWithUrl() {
+    fun whenDataUriIsValidButWriteFailsThenOnErrorCalledWithoutRetryUrl() {
         val url = "data:image/png;base64,!!invalid_base64!!"
         val pending = buildPendingDownload(url)
         val filename = GeneratedFilename(name = "image", fileType = "png")
@@ -99,7 +99,7 @@ class DataUriDownloaderTest {
         dataUriDownloader.download(pending, mockCallback)
 
         verify(mockCallback).onStart(any())
-        verify(mockCallback).onError(url = eq(url), downloadId = any(), reason = eq(DownloadFailReason.DataUriParseException))
+        verify(mockCallback).onError(url = isNull(), downloadId = any(), reason = eq(DownloadFailReason.DataUriParseException))
         verify(mockCallback, never()).onSuccess(any(), any(), any(), anyOrNull())
     }
 
