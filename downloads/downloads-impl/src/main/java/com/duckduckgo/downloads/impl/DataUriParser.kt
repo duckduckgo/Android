@@ -38,7 +38,7 @@ class DataUriParser @Inject constructor() {
         )
     }
 
-    // Reads only the part before the comma and at most MAX_LENGTH_FOR_MIME_TYPE_DETECTION characters of the payload:
+    // Copies only the part before the comma and at most MAX_LENGTH_FOR_MIME_TYPE_DETECTION characters of the payload:
     // a data: URL can be many MB, and copying it is enough to throw OutOfMemoryError.
     private fun parseHeader(url: String, fileName: String?): Header? {
         val offset = url.indexOf(',')

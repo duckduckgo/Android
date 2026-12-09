@@ -28,6 +28,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import java.lang.management.ManagementFactory
 
 @RunWith(AndroidJUnit4::class)
 class DataUriParserTest {
@@ -166,6 +167,27 @@ class DataUriParserTest {
     fun whenDataUriIsLargeThenGenerateFilenameDetectsFileTypeFromStartOfPayload() {
         val url = "data:text/plain;base64,iVBORw0KGgo" + "A".repeat(20 * 1024 * 1024)
         assertEquals("large_file.png", testee.generateFilename(url, fileName = "large_file").toString())
+    }
+
+    @Test
+    fun whenDataUriIsLargeThenGenerateFilenameDoesNotCopyThePayload() {
+        val payloadBytes = 20L * 1024 * 1024
+        val url = "data:text/plain;base64,iVBORw0KGgo" + "A".repeat(payloadBytes.toInt())
+        testee.generateFilename("data:text/plain;base64,iVBORw0KGgo", fileName = "warm_up")
+
+        val generateFilenameBytes = allocatedBytes { testee.generateFilename(url, fileName = "large_file") }
+        val generateBytes = allocatedBytes { testee.generate(url, fileName = "large_file") }
+
+        assertTrue("generate copies the payload: $generateBytes bytes", generateBytes >= payloadBytes)
+        assertTrue("generateFilename allocated $generateFilenameBytes bytes", generateFilenameBytes < payloadBytes / 20)
+    }
+
+    private fun allocatedBytes(block: () -> Unit): Long {
+        val threads = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        val threadId = Thread.currentThread().id
+        val before = threads.getThreadAllocatedBytes(threadId)
+        block()
+        return threads.getThreadAllocatedBytes(threadId) - before
     }
 
     @Test
