@@ -196,11 +196,19 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">Показване на QR код</string>
     <string name="sync_simplified_scanner_camera_tab_label">Сканиране на QR код</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Въвеждане на код</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">Сканиране</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">Въвеждане</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">QR код</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Сканиране на QR код за синхронизиране</string>
+    <string name="sync_simplified_scanner_camera_header_headline_v2">Сканиране на QR код</string>
     <string name="sync_simplified_scanner_camera_header_body">Отворете <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo за настолен компютър</annotation></b>\n<annotation type="gap">\n</annotation>и отворете <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Синхронизиране с друго устройство</annotation></string>
     <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Отворете <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo за настолен компютър</annotation></b>\n<annotation type="gap">\n</annotation>отворете <b><annotation type="url">%1$s</annotation></b>, за да получите QR кода.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Отворете друго <annotation type="icon">￼</annotation> <b><annotation type="highlight">приложение DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>и отворете <b><annotation type="url">%1$s</annotation></b>, за да получите QR кода.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Разбрах</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo има нужда от достъп до камерата ти.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">За сканиране на QR кода са необходими разрешения за достъп до камерата.</string>
@@ -211,6 +219,7 @@
     <string name="sync_simplified_scanner_manual_entry_header_headline">Въвеждане на код за синхронизация</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Отворете другото <annotation type="icon">￼</annotation> <b><annotation type="highlight">приложение DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>Влезте в <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Синхронизиране с друго устройство</annotation> › <annotation type="highlight">Копиране на текстов код</annotation></string>
     <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Отвори друго <annotation type="icon">￼</annotation> <b><annotation type="highlight">приложение DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>и отиди на <b><annotation type="url">%1$s</annotation></b> и копирай текстовия код.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Отворете друго <annotation type="icon">￼</annotation> <b><annotation type="highlight">приложение DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>и отворете <b><annotation type="url">%1$s</annotation></b>, за да копирате текстовия код и да го поставите по-долу.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Примерен код:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Поставяне на код за синхронизация</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Съжаляваме, поставеният код е невалиден.</string>
@@ -218,10 +227,16 @@
     <!-- QR Code screen -->
     <string name="sync_simplified_qr_code_screen_title">QR код</string>
     <string name="sync_simplified_qr_code_header_headline">Сканиране от друго устройство</string>
+    <string name="sync_simplified_qr_code_header_headline_v2">Сканиране на QR код с друго устройство</string>
     <string name="sync_simplified_qr_code_header_body">На друго устройство отворете <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>и влезте в <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Синхронизиране с друго устройство</annotation> и сканирайте този код:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Отворете друг <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>,\n<annotation type="gap">\n</annotation> отворете <b><annotation type="url">%1$s</annotation></b> и сканирате този код:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Отворете друго <annotation type="icon">￼</annotation> <b><annotation type="highlight">приложение DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>отворете <b><annotation type="url">%1$s</annotation></b> и сканирайте този код.</string>
     <string name="sync_simplified_qr_code_copy_button">Копиране на текстов код</string>
     <string name="sync_simplified_qr_code_share_button">Споделяне</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Label of one of two buttons that share the width of the QR code panel. Keep it as short as possible.">Споделяне</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Label of one of two buttons that share the width of the QR code panel. Keep it as short as possible.">Копиране</string>
     <string name="sync_simplified_qr_code_copied_message">Кодът за възстановяване е копиран</string>
 
     <!-- Pairing screen -->
