@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Ladda ner och översätt</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Översätt sidan (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Översätt sidan</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Översätter</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Visa originalsidan</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Språkpaketet har tagits bort</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Det gick inte att ladda ner språkpaketet</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Försök igen</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Försök igen</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Inte tillräckligt med lagringsutrymme. Frigör utrymme och försök igen.</string>
     <string name="pageTranslationLanguagePackOffline">Anslut till internet för att ladda ner språkpaketet</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Det gick inte att översätta sidan</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Sidan kunde inte översättas helt</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Nedladdningar av språkpaket</string>
