@@ -16,10 +16,14 @@
 
 package com.duckduckgo.adblocking.impl
 
+import android.annotation.SuppressLint
 import android.net.Uri
 import android.webkit.WebView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.adblocking.impl.domain.AdBlockingStatusChecker
+import com.duckduckgo.adblocking.impl.remoteconfig.AdBlockingExtensionFeature
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
+import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -32,12 +36,15 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
+@SuppressLint("DenyListedApi") // setRawStoredState
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class AdBlockingExtensionJsInjectorPluginTest {
@@ -71,6 +78,10 @@ class AdBlockingExtensionJsInjectorPluginTest {
     }
 
     private val videoSites: AdBlockingVideoSites = mock()
+    private val feature = FakeFeatureToggleFactory.create(AdBlockingExtensionFeature::class.java)
+
+    private val adBlockingExampleEntry = """{"group": "adBlocking", "js": ["scriptlets/main/a.js"], "matches": ["*://example.com/*"]}"""
+    private val allUsersExampleEntry = """{"group": "allUsers", "js": ["scriptlets/main/a.js"], "matches": ["*://example.com/*"]}"""
 
     private val plugin by lazy {
         AdBlockingExtensionJsInjectorPlugin(
@@ -78,6 +89,7 @@ class AdBlockingExtensionJsInjectorPluginTest {
             repository = repository,
             domainMatcher = mockDomainMatcher,
             videoSites = videoSites,
+            feature = feature,
             contingencyMessageHandler = contingencyMessageHandler,
             appScope = testScope,
         )
@@ -302,4 +314,164 @@ class AdBlockingExtensionJsInjectorPluginTest {
 
         verify(webView).evaluateJavascript(eq("javascript:console.log('a')"), isNull())
     }
+
+    @Test
+    fun whenContentScriptsStoredThenEachMatchingEntryIsInjectedSeparatelyInEntryOrder() {
+        givenAllUsersScripts(enabled = true)
+        scriptletsFlow.value = contentScriptsScriptlets(
+            """
+            {"group": "allUsers", "js": ["scriptlets/main/b.js", "scriptlets/main/a.js"], "matches": ["*://*.example.com/*"]},
+            {"group": "allUsers", "js": ["scriptlets/main/c.js"], "matches": ["<all_urls>"]},
+            {"group": "allUsers", "js": ["scriptlets/main/d.js"], "matches": ["*://other.com/*"]}
+            """,
+        )
+
+        plugin.onPageStarted(webView, url = "https://www.example.com/page", isDesktopMode = null)
+
+        inOrder(webView) {
+            verify(webView).evaluateJavascript(eq("javascript:console.log('b')\nconsole.log('a')"), isNull())
+            verify(webView).evaluateJavascript(eq("javascript:console.log('c')"), isNull())
+        }
+        verify(webView, times(2)).evaluateJavascript(any(), isNull())
+    }
+
+    @Test
+    fun whenContentScriptsStoredThenAllowlistedScriptletsAreNotInjectedOutsideTheirEntries() {
+        scriptletsFlow.value = contentScriptsScriptlets(
+            """{"group": "adBlocking", "js": ["scriptlets/main/a.js"], "matches": ["*://*.youtube.com/*"]}""",
+        ) + Scriptlet(name = mainName, content = "console.log('ublock')")
+
+        plugin.onPageStarted(webView, url = "https://www.youtube.com/watch", isDesktopMode = null)
+
+        verify(webView).evaluateJavascript(eq("javascript:console.log('a')"), isNull())
+        verify(webView, times(1)).evaluateJavascript(any(), isNull())
+    }
+
+    @Test
+    fun whenAdBlockingEntryMatchesAndStatusCheckerAllowsThenEntryIsInjected() {
+        whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
+        scriptletsFlow.value = contentScriptsScriptlets(adBlockingExampleEntry)
+
+        plugin.onPageStarted(webView, url = "https://example.com/page", isDesktopMode = null)
+
+        verify(webView).evaluateJavascript(eq("javascript:console.log('a')"), isNull())
+    }
+
+    @Test
+    fun whenAdBlockingEntryMatchesButStatusCheckerRejectsThenEntryIsNotInjected() {
+        canInject = false
+        givenAllUsersScripts(enabled = true)
+        whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
+        scriptletsFlow.value = contentScriptsScriptlets(adBlockingExampleEntry)
+
+        plugin.onPageStarted(webView, url = "https://example.com/page", isDesktopMode = null)
+
+        verify(webView, never()).evaluateJavascript(any(), isNull())
+    }
+
+    @Test
+    fun whenAdBlockingEntryDoesNotMatchButUrlIsVideoSiteThenEntryIsInjected() {
+        whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
+        whenever(videoSites.shouldInject("https://www.pornhub.com/")).thenReturn(true)
+        scriptletsFlow.value = contentScriptsScriptlets(adBlockingExampleEntry)
+
+        plugin.onPageStarted(webView, url = "https://www.pornhub.com/", isDesktopMode = null)
+
+        verify(webView).evaluateJavascript(eq("javascript:console.log('a')"), isNull())
+    }
+
+    @Test
+    fun whenAdBlockingEntryDoesNotMatchAndUrlIsNotVideoSiteThenEntryIsNotInjected() {
+        whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
+        scriptletsFlow.value = contentScriptsScriptlets(adBlockingExampleEntry)
+
+        plugin.onPageStarted(webView, url = "https://other.com/", isDesktopMode = null)
+
+        verify(webView, never()).evaluateJavascript(any(), isNull())
+    }
+
+    @Test
+    fun whenAllUsersEntryMatchesAndFlagsOnThenEntryIsInjectedEvenIfStatusCheckerRejects() {
+        canInject = false
+        givenAllUsersScripts(enabled = true)
+        scriptletsFlow.value = contentScriptsScriptlets(allUsersExampleEntry)
+
+        plugin.onPageStarted(webView, url = "https://example.com/page", isDesktopMode = null)
+
+        verify(webView).evaluateJavascript(eq("javascript:console.log('a')"), isNull())
+    }
+
+    @Test
+    fun whenAllUsersScriptsIsOffThenAllUsersEntryIsNotInjected() {
+        givenAllUsersScripts(enabled = false)
+        scriptletsFlow.value = contentScriptsScriptlets(allUsersExampleEntry)
+
+        plugin.onPageStarted(webView, url = "https://example.com/page", isDesktopMode = null)
+
+        verify(webView, never()).evaluateJavascript(any(), isNull())
+    }
+
+    @Test
+    fun whenKillSwitchIsOffThenAllUsersEntryIsNotInjected() {
+        givenAllUsersScripts(enabled = true)
+        feature.self().setRawStoredState(Toggle.State(remoteEnableState = false))
+        scriptletsFlow.value = contentScriptsScriptlets(allUsersExampleEntry)
+
+        plugin.onPageStarted(webView, url = "https://example.com/page", isDesktopMode = null)
+
+        verify(webView, never()).evaluateJavascript(any(), isNull())
+    }
+
+    @Test
+    fun whenAllUsersEntryDoesNotMatchThenItIsNotInjectedOnVideoSites() {
+        givenAllUsersScripts(enabled = true)
+        whenever(videoSites.shouldInject(any())).thenReturn(true)
+        scriptletsFlow.value = contentScriptsScriptlets(allUsersExampleEntry)
+
+        plugin.onPageStarted(webView, url = "https://www.youtube.com/watch", isDesktopMode = null)
+
+        verify(webView, never()).evaluateJavascript(any(), isNull())
+    }
+
+    @Test
+    fun whenUrlIsExcludedThenAllUsersEntryIsNotInjected() {
+        givenAllUsersScripts(enabled = true)
+        scriptletsFlow.value = contentScriptsScriptlets(
+            """{"group": "allUsers", "js": ["scriptlets/main/a.js"], "matches": ["<all_urls>"], "excludeMatches": ["*://example.com/*"]}""",
+        )
+
+        plugin.onPageStarted(webView, url = "https://example.com/page", isDesktopMode = null)
+
+        verify(webView, never()).evaluateJavascript(any(), isNull())
+    }
+
+    @Test
+    fun whenContentScriptsJsonIsUnreadableThenAllowlistedScriptletsAreInjectedAsBefore() {
+        scriptletsFlow.value = singleScriptlet + Scriptlet(name = CONTENT_SCRIPTS_NAME, content = "not json")
+
+        plugin.onPageStarted(webView, url = "https://youtube.com/page", isDesktopMode = null)
+
+        verify(webView).evaluateJavascript(eq("javascript:console.log('a')"), isNull())
+    }
+
+    @Test
+    fun whenContentScriptsStoredThenContingencyMessageShowIsStillCancelled() {
+        scriptletsFlow.value = contentScriptsScriptlets(allUsersExampleEntry)
+
+        plugin.onPageStarted(webView, url = "https://example.com/page", isDesktopMode = null)
+
+        verify(contingencyMessageHandler).cancelPendingShow()
+    }
+
+    private fun givenAllUsersScripts(enabled: Boolean) {
+        feature.allUsersScripts().setRawStoredState(Toggle.State(remoteEnableState = enabled))
+    }
+
+    private fun contentScriptsScriptlets(entries: String): List<Scriptlet> = listOf(
+        Scriptlet(name = CONTENT_SCRIPTS_NAME, content = """{"contentScripts": [$entries]}"""),
+        Scriptlet(name = "scriptlets/main/a.js", content = "console.log('a')"),
+        Scriptlet(name = "scriptlets/main/b.js", content = "console.log('b')"),
+        Scriptlet(name = "scriptlets/main/c.js", content = "console.log('c')"),
+        Scriptlet(name = "scriptlets/main/d.js", content = "console.log('d')"),
+    )
 }

@@ -18,7 +18,9 @@ package com.duckduckgo.adblocking.impl
 
 import android.webkit.WebView
 import androidx.annotation.UiThread
+import androidx.core.net.toUri
 import com.duckduckgo.adblocking.impl.domain.AdBlockingStatusChecker
+import com.duckduckgo.adblocking.impl.remoteconfig.AdBlockingExtensionFeature
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.global.model.Site
 import com.duckduckgo.browser.api.JsInjectorPlugin
@@ -41,13 +43,14 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
     repository: AdBlockingExtensionRepository,
     private val domainMatcher: AdBlockingExtensionDomainMatcher,
     private val videoSites: AdBlockingVideoSites,
+    private val feature: AdBlockingExtensionFeature,
     private val contingencyMessageHandler: ContingencyMessageHandler,
     @AppCoroutineScope appScope: CoroutineScope,
 ) : JsInjectorPlugin {
 
-    private val payload: StateFlow<String?> = repository
+    private val payload: StateFlow<Payload?> = repository
         .scriptletsFlow()
-        .map(::buildScript)
+        .map(::buildPayload)
         .stateIn(appScope, SharingStarted.Eagerly, initialValue = null)
 
     @UiThread
@@ -58,16 +61,24 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
         activeExperiments: List<Toggle>,
     ) {
         contingencyMessageHandler.cancelPendingShow()
+        when (val current = payload.value) {
+            null -> logcat { "Empty payload, skipping" }
+            is Payload.Scriptlets -> injectScriptlets(webView, url, current.script)
+            is Payload.ContentScripts -> injectContentScripts(webView, url, current.entries)
+        }
+    }
+
+    override fun onPageFinished(webView: WebView, url: String?, site: Site?) {
+        contingencyMessageHandler.onPageLoaded(webView, url)
+    }
+
+    private fun injectScriptlets(webView: WebView, url: String?, script: String) {
         if (!statusChecker.canInject()) {
             logcat { "Status checker rejected injection, skipping" }
             return
         }
-        if (!domainMatcher.matches(url) && !videoSites.shouldInject(url)) {
+        if (!isVideoSite(url)) {
             logcat { "No domains matching, skipping" }
-            return
-        }
-        val script = payload.value ?: run {
-            logcat { "Empty payload, skipping" }
             return
         }
 
@@ -75,8 +86,40 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
         webView.evaluateJavascript("javascript:$script", null)
     }
 
-    override fun onPageFinished(webView: WebView, url: String?, site: Site?) {
-        contingencyMessageHandler.onPageLoaded(webView, url)
+    private fun injectContentScripts(webView: WebView, url: String?, entries: List<ContentScriptPayload>) {
+        val uri = url?.toUri() ?: return
+        val adBlockingOn by lazy { statusChecker.canInject() }
+        val onVideoSite by lazy { isVideoSite(url) }
+        val allUsersOn by lazy { feature.self().isEnabled() && feature.allUsersScripts().isEnabled() }
+
+        // Android has no isolated world, so every entry runs in the page's main world whatever its `world` says.
+        entries.forEach { entry ->
+            val shouldRun = when (entry.contentScript.group) {
+                ContentScriptGroup.AD_BLOCKING -> adBlockingOn && (entry.contentScript.appliesTo(uri) || onVideoSite)
+                ContentScriptGroup.ALL_USERS -> allUsersOn && entry.contentScript.appliesTo(uri)
+            }
+            if (shouldRun) {
+                logcat { "Injecting ${entry.contentScript.group} content script" }
+                webView.evaluateJavascript("javascript:${entry.script}", null)
+            }
+        }
+    }
+
+    private fun isVideoSite(url: String?): Boolean = domainMatcher.matches(url) || videoSites.shouldInject(url)
+
+    private fun buildPayload(scriptlets: List<Scriptlet>): Payload? {
+        val contentByName = scriptlets.associate { it.name to it.content }
+        val contentScripts = contentByName[CONTENT_SCRIPTS_NAME]?.let(ContentScriptsParser::parse)
+            ?: return buildScript(scriptlets)?.let(Payload::Scriptlets)
+        return Payload.ContentScripts(
+            contentScripts.mapNotNull { contentScript ->
+                // Empty placeholder files aren't stored, so we run whichever of the entry's files we have.
+                contentScript.js
+                    .mapNotNull(contentByName::get)
+                    .takeUnless { it.isEmpty() }
+                    ?.let { files -> ContentScriptPayload(contentScript, files.joinToString(separator = "\n")) }
+            },
+        )
     }
 
     private fun buildScript(scriptlets: List<Scriptlet>): String? =
@@ -85,4 +128,14 @@ class AdBlockingExtensionJsInjectorPlugin @Inject constructor(
             .takeUnless { it.isEmpty() }
             ?.sortedBy { it.name }
             ?.joinToString(separator = "\n") { it.content }
+
+    private sealed interface Payload {
+        data class Scriptlets(val script: String) : Payload
+        data class ContentScripts(val entries: List<ContentScriptPayload>) : Payload
+    }
+
+    private data class ContentScriptPayload(
+        val contentScript: ContentScript,
+        val script: String,
+    )
 }
