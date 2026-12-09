@@ -63,6 +63,7 @@ class LanguagePackFileWorkerTest {
         packDirectory.createWithFile("current")
         oldDirectory.createWithFile("leftover")
         stagingDirectory.createWithFile("partial")
+        directories.getReplacedDirectory(PAIR).createWithFile("replaced")
 
         assertEquals(Result.success(), run(DELETE))
 
@@ -184,7 +185,10 @@ class LanguagePackFileWorkerTest {
     private class FakeLanguagePackInstaller : LanguagePackInstaller {
         var isPackIntact = true
 
-        override suspend fun install(pair: LanguagePair, model: TranslationModel, stagingDirectory: File, packDirectory: File) = error("unused")
+        override suspend fun install(pair: LanguagePair, model: TranslationModel, stagingDirectory: File, moveIntoPlace: suspend () -> Boolean) =
+            error("unused")
+
+        override suspend fun getInstalledVersion(packDirectory: File) = error("unused")
 
         override suspend fun isIntact(packDirectory: File) = isPackIntact
     }

@@ -16,7 +16,6 @@
 
 package com.duckduckgo.pagetranslation.impl.banner
 
-import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferSource
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -31,15 +30,19 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Drives one banner view. The timer only runs while the banner is on screen, so it waits while the host hides the container.
+ * Drives one banner view. The offer timer only runs while the banner is on screen, so it waits while the host hides the container.
+ * Progress stays until the work ends.
  */
 class BannerController(
-    private val offerSource: TranslationOfferSource,
+    private val progressSource: BannerProgressSource,
     private val tabTranslation: TabTranslation,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
 ) {
     private val _state = MutableStateFlow<BannerState>(BannerState.Hidden(HiddenReason.NoOffer()))
     val state: StateFlow<BannerState> = _state
+
+    private val _progress = MutableStateFlow(0f)
+    val progress: StateFlow<Float> = _progress
 
     private val onScreen = MutableStateFlow(false)
 
@@ -58,10 +61,16 @@ class BannerController(
 
     suspend fun run() = coroutineScope {
         launch {
-            offerSource.offer.collect { offer -> reduce(BannerEvent.OfferChanged(offer)) }
+            tabTranslation.bannerOffer.collect { offer -> reduce(BannerEvent.OfferChanged(offer)) }
         }
         launch {
-            combine(state.map { (it as? BannerState.Showing)?.offer }, onScreen, interacting) { offer, visible, touched ->
+            progressSource.phase.collect { phase -> reduce(BannerEvent.PhaseChanged(phase)) }
+        }
+        launch {
+            progressSource.progress.collect { _progress.value = it }
+        }
+        launch {
+            combine(state.map { (it as? BannerState.Showing)?.content as? BannerContent.Offer }, onScreen, interacting) { offer, visible, touched ->
                 offer.takeIf { visible && !touched }
             }
                 .distinctUntilChanged()
@@ -75,9 +84,9 @@ class BannerController(
     }
 
     fun onTranslate() {
-        val offer = (state.value as? BannerState.Showing)?.offer ?: return
+        val content = (state.value as? BannerState.Showing)?.content as? BannerContent.Offer ?: return
         reduce(BannerEvent.Dismiss(Dismissal.Translate))
-        tabTranslation.translate(offer.pair)
+        tabTranslation.translate(content.pair)
     }
 
     fun onDismiss(by: Dismissal) {

@@ -2,14 +2,14 @@
 """Runs a proof against the app on the selected device and gives a verdict.
 
   prove.py [--evidence-dir <dir> | --decision-log <decisions.tsv>] proofs/<name>.py
-  prove.py compare [--evidence-dir <dir> | --decision-log <decisions.tsv>] proofs/<name>.py
+  prove.py compare [--staging] [--evidence-dir <dir> | --decision-log <decisions.tsv>] proofs/<name>.py
                                runs it on the base build (verify.sh build --base <ref>), then on this checkout's
                                build, and lines up the checks and key frames: before and after
   prove.py pr-summary <attempt folder | compare folder | proof.json> [<after>]
-                               the PR's Verification scenario, in auto's format; safe for a public PR: no local paths
+                               the PR's Verification scenario, in dstack's format; safe for a public PR: no local paths
                                or logs, and evidence links are served URLs once the run is published
-  prove.py publish <attempt folder | compare folder> [--into <auto evidence folder>]
-                               uploads the folder to auto's evidence store (copying it into an auto evidence folder
+  prove.py publish <attempt folder | compare folder> [--into <dstack evidence folder>]
+                               uploads the folder to dstack's evidence store (copying it into a dstack evidence folder
                                first when it isn't in one), records the served URLs and prints the index.html URL:
                                the one for the PR template's Evidence URL field
   prove.py selftest [--offline] [--evidence-dir <dir>]
@@ -93,11 +93,19 @@ class Android:
     def scroll(self, direction, times=1):
         verify("scroll", direction, times)
 
+    def swipe(self, selector, direction, ms=80):
+        verify("swipe", selector, direction, ms)
+
     def open(self, url):
         verify("open", url)
 
     def launch(self):
         verify("launch")
+
+    def subs(self, action):
+        """Staging app only: "state" returns unsubscribed, expired or "subscribed PLUS|PRO"; "buy plus", "buy pro",
+        "upgrade", "remove" and "restore" set the state (setup, not the step under test) and return what verify.sh subs printed."""
+        return verify("subs", *action.split()).stdout.strip().splitlines()[-1]
 
     def reset(self):
         verify("reset")
@@ -279,7 +287,10 @@ def build_label(build):
         return f"external APK {build.get('sha256', '?')[:16]}, not built from this source"
     label = f"build {build.get('sha256', '?')[:16]} of {build.get('head', '?')[:10]}"
     if build.get("base"):
-        return f"base {label} ({build['base']})"
+        return f"base {'subscriptions staging ' if build.get('staging_patch') else ''}{label} ({build['base']})"
+    if build.get("staging_patch"):
+        label = f"subscriptions staging {label} + {build.get('staging_patch_name', 'staging patch')}"
+        label += "".join(f" + {x} (verification only)" for x in build.get("extra_patches", []))
     return label + (" + uncommitted changes" if build.get("dirty") else "")
 
 
@@ -290,8 +301,9 @@ def side_label(build):
     if build.get("external"):
         return f"external APK {build.get('sha256', '?')[:10]}"
     if build.get("base"):
-        return f"base {build['base']} ({build.get('head', '?')[:10]})"
-    return f"this branch ({build.get('head', '?')[:10]}{' + uncommitted' if build.get('dirty') else ''})"
+        return f"base {build['base']} ({'staging, ' if build.get('staging_patch') else ''}{build.get('head', '?')[:10]})"
+    staging = "staging, " if build.get("staging_patch") else ""
+    return f"this branch ({staging}{build.get('head', '?')[:10]}{' + uncommitted' if build.get('dirty') else ''})"
 
 
 def repo_path(path):
@@ -305,7 +317,7 @@ def inside(path, root):
 
 
 def evidence_root(evidence_dir=None, decision_log=None):
-    """Where attempt folders go: --evidence-dir, proofs/ beside auto's decision log, or build/verify/evidence."""
+    """Where attempt folders go: --evidence-dir, proofs/ beside dstack's decision log, or build/verify/evidence."""
     if evidence_dir and decision_log:
         raise Error("pass --evidence-dir or --decision-log, not both")
     if evidence_dir:
@@ -380,6 +392,8 @@ def prove(path, attempt):
         build = json.loads((STATE / "dev" / serial / "installed.json").read_text())
         proof = load(path)
         android = Android(serial, None)
+        # The app under test: the debug app, or the subscriptions staging app after install --staging.
+        android.package = build.get("pkg") or "com.duckduckgo.mobile.android.debug"
         for prop, key in (("ro.product.model", "model"), ("ro.build.version.sdk", "api")):
             props[key] = android._adb("shell", "getprop", prop).strip()
         # Named after the model, not the serial: the folder name reaches published URLs.
@@ -450,13 +464,15 @@ def check_rows(before, after):
     return [(k[0] if k[1] == 1 else f"{k[0]} ({k[1]})", mark(b.get(k)), mark(a.get(k))) for k in keys]
 
 
-def compare(path, root):
+def compare(path, root, staging=False):
     """Before and after: the proof on the base build, then on this checkout's build, each in its own attempt folder
     under one compare folder. Exit is the after run's."""
     name = Path(path).stem
     folder = new_attempt(root, f"{name}-vs-base")
     runs = {}
-    for side, args in (("before", ["--base"]), ("after", [])):
+    # --staging compares the subscriptions staging apps (build --base <ref> --staging, build --staging) instead.
+    sides = (("before", ["--base", "--staging"]), ("after", ["--staging"])) if staging else (("before", ["--base"]), ("after", []))
+    for side, args in sides:
         installed = verify("install", *args, check=False)
         if installed.returncode != 0:
             print(f"ERROR installing the {side} build: {(installed.stderr or installed.stdout).strip()}")
@@ -511,7 +527,8 @@ def build_public(build):
     if build.get("external"):
         return "an external APK" + (f" (sha256 `{build['sha256'][:12]}`)" if build.get("sha256") else "") + ", not built from this source"
     detail = ", ".join(x for x in (head, "uncommitted changes" if build.get("dirty") else "") if x)
-    return "this branch" + (f" ({detail})" if detail else "")
+    staging = " with the subscriptions staging patch" if build.get("staging_patch") else ""
+    return "this branch" + (f" ({detail})" if detail else "") + staging
 
 
 def outcome(run):
@@ -535,31 +552,56 @@ def cell(check):
 
 def rerun_lines(before, after, proof):
     def setup(build):
+        if build.get("base") and build.get("staging_patch"):
+            return f"$V build --base {build.get('head', build['base'])[:10]} --staging <patch> && $V install --base --staging"
         if build.get("base"):
             return f"$V build --base {build.get('head', build['base'])[:10]} && $V install --base"
         if build.get("external"):
             return f"$V install --apk <the APK with sha256 {build.get('sha256', '?')[:12]}>"
+        if build.get("staging_patch"):
+            return "$V build --staging <subscriptions staging patch> && $V install --staging"
         return "$V build && $V install"
 
+    if before and before["build"].get("base") and before["build"].get("staging_patch") and column(after["build"]) == "This branch":
+        return [f"$V build --base {before['build'].get('head', before['build']['base'])[:10]} --staging <patch> && $V build --staging <patch> && $P compare --staging {proof}"]
     if before and before["build"].get("base") and column(after["build"]) == "This branch":
         return [f"$V build --base {before['build'].get('head', before['build']['base'])[:10]} && $V build && $P compare {proof}"]
     return [f"{setup(run['build'])} && $P {proof}" for run in (before, after) if run]
 
 
-def auto_evidence_scripts():
-    """show-me-your-work's scripts from the newest installed auto: only auto's evidence store serves evidence to a PR."""
-    if os.environ.get("VERIFY_AUTO_EVIDENCE_SCRIPTS"):
-        candidates = [Path(os.environ["VERIFY_AUTO_EVIDENCE_SCRIPTS"])]
+def plugin_version(install):
+    """A dstack install's version: its plugin manifest, else a VERSION file (org-synced installs), else the folder name."""
+    for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+        try:
+            text = json.loads((install / manifest).read_text())["version"]
+            break
+        except (OSError, ValueError, KeyError):
+            continue
     else:
-        roots = [Path.home() / ".claude/plugins/cache/ddg-auto/auto", Path.home() / ".codex/plugins/cache/ddg-auto/auto"]
-        versions = [v for r in roots if r.is_dir() for v in r.iterdir()]
-        version = lambda v: tuple(int(x) if x.isdigit() else -1 for x in v.name.split("."))
-        candidates = [v / "skills/show-me-your-work/scripts" for v in sorted(versions, key=version, reverse=True)]
+        try:
+            text = (install / "VERSION").read_text().strip()
+        except OSError:
+            text = install.name
+    return tuple(int(x) if x.isdigit() else -1 for x in text.split("."))
+
+
+def dstack_evidence_scripts(home=None):
+    """show-me-your-work's scripts from the newest installed dstack: only dstack's evidence store serves evidence to a PR."""
+    if os.environ.get("VERIFY_DSTACK_EVIDENCE_SCRIPTS") and home is None:
+        candidates = [Path(os.environ["VERIFY_DSTACK_EVIDENCE_SCRIPTS"])]
+    else:
+        home = home or Path.home()
+        # Matched on the plugin name, not the marketplace: a git marketplace caches <marketplace>/dstack/<version>,
+        # and an org-pushed install syncs to synced/<org>/dstack, with a ~gN suffix on later generations.
+        installs = [*home.glob(".claude/plugins/cache/*/dstack/*"), *home.glob(".codex/plugins/cache/*/dstack/*"),
+                    *home.glob(".claude/plugins/synced/*/dstack"), *home.glob(".claude/plugins/synced/*/dstack~*")]
+        installs = [i for i in installs if i.is_dir()]
+        candidates = [i / "skills/show-me-your-work/scripts" for i in sorted(installs, key=plugin_version, reverse=True)]
     for scripts in candidates:
         if (scripts / "evidence-url.ts").is_file():
             return scripts
-    raise Error("auto isn't installed: publishing evidence needs its show-me-your-work scripts "
-                "(or point VERIFY_AUTO_EVIDENCE_SCRIPTS at them)")
+    raise Error("dstack isn't installed: publishing evidence needs its show-me-your-work scripts "
+                "(or point VERIFY_DSTACK_EVIDENCE_SCRIPTS at them)")
 
 def node(script, *args):
     p = subprocess.run(["node", str(script), *map(str, args)], capture_output=True, text=True)
@@ -569,13 +611,13 @@ def node(script, *args):
     return p.stdout.strip().splitlines()[-1]
 
 
-def auto_root():
-    home = Path(os.environ.get("DDG_AUTO_HOME") or Path.home() / ".auto")
-    return Path(os.environ.get("DDG_AUTO_AUDIT_ROOT") or home / "evidence").resolve()
+def dstack_root():
+    home = Path(os.environ.get("DDG_DSTACK_HOME") or Path.home() / ".dstack")
+    return Path(os.environ.get("DDG_DSTACK_AUDIT_ROOT") or home / "evidence").resolve()
 
 
 def publish(arg, into=None):
-    """Uploads an attempt or compare folder to auto's evidence store, copying it into an auto evidence folder first
+    """Uploads an attempt or compare folder to dstack's evidence store, copying it into a dstack evidence folder first
     when it isn't in one, records each index.html's served URL as evidence_url in its JSON (here and in the copy),
     and prints the URLs."""
     try:
@@ -587,9 +629,9 @@ def publish(arg, into=None):
         compared = (src / "compare.json").is_file()
         if not compared and not (src / "proof.json").is_file():
             raise Error(f"no run at {arg}: pass an attempt folder (proof.json) or a compare folder (compare.json)")
-        scripts = auto_evidence_scripts()
+        scripts = dstack_evidence_scripts()
         os.umask(0o022)  # the store serves what it uploads; keep files readable
-        root = auto_root()
+        root = dstack_root()
         # upload-evidence uploads a whole evidence folder, so without --into each publish gets a fresh one: only the
         # run passed here ever leaves the machine, never another attempt that sits beside it.
         target = Path(into).resolve() if into else Path(node(scripts / "new-evidence.ts"))
@@ -600,7 +642,7 @@ def publish(arg, into=None):
                 raise Error(f"{dest} exists: the store never replaces a file, so publish a run once")
             shutil.copytree(src, dest)
         if not inside(dest, root) or dest == root:
-            raise Error(f"{dest} isn't in auto's evidence store ({root}): pass --into an evidence folder from new-evidence.ts")
+            raise Error(f"{dest} isn't in dstack's evidence store ({root}): pass --into an evidence folder from new-evidence.ts")
         urls = {}
         for rel in (["compare.json", "before/proof.json", "after/proof.json"] if compared else ["proof.json"]):
             url = node(scripts / "evidence-url.ts", (dest / rel).parent / "index.html")
@@ -656,7 +698,7 @@ def href(run, rel):
 
 
 def thumb(src, alt, target=None):
-    # auto's publish-pr finds exactly this form and swaps the src for a GitHub attachment.
+    # dstack's publish-pr finds exactly this form and swaps the src for a GitHub attachment.
     alt = re.sub(r"[`\"<>]", "", alt)
     return f"[<img src=\"{src}\" width=\"200\" alt=\"{alt}\">]({target or src})"
 
@@ -695,7 +737,7 @@ def evidence_table(runs, compared, comparison):
         url = (comparison["evidence_url"].rsplit("/", 1)[0] + "/" if comparison.get("evidence_url") else "") + comparison["before_after"]
         lines += [f"Key frames paired by name: {thumb(url, 'Before and after key frames')}" + "".join(f"; {x}" for x in more) + ".", ""]
     else:
-        # auto's PR gate accepts an image link only as a thumbnail.
+        # dstack's PR gate accepts an image link only as a thumbnail.
         frames = [thumb(href(r, r[0]["images"]["key_frames"]), f"{label}: key frames") for r, label in zip(runs, labels)
                   if (r[0].get("images") or {}).get("key_frames")]
         if frames or more:
@@ -888,6 +930,37 @@ def selftest_evidence(folder):
     return problems
 
 
+def selftest_dstack_lookup(home):
+    """Lays out dstack the ways it gets installed and checks the lookup picks the newest one that has the scripts."""
+    def install(path, version, manifest=None, scripts=True):
+        path.mkdir(parents=True)
+        if scripts:
+            (path / "skills/show-me-your-work/scripts").mkdir(parents=True)
+            (path / "skills/show-me-your-work/scripts/evidence-url.ts").write_text("")
+        if manifest:
+            (path / manifest).parent.mkdir()
+            (path / manifest).write_text(json.dumps({"name": "dstack", "version": version}))
+        else:
+            (path / "VERSION").write_text(version + "\n")
+        return path / "skills/show-me-your-work/scripts"
+
+    problems = []
+    try:
+        dstack_evidence_scripts(home)
+        problems.append("found dstack in an empty home")
+    except Error:
+        pass
+    install(home / ".claude/plugins/cache/ddg-dstack/dstack/2.0.0", "2.0.0", ".claude-plugin/plugin.json")
+    install(home / ".codex/plugins/cache/workspace-directory/dstack/2.1.0", "2.1.0", ".codex-plugin/plugin.json")
+    synced = install(home / ".claude/plugins/synced/org/dstack~g2", "2.2.0")
+    install(home / ".claude/plugins/synced/org/dstack-tools", "3.0.0")
+    install(home / ".claude/plugins/cache/ddg-dstack/dstack/9.9.9", "9.9.9", ".claude-plugin/plugin.json", scripts=False)
+    found = dstack_evidence_scripts(home)
+    if found != synced:
+        problems.append(f"picked {found.relative_to(home)}, expected the org-synced 2.2.0")
+    return problems
+
+
 def selftest(offline=False, evidence_dir=None):
     """Runs the offline cases (pr-summary, evidence folders, images and pages), then the tests/ proofs and a stale build,
     and checks each verdict. Exit 0 when all behave."""
@@ -909,7 +982,7 @@ def selftest(offline=False, evidence_dir=None):
         compare_dir, served = summary_fixtures(folder)
         leaks = (str(REPO), str(Path.home()), tmp, os.environ.get("USER", ""), "Downloads", "emulator-5580")
         results += [
-            ("pr-summary of a compare folder is one auto scenario with Before | After", *case(
+            ("pr-summary of a compare folder is one dstack scenario with Before | After", *case(
                 ["pr-summary", compare_dir], 0,
                 ("### The tab switcher lists one card per tab.", "**Verified:** The tab switcher lists one card per tab.",
                  "| | Before (base `origin/develop`) | After |", "| switcher | [<img src=\"before/sdk_gphone64_arm64/switcher.png\"",
@@ -939,6 +1012,7 @@ def selftest(offline=False, evidence_dir=None):
             ("a decision log must be an existing .tsv", *case(
                 ["compare", "--decision-log", folder / "decisions.md", tests / "harness.py"], 2, ("--decision-log",), ("VERDICT",))),
         ]
+        results.append(("publish finds the newest dstack however it was installed", selftest_dstack_lookup(folder / "home"), ""))
         drawn = selftest_evidence(folder)
         results.append(("an attempt gets key frames, a poster, report.md in scenario order and a self-contained index.html",
                         drawn, "; ".join(drawn)))
@@ -995,7 +1069,7 @@ def main(args):
     where = {"--evidence-dir": "", "--decision-log": ""}
     command = args[0] if args and args[0] in ("compare", "pr-summary", "publish", "selftest") else None
     opts, pos = parse(args[1:] if command else args, {
-        "compare": where, None: where, "pr-summary": {}, "publish": {"--into": ""},
+        "compare": {**where, "--staging": None}, None: where, "pr-summary": {}, "publish": {"--into": ""},
         "selftest": {"--offline": None, "--evidence-dir": ""}}[command])
     if opts is None:
         return __doc__
@@ -1008,7 +1082,7 @@ def main(args):
     if command in ("compare", None) and len(pos) == 1:
         try:
             root = evidence_root(opts.get("--evidence-dir"), opts.get("--decision-log"))
-            return compare(pos[0], root) if command else prove(pos[0], new_attempt(root, Path(pos[0]).stem))["exit"]
+            return compare(pos[0], root, staging=bool(opts.get("--staging"))) if command else prove(pos[0], new_attempt(root, Path(pos[0]).stem))["exit"]
         except Error as e:
             print(f"ERROR {e}")
             return 2

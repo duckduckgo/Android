@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Sync &amp; Backup funktsiooni juurde pääsemiseks avage seade.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup on lukustatud</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Oma paroolide sünkroonimine ja varundamine</string>
-    <string name="syncPromoSubtitlePasswords">Kontot pole vaja. Otsast lõpuni krüptimine tähendab, et keegi peale sinu ei näe sinu paroole, isegi mitte meie.</string>
-
-    <string name="syncPromoTitleBookmarks">Oma järjehoidjate sünkroonimine ja varundamine</string>
-    <string name="syncPromoSubtitleBookmarks">Kontot pole vaja. Otsast lõpuni krüptimine tähendab, et keegi peale sinu ei näe sinu järjehoidjaid, isegi mitte meie.</string>
-
-    <string name="syncPromoPrimaryButton">Sünkroonimise seadistamine</string>
-    <string name="syncPromoSecondaryButton">Ei, aitäh</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Hangi DuckDuckGo teistele seadmetele</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Hangi DuckDuckGo teistesse seadmetesse, et selle seadmega sünkroonida</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Synci lülitamine</string>
     <string name="sync_dialog_switch_account_secondary_button">Loobu</string>
     <string name="sync_dialog_switch_account_description">See seade on juba sünkroonitud, kas soovid kindlasti seda sünkroonida teise varukoopia või seadmega? Vahetamine ei eemalda selle seadmega juba sünkroonitud andmeid.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Järjehoidjate sünkroonimine seadmete vahel</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Peida</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Hangi töölaua brauser</string>
@@ -214,7 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Sünkroonimiseks skanni QR-kood</string>
     <string name="sync_simplified_scanner_camera_header_body">Ava <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b>\n<annotation type="gap">\n</annotation>ja mine <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sünkrooni teise seadmega</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ava <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo töölauarakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Ava <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo töölauarakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b> QR-koodi saamiseks.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Sain aru</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo vajab juurdepääsu sinu kaamerale.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">QR-koodi skannimiseks on vaja kaamera luba.</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Ava seade, et seadistada Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Pääse ligi oma paroolidele mobiilis ja arvutis.</string>
     <string name="sync_passwords_import_promo_title_label">Pääse ligi oma paroolidele mobiilis ja arvutis.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sünkrooni ja varunda oma paroole mobiilis ja arvutis.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Pääse oma järjehoidjatele ligi nii mobiilis kui ka arvutis.</string>
     <string name="sync_bookmarks_import_promo_title_label">Pääse oma järjehoidjatele ligi nii mobiilis kui ka arvutis.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sünkrooni ja varunda oma järjehoidjad nii mobiilis kui ka arvutis.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sünkrooni ja varunda oma järjehoidjad</string>
     <string name="sync_bookmarks_promo_message">Otspunktkrüpteeritud. Keegi ei näe sinu järjehoidjaid, isegi mitte meie.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Kas sünkroonida järjehoidjad ka sinu töölauarakendusega?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Oma paroolide sünkroonimine ja varundamine</string>
     <string name="sync_passwords_promo_message">Otspunktkrüpteerimine tähendab, et keegi peale sinu ei näe sinu paroole, isegi mitte meie.</string>
     <string name="sync_passwords_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Kas sünkroonida paroolid ka sinu töölauarakendusega?</string>
@@ -362,10 +340,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Seadme tegevus</string>
     <string name="syncAuditLogListLabel">Viimati sünkroonitud või eemaldatud seadmed:</string>
-    <string name="syncAuditLogError">Seadme tegevus pole ajutiselt saadaval</string>
+    <string name="syncAuditLogErrorV2">Seadme tegevus pole ajutiselt saadaval.</string>
     <string name="syncAuditLogLoadMoreError">Varasem tegevus pole ajutiselt saadaval. Puudutage uuesti proovimiseks.</string>
     <string name="syncAuditLogEmpty">TEil pole hiljutist tegevust</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sünkroonitud on ainult see seade</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sünkroonitud on ainult see seade.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Sünkroonitud</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Eemaldatud</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -382,10 +360,10 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Uued sünkroonitud seadmed</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Uus sünkroonitud seade</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Uued sünkroonitud seadmed</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">See telefon sünkroonis teise seadmega</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">See telefon sünkroonis %1$d seadmega</item>
-        <item quantity="other">See telefon sünkroonis %1$d seadmega</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">See telefon sünkroonis teise seadmega.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">See telefon sünkroonis %1$d seadmega.</item>
+        <item quantity="other">See telefon sünkroonis %1$d seadmega.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Just nüüd</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

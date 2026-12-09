@@ -32,7 +32,7 @@
         android:layout_height="wrap_content"
         android:padding="@dimen/keyline_4"
         app:textType="primary"
-        tools:text="@string/syncAuditLogOnlyThisDevice"
+        tools:text="@string/syncAuditLogOnlyThisDeviceV2"
         app:typography="body1" />
 
 </LinearLayout>

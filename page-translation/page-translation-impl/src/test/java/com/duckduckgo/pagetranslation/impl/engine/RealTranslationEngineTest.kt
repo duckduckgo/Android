@@ -35,6 +35,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -65,8 +66,10 @@ class RealTranslationEngineTest {
         override fun getStagingDirectory(pair: LanguagePair) = error("unused")
         override fun getPackDirectory(pair: LanguagePair): File = temporaryFolder.root.resolve(pair.key)
         override fun getOldDirectory(pair: LanguagePair) = error("unused")
+        override fun getReplacedDirectory(pair: LanguagePair) = error("unused")
         override fun getInstalledPairs() = error("unused")
         override fun getPairsWithOldDirectory() = error("unused")
+        override fun getPairsWithReplacedDirectory() = error("unused")
     }
 
     private val engine = RealTranslationEngine(
@@ -91,6 +94,13 @@ class RealTranslationEngineTest {
         library.detection = LanguageResult(language = null, isReliable = false, topLanguages = emptyList())
 
         assertNull(call { engine.detectLanguage("1234", visible) })
+    }
+
+    @Test
+    fun detectNothingWhenTranslateKitFails() = runEngineTest {
+        library.detectionException = IllegalStateException("translate-kit detectLanguage failed")
+
+        assertNull(call { engine.detectLanguage("hola", visible) })
     }
 
     @Test
@@ -343,6 +353,30 @@ class RealTranslationEngineTest {
         assertEquals(listOf(true, false), library.translators.map { it.isClosed })
     }
 
+    @Test
+    fun replaceAPackWhoseModelIsNotLoadedAtOnce() = runEngineTest {
+        install(ES_EN)
+        install(DE_EN)
+        call { engine.translate(DE_EN, listOf(plain("hallo")), visible) }
+
+        assertTrue(call { engine.replacePack(ES_EN) { true } })
+    }
+
+    @Test
+    fun replaceAPackOnlyOnceItsModelIsUnloaded() = runEngineTest {
+        install(ES_EN)
+        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+
+        val replacement = async { engine.replacePack(ES_EN) { library.translators.all { it.isClosed } } }
+        advanceTimeBy(59.seconds)
+        runCurrent()
+        assertFalse(replacement.isCompleted)
+
+        advanceTimeBy(1.minutes)
+        runCurrent()
+        assertTrue(replacement.await())
+    }
+
     private fun runEngineTest(block: suspend TestScope.() -> Unit) = coroutineRule.testScope.runTest { block() }
 
     private suspend fun <T> TestScope.call(block: suspend () -> T): T {
@@ -374,6 +408,7 @@ class RealTranslationEngineTest {
         var isLoadFailing = false
         var loadException: RuntimeException? = null
         var detection = LanguageResult(language = null, isReliable = false, topLanguages = emptyList())
+        var detectionException: RuntimeException? = null
         val detectedTexts = mutableListOf<String>()
         val loadedSpecs = mutableListOf<ModelSpec>()
         val translators = mutableListOf<FakeTranslator>()
@@ -385,6 +420,7 @@ class RealTranslationEngineTest {
 
         override fun detectLanguage(text: String): LanguageResult {
             detectedTexts += text
+            detectionException?.let { throw it }
             return detection
         }
 

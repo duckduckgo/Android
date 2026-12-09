@@ -250,6 +250,8 @@ sealed class Command {
         val extractedUrl: String,
     ) : Command()
 
+    data object ShowYouTubeShortcutPrompt : Command()
+
     class AddHomeShortcut(
         val title: String,
         val url: String,
@@ -554,6 +556,8 @@ sealed class Command {
     }
 
     data class ShowToast(@param:StringRes val textResId: Int) : Command()
+
+    data class ShowSnackbar(@param:StringRes val textResId: Int) : Command()
 
     data class ShowPdfInTab(
         val url: String,

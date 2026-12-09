@@ -22,6 +22,7 @@ class FakeNativeInputFooterHost(
 ) : NativeInputFooterHost {
     val selectedModelIds = mutableListOf<String>()
     var startUsingWeeklyLimitCalls = 0
+    var openDefaultModelSettingsCalls = 0
     val purchaseOrigins = mutableListOf<String>()
 
     override fun draft(): NativeInputFooterDraft = draft
@@ -32,6 +33,10 @@ class FakeNativeInputFooterHost(
 
     override fun startUsingWeeklyLimit() {
         startUsingWeeklyLimitCalls++
+    }
+
+    override fun openDefaultModelSettings() {
+        openDefaultModelSettingsCalls++
     }
 
     override fun openSubscriptionPurchase(origin: String) {

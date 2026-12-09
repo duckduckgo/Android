@@ -97,6 +97,17 @@ constructor(
         get() = binding.dotIndicator.isVisible
         set(value) { binding.dotIndicator.isVisible = value }
 
+    /**
+     * Shows a count pill at the end of the row; counts above [MAX_BADGE_COUNT] show as "99+". 0 hides it.
+     */
+    var badgeCount: Int = 0
+        set(value) {
+            field = value
+            binding.countBadge.text = if (value > MAX_BADGE_COUNT) "$MAX_BADGE_COUNT+" else value.toString()
+            binding.countBadge.isVisible = value > 0
+            updateContentDescription()
+        }
+
     fun setSize(size: MenuItemViewSize) {
         val dimensionSize = when (size) {
             MenuItemViewSize.SMALL -> resources.getDimensionPixelSize(R.dimen.keyline_4)
@@ -123,7 +134,15 @@ constructor(
     }
 
     private fun updateContentDescription() {
-        binding.root.contentDescription = binding.label.text
+        binding.root.contentDescription = if (binding.countBadge.isVisible) {
+            "${binding.label.text}, ${binding.countBadge.text}"
+        } else {
+            binding.label.text
+        }
+    }
+
+    companion object {
+        const val MAX_BADGE_COUNT = 99
     }
 }
 

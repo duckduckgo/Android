@@ -193,7 +193,6 @@ class RealPirJobsRunner @Inject constructor(
         val isPowerSavingEnabled = context.isPowerSavingModeEnabled()
         val isVpnConnected = networkProtectionState.safeIsVpnRunning()
         val batteryOptimizationsEnabled = !context.isIgnoringBatteryOptimizations()
-        val notificationsPermissionGranted = context.areNotificationsPermissionGranted()
         val isTrackerBlockingEnabled = pirRemoteFeatures.trackerBlocking().isEnabled()
         val webViewCount = minOf(eligibleJobs.size, pirWebViewCountProvider.getMaxWebViewCount())
 
@@ -206,7 +205,6 @@ class RealPirJobsRunner @Inject constructor(
             isPowerSavingEnabled = isPowerSavingEnabled,
             isVpnConnected = isVpnConnected,
             batteryOptimizationsEnabled = batteryOptimizationsEnabled,
-            notificationsPermissionGranted = notificationsPermissionGranted,
             isTrackerBlockingEnabled = isTrackerBlockingEnabled,
             isFreeScan = isFreeScan,
         )
@@ -220,7 +218,6 @@ class RealPirJobsRunner @Inject constructor(
             isPowerSavingEnabled = isPowerSavingEnabled,
             isVpnConnected = isVpnConnected,
             batteryOptimizationsEnabled = batteryOptimizationsEnabled,
-            notificationsPermissionGranted = notificationsPermissionGranted,
             isTrackerBlockingEnabled = isTrackerBlockingEnabled,
             isFreeScan = isFreeScan,
         )
@@ -260,6 +257,10 @@ class RealPirJobsRunner @Inject constructor(
             val onScanJobsResolvedCallback: suspend (Int) -> Unit = { actual ->
                 pirScanWideEvent.onScanJobsResolved(executionType, actual)
             }
+            val onRendererGoneCallback: suspend (Boolean) -> Unit = { didCrash ->
+                pirScanWideEvent.onRendererGoneRecovered(executionType = executionType, didCrash = didCrash)
+                pixelSender.reportRendererGone(executionType = executionType, didCrash = didCrash)
+            }
             val totalScanJobs = executeScanJobs(
                 context = context,
                 executionType = executionType,
@@ -267,6 +268,7 @@ class RealPirJobsRunner @Inject constructor(
                 isFreeScan = isFreeScan,
                 onJobCompleted = onJobCompletedCallback,
                 onScanJobsResolved = onScanJobsResolvedCallback,
+                onRendererGone = onRendererGoneCallback,
             )
 
             pirScanWideEvent.onScanCompleted(executionType)
@@ -334,7 +336,7 @@ class RealPirJobsRunner @Inject constructor(
             pirScanWideEvent.onOptOutStarted(executionType)
 
             attemptCreateOptOutJobs(activeFormOptOutBrokers)
-            val totalOptOutJobs = executeOptOutJobs(context, activeFormOptOutBrokers)
+            val totalOptOutJobs = executeOptOutJobs(context, activeFormOptOutBrokers, onRendererGoneCallback)
 
             pirScanWideEvent.onOptOutCompleted(executionType = executionType, totalOptOutJobs = totalOptOutJobs)
 
@@ -519,6 +521,7 @@ class RealPirJobsRunner @Inject constructor(
         isFreeScan: Boolean,
         onJobCompleted: suspend () -> Unit = {},
         onScanJobsResolved: suspend (Int) -> Unit = {},
+        onRendererGone: suspend (Boolean) -> Unit = {},
     ): Int {
         val runType = if (executionType.isManual) {
             RunType.MANUAL
@@ -527,7 +530,7 @@ class RealPirJobsRunner @Inject constructor(
         }
         if (eligibleJobs.isNotEmpty()) {
             logcat { "PIR-JOB-RUNNER: Executing scan for ${eligibleJobs.size} eligible scan jobs." }
-            pirScan.executeScanForJobs(eligibleJobs, context, runType, isFreeScan, onJobCompleted, onScanJobsResolved)
+            pirScan.executeScanForJobs(eligibleJobs, context, runType, isFreeScan, onJobCompleted, onScanJobsResolved, onRendererGone)
         } else {
             logcat { "PIR-JOB-RUNNER: No eligible scan jobs to execute." }
             onScanJobsResolved(0)
@@ -565,12 +568,13 @@ class RealPirJobsRunner @Inject constructor(
     private suspend fun executeOptOutJobs(
         context: Context,
         activeFormOptOutBrokers: Set<String>,
+        onRendererGone: suspend (Boolean) -> Unit,
     ): Int {
         val eligibleJobs = eligibleOptOutJobProvider.getAllEligibleOptOutJobs(currentTimeProvider.currentTimeMillis())
             .filter { activeFormOptOutBrokers.contains(it.brokerName) }
         if (eligibleJobs.isNotEmpty()) {
             logcat { "PIR-JOB-RUNNER: Executing opt-outs for ${eligibleJobs.size} eligible optout jobs." }
-            pirOptOut.executeOptOutForJobs(eligibleJobs, context)
+            pirOptOut.executeOptOutForJobs(eligibleJobs, context, onRendererGone)
         } else {
             logcat { "PIR-JOB-RUNNER: No eligible opt-out jobs to execute." }
         }

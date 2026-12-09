@@ -93,6 +93,51 @@ class SyncServerUnavailableInterceptorTest {
         verifyNoInteractions(syncUnavailableRepository)
     }
 
+    @Test
+    fun whenInterceptingAiChatsPatchResponseTooManyRequests1ThenServerNotMarkedUnavailable() {
+        val chain = givenPatchRequest(AI_CHATS_URL, TOO_MANY_REQUESTS_1.code)
+
+        serverUnavailableInterceptor.intercept(chain)
+
+        verifyNoInteractions(syncUnavailableRepository)
+    }
+
+    @Test
+    fun whenInterceptingAiChatsPatchResponseTooManyRequests2ThenServerNotMarkedUnavailable() {
+        val chain = givenPatchRequest(AI_CHATS_URL, TOO_MANY_REQUESTS_2.code)
+
+        serverUnavailableInterceptor.intercept(chain)
+
+        verifyNoInteractions(syncUnavailableRepository)
+    }
+
+    @Test
+    fun whenInterceptingAiChatsPatchResponseSuccessfulThenServerNotMarkedAvailable() {
+        val chain = givenPatchRequest(AI_CHATS_URL)
+
+        serverUnavailableInterceptor.intercept(chain)
+
+        verifyNoInteractions(syncUnavailableRepository)
+    }
+
+    @Test
+    fun whenInterceptingAiChatsSubPathResponseTooManyRequestsThenServerNotMarkedUnavailable() {
+        val chain = givenPatchRequest("$AI_CHATS_URL/sub", TOO_MANY_REQUESTS_1.code)
+
+        serverUnavailableInterceptor.intercept(chain)
+
+        verifyNoInteractions(syncUnavailableRepository)
+    }
+
+    @Test
+    fun whenInterceptingPathSharingAiChatsPrefixResponseTooManyRequestsThenServerUnavailable() {
+        val chain = givenPatchRequest("${AI_CHATS_URL}_other", TOO_MANY_REQUESTS_1.code)
+
+        serverUnavailableInterceptor.intercept(chain)
+
+        verify(syncUnavailableRepository).onServerUnavailable()
+    }
+
     private fun givenGetRequest(
         url: String,
         expectedResponseCode: Int? = null,
@@ -113,5 +158,6 @@ class SyncServerUnavailableInterceptorTest {
 
     private companion object {
         const val AUDIT_LOG_URL = "${SyncService.SYNC_PROD_ENVIRONMENT_URL}${SyncService.AUDIT_LOG_PATH}?after=cursor"
+        const val AI_CHATS_URL = "${SyncService.SYNC_PROD_ENVIRONMENT_URL}${SyncService.AI_CHATS_PATH}"
     }
 }

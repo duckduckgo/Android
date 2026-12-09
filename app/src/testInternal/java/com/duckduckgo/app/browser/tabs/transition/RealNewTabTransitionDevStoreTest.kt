@@ -51,6 +51,7 @@ class RealNewTabTransitionDevStoreTest {
             durationMs = 250,
         ),
         slowMotion = true,
+        switcherOpenDurationMs = 540,
     )
 
     @Test
@@ -86,6 +87,7 @@ class RealNewTabTransitionDevStoreTest {
             putInt("KEY_SLIDE_LEFT_RIGHT_OF_CENTER", 360)
             putInt("KEY_DURATION_RIGHT_OF_CENTER", 1000)
             putInt("KEY_DURATION_BELOW_CENTER", 365)
+            putInt("KEY_SWITCHER_OPEN_DURATION", 1500)
         }
 
         val config = testee.config
@@ -98,5 +100,6 @@ class RealNewTabTransitionDevStoreTest {
         assertEquals(100, config.rightOfCenter.dimPercent)
         assertEquals(50, config.rightOfCenter.slideLeftPercent)
         assertEquals(900, config.rightOfCenter.durationMs)
+        assertEquals(1000, config.switcherOpenDurationMs)
     }
 }

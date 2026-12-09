@@ -75,6 +75,17 @@ class ModelsManifestWorkerTest {
     }
 
     @Test
+    fun updateOutdatedPacksToTheRefreshedManifest() = runTest {
+        feature.translation().setRawStoredState(State(enable = true))
+        whenever(fetcher.fetch()).thenReturn(Result.success())
+        whenever(store.readManifest()).thenReturn(MANIFEST)
+
+        createWorker().doWork()
+
+        verify(languagePackScheduler).updateOutdated(MANIFEST)
+    }
+
+    @Test
     fun removeNoPacksWhenTheRefreshFails() = runTest {
         feature.translation().setRawStoredState(State(enable = true))
         whenever(fetcher.fetch()).thenReturn(Result.retry())

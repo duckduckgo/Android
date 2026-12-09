@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Отключете устройството, за да влезете в Sync &amp; Backup.</string>
     <string name="sync_biometric_prompt_title">Функцията Sync &amp; Backup е заключена</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Синхронизирайте и архивирайте паролите си</string>
-    <string name="syncPromoSubtitlePasswords">Не е необходим акаунт. Цялостното криптиране означава, че никой освен Вас не може да види паролите Ви, дори ние.</string>
-
-    <string name="syncPromoTitleBookmarks">Синхронизирайте и архивирайте отметките си</string>
-    <string name="syncPromoSubtitleBookmarks">Не е необходим акаунт. Цялостното криптиране означава, че никой освен Вас не може да види отметките Ви, дори ние.</string>
-
-    <string name="syncPromoPrimaryButton">Настройка на синхронизиране</string>
-    <string name="syncPromoSecondaryButton">Не, благодаря</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Вземете DuckDuckGo на други устройства</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Вземете DuckDuckGo на други устройства, които да синхронизирате с това</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Превключване на синхронизирането</string>
     <string name="sync_dialog_switch_account_secondary_button">Отмени</string>
     <string name="sync_dialog_switch_account_description">Това устройство вече е синхронизирано, сигурни ли сте, че искате да го синхронизирате с друго резервно копие или устройство? Превключването няма да изтрие данните, които вече са синхронизирани с това устройство.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Синхронизирай отметките между устройства</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Скрий</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Вземете браузъра за работен плот</string>
@@ -214,7 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Сканиране на QR код за синхронизиране</string>
     <string name="sync_simplified_scanner_camera_header_body">Отворете <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo за настолен компютър</annotation></b>\n<annotation type="gap">\n</annotation>и отворете <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Синхронизиране с друго устройство</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Отворете <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo за настолен компютър</annotation></b>\n<annotation type="gap">\n</annotation>и отворете <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Отворете <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo за настолен компютър</annotation></b>\n<annotation type="gap">\n</annotation>отворете <b><annotation type="url">%1$s</annotation></b>, за да получите QR кода.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Разбрах</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo има нужда от достъп до камерата ти.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">За сканиране на QR кода са необходими разрешения за достъп до камерата.</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Отключете устройството, за да настроите Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Осигурете си достъп до паролите от мобилно устройство и настолен компютър.</string>
     <string name="sync_passwords_import_promo_title_label">Осигурете си достъп до паролите от мобилно устройство и настолен компютър.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Стартиране на синхронизиране</string>
-    <string name="sync_passwords_import_promo_title_toggle">Синхронизирайте и архивирайте Вашите пароли на мобилни устройства и настолен компютър.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Осигурете си достъп до отметките от мобилно устройство и настолен компютър.</string>
     <string name="sync_bookmarks_import_promo_title_label">Осигурете си достъп до отметките от мобилно устройство и настолен компютър.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Стартиране на синхронизиране</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Синхронизирайте и архивирайте Вашите отметки на мобилни устройства и настолен компютър.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sync &amp; Back Up за Вашите отметки</string>
     <string name="sync_bookmarks_promo_message">Криптирано от край до край. Никой не може да види Вашите отметки, дори ние.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Стартиране на синхронизиране</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Синхронизиране на отметките и с приложението за компютър?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Sync &amp; Back Up за Вашите пароли</string>
     <string name="sync_passwords_promo_message">Криптирането от край до край означава, че никой освен Вас не може да вижда Вашите пароли, дори и ние.</string>
     <string name="sync_passwords_promo_primary_button_label">Стартиране на синхронизиране</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Синхронизиране на паролите и с приложението за компютър?</string>
@@ -362,10 +340,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Активност на устройствата</string>
     <string name="syncAuditLogListLabel">Последно синхронизирани или премахнати устройства:</string>
-    <string name="syncAuditLogError">Дейността на устройството е временно недостъпна</string>
+    <string name="syncAuditLogErrorV2">Активността на устройството е временно недостъпна.</string>
     <string name="syncAuditLogLoadMoreError">По-старата дейност е временно недостъпна. Докоснеш, за да опиташ отново.</string>
     <string name="syncAuditLogEmpty">Нямаш скорошни дейности</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Синхронизирано е само това устройство</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Синхронизирано е само това устройство.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Синхронизирано</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Премахнато</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -382,10 +360,10 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Нови синхронизирани устройства</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Ново синхронизирано устройство</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Нови синхронизирани устройства</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Този телефон се синхронизира с друго устройство</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Този телефон се синхронизира с %1$d устройство</item>
-        <item quantity="other">Този телефон се синхронизира с %1$d устройства</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Този телефон се синхронизира с друго устройство.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Този телефон се синхронизира с %1$d устройство.</item>
+        <item quantity="other">Този телефон се синхронизира с %1$d устройства.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Току-що</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

@@ -71,10 +71,7 @@ class RealPageTranslation @Inject constructor(
     }
 
     override fun onTabStateChanged(isVisible: Boolean, content: TabContent) {
-        tabTranslation.setVisible(isVisible)
-
-        // only a web page can be translated, so content that replaces it, such as an error page or a PDF, ends its translation
-        if (content != TabContent.WebPage) tabTranslation.endSession()
+        tabTranslation.onTabStateChanged(isVisible, content)
         tabMenu.onTabStateChanged(isVisible, content)
     }
 }

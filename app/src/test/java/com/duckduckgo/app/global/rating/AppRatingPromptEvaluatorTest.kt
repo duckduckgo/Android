@@ -16,27 +16,20 @@
 
 package com.duckduckgo.app.global.rating
 
-import android.annotation.SuppressLint
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.MutableLiveData
 import com.duckduckgo.common.test.CoroutineTestRule
-import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.promptscoordinator.api.ModalEvaluator
 import com.duckduckgo.promptscoordinator.api.ModalTrigger
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
-@SuppressLint("DenyListedApi")
 class AppRatingPromptEvaluatorTest {
 
     @get:Rule
@@ -47,7 +40,6 @@ class AppRatingPromptEvaluatorTest {
 
     private val promptTypeDecider: PromptTypeDecider = mock()
     private val appEnjoymentPromptEmitter: AppEnjoymentPromptEmitter = mock()
-    private val appRatingPromptModalFeature = FakeFeatureToggleFactory.create(AppRatingPromptModalFeature::class.java)
 
     private val promptTypeLiveData = MutableLiveData<AppEnjoymentPromptOptions>()
 
@@ -60,11 +52,8 @@ class AppRatingPromptEvaluatorTest {
         testee = AppRatingPromptEvaluator(
             promptTypeDecider = promptTypeDecider,
             appEnjoymentPromptEmitter = appEnjoymentPromptEmitter,
-            appRatingPromptModalFeature = appRatingPromptModalFeature,
             dispatchers = coroutineRule.testDispatcherProvider,
         )
-
-        appRatingPromptModalFeature.self().setRawStoredState(Toggle.State(enable = true))
     }
 
     @Test
@@ -80,22 +69,6 @@ class AppRatingPromptEvaluatorTest {
     @Test
     fun evaluatorIdIsAppRatingPrompt() {
         assertEquals("app_rating_prompt", testee.evaluatorId)
-    }
-
-    @Test
-    fun featureIsDisabledByDefaultOnNonInternalBuilds() {
-        val unsetFeature = FakeFeatureToggleFactory.create(AppRatingPromptModalFeature::class.java)
-
-        assertFalse(unsetFeature.self().isEnabled())
-    }
-
-    @Test
-    fun whenFeatureDisabledThenSkippedWithoutDeciding() = runTest {
-        appRatingPromptModalFeature.self().setRawStoredState(Toggle.State(enable = false))
-
-        assertEquals(ModalEvaluator.EvaluationResult.Skipped, testee.evaluate())
-        verify(promptTypeDecider, never()).determineInitialPromptType()
-        assertNull(promptTypeLiveData.value)
     }
 
     @Test

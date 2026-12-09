@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Ξεκλειδώστε τη συσκευή για πρόσβαση στο Sync &amp; Backup.</string>
     <string name="sync_biometric_prompt_title">Η λειτουργία Sync &amp; Backup κλειδώθηκε</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Συγχρονισμός και δημιουργία αντιγράφων ασφαλείας των κωδικών πρόσβασής σας</string>
-    <string name="syncPromoSubtitlePasswords">Δεν απαιτείται λογαριασμός. Η κρυπτογράφηση από άκρο σε άκρο σημαίνει ότι κανείς άλλος εκτός από εσάς δεν θα μπορεί να βλέπει τους κωδικούς πρόσβασής σας, ούτε καν εμείς.</string>
-
-    <string name="syncPromoTitleBookmarks">Συγχρονισμός και δημιουργία αντιγράφων ασφαλείας των σελιδοδεικτών σας</string>
-    <string name="syncPromoSubtitleBookmarks">Δεν απαιτείται λογαριασμός. Η κρυπτογράφηση από άκρο σε άκρο σημαίνει ότι κανείς άλλος εκτός από εσάς δεν θα μπορεί να βλέπει τους σελιδοδείκτες σας, ούτε καν εμείς.</string>
-
-    <string name="syncPromoPrimaryButton">Ρύθμιση συγχρονισμού</string>
-    <string name="syncPromoSecondaryButton">Όχι, ευχαριστώ</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Αποκτήστε το DuckDuckGo σε άλλες συσκευές</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Αποκτήστε το DuckDuckGo σε άλλες συσκευές για συγχρονισμό μεταξύ τους</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Αλλαγή συγχρονισμού</string>
     <string name="sync_dialog_switch_account_secondary_button">Ακύρωση</string>
     <string name="sync_dialog_switch_account_description">Η συσκευή αυτή είναι ήδη συγχρονισμένη. Θέλετε σίγουρα να τη συγχρονίσετε με ένα διαφορετικό αντίγραφο ασφαλείας ή συσκευή; Η αλλαγή δεν θα αφαιρέσει δεδομένα που έχουν ήδη συγχρονιστεί σε αυτήν τη συσκευή.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Συγχρόνισε σελιδοδείκτες σε όλες τις συσκευές</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Αποκρυψη</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Αποκτήστε το πρόγραμμα περιήγησης για υπολογιστές</string>
@@ -214,7 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Σάρωση κωδικού QR για συγχρονισμό</string>
     <string name="sync_simplified_scanner_camera_header_body">Ανοίξτε το <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo για υπολογιστή</annotation></b>\n<annotation type="gap">\n</annotation>και μεταβείτε στο <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Συγχρονισμός με άλλη συσκευή</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ανοίξτε το <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo για υπολογιστή</annotation></b>\n<annotation type="gap">\n</annotation>μεταβείτε στο <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Άνοιξε το <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo για υπολογιστή</annotation></b>\n<annotation type="gap">\n</annotation>πήγαινε στο <b><annotation type="url">%1$s</annotation></b> για να λάβεις τον κωδικό QR.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Το κατάλαβα</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">Το DuckDuckGo χρειάζεται πρόσβαση στην κάμερά σου.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Απαιτούνται άδειες πρόσβασης στην κάμερα για τη σάρωση του κωδικού QR.</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Ξεκλειδώστε τη συσκευή για να ρυθμίσετε τη λειτουργία Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Αποκτήστε πρόσβαση στους κωδικούς πρόσβασής σας από κινητό και υπολογιστή.</string>
     <string name="sync_passwords_import_promo_title_label">Αποκτήστε πρόσβαση στους κωδικούς πρόσβασής σας από κινητό και υπολογιστή.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Έναρξη συγχρονισμού</string>
-    <string name="sync_passwords_import_promo_title_toggle">Κάντε Sync &amp; Backup στους κωδικούς πρόσβασής σας σε κινητό και υπολογιστή.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Απόκτησε πρόσβαση στους σελιδοδείκτες σας από κινητό και υπολογιστή.</string>
     <string name="sync_bookmarks_import_promo_title_label">Αποκτήστε πρόσβαση στους σελιδοδείκτες σας από κινητό και υπολογιστή.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Έναρξη συγχρονισμού</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Κάντε Sync &amp; Backup στους σελιδοδείκτες σας σε κινητό και υπολογιστή.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Κάνε Sync &amp; Back Up στους σελιδοδείκτες σου</string>
     <string name="sync_bookmarks_promo_message">Κρυπτογράφηση από άκρο σε άκρο. Κανείς δεν μπορεί να δει τους σελιδοδείκτες σου, ούτε καν εμείς.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Έναρξη συγχρονισμού</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Να συγχρονιστούν και οι σελιδοδείκτες με την εφαρμογή για υπολογιστή ;</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Κάνε Sync &amp; Back Up στους κωδικούς πρόσβασής σου</string>
     <string name="sync_passwords_promo_message">Η κρυπτογράφηση από άκρο σε άκρο σημαίνει ότι κανείς άλλος εκτός από εσένα δεν μπορεί να δει τους κωδικούς πρόσβασής σου, ούτε καν εμείς.</string>
     <string name="sync_passwords_promo_primary_button_label">Έναρξη συγχρονισμού</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Να συγχρονιστούν και οι κωδικοί πρόσβασης με την εφαρμογή για υπολογιστή;</string>
@@ -362,10 +340,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Δραστηριότητα συσκευής</string>
     <string name="syncAuditLogListLabel">Συσκευές που συγχρονίστηκαν ή αφαιρέθηκαν πιο πρόσφατα:</string>
-    <string name="syncAuditLogError">Η δραστηριότητα συσκευής δεν είναι διαθέσιμη προσωρινά</string>
+    <string name="syncAuditLogErrorV2">Η δραστηριότητα συσκευής δεν είναι διαθέσιμη προσωρινά.</string>
     <string name="syncAuditLogLoadMoreError">Η παλαιότερη δραστηριότητα δεν είναι διαθέσιμη προσωρινά. Πατήστε για επανάληψη.</string>
     <string name="syncAuditLogEmpty">Δεν έχετε πρόσφατη δραστηριότητα</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Μόνο αυτή η συσκευή είναι συγχρονισμένη</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Μόνο αυτή η συσκευή είναι συγχρονισμένη.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Συγχρονισμένη</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Αφαιρέθηκε</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -382,10 +360,10 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Νέες συγχρονισμένες συσκευές</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Νέα συγχρονισμένη συσκευή</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Νέες συγχρονισμένες συσκευές</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Αυτό το τηλέφωνο συγχρονίστηκε με άλλη συσκευή</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Αυτό το τηλέφωνο έχει συγχρονιστεί με %1$d συσκευές</item>
-        <item quantity="other">Αυτό το τηλέφωνο έχει συγχρονιστεί με %1$d συσκευές</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Αυτό το τηλέφωνο συγχρονίστηκε με άλλη συσκευή.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Αυτό το τηλέφωνο συγχρονίστηκε με %1$d συσκευή.</item>
+        <item quantity="other">Αυτό το τηλέφωνο έχει συγχρονιστεί με %1$d συσκευές.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Ακριβώς τώρα</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

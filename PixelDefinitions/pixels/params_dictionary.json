@@ -2,6 +2,12 @@
 // In your pixel definitions, you can reference these params by their key
 // See TEMPLATE.json for an example
 {
+    "deviceRamBucket": {
+        "key": "device_ram_bucket",
+        "type": "string",
+        "description": "Device memory capacity bucket (ActivityManager.MemoryInfo.totalMem). Absent if it could not be read.",
+        "enum": ["<1GB", "1GB", "2GB", "4GB", "6GB", "8GB", "12GB", "16GB+"]
+    },
     "appVersion": {
         "key": "appVersion",
         "type": "string",
@@ -150,7 +156,8 @@
             "recent_chat_contextual",
             "chat_suggestion_input",
             "share_sheet",
-            "swipe_up_new_chat"
+            "swipe_up_new_chat",
+            "image_long_press"
         ]
     },
     "osVersion": {
@@ -399,5 +406,11 @@
         "type": "string",
         "description": "Version of the prompt exposure pixels, bumped whenever the meaning of a parameter or the session sampling rate changes.",
         "enum": ["1"]
+    },
+    "longPressAskDuckAiTarget": {
+        "key": "target",
+        "type": "string",
+        "description": "What the user long-pressed when the menu offered 'Ask Duck.ai': an image, or an image that is also a link.",
+        "enum": ["image", "image_link"]
     }
 }

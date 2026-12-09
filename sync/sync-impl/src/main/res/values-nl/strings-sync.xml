@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Ontgrendel het apparaat om toegang te krijgen tot \'Synchronisatie en back-up\'.</string>
     <string name="sync_biometric_prompt_title">\'Synchronisatie en back-up\' vergrendeld</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Synchroniseer en maak een back-up van je wachtwoorden</string>
-    <string name="syncPromoSubtitlePasswords">Geen account nodig. Dankzij end-to-end versleuteling kan niemand behalve jij je wachtwoorden zien, zelfs wij niet.</string>
-
-    <string name="syncPromoTitleBookmarks">Synchroniseer en back-up je bladwijzers</string>
-    <string name="syncPromoSubtitleBookmarks">Geen account nodig. End-to-end versleuteling betekent dat niemand anders dan jij je bladwijzers kan zien, zelfs wij niet.</string>
-
-    <string name="syncPromoPrimaryButton">Synchronisatie instellen</string>
-    <string name="syncPromoSecondaryButton">Nee, bedankt</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">DuckDuckGo downloaden op andere apparaten</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Download DuckDuckGo op andere apparaten om met dit apparaat te synchroniseren</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Schakelen tussen synchronisatie</string>
     <string name="sync_dialog_switch_account_secondary_button">Annuleren</string>
     <string name="sync_dialog_switch_account_description">Dit apparaat is al gesynchroniseerd, weet je zeker dat je het met een andere back-up of een ander apparaat wilt synchroniseren? Als je overschakelt, worden er geen gegevens verwijderd die al met dit apparaat zijn gesynchroniseerd.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Bladwijzers op al je apparaten synchroniseren</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Verbergen</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Download de desktopbrowser</string>
@@ -214,7 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Scan de QR code om te synchroniseren</string>
     <string name="sync_simplified_scanner_camera_header_body">Open <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo voor desktop</annotation></b>\n<annotation type="gap">\n</annotation>en ga naar <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchroniseren met een ander apparaat</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Open <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo voor desktop</annotation></b>\n<annotation type="gap">\n</annotation>ga naar <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Open <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo voor desktop</annotation></b>\n<annotation type="gap">\n</annotation>ga naar <b><annotation type="url">%1$s</annotation></b> om de QR-code te krijgen.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Ik snap het</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo heeft toegang tot je camera nodig.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Cameratoestemming is vereist om de QR-code te scannen.</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Ontgrendel het apparaat om \'Sync &amp; Backup\' in te stellen</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Krijg toegang tot je wachtwoorden op mobiel en desktop.</string>
     <string name="sync_passwords_import_promo_title_label">Krijg toegang tot je wachtwoorden op mobiel en desktop.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Synchronisatie starten</string>
-    <string name="sync_passwords_import_promo_title_toggle">Synchroniseer &amp; maak een back-up van je wachtwoorden op mobiel en desktop.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Krijg toegang tot je bladwijzers op mobiel en desktop.</string>
     <string name="sync_bookmarks_import_promo_title_label">Krijg toegang tot je bladwijzers op mobiel en desktop.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Synchronisatie starten</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sync &amp; back-up je bladwijzers op mobiel en desktop.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Synchroniseer en back-up je bladwijzers</string>
     <string name="sync_bookmarks_promo_message">End-to-end versleuteld. Niemand kan je bladwijzers zien, zelfs wij niet.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Synchronisatie starten</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Wil je bladwijzers ook synchroniseren met je desktop-app?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Synchroniseer en maak een back-up van je wachtwoorden</string>
     <string name="sync_passwords_promo_message">Dankzij end-to-end versleuteling kan niemand behalve jij je wachtwoorden zien, zelfs wij niet.</string>
     <string name="sync_passwords_promo_primary_button_label">Synchronisatie starten</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Ook wachtwoorden synchroniseren met je desktop-app?</string>
@@ -362,10 +340,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Apparaatactiviteit</string>
     <string name="syncAuditLogListLabel">Apparaten die het meest recent zijn gesynchroniseerd of verwijderd:</string>
-    <string name="syncAuditLogError">Apparaatactiviteit is tijdelijk niet beschikbaar</string>
+    <string name="syncAuditLogErrorV2">Apparaatactiviteit is tijdelijk niet beschikbaar.</string>
     <string name="syncAuditLogLoadMoreError">Oudere activiteit is tijdelijk niet beschikbaar. Tik om opnieuw te proberen.</string>
     <string name="syncAuditLogEmpty">Je hebt geen recente activiteit</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Alleen dit apparaat is gesynchroniseerd</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Alleen dit apparaat is gesynchroniseerd.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Gesynchroniseerd</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Verwijderd</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -382,10 +360,10 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nieuw gesynchroniseerde apparaten</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Nieuw gesynchroniseerd apparaat</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nieuw gesynchroniseerde apparaten</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Deze telefoon is gesynchroniseerd met een ander apparaat</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Deze telefoon is gesynchroniseerd met %1$d apparaat</item>
-        <item quantity="other">Deze telefoon is gesynchroniseerd met %1$d apparaten</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Deze telefoon is gesynchroniseerd met een ander apparaat.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Deze telefoon is gesynchroniseerd met %1$d apparaat.</item>
+        <item quantity="other">Deze telefoon is gesynchroniseerd met %1$d apparaten.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Zojuist</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

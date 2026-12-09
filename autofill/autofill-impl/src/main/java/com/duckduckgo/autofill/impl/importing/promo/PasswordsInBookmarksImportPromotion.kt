@@ -62,9 +62,7 @@ class RealPasswordsInBookmarksImportPromotion @Inject constructor(
     }
 
     private suspend fun isPromotionEnabled(): Boolean = withContext(dispatchers.io()) {
-        autofillFeature.self().isEnabled() &&
-            autofillFeature.showCrossFeaturePromo().isEnabled() &&
-            autofillFeature.canImportFromGooglePasswordManager().isEnabled()
+        autofillFeature.self().isEnabled() && autofillFeature.canImportFromGooglePasswordManager().isEnabled()
     }
 
     private suspend fun hasFewSavedPasswords(): Boolean {

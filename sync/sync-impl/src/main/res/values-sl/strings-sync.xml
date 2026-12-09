@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Odklenite napravo za dostop do sinhronizacije in varnostnega kopiranja.</string>
     <string name="sync_biometric_prompt_title">Sinhronizacija in varnostno kopiranje je zaklenjeno</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Sinhronizirajte in varnostno kopirajte svoja gesla</string>
-    <string name="syncPromoSubtitlePasswords">Račun ni potreben. Celovito šifriranje pomeni, da nihče (niti mi) razen vas ne more videti vaših gesel.</string>
-
-    <string name="syncPromoTitleBookmarks">Sinhronizirajte in varnostno kopirajte svoje zaznamke</string>
-    <string name="syncPromoSubtitleBookmarks">Račun ni potreben. Celovito šifriranje pomeni, da nihče (niti mi) razen vas ne more videti vaših zaznamkov.</string>
-
-    <string name="syncPromoPrimaryButton">Nastavitev sinhronizacije</string>
-    <string name="syncPromoSecondaryButton">Ne, hvala</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Prenesite DuckDuckGo v drugih napravah</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Prenesite DuckDuckGo v drugih napravah in ga sinhronizirajte s tem brskalnikom</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Preklop sinhronizacije</string>
     <string name="sync_dialog_switch_account_secondary_button">Prekliči</string>
     <string name="sync_dialog_switch_account_description">Ta naprava je že sinhronizirana, ste prepričani, da jo želite sinhronizirati z drugo varnostno kopijo ali napravo? Preklop ne bo odstranil nobenih podatkov, ki so že sinhronizirani s to napravo.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Sinhronizirajte zaznamke med napravami</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Skrij se</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Namesti namizni brskalnik</string>
@@ -214,7 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Skenirajte kodo QR za sinhronizacijo</string>
     <string name="sync_simplified_scanner_camera_header_body">Odprite <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo za namizje</annotation></b>\n<annotation type="gap">\n</annotation>in pojdite v <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinhroniziraj z drugo napravo</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Odprite <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo za namizje</annotation></b>\n<annotation type="gap">\n</annotation>pojdite na <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Odprite <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo za namizje</annotation></b>\n<annotation type="gap">\n</annotation>pojdite na <b><annotation type="url">%1$s</annotation></b> za pridobitev kode QR.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Razumem</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo potrebuje dostop do vašega fotoaparata.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Za skeniranje kode QR je potrebno dovoljenje za fotoaparat.</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Odklenite napravo, da nastavite funkcijo Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Do svojih gesel lahko dostopate v mobilni in namizni napravi.</string>
     <string name="sync_passwords_import_promo_title_label">Dostopajte do gesel v mobilnih in namiznih napravah.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Začni sinhronizacijo</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sinhronizirajte in varnostno kopirajte gesla v mobilnih in namiznih napravah s funkcijo Sync &amp; Backup.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Dostopajte do zaznamkov v mobilnih in namiznih napravah.</string>
     <string name="sync_bookmarks_import_promo_title_label">Dostopajte do zaznamkov v mobilnih in namiznih napravah.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Začni sinhronizacijo</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sinhronizirajte in varnostno kopirajte zaznamke v mobilnih in namiznih napravah.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sinhronizirajte in varnostno kopirajte svoje zaznamke</string>
     <string name="sync_bookmarks_promo_message">Celovito šifriranje. Nihče ne more videti vaših zaznamkov, niti mi.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Začni sinhronizacijo</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Želite sinhronizirati zaznamke tudi z namizno aplikacijo?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Sinhronizirajte in varnostno kopirajte svoja gesla</string>
     <string name="sync_passwords_promo_message">Celovito šifriranje pomeni, da nihče (niti mi) razen vas ne more videti vaših gesel.</string>
     <string name="sync_passwords_promo_primary_button_label">Začni sinhronizacijo</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Želite sinhronizirati gesla tudi z namizno aplikacijo?</string>
@@ -362,10 +340,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Dejavnost naprave</string>
     <string name="syncAuditLogListLabel">Najnovejše sinhronizirane ali odstranjene naprave:</string>
-    <string name="syncAuditLogError">Dejavnost naprave trenutno ni na voljo</string>
+    <string name="syncAuditLogErrorV2">Dejavnost naprave trenutno ni na voljo.</string>
     <string name="syncAuditLogLoadMoreError">Starejša dejavnost trenutno ni na voljo. Tapnite za ponovni poskus.</string>
     <string name="syncAuditLogEmpty">Nimate nedavne dejavnosti</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sinhronizirana je samo ta naprava</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sinhronizirana je samo ta naprava.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Sinhronizirano</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Odstranjeno</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -384,12 +362,12 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nove sinhronizirane naprave</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Nova sinhronizirana naprava</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nove sinhronizirane naprave</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Ta telefon se je sinhroniziral z drugo napravo</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Ta telefon se je sinhroniziral z %1$d napravo</item>
-        <item quantity="two">Ta telefon se je sinhroniziral z %1$d napravama</item>
-        <item quantity="few">Ta telefon se je sinhroniziral s %1$d napravami</item>
-        <item quantity="other">Ta telefon se je sinhroniziral s toliko napravami: %1$d</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Ta telefon se je sinhroniziral z drugo napravo.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Ta telefon se je sinhroniziral z %1$d napravo.</item>
+        <item quantity="two">Ta telefon se je sinhroniziral z %1$d napravama.</item>
+        <item quantity="few">Ta telefon se je sinhroniziral s %1$d napravami.</item>
+        <item quantity="other">Ta telefon se je sinhroniziral s %1$d napravami.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Pravkar</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

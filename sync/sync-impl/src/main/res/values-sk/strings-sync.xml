@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Ak chcete získať prístup k službe Sync &amp; Backup, odomknite zariadenie.</string>
     <string name="sync_biometric_prompt_title">Služba Sync &amp; Backup je uzamknutá</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Synchronizujte a zálohujte svoje heslá</string>
-    <string name="syncPromoSubtitlePasswords">Účet nie je potrebný. End-to-end šifrovanie znamená, že nikto okrem vás nevidí vaše heslá, dokonca ani my.</string>
-
-    <string name="syncPromoTitleBookmarks">Synchronizujte a zálohujte svoje záložky</string>
-    <string name="syncPromoSubtitleBookmarks">Účet nie je potrebný. Šifrovanie end-to-end znamená, že vaše záložky nevidí nikto okrem vás, dokonca ani my.</string>
-
-    <string name="syncPromoPrimaryButton">Nastavenie synchronizácie</string>
-    <string name="syncPromoSecondaryButton">Nie, ďakujem</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Získajte DuckDuckGo v iných zariadeniach</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Získajte DuckDuckGo na iných zariadeniach na synchronizáciu s týmto</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Prepnutie synchronizácie</string>
     <string name="sync_dialog_switch_account_secondary_button">Zrušiť</string>
     <string name="sync_dialog_switch_account_description">Toto zariadenie je už synchronizované. Naozaj ho že chceš synchronizovať s inou zálohou alebo zariadením? Prepínanie neodstráni žiadne údaje, ktoré už boli synchronizované s týmto zariadením.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Synchronizuj záložky medzi zariadeniami</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Skryť</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Získajte prehliadač pre desktop PC</string>
@@ -214,7 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Na synchronizovanie naskenuj QR kód</string>
     <string name="sync_simplified_scanner_camera_header_body">Otvor <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pre počítač</annotation></b>\n<annotation type="gap">\n</annotation>a prejdi do <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchronizovať s iným zariadením</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Otvor <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pre počítač</annotation></b>\n<annotation type="gap">\n</annotation>prejdi do <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Otvor <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pre počítač</annotation></b>\n<annotation type="gap">\n</annotation>prejdi na <b><annotation type="url">%1$s</annotation></b> a získaj QR kód.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Rozumiem</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo potrebuje prístup k tvojmu fotoaparátu.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Na skenovanie QR kódu je potrebné povolenie na prístup k fotoaparátu.</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Ak chceš nastaviť službu Sync &amp; Backup, odomkni zariadenie.</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Pristupuj k svojim heslám na mobile aj počítači.</string>
     <string name="sync_passwords_import_promo_title_label">Pristupuj k svojim heslám na mobile aj počítači.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_passwords_import_promo_title_toggle">Synchronizuj a zálohuj svoje heslá na mobile a počítači pomocou Sync &amp; Backup</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Maj prístup k svojim záložkám na mobile aj v počítači.</string>
     <string name="sync_bookmarks_import_promo_title_label">Maj prístup k svojim záložkám na mobile aj v počítači.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Synchronizuj a zálohuj svoje záložky na mobile a počítači pomocou Sync &amp; Backup</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Synchronizuj a zálohuj svoje záložky pomocou Sync &amp; Backup</string>
     <string name="sync_bookmarks_promo_message">Šifrované end-to-end. Nikto nevidí tvoje záložky, dokonca ani my.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Chceš synchronizovať záložky aj s aplikáciou pre počítač?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Synchronizuj a zálohuj svoje heslá pomocou Sync &amp; Backup</string>
     <string name="sync_passwords_promo_message">End-to-end šifrovanie znamená, že tvoje heslá nevidí nikto okrem teba, dokonca ani my.</string>
     <string name="sync_passwords_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Chceš synchronizovať heslá aj s aplikáciou pre počítač?</string>
@@ -362,10 +340,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Aktivita zariadení</string>
     <string name="syncAuditLogListLabel">Nedávno synchronizované alebo odstránené zariadenia:</string>
-    <string name="syncAuditLogError">Aktivita zariadení je dočasne nedostupná</string>
+    <string name="syncAuditLogErrorV2">Aktivita zariadenia je dočasne nedostupná.</string>
     <string name="syncAuditLogLoadMoreError">Staršia aktivita je dočasne nedostupná. Ťukni a skús to znova.</string>
     <string name="syncAuditLogEmpty">Nemáš žiadnu nedávnu aktivitu</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Synchronizované je iba toto zariadenie</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Synchronizované je iba toto zariadenie.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Synchronizované</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Odstránené</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -384,12 +362,12 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nové synchronizované zariadenia</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Nové synchronizované zariadenie</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nové synchronizované zariadenia</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Tento telefón sa synchronizoval s iným zariadením</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Tento telefón sa synchronizoval s %1$d zariadením</item>
-        <item quantity="few">Tento telefón sa synchronizoval s %1$d zariadeniami</item>
-        <item quantity="many">Tento telefón sa synchronizoval s %1$d zariadeniami</item>
-        <item quantity="other">Tento telefón sa synchronizoval s %1$d zariadeniami</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Tento telefón sa synchronizoval s iným zariadením.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Tento telefón sa synchronizoval s %1$d zariadením.</item>
+        <item quantity="few">Tento telefón sa synchronizoval s %1$d zariadeniami.</item>
+        <item quantity="many">Tento telefón sa synchronizoval s %1$d zariadeniami.</item>
+        <item quantity="other">Tento telefón sa synchronizoval s %1$d zariadeniami.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Práve teraz</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

@@ -20,6 +20,8 @@ import androidx.lifecycle.ViewModelStore
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition.Version
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
@@ -34,7 +36,8 @@ import com.duckduckgo.sync.impl.SyncBuildConfig
 import com.duckduckgo.sync.impl.SyncCodeDispatcher
 import com.duckduckgo.sync.impl.SyncCodeType
 import com.duckduckgo.sync.impl.SyncFeature
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial
+import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.FailureReason
+import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.exchange.v2.AdvertisedExchangeV2Version
 import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2Event
@@ -73,6 +76,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -121,6 +125,7 @@ class SyncSetupWideEventImplTest {
     @Before
     fun setup() {
         syncFeature.sendSyncSetupWideEvent().setRawStoredState(State(true))
+        syncFeature.sendUnifiedSyncSetupWideEvent().setRawStoredState(State(false))
 
         wideEvent = SyncSetupWideEventImpl(
             wideEventClient = wideEventClient,
@@ -147,6 +152,7 @@ class SyncSetupWideEventImplTest {
             flowEntryPoint = "other",
             metadata = mapOf("user_auth_required" to "true", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
     }
 
@@ -163,6 +169,7 @@ class SyncSetupWideEventImplTest {
             flowEntryPoint = "promotion_passwords",
             metadata = mapOf("user_auth_required" to "true", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
     }
 
@@ -179,7 +186,64 @@ class SyncSetupWideEventImplTest {
             flowEntryPoint = "other",
             metadata = mapOf("user_auth_required" to "true", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
+    }
+
+    @Test
+    fun `onFlowStarted sends entry points without a promo value as other`(
+        @TestParameter(
+            "settings_page",
+            "deep_link",
+            "onboarding_restore",
+            "device_transfer_restore",
+            "promotion_device_transfer",
+            "ai_chat",
+            "unknown",
+        ) launchSource:
+        String,
+    ) = runTest {
+        whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any()))
+            .thenReturn(Result.success(1L))
+
+        startSelectedFlow(launchSource = launchSource, setupMode = SetupMode.SINGLE_DEVICE)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowStart(eq("sync-setup"), eq("other"), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `unified attempt sends its entry point as context name`(
+        @TestParameter(
+            "settings_page",
+            "deep_link",
+            "onboarding_restore",
+            "device_transfer_restore",
+            "promotion_device_transfer",
+            "promotion_passwords",
+            "typed_url_duck_com",
+            "typed_url_duck_ai",
+            "ai_chat",
+        ) launchSource: String,
+    ) = runTest {
+        enableUnifiedEvent()
+
+        startSelectedFlow(launchSource = launchSource, setupMode = SetupMode.MULTI_DEVICE)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowStart(eq("sync-setup"), eq(launchSource), any(), any(), any(), any())
+    }
+
+    @Test
+    fun `unified attempt sends unknown for a source without its own value`(
+        @TestParameter("other", "duckai_card", "") launchSource: String,
+    ) = runTest {
+        enableUnifiedEvent()
+
+        startSelectedFlow(launchSource = launchSource, setupMode = SetupMode.MULTI_DEVICE)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowStart(eq("sync-setup"), eq("unknown"), any(), any(), any(), any())
     }
 
     @Test
@@ -248,6 +312,22 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
+    fun `unified attempt buckets the account creation latency with the shared buckets`() = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onAccountCreationApiStarted()
+        advanceUntilIdle()
+
+        verify(wideEventClient).intervalStart(
+            wideEventId = 1L,
+            key = "account_creation_latency_ms_bucketed",
+            buckets = SHARED_LATENCY_BUCKETS,
+        )
+    }
+
+    @Test
     fun `onAccountCreationApiFinished ends interval`() = runTest {
         startFlow(flowId = 1L)
 
@@ -270,6 +350,22 @@ class SyncSetupWideEventImplTest {
         verify(wideEventClient).intervalStart(
             wideEventId = 1L,
             key = "initial_sync_latency_ms_bucketed",
+        )
+    }
+
+    @Test
+    fun `unified attempt buckets the initial sync latency with the shared buckets`() = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onInitialSyncStarted()
+        advanceUntilIdle()
+
+        verify(wideEventClient).intervalStart(
+            wideEventId = 1L,
+            key = "initial_sync_latency_ms_bucketed",
+            buckets = SHARED_LATENCY_BUCKETS,
         )
     }
 
@@ -457,6 +553,7 @@ class SyncSetupWideEventImplTest {
             flowEntryPoint = "promotion_passwords",
             metadata = mapOf("user_auth_required" to "true", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
         verify(wideEventClient).flowStep(wideEventId = 1L, stepName = "recovery_code_shown", success = true)
         verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Success)
@@ -470,6 +567,9 @@ class SyncSetupWideEventImplTest {
 
         wideEvent.onUnifiedChoiceScreenShown()
         wideEvent.onUnifiedSetupModeSelected(SetupMode.MULTI_DEVICE)
+        wideEvent.onUnifiedDeviceAuthShown()
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Allowed.UserAuthenticated)
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Allowed.WithinGracePeriod)
         advanceUntilIdle()
 
         verify(wideEventClient).flowStart(any(), any(), any(), any(), any(), any())
@@ -509,6 +609,7 @@ class SyncSetupWideEventImplTest {
             flowEntryPoint = "promotion_passwords",
             metadata = mapOf("user_auth_required" to "true", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
         order.verify(wideEventClient).flowAppendToPath(
             wideEventId = 1L,
@@ -605,7 +706,11 @@ class SyncSetupWideEventImplTest {
         advanceUntilIdle()
 
         verify(wideEventClient).flowStep(wideEventId = 1L, stepName = "intro_screen_shown", success = true)
-        verify(wideEventClient).intervalStart(wideEventId = 1L, key = "account_creation_latency_ms_bucketed")
+        verify(wideEventClient).intervalStart(
+            wideEventId = 1L,
+            key = "account_creation_latency_ms_bucketed",
+            buckets = SHARED_LATENCY_BUCKETS,
+        )
         verify(wideEventClient).flowStep(wideEventId = 1L, stepName = "recovery_code_shown", success = true)
         verify(wideEventClient, never()).flowFinish(any(), any(), any())
         verify(wideEventClient, never()).flowAbort(any())
@@ -689,6 +794,24 @@ class SyncSetupWideEventImplTest {
     @Test
     fun `legacy pairing failure finishes the unified attempt as cancelled when the failure is caused by the account state`(
         @TestParameter(valuesProvider = CancellingFailureReasonsProvider::class) reason: SetupFailureReason,
+    ) = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onUnifiedLegacyPairingFailed(reason)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(
+            wideEventId = 1L,
+            status = FlowStatus.Cancelled,
+            metadata = mapOf("status_reason" to reason.value),
+        )
+    }
+
+    @Test
+    fun `legacy pairing failure finishes the unified attempt as cancelled with the reason when another app or device caused it`(
+        @TestParameter(valuesProvider = OtherDeviceFailureReasonsProvider::class) reason: SetupFailureReason,
     ) = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
@@ -789,6 +912,40 @@ class SyncSetupWideEventImplTest {
             wideEventId = 1L,
             status = FlowStatus.Failure(reason = "transport_failure"),
             metadata = mapOf("status_reason" to "transport_failure"),
+        )
+    }
+
+    @Test
+    fun `peer protocol too new cancels with needs_upgrade`() = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.MULTI_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onUnifiedPeerProtocolUnsupported()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(
+            wideEventId = 1L,
+            status = FlowStatus.Cancelled,
+            metadata = mapOf("status_reason" to "needs_upgrade"),
+        )
+    }
+
+    @Test
+    fun `host unable to deliver the recovery code cancels the joiner with peer_recovery_code_unavailable`() = runTest {
+        enableUnifiedEvent()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.MULTI_DEVICE)
+        advanceUntilIdle()
+
+        wideEvent.onUnifiedPairingOutcome(
+            DispatchOutcome.Failed("peer_recovery_code_unavailable", AccountErrorCodes.PEER_RECOVERY_CODE_UNAVAILABLE.code),
+        )
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(
+            wideEventId = 1L,
+            status = FlowStatus.Cancelled,
+            metadata = mapOf("status_reason" to "peer_recovery_code_unavailable"),
         )
     }
 
@@ -994,32 +1151,32 @@ class SyncSetupWideEventImplTest {
 
     @Test
     fun `user closing after a device auth denial finishes with the denial reasons`(
-        @TestParameter reason: Denial.Reason,
+        @TestParameter denial: DeviceAuthDenial,
     ) = runTest {
         enableUnifiedEvent()
+        val payload = captureMergedMetadata()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-        wideEvent.onUnifiedDeviceAuthFinished(Denial(reason, "sub_reason"))
+        wideEvent.onUnifiedDeviceAuthShown()
+        wideEvent.onUnifiedDeviceAuthFinished(denial.response)
         wideEvent.onUnifiedUserClosed()
         advanceUntilIdle()
 
-        val (status, statusReason) = when (reason) {
-            Denial.Reason.Canceled -> FlowStatus.Cancelled to "device_auth_cancelled"
-            Denial.Reason.Unavailable -> FlowStatus.Cancelled to "device_auth_unavailable"
-            Denial.Reason.Error -> FlowStatus.Failure(reason = "device_auth_error") to "device_auth_error"
-        }
         verify(wideEventClient).flowFinish(
             wideEventId = 1L,
-            status = status,
-            metadata = mapOf("status_reason" to statusReason, "status_sub_reason" to "sub_reason"),
+            status = denial.status,
+            metadata = mapOf("status_reason" to denial.statusReason, "status_sub_reason" to denial.subReason),
         )
+        assertNull(payload["device_auth_grace_period"])
     }
 
     @Test
-    fun `device auth passing after a denial clears the denial`() = runTest {
+    fun `device auth passing after a denial clears the denial`(
+        @TestParameter("UserAuthenticated", "WithinGracePeriod", "NotRequiredForBuild") pass: String,
+    ) = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-        wideEvent.onUnifiedDeviceAuthFinished(Denial(Denial.Reason.Canceled, "user_canceled"))
-        wideEvent.onUnifiedDeviceAuthFinished(null)
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Cancelled.VerificationDismissed)
+        wideEvent.onUnifiedDeviceAuthFinished(allowedResponse(pass))
         wideEvent.onUnifiedUserClosed()
         advanceUntilIdle()
 
@@ -1031,10 +1188,65 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
+    fun `passing the device auth prompt sends that the grace period was not used`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        wideEvent.onUnifiedDeviceAuthShown()
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Allowed.UserAuthenticated)
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Success, metadata = emptyMap())
+        assertEquals("true", payload["device_auth_shown"])
+        assertEquals("false", payload["device_auth_grace_period"])
+    }
+
+    @Test
+    fun `passing device auth within the grace period sends that the grace period was used`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Allowed.WithinGracePeriod)
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Success, metadata = emptyMap())
+        assertEquals("false", payload["device_auth_shown"])
+        assertEquals("true", payload["device_auth_grace_period"])
+    }
+
+    @Test
+    fun `passing device auth on a build that does not require it sends no grace period`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Allowed.NotRequiredForBuild)
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Success, metadata = emptyMap())
+        assertNull(payload["device_auth_grace_period"])
+    }
+
+    @Test
+    fun `attempt where device auth never ran sends no grace period`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
+        wideEvent.onUnifiedChoiceScreenShown()
+        wideEvent.onUnifiedUserClosed()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(any(), any(), any())
+        assertNull(payload["device_auth_grace_period"])
+    }
+
+    @Test
     fun `device auth denial does not replace a cancellation other than user closed`() = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-        wideEvent.onUnifiedDeviceAuthFinished(Denial(Denial.Reason.Canceled, "user_canceled"))
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Cancelled.VerificationDismissed)
         wideEvent.onUnifiedCodeRejected()
         advanceUntilIdle()
 
@@ -1049,7 +1261,7 @@ class SyncSetupWideEventImplTest {
     fun `device auth denial does not finish the attempt on its own`() = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-        wideEvent.onUnifiedDeviceAuthFinished(Denial(Denial.Reason.Canceled, "user_canceled"))
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Cancelled.VerificationDismissed)
         advanceUntilIdle()
 
         verify(wideEventClient, never()).flowFinish(any(), any(), any())
@@ -1059,7 +1271,7 @@ class SyncSetupWideEventImplTest {
     fun `success after a device auth denial finishes as success`() = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.SINGLE_DEVICE)
-        wideEvent.onUnifiedDeviceAuthFinished(Denial(Denial.Reason.Canceled, "user_canceled"))
+        wideEvent.onUnifiedDeviceAuthFinished(Response.Cancelled.VerificationDismissed)
         wideEvent.onUnifiedLoginSucceeded(SyncEntryPoint.ADD_DEVICE)
         advanceUntilIdle()
 
@@ -1150,14 +1362,14 @@ class SyncSetupWideEventImplTest {
     }
 
     @Test
-    fun `nonretryable protocol upgrade dialog finishes with needs_upgrade before dismissal`() = runTest {
+    fun `nonretryable protocol upgrade dialog cancels with needs_upgrade before dismissal`() = runTest {
         enableUnifiedEvent()
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.MULTI_DEVICE)
         val vm = process(RouteDecision.V2InProgress(SyncCodeType.LINKING, flowOf(DispatchOutcome.UpgradeRequired(3))))
         advanceUntilIdle()
         verify(wideEventClient).flowFinish(
             wideEventId = 1L,
-            status = FlowStatus.Failure("needs_upgrade"),
+            status = FlowStatus.Cancelled,
             metadata = mapOf("status_reason" to "needs_upgrade"),
         )
 
@@ -1246,6 +1458,239 @@ class SyncSetupWideEventImplTest {
         assertEquals("denied", payload["camera_permission"])
         assertFalse(payload.containsKey("role"))
         assertFalse(payload.containsKey("peer_kind"))
+    }
+
+    @Test
+    fun `closing the choice screen after pairing cancels as user closed`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val viewModel = syncThisDeviceViewModel(accounts = mock())
+
+        viewModel.onSyncWithAnotherDeviceClicked()
+        wideEvent.onUnifiedCodeEntryShown()
+        viewModel.onPairingDismissed()
+        viewModel.onCloseClicked()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Cancelled), any())
+        assertEquals("user_closed", payload["status_reason"])
+        assertEquals("single_device", payload["setup_mode"])
+        assertEquals("started,choice_screen,code_entry,choice_screen", payload["steps"])
+        assertFalse(payload.containsKey("sync_this_device_fallback"))
+    }
+
+    @Test
+    fun `closing the back up intro before pairing cancels as user closed`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val viewModel = syncThisDeviceViewModel(accounts = mock())
+
+        viewModel.onCloseClicked()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Cancelled), any())
+        assertEquals("user_closed", payload["status_reason"])
+    }
+
+    @Test
+    fun `backing up after closing pairing succeeds as a single device setup`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val accounts = mock<SyncAccountRepository> {
+            on { createAccount() } doAnswer { AccountResult.Success(true) }
+            on { getThisConnectedDevice() } doAnswer { mock() }
+        }
+        val viewModel = syncThisDeviceViewModel(accounts)
+
+        viewModel.onSyncWithAnotherDeviceClicked()
+        viewModel.onPairingDismissed()
+        viewModel.syncThisDevice(launchSource = "settings_page")
+        advanceUntilIdle()
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Success), any())
+        assertEquals("single_device", payload["setup_mode"])
+        assertEquals("started,choice_screen,preparing_sync,recovery_code_shown", payload["steps"])
+    }
+
+    @Test
+    fun `back up that loses a sign in race cancels as already signed in`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val accounts = mock<SyncAccountRepository> {
+            on { createAccount() } doAnswer { AccountResult.Error(code = AccountErrorCodes.ALREADY_SIGNED_IN.code) }
+        }
+
+        syncThisDeviceViewModel(accounts).syncThisDevice(launchSource = "settings_page")
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Cancelled), any())
+        assertEquals("already_signed_in", payload["status_reason"])
+        assertFalse(payload.containsKey("failure_reason"))
+    }
+
+    @Test
+    fun `back up on a device that is already signed in cancels as already signed in`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val accounts = mock<SyncAccountRepository> {
+            on { isSignedIn() } doAnswer { true }
+            on { getThisConnectedDevice() } doAnswer { mock() }
+        }
+
+        syncThisDeviceViewModel(accounts).syncThisDevice(launchSource = "settings_page")
+        advanceUntilIdle()
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Cancelled), any())
+        verify(wideEventClient, never()).flowFinish(eq(1L), eq(FlowStatus.Success), any())
+        assertEquals("already_signed_in", payload["status_reason"])
+        assertEquals("preparing_sync", payload["last_step"])
+    }
+
+    @Test
+    fun `legacy back up event reports an already signed in device as account creation failed`() = runTest {
+        startFlow(flowId = 1L)
+        val accounts = mock<SyncAccountRepository> {
+            on { createAccount() } doAnswer { AccountResult.Error(code = AccountErrorCodes.ALREADY_SIGNED_IN.code) }
+        }
+        val viewModel = syncThisDeviceViewModel(accounts)
+
+        viewModel.onSyncWithAnotherDeviceClicked()
+        viewModel.onPairingDismissed()
+        viewModel.syncThisDevice(launchSource = "settings_page")
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(wideEventId = 1L, status = FlowStatus.Failure(reason = "account_creation_failed"))
+        verify(wideEventClient, never()).flowAppendToPath(any(), any(), any())
+    }
+
+    @Test
+    fun `back up that fails to create an account fails as account creation failed`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+        val accounts = mock<SyncAccountRepository> {
+            on { createAccount() } doAnswer { AccountResult.Error(code = AccountErrorCodes.CREATE_ACCOUNT_FAILED.code) }
+        }
+
+        syncThisDeviceViewModel(accounts).syncThisDevice(launchSource = "settings_page")
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Failure("account_creation_failed")), any())
+        assertEquals("account_creation_failed", payload["status_reason"])
+    }
+
+    @Test
+    fun `restoring from the restore offer continues the Settings attempt as recovery`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.SINGLE_DEVICE)
+
+        wideEvent.onUnifiedRestoreOfferShown()
+        wideEvent.onSyncRestoreStarted()
+        wideEvent.onUnifiedSetupModeSelected(SetupMode.RECOVERY)
+        wideEvent.onUnifiedPairingSessionReset()
+        wideEvent.onUnifiedSyncPreparationStarted()
+        wideEvent.onUnifiedLoginSucceeded(SyncEntryPoint.RECOVER_SYNCED_DATA)
+        wideEvent.onUnifiedRecoveryCodeShown()
+        advanceUntilIdle()
+
+        verify(wideEventClient, times(1)).flowStart(eq("sync-setup"), eq("settings_page"), any(), any(), any(), any())
+        verify(wideEventClient, never()).flowAbort(any())
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Success), any())
+        assertEquals("started,restore_offer,preparing_sync,recovery_code_shown", payload["steps"])
+        assertEquals("recovery", payload["setup_mode"])
+        assertEquals("single_device", payload["initial_setup_mode"])
+    }
+
+    @Test
+    fun `closing the restore offer cancels the Settings attempt as user closed`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+        startSelectedFlow(launchSource = "settings_page", setupMode = SetupMode.MULTI_DEVICE)
+
+        wideEvent.onUnifiedRestoreOfferShown()
+        wideEvent.onUnifiedUserClosed()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Cancelled), any())
+        assertEquals("user_closed", payload["status_reason"])
+        assertEquals("restore_offer", payload["last_step"])
+        assertEquals("multi_device", payload["setup_mode"])
+    }
+
+    @Test
+    fun `legacy back up event is still aborted when the restore offer resumes a session`() = runTest {
+        startFlow(flowId = 1L)
+
+        wideEvent.onUnifiedRestoreOfferShown()
+        wideEvent.onSyncRestoreStarted()
+        wideEvent.onUnifiedSetupModeSelected(SetupMode.RECOVERY)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowAbort(wideEventId = 1L)
+        verify(wideEventClient, never()).flowAppendToPath(any(), any(), any())
+    }
+
+    @Test
+    fun `session restore without Settings succeeds once Sync turns on`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+
+        wideEvent.onUnifiedFlowStarted("onboarding_restore", SetupMode.RECOVERY)
+        wideEvent.onUnifiedSyncPreparationStarted()
+        wideEvent.onUnifiedSessionRestored()
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowStart(eq("sync-setup"), eq("onboarding_restore"), any(), any(), any(), any())
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Success), any())
+        assertEquals("started,preparing_sync", payload["steps"])
+        assertEquals("recovery", payload["setup_mode"])
+        assertEquals("recovery", payload["initial_setup_mode"])
+    }
+
+    @Test
+    fun `session restore without Settings fails with the login reason`() = runTest {
+        enableUnifiedEvent()
+        val payload = captureMergedMetadata()
+
+        wideEvent.onUnifiedFlowStarted("onboarding_restore", SetupMode.RECOVERY)
+        wideEvent.onUnifiedSyncPreparationStarted()
+        wideEvent.onUnifiedSessionRestoreFailed(SetupFailureReason.INVALID_CREDENTIALS)
+        advanceUntilIdle()
+
+        verify(wideEventClient).flowFinish(eq(1L), eq(FlowStatus.Failure("invalid_credentials")), any())
+        assertEquals("invalid_credentials", payload["status_reason"])
+    }
+
+    @Test
+    fun `session restore without Settings sends nothing while the unified event is off`() = runTest {
+        wideEvent.onUnifiedFlowStarted("onboarding_restore", SetupMode.RECOVERY)
+        wideEvent.onUnifiedSyncPreparationStarted()
+        wideEvent.onUnifiedSessionRestored()
+        advanceUntilIdle()
+
+        verifyNoInteractions(wideEventClient)
+    }
+
+    @Test
+    fun `session restore does not end an open legacy back up event`() = runTest {
+        startFlow(flowId = 1L)
+
+        wideEvent.onUnifiedFlowStarted("onboarding_restore", SetupMode.RECOVERY)
+        wideEvent.onUnifiedSessionRestored()
+        wideEvent.onUnifiedSessionRestoreFailed(SetupFailureReason.INVALID_CREDENTIALS)
+        advanceUntilIdle()
+
+        verify(wideEventClient, never()).flowFinish(any(), any(), any())
     }
 
     @Test
@@ -1580,6 +2025,31 @@ class SyncSetupWideEventImplTest {
         verify(wideEventClient).flowFinish(any(), any(), any())
     }
 
+    private fun allowedResponse(name: String): Response.Allowed = when (name) {
+        "UserAuthenticated" -> Response.Allowed.UserAuthenticated
+        "WithinGracePeriod" -> Response.Allowed.WithinGracePeriod
+        "NotRequiredForBuild" -> Response.Allowed.NotRequiredForBuild
+        else -> error("Unknown response $name")
+    }
+
+    enum class DeviceAuthDenial(
+        val response: Response,
+        val status: FlowStatus,
+        val statusReason: String,
+        val subReason: String,
+    ) {
+        VERIFICATION_DISMISSED(Response.Cancelled.VerificationDismissed, FlowStatus.Cancelled, "device_auth_cancelled", "user_canceled"),
+        NEGATIVE_BUTTON(Response.Failed(FailureReason.NegativeButton, "x"), FlowStatus.Cancelled, "device_auth_cancelled", "negative_button"),
+        ENROLLMENT_CLOSED(Response.Cancelled.EnrollmentClosed, FlowStatus.Cancelled, "device_auth_unavailable", "no_screen_lock"),
+        LOCKOUT(Response.Failed(FailureReason.Lockout, "x"), FlowStatus.Cancelled, "device_auth_unavailable", "lockout"),
+        HW_UNAVAILABLE(
+            Response.Failed(FailureReason.HwUnavailable, "x"),
+            FlowStatus.Failure(reason = "device_auth_error"),
+            "device_auth_error",
+            "hw_unavailable",
+        ),
+    }
+
     private fun startSelectedFlow(launchSource: String, setupMode: SetupMode) {
         wideEvent.onFlowStarted(launchSource, setupMode)
         wideEvent.onUnifiedFlowStarted(launchSource, setupMode)
@@ -1642,6 +2112,15 @@ class SyncSetupWideEventImplTest {
         )
     }
 
+    private fun syncThisDeviceViewModel(accounts: SyncAccountRepository) = SyncThisDeviceViewModel(
+        isAuthRequired = false,
+        deviceAuthenticator = mock(),
+        syncAccountRepository = accounts,
+        syncPixels = mock(),
+        dispatchers = coroutineRule.testDispatcherProvider,
+        syncSetupWideEvent = wideEvent,
+    )
+
     private suspend fun enableUnifiedEvent() {
         syncFeature.sendUnifiedSyncSetupWideEvent().setRawStoredState(State(true))
         whenever(wideEventClient.flowStart(any(), any(), any(), any(), any(), any())).thenReturn(Result.success(1L), Result.success(2L))
@@ -1669,7 +2148,8 @@ class SyncSetupWideEventImplTest {
 
     private class FailureReasonsProvider : TestParameterValuesProvider() {
         override fun provideValues(context: Context) =
-            SetupFailureReason.entries - CANCELLING_FAILURE_REASONS - CODE_REJECTING_FAILURE_REASONS - SetupFailureReason.SESSION_TIMEOUT
+            SetupFailureReason.entries - CANCELLING_FAILURE_REASONS - CODE_REJECTING_FAILURE_REASONS - OTHER_DEVICE_FAILURE_REASONS -
+                SetupFailureReason.SESSION_TIMEOUT
     }
 
     private class CodeRejectingFailureReasonsProvider : TestParameterValuesProvider() {
@@ -1688,8 +2168,13 @@ class SyncSetupWideEventImplTest {
         override fun provideValues(context: Context) = CANCELLING_FAILURE_REASONS.toList()
     }
 
+    private class OtherDeviceFailureReasonsProvider : TestParameterValuesProvider() {
+        override fun provideValues(context: Context) = OTHER_DEVICE_FAILURE_REASONS.toList()
+    }
+
     private companion object {
         val CANCELLING_FAILURE_REASONS = setOf(SetupFailureReason.ALREADY_PAIRED, SetupFailureReason.ALREADY_UPGRADED)
+        val OTHER_DEVICE_FAILURE_REASONS = setOf(SetupFailureReason.NEEDS_UPGRADE, SetupFailureReason.PEER_RECOVERY_CODE_UNAVAILABLE)
         val CODE_REJECTING_FAILURE_REASONS = setOf(SetupFailureReason.UNRECOGNIZED_CODE, SetupFailureReason.INCOMPATIBLE_CODE)
         val PERSON_TIMEOUT_STAGES = setOf(TimeoutStage.WAITING_FOR_PEER_HELLO, TimeoutStage.WAITING_FOR_CONFIRMATION)
     }

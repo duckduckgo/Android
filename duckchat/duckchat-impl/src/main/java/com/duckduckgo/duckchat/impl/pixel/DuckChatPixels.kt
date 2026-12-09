@@ -22,6 +22,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.model.DuckAiTabSessionRepository
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.api.wideevents.BrowserInteractionsPlugin
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.extensions.toBinaryString
 import com.duckduckgo.common.utils.plugins.PluginPoint
@@ -155,6 +156,7 @@ enum class AttachmentEntryPoint(val pixelValue: String) {
     ATTACHMENT_MENU("attachment_menu"),
     NEW_CHAT_HINT("new_chat_hint"),
     SHARE("share"),
+    PASTE("paste"),
 }
 
 enum class DuckChatPixelPageType(val value: String) {
@@ -166,7 +168,7 @@ enum class DuckChatPixelPageType(val value: String) {
 }
 
 interface DuckChatPixels {
-    fun sendReportMetricPixel(reportMetric: ReportMetric, modelTier: ModelTier? = null, source: String? = null)
+    fun sendReportMetricPixel(reportMetric: ReportMetric, browserMode: BrowserMode, modelTier: ModelTier? = null, source: String? = null)
     fun reportOpen()
 
     fun sendDuckChatEntryPixel(
@@ -242,6 +244,7 @@ interface DuckChatPixels {
     fun reportRespondingServiceStartFailed(reason: RespondingServiceStartFailure)
     fun reportRespondingServiceInterrupted(restricted: Boolean)
     fun reportRespondingServiceTimedOut()
+    fun reportResponseReadyWaitTimedOut()
 
     fun fireImageGenerationSelected(surface: DuckChatPixelSurface)
     fun fireImageGenerationDeselected(surface: DuckChatPixelSurface)
@@ -264,10 +267,11 @@ interface DuckChatPixels {
         pageType: DuckChatPixelPageType,
         addressBarEntryPoint: DuckChatEntryPoint?,
         modelSource: ModelSource?,
+        browserMode: BrowserMode,
     )
 
     /** Prompt submitted while the unified input is in a Duck.ai chat context. Fires alongside [firePromptSubmitted]. */
-    fun fireSentPromptInChat(surface: DuckChatPixelSurface)
+    fun fireSentPromptInChat(surface: DuckChatPixelSurface, browserMode: BrowserMode)
 
     /** How one Duck.ai input session ended. [submitMethod] is only set for outcomes that send something. */
     fun fireInputOutcome(
@@ -499,7 +503,7 @@ class RealDuckChatPixels @Inject constructor(
         )
     }
 
-    override fun sendReportMetricPixel(reportMetric: ReportMetric, modelTier: ModelTier?, source: String?) {
+    override fun sendReportMetricPixel(reportMetric: ReportMetric, browserMode: BrowserMode, modelTier: ModelTier?, source: String?) {
         appCoroutineScope.launch(dispatcherProvider.io()) {
             var refreshAtb = false
             var fireNewChatMetric = false
@@ -512,6 +516,7 @@ class RealDuckChatPixels @Inject constructor(
                     val isFirstPrompt = isFirstPromptForNewInstall()
                     DUCK_CHAT_SEND_PROMPT_ONGOING_CHAT to buildMap {
                         putAll(sessionParams)
+                        put(Pixel.PixelParameter.BROWSER_MODE, browserMode.name.lowercase())
                         if (isFirstPrompt) put(DuckChatPixelParameters.FIRST_PROMPT_NEW_INSTALL, "true")
                     }
                 }
@@ -522,6 +527,7 @@ class RealDuckChatPixels @Inject constructor(
                     val isFirstPrompt = isFirstPromptForNewInstall()
                     DUCK_CHAT_START_NEW_CONVERSATION to buildMap {
                         putAll(sessionParams)
+                        put(Pixel.PixelParameter.BROWSER_MODE, browserMode.name.lowercase())
                         if (isFirstPrompt) put(DuckChatPixelParameters.FIRST_PROMPT_NEW_INSTALL, "true")
                     }
                 }
@@ -1032,6 +1038,10 @@ class RealDuckChatPixels @Inject constructor(
         pixel.fire(DuckChatPixelName.DUCK_CHAT_RESPONDING_SERVICE_TIMED_OUT)
     }
 
+    override fun reportResponseReadyWaitTimedOut() {
+        pixel.fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_WAIT_TIMED_OUT)
+    }
+
     override fun fireImageGenerationSelected(surface: DuckChatPixelSurface) = fireCountAndDaily(
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_IMAGE_GENERATION_SELECTED_COUNT,
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_IMAGE_GENERATION_SELECTED_DAILY,
@@ -1109,6 +1119,7 @@ class RealDuckChatPixels @Inject constructor(
         pageType: DuckChatPixelPageType,
         addressBarEntryPoint: DuckChatEntryPoint?,
         modelSource: ModelSource?,
+        browserMode: BrowserMode,
     ) {
         fireCountAndDaily(
             DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PROMPT_SUBMITTED_COUNT,
@@ -1133,16 +1144,17 @@ class RealDuckChatPixels @Inject constructor(
                     ?.takeIf { surface == DuckChatPixelSurface.ADDRESS_BAR }
                     ?.let { put(DuckChatPixelParameters.DEFAULT_MODE, it.pixelValue()) }
                 put(DuckChatPixelParameters.PROMPT_PAGE_TYPE, pageType.value)
+                put(Pixel.PixelParameter.BROWSER_MODE, browserMode.name.lowercase())
                 source?.let { put(DuckChatPixelParameters.ENTRY_SOURCE, it) }
                 if (isFirstPrompt) put(DuckChatPixelParameters.FIRST_PROMPT_NEW_INSTALL, "true")
             }
         }
     }
 
-    override fun fireSentPromptInChat(surface: DuckChatPixelSurface) = fireCountAndDaily(
+    override fun fireSentPromptInChat(surface: DuckChatPixelSurface, browserMode: BrowserMode) = fireCountAndDaily(
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_SENT_PROMPT_IN_CHAT_COUNT,
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_SENT_PROMPT_IN_CHAT_DAILY,
-        surfaceParams(surface),
+        surfaceParams(surface) + (Pixel.PixelParameter.BROWSER_MODE to browserMode.name.lowercase()),
     )
 
     override fun fireModelSelected(modelId: String, surface: DuckChatPixelSurface) {
@@ -1765,7 +1777,8 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_RESPONDING_SERVICE_STARTED("aichat_responding-service_started"),
     DUCK_CHAT_RESPONDING_SERVICE_START_FAILED("aichat_responding-service_start_failed"),
     DUCK_CHAT_RESPONDING_SERVICE_INTERRUPTED("aichat_responding-service_interrupted"),
-    DUCK_CHAT_RESPONDING_SERVICE_TIMED_OUT("aichat_responding-service_timed_out"),
+    DUCK_CHAT_RESPONDING_SERVICE_TIMED_OUT("aichat_responding-service_timed-out"),
+    DUCK_CHAT_RESPONSE_READY_WAIT_TIMED_OUT("aichat_response-ready_wait_timed-out"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_FIRST("m_aichat_contextual_fire_button_tapped_first"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_DAILY("m_aichat_contextual_fire_button_tapped_daily"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_COUNT("m_aichat_contextual_fire_button_tapped_count"),
@@ -1829,6 +1842,8 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_HISTORY_RENAME_SAVED_DAILY("m_aichat_history_rename_saved_daily"),
     DUCK_CHAT_HISTORY_DOWNLOAD_STARTED_COUNT("m_aichat_history_download_started_count"),
     DUCK_CHAT_HISTORY_DOWNLOAD_STARTED_DAILY("m_aichat_history_download_started_daily"),
+    DUCK_CHAT_HISTORY_CHAT_DELETED_COUNT("m_aichat_history_chat_deleted_count"),
+    DUCK_CHAT_HISTORY_CHAT_DELETED_DAILY("m_aichat_history_chat_deleted_daily"),
     DUCK_CHAT_HISTORY_SELECT_MODE_ENTERED_COUNT("m_aichat_history_select_mode_entered_count"),
     DUCK_CHAT_HISTORY_SELECT_MODE_ENTERED_DAILY("m_aichat_history_select_mode_entered_daily"),
     DUCK_CHAT_HISTORY_SELECT_ALL_TOGGLED_COUNT("m_aichat_history_select_all_toggled_count"),
@@ -2203,6 +2218,7 @@ class DuckChatParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin
             DuckChatPixelName.DUCK_CHAT_RESPONDING_SERVICE_START_FAILED.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_RESPONDING_SERVICE_INTERRUPTED.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_RESPONDING_SERVICE_TIMED_OUT.pixelName to PixelParameter.removeAtb(),
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_WAIT_TIMED_OUT.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_SETTINGS_DEFAULT_TOGGLE_POSITION_CHANGED_COUNT.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_SETTINGS_DEFAULT_TOGGLE_POSITION_CHANGED_DAILY.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_FIRST.pixelName to PixelParameter.removeAtb(),
@@ -2259,6 +2275,8 @@ class DuckChatParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin
             DuckChatPixelName.DUCK_CHAT_HISTORY_RENAME_SAVED_DAILY.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_HISTORY_DOWNLOAD_STARTED_COUNT.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_HISTORY_DOWNLOAD_STARTED_DAILY.pixelName to PixelParameter.removeAtb(),
+            DuckChatPixelName.DUCK_CHAT_HISTORY_CHAT_DELETED_COUNT.pixelName to PixelParameter.removeAtb(),
+            DuckChatPixelName.DUCK_CHAT_HISTORY_CHAT_DELETED_DAILY.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_HISTORY_SELECT_MODE_ENTERED_COUNT.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_HISTORY_SELECT_MODE_ENTERED_DAILY.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_HISTORY_SELECT_ALL_TOGGLED_COUNT.pixelName to PixelParameter.removeAtb(),

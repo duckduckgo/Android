@@ -70,6 +70,7 @@ internal class LanguagePackFileWorker(
         // the rename uninstalls the pack at once, so a crash while deleting never leaves a partly deleted pack installed
         moveToOld(pair)
         directories.getOldDirectory(pair).deleteRecursively()
+        directories.getReplacedDirectory(pair).deleteRecursively()
     }
 
     private fun moveToOld(pair: LanguagePair) {

@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Odblokuj urządzenie, aby uzyskać dostęp do synchronizacji i kopii zapasowej.</string>
     <string name="sync_biometric_prompt_title">Synchronizacja i kopia zapasowa zablokowane</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Synchronizuj i twórz kopie zapasowe haseł</string>
-    <string name="syncPromoSubtitlePasswords">Konto nie jest wymagane. Kompleksowe szyfrowanie oznacza, że nikt poza Tobą nie może zobaczyć Twoich haseł, nawet my.</string>
-
-    <string name="syncPromoTitleBookmarks">Synchronizuj i twórz kopie zapasowe zakładek</string>
-    <string name="syncPromoSubtitleBookmarks">Konto nie jest wymagane. Kompleksowe szyfrowanie oznacza, że nikt poza Tobą nie może zobaczyć Twoich zakładek, nawet my.</string>
-
-    <string name="syncPromoPrimaryButton">Skonfiguruj synchronizację</string>
-    <string name="syncPromoSecondaryButton">Nie, dziękuję</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Pobierz DuckDuckGo na inne urządzenia</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Zainstaluj aplikację DuckDuckGo na innych urządzeniach, aby zsynchronizować ją z tym urządzeniem</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Przełącz synchronizację</string>
     <string name="sync_dialog_switch_account_secondary_button">Anuluj</string>
     <string name="sync_dialog_switch_account_description">To urządzenie jest już synchronizowane, czy na pewno chcesz je synchronizować z inną kopią zapasową lub urządzeniem? Przełączenie nie usunie żadnych danych już zsynchronizowanych z tym urządzeniem.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Synchronizuj zakładki pomiędzy urządzeniami</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Ukryj</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Pobierz przeglądarkę komputerową</string>
@@ -214,7 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Zeskanuj kod QR, aby zsynchronizować</string>
     <string name="sync_simplified_scanner_camera_header_body">Otwórz <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo na komputer</annotation></b>\n<annotation type="gap">\n</annotation>i przejdź do <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchronizuj z innym urządzeniem</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Otwórz <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo na komputer</annotation></b>\n<annotation type="gap">\n</annotation>przejdź do <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Otwórz <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo na komputer</annotation></b>\n<annotation type="gap">\n</annotation>przejdź do <b><annotation type="url">%1$s</annotation></b>, aby uzyskać kod QR.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Rozumiem</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo potrzebuje dostępu do Twojego aparatu.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Do zeskanowania kodu QR wymagany jest dostęp do aparatu.</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Odblokuj urządzenie, aby skonfigurować funkcję Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Uzyskaj dostęp do swoich haseł na urządzeniach mobilnych i komputerach stacjonarnych.</string>
     <string name="sync_passwords_import_promo_title_label">Uzyskaj dostęp do swoich haseł na urządzeniach mobilnych i komputerach stacjonarnych.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Rozpocznij synchronizację</string>
-    <string name="sync_passwords_import_promo_title_toggle">Synchronizuj i twórz kopie zapasowe swoich haseł na urządzeniach mobilnych i komputerach stacjonarnych.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Korzystaj z zakładek na urządzeniach mobilnych i komputerach stacjonarnych.</string>
     <string name="sync_bookmarks_import_promo_title_label">Uzyskaj dostęp do swoich zakładek na urządzeniach mobilnych i komputerach stacjonarnych.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Rozpocznij synchronizację</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Synchronizuj i twórz kopie zapasowe swoich zakładek na urządzeniach mobilnych i komputerach stacjonarnych.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Synchronizuj i twórz kopie zapasowe zakładek</string>
     <string name="sync_bookmarks_promo_message">Szyfrowane kompleksowo. Nikt nie może zobaczyć Twoich zakładek, nawet my.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Rozpocznij synchronizację</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Czy chcesz też synchronizować zakładki z aplikacją komputerową?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Synchronizuj i twórz kopie zapasowe haseł</string>
     <string name="sync_passwords_promo_message">Kompleksowe szyfrowanie oznacza, że nikt poza Tobą nie może zobaczyć Twoich haseł, nawet my.</string>
     <string name="sync_passwords_promo_primary_button_label">Rozpocznij synchronizację</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Czy chcesz też synchronizować hasła z aplikacją komputerową?</string>
@@ -362,10 +340,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Aktywność urządzeń</string>
     <string name="syncAuditLogListLabel">Ostatnio zsynchronizowane lub usunięte urządzenia:</string>
-    <string name="syncAuditLogError">Aktywność urządzeń jest tymczasowo niedostępna</string>
+    <string name="syncAuditLogErrorV2">Aktywność urządzeń jest tymczasowo niedostępna.</string>
     <string name="syncAuditLogLoadMoreError">Wcześniejsza aktywność jest tymczasowo niedostępna. Dotknij, aby spróbować ponownie.</string>
     <string name="syncAuditLogEmpty">Brak ostatniej aktywności</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Synchronizowane jest tylko to urządzenie</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Synchronizowane jest tylko to urządzenie.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Zsynchronizowano</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Usunięto</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -384,12 +362,12 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nowe zsynchronizowane urządzenia</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Nowe zsynchronizowane urządzenie</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nowe zsynchronizowane urządzenia</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Ten telefon zsynchronizował się z innym urządzeniem</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Ten telefon zsynchronizował się z %1$d urządzeniem</item>
-        <item quantity="few">Ten telefon zsynchronizował się z %1$d urządzeniami</item>
-        <item quantity="many">Ten telefon zsynchronizował się z %1$d urządzeniami</item>
-        <item quantity="other">Ten telefon zsynchronizował się z %1$d urządzenia</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Ten telefon zsynchronizował się z innym urządzeniem.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Ten telefon zsynchronizował się z %1$d urządzeniem.</item>
+        <item quantity="few">Ten telefon zsynchronizował się z %1$d urządzeniami.</item>
+        <item quantity="many">Ten telefon zsynchronizował się z %1$d urządzeniami.</item>
+        <item quantity="other">Ten telefon zsynchronizował się z %1$d urządzenia.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Teraz</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

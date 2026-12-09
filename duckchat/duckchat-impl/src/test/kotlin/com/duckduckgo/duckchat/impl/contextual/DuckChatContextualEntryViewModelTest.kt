@@ -18,6 +18,7 @@ package com.duckduckgo.duckchat.impl.contextual
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.AIChatModel
@@ -71,7 +72,9 @@ class DuckChatContextualEntryViewModelTest {
     private val entryWideEvent: DuckAiEntryWideEvent = mock()
     private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
-    private val viewModel = DuckChatContextualEntryViewModel(
+    private val viewModel = createViewModel(BrowserMode.REGULAR)
+
+    private fun createViewModel(browserMode: BrowserMode) = DuckChatContextualEntryViewModel(
         store,
         duckChatPixels,
         modelManager,
@@ -81,6 +84,7 @@ class DuckChatContextualEntryViewModelTest {
         inputOutcomeTracker,
         entryWideEvent,
         duckChatFeature,
+        browserMode,
     )
 
     private val validContext = """{"title":"Example","url":"https://example.com","content":"some page content"}"""
@@ -223,6 +227,34 @@ class DuckChatContextualEntryViewModelTest {
             pageType = DuckChatPixelPageType.CONTEXTUAL,
             addressBarEntryPoint = null,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
+        )
+    }
+
+    @Test
+    fun whenSuggestionSubmittedInFireModeThenUnifiedInputPromptSubmittedPixelReportsFireMode() = runTest {
+        val viewModel = createViewModel(BrowserMode.FIRE)
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        verify(duckChatPixels).firePromptSubmitted(
+            selectedTool = "none",
+            modelId = "model-1",
+            reasoningEffort = "high",
+            hasImageAttachment = false,
+            hasFileAttachment = false,
+            hasText = true,
+            surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
+            defaultMode = null,
+            tabId = "tab-1",
+            pageType = DuckChatPixelPageType.CONTEXTUAL,
+            addressBarEntryPoint = null,
+            modelSource = null,
+            browserMode = BrowserMode.FIRE,
         )
     }
 
@@ -250,6 +282,7 @@ class DuckChatContextualEntryViewModelTest {
             pageType = DuckChatPixelPageType.CONTEXTUAL,
             addressBarEntryPoint = null,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
     }
 
@@ -278,6 +311,7 @@ class DuckChatContextualEntryViewModelTest {
             pageType = DuckChatPixelPageType.CONTEXTUAL,
             addressBarEntryPoint = null,
             modelSource = null,
+            browserMode = BrowserMode.REGULAR,
         )
     }
 
@@ -345,6 +379,7 @@ class DuckChatContextualEntryViewModelTest {
             pageType = DuckChatPixelPageType.CONTEXTUAL,
             addressBarEntryPoint = null,
             modelSource = modelSource,
+            browserMode = BrowserMode.REGULAR,
         )
     }
 
@@ -370,6 +405,7 @@ class DuckChatContextualEntryViewModelTest {
             pageType = any(),
             addressBarEntryPoint = anyOrNull(),
             modelSource = anyOrNull(),
+            browserMode = any(),
         )
     }
 

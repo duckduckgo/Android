@@ -17,6 +17,7 @@
 package com.duckduckgo.app.browser.tabs.transition
 
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
@@ -37,14 +38,18 @@ suspend fun Window.capturePicture(timeoutMs: Long = PICTURE_WAIT_MS): Bitmap? {
     val width = decorView.width
     val height = decorView.height
     if (width == 0 || height == 0) return null
-    val picture = createBitmap(width, height)
+    return copyPixels(srcRect = null, destination = createBitmap(width, height), timeoutMs = timeoutMs)
+}
+
+suspend fun Window.copyPixels(srcRect: Rect?, destination: Bitmap, timeoutMs: Long): Bitmap? {
     return withTimeoutOrNull(timeoutMs.milliseconds) {
         suspendCancellableCoroutine { continuation ->
             try {
                 PixelCopy.request(
-                    this@capturePicture,
-                    picture,
-                    { result -> if (continuation.isActive) continuation.resume(picture.takeIf { result == PixelCopy.SUCCESS }) },
+                    this@copyPixels,
+                    srcRect,
+                    destination,
+                    { result -> if (continuation.isActive) continuation.resume(destination.takeIf { result == PixelCopy.SUCCESS }) },
                     Handler(Looper.getMainLooper()),
                 )
             } catch (_: IllegalArgumentException) {

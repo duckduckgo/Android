@@ -22,8 +22,8 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
-import com.duckduckgo.pagetranslation.impl.language.LanguagePacks
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -38,7 +38,7 @@ import javax.inject.Inject
 @ContributesBinding(FragmentScope::class, binding = binding<LanguagePackDownloadPrompt>())
 class LanguagePackSheetPresenter @Inject constructor(
     private val attachedWebView: AttachedWebView,
-    private val languagePacks: LanguagePacks,
+    private val manifestStore: ModelsManifestStore,
 ) : LanguagePackDownloadPrompt {
     private var pending: PendingAnswer? = null
 
@@ -55,6 +55,7 @@ class LanguagePackSheetPresenter @Inject constructor(
     }
 
     override suspend fun confirmDownload(pair: LanguagePair): Boolean {
+        val sizeBytes = manifestStore.readManifest()?.getModel(pair)?.totalBytes
         val fragment = attachedWebView.webView?.let(::hostFragment) ?: return false
         val fragmentManager = fragment.childFragmentManager
         val canShow = fragment.isResumed && !fragmentManager.isStateSaved &&
@@ -62,7 +63,7 @@ class LanguagePackSheetPresenter @Inject constructor(
         if (!canShow) return false
 
         val answer = PendingAnswer(pair).also { pending = it }
-        LanguagePackSheetFragment.newInstance(pair, languagePacks.sizeBytes(pair)).show(fragmentManager, LanguagePackSheetFragment.TAG)
+        LanguagePackSheetFragment.newInstance(pair, sizeBytes).show(fragmentManager, LanguagePackSheetFragment.TAG)
         return try {
             answer.confirmed.await()
         } finally {

@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Lås upp enheten för att komma åt Sync &amp; Backup.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup har låsts</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Synka och säkerhetskopiera dina lösenord</string>
-    <string name="syncPromoSubtitlePasswords">Inget konto behövs. End-to-end-kryptering innebär att ingen annan än du kan se dina lösenord, inte ens vi.</string>
-
-    <string name="syncPromoTitleBookmarks">Synka och säkerhetskopiera dina bokmärken</string>
-    <string name="syncPromoSubtitleBookmarks">Inget konto behövs. End-to-end-kryptering innebär att ingen annan än du kan se dina bokmärken, inte ens vi.</string>
-
-    <string name="syncPromoPrimaryButton">Ställ in synk</string>
-    <string name="syncPromoSecondaryButton">Nej tack</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Skaffa DuckDuckGo på andra enheter</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Skaffa DuckDuckGo på andra enheter för att synkronisera med den här enheten</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Byt synkronisering</string>
     <string name="sync_dialog_switch_account_secondary_button">Avbryt</string>
     <string name="sync_dialog_switch_account_description">Den här enheten är redan synkroniserad. Är du säker på att du vill synkronisera den med en annan säkerhetskopia eller enhet? Att byta tar inte bort några data som redan har synkroniserats med den här enheten.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Synkronisera bokmärken mellan dina enheter</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Dölj</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Hämta webbläsare för dator</string>
@@ -214,7 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Skanna QR-kod för att synkronisera</string>
     <string name="sync_simplified_scanner_camera_header_body">Öppna <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo för dator</annotation></b>\n<annotation type="gap">\n</annotation>och gå till <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synkronisera med en annan enhet</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Öppna <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo för dator</annotation></b>\n<annotation type="gap">\n</annotation>gå till <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Öppna <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo för dator</annotation></b>\n<annotation type="gap">\n</annotation>gå till <b><annotation type="url">%1$s</annotation></b> för att få QR-koden.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Jag förstår</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo behöver komma åt din kamera.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Kamerabehörighet krävs för att skanna QR-koden.</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Lås upp enheten för att konfigurera Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Kom åt dina lösenord på mobil och dator.</string>
     <string name="sync_passwords_import_promo_title_label">Kom åt dina lösenord på mobilen och datorn.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Starta synkronisering</string>
-    <string name="sync_passwords_import_promo_title_toggle">Synka &amp; säkerhetskopiera dina lösenord mellan mobil och dator.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Kom åt dina bokmärken på mobilen och datorn.</string>
     <string name="sync_bookmarks_import_promo_title_label">Kom åt dina bokmärken på mobilen och datorn.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Starta synkronisering</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Synka &amp; säkerhetskopiera dina bokmärken på mobilen och datorn.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Synka och säkerhetskopiera dina bokmärken</string>
     <string name="sync_bookmarks_promo_message">End-to-end-krypterat. Ingen kan se dina bokmärken, inte ens vi.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Starta synkronisering</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Vill du även synkronisera bokmärken med din datorapp?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Synka och säkerhetskopiera dina lösenord</string>
     <string name="sync_passwords_promo_message">End-to-end-kryptering innebär att ingen annan än du kan se dina lösenord, inte ens vi.</string>
     <string name="sync_passwords_promo_primary_button_label">Starta synkronisering</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Vill du även synkronisera lösenord med din datorapp?</string>
@@ -362,10 +340,10 @@
     <!-- Device Activity and new synced device alerts -->
     <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Enhetsaktivitet</string>
     <string name="syncAuditLogListLabel">Enheter som senast synkroniserades eller togs bort:</string>
-    <string name="syncAuditLogError">Enhetsaktivitet är tillfälligt otillgänglig</string>
+    <string name="syncAuditLogErrorV2">Enhetsaktivitet är tillfälligt otillgänglig.</string>
     <string name="syncAuditLogLoadMoreError">Äldre aktivitet är tillfälligt otillgänglig. Tryck för att försöka igen.</string>
     <string name="syncAuditLogEmpty">Du har ingen aktivitet den senaste tiden</string>
-    <string name="syncAuditLogOnlyThisDevice" instruction="Shown in the device activity list when this device is the only device in the Sync account">Endast den här enheten är synkroniserad</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Endast den här enheten är synkroniserad.</string>
     <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Synkroniserad</string>
     <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Borttagen</string>
     <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
@@ -382,10 +360,10 @@
     <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nya synkroniserade enheter</string>
     <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Ny synkroniserad enhet</string>
     <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nya synkroniserade enheter</string>
-    <string name="syncNewLoginNotificationBodyOne" instruction="Text of a phone notification when one new device synced with this account">Den här telefonen har synkroniserats med en annan enhet</string>
-    <plurals name="syncNewLoginNotificationBodyMany" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
-        <item quantity="one">Den här telefonen har synkroniserats med %1$d enhet</item>
-        <item quantity="other">Den här telefonen har synkroniserats med %1$d enheter</item>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Den här telefonen har synkroniserats med en annan enhet.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Den här telefonen har synkroniserats med %1$d enhet.</item>
+        <item quantity="other">Den här telefonen har synkroniserats med %1$d enheter.</item>
     </plurals>
     <string name="syncAuditLogJustNow">Nyss</string>
     <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">

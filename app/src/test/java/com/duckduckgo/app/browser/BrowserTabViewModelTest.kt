@@ -79,6 +79,7 @@ import com.duckduckgo.app.browser.SSLErrorType.UNTRUSTED_HOST
 import com.duckduckgo.app.browser.SSLErrorType.WRONG_HOST
 import com.duckduckgo.app.browser.WebViewErrorResponse.BAD_URL
 import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION
+import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION_REFUSED
 import com.duckduckgo.app.browser.WebViewErrorResponse.LOADING
 import com.duckduckgo.app.browser.WebViewErrorResponse.OMITTED
 import com.duckduckgo.app.browser.WebViewErrorResponse.SSL_PROTOCOL_ERROR
@@ -276,6 +277,7 @@ import com.duckduckgo.app.trackerdetection.model.TrackerStatus
 import com.duckduckgo.app.trackerdetection.model.TrackerType
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.app.usage.search.SearchCountDao
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutPrompt
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.autoconsent.api.AutoconsentResult
 import com.duckduckgo.autoconsent.impl.pixels.AutoConsentPixel
@@ -330,6 +332,7 @@ import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
@@ -396,6 +399,7 @@ import com.duckduckgo.voice.api.VoiceSearchAvailabilityPixelLogger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -508,6 +512,9 @@ class BrowserTabViewModelTest {
     private val mockFaviconManager: FaviconManager = mock()
 
     private val mockAddToHomeCapabilityDetector: AddToHomeCapabilityDetector = mock()
+    private val mockYouTubeShortcutPrompt: YouTubeShortcutPrompt = mock {
+        onBlocking { claimPromptFor(any()) } doReturn false
+    }
 
     private val mockDismissedCtaDao: DismissedCtaDao = mock()
 
@@ -792,6 +799,7 @@ class BrowserTabViewModelTest {
     private val mockBadUrlErrorPageWideEvent: BadUrlErrorPageWideEvent = mock()
     private val mockDuckAiEntryCallback: DuckAiEntryCallback = mock()
     private val mockDuckAiSessionCallback: DuckAiSessionCallback = mock()
+    private val mockDuckAiAskActions: DuckAiAskActions = mock()
     private val mockBrowserMenuAcknowledgement: BrowserMenuAcknowledgement = mock()
     private val appMenuHighlight = MutableStateFlow(false)
     private val tabMenuHighlights = mapOf("abc" to MutableStateFlow(false), "other" to MutableStateFlow(false))
@@ -834,7 +842,6 @@ class BrowserTabViewModelTest {
 
             fakeRememberDesktopModeFeature.self().setRawStoredState(State(enable = true))
 
-            fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = true))
             fakeCustomTabsFeature.handleTrustedCallersNonHttpLinks().setRawStoredState(State(enable = true))
 
             whenever(mockDuckChatJSHelper.enrichPageContextIfPossible(any(), any())).thenAnswer { it.getArgument<String>(1) }
@@ -1163,6 +1170,8 @@ class BrowserTabViewModelTest {
                 suggestQueryTimingProvider = object : SuggestQueryTimingProvider {
                     override fun timing(): SuggestQueryTiming? = suggestQueryTiming
                 },
+                youTubeShortcutPrompt = mockYouTubeShortcutPrompt,
+                duckAiAskActions = mockDuckAiAskActions,
             )
 
         if (loadData) {
@@ -1319,6 +1328,21 @@ class BrowserTabViewModelTest {
 
             assertCommandIssued<Command.DropAddressBarFocus>()
             verify(mockReturnSessionLandingListener).onLandingFocusCaptured(focused = false)
+        }
+
+    @Test
+    fun whenOmnibarTypeSplitAndInputModeTargetArmedThenKeyboardShownAgain() =
+        runTest {
+            testee.browserViewState.value = browserViewState().copy(browserShowing = false)
+            whenever(mockSettingsDataStore.omnibarType).thenReturn(OmnibarType.SPLIT)
+            testee.onViewVisible()
+            testee.onViewVisible()
+
+            testee.armInputModeTarget(InputMode.SEARCH)
+            testee.onViewVisible()
+
+            // Shown the first time and again for the armed target; the visit in between dropped focus.
+            assertCommandIssuedTimes<ShowKeyboard>(2)
         }
 
     @Test
@@ -3081,7 +3105,7 @@ class BrowserTabViewModelTest {
             testee.willOverrideUrl("https://example.com/doc.pdf")
             testee.onMainFrameNavigationDecided(true)
             whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
-            whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR))
+            whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
                 .thenReturn(PdfDownloadResult.Success(Uri.parse("file:///cache/doc.pdf")))
 
             testee.requestFileDownload(mockWebView, "https://example.com/doc.pdf", null, "application/pdf", true, false)
@@ -4864,6 +4888,52 @@ class BrowserTabViewModelTest {
         testee.onLongPressRequiredAction(target, RequiredAction.OpenInFireTab("https://example.com"))
 
         verify(mockDuckAiSessionCallback, never()).onExitIntent(any(), any())
+    }
+
+    @Test
+    fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageThenImageIsAskedAboutAndNoSnackbarShown() = runTest {
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any())).thenReturn(true)
+        val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+
+        val handled = testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
+
+        assertTrue(handled)
+        verify(mockDuckAiAskActions).askAboutImage("https://example.com/image.png", false)
+        assertCommandNotIssued<Command.ShowSnackbar>()
+    }
+
+    @Test
+    fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageAndImageNotAttachedThenSnackbarShown() = runTest {
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any())).thenReturn(false)
+        val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+
+        testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
+
+        assertCommandIssued<Command.ShowSnackbar> {
+            assertEquals(R.string.askDuckAiAboutImageFailed, textResId)
+        }
+    }
+
+    @Test
+    fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageTwiceThenFirstAskIsCancelled() = runTest {
+        var firstAskCancelled = false
+        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/first.png", false)).doSuspendableAnswer {
+            try {
+                awaitCancellation()
+            } finally {
+                firstAskCancelled = true
+            }
+        }
+        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/second.png", false)).thenReturn(true)
+        val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+
+        testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/first.png"))
+        assertFalse(firstAskCancelled)
+        testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/second.png"))
+
+        assertTrue(firstAskCancelled)
+        verify(mockDuckAiAskActions).askAboutImage("https://example.com/second.png", false)
+        assertCommandNotIssued<Command.ShowSnackbar>()
     }
 
     @Test
@@ -7569,22 +7639,6 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenAppLinkClickedInCustomTabAndHandleTrustedCallersDisabledThenAlwaysOpenDirectlyEvenWhenPromptEnabled() {
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(false)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
-        appLinkCaptor.lastValue.invoke()
-        assertCommandIssued<Command.OpenAppLink> {
-            assertFalse(leaveTabOnLaunch)
-        }
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
     fun whenAppLinkClickedInCustomTabWithNoSessionButMatchingReferrerThenOpenDirectlyWithoutPrompt() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
@@ -7699,20 +7753,6 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenAskSettingAndTrustedCallerFlagsOffAndNoSessionAndGesturedAppLinkResolvesToReferrerAppThenLegacyPathOpensAppLinkWithoutPrompt() {
-        delegateAppLinksHandlerToRealImplementation()
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        setTrustedCallerFlags(enabled = false)
-        val appLink = appLinkResolvingTo("com.example.origin")
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = null, referrerPackage = "com.example.origin")
-
-        testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = true)
-
-        assertCommandIssued<Command.OpenAppLink>()
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
     fun whenCustomTabHasSessionAndAppLinkResolvesToClientAppThenAppLinkOpenedWithoutGesture() {
         delegateAppLinksHandlerToRealImplementation()
         val appLink = appLinkResolvingTo("com.example.origin")
@@ -7782,34 +7822,6 @@ class BrowserTabViewModelTest {
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.origin", referrerPackage = null)
 
         testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = false)
-
-        assertCommandNotIssued<Command.OpenAppLink>()
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
-    fun whenAskSettingAndTrustedCallerFlagsOffAndGesturedAppLinkResolvesToDifferentAppThanClientThenLegacyPathOpensAppLinkWithoutPrompt() {
-        delegateAppLinksHandlerToRealImplementation()
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        setTrustedCallerFlags(enabled = false)
-        val appLink = appLinkResolvingTo("com.google.android.youtube")
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.origin", referrerPackage = null)
-
-        testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = true)
-
-        assertCommandIssued<Command.OpenAppLink>()
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
-    fun whenNeverSettingAndTrustedCallerFlagsOffAndGesturedAppLinkResolvesToDifferentAppThanClientThenLegacyPathDoesNotOpenAppLink() {
-        delegateAppLinksHandlerToRealImplementation(appLinksEnabled = false)
-        setAppLinksSettingNever()
-        setTrustedCallerFlags(enabled = false)
-        val appLink = appLinkResolvingTo("com.google.android.youtube")
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.origin", referrerPackage = null)
-
-        testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = true)
 
         assertCommandNotIssued<Command.OpenAppLink>()
         assertCommandNotIssued<Command.ShowAppLinkPrompt>()
@@ -8212,7 +8224,6 @@ class BrowserTabViewModelTest {
 
     private fun setTrustedCallerFlags(enabled: Boolean) {
         val state = State(enable = enabled)
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(state)
         fakeCustomTabsFeature.handleTrustedCallersNonHttpLinks().setRawStoredState(state)
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(state)
         fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(state)
@@ -8288,21 +8299,6 @@ class BrowserTabViewModelTest {
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
         // The launch carve-out must receive only the verified (session) package, never the referrer fallback.
         verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), any(), any(), any(), appLinkCaptor.capture())
-    }
-
-    @Test
-    fun whenAppLinkClickedInCustomTabAndHandleTrustedCallersDisabledThenCloseTabFeatureIsInertEvenForTrustedCaller() {
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(State(enable = true))
-        val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
-        whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(true)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
-        appLinkCaptor.lastValue.invoke()
-        assertCommandIssued<Command.OpenAppLink> {
-            assertFalse(leaveTabOnLaunch)
-        }
     }
 
     @Test
@@ -8417,19 +8413,6 @@ class BrowserTabViewModelTest {
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = true))
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         whenever(mockAppLinksHandler.isTrustedCaller(urlType, "com.example.app")).thenReturn(false)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-
-        testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(false), any())
-    }
-
-    @Test
-    fun whenHandleAppLinkCalledInCustomTabWithNeverAndTrustedCallersDisabledThenHandlerMayNotOverride() {
-        whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(false)
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = true))
-        val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
 
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
@@ -8616,20 +8599,6 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenHandleNonHttpAppLinkCalledWithNeverAndTrustedCallersDisabledThenNavigateToFallback() {
-        whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(false)
-        fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = true))
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        val urlType = SpecialUrlDetector.UrlType.NonHttpAppLink("example://details", Intent(), exampleUrl)
-
-        assertTrue(testee.handleNonHttpAppLink(urlType, hasGesture = false))
-
-        assertCommandNotIssued<Command.HandleNonHttpAppLink>()
-        assertCommandIssued<NavigationCommand.Navigate> { assertEquals(exampleUrl, url) }
-    }
-
-    @Test
     fun whenHandleNonHttpAppLinkCalledWithNeverAndOverrideDisabledThenNavigateToFallback() {
         whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(false)
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = false))
@@ -8727,19 +8696,6 @@ class BrowserTabViewModelTest {
         assertCommandIssued<Command.HandleNonHttpAppLink> {
             assertNull(this.trustedCallerPackage)
             assertTrue(this.showConfirmation)
-        }
-    }
-
-    @Test
-    fun whenHandleNonHttpAppLinkCalledInCustomTabAndHandleTrustedCallersDisabledThenNoTrustedCallerPackageForwarded() {
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(true)
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        val urlType = SpecialUrlDetector.UrlType.NonHttpAppLink("example://details", Intent(), exampleUrl)
-        assertTrue(testee.handleNonHttpAppLink(urlType, hasGesture = false))
-        assertCommandIssued<Command.HandleNonHttpAppLink> {
-            assertNull(this.trustedCallerPackage)
         }
     }
 
@@ -10189,6 +10145,44 @@ class BrowserTabViewModelTest {
             ) { "someUrl" }
 
             verify(mockTabPageContextRepository, never()).storePageContext(anyString(), anyString(), anyString())
+        }
+
+    @Test
+    fun whenPageFinishedAndYouTubeShortcutPromptClaimedThenShowYouTubeShortcutPromptCommandIssued() =
+        runTest {
+            givenCurrentSite("https://m.youtube.com")
+            whenever(mockYouTubeShortcutPrompt.claimPromptFor("https://m.youtube.com")).thenReturn(true)
+
+            testee.pageFinished(mockWebView, WebViewNavigationState(mockStack, 100), "https://m.youtube.com")
+
+            assertCommandIssued<Command.ShowYouTubeShortcutPrompt>()
+        }
+
+    @Test
+    fun whenPageFinishedAndYouTubeShortcutPromptNotClaimedThenShowYouTubeShortcutPromptCommandNotIssued() =
+        runTest {
+            givenCurrentSite("https://example.com")
+            whenever(mockYouTubeShortcutPrompt.claimPromptFor(any())).thenReturn(false)
+
+            testee.pageFinished(mockWebView, WebViewNavigationState(mockStack, 100), "https://example.com")
+
+            assertCommandNotIssued<Command.ShowYouTubeShortcutPrompt>()
+        }
+
+    @Test
+    fun whenYouTubeShortcutAddClickedThenAddHomeShortcutCommandIssuedForYouTube() =
+        runTest {
+            val bitmap: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.RGB_565)
+            whenever(mockFaviconManager.loadFromDisk(any(), any())).thenReturn(bitmap)
+            loadUrl("https://m.youtube.com/watch?v=abc", "YouTube")
+
+            testee.onYouTubeShortcutAddClicked()
+
+            assertCommandIssued<Command.AddHomeShortcut> {
+                assertEquals(bitmap, this.icon)
+                assertEquals("https://m.youtube.com", this.url)
+                assertEquals("YouTube", this.title)
+            }
         }
 
     @Test
@@ -12020,6 +12014,16 @@ class BrowserTabViewModelTest {
         testee.onPageCommitVisible(WebViewNavigationState(mockStack, 50), NEW_SITE)
 
         assertEquals(CONNECTION, browserViewState().browserError)
+    }
+
+    @Test
+    fun whenConnectionRefusedErrorReceivedThenErrorPageIsShown() {
+        testee.onReceivedError(CONNECTION_REFUSED, NEW_SITE, "ERROR_CONNECT")
+
+        assertEquals(CONNECTION_REFUSED, browserViewState().browserError)
+        assertCommandIssued<Command.WebViewError> {
+            assertEquals(CONNECTION_REFUSED, errorType)
+        }
     }
 
     @Test
@@ -15147,6 +15151,24 @@ class BrowserTabViewModelTest {
         }
 
     @Test
+    fun whenDefaultModelSettingsRequestedThenModelSelectionSettingsEventEmittedWithoutPixel() = runTest {
+        val expectedEvent = SubscriptionEventData(
+            featureName = "aiChat",
+            subscriptionName = "submitOpenSettingsAction",
+            params = JSONObject(),
+        )
+        whenever(mockDuckChatJSHelper.onNativeAction(NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS)).thenReturn(expectedEvent)
+
+        testee.onDefaultModelSettingsRequested()
+
+        testee.subscriptionEventDataFlow.test {
+            assertEquals("submitOpenSettingsAction", awaitItem().subscriptionName)
+            cancelAndIgnoreRemainingEvents()
+        }
+        verify(mockPixel, never()).fire(DuckChatPixelName.DUCK_CHAT_DUCK_AI_SETTINGS_TAPPED)
+    }
+
+    @Test
     fun whenCustomizeResponsesClickedThenSubscriptionEventEmitted() = runTest {
         val expectedEvent = SubscriptionEventData(
             featureName = "aiChat",
@@ -15963,7 +15985,7 @@ class BrowserTabViewModelTest {
 
         assertEquals(uri, browserViewState().currentPdfCachedUri)
         verify(pdfPageContextRegistry).show(any(), eq(uri), eq("restored.pdf"), eq(url))
-        verify(mockInlinePdfHandler, never()).downloadToCache(any(), any(), any())
+        verify(mockInlinePdfHandler, never()).downloadToCache(any(), any(), any(), any())
     }
 
     @Test
@@ -15977,7 +15999,7 @@ class BrowserTabViewModelTest {
         assertTrue(testee.restorePdfPageContext(uri, "large.pdf", url))
 
         assertEquals(uri, browserViewState().currentPdfCachedUri)
-        verify(mockInlinePdfHandler, never()).downloadToCache(any(), any(), any())
+        verify(mockInlinePdfHandler, never()).downloadToCache(any(), any(), any(), any())
     }
 
     @Test
@@ -15988,13 +16010,13 @@ class BrowserTabViewModelTest {
         whenever(pdfPageContextProvider.getMetadata(any())).thenReturn(
             PdfPageContext("restored.pdf", url, PdfPageContext.Status.UNAVAILABLE, mock()),
         )
-        whenever(mockInlinePdfHandler.downloadToCache(url, forceRefresh = true, browserMode = BrowserMode.REGULAR))
+        whenever(mockInlinePdfHandler.downloadToCache(url, forceRefresh = true, browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Success(replacementUri))
         clearInvocations(mockCommandObserver)
 
         assertFalse(testee.restorePdfPageContext(missingUri, "restored.pdf", url))
 
-        verify(mockInlinePdfHandler).downloadToCache(url, forceRefresh = true, browserMode = BrowserMode.REGULAR)
+        verify(mockInlinePdfHandler).downloadToCache(url, forceRefresh = true, browserMode = BrowserMode.REGULAR, isDesktop = false)
         assertCommandIssued<Command.ShowPdfInTab> {
             assertEquals(replacementUri, cachedFileUri)
         }
@@ -16008,7 +16030,7 @@ class BrowserTabViewModelTest {
         whenever(pdfPageContextProvider.getMetadata(any())).thenReturn(
             PdfPageContext("restored.pdf", url, PdfPageContext.Status.UNAVAILABLE, mock()),
         )
-        whenever(mockInlinePdfHandler.downloadToCache(url, forceRefresh = true, browserMode = BrowserMode.REGULAR))
+        whenever(mockInlinePdfHandler.downloadToCache(url, forceRefresh = true, browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Failure(PdfErrorType.IO_ERROR))
         clearInvocations(mockCommandObserver, pdfPageContextRegistry)
 
@@ -16031,7 +16053,7 @@ class BrowserTabViewModelTest {
         assertFalse(testee.restorePdfPageContext(uri, "stale.pdf", url))
 
         assertCommandNotIssued<Command.ShowPdfInTab>()
-        verify(mockInlinePdfHandler, never()).downloadToCache(any(), any(), any())
+        verify(mockInlinePdfHandler, never()).downloadToCache(any(), any(), any(), any())
     }
 
     @Test
@@ -16046,7 +16068,7 @@ class BrowserTabViewModelTest {
         assertFalse(testee.restorePdfPageContext(uri, "local.pdf", url))
 
         assertCommandNotIssued<Command.ShowPdfInTab>()
-        verify(mockInlinePdfHandler, never()).downloadToCache(any(), any(), any())
+        verify(mockInlinePdfHandler, never()).downloadToCache(any(), any(), any(), any())
         verify(pdfPageContextRegistry, never()).hide(any())
     }
 
@@ -16065,7 +16087,7 @@ class BrowserTabViewModelTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val testUri = Uri.parse("file:///cache/test.pdf")
         whenever(
-            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Success(testUri))
         val webView: WebView = mock()
 
@@ -16081,7 +16103,7 @@ class BrowserTabViewModelTest {
     fun whenPdfDownloadToCacheFailsThenFallbackToStandardDownload() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         whenever(
-            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Failure(PdfErrorType.UNKNOWN))
         val webView: WebView = mock()
 
@@ -16095,7 +16117,7 @@ class BrowserTabViewModelTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val testUri = Uri.parse("file:///cache/test.pdf")
         whenever(
-            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Success(testUri))
         val webView: WebView = mock()
 
@@ -16109,7 +16131,7 @@ class BrowserTabViewModelTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val testUri = Uri.parse("file:///cache/test.pdf")
         whenever(
-            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Success(testUri))
         val webView: WebView = mock()
 
@@ -16123,7 +16145,7 @@ class BrowserTabViewModelTest {
     fun whenPdfDownloadFailsThenLoadingStateIsReset() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         whenever(
-            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Failure(PdfErrorType.UNKNOWN))
         val webView: WebView = mock()
 
@@ -16153,7 +16175,7 @@ class BrowserTabViewModelTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val testUri = Uri.parse("file:///cache/test.pdf")
         whenever(
-            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Success(testUri))
         val webView: WebView = mock()
 
@@ -16177,7 +16199,9 @@ class BrowserTabViewModelTest {
     fun whenPdfDownloadInProgressAndUserNavigatesAwayThenShowPdfNotEmitted() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         // Return COROUTINE_SUSPENDED to simulate a long-running download that never completes
-        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR)).thenAnswer {
+        whenever(
+            mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false),
+        ).thenAnswer {
             COROUTINE_SUSPENDED
         }
         val webView: WebView = mock()
@@ -16202,10 +16226,12 @@ class BrowserTabViewModelTest {
 
         // First download hangs forever; second resolves immediately. ConflatedJob should
         // ensure only the second one's command is emitted.
-        whenever(mockInlinePdfHandler.downloadToCache(urlA, browserMode = BrowserMode.REGULAR)).thenAnswer {
+        whenever(mockInlinePdfHandler.downloadToCache(urlA, browserMode = BrowserMode.REGULAR, isDesktop = false)).thenAnswer {
             COROUTINE_SUSPENDED
         }
-        whenever(mockInlinePdfHandler.downloadToCache(urlB, browserMode = BrowserMode.REGULAR)).thenReturn(PdfDownloadResult.Success(uriB))
+        whenever(
+            mockInlinePdfHandler.downloadToCache(urlB, browserMode = BrowserMode.REGULAR, isDesktop = false),
+        ).thenReturn(PdfDownloadResult.Success(uriB))
         val webView: WebView = mock()
 
         testee.requestFileDownload(webView, urlA, null, "application/pdf", true, false)
@@ -16223,7 +16249,9 @@ class BrowserTabViewModelTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val url = "https://example.com/doc.pdf"
         val cachedUri = Uri.parse("file:///cache/doc.pdf")
-        whenever(mockInlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR)).thenReturn(PdfDownloadResult.Success(cachedUri))
+        whenever(
+            mockInlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false),
+        ).thenReturn(PdfDownloadResult.Success(cachedUri))
         whenever(mockInlinePdfHandler.extractFileName(url)).thenReturn("doc.pdf")
         val webView: WebView = mock()
 
@@ -16238,7 +16266,7 @@ class BrowserTabViewModelTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val url = "https://example.com/doc.pdf"
         whenever(
-            mockInlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Success(Uri.parse("file:///cache/doc.pdf")))
         whenever(mockInlinePdfHandler.extractFileName(url)).thenReturn("doc.pdf")
         testee.browserViewState.value = browserViewState().copy(
@@ -16269,7 +16297,7 @@ class BrowserTabViewModelTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val url = "https://example.com/doc.pdf"
         whenever(
-            mockInlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Success(Uri.parse("file:///cache/doc.pdf")))
         whenever(mockInlinePdfHandler.extractFileName(url)).thenReturn("doc.pdf")
         testee.browserViewState.value = browserViewState().copy(
@@ -16286,7 +16314,7 @@ class BrowserTabViewModelTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val url = "https://example.com/doc.pdf"
         val certificate: SslCertificate = mock()
-        whenever(mockInlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR))
+        whenever(mockInlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Success(Uri.parse("file:///cache/doc.pdf"), certificate))
         whenever(mockInlinePdfHandler.extractFileName(url)).thenReturn("doc.pdf")
 
@@ -16299,7 +16327,7 @@ class BrowserTabViewModelTest {
     fun whenPdfDownloadHasNoCertificateThenSiteCertificateRemainsNull() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val url = "https://example.com/doc.pdf"
-        whenever(mockInlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR))
+        whenever(mockInlinePdfHandler.downloadToCache(url, browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Success(Uri.parse("file:///cache/doc.pdf"), certificate = null))
         whenever(mockInlinePdfHandler.extractFileName(url)).thenReturn("doc.pdf")
 
@@ -16324,7 +16352,7 @@ class BrowserTabViewModelTest {
     fun whenPdfReopenedAfterUserAllowListedThenShieldShowsUnprotected() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val pdfUrl = "https://www.example.com/doc.pdf"
-        whenever(mockInlinePdfHandler.downloadToCache(pdfUrl, browserMode = BrowserMode.REGULAR))
+        whenever(mockInlinePdfHandler.downloadToCache(pdfUrl, browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Success(Uri.parse("file:///cache/doc.pdf")))
         whenever(mockInlinePdfHandler.extractFileName(pdfUrl)).thenReturn("doc.pdf")
         // Domain is already in the user allow list (user disabled protection in a previous session).
@@ -16365,13 +16393,13 @@ class BrowserTabViewModelTest {
             currentPdfFileName = "doc.pdf",
         )
         whenever(
-            mockInlinePdfHandler.downloadToCache(pdfUrl, forceRefresh = true, browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache(pdfUrl, forceRefresh = true, browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Success(refreshedUri))
 
         testee.onRefreshRequested(triggeredByUser = true)
         advanceUntilIdle()
 
-        verify(mockInlinePdfHandler).downloadToCache(pdfUrl, forceRefresh = true, browserMode = BrowserMode.REGULAR)
+        verify(mockInlinePdfHandler).downloadToCache(pdfUrl, forceRefresh = true, browserMode = BrowserMode.REGULAR, isDesktop = false)
         verify(mockCommandObserver, atLeastOnce()).onChanged(commandCaptor.capture())
         val lastShowPdf = commandCaptor.allValues.filterIsInstance<Command.ShowPdfInTab>().last()
         assertEquals(pdfUrl, lastShowPdf.url)
@@ -16388,7 +16416,7 @@ class BrowserTabViewModelTest {
         advanceUntilIdle()
 
         assertCommandIssued<NavigationCommand.Refresh>()
-        verify(mockInlinePdfHandler, never()).downloadToCache(any(), eq(true), any())
+        verify(mockInlinePdfHandler, never()).downloadToCache(any(), eq(true), any(), any())
     }
 
     @Test
@@ -16401,7 +16429,7 @@ class BrowserTabViewModelTest {
             currentPdfFileName = "doc.pdf",
         )
         whenever(
-            mockInlinePdfHandler.downloadToCache(pdfUrl, forceRefresh = true, browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache(pdfUrl, forceRefresh = true, browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Failure(PdfErrorType.IO_ERROR))
 
         testee.onRefreshRequested(triggeredByUser = true)
@@ -16647,7 +16675,7 @@ class BrowserTabViewModelTest {
     fun whenPdfRenderedInlineThenAllThreeOpenedPixelsFire() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val testUri = Uri.parse("file:///cache/doc.pdf")
-        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR))
+        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Success(testUri))
 
         testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
@@ -16660,7 +16688,7 @@ class BrowserTabViewModelTest {
     @Test
     fun whenPdfDownloadFailsWithIoErrorThenRenderFailurePixelFiresWithErrorType() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
-        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR))
+        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Failure(PdfErrorType.IO_ERROR))
 
         testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
@@ -16671,7 +16699,7 @@ class BrowserTabViewModelTest {
     @Test
     fun whenPdfDownloadFailsWithUnknownThenRenderFailurePixelFiresWithUnknownErrorType() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
-        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR))
+        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Failure(PdfErrorType.UNKNOWN))
 
         testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
@@ -16711,7 +16739,7 @@ class BrowserTabViewModelTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val testUri = Uri.parse("file:///cache/test.pdf")
         whenever(
-            mockInlinePdfHandler.downloadToCache("https://example.com/test.pdf", browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache("https://example.com/test.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Success(testUri))
         whenever(mockInlinePdfHandler.extractFileName("https://example.com/test.pdf")).thenReturn("test.pdf")
 
@@ -16727,7 +16755,7 @@ class BrowserTabViewModelTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val testUri = Uri.parse("file:///cache/test.pdf")
         whenever(
-            mockInlinePdfHandler.downloadToCache("https://example.com/test.pdf", browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache("https://example.com/test.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Success(testUri))
         whenever(mockInlinePdfHandler.extractFileName("https://example.com/test.pdf")).thenReturn("test.pdf")
 
@@ -16741,7 +16769,7 @@ class BrowserTabViewModelTest {
     fun whenInlinePdfDownloadFailsThenTooltipCommandIsNotEmittedAndStoreIsNotIncremented() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         whenever(
-            mockInlinePdfHandler.downloadToCache("https://example.com/test.pdf", browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache("https://example.com/test.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Failure(PdfErrorType.IO_ERROR))
 
         testee.requestFileDownload(mock(), "https://example.com/test.pdf", null, "application/pdf", true, false)
@@ -16757,7 +16785,7 @@ class BrowserTabViewModelTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val testUri = Uri.parse("file:///cache/test.pdf")
         whenever(
-            mockInlinePdfHandler.downloadToCache("https://example.com/test.pdf", browserMode = BrowserMode.REGULAR),
+            mockInlinePdfHandler.downloadToCache("https://example.com/test.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false),
         ).thenReturn(PdfDownloadResult.Success(testUri))
         whenever(mockInlinePdfHandler.extractFileName("https://example.com/test.pdf")).thenReturn("test.pdf")
 
@@ -17197,7 +17225,7 @@ class BrowserTabViewModelTest {
         whenever(pdfPageContextResolver.getMetadata(any())).thenReturn(null)
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         val uri = Uri.parse("file:///cache/document.pdf")
-        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/document.pdf", browserMode = BrowserMode.REGULAR))
+        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/document.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Success(uri))
 
         testee.requestFileDownload(mock(), "https://example.com/document.pdf", null, "application/pdf", true, false)
@@ -17213,7 +17241,7 @@ class BrowserTabViewModelTest {
         val metadata = DuckAiPdfMetadata("document.pdf", "https://example.com/document.pdf", DuckAiPdfMetadata.Availability.AVAILABLE)
         whenever(pdfPageContextResolver.getMetadata(any())).thenReturn(metadata)
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
-        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/document.pdf", browserMode = BrowserMode.REGULAR))
+        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/document.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Success(Uri.parse("file:///cache/document.pdf")))
 
         testee.requestFileDownload(mock(), "https://example.com/document.pdf", null, "application/pdf", true, false)
