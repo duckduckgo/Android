@@ -215,11 +215,11 @@ class ReadSyncCodeActivity : DuckDuckGoActivity(), DisplayQrCodeFragment.Host {
             tab.text = getString(
                 when (pages[position]) {
                     Page.SCANNER -> when {
-                        hasThreeTabs -> R.string.sync_simplified_scanner_camera_tab_label_v3
+                        hasThreeTabs -> R.string.sync_simplified_scanner_camera_tab_label_v2
                         else -> R.string.sync_simplified_scanner_camera_tab_label
                     }
                     Page.MANUAL_ENTRY -> when {
-                        hasThreeTabs -> R.string.sync_simplified_scanner_manual_entry_tab_label_v3
+                        hasThreeTabs -> R.string.sync_simplified_scanner_manual_entry_tab_label_v2
                         else -> R.string.sync_simplified_scanner_manual_entry_tab_label
                     }
                     Page.QR_CODE -> R.string.sync_simplified_qr_code_screen_title_v2

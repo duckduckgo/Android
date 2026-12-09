@@ -154,7 +154,7 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
         }
         if (!syncPairingUrlFeature.isEnabled) return
         val body = if (hasQrCodeTab) {
-            R.string.sync_simplified_scanner_camera_header_body_pairing_url_v4
+            R.string.sync_simplified_scanner_camera_header_body_pairing_url_v3
         } else {
             R.string.sync_simplified_scanner_camera_header_body_pairing_url_v2
         }
