@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.pixels
 
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType
+import com.duckduckgo.pagetranslation.impl.engine.EngineTemperature
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.PackTransferResult
 import com.duckduckgo.pagetranslation.impl.manifest.ManifestFetchResult
@@ -104,15 +105,15 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
         fire(PageTranslationPixelNames.DOWNLOAD_COMPLETED, pair, mapOf("duration" to bucket(duration.inWholeSeconds, 0, 2, 5, 10, 30, 60)))
     }
 
-    fun viewportTranslated(pair: LanguagePair, duration: Duration, engine: String, units: Int) {
+    fun viewportTranslated(pair: LanguagePair, duration: Duration, engine: EngineTemperature, units: Int) {
         fire(
             PageTranslationPixelNames.VIEWPORT_TRANSLATED,
             pair,
-            mapOf("duration" to bucket(duration.inWholeSeconds, 0, 1, 2, 3, 5, 10), "engine" to engine, "units" to unitsBucket(units)),
+            mapOf("duration" to bucket(duration.inWholeSeconds, 0, 1, 2, 3, 5, 10), "engine" to engine.pixelValue, "units" to unitsBucket(units)),
         )
     }
 
-    fun pageTranslated(pair: LanguagePair, duration: Duration, engine: String, units: Int, written: Int) {
+    fun pageTranslated(pair: LanguagePair, duration: Duration, engine: EngineTemperature, units: Int, written: Int) {
         val coverage = when {
             written == units -> "100"
             written.toLong() * 100 >= units.toLong() * 90 -> "90-100"
@@ -123,7 +124,7 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
             pair,
             mapOf(
                 "duration" to bucket(duration.inWholeSeconds, 0, 5, 10, 20, 30, 60),
-                "engine" to engine,
+                "engine" to engine.pixelValue,
                 "units" to unitsBucket(units),
                 "coverage" to coverage,
             ),
