@@ -574,7 +574,6 @@ class RealSubscriptionsManagerTest {
 
     @Test
     fun whenPurchaseConfirmedThenEveryAssignedExperimentIsSentToBackend() = runTest {
-        givenSubscriptionConcurrentExperimentsEnabled(true)
         givenUserIsSignedIn()
         givenSubscriptionSucceedsWithoutEntitlements(status = "Expired")
         givenConfirmPurchaseSucceeds()
@@ -615,7 +614,6 @@ class RealSubscriptionsManagerTest {
 
     @Test
     fun whenFreeTrialPurchaseConfirmedThenEnrollsOnboardingExperimentAsFreeTrialBeforeConfirm() = runTest {
-        givenSubscriptionConcurrentExperimentsEnabled(true)
         givenUserIsSignedIn()
         givenSubscriptionSucceedsWithoutEntitlements(status = "Expired")
         givenConfirmPurchaseSucceeds()
@@ -644,7 +642,6 @@ class RealSubscriptionsManagerTest {
 
     @Test
     fun whenPaidPurchaseConfirmedThenEnrollsOnboardingExperimentAsPaidBeforeConfirm() = runTest {
-        givenSubscriptionConcurrentExperimentsEnabled(true)
         givenUserIsSignedIn()
         givenSubscriptionSucceedsWithoutEntitlements(status = "Expired")
         givenConfirmPurchaseSucceeds()
@@ -672,48 +669,7 @@ class RealSubscriptionsManagerTest {
     }
 
     @Test
-    fun whenPurchaseConfirmedWithConcurrentExperimentsDisabledThenLegacyFieldsAreSent() = runTest {
-        givenSubscriptionConcurrentExperimentsEnabled(false)
-        givenUserIsSignedIn()
-        givenSubscriptionSucceedsWithoutEntitlements(status = "Expired")
-        givenConfirmPurchaseSucceeds()
-        givenV2AccessTokenRefreshSucceeds()
-
-        val purchaseStateFlow: MutableSharedFlow<PurchaseState> = MutableSharedFlow()
-        whenever(playBillingManager.purchaseState).thenReturn(purchaseStateFlow)
-
-        subscriptionsManager.currentPurchaseState.test {
-            purchase(
-                experiments = listOf(
-                    Experiment(name = "experimentOne", cohort = "control"),
-                    Experiment(name = "experimentTwo", cohort = "treatment"),
-                ),
-                legacyExperiment = Experiment(name = "legacyExperiment", cohort = "legacyCohort"),
-            )
-            assertTrue(awaitItem() is CurrentPurchase.PreFlowInProgress)
-            assertTrue(awaitItem() is CurrentPurchase.PreFlowFinished)
-
-            purchaseStateFlow.emit(Purchased(purchaseToken = "purchaseToken", packageName = "packageName"))
-            assertTrue(awaitItem() is CurrentPurchase.InProgress)
-            assertTrue(awaitItem() is CurrentPurchase.Success)
-
-            verify(subscriptionsService).confirm(
-                ConfirmationBody(
-                    packageName = "packageName",
-                    purchaseToken = "purchaseToken",
-                    experiments = null,
-                    experimentName = "legacyExperiment",
-                    experimentCohort = "legacyCohort",
-                ),
-            )
-
-            cancelAndConsumeRemainingEvents()
-        }
-    }
-
-    @Test
     fun whenPurchaseConfirmedWithoutExperimentsThenExperimentsAreOmittedFromRequest() = runTest {
-        givenSubscriptionConcurrentExperimentsEnabled(false)
         givenUserIsSignedIn()
         givenSubscriptionSucceedsWithoutEntitlements(status = "Expired")
         givenConfirmPurchaseSucceeds()
@@ -744,78 +700,19 @@ class RealSubscriptionsManagerTest {
     }
 
     @Test
-    fun whenFlagOffWithOnlyLegacyExperimentThenLegacyFieldsAreSent() = runTest {
+    fun whenOnlyArrayExperimentsThenArrayIsSent() = runTest {
         assertExperimentConfirmation(
-            enabled = false,
-            legacyExperiment = Experiment("legacyExperiment", "control"),
-            expected = ConfirmationBody("packageName", "purchaseToken", experimentName = "legacyExperiment", experimentCohort = "control"),
-        )
-    }
-
-    @Test
-    fun whenFlagOffWithOnlyArrayExperimentsThenAttributionIsOmitted() = runTest {
-        assertExperimentConfirmation(
-            enabled = false,
-            experiments = listOf(Experiment("arrayExperiment", "control")),
-            expected = ConfirmationBody("packageName", "purchaseToken"),
-        )
-    }
-
-    @Test
-    fun whenFlagOnWithOnlyArrayExperimentsThenArrayIsSent() = runTest {
-        assertExperimentConfirmation(
-            enabled = true,
             experiments = listOf(Experiment("arrayExperiment", "control")),
             expected = ConfirmationBody("packageName", "purchaseToken", experiments = listOf(ExperimentData("arrayExperiment", "control"))),
         )
     }
 
     @Test
-    fun whenFlagOnWithOnlyLegacyExperimentThenItIsSentInArray() = runTest {
+    fun whenOnlyLegacyExperimentThenItIsSentInArray() = runTest {
         assertExperimentConfirmation(
-            enabled = true,
             legacyExperiment = Experiment("legacyExperiment", "control"),
             expected = ConfirmationBody("packageName", "purchaseToken", experiments = listOf(ExperimentData("legacyExperiment", "control"))),
         )
-    }
-
-    @Test
-    fun whenFlagOnWithoutExperimentsThenAttributionIsOmitted() = runTest {
-        assertExperimentConfirmation(
-            enabled = true,
-            expected = ConfirmationBody("packageName", "purchaseToken"),
-        )
-    }
-
-    @Test
-    fun whenFlagChangesDuringConfirmationRetriesThenOriginalAttributionIsKept() = runTest {
-        givenSubscriptionConcurrentExperimentsEnabled(true)
-        givenUserIsSignedIn()
-        givenSubscriptionSucceedsWithoutEntitlements(status = "Expired")
-        whenever(subscriptionsService.confirm(any())).thenAnswer {
-            givenSubscriptionConcurrentExperimentsEnabled(false)
-            throw IllegalStateException("Confirmation failed")
-        }
-        val purchaseStateFlow = MutableSharedFlow<PurchaseState>()
-        whenever(playBillingManager.purchaseState).thenReturn(purchaseStateFlow)
-
-        subscriptionsManager.currentPurchaseState.test {
-            purchase(
-                experiments = listOf(Experiment("arrayExperiment", "control")),
-                legacyExperiment = Experiment("legacyExperiment", "treatment"),
-            )
-            assertTrue(awaitItem() is CurrentPurchase.PreFlowInProgress)
-            assertTrue(awaitItem() is CurrentPurchase.PreFlowFinished)
-
-            purchaseStateFlow.emit(Purchased(purchaseToken = "purchaseToken", packageName = "packageName"))
-            assertTrue(awaitItem() is CurrentPurchase.InProgress)
-            assertTrue(awaitItem() is CurrentPurchase.Waiting)
-
-            verify(subscriptionsService, times(3)).confirm(
-                ConfirmationBody("packageName", "purchaseToken", experiments = listOf(ExperimentData("arrayExperiment", "control"))),
-            )
-            cancelAndConsumeRemainingEvents()
-        }
     }
 
     @Test
@@ -823,7 +720,6 @@ class RealSubscriptionsManagerTest {
         nativeToggles = listOf(nativeExperiment(name = "nativeExperiment", cohort = "control"))
 
         assertExperimentConfirmation(
-            enabled = true,
             expected = ConfirmationBody(
                 "packageName",
                 "purchaseToken",
@@ -837,7 +733,6 @@ class RealSubscriptionsManagerTest {
         nativeToggles = listOf(nativeExperiment(name = "nativeExperiment", cohort = "treatment"))
 
         assertExperimentConfirmation(
-            enabled = true,
             experiments = listOf(Experiment("paywallExperiment", "control")),
             expected = ConfirmationBody(
                 "packageName",
@@ -855,7 +750,6 @@ class RealSubscriptionsManagerTest {
         nativeToggles = listOf(nativeExperiment(name = "sharedExperiment", cohort = "native"))
 
         assertExperimentConfirmation(
-            enabled = true,
             experiments = listOf(Experiment("sharedExperiment", "paywall")),
             expected = ConfirmationBody(
                 "packageName",
@@ -870,7 +764,6 @@ class RealSubscriptionsManagerTest {
         nativeToggles = listOf(nativeExperiment(name = "unrelatedExperiment", cohort = "control", parent = "someOtherFeature"))
 
         assertExperimentConfirmation(
-            enabled = true,
             expected = ConfirmationBody("packageName", "purchaseToken"),
         )
     }
@@ -880,7 +773,6 @@ class RealSubscriptionsManagerTest {
         nativeToggles = listOf(failingNativeExperiment(IllegalStateException("Toggle store failure")))
 
         assertExperimentConfirmation(
-            enabled = true,
             experiments = listOf(Experiment("paywallExperiment", "control")),
             expected = ConfirmationBody("packageName", "purchaseToken"),
         )
@@ -889,7 +781,6 @@ class RealSubscriptionsManagerTest {
     @Test
     fun whenCancelledWhileBuildingAttributionThenPurchaseIsNotConfirmed() = runTest {
         nativeToggles = listOf(failingNativeExperiment(CancellationException("Purchase collector cancelled")))
-        givenSubscriptionConcurrentExperimentsEnabled(true)
         givenUserIsSignedIn()
         givenSubscriptionSucceedsWithoutEntitlements(status = "Expired")
         val purchaseStateFlow = MutableSharedFlow<PurchaseState>()
@@ -925,12 +816,10 @@ class RealSubscriptionsManagerTest {
     }
 
     private suspend fun assertExperimentConfirmation(
-        enabled: Boolean,
         expected: ConfirmationBody,
         experiments: List<Experiment> = emptyList(),
         legacyExperiment: Experiment? = null,
     ) {
-        givenSubscriptionConcurrentExperimentsEnabled(enabled)
         givenUserIsSignedIn()
         givenSubscriptionSucceedsWithoutEntitlements(status = "Expired")
         givenConfirmPurchaseSucceeds()
@@ -3816,11 +3705,6 @@ class RealSubscriptionsManagerTest {
     @SuppressLint("DenyListedApi")
     private fun givenSkipValidAccessTokenRefreshEnabled(value: Boolean) {
         subscriptionsFeature.skipValidAccessTokenRefresh().setRawStoredState(State(remoteEnableState = value))
-    }
-
-    @SuppressLint("DenyListedApi")
-    private fun givenSubscriptionConcurrentExperimentsEnabled(value: Boolean) {
-        subscriptionsFeature.subscriptionConcurrentExperiments().setRawStoredState(State(remoteEnableState = value))
     }
 
     @Test
