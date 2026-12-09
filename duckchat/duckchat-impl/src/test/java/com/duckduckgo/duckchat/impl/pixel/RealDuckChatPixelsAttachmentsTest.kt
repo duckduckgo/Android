@@ -23,6 +23,7 @@ import com.duckduckgo.duckchat.impl.helper.DuckChatTermsOfServiceHandler
 import com.duckduckgo.duckchat.impl.metric.DuckAiMetricCollector
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.mock
@@ -52,7 +53,47 @@ class RealDuckChatPixelsAttachmentsTest {
         browserInteractionsPlugins = mock(),
         duckAiNewChatMetricPixelsPlugin = mock(),
         duckAiSessionCallback = mock(),
+        swipeUpNewChatUsage = mock(),
     )
+
+    @Test
+    fun whenAttachMenuShownThenCountAndDailyWithSurface() = runTest {
+        testee.fireAttachMenuShown(DuckChatPixelSurface.CONTEXTUAL_CHAT)
+
+        val params = mapOf(DuckChatPixelParameters.SURFACE to "contextual_chat")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_ATTACH_MENU_SHOWN_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_ATTACH_MENU_SHOWN_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenAttachMenuItemSelectedThenItemParamUsesPixelValue() = runTest {
+        val expected = mapOf(
+            AttachMenuItem.CAMERA to "camera",
+            AttachMenuItem.PHOTO_LIBRARY to "photo_library",
+            AttachMenuItem.FILE_PICKER to "file_picker",
+            AttachMenuItem.PAGE to "page",
+        )
+        assertEquals(AttachMenuItem.entries.toSet(), expected.keys)
+
+        expected.forEach { (item, value) ->
+            testee.fireAttachMenuItemSelected(item, DuckChatPixelSurface.ADDRESS_BAR)
+
+            val params = mapOf(
+                DuckChatPixelParameters.ATTACH_MENU_ITEM to value,
+                DuckChatPixelParameters.SURFACE to "address_bar",
+            )
+            verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_ATTACH_MENU_ITEM_SELECTED_COUNT, parameters = params)
+            verify(pixel).fire(
+                DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_ATTACH_MENU_ITEM_SELECTED_DAILY,
+                parameters = params,
+                type = Pixel.PixelType.Daily(),
+            )
+        }
+    }
 
     @Test
     fun whenImageAttachedFromCameraThenSourceParam() = runTest {
@@ -107,9 +148,9 @@ class RealDuckChatPixelsAttachmentsTest {
 
     @Test
     fun whenFileAttachedThenCountAndDaily() = runTest {
-        testee.fireFileAttached(DuckChatPixelSurface.DUCK_AI)
+        testee.fireFileAttached(DuckChatPixelSurface.DUCK_AI, AttachmentEntryPoint.NEW_CHAT_HINT)
 
-        val params = mapOf(DuckChatPixelParameters.SURFACE to "duck_ai")
+        val params = mapOf("surface" to "duck_ai", "entry_point" to "new_chat_hint")
         verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_FILE_ATTACHED_COUNT, parameters = params)
         verify(pixel).fire(
             DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_FILE_ATTACHED_DAILY,
@@ -133,11 +174,16 @@ class RealDuckChatPixelsAttachmentsTest {
 
     @Test
     fun whenFileValidationFailedThenReasonParam() = runTest {
-        testee.fireFileValidationFailed(reason = "size_exceeded", surface = DuckChatPixelSurface.DUCK_AI)
+        testee.fireFileValidationFailed(
+            reason = "size_exceeded",
+            surface = DuckChatPixelSurface.DUCK_AI,
+            entryPoint = AttachmentEntryPoint.SHARE,
+        )
 
         val params = mapOf(
-            DuckChatPixelParameters.FILE_VALIDATION_REASON to "size_exceeded",
-            DuckChatPixelParameters.SURFACE to "duck_ai",
+            "reason" to "size_exceeded",
+            "surface" to "duck_ai",
+            "entry_point" to "share",
         )
         verify(pixel).fire(
             DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_FILE_VALIDATION_FAILED_COUNT,

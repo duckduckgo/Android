@@ -1,7 +1,7 @@
 {
   "name": "PeopleSearch123",
   "url": "peoplesearch123.com",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "parent": "privatereports.com",
   "optOutUrl": "https://www.peoplesearch123.com/optOut/name/landing",
   "steps": [
@@ -230,5 +230,5 @@
     "maxAttempts": -1
   },
   "addedDatetime": 1738340502279,
-  "removedAt": null
+  "removedAt": 1796212838034
 }

@@ -53,6 +53,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import retrofit2.Retrofit
@@ -164,30 +165,34 @@ class DuckAiRetentionIntegrationTest {
     }
 
     @Test
-    fun whenDuckAiRetentionAtbRefreshSucceeds_thenDuckAiHistoryUpdated() = runTest {
+    fun whenDuckAiRetentionAtbRefreshSucceeds_thenDuckAiAndSearchHistoryUpdated() = runTest {
         statisticsStore.saveAtb(Atb("100-1"))
         val refreshedAtb = "v999-1"
+        queueResponseWithVersion(refreshedAtb)
         queueResponseWithVersion(refreshedAtb)
 
         testee.refreshDuckAiRetentionAtb()
         coroutineRule.testScope.advanceUntilIdle()
 
         assertEquals(listOf(refreshedAtb), usageHistory.getDuckAiHistory())
+        assertEquals(listOf(refreshedAtb), usageHistory.getSearchUsageHistory())
         val paramsCaptor = argumentCaptor<Map<String, String>>()
-        verify(pixel).fire(
+        verify(pixel, times(2)).fire(
             pixelName = eq(StatisticsPixelName.RETENTION_SEGMENTS.pixelName),
             parameters = paramsCaptor.capture(),
             encodedParameters = any(),
             type = any(),
         )
-        assertEquals("duckai", paramsCaptor.firstValue["activity_type"])
+        assertEquals(listOf("duckai", "search"), paramsCaptor.allValues.map { it["activity_type"] })
     }
 
     @Test
-    fun whenDuckAiRetentionAtbNotRefreshed_thenPixelNotSent() = runTest {
+    fun whenDuckAiAndSearchRetentionAtbNotRefreshed_thenPixelNotSent() = runTest {
         statisticsStore.saveAtb(Atb("100-1"))
         val refreshedAtb = "v999-2"
         statisticsStore.duckaiRetentionAtb = refreshedAtb
+        statisticsStore.searchRetentionAtb = refreshedAtb
+        queueResponseWithVersion(refreshedAtb)
         queueResponseWithVersion(refreshedAtb)
 
         testee.refreshDuckAiRetentionAtb()

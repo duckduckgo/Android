@@ -69,7 +69,7 @@ class ContentConfigTest {
 
     @Test
     fun `configs with the same values are equal`() {
-        val config = ComparisonChartConfig.Browser(isCustomAiCopy = false)
+        val config = ComparisonChartConfig.Browser
         val first = ContentConfig.ComparisonChart(title = TextConfig.Resource(1), config = config)
         val second = ContentConfig.ComparisonChart(title = TextConfig.Resource(1), config = config)
 

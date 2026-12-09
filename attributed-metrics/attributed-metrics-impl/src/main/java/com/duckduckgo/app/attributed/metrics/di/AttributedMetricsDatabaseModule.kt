@@ -16,10 +16,11 @@
 
 package com.duckduckgo.app.attributed.metrics.di
 
-import android.content.Context
-import androidx.room.Room
 import com.duckduckgo.app.attributed.metrics.store.AttributedMetricsDatabase
 import com.duckduckgo.app.attributed.metrics.store.EventDao
+import com.duckduckgo.data.store.api.DatabaseProvider
+import com.duckduckgo.data.store.api.DestructiveMigration
+import com.duckduckgo.data.store.api.RoomDatabaseConfig
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
@@ -31,14 +32,14 @@ import dev.zacsweers.metro.SingleIn
 class AttributedMetricsDatabaseModule {
     @Provides
     @SingleIn(AppScope::class)
-    fun provideAttributedMetricsDatabase(context: Context): AttributedMetricsDatabase =
-        Room
-            .databaseBuilder(
-                context = context,
-                klass = AttributedMetricsDatabase::class.java,
-                name = "attributed_metrics.db",
-            ).fallbackToDestructiveMigration()
-            .build()
+    fun provideAttributedMetricsDatabase(databaseProvider: DatabaseProvider): AttributedMetricsDatabase =
+        databaseProvider.buildRoomDatabase(
+            AttributedMetricsDatabase::class.java,
+            "attributed_metrics.db",
+            config = RoomDatabaseConfig(
+                destructiveMigration = DestructiveMigration.Always(),
+            ),
+        )
 
     @Provides
     @SingleIn(AppScope::class)

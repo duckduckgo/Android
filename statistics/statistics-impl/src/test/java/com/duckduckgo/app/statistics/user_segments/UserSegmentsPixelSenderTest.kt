@@ -20,6 +20,7 @@ import com.duckduckgo.anrs.api.CrashLogger
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.StatisticsPixelName
 import com.duckduckgo.app.statistics.user_segments.SegmentCalculation.ActivityType.DUCKAI
+import com.duckduckgo.app.statistics.user_segments.SegmentCalculation.ActivityType.SEARCH
 import com.duckduckgo.common.test.CoroutineTestRule
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -30,6 +31,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -201,6 +203,85 @@ class UserSegmentsPixelSenderTest {
 
         verify(segmentCalculation, never()).computeUserSegmentForActivityType(any(), any())
         verify(pixel, never()).fire(
+            pixelName = eq(StatisticsPixelName.RETENTION_SEGMENTS.pixelName),
+            parameters = any(),
+            encodedParameters = any(),
+            type = any(),
+        )
+    }
+
+    @Test
+    fun whenTwoSearchRefreshesReturnTheSameNewAtbThenSegmentPixelFiredOnce() = runTest {
+        givenSearchSegment(newAtb = "v123-2")
+
+        testee.onSearchRetentionAtbRefreshed("v123-1", "v123-2")
+        testee.onSearchRetentionAtbRefreshed("v123-1", "v123-2")
+        advanceUntilIdle()
+
+        verifySegmentPixelsFired(times = 1)
+    }
+
+    @Test
+    fun whenSearchRefreshReturnsALaterAtbThenSegmentPixelFiredAgain() = runTest {
+        givenSearchSegment(newAtb = "v123-2")
+        givenSearchSegment(newAtb = "v123-3")
+
+        testee.onSearchRetentionAtbRefreshed("v123-1", "v123-2")
+        testee.onSearchRetentionAtbRefreshed("v123-2", "v123-3")
+        advanceUntilIdle()
+
+        verifySegmentPixelsFired(times = 2)
+    }
+
+    @Test
+    fun whenAnEarlierDayArrivesAfterALaterOneThenSegmentPixelNotFiredAgain() = runTest {
+        givenSearchSegment(newAtb = "v123-2")
+        givenSearchSegment(newAtb = "v123-3")
+
+        testee.onSearchRetentionAtbRefreshed("v123-1", "v123-2")
+        testee.onSearchRetentionAtbRefreshed("v123-2", "v123-3")
+        testee.onSearchRetentionAtbRefreshed("v123-1", "v123-2")
+        advanceUntilIdle()
+
+        verifySegmentPixelsFired(times = 2)
+    }
+
+    @Test
+    fun whenSearchAndDuckAiRefreshesReturnTheSameNewAtbThenEachSegmentPixelFired() = runTest {
+        givenSearchSegment(newAtb = "v123-2")
+        whenever(usageHistory.getDuckAiHistory()).thenReturn(listOf("v123-1", "v123-2"))
+        whenever(segmentCalculation.computeUserSegmentForActivityType(DUCKAI, listOf("v123-1", "v123-2")))
+            .thenReturn(segment(activityType = "duckai", newAtb = "v123-2"))
+
+        testee.onSearchRetentionAtbRefreshed("v123-1", "v123-2")
+        testee.onDuckAiRetentionAtbRefreshed("v123-1", "v123-2", mapOf())
+        advanceUntilIdle()
+
+        verifySegmentPixelsFired(times = 2)
+    }
+
+    private val searchHistory = mutableListOf("v123-1")
+
+    private suspend fun givenSearchSegment(newAtb: String) {
+        searchHistory += newAtb
+        searchHistory.sortBy { it.asNumber() }
+        whenever(usageHistory.getSearchUsageHistory()).thenReturn(searchHistory.toList())
+        whenever(segmentCalculation.computeUserSegmentForActivityType(SEARCH, searchHistory.filter { it.asNumber() <= newAtb.asNumber() }))
+            .thenReturn(segment(activityType = "search", newAtb = newAtb))
+    }
+
+    private fun segment(activityType: String, newAtb: String) = SegmentCalculation.UserSegment(
+        activityType = activityType,
+        cohortAtb = "v123-1",
+        newSetAtb = newAtb,
+        countAsWau = true,
+        countAsMau = "tttt",
+        segmentsToday = listOf("first_month"),
+        segmentsPrevWeek = emptyList(),
+    )
+
+    private fun verifySegmentPixelsFired(times: Int) {
+        verify(pixel, times(times)).fire(
             pixelName = eq(StatisticsPixelName.RETENTION_SEGMENTS.pixelName),
             parameters = any(),
             encodedParameters = any(),

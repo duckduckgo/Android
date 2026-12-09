@@ -23,6 +23,7 @@ import retrofit2.Call
 import retrofit2.http.GET
 import retrofit2.http.HEAD
 import retrofit2.http.Header
+import retrofit2.http.Headers
 import retrofit2.http.Streaming
 import retrofit2.http.Url
 
@@ -30,12 +31,18 @@ import retrofit2.http.Url
 interface DownloadFileService {
 
     @HEAD
-    fun getFileDetails(@Url urlString: String): Call<Void>?
+    @Headers("Accept: */*")
+    fun getFileDetails(
+        @Header("User-Agent") userAgent: String?,
+        @Url urlString: String,
+    ): Call<Void>?
 
     @Streaming
     @GET
+    @Headers("Accept: */*")
     fun downloadFile(
         @Header("Cookie") cookie: String?,
+        @Header("User-Agent") userAgent: String?,
         @Url urlString: String,
     ): Call<ResponseBody>
 }

@@ -37,7 +37,6 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType.SYNC_EXCHANGE
 import com.duckduckgo.sync.impl.pixels.fireSetupCancelledIfDenied
 import com.duckduckgo.sync.impl.pixels.fireSetupFailed
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
 import com.duckduckgo.sync.impl.ui.devices.ParcelableDevice
 import com.duckduckgo.sync.impl.ui.pairing.ExchangeV2PairingErrorContent
 import com.duckduckgo.sync.impl.ui.pairing.SyncPairingResult
@@ -45,6 +44,7 @@ import com.duckduckgo.sync.impl.ui.pairing.exchangeV2AlreadyPairedError
 import com.duckduckgo.sync.impl.ui.pairing.exchangeV2UpgradeRequiredError
 import com.duckduckgo.sync.impl.ui.pairing.toExchangeV2PairingError
 import com.duckduckgo.sync.impl.ui.qrcode.SyncBarcodeUrl
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -58,7 +58,7 @@ import kotlinx.coroutines.withContext
 
 class DisplayQrCodeViewModel @AssistedInject constructor(
     @Assisted private val syncEntryPoint: SyncEntryPoint,
-    @Assisted private val launchSource: SyncLaunchSource,
+    @Assisted private val launchSource: String,
     private val accountRepository: SyncAccountRepository,
     private val codeDispatcher: SyncCodeDispatcher,
     private val pixels: SyncPixels,
@@ -66,6 +66,7 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
     private val clipboard: ClipboardInteractor,
     private val switchedAccountDetector: SwitchedAccountDetector,
     private val dispatchers: DispatcherProvider,
+    private val setupEvent: SyncSetupWideEvent,
 ) : ViewModel() {
     private val _commands = Channel<Command>(Channel.BUFFERED)
     internal val commands = _commands.receiveAsFlow()
@@ -113,10 +114,12 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
     }
 
     fun onConnectingCancelled() {
+        setupEvent.onUnifiedUserClosed()
         closeWithoutPairing()
     }
 
     fun onCheckOtherDeviceCancelled() {
+        setupEvent.onUnifiedUserClosed()
         closeWithoutPairing()
     }
 
@@ -147,13 +150,16 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
     }
 
     private suspend fun startV2Presentation() {
+        setupEvent.onUnifiedCodePreparationStarted()
         codeDispatcher.presentV2().collect { outcome ->
+            setupEvent.onUnifiedPairingOutcome(outcome)
             pixels.fireSetupFailed(syncType, launchSource, outcome)
             pixels.fireSetupCancelledIfDenied(syncType, launchSource, outcome)
 
             when (outcome) {
                 is DispatchOutcome.LinkingCodeReady -> {
                     showQrCode(outcome.linkingCode)
+                    setupEvent.onUnifiedCodeScreenShown()
                 }
 
                 is DispatchOutcome.HostConfirmationRequested -> {
@@ -169,7 +175,10 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
                     pixels.fireLoginPixel()
                     switchedAccountDetector.onPaired()
                     pixels.fireSyncSetupFinishedSuccessfully(syncType, launchSource, outcome.path, outcome.myRole, outcome.peerKind)
-                    _commands.send(Command.SetPairingResult(pairingResult()))
+                    val result = pairingResult()
+                    setupEvent.onUnifiedLoginSucceeded(syncEntryPoint)
+                    if (result == SyncPairingResult.Failure) setupEvent.onUnifiedConnectedDeviceMissing(syncEntryPoint)
+                    _commands.send(Command.SetPairingResult(result))
                     _commands.send(Command.Close)
                 }
 
@@ -263,13 +272,13 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
     interface Factory {
         fun create(
             syncEntryPoint: SyncEntryPoint,
-            launchSource: SyncLaunchSource,
+            launchSource: String,
         ): DisplayQrCodeViewModel
 
         class Provider(
             private val assistedFactory: Factory,
             private val syncEntryPoint: SyncEntryPoint,
-            private val launchSource: SyncLaunchSource,
+            private val launchSource: String,
         ) : ViewModelProvider.Factory {
 
             @Suppress("UNCHECKED_CAST")

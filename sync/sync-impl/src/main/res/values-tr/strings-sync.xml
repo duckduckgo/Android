@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Sync &amp; Backup\'a erişmek için cihazın kilidini açın.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup Kilitli</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Şifrelerinizi Senkronize Edin ve Yedekleyin</string>
-    <string name="syncPromoSubtitlePasswords">Hesaba gerek yoktur. Uçtan uca şifreleme, şifrelerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.</string>
-
-    <string name="syncPromoTitleBookmarks">Yer İşaretlerinizi Senkronize Edin ve Yedekleyin</string>
-    <string name="syncPromoSubtitleBookmarks">Hesaba gerek yok. Uçtan uca şifreleme, yer işaretlerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.</string>
-
-    <string name="syncPromoPrimaryButton">Senkronizasyonu Ayarla</string>
-    <string name="syncPromoSecondaryButton">Hayır Teşekkürler</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">DuckDuckGo\'yu Diğer Cihazlarda Edinin</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Bu cihazla senkronize etmek için DuckDuckGo\'yu diğer cihazlara yükleyin</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Senkronizasyonu Değiştir</string>
     <string name="sync_dialog_switch_account_secondary_button">Vazgeç</string>
     <string name="sync_dialog_switch_account_description">Bu cihaz zaten senkronize edilmiş. Farklı bir yedekleme veya cihazla senkronize etmek istediğinden emin misin? Senkronizasyonu değiştirmek, bu cihazla önceden senkronize edilmiş verileri kaldırmayacaktır.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Yer İşaretlerini Cihazlar Arasında Senkronize Et</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Gizle</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Masaüstü Tarayıcısını Edinin</string>
@@ -214,6 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Senkronize etmek için QR kodunu tara</string>
     <string name="sync_simplified_scanner_camera_header_body"><annotation type="icon">￼</annotation> <b><annotation type="highlight">Masaüstü için DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>uygulamasını açın ve <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Başka Bir Cihazla Senkronize Et</annotation>bölümüne gidin</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair"><annotation type="icon">￼</annotation> <b><annotation type="highlight">Masaüstü için DuckDuckGo</annotation></b> uygulamasını aç,\n<annotation type="gap">\n</annotation> <b><annotation type="url">%1$s</annotation></b> adresine git ve QR kodunu al.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Anladım</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo\'nun kamerana erişmesi gerekiyor.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">QR kodunu taramak için kamera izinleri gerekiyor.</string>
@@ -223,6 +210,7 @@
     <!-- Scanner screen: manual entry tab -->
     <string name="sync_simplified_scanner_manual_entry_header_headline">Senkronizasyon kodunu girin</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Diğer <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo Uygulamanızı</annotation></b> açın <annotation type="gap">\n</annotation>Şu sırayı takip edin: <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Başka Bir Cihazla Senkronize Et</annotation> › <annotation type="highlight">Metin Kodunu Kopyala</annotation></string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Başka bir <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo Uygulamasını</annotation></b> aç,\n<annotation type="gap">\n</annotation><b><annotation type="url">%1$s</annotation></b> adresine git ve Metin Kodunu Kopyala.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Örnek Kod:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Senkronizasyon Kodunu Yapıştır</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Üzgünüz, yapıştırılan kod geçersiz.</string>
@@ -231,6 +219,7 @@
     <string name="sync_simplified_qr_code_screen_title">QR Kodu</string>
     <string name="sync_simplified_qr_code_header_headline">Başka bir cihazdan tarayın</string>
     <string name="sync_simplified_qr_code_header_body">Başka bir cihazda <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>uygulamasını açın ve <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sync With Another Device</annotation> bölümüne gidip bu kodu tarayın:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Başka bir <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b> uygulamasını aç,\n<annotation type="gap">\n</annotation><b><annotation type="url">%1$s</annotation></b> adresine git ve bu kodu tara:</string>
     <string name="sync_simplified_qr_code_copy_button">Metin Kodunu Kopyala</string>
     <string name="sync_simplified_qr_code_share_button">Paylaş</string>
     <string name="sync_simplified_qr_code_copied_message">Kurtarma Kodu Kopyalandı</string>
@@ -303,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Sync &amp; Backup kurulumu için cihazın kilidini açın</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Parolalarına mobilde ve Masaüstünde eriş.</string>
     <string name="sync_passwords_import_promo_title_label">Şifrelerinize mobil ve masaüstü cihazlarda erişin.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_passwords_import_promo_title_toggle">Şifrelerinizi mobil ve masaüstü cihazlarda senkronize edin ve yedekleyin.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Yer işaretlerine Mobilde ve Masaüstünde eriş.</string>
     <string name="sync_bookmarks_import_promo_title_label">Yer işaretlerinize mobil ve masaüstü cihazlarda erişin.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Yer işaretlerinizi mobil ve masaüstü cihazlarda senkronize edin ve yedekleyin.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Yer İşaretlerinizi Senkronize Edin ve Yedekleyin</string>
     <string name="sync_bookmarks_promo_message">Uçtan uca şifrelenmiş. Yer işaretlerinizi kimse göremez. Biz bile.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Yer işaretleriniz masaüstü uygulamanızla da senkronize edilsin mi?</string>
@@ -348,11 +330,66 @@
     <string name="sync_passwords_promo_title">Şifreleri Senkronize Et ve Yedekle</string>
     <string name="sync_passwords_promo_message">Uçtan uca şifreleme, şifrelerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.</string>
     <string name="sync_passwords_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Şifreler masaüstü uygulamanızla da senkronize edilsin mi?</string>
     <string name="sync_passwords_multi_device_promo_message">Sync &amp; Backup bu cihazda etkin.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Bağlan</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Uygulamayı İndir</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Cihaz Etkinliği</string>
+    <string name="syncAuditLogListLabel">En son senkronize edilen veya kaldırılan cihazlar:</string>
+    <string name="syncAuditLogErrorV2">Cihaz etkinliği geçici olarak kullanılamıyor.</string>
+    <string name="syncAuditLogLoadMoreError">Daha eski etkinlikler geçici olarak kullanılamıyor. Yeniden denemek için dokun.</string>
+    <string name="syncAuditLogEmpty">Yakın zamanda etkinliğin yok</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Yalnızca bu cihaz senkronize edilmiş.</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Senkronize edildi</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Kaldırıldı</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Yeni senkronize edilmiş cihaz</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Yeni senkronize edilmiş cihazlar</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">Bu telefon %1$s ile senkronize edildi.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s ve %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s ve %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s ve %2$d cihaz daha</item>
+        <item quantity="other">%1$s ve %2$d cihaz daha</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Etkinliği İncele</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Yeni senkronize edilmiş cihazlar</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Yeni senkronize edilmiş cihaz</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Yeni senkronize edilmiş cihazlar</string>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Bu telefon başka bir cihazla senkronize edildi.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Bu telefon %1$d cihazla senkronize edildi.</item>
+        <item quantity="other">Bu telefon %1$d cihazla senkronize edildi.</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Az önce</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">%1$d dakika önce</item>
+        <item quantity="other">%1$d dakika önce</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">%1$d saat önce</item>
+        <item quantity="other">%1$d saat önce</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">%1$d gün önce</item>
+        <item quantity="other">%1$d gün önce</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">%1$d ay önce</item>
+        <item quantity="other">%1$d ay önce</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">%1$d yıl önce</item>
+        <item quantity="other">%1$d yıl önce</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Yeni Bağlantılarda Bildirim</string>
+    <string name="syncNewLoginNotificationsDescription">Sync &amp; Backup\'a yeni bir cihaz eklendiğinde bildirim al.</string>
+    <string name="syncNewLoginNotificationsEnable">Bildirimleri Etkinleştir</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">DuckDuckGo için bildirim izni gerekir</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Yeni Cihaz Bildirimleri\'ni açmak için sistem Ayarları\'ndan DuckDuckGo bildirimlerini etkinleştir.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Ayarlar\'a git…</string>
 </resources>

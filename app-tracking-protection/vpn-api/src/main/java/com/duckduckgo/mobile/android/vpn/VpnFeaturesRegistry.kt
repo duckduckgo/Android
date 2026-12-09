@@ -57,9 +57,12 @@ interface VpnFeaturesRegistry {
     suspend fun isAnyFeatureRegistered(): Boolean
 
     /**
-     * Refreshing the feature will cause the VPN to be stopped/restarted if it is enabled and the feature is already registered.
+     * Restarts the running VPN service so it picks up configuration changes, whichever features are registered on it.
+     * Does nothing when the VPN service isn't running.
+     *
+     * @param trigger why the restart is needed. It is reported on the VPN restart wide event.
      */
-    suspend fun refreshFeature(feature: VpnFeature)
+    suspend fun requestReconfiguration(trigger: VpnRestartTrigger)
 
     suspend fun getRegisteredFeatures(): List<VpnFeature>
 }

@@ -1,0 +1,32 @@
+appId: com.duckduckgo.mobile.android
+---
+# Flips the switch of a preference selector row and checks its new state.
+# LABEL: the row's primary text. CHECKED: the expected state after the tap, true | false
+- tapOn:
+    id: "quickSetupTwoLineSwitchRowSwitch"
+    childOf:
+      id: "preferenceRowItem"
+      containsDescendants:
+        - text: ${LABEL}
+- runFlow:
+    when:
+      true: ${CHECKED == 'true'}
+    commands:
+      - assertVisible:
+          id: "quickSetupTwoLineSwitchRowSwitch"
+          checked: true
+          childOf:
+            id: "preferenceRowItem"
+            containsDescendants:
+              - text: ${LABEL}
+- runFlow:
+    when:
+      true: ${CHECKED == 'false'}
+    commands:
+      - assertVisible:
+          id: "quickSetupTwoLineSwitchRowSwitch"
+          checked: false
+          childOf:
+            id: "preferenceRowItem"
+            containsDescendants:
+              - text: ${LABEL}

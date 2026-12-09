@@ -161,6 +161,7 @@
 
     <style name="ThemeOverlay.Rebrand" parent="">
         <item name="daxColorAccentBlue">?attr/daxColorRebrandAccentBlue</item>
+        <item name="daxColorAccentContentPrimary">?attr/daxColorRebrandButtonPrimaryText</item>
         <item name="daxButtonPrimary">@style/Widget.DuckDuckGo.DaxButton.Rebrand.Primary</item>
         <item name="daxButtonSecondary">@style/Widget.DuckDuckGo.DaxButton.Rebrand.SecondaryFill</item>
         <item name="daxButtonGhost">@style/Widget.DuckDuckGo.DaxButton.Rebrand.Ghost</item>

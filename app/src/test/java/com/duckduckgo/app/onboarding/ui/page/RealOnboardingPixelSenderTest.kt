@@ -25,6 +25,7 @@ import com.duckduckgo.app.onboarding.store.OnboardingStore
 import com.duckduckgo.app.onboarding.ui.page.welcome.DownloadReasonSelection
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_ADDRESS_BAR_POSITION
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_AI_INTRO
+import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_COMPLETED
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_DOWNLOAD_CHOICE
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_END
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_NOTIFICATIONS
@@ -33,7 +34,6 @@ import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PASSWORD_IMPORT_
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_AD_BLOCKING
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_AI_MODEL
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_AI_SEARCH
-import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_PREFERENCES_SERP
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_QUICK_SETUP
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_SEARCH
 import com.duckduckgo.app.pixels.OnboardingPixelName.ONBOARDING_SEARCH_CHAT_TOGGLE
@@ -182,6 +182,25 @@ class RealOnboardingPixelSenderTest {
                 "value" to "days",
             ),
             type = Unique(tag = "onboarding_time-limit_reached"),
+        )
+    }
+
+    @Test
+    fun whenFireReachedThenReachedEventWithoutValue() = runTest {
+        whenever(mockAppInstallStore.installTimestamp).thenReturn(System.currentTimeMillis())
+
+        testee.fire(ONBOARDING_COMPLETED, OnboardingPixelAction.Reached)
+
+        verify(mockPixel).fire(
+            ONBOARDING_COMPLETED,
+            mapOf(
+                "installType" to "new",
+                "flow" to "default",
+                "pixelSource" to "phone",
+                "daysSinceInstall" to "0",
+                "event" to "reached",
+            ),
+            type = Unique(tag = "onboarding_completed_reached"),
         )
     }
 
@@ -549,7 +568,7 @@ class RealOnboardingPixelSenderTest {
             mapOf(
                 "installType" to "new",
                 "flow" to "duckai",
-                "variant" to "search_plus_duckai-chat",
+                "variant_search_experience" to "search_plus_duckai-chat",
                 "pixelSource" to "phone",
                 "daysSinceInstall" to "0",
                 "event" to "shown",
@@ -584,7 +603,7 @@ class RealOnboardingPixelSenderTest {
             mapOf(
                 "installType" to "new",
                 "flow" to "default",
-                "variant" to "search_plus_duckai-search",
+                "variant_search_experience" to "search_plus_duckai-search",
                 "pixelSource" to "phone",
                 "daysSinceInstall" to "0",
                 "event" to "shown",
@@ -1102,7 +1121,7 @@ class RealOnboardingPixelSenderTest {
             mapOf(
                 "installType" to "new",
                 "flow" to "default",
-                "variant" to "search_plus_duckai-chat",
+                "variant_search_experience" to "search_plus_duckai-chat",
                 "variant_download_reason" to "download_reason_ad-blocking",
                 "pixelSource" to "phone",
                 "daysSinceInstall" to "0",
@@ -1124,7 +1143,7 @@ class RealOnboardingPixelSenderTest {
             mapOf(
                 "installType" to "new",
                 "flow" to "default",
-                "variant" to "search_plus_duckai-search",
+                "variant_search_experience" to "search_plus_duckai-search",
                 "pixelSource" to "phone",
                 "daysSinceInstall" to "0",
                 "event" to "shown",
@@ -1189,35 +1208,6 @@ class RealOnboardingPixelSenderTest {
                 "value" to "no-ai",
             ),
             type = Unique(tag = "onboarding_download-choice_clicked_no-ai"),
-        )
-    }
-
-    @Test
-    fun whenFireSerpPreferencesClickedThenEachToggleIsItsOwnParam() = runTest {
-        whenever(mockAppInstallStore.installTimestamp).thenReturn(System.currentTimeMillis())
-
-        testee.fire(
-            ONBOARDING_PREFERENCES_SERP,
-            OnboardingPixelAction.PreferencesClicked(
-                mapOf(
-                    OnboardingPreference.SEARCH_HISTORY to true,
-                    OnboardingPreference.SAFE_SEARCH to false,
-                ),
-            ),
-        )
-
-        verify(mockPixel).fire(
-            ONBOARDING_PREFERENCES_SERP,
-            mapOf(
-                "installType" to "new",
-                "flow" to "default",
-                "pixelSource" to "phone",
-                "daysSinceInstall" to "0",
-                "event" to "clicked",
-                "recently_visited_sites_enabled" to "true",
-                "safe_search_enabled" to "false",
-            ),
-            type = Unique(tag = "onboarding_preferences_serp_clicked"),
         )
     }
 

@@ -2610,28 +2610,6 @@
 
     <issue
         id="DuplicateIncludedIds"
-        message="Duplicate id @+id/browserMenuHighlight, defined or included multiple times in layout/activity_browser.xml: [layout/activity_browser.xml => layout/include_omnibar_toolbar_mockup.xml defines @+id/browserMenuHighlight, layout/activity_browser.xml => layout/include_omnibar_toolbar_mockup_bottom.xml defines @+id/browserMenuHighlight]"
-        errorLine1="    &lt;include"
-        errorLine2="    ^">
-        <location
-            file="src/main/res/layout/activity_browser.xml"
-            line="50"
-            column="5"
-            message="Duplicate id @+id/browserMenuHighlight, defined or included multiple times in layout/activity_browser.xml: [layout/activity_browser.xml => layout/include_omnibar_toolbar_mockup.xml defines @+id/browserMenuHighlight, layout/activity_browser.xml => layout/include_omnibar_toolbar_mockup_bottom.xml defines @+id/browserMenuHighlight]"/>
-        <location
-            file="src/main/res/layout/include_omnibar_toolbar_mockup.xml"
-            line="134"
-            column="17"
-            message="Defined here, included via layout/activity_browser.xml => layout/include_omnibar_toolbar_mockup.xml defines @+id/browserMenuHighlight"/>
-        <location
-            file="src/main/res/layout/include_omnibar_toolbar_mockup_bottom.xml"
-            line="140"
-            column="21"
-            message="Defined here, included via layout/activity_browser.xml => layout/include_omnibar_toolbar_mockup_bottom.xml defines @+id/browserMenuHighlight"/>
-    </issue>
-
-    <issue
-        id="DuplicateIncludedIds"
         message="Duplicate id @+id/browserMenuImageView, defined or included multiple times in layout/activity_browser.xml: [layout/activity_browser.xml => layout/include_omnibar_toolbar_mockup.xml defines @+id/browserMenuImageView, layout/activity_browser.xml => layout/view_browser_navigation_bar_mockup.xml defines @+id/browserMenuImageView, layout/activity_browser.xml => layout/include_omnibar_toolbar_mockup_bottom.xml defines @+id/browserMenuImageView]"
         errorLine1="    &lt;include"
         errorLine2="    ^">

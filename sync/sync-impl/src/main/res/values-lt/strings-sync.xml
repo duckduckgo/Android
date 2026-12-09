@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Atrakinkite įrenginį, kad galėtumėte pasiekti funkciją „Sync &amp; Backup“.</string>
     <string name="sync_biometric_prompt_title">Funkcija „Sync &amp; Backup“ užrakinta</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Sinchronizuokite slaptažodžius ir sukurkite atsargines jų kopijas</string>
-    <string name="syncPromoSubtitlePasswords">Paskyros nereikia. Galutinis šifravimas (angl. „end-to-end encryption“) reiškia, kad niekas, išskyrus jus, negali pamatyti jūsų slaptažodžių, net mes.</string>
-
-    <string name="syncPromoTitleBookmarks">Sinchronizuokite žymes ir kurkite jų atsargines kopijas</string>
-    <string name="syncPromoSubtitleBookmarks">Paskyros nereikia. Galutinis šifravimas (angl. „end-to-end encryption“) reiškia, kad niekas, išskyrus jus, negali pamatyti jūsų žymių, net mes.</string>
-
-    <string name="syncPromoPrimaryButton">Nustatykite sinchronizavimą</string>
-    <string name="syncPromoSecondaryButton">Ne, dėkoju</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Atsisiųskite „DuckDuckGo“ į kitus įrenginius</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Atsisiųskite „DuckDuckGo“ į kitus įrenginius, kad sinchronizuotumėte su šiuo įrenginiu</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Perjungti sinchronizavimą</string>
     <string name="sync_dialog_switch_account_secondary_button">Atšaukti</string>
     <string name="sync_dialog_switch_account_description">Šis įrenginys jau sinchronizuotas, ar tikrai norite jį sinchronizuoti su kita atsargine kopija ar įrenginiu? Perjungiant nebus pašalinti jokie duomenys, jau sinchronizuoti su šiuo įrenginiu.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Sinchronizuoti žymes skirtinguose įrenginiuose</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Slėpti</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Gaukite kompiuterio naršyklę</string>
@@ -214,6 +200,7 @@
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Nuskaitykite QR kodą, kad sinchronizuotumėte</string>
     <string name="sync_simplified_scanner_camera_header_body">Atidarykite <annotation type="icon">￼</annotation> <b><annotation type="highlight">„DuckDuckGo“ kompiuteriui</annotation></b>\n<annotation type="gap">\n</annotation>ir eikite į <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinchronizuoti su kitu įrenginiu</annotation></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Atidaryk <annotation type="icon">￼</annotation> <b><annotation type="highlight">„DuckDuckGo“ kompiuteriui</annotation></b>\n<annotation type="gap">\n</annotation>eik į <b><annotation type="url">%1$s</annotation></b>, kad gautum greitojo atsakymo (angl. „Quick Response“, QR) kodą.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Supratau</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">„DuckDuckGo“ reikia pasiekti jūsų kamerą.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">QR kodui nuskaityti reikia leidimo naudoti kamerą.</string>
@@ -223,6 +210,7 @@
     <!-- Scanner screen: manual entry tab -->
     <string name="sync_simplified_scanner_manual_entry_header_headline">Įveskite sinchronizavimo kodą</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Atverkite kitoje <annotation type="icon">￼</annotation> <b><annotation type="highlight">programoje „DuckDuckGo“</annotation></b>\n<annotation type="gap">\n</annotation>Eikite į <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinchronizuoti su kitu įrenginiu</annotation> › <annotation type="highlight">Kopijuoti tekstinį kodą</annotation></string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Atidarykite kitą <annotation type="icon">￼</annotation> <b><annotation type="highlight">„DuckDuckGo“ programėlę</annotation></b>\n<annotation type="gap">\n</annotation>eikite į <b><annotation type="url">%1$s</annotation></b> ir nukopijuokite tekstinį kodą.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Kodo pavyzdys:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Įklijuoti sinchronizavimo kodą</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Deja, įklijuotas kodas yra netinkamas.</string>
@@ -231,6 +219,7 @@
     <string name="sync_simplified_qr_code_screen_title">QR kodas</string>
     <string name="sync_simplified_qr_code_header_headline">Nuskaityti iš kito įrenginio</string>
     <string name="sync_simplified_qr_code_header_body">Kitame įrenginyje atidarykite <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>ir eikite į <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinchronizuoti su kitu įrenginiu</annotation> ir nuskaityk šį kodą:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Atidaryk kitą <annotation type="icon">￼</annotation> <b><annotation type="highlight">„DuckDuckGo“</annotation></b>\n<annotation type="gap">\n</annotation>eik į <b><annotation type="url">%1$s</annotation></b> ir nuskaityk šį kodą:</string>
     <string name="sync_simplified_qr_code_copy_button">Kopijuoti teksto kodą</string>
     <string name="sync_simplified_qr_code_share_button">Bendrinti</string>
     <string name="sync_simplified_qr_code_copied_message">Atkūrimo kodas nukopijuotas</string>
@@ -303,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Atrakinkite įrenginį, kad galėtumėte nustatyti funkciją „Sync &amp; Backup“.</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Pasiek savo slaptažodžius mobiliajame įrenginyje ir kompiuteryje.</string>
     <string name="sync_passwords_import_promo_title_label">Pasiek savo slaptažodžius mobiliajame įrenginyje ir kompiuteryje.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Pradėti sinchronizavimą</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sinchronizuok savo slaptažodžius ir kurk atsargines jų kopijas mobiliajame įrenginyje ir kompiuteryje.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Pasiek savo žymeles mobiliajame įrenginyje ir kompiuteryje.</string>
     <string name="sync_bookmarks_import_promo_title_label">Pasiek savo žymes mobiliajame įrenginyje ir kompiuteryje.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Pradėti sinchronizavimą</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sinchronizuok savo žymes ir kurk atsargines jų kopijas mobiliajame įrenginyje ir kompiuteryje.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sinchronizuoti žymes ir kurti jų atsargines kopijas</string>
     <string name="sync_bookmarks_promo_message">Naudojamas ištisinis šifravimas. Niekas negali matyti tavo žymių, net ir mes.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Pradėti sinchronizavimą</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Sinchronizuoti žymes ir su kompiuterio programa?</string>
@@ -348,11 +330,80 @@
     <string name="sync_passwords_promo_title">Sinchronizuoti slaptažodžius ir kurti jų atsargines kopijas</string>
     <string name="sync_passwords_promo_message">Ištisinis šifravimas (angl. „end-to-end encryption“) reiškia, kad niekas, išskyrus jus, negali pamatyti jūsų slaptažodžių, net mes.</string>
     <string name="sync_passwords_promo_primary_button_label">Pradėti sinchronizavimą</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Sinchronizuoti slaptažodžius ir su kompiuterio programa?</string>
     <string name="sync_passwords_multi_device_promo_message">Šiame įrenginyje įjungta „Sync &amp; Backup“.</string>
     <string name="sync_passwords_multi_device_promo_primary_button" instruction="Button that starts connecting this device to the DuckDuckGo desktop app with Sync &amp; Backup">Prijungti</string>
     <string name="sync_passwords_multi_device_promo_secondary_button" instruction="Button that opens a page about getting the DuckDuckGo desktop app">Gauti programą</string>
+
+    <!-- Device Activity and new synced device alerts -->
+    <string name="syncAuditLogTitle" instruction="Title of a screen, and of a section in Sync settings, that lists the devices that synced with or were removed from this Sync account">Įrenginių veikla</string>
+    <string name="syncAuditLogListLabel">Pastarieji sinchronizuoti arba pašalinti įrenginiai:</string>
+    <string name="syncAuditLogErrorV2">Įrenginio veikla laikinai nepasiekiama.</string>
+    <string name="syncAuditLogLoadMoreError">Ankstesnė veikla laikinai nepasiekiama. Paliesk, kad bandytum dar kartą.</string>
+    <string name="syncAuditLogEmpty">Naujos veiklos nėra</string>
+    <string name="syncAuditLogOnlyThisDeviceV2" instruction="Shown in the device activity list when this device is the only device in the Sync account">Sinchronizuojamas tik šis įrenginys.</string>
+    <string name="syncAuditLogSynced" instruction="Action shown before a device name in a list of device activity: the device synced with this Sync account">Sinchronizuota</string>
+    <string name="syncAuditLogRemoved" instruction="Action shown before a device name in a list of device activity: the device was removed from this Sync account">Pašalintas</string>
+    <string name="syncAuditLogRowTitle" instruction="Title of one row in a list of device activity, for example Removed · iPhone. First placeholder is Synced or Removed. Second placeholder is the device name. Keep Synced or Removed first: a long device name is cut at the end of the line">%1$s · %2$s</string>
+    <string name="syncNewDeviceBannerTitleOne" instruction="Title of a message in Sync settings when one new device synced with this account">Naujas sinchronizuotas įrenginys</string>
+    <string name="syncNewDeviceBannerTitleMany" instruction="Title of a message in Sync settings when two or more new devices synced with this account">Nauji sinchronizuoti įrenginiai</string>
+    <string name="syncNewDeviceBannerBody" instruction="Message in Sync settings. Placeholder is one device name, or a list of device names">Šis telefonas sinchronizuotas su %1$s.</string>
+    <string name="syncNewDeviceBannerTwoNames" instruction="Joins exactly two device names, for example Laptop and Phone. Each placeholder is one device name">%1$s ir %2$s</string>
+    <string name="syncNewDeviceBannerLastName" instruction="Joins the last device name to a list of 3 to 8 names, for example Laptop, Phone, and Tablet. First placeholder is the earlier device names, separated by commas. Second placeholder is the last device name. Use the comma before and only if your language uses it in lists">%1$s ir %2$s</string>
+    <plurals name="syncNewDeviceBannerMore" instruction="Ends a list of 8 device names, for example A, B, C, D, E, F, G, H, and 3 more. Placeholder 1 is the 8 device names, separated by commas. Placeholder 2 is how many more devices synced. Use the comma before and only if your language uses it in lists">
+        <item quantity="one">%1$s ir dar %2$d</item>
+        <item quantity="few">%1$s ir dar %2$d</item>
+        <item quantity="many">%1$s ir dar %2$d</item>
+        <item quantity="other">%1$s ir dar %2$d</item>
+    </plurals>
+    <string name="syncNewDeviceBannerReview" instruction="Button on a message about new synced devices. Opens a screen that lists recent device activity">Peržiūrėti veiklą</string>
+    <string name="syncNewLoginNotificationChannelName" instruction="Name of a notification category in Android system settings. The app uses it to tell the user that a new device synced with this account">Nauji sinchronizuoti įrenginiai</string>
+    <string name="syncNewLoginNotificationTitleOne" instruction="Title of a phone notification when one new device synced with this account">Naujas sinchronizuotas įrenginys</string>
+    <string name="syncNewLoginNotificationTitleMany" instruction="Title of a phone notification when two or more new devices synced with this account">Nauji sinchronizuoti įrenginiai</string>
+    <string name="syncNewLoginNotificationBodyOneV2" instruction="Text of a phone notification when one new device synced with this account">Šis telefonas sinchronizuotas su kitu įrenginiu.</string>
+    <plurals name="syncNewLoginNotificationBodyManyV2" instruction="Text of a phone notification. Used only for two or more devices. The placeholder is how many new devices synced with this account">
+        <item quantity="one">Šis telefonas sinchronizuotas su %1$d įrenginiu.</item>
+        <item quantity="few">Šis telefonas sinchronizuotas su %1$d įrenginiais.</item>
+        <item quantity="many">Šis telefonas sinchronizuotas su %1$d įrenginio.</item>
+        <item quantity="other">Šis telefonas sinchronizuotas su %1$d įrenginių.</item>
+    </plurals>
+    <string name="syncAuditLogJustNow">Ką tik</string>
+    <plurals name="syncAuditLogMinutesAgo" instruction="Placeholder is the number of minutes since a device was synced or removed">
+        <item quantity="one">Prieš %1$d minutę</item>
+        <item quantity="few">Prieš %1$d minutes</item>
+        <item quantity="many">Prieš %1$d minutės</item>
+        <item quantity="other">Prieš %1$d minučių</item>
+    </plurals>
+    <plurals name="syncAuditLogHoursAgo" instruction="Placeholder is the number of hours since a device was synced or removed">
+        <item quantity="one">prieš %1$d valandą</item>
+        <item quantity="few">prieš %1$d valandas</item>
+        <item quantity="many">prieš %1$d valandos</item>
+        <item quantity="other">prieš %1$d valandų</item>
+    </plurals>
+    <plurals name="syncAuditLogDaysAgo" instruction="Placeholder is the number of days since a device was synced or removed">
+        <item quantity="one">Prieš %1$d dieną</item>
+        <item quantity="few">Prieš %1$d dienas</item>
+        <item quantity="many">Prieš %1$d dienos</item>
+        <item quantity="other">Prieš %1$d dienų</item>
+    </plurals>
+    <plurals name="syncAuditLogMonthsAgo" instruction="Placeholder is the number of months since a device was synced or removed">
+        <item quantity="one">Prieš %1$d mėnesį</item>
+        <item quantity="few">Prieš %1$d mėnesius</item>
+        <item quantity="many">Prieš %1$d mėnesio</item>
+        <item quantity="other">Prieš %1$d mėnesių</item>
+    </plurals>
+    <plurals name="syncAuditLogYearsAgo" instruction="Placeholder is the number of years since a device was synced or removed">
+        <item quantity="one">prieš %1$d metus</item>
+        <item quantity="few">prieš %1$d metus</item>
+        <item quantity="many">prieš %1$d metų</item>
+        <item quantity="other">prieš %1$d metų</item>
+    </plurals>
+    <string name="syncNewLoginNotificationsTitle" instruction="Label of a switch in Sync settings. When it is on, the app shows a notification when a new device syncs with this account">Pranešti apie naujus prisijungimus</string>
+    <string name="syncNewLoginNotificationsDescription">Gausite pranešimą kaskart, kai prie „Sync &amp; Backup“ bus pridėtas naujas įrenginys.</string>
+    <string name="syncNewLoginNotificationsEnable">Įjungti pranešimus</string>
+    <string name="syncNewLoginNotificationsSettingsDialogTitle">Reikia leisti „DuckDuckGo“ siųsti pranešimus</string>
+    <string name="syncNewLoginNotificationsSettingsDialogMessage">Norėdami įjungti pranešimus apie naujus įrenginius, sistemos nustatymuose įjunkite „DuckDuckGo“ pranešimus.</string>
+    <string name="syncNewLoginNotificationsSettingsDialogConfirm">Eikite į „Nustatymai“…</string>
 </resources>

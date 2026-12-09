@@ -27,6 +27,7 @@ import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.duckduckgo.app.tabs.BrowserNav
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoFragment
 import com.duckduckgo.common.ui.menu.PopupMenu
@@ -47,6 +48,7 @@ import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.databinding.FragmentChatHistoryBinding
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.navigation.api.GlobalActivityStarter
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -82,6 +84,12 @@ class ChatHistoryFragment : DuckDuckGoFragment(R.layout.fragment_chat_history) {
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
 
+    @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
+
+    @Inject
+    lateinit var browserMode: BrowserMode
+
     private val binding: FragmentChatHistoryBinding by viewBinding()
     private val viewModel: ChatHistoryViewModel by lazy {
         ViewModelProvider(this, viewModelFactory)[ChatHistoryViewModel::class.java]
@@ -89,6 +97,7 @@ class ChatHistoryFragment : DuckDuckGoFragment(R.layout.fragment_chat_history) {
 
     private val adapter = ChatHistoryAdapter(
         onChatClicked = { item -> viewModel.onChatRowClicked(item.chatId) },
+        onChatFireClicked = { item -> viewModel.onDeleteSingleChat(item.chatId) },
         onChatMoreClicked = { item, anchor -> showRowPopup(item, anchor) },
         onChatLongClicked = { item -> viewModel.onChatRowLongClicked(item.chatId) },
     )
@@ -132,6 +141,7 @@ class ChatHistoryFragment : DuckDuckGoFragment(R.layout.fragment_chat_history) {
 
         binding.chatHistoryEmptyState.setOnPrimaryCtaClickListener { viewModel.onOpenDuckAiClicked() }
 
+        binding.searchBar.bindIncognitoKeyboard { incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode) }
         binding.searchBar.onAction { action ->
             when (action) {
                 is SearchBar.Action.PerformUpAction -> hideSearchBar()
@@ -150,6 +160,7 @@ class ChatHistoryFragment : DuckDuckGoFragment(R.layout.fragment_chat_history) {
                 -> when (confirmation) {
                     is ChatHistoryUiState.PendingConfirmation.FireAll -> viewModel.onFireAllConfirmed()
                     is ChatHistoryUiState.PendingConfirmation.DeleteSelected -> viewModel.onDeleteSelectedConfirmed()
+                    is ChatHistoryUiState.PendingConfirmation.DeleteSingle -> viewModel.onDeleteSingleConfirmed()
                     null -> Unit
                 }
                 FireDialog.EVENT_ON_CANCEL -> viewModel.onConfirmationCancelled()
@@ -322,14 +333,14 @@ class ChatHistoryFragment : DuckDuckGoFragment(R.layout.fragment_chat_history) {
             if (!state.searchActive) add(ChatHistoryListEntry.Header(R.string.duck_ai_chat_history_section_pinned))
             state.pinned.forEach { item ->
                 val selected = selectMode != null && item.chatId in selectMode.selectedChatIds
-                add(ChatHistoryListEntry.Row(item = item, selected = selected))
+                add(ChatHistoryListEntry.Row(item = item, selected = selected, selectMode = selectMode != null))
             }
         }
         if (state.recent.isNotEmpty()) {
             if (!state.searchActive) add(ChatHistoryListEntry.Header(R.string.duck_ai_chat_history_section_recent))
             state.recent.forEach { item ->
                 val selected = selectMode != null && item.chatId in selectMode.selectedChatIds
-                add(ChatHistoryListEntry.Row(item = item, selected = selected))
+                add(ChatHistoryListEntry.Row(item = item, selected = selected, selectMode = selectMode != null))
             }
         }
     }
@@ -339,10 +350,14 @@ class ChatHistoryFragment : DuckDuckGoFragment(R.layout.fragment_chat_history) {
         if (childFragmentManager.findFragmentByTag(FIRE_DIALOG_TAG) != null) return
 
         val selectedChatUrls = viewModel.chatUrlsForDialog().orEmpty()
+        // A single chat reuses the "Delete this chat?" dialog shown when burning a recent-chat suggestion.
+        val origin = if (confirmation is ChatHistoryUiState.PendingConfirmation.DeleteSingle && selectedChatUrls.size == 1) {
+            FireDialogProvider.FireDialogOrigin.ChatAutocomplete(chatUrl = selectedChatUrls.single())
+        } else {
+            FireDialogProvider.FireDialogOrigin.ChatHistory(selectedChatUrls = selectedChatUrls)
+        }
         viewLifecycleOwner.lifecycleScope.launch {
-            val dialog = fireDialogProvider.createFireDialog(
-                FireDialogProvider.FireDialogOrigin.ChatHistory(selectedChatUrls = selectedChatUrls),
-            )
+            val dialog = fireDialogProvider.createFireDialog(origin)
             if (childFragmentManager.findFragmentByTag(FIRE_DIALOG_TAG) != null) return@launch
             dialog.show(childFragmentManager, FIRE_DIALOG_TAG)
         }

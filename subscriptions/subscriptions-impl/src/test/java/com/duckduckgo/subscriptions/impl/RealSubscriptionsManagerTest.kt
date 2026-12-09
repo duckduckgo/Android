@@ -40,6 +40,9 @@ import com.duckduckgo.subscriptions.impl.auth.AccessTokenClaims
 import com.duckduckgo.subscriptions.impl.auth.AuthClient
 import com.duckduckgo.subscriptions.impl.auth.AuthJwtValidator
 import com.duckduckgo.subscriptions.impl.auth.BackgroundTokenRefresh
+import com.duckduckgo.subscriptions.impl.auth.BackupRecoveryResult
+import com.duckduckgo.subscriptions.impl.auth.BackupTokenManager
+import com.duckduckgo.subscriptions.impl.auth.BackupTokenState
 import com.duckduckgo.subscriptions.impl.auth.CrossProcessLock
 import com.duckduckgo.subscriptions.impl.auth.PkceGenerator
 import com.duckduckgo.subscriptions.impl.auth.PkceGeneratorImpl
@@ -47,6 +50,8 @@ import com.duckduckgo.subscriptions.impl.auth.RefreshTokenClaims
 import com.duckduckgo.subscriptions.impl.auth.TokenPair
 import com.duckduckgo.subscriptions.impl.auth.TokenValidationException
 import com.duckduckgo.subscriptions.impl.auth.TokenValidationFailureReason
+import com.duckduckgo.subscriptions.impl.billing.BillingConnect
+import com.duckduckgo.subscriptions.impl.billing.LatestPurchaseLookup
 import com.duckduckgo.subscriptions.impl.billing.LatestPurchaseResult
 import com.duckduckgo.subscriptions.impl.billing.PlayBillingManager
 import com.duckduckgo.subscriptions.impl.billing.PurchaseState
@@ -59,9 +64,12 @@ import com.duckduckgo.subscriptions.impl.onboarding.experiment.SubscriptionOnboa
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelSender
 import com.duckduckgo.subscriptions.impl.repository.Account
 import com.duckduckgo.subscriptions.impl.repository.AuthRepository
+import com.duckduckgo.subscriptions.impl.repository.BackupRefreshToken
 import com.duckduckgo.subscriptions.impl.repository.FakeSubscriptionsDataStore
 import com.duckduckgo.subscriptions.impl.repository.RealAuthRepository
+import com.duckduckgo.subscriptions.impl.repository.RefreshToken
 import com.duckduckgo.subscriptions.impl.repository.Subscription
+import com.duckduckgo.subscriptions.impl.repository.TokenStoreException
 import com.duckduckgo.subscriptions.impl.serp_promo.FakeSerpPromo
 import com.duckduckgo.subscriptions.impl.services.ActiveOfferResponse
 import com.duckduckgo.subscriptions.impl.services.ConfirmationBody
@@ -173,6 +181,7 @@ class RealSubscriptionsManagerTest {
     private val backgroundTokenRefresh: BackgroundTokenRefresh = mock()
     private val crossProcessLock: CrossProcessLock = mock()
     private val subscriptionOnboardingExperiments: SubscriptionOnboardingExperiments = mock()
+    private val backupTokenManager: BackupTokenManager = mock()
     private lateinit var subscriptionsManager: RealSubscriptionsManager
 
     @Before
@@ -180,6 +189,7 @@ class RealSubscriptionsManagerTest {
         whenever(context.packageName).thenReturn("packageName")
         whenever(playBillingManager.purchaseState).thenReturn(flowOf())
         whenever(crossProcessLock.acquire(any(), any())).thenReturn(Result.success(FakeLockHandle()))
+        whenever(backupTokenManager.recover(any())).thenReturn(BackupRecoveryResult.Failure.NotAvailable)
         subscriptionsManager = RealSubscriptionsManager(
             subscriptionsService,
             authRepository,
@@ -204,6 +214,7 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
     }
 
@@ -242,6 +253,20 @@ class RealSubscriptionsManagerTest {
         val result = subscriptionsManager.recoverSubscriptionFromStore()
 
         assertTrue(result is RecoverSubscriptionResult.Failure)
+    }
+
+    @Test
+    fun whenRecoverSubscriptionFromStoreAndTokenCommitFailsThenReturnFailureAndStoreNothing() = runTest {
+        givenUserIsNotSignedIn()
+        givenPurchaseStored()
+        givenStoreLoginSucceeds()
+        authDataStore.simulateTokenCommitFailure = true
+
+        val result = subscriptionsManager.recoverSubscriptionFromStore()
+
+        assertTrue(result is RecoverSubscriptionResult.Failure)
+        assertNull(authDataStore.accessTokenV2)
+        assertNull(authDataStore.refreshTokenV2)
     }
 
     @Test
@@ -367,12 +392,18 @@ class RealSubscriptionsManagerTest {
         givenSubscriptionExists()
         givenAccessTokenIsExpired()
         givenV2AccessTokenRefreshFails(error = "invalid_token")
-        givenNoActivePurchase()
+        givenNoActivePurchase(billingConnect = BillingConnect.CONNECTED)
 
         val result = subscriptionsManager.getAccessToken()
 
         assertTrue(result is AccessTokenResult.Failure)
         assertFalse(subscriptionsManager.isSignedIn())
+        verify(tokenRefreshWideEvent).onPlayLoginFailure(
+            signedOut = eq(true),
+            refreshException = any(),
+            loginError = eq("NoActivePurchase"),
+            billingConnect = eq(BillingConnect.CONNECTED),
+        )
         assertNull(authRepository.getAccessTokenV2())
         assertNull(authRepository.getRefreshTokenV2())
         verify(pixelSender).reportAuthV2InvalidRefreshTokenDetected()
@@ -386,12 +417,18 @@ class RealSubscriptionsManagerTest {
         givenSubscriptionExists()
         givenAccessTokenIsExpired()
         givenV2AccessTokenRefreshFails(error = "invalid_token")
-        givenPurchaseInfoUnknown()
+        givenPurchaseInfoUnknown(cause = "billing_connect_timeout", billingConnect = null)
 
         val result = subscriptionsManager.getAccessToken()
 
         assertTrue(result is AccessTokenResult.Failure)
         assertTrue(subscriptionsManager.isSignedIn())
+        verify(tokenRefreshWideEvent).onPlayLoginFailure(
+            signedOut = eq(false),
+            refreshException = any(),
+            loginError = eq("PurchaseInfoNotAvailable - billing_connect_timeout"),
+            billingConnect = isNull(),
+        )
         assertEquals(FAKE_REFRESH_TOKEN_V2, authDataStore.refreshTokenV2)
         verify(pixelSender).reportAuthV2InvalidRefreshTokenDetected()
         verify(pixelSender, never()).reportAuthV2InvalidRefreshTokenSignedOut()
@@ -403,13 +440,14 @@ class RealSubscriptionsManagerTest {
         givenUserIsSignedIn()
         givenAccessTokenIsExpired()
         givenV2AccessTokenRefreshFails(error = "invalid_token")
-        givenActivePurchase()
+        givenActivePurchase(billingConnect = BillingConnect.ALREADY_CONNECTED)
         givenStoreLoginSucceeds(newAccessToken = "new access token")
 
         val result = subscriptionsManager.getAccessToken()
 
         assertTrue(result is AccessTokenResult.Success)
         assertEquals("new access token", (result as AccessTokenResult.Success).accessToken)
+        verify(tokenRefreshWideEvent).onPlayLoginSuccess(billingConnect = BillingConnect.ALREADY_CONNECTED)
         verify(pixelSender).reportAuthV2InvalidRefreshTokenDetected()
         verify(pixelSender).reportAuthV2InvalidRefreshTokenRecovered()
     }
@@ -1015,6 +1053,7 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
 
         manager.subscriptionStatus.test {
@@ -1052,6 +1091,7 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
 
         manager.subscriptionStatus.test {
@@ -1093,6 +1133,7 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
 
         manager.currentPurchaseState.test {
@@ -1148,6 +1189,7 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
 
         manager.currentPurchaseState.test {
@@ -1198,6 +1240,7 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
 
         manager.currentPurchaseState.test {
@@ -1243,6 +1286,7 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
 
         manager.currentPurchaseState.test {
@@ -1281,6 +1325,7 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
 
         manager.currentPurchaseState.test {
@@ -1792,15 +1837,13 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
         manager.signOut()
+        verify(mockRepo).clearTokens()
         verify(mockRepo).setSubscription(null)
-        verify(mockRepo).setAccount(null)
-        verify(mockRepo).setAuthToken(null)
-        verify(mockRepo).setAccessToken(null)
         verify(mockRepo).setEntitlements(emptyList())
-        verify(mockRepo).setAccessTokenV2(null)
-        verify(mockRepo).setRefreshTokenV2(null)
+        verify(mockRepo).removeLocalPurchasedAt()
     }
 
     @Test
@@ -1846,6 +1889,7 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
 
         manager.subscriptionStatus.test {
@@ -2199,6 +2243,7 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
 
         assertFalse(subscriptionsManager.canSupportEncryption())
@@ -2330,6 +2375,7 @@ class RealSubscriptionsManagerTest {
             vpnReminderNotificationScheduler,
             featureTogglesInventory,
             subscriptionOnboardingExperiments,
+            backupTokenManager,
         )
         givenSubscriptionExists(status = INACTIVE)
         assertTrue(manager.entitlementSet.first().isEmpty())
@@ -2440,6 +2486,240 @@ class RealSubscriptionsManagerTest {
         verify(pixelSender).reportAuthV2TokenStoreError()
     }
 
+    @Test
+    fun whenRefreshStartsThenStatusPlatformAndBackupStateArePassedToWideEvent() = runTest {
+        givenUserIsSignedIn(accountExternalId = "1234")
+        givenSubscriptionExists()
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshSucceeds()
+        whenever(backupTokenManager.getState(accountExternalId = "1234")).thenReturn(BackupTokenState.STALE)
+
+        subscriptionsManager.getAccessToken()
+
+        verify(tokenRefreshWideEvent).onStart(
+            subscriptionStatus = AUTO_RENEWABLE,
+            subscriptionPlatform = "google",
+            backupTokenState = BackupTokenState.STALE,
+        )
+    }
+
+    @Test
+    fun whenRefreshSucceedsThenBackupMintIsRequestedWithTheSpentRefreshToken() = runTest {
+        givenUserIsSignedIn(accountExternalId = "1234")
+        givenAccessTokenIsExpired()
+        val spentRefreshToken = authRepository.getRefreshTokenV2()!!
+        givenV2AccessTokenRefreshSucceeds(newRefreshToken = "new refresh token")
+
+        subscriptionsManager.getAccessToken()
+
+        verify(backupTokenManager).mintIfNeeded(spentRefreshToken = spentRefreshToken, accountExternalId = "1234")
+    }
+
+    @Test
+    fun whenRejectedRefreshTokenIsRecoveredThroughStoreLoginThenNoBackupMintIsRequested() = runTest {
+        givenUserIsSignedIn()
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshFails(error = "invalid_token")
+        givenPurchaseStored()
+        givenStoreLoginSucceeds()
+
+        subscriptionsManager.getAccessToken()
+
+        verify(backupTokenManager, never()).mintIfNeeded(spentRefreshToken = any(), accountExternalId = any())
+    }
+
+    @Test
+    fun whenNewTokensFailToSaveThenNoBackupMintIsRequested() = runTest {
+        givenUserIsSignedIn()
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshSucceeds()
+        authDataStore.simulateTokenCommitFailure = true
+
+        subscriptionsManager.getAccessToken()
+
+        verify(backupTokenManager, never()).mintIfNeeded(spentRefreshToken = any(), accountExternalId = any())
+    }
+
+    @Test
+    fun whenRefreshTokenIsRejectedAndBackupRecoversThenUserStaysSignedInWithTheRecoveredTokens() = runTest {
+        givenUserIsSignedIn(accountExternalId = "1234")
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshFails(error = "invalid_token")
+        val recovered = givenBackupRecovers(accountExternalId = "1234")
+
+        val result = subscriptionsManager.getAccessToken()
+
+        assertEquals(recovered.tokens.accessToken, (result as AccessTokenResult.Success).accessToken)
+        assertEquals(recovered.tokens.refreshToken, authRepository.getRefreshTokenV2()?.jwt)
+        assertTrue(subscriptionsManager.isSignedInV2())
+        verify(playBillingManager, never()).getLatestPurchase()
+        verify(tokenRefreshWideEvent).onBackupRecovery(recovered)
+        verify(pixelSender).reportAuthV2InvalidRefreshTokenRecovered()
+        verify(pixelSender, never()).reportAuthV2InvalidRefreshTokenSignedOut()
+    }
+
+    @Test
+    fun whenBackupRecoversThenSpentBackupIsDeletedAndNewOneIsMintedFromIt() = runTest {
+        givenUserIsSignedIn(accountExternalId = "1234")
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshFails(error = "invalid_token")
+        val recovered = givenBackupRecovers(accountExternalId = "1234")
+        val storedBackup = BackupRefreshToken(
+            jwt = recovered.spentBackupRefreshToken.jwt,
+            expiresAt = recovered.spentBackupRefreshToken.expiresAt,
+            accountExternalId = "1234",
+            issuedAt = timeProvider.currentTime,
+        )
+        authRepository.saveBackupRefreshToken(storedBackup)
+
+        subscriptionsManager.getAccessToken()
+
+        assertNull(authRepository.getBackupRefreshToken())
+        verify(backupTokenManager).mintIfNeeded(spentRefreshToken = recovered.spentBackupRefreshToken, accountExternalId = "1234")
+    }
+
+    @Test
+    fun whenBackupRecoveryHitsNetworkErrorThenUserStaysSignedInAndStoreLoginIsNotAttempted() = runTest {
+        givenUserIsSignedIn()
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshFails(error = "invalid_token")
+        whenever(backupTokenManager.recover(any())).thenReturn(BackupRecoveryResult.Failure.NetworkError)
+
+        val result = subscriptionsManager.getAccessToken()
+
+        assertTrue(result is AccessTokenResult.Failure)
+        assertTrue(subscriptionsManager.isSignedInV2())
+        verify(playBillingManager, never()).getLatestPurchase()
+        verify(tokenRefreshWideEvent).onBackupRecovery(BackupRecoveryResult.Failure.NetworkError)
+        verify(backupTokenManager, never()).mintIfNeeded(spentRefreshToken = any(), accountExternalId = any())
+    }
+
+    @Test
+    fun whenBackupIsRejectedThenStoreLoginStillRecoversTheSession() = runTest {
+        givenUserIsSignedIn()
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshFails(error = "invalid_token")
+        whenever(backupTokenManager.recover(any())).thenReturn(BackupRecoveryResult.Failure.Rejected)
+        givenPurchaseStored()
+        givenStoreLoginSucceeds(newAccessToken = "new access token")
+
+        val result = subscriptionsManager.getAccessToken()
+
+        assertEquals("new access token", (result as AccessTokenResult.Success).accessToken)
+        verify(tokenRefreshWideEvent).onBackupRecovery(BackupRecoveryResult.Failure.Rejected)
+        verify(tokenRefreshWideEvent).onPlayLoginSuccess(billingConnect = BillingConnect.FLAG_OFF)
+    }
+
+    @Test
+    fun whenAccountNoLongerExistsThenBackupRecoveryIsNotAttempted() = runTest {
+        givenUserIsSignedIn()
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshFails(error = "unknown_account")
+
+        subscriptionsManager.getAccessToken()
+
+        verify(backupTokenManager, never()).recover(any())
+    }
+
+    @Test
+    fun whenSigningInThenBackupIsCheckedAgainstTheNewAccount() = runTest {
+        givenValidateV2TokensSucceeds()
+
+        subscriptionsManager.signInV2(accessToken = FAKE_ACCESS_TOKEN_V2, refreshToken = FAKE_REFRESH_TOKEN_V2)
+
+        verify(backupTokenManager).deleteIfAccountChanged(newAccountExternalId = "1234")
+    }
+
+    @Test
+    fun whenRefreshSucceedsThenTokenSaveAndSuccessAreReportedToWideEvent() = runTest {
+        givenUserIsSignedIn()
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshSucceeds()
+
+        subscriptionsManager.getAccessToken()
+
+        verify(tokenRefreshWideEvent).onTokensSaved()
+        verify(tokenRefreshWideEvent).onSuccess()
+    }
+
+    @Test
+    fun whenRefreshSucceedsThenEntitlementsAndAccountAreSavedWithTheTokens() = runTest {
+        givenUserIsSignedIn(accountExternalId = "5678")
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshSucceeds(newRefreshToken = "new refresh token")
+
+        subscriptionsManager.getAccessToken()
+
+        assertEquals("new refresh token", authDataStore.refreshTokenV2)
+        assertEquals("1234", authDataStore.externalId)
+        assertEquals(listOf(Entitlement(product = NetP.value, name = "subscriber")), authRepository.getEntitlements())
+    }
+
+    @Test
+    fun whenRefreshTokenIsMissingThenTokenReadFailureIsReportedToWideEvent() = runTest {
+        givenUserIsSignedIn()
+        givenAccessTokenIsExpired()
+        authDataStore.refreshTokenV2 = null
+
+        runCatching { subscriptionsManager.refreshAccessToken() }
+
+        verify(tokenRefreshWideEvent).onTokenReadFailed()
+        verify(tokenRefreshWideEvent).onFailure(any<TokenStoreException>())
+    }
+
+    @Test
+    fun whenRefreshIsRejectedAndRecoverySignsOutThenWideEventIsToldAboutTheSignOut() = runTest {
+        givenUserIsSignedIn()
+        givenSubscriptionExists()
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshFails(error = "invalid_token")
+        givenPurchaseStored()
+        givenStoreLoginFails()
+
+        subscriptionsManager.getAccessToken()
+
+        assertFalse(subscriptionsManager.isSignedIn())
+        verify(tokenRefreshWideEvent).onSignOut()
+    }
+
+    @Test
+    fun whenRefreshFailsWithUnknownAccountThenWideEventIsToldAboutTheSignOut() = runTest {
+        givenUserIsSignedIn()
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshFails(error = "unknown_account")
+
+        subscriptionsManager.getAccessToken()
+
+        assertFalse(subscriptionsManager.isSignedIn())
+        verify(tokenRefreshWideEvent).onSignOut()
+    }
+
+    @Test
+    fun whenTokenCommitFailsThenTokenSaveFailureIsReportedAndOldTokensAreKept() = runTest {
+        givenUserIsSignedIn()
+        givenAccessTokenIsExpired()
+        givenV2AccessTokenRefreshSucceeds(newAccessToken = "new access token")
+        authDataStore.simulateTokenCommitFailure = true
+
+        val result = subscriptionsManager.getAccessToken()
+
+        assertTrue(result is AccessTokenResult.Failure)
+        assertEquals(FAKE_REFRESH_TOKEN_V2, authDataStore.refreshTokenV2)
+        assertEquals("1234", authDataStore.externalId)
+        verify(tokenRefreshWideEvent).onTokenSaveFailed()
+        verify(tokenRefreshWideEvent, never()).onTokensSaved()
+        verify(pixelSender).reportAuthV2TokenStoreError()
+    }
+
+    @Test
+    fun whenSignOutThenWideEventIsToldAboutTheSignOut() = runTest {
+        givenUserIsSignedIn()
+
+        subscriptionsManager.signOut()
+
+        verify(tokenRefreshWideEvent).onSignOut()
+    }
+
     private suspend fun givenUrlPortalSucceeds() {
         whenever(subscriptionsService.portal()).thenReturn(PortalResponse("example.com"))
     }
@@ -2541,23 +2821,33 @@ class RealSubscriptionsManagerTest {
             whenever(it.originalJson).thenReturn("originalJson")
         }
         whenever(playBillingManager.products).thenReturn(emptyList())
-        whenever(playBillingManager.getLatestPurchase()).thenReturn(LatestPurchaseResult.Present(purchase))
+        givenLatestPurchase(result = LatestPurchaseResult.Present(purchase))
     }
 
-    private suspend fun givenActivePurchase() {
+    private suspend fun givenActivePurchase(billingConnect: BillingConnect? = BillingConnect.FLAG_OFF) {
         val purchase: Purchase = mock {
             whenever(it.signature).thenReturn("signature")
             whenever(it.originalJson).thenReturn("originalJson")
         }
-        whenever(playBillingManager.getLatestPurchase()).thenReturn(LatestPurchaseResult.Present(purchase))
+        givenLatestPurchase(result = LatestPurchaseResult.Present(purchase), billingConnect = billingConnect)
     }
 
-    private suspend fun givenNoActivePurchase() {
-        whenever(playBillingManager.getLatestPurchase()).thenReturn(LatestPurchaseResult.Absent)
+    private suspend fun givenNoActivePurchase(billingConnect: BillingConnect? = BillingConnect.FLAG_OFF) {
+        givenLatestPurchase(result = LatestPurchaseResult.Absent, billingConnect = billingConnect)
     }
 
-    private suspend fun givenPurchaseInfoUnknown(cause: String = "billing_client_not_ready") {
-        whenever(playBillingManager.getLatestPurchase()).thenReturn(LatestPurchaseResult.Unknown(cause = cause))
+    private suspend fun givenPurchaseInfoUnknown(
+        cause: String = "billing_client_not_ready",
+        billingConnect: BillingConnect? = BillingConnect.FLAG_OFF,
+    ) {
+        givenLatestPurchase(result = LatestPurchaseResult.Unknown(cause = cause), billingConnect = billingConnect)
+    }
+
+    private suspend fun givenLatestPurchase(
+        result: LatestPurchaseResult,
+        billingConnect: BillingConnect? = BillingConnect.FLAG_OFF,
+    ) {
+        whenever(playBillingManager.getLatestPurchase()).thenReturn(LatestPurchaseLookup(result = result, billingConnect = billingConnect))
     }
 
     private suspend fun givenStoreLoginSucceeds(newAccessToken: String = FAKE_ACCESS_TOKEN_V2) {
@@ -2719,6 +3009,35 @@ class RealSubscriptionsManagerTest {
                 accountExternalId = "1234",
             ),
         )
+    }
+
+    private suspend fun givenBackupRecovers(accountExternalId: String): BackupRecoveryResult.Recovered {
+        val accessTokenClaims = AccessTokenClaims(
+            expiresAt = timeProvider.currentTime + Duration.ofHours(4),
+            accountExternalId = accountExternalId,
+            email = null,
+            entitlements = listOf(Entitlement(product = NetP.value, name = "subscriber")),
+        )
+        val refreshTokenClaims = RefreshTokenClaims(
+            expiresAt = timeProvider.currentTime + Duration.ofDays(30),
+            accountExternalId = accountExternalId,
+        )
+        val recoveredTokens = ValidatedTokenPair(
+            accessToken = "recovered access token",
+            accessTokenClaims = accessTokenClaims,
+            refreshToken = "recovered refresh token",
+            refreshTokenClaims = refreshTokenClaims,
+        )
+        val spentBackupRefreshToken = RefreshToken(
+            jwt = "backup refresh token",
+            expiresAt = timeProvider.currentTime + Duration.ofDays(20),
+        )
+        val recovered = BackupRecoveryResult.Recovered(
+            tokens = recoveredTokens,
+            spentBackupRefreshToken = spentBackupRefreshToken,
+        )
+        whenever(backupTokenManager.recover(accountExternalId)).thenReturn(recovered)
+        return recovered
     }
 
     private suspend fun givenAccessTokenIsExpired() {
@@ -3647,7 +3966,7 @@ class RealSubscriptionsManagerTest {
 
     @SuppressLint("DenyListedApi")
     private fun givenUndoSubscriptionCancellationEnabled(value: Boolean) {
-        subscriptionsFeature.undoSubscriptionCancellation().setRawStoredState(State(remoteEnableState = value))
+        subscriptionsFeature.undoSubscriptionCancellationAllLanguages().setRawStoredState(State(remoteEnableState = value))
     }
 
     private suspend fun givenPlanSwitchStarted(): MutableSharedFlow<PurchaseState> {
@@ -3701,7 +4020,7 @@ class RealSubscriptionsManagerTest {
             whenever(it.accountIdentifiers).thenReturn(identifiers)
             whenever(it.purchaseToken).thenReturn("owned_purchase_token")
         }
-        whenever(playBillingManager.getLatestPurchase()).thenReturn(LatestPurchaseResult.Present(purchase))
+        givenLatestPurchase(result = LatestPurchaseResult.Present(purchase))
     }
 
     private suspend fun givenNoActiveSubscription() {

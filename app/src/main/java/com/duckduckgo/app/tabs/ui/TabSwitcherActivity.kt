@@ -20,8 +20,12 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Point
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.Menu
@@ -30,6 +34,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -62,7 +67,11 @@ import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewPersister
 import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionConfigProvider
 import com.duckduckgo.app.browser.tabs.transition.PendingNewTabTransitions
+import com.duckduckgo.app.browser.tabs.transition.PendingSwitcherOpen
+import com.duckduckgo.app.browser.tabs.transition.SwitcherOpenCapture
+import com.duckduckgo.app.browser.tabs.transition.SwitcherOpenMotion
 import com.duckduckgo.app.browser.tabs.transition.capturePicture
+import com.duckduckgo.app.browser.tabs.transition.cardPreviewFitted
 import com.duckduckgo.app.pixels.BrowserModeSwitchSource
 import com.duckduckgo.app.settings.SettingsActivity
 import com.duckduckgo.app.settings.db.SettingsDataStore
@@ -85,6 +94,10 @@ import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.Command.ShowUndoBookmarkM
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.Command.ShowUndoDeleteTabsMessage
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.Mode
 import com.duckduckgo.app.tabs.ui.TabSwitcherViewModel.ViewState.Mode.Selection
+import com.duckduckgo.app.tabs.ui.transition.SwitcherOpenPlan
+import com.duckduckgo.app.tabs.ui.transition.SwitcherOpenPlayer
+import com.duckduckgo.app.tabs.ui.transition.coverPlan
+import com.duckduckgo.app.tabs.ui.transition.planFor
 import com.duckduckgo.browser.api.ui.BrowserScreens.TabSwitcherScreenNoParams
 import com.duckduckgo.browser.api.ui.BrowserScreens.TabSwitcherScreenWithParams
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -92,6 +105,7 @@ import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.menu.PopupMenu
+import com.duckduckgo.common.ui.view.applyRmfCloseButtonStyle
 import com.duckduckgo.common.ui.view.button.ButtonType
 import com.duckduckgo.common.ui.view.button.ButtonType.DESTRUCTIVE
 import com.duckduckgo.common.ui.view.button.ButtonType.GHOST
@@ -116,6 +130,7 @@ import com.duckduckgo.duckchat.api.tabswitcher.DuckAiTabGridItemRenderer
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.navigation.api.getActivityParams
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.collectLatest
@@ -191,6 +206,9 @@ class TabSwitcherActivity :
 
     @Inject
     lateinit var pendingNewTabTransitions: PendingNewTabTransitions
+
+    @Inject
+    lateinit var pendingSwitcherOpen: PendingSwitcherOpen
 
     private val viewModel: TabSwitcherViewModel by bindViewModel()
 
@@ -287,6 +305,10 @@ class TabSwitcherActivity :
 
     private var lastSnackbar: DefaultSnackbar? = null
 
+    private var switcherOpen: SwitcherOpen? = null
+    private val switcherOpenTimeout = Runnable { playSwitcherOpen(timedOut = true) }
+    private val switcherOpenHandler = Handler(Looper.getMainLooper())
+
     private val binding: ActivityTabSwitcherBinding by viewBinding()
     private val popupMenu by lazy {
         if (settingsDataStore.omnibarType == OmnibarType.SINGLE_TOP) {
@@ -336,6 +358,7 @@ class TabSwitcherActivity :
             getString(R.string.fireTabsPromoTabSwitcherText),
             HtmlCompat.FROM_HTML_MODE_LEGACY,
         )
+        binding.fireTabsPromoBanner.firePromoClose.applyRmfCloseButtonStyle()
         binding.fireTabsPromoBanner.firePromoClose.setOnClickListener {
             viewModel.onFireTabsPromoDismissed()
         }
@@ -347,6 +370,7 @@ class TabSwitcherActivity :
         configureFireTabsEmptyState()
 
         configureEdgeToEdgeInsets()
+        coverWithSwitcherOpenCapture()
 
         configureObservers()
         observeBrowserModeChanges()
@@ -728,6 +752,7 @@ class TabSwitcherActivity :
 
                         val scrolled = shouldTryScroll && scrollToActiveTab(it.tabSwitcherItems)
                         if (scrolled) firstTimeLoadingTabsList = false
+                        if (scrolled && switcherOpen != null) whenRecyclerLaidOut { playSwitcherOpen(timedOut = false) }
 
                         if (fadingInAfterRecreate && !fadeInAnimationStarted && it.tabs.isNotEmpty()) {
                             fadeInAnimationStarted = true
@@ -922,6 +947,11 @@ class TabSwitcherActivity :
     }
 
     private fun processCommand(command: Command) {
+        when (command) {
+            Close, is Command.CloseAndSelectTab, is CloseAndShowUndoMessage, Command.SwitchToRegularModeAndClose, is Command.CloseToNewTab ->
+                endSwitcherOpen()
+            else -> Unit
+        }
         when (command) {
             Close -> {
                 newTabTransition.onClose()
@@ -1224,6 +1254,130 @@ class TabSwitcherActivity :
         viewModel.onSettingsMenuPressed()
     }
 
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) endSwitcherOpen()
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onStop() {
+        endSwitcherOpen()
+        super.onStop()
+    }
+
+    private fun coverWithSwitcherOpenCapture() {
+        val motion = lifecycleScope.async { newTabTransitionConfigProvider.switcherOpenMotion() }
+        lifecycleScope.launch { tabsAdapter.crossfadeFirstPreview = motion.await() == null }
+        val capture = pendingSwitcherOpen.consume() ?: return
+        val windowSize = windowSize()
+        if (!coverPlan(capture, windowSize.x, windowSize.y)) return
+
+        val content = findViewById<FrameLayout>(android.R.id.content)
+        val overlays = List(2) {
+            ImageView(this).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+                .also { content.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)) }
+        }
+        val player = SwitcherOpenPlayer(backdrop = overlays[0], page = overlays[1])
+        player.cover(capture)
+        switcherOpenReveal().forEach { it.alpha = 0f }
+        if (capture.cardPreview != null) {
+            val cornerRadius = resources.getDimension(CommonR.dimen.smallShapeCornerRadius)
+            tabsAdapter.showPreviewFromMemory(capture.tabId) { width, height ->
+                cardPreviewFitted(capture.window, capture.page, width, height, cornerRadius)
+            }
+        }
+        tabsAdapter.setPreviewHidden(capture.tabId, hidden = true)
+        switcherOpen = SwitcherOpen(capture, player, overlays, motion)
+        switcherOpenHandler.postDelayed(switcherOpenTimeout, SWITCHER_OPEN_CARD_TIMEOUT_MS)
+    }
+
+    private fun playSwitcherOpen(timedOut: Boolean) {
+        val open = switcherOpen?.takeIf { !it.playing } ?: return
+        open.playing = true
+        switcherOpenHandler.removeCallbacks(switcherOpenTimeout)
+        lifecycleScope.launch {
+            val motion = open.motion.await()
+            if (switcherOpen !== open) return@launch
+            if (motion == null) {
+                endSwitcherOpen()
+                return@launch
+            }
+            val tabId = open.capture.tabId
+            val plan = planFor(
+                capture = open.capture,
+                activeTabId = activeTabId(),
+                isGrid = currentLayoutType == LayoutType.GRID,
+                activeCard = activeCardPreviewRect(tabId),
+                recyclerVisible = Rect().also { tabsRecycler.getGlobalVisibleRect(it) },
+                timedOut = timedOut,
+            )
+            when (plan) {
+                is SwitcherOpenPlan.Zoom -> open.player.zoom(
+                    target = plan.target,
+                    clip = plan.clip,
+                    cornerRadius = resources.getDimension(CommonR.dimen.smallShapeCornerRadius),
+                    reveal = switcherOpenReveal(),
+                    motion = motion,
+                    onEnd = ::endSwitcherOpen,
+                )
+                SwitcherOpenPlan.Fade -> open.player.fade(switcherOpenReveal(), motion, onEnd = ::endSwitcherOpen)
+                SwitcherOpenPlan.None -> endSwitcherOpen()
+            }
+        }
+    }
+
+    private fun endSwitcherOpen() {
+        val open = switcherOpen ?: return
+        switcherOpen = null
+        switcherOpenHandler.removeCallbacks(switcherOpenTimeout)
+        open.player.finish()
+        switcherOpenReveal().forEach { it.alpha = 1f }
+        tabsAdapter.setPreviewHidden(open.capture.tabId, hidden = false)
+        tabsAdapter.releasePreviewSource()
+        open.overlays.forEach { (it.parent as? FrameLayout)?.removeView(it) }
+    }
+
+    private fun whenRecyclerLaidOut(action: () -> Unit) {
+        tabsRecycler.doOnPreDraw { if (tabsRecycler.isLayoutRequested) whenRecyclerLaidOut(action) else action() }
+    }
+
+    private fun switcherOpenReveal(): List<View> = listOf(
+        binding.tabSwitcherToolbarTop.root,
+        binding.tabSwitcherToolbarBottom.root,
+        tabsContainer,
+        binding.fireTabsPromoBanner.root,
+        binding.navigationBar,
+    )
+
+    private fun activeTabId(): String? = viewModel.viewState.value.tabSwitcherItems
+        .firstOrNull { (it is NormalTab && it.isActive) || (it is DuckAiTab && it.isActive) }
+        ?.id
+
+    private fun activeCardPreviewRect(tabId: String): Rect? {
+        val position = tabsAdapter.getAdapterPositionForTab(tabId).takeIf { it != RecyclerView.NO_POSITION } ?: return null
+        val holder = tabsRecycler.findViewHolderForAdapterPosition(position) as? TabSwitcherAdapter.TabSwitcherViewHolder.GridTabViewHolder
+            ?: return null
+        val preview = holder.tabPreview
+        val location = IntArray(2).also { preview.getLocationInWindow(it) }
+        return Rect(location[0], location[1], location[0] + preview.width, location[1] + preview.height)
+    }
+
+    private fun windowSize(): Point =
+        if (Build.VERSION.SDK_INT >= 30) {
+            windowManager.currentWindowMetrics.bounds.let { Point(it.width(), it.height()) }
+        } else {
+            @Suppress("DEPRECATION")
+            Point().also { windowManager.defaultDisplay.getRealSize(it) }
+        }
+
+    private class SwitcherOpen(
+        val capture: SwitcherOpenCapture,
+        val player: SwitcherOpenPlayer,
+        val overlays: List<ImageView>,
+        val motion: Deferred<SwitcherOpenMotion?>,
+    ) {
+        var playing = false
+    }
+
     override fun finish() {
         removeObservers()
         super.finish()
@@ -1353,6 +1507,7 @@ class TabSwitcherActivity :
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
+                    endSwitcherOpen()
                     viewModel.onBackButtonPressed()
                 }
             },
@@ -1370,6 +1525,7 @@ class TabSwitcherActivity :
         private const val TAB_GRID_MAX_COLUMN_COUNT = 4
         private const val MODE_SWITCH_FADE_OUT_MS = 180L
         private const val MODE_SWITCH_FADE_IN_MS = 220L
+        private const val SWITCHER_OPEN_CARD_TIMEOUT_MS = 500L
 
         private const val ANCHOR_REPIN_WINDOW_MS = 1000L
         private const val KEY_FADE_IN_AFTER_RECREATE = "fadeInAfterModeSwitchRecreate"
