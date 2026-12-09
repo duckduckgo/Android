@@ -73,7 +73,9 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
 
     private var enqueueCookiesAnimation = false
     private var isCookiesAnimationRunning = false
-    private var hasCookiesAnimationBeenCanceled = false
+    private var cookieRun = 0
+    private var cookieRunViews: List<View> = emptyList()
+    private val cookieAnimators = mutableListOf<Animator>()
     private var cookieUseLightAnimation: Boolean? = null
 
     private val conflatedJob = ConflatedJob()
@@ -86,7 +88,9 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
     private lateinit var adBlockingScene: ViewGroup
     private lateinit var adBlockingViewBackground: View
     private var isAdBlockingAnimationRunning = false
-    private var hasAdBlockingAnimationBeenCanceled = false
+    private var adBlockingRun = 0
+    private var adBlockingRunViews: List<View> = emptyList()
+    private val adBlockingAnimators = mutableListOf<Animator>()
     private lateinit var adBlockingFirstScene: Scene
     private lateinit var adBlockingSecondScene: Scene
 
@@ -178,6 +182,9 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
     ) {
         if (omnibarViews.any { it.id == R.id.customTabDomain }) return // not shown in custom tabs
         isAdBlockingAnimationRunning = true
+        val run = ++adBlockingRun
+        adBlockingAnimators.forEach { it.cancel() }
+        adBlockingAnimators.clear()
 
         val addressBarRebrandEnabled = appBrandDesignUpdateToggles.addressBar().isEnabled()
         val sceneContext = addressBarAnimationContext(adBlockingScene.context, addressBarRebrandEnabled)
@@ -185,8 +192,8 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
         adBlockingFirstScene = Scene.getSceneForLayout(adBlockingScene, R.layout.ad_blocking_scene_1, sceneContext)
         adBlockingSecondScene = Scene.getSceneForLayout(adBlockingScene, R.layout.ad_blocking_scene_2, sceneContext)
 
-        hasAdBlockingAnimationBeenCanceled = false
         val allOmnibarViews: List<View> = omnibarViews.filterNotNull().toList()
+        adBlockingRunViews = allOmnibarViews
         adBlockingView.show()
         adBlockingView.alpha = 0F
         adBlockingView.setImageResource(resolveAdBlockingIcon(iconRes, addressBarRebrandEnabled))
@@ -199,51 +206,48 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
         val slideOutTransition: Transition = createSlideTransition()
 
         slideInTransition.doOnTransitionEnd {
+            if (run != adBlockingRun) return@doOnTransitionEnd
             AnimatorSet().apply {
                 play(commonAddressBarAnimationHelper.animateFadeIn(adBlockingView, 0L))
                 startDelay = COOKIES_ANIMATION_DELAY
                 addListener(
                     doOnEnd {
-                        if (!hasAdBlockingAnimationBeenCanceled) {
-                            AnimatorSet().apply {
-                                TransitionManager.go(adBlockingFirstScene, slideOutTransition)
-                                play(commonAddressBarAnimationHelper.animateFadeOut(adBlockingView, COOKIES_ANIMATION_FADE_OUT_DURATION))
-                                    .with(
-                                        commonAddressBarAnimationHelper.animateFadeOut(
-                                            adBlockingViewBackground,
-                                            COOKIES_ANIMATION_FADE_OUT_DURATION,
-                                        ),
-                                    )
-                                addListener(
-                                    doOnEnd {
-                                        adBlockingView.gone()
-                                        isAdBlockingAnimationRunning = false
-                                        listener?.onAnimationFinished()
-                                    },
+                        if (run != adBlockingRun) return@doOnEnd
+                        AnimatorSet().apply {
+                            TransitionManager.go(adBlockingFirstScene, slideOutTransition)
+                            play(commonAddressBarAnimationHelper.animateFadeOut(adBlockingView, COOKIES_ANIMATION_FADE_OUT_DURATION))
+                                .with(
+                                    commonAddressBarAnimationHelper.animateFadeOut(
+                                        adBlockingViewBackground,
+                                        COOKIES_ANIMATION_FADE_OUT_DURATION,
+                                    ),
                                 )
-                                start()
-                            }
-                        } else {
-                            isAdBlockingAnimationRunning = false
-                            listener?.onAnimationFinished()
+                            addListener(
+                                doOnEnd {
+                                    if (run != adBlockingRun) return@doOnEnd
+                                    adBlockingView.gone()
+                                    isAdBlockingAnimationRunning = false
+                                    listener?.onAnimationFinished()
+                                },
+                            )
+                            adBlockingAnimators.add(this)
+                            start()
                         }
                     },
                 )
+                adBlockingAnimators.add(this)
                 start()
             }
         }
 
         slideOutTransition.doOnTransitionEnd {
-            if (!hasAdBlockingAnimationBeenCanceled) {
-                AnimatorSet().apply {
-                    play(commonAddressBarAnimationHelper.animateViewsIn(allOmnibarViews))
-                    start()
-                }
-                adBlockingScene.gone()
-            } else {
-                isAdBlockingAnimationRunning = false
-                listener?.onAnimationFinished()
+            if (run != adBlockingRun) return@doOnTransitionEnd
+            AnimatorSet().apply {
+                play(commonAddressBarAnimationHelper.animateViewsIn(allOmnibarViews))
+                adBlockingAnimators.add(this)
+                start()
             }
+            adBlockingScene.gone()
         }
 
         AnimatorSet().apply {
@@ -251,13 +255,15 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
                 .with(commonAddressBarAnimationHelper.animateFadeIn(adBlockingViewBackground))
                 .with(commonAddressBarAnimationHelper.animateFadeIn(adBlockingView))
             addListener(
-                onEnd = {
+                onEnd = onEnd@{
+                    if (run != adBlockingRun) return@onEnd
                     adBlockingScene.show()
                     adBlockingScene.alpha = 1F
                     TransitionManager.go(adBlockingSecondScene, slideInTransition)
                     adBlockingScene.findViewById<DaxTextView>(R.id.adBlockingText)?.setText(textRes)
                 },
             )
+            adBlockingAnimators.add(this)
             start()
         }
     }
@@ -274,11 +280,18 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
         omnibarViews: List<View>,
     ) {
         conflatedJob.cancel()
+        enqueueCookiesAnimation = false
         addressBarTrackersAnimator.cancelAnimation()
         stopCookiesAnimation()
         stopAdBlockingAnimation()
         omnibarViews.forEach { it.alpha = 1f }
     }
+
+    override val isAnimationRunning: Boolean
+        get() = addressBarTrackersAnimator.isAnimationRunning ||
+            (conflatedJob.isActive && enqueueCookiesAnimation) ||
+            isCookiesAnimationRunning ||
+            isAdBlockingAnimationRunning
 
     private fun tryToStartCookiesAnimation(
         omnibarViews: List<View>,
@@ -294,6 +307,9 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
     ) {
         if (omnibarViews.any { it.id == R.id.customTabDomain }) return // Do not show cookies animation in custom tabs
         isCookiesAnimationRunning = true
+        val run = ++cookieRun
+        cookieAnimators.forEach { it.cancel() }
+        cookieAnimators.clear()
 
         val addressBarRebrandEnabled = appBrandDesignUpdateToggles.addressBar().isEnabled()
         val sceneContext = addressBarAnimationContext(cookieScene.context, addressBarRebrandEnabled)
@@ -306,8 +322,8 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
             secondScene = Scene.getSceneForLayout(cookieScene, R.layout.cookie_scene_2, sceneContext)
         }
 
-        hasCookiesAnimationBeenCanceled = false
         val allOmnibarViews: List<View> = (omnibarViews).filterNotNull().toList()
+        cookieRunViews = allOmnibarViews
         cookieView.show()
         cookieView.alpha = 0F
         cookieView.setAnimation(
@@ -325,36 +341,36 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
         slideInCookiesTransition.addListener(
             object : TransitionListener {
                 override fun onTransitionEnd(transition: Transition) {
+                    if (run != cookieRun) return
                     AnimatorSet().apply {
                         play(commonAddressBarAnimationHelper.animateFadeIn(cookieView, 0L)) // Fake animation because the delay doesn't really work
                         startDelay = COOKIES_ANIMATION_DELAY
                         addListener(
                             doOnEnd {
-                                if (!hasCookiesAnimationBeenCanceled) {
-                                    AnimatorSet().apply {
-                                        TransitionManager.go(firstScene, slideOutCookiesTransition)
-                                        play(commonAddressBarAnimationHelper.animateFadeOut(cookieView, COOKIES_ANIMATION_FADE_OUT_DURATION))
-                                            .with(
-                                                commonAddressBarAnimationHelper.animateFadeOut(
-                                                    cookieViewBackground,
-                                                    COOKIES_ANIMATION_FADE_OUT_DURATION,
-                                                ),
-                                            )
-                                        addListener(
-                                            doOnEnd {
-                                                cookieView.gone()
-                                                isCookiesAnimationRunning = false
-                                                listener?.onAnimationFinished()
-                                            },
+                                if (run != cookieRun) return@doOnEnd
+                                AnimatorSet().apply {
+                                    TransitionManager.go(firstScene, slideOutCookiesTransition)
+                                    play(commonAddressBarAnimationHelper.animateFadeOut(cookieView, COOKIES_ANIMATION_FADE_OUT_DURATION))
+                                        .with(
+                                            commonAddressBarAnimationHelper.animateFadeOut(
+                                                cookieViewBackground,
+                                                COOKIES_ANIMATION_FADE_OUT_DURATION,
+                                            ),
                                         )
-                                        start()
-                                    }
-                                } else {
-                                    isCookiesAnimationRunning = false
-                                    listener?.onAnimationFinished()
+                                    addListener(
+                                        doOnEnd {
+                                            if (run != cookieRun) return@doOnEnd
+                                            cookieView.gone()
+                                            isCookiesAnimationRunning = false
+                                            listener?.onAnimationFinished()
+                                        },
+                                    )
+                                    cookieAnimators.add(this)
+                                    start()
                                 }
                             },
                         )
+                        cookieAnimators.add(this)
                         start()
                     }
                 }
@@ -370,16 +386,13 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
         slideOutCookiesTransition.addListener(
             object : TransitionListener {
                 override fun onTransitionEnd(transition: Transition) {
-                    if (!hasCookiesAnimationBeenCanceled) {
-                        AnimatorSet().apply {
-                            play(commonAddressBarAnimationHelper.animateViewsIn(allOmnibarViews))
-                            start()
-                        }
-                        cookieScene.gone()
-                    } else {
-                        isCookiesAnimationRunning = false
-                        listener?.onAnimationFinished()
+                    if (run != cookieRun) return
+                    AnimatorSet().apply {
+                        play(commonAddressBarAnimationHelper.animateViewsIn(allOmnibarViews))
+                        cookieAnimators.add(this)
+                        start()
                     }
+                    cookieScene.gone()
                 }
 
                 override fun onTransitionStart(transition: Transition) {}
@@ -390,9 +403,11 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
         )
 
         // When lottie animation begins, begin the transition to slide in the text
+        cookieView.removeAllAnimatorListeners()
         cookieView.addAnimatorListener(
             object : AnimatorListener {
                 override fun onAnimationStart(p0: Animator) {
+                    if (run != cookieRun) return
                     TransitionManager.go(secondScene, slideInCookiesTransition)
                 }
 
@@ -408,12 +423,14 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
                 .with(commonAddressBarAnimationHelper.animateFadeIn(cookieViewBackground))
                 .with(commonAddressBarAnimationHelper.animateFadeIn(cookieView))
             addListener(
-                onEnd = {
+                onEnd = onEnd@{
+                    if (run != cookieRun) return@onEnd
                     cookieScene.show()
                     cookieScene.alpha = 1F
                     cookieView.playAnimation()
                 },
             )
+            cookieAnimators.add(this)
             start()
         }
     }
@@ -427,25 +444,36 @@ class BrowserLottieTrackersAnimatorHelper @Inject constructor(
     private fun stopCookiesAnimation() {
         if (!::cookieViewBackground.isInitialized || !::cookieView.isInitialized) return
 
-        hasCookiesAnimationBeenCanceled = true
+        cookieRun++
+        cookieAnimators.forEach { it.cancel() }
+        cookieAnimators.clear()
+        cookieView.cancelAnimation()
+        TransitionManager.endTransitions(cookieScene)
         if (this::firstScene.isInitialized) {
-            TransitionManager.go(firstScene)
+            TransitionManager.go(firstScene, null)
         }
         cookieViewBackground.alpha = 0f
         cookieScene.gone()
         cookieView.gone()
+        if (isCookiesAnimationRunning) cookieRunViews.forEach { it.alpha = 1f }
+        isCookiesAnimationRunning = false
     }
 
     private fun stopAdBlockingAnimation() {
         if (!::adBlockingViewBackground.isInitialized || !::adBlockingView.isInitialized) return
 
-        hasAdBlockingAnimationBeenCanceled = true
+        adBlockingRun++
+        adBlockingAnimators.forEach { it.cancel() }
+        adBlockingAnimators.clear()
+        TransitionManager.endTransitions(adBlockingScene)
         if (this::adBlockingFirstScene.isInitialized) {
-            TransitionManager.go(adBlockingFirstScene)
+            TransitionManager.go(adBlockingFirstScene, null)
         }
         adBlockingViewBackground.alpha = 0f
         adBlockingScene.gone()
         adBlockingView.gone()
+        if (isAdBlockingAnimationRunning) adBlockingRunViews.forEach { it.alpha = 1f }
+        isAdBlockingAnimationRunning = false
     }
 
     @RawRes

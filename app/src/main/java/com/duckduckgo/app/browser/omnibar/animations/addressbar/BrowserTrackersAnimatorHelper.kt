@@ -96,6 +96,8 @@ interface BrowserTrackersAnimatorHelper {
         omnibarViews: List<View>,
     )
 
+    val isAnimationRunning: Boolean
+
     /**
      * Set [TrackersAnimatorListener] to receive animation progress events.
      */
