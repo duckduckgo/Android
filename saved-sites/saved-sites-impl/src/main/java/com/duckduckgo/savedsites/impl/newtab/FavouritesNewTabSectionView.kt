@@ -207,17 +207,17 @@ class FavouritesNewTabSectionView @JvmOverloads constructor(
         if (favoritesSwipeHandling.self().isEnabled()) {
             when (ev?.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    viewModel.onTouchDown(ev.x, ev.y)
+                    viewModel.onTouchDown(ev.rawX, ev.rawY)
                     removeCallbacks(longPressRunnable)
                     postDelayed(longPressRunnable, longPressTimeoutMs)
-                    parent?.requestDisallowInterceptTouchEvent(false)
+                    parent?.requestDisallowInterceptTouchEvent(true)
                 }
 
                 MotionEvent.ACTION_MOVE -> {
                     if (viewModel.isLongPressActive()) {
                         parent?.requestDisallowInterceptTouchEvent(true)
                     } else {
-                        viewModel.onTouchMove(ev.x, ev.y, touchSlop)?.let { decision ->
+                        viewModel.onTouchMove(ev.rawX, ev.rawY, touchSlop)?.let { decision ->
                             when (decision) {
                                 SwipeDecision.CANCEL_LONG_PRESS -> removeCallbacks(longPressRunnable)
                                 SwipeDecision.HORIZONTAL -> parent?.requestDisallowInterceptTouchEvent(false)
