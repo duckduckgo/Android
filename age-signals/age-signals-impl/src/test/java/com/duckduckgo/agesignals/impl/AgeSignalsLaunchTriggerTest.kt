@@ -265,7 +265,7 @@ class AgeSignalsLaunchTriggerTest {
 
     @Test
     fun whenTheCheckerRunsOutsideTheLaunchTriggerThenNoPixelFires() = runTest {
-        val realChecker = RealAgeSignalsChecker({ sharedManager() }, store)
+        val realChecker = RealAgeSignalsChecker({ sharedManager() }, store, { true })
 
         val outcome = realChecker.check { mock<Activity>() }
 

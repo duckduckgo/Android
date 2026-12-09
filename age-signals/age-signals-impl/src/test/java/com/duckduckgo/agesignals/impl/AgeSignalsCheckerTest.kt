@@ -74,6 +74,7 @@ class AgeSignalsCheckerTest {
     private var manager: AgeSignalsManager = playManager()
     private lateinit var store: AgeSignalsStore
     private lateinit var checker: RealAgeSignalsChecker
+    private var accessRequestEnabled = true
 
     @Before
     fun setUp() {
@@ -82,7 +83,7 @@ class AgeSignalsCheckerTest {
             produceFile = { File(tempFolder.newFolder(), "age_signals.preferences_pb") },
         )
         store = RealAgeSignalsStore(dataStore, coroutineRule.testDispatcherProvider, FakeTimeProvider())
-        checker = RealAgeSignalsChecker({ manager }, store)
+        checker = RealAgeSignalsChecker({ manager }, store, { accessRequestEnabled })
     }
 
     @Test
@@ -233,6 +234,40 @@ class AgeSignalsCheckerTest {
         assertEquals(NotApplicable, store.lastOutcome()?.outcome)
     }
 
+    @Test
+    fun whenAccessRequestIsDisabledThenSignalsAreCheckedWithoutRequestingAccessAndSharedIsRecorded() = runTest {
+        accessRequestEnabled = false
+        val recording = use(RecordingManager(playManager(accessStatus = AgeSignalsStatus.NOT_SHARED)))
+
+        val returned = checker.check { null }
+
+        assertEquals(Shared, returned)
+        assertEquals(FEATURES_THEN_CHECK, recording.calls)
+        assertEquals(Shared, store.lastOutcome()?.outcome)
+    }
+
+    @Test
+    fun whenAccessRequestIsDisabledAndSharingIsNotMandatoryThenOnlyFeaturesAreQueried() = runTest {
+        accessRequestEnabled = false
+        val recording = use(RecordingManager(playManager(mandatorySharing = false)))
+
+        checker.check { activity }
+
+        assertEquals(FEATURES_ONLY, recording.calls)
+        assertEquals(NotApplicable, store.lastOutcome()?.outcome)
+    }
+
+    @Test
+    fun whenAccessRequestIsDisabledAndTheCheckFailsThenTheFailureIsRecordedAtTheCheckStep() = runTest {
+        accessRequestEnabled = false
+        use(playManager(failure = CHECK_SIGNALS to NETWORK_ERROR))
+
+        val returned = checker.check { activity }
+
+        assertEquals(Failed(CHECK_SIGNALS, NETWORK_ERROR), returned)
+        assertNull(store.lastOutcome())
+    }
+
     @Test(expected = IllegalStateException::class)
     fun whenTheManagerFailsWithAnotherExceptionThenItPropagatesAndNothingIsRecorded() = runTest {
         use(
@@ -324,6 +359,7 @@ class AgeSignalsCheckerTest {
     private companion object {
         val FEATURES_ONLY = listOf(Call.GET_APPLICABLE_FEATURES)
         val UP_TO_ACCESS = listOf(Call.GET_APPLICABLE_FEATURES, Call.REQUEST_ACCESS)
+        val FEATURES_THEN_CHECK = listOf(Call.GET_APPLICABLE_FEATURES, Call.CHECK_SIGNALS)
         val ALL_CALLS = listOf(Call.GET_APPLICABLE_FEATURES, Call.REQUEST_ACCESS, Call.CHECK_SIGNALS)
         val NOT_MANDATORY: ApplicableAgeFeaturesResult = ApplicableAgeFeaturesResult.builder().setFeatures(emptySet()).build()
     }
