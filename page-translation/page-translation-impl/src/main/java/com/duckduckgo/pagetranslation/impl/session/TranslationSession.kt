@@ -295,14 +295,14 @@ class RealTranslationSession(
             queue.advance(batch)
             currentCoroutineContext().ensureActive()
             if (queue.next == queue.viewportSize && queue.written > 0) {
-                temperature?.let { pixels.viewportTranslated(pair, packReady.elapsedNow(), it.pixelValue, queue.total) }
+                temperature?.let { pixels.viewportTranslated(pair, packReady.elapsedNow(), it, queue.total) }
             }
             reportProgress()
         }
         currentCoroutineContext().ensureActive()
         reportState(SessionState.Translated)
         if (queue.written > 0) {
-            temperature?.let { pixels.pageTranslated(pair, packReady.elapsedNow(), it.pixelValue, queue.total, queue.written) }
+            temperature?.let { pixels.pageTranslated(pair, packReady.elapsedNow(), it, queue.total, queue.written) }
         }
     }
 
