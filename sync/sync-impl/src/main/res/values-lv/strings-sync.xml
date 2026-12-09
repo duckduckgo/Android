@@ -197,11 +197,11 @@
     <string name="sync_simplified_scanner_camera_tab_label">Skenēt kvadrātkodu</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Ievadi kodu</string>
     <!-- smartling.character_limit = 16 -->
-    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">Skenēt</string>
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of the tab that opens the camera to scan the QR code shown on another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Skenēt</string>
     <!-- smartling.character_limit = 16 -->
-    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">Ievadīt</string>
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of the tab where the user pastes a text code copied from another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Ievadīt</string>
     <!-- smartling.character_limit = 16 -->
-    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">Kvadrātkods</string>
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of the tab that shows this device&apos;s QR code for another device to scan, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Kvadrātkods</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Skenē kvadrātkodu, lai sinhronizētu</string>
@@ -234,9 +234,9 @@
     <string name="sync_simplified_qr_code_copy_button">Kopēt teksta kodu</string>
     <string name="sync_simplified_qr_code_share_button">Kopīgot</string>
     <!-- smartling.character_limit = 16 -->
-    <string name="sync_simplified_qr_code_share_button_v2" instruction="Label of one of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopīgot</string>
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Button that shares this device&apos;s sync code as text with another app. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopīgot</string>
     <!-- smartling.character_limit = 16 -->
-    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Label of one of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopēt</string>
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Button that copies this device&apos;s sync code as text to the clipboard. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopēt</string>
     <string name="sync_simplified_qr_code_copied_message">Atgūšanas kods nokopēts</string>
 
     <!-- Pairing screen -->
