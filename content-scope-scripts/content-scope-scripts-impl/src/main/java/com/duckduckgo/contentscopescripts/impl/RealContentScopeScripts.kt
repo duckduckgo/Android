@@ -40,6 +40,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 
 interface CoreContentScopeScripts {
+    /**
+     * Returns the script ready to pass to [android.webkit.WebView.evaluateJavascript], `javascript:` prefix included.
+     * While the inputs are unchanged every call returns the same cached instance.
+     */
     fun getScript(
         isDesktopMode: Boolean?,
         activeExperiments: List<Toggle>,
@@ -354,20 +358,20 @@ class RealContentScopeScripts @Inject constructor(
                 .replace(USER_UNPROTECTED_DOMAINS, cachedUserUnprotectedDomainsJson)
                 .replace(USER_PREFERENCES, cachedUserPreferencesJson)
                 .replace(MESSAGING_PARAMETERS, messagingParameters)
-            "$bridgeAdapterScript\n$script"
+            "$JAVASCRIPT_PREFIX$bridgeAdapterScript\n$script"
         }
     }
 
     private fun assembleContentScopeJS(template: String): String {
         val segments = cachedTemplateSegments ?: splitTemplate(template).also { cachedTemplateSegments = it }
         val builder = StringBuilder(
-            bridgeAdapterScript.length + 1 + template.length +
+            JAVASCRIPT_PREFIX.length + bridgeAdapterScript.length + 1 + template.length +
                 cachedContentScopeJson.length +
                 cachedUserUnprotectedDomainsJson.length +
                 cachedUserPreferencesJson.length +
                 cachedMessagingParameters.length,
         )
-        builder.append(bridgeAdapterScript).append('\n')
+        builder.append(JAVASCRIPT_PREFIX).append(bridgeAdapterScript).append('\n')
         segments.forEach { segment ->
             when (segment) {
                 is TemplateSegment.Literal -> builder.append(segment.text)
@@ -531,6 +535,7 @@ class RealContentScopeScripts @Inject constructor(
         const val USER_UNPROTECTED_DOMAINS = "\$USER_UNPROTECTED_DOMAINS$"
         const val USER_PREFERENCES = "\$USER_PREFERENCES$"
         const val MESSAGING_PARAMETERS = "\$ANDROID_MESSAGING_PARAMETERS$"
+        private const val JAVASCRIPT_PREFIX = "javascript:"
 
         private fun getSecret(): String = UUID.randomUUID().toString().replace("-", "")
     }
