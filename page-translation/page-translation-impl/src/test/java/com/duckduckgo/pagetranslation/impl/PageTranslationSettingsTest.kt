@@ -58,4 +58,9 @@ class PageTranslationSettingsTest {
             assertEquals(PageTranslationSettings(4_096, 2_000, 500, 5_000), translationFeature(settings).settings())
         }
     }
+
+    @Test
+    fun whenTheBannerDelayIsZeroThenTheBannerShowsWithoutDelay() {
+        assertEquals(0, translationFeature("""{"bannerDelayMilliseconds":0}""").settings().bannerDelayMilliseconds)
+    }
 }

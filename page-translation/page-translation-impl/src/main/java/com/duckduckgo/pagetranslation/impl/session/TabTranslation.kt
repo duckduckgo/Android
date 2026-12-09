@@ -166,8 +166,9 @@ class RealTabTranslation @Inject constructor(
     override fun onSameDocumentNavigation(url: String) {
         val active = tabState as? TabState.Active ?: return
         if (active.url == url) return
+        val isFragmentOnly = active.url?.substringBefore('#') == url.substringBefore('#')
         active.url = url
-        active.isBannerSuppressed = true
+        if (isFragmentOnly) return
         if (!active.isTranslationRequested || active.isStopped) {
             publishOffer()
             return

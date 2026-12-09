@@ -150,6 +150,29 @@ class RealTabTranslationTest {
     }
 
     @Test
+    fun whenOnlyTheFragmentChangesThenTheTranslatedPageStaysTranslated() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+
+        tabTranslation.onSameDocumentNavigation(URL + "#section-2")
+
+        assertEquals(1, sessionFactory.sessions.size)
+        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
+    fun whenThePageRewritesItsUrlBeforeTheOfferThenTheBannerIsStillOffered() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        tabTranslation.onSameDocumentNavigation(URL + "?ref=home")
+        session.offer(BANNER_OFFER)
+
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+    }
+
+    @Test
     fun startASessionForTheDocument() {
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
 
