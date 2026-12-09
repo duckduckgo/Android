@@ -31,7 +31,7 @@ import com.duckduckgo.feature.toggles.api.Toggle.DefaultFeatureValue
 interface SearchBoxWidgetFeature {
 
     /**
-     * @return `true` when the search box widget receiver is enabled and can be picked up by the launcher.
+     * @return `true` when the search box widget receiver is enabled and hosts can add the widget.
      * If the remote feature is not present defaults to `false`
      */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)

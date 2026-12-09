@@ -38,7 +38,8 @@ import javax.inject.Inject
 
 /**
  * Enables the [SearchBoxWidget] receiver, declared disabled in the manifest, while [SearchBoxWidgetFeature] is on.
- * Disabling the receiver removes the widget from the launcher's picker and any placed instance with it.
+ * The widget does not check the flag when rendering, so this receiver state is the only gate: while it is off, hosts
+ * cannot add the widget and any placed instance is removed.
  */
 @SingleIn(AppScope::class)
 @ContributesIntoSet(
@@ -75,7 +76,7 @@ class SearchBoxWidgetAvailability @Inject constructor(
      * True only when the receiver was explicitly enabled at runtime by [sync].
      * Never set resolves to the manifest default, which is disabled, so this is false.
      */
-    fun isReceiverEnabled(): Boolean {
+    private fun isReceiverEnabled(): Boolean {
         val receiver = ComponentName(context, SearchBoxWidget::class.java)
         return context.packageManager.getComponentEnabledSetting(receiver) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
     }
