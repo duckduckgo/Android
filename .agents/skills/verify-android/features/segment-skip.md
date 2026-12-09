@@ -10,8 +10,10 @@ remote feature `segmentSkip` (`SegmentSkipFeature.kt`) with two sub-flags.
 
 Flags (`segmentSkip` in Feature Flag Inventory):
 
-- `segment-skip-flags`: a clean internal install has `segmentSkip` on, `mvpEnabled` on and `softLaunchEnabled` off
-  (`mvpEnabled` and the parent default to `INTERNAL`, `softLaunchEnabled` to `FALSE`).
+- `segment-skip-flags`: a clean internal install has `segmentSkip`, `mvpEnabled` and `softLaunchEnabled` all on. The
+  code defaults are `INTERNAL` for `mvpEnabled` and the parent and `FALSE` for `softLaunchEnabled`, but the remote
+  config turns `softLaunchEnabled` on (seen in Feature Flag Inventory, Dec 2026). To make Segment Skip unavailable,
+  switch both sub-flags off.
 - `segment-skip-default-mode` (`mvpEnabled`): with nothing saved, the mode row reads **Ask to Skip** and no consent
   notice shows; the feature is on without the user doing anything.
 - `segment-skip-soft-launch` (`softLaunchEnabled` on, `mvpEnabled` off): the row is discoverable and reads **Never**,
