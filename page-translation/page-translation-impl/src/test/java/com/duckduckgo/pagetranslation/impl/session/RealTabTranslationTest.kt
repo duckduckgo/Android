@@ -23,14 +23,20 @@ import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.error.TranslationError
 import com.duckduckgo.pagetranslation.impl.error.TranslationErrorPresenter
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
-import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
+import com.duckduckgo.pagetranslation.impl.menu.RealTabMenus
+import com.duckduckgo.pagetranslation.impl.menu.RealTranslationMenuViewStateResolver
+import com.duckduckgo.pagetranslation.impl.menu.TabMenu
+import com.duckduckgo.pagetranslation.impl.menu.TranslationMenuViewState
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -48,6 +54,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RealTabTranslationTest {
     private val sessionFactory = FakeTranslationSessionFactory()
     private val webView: WebView = mock { on { url } doReturn URL }
@@ -60,6 +67,87 @@ class RealTabTranslationTest {
         get() = sessionFactory.sessions.last()
 
     private fun FakeTranslationSessionFactory.translatedPairs() = sessions.map { it.translated }
+
+    @Test
+    fun historyUrlChangeMakesThePageTranslatableAgainWithNoDotOrBanner() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        val oldSession = session
+        val firstNotice = checkNotNull(tabTranslation.unseenTranslation.value)
+
+        tabTranslation.onSameDocumentNavigation(URL)
+        assertEquals(Translated, tabTranslation.state.value)
+
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+        assertTrue(oldSession.isEnded)
+        assertEquals(Idle, tabTranslation.state.value)
+        assertEquals(BANNER_OFFER, tabTranslation.offer.value)
+        assertNull(tabTranslation.bannerOffer.value)
+        assertNull(tabTranslation.unseenTranslation.value)
+
+        tabTranslation.translate(PAIR)
+        tabTranslation.acknowledgeTranslation(firstNotice)
+        assertEquals(Translated, tabTranslation.state.value)
+        assertTrue(tabTranslation.unseenTranslation.value != null)
+    }
+
+    @Test
+    fun openingAndClosingTheMenuClearsTheNoticeWithoutResettingTranslation() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+
+        val menus = RealTabMenus(TestScope(UnconfinedTestDispatcher()))
+        val menu = TabMenu(tabTranslation, menus, RealTranslationMenuViewStateResolver())
+        menu.onAttached("tab")
+        menu.onTabStateChanged(isVisible = true, TabContent.WebPage)
+        val closeMenu = checkNotNull(menus.onMenuOpened())
+        assertEquals(TranslationMenuViewState.ShowOriginal(showDot = true), menus.visibleViewState.value)
+
+        closeMenu()
+
+        assertEquals(TranslationMenuViewState.ShowOriginal(showDot = false), menus.visibleViewState.value)
+        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
+    fun aShownBannerSuppressesTheSameSiteAcrossPagesButKeepsTheMenuOffer() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.onBannerShown(checkNotNull(tabTranslation.bannerOffer.value))
+
+        whenever(webView.url).thenReturn("https://www.example.es/other")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertNull(tabTranslation.bannerOffer.value)
+        assertEquals(BANNER_OFFER, tabTranslation.offer.value)
+
+        whenever(webView.url).thenReturn("https://another.es/")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND + 1, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+    }
+
+    @Test
+    fun aBannerThatNeverAppearedDoesNotSuppressTheNextPageAtTheSameSite() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        whenever(webView.url).thenReturn(OTHER_URL)
+
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+    }
 
     @Test
     fun startASessionForTheDocument() {
@@ -339,7 +427,8 @@ class RealTabTranslationTest {
         session.offer(BANNER_OFFER)
 
         assertEquals(BANNER_OFFER, tabTranslation.offer.value)
-        assertEquals(BannerOffer(PAIR, document = 1), tabTranslation.bannerOffer.value)
+        assertEquals(1L, tabTranslation.bannerOffer.value?.document)
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
     }
 
     @Test
@@ -385,7 +474,8 @@ class RealTabTranslationTest {
 
         session.offer(BANNER_OFFER)
 
-        assertEquals(BannerOffer(PAIR, document = 2), tabTranslation.bannerOffer.value)
+        assertEquals(2L, tabTranslation.bannerOffer.value?.document)
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
     }
 
     @Test

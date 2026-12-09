@@ -41,5 +41,5 @@ sealed interface TranslationMenuViewState {
     /**
      * The page is translated and the row switches back to the original.
      */
-    data object ShowOriginal : TranslationMenuViewState
+    data class ShowOriginal(val showDot: Boolean) : TranslationMenuViewState
 }

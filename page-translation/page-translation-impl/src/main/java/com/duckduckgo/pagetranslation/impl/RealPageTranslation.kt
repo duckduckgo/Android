@@ -19,6 +19,11 @@ package com.duckduckgo.pagetranslation.impl
 import android.content.Context
 import android.view.View
 import android.webkit.WebView
+import androidx.core.content.ContextCompat
+import androidx.webkit.Navigation
+import androidx.webkit.NavigationListener
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.api.PageTranslation
 import com.duckduckgo.pagetranslation.api.TabContent
@@ -45,7 +50,11 @@ class RealPageTranslation @Inject constructor(
     private val messaging: PageTranslationMessaging,
     private val tabTranslation: TabTranslation,
     private val tabTranslations: WebViewTabTranslations,
+    private val feature: PageTranslationFeature,
+    private val deviceSupport: PageTranslationDeviceSupport,
 ) : PageTranslation {
+
+    private var navigationListener: NavigationListener? = null
 
     override val progress: StateFlow<TranslationProgress> = MutableStateFlow(TranslationProgress.Idle)
 
@@ -53,9 +62,13 @@ class RealPageTranslation @Inject constructor(
 
     override fun attach(tabId: String, webView: WebView) {
         tabTranslation.onWebViewAttached()
-        attachedWebView.webView?.let(tabTranslations::remove)
+        attachedWebView.webView?.let {
+            stopWatchingNavigation(it)
+            tabTranslations.remove(it)
+        }
         attachedWebView.attach(webView)
         tabTranslations.put(webView, tabTranslation)
+        watchNavigation(webView)
         messaging.register(webView)
         sheetPresenter.listen(webView)
         tabMenu.onAttached(tabId)
@@ -64,6 +77,7 @@ class RealPageTranslation @Inject constructor(
     override fun detach(webView: WebView) {
         if (attachedWebView.webView !== webView) return
 
+        stopWatchingNavigation(webView)
         attachedWebView.detach(webView)
         tabTranslations.remove(webView)
         tabMenu.onDetached()
@@ -73,5 +87,26 @@ class RealPageTranslation @Inject constructor(
     override fun onTabStateChanged(isVisible: Boolean, content: TabContent) {
         tabTranslation.onTabStateChanged(isVisible, content)
         tabMenu.onTabStateChanged(isVisible, content)
+    }
+
+    private fun watchNavigation(webView: WebView) {
+        if (!feature.self().isEnabled() || !feature.translation().isEnabled() || !deviceSupport.isSupported()) return
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.NAVIGATION_LISTENER)) return
+
+        val listener = object : NavigationListener {
+            override fun onNavigationCompleted(navigation: Navigation) {
+                val url = navigation.url
+                if (attachedWebView.webView === webView && navigation.isSameDocument && navigation.didCommit() && webView.url == url) {
+                    tabTranslation.onSameDocumentNavigation(url)
+                }
+            }
+        }
+        navigationListener = listener
+        WebViewCompat.addNavigationListener(webView, ContextCompat.getMainExecutor(webView.context), listener)
+    }
+
+    private fun stopWatchingNavigation(webView: WebView) {
+        navigationListener?.let { WebViewCompat.removeNavigationListener(webView, it) }
+        navigationListener = null
     }
 }

@@ -49,6 +49,7 @@ import com.duckduckgo.pagetranslation.impl.session.SessionState.PartlyTranslated
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translating
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
+import com.duckduckgo.pagetranslation.impl.translationFeature
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -108,7 +109,7 @@ class RealTranslationSessionTest {
         timeOrigin = TIME_ORIGIN,
         messaging = messaging,
         engine = engine,
-        planner = RealTranslationBatchPlanner(),
+        planner = RealTranslationBatchPlanner(translationFeature()),
         directories = directories,
         scheduler = scheduler,
         downloadPrompt = downloadPrompt,
@@ -756,7 +757,7 @@ class RealTranslationSessionTest {
             val offlineSession = RealTranslationSessionFactory(
                 messaging = messaging,
                 engine = engine,
-                planner = RealTranslationBatchPlanner(),
+                planner = RealTranslationBatchPlanner(translationFeature()),
                 directories = directories,
                 scheduler = scheduler,
                 downloadPrompt = downloadPrompt,

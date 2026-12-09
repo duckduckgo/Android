@@ -17,12 +17,16 @@
 package com.duckduckgo.pagetranslation.impl.menu
 
 import android.content.Context
+import android.text.TextUtils
 import android.util.AttributeSet
+import android.view.Gravity
 import android.widget.LinearLayout
 import androidx.core.view.isGone
+import androidx.core.view.isVisible
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.view.MenuItemView
 import com.duckduckgo.common.ui.view.MenuItemViewSize
+import com.duckduckgo.common.ui.view.text.DaxTextView
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.android.support.AndroidSupportInjection
 import com.duckduckgo.di.scopes.ViewScope
@@ -52,9 +56,23 @@ class TranslationMenuRowView @JvmOverloads constructor(
     @Inject
     lateinit var dispatcherProvider: DispatcherProvider
 
+    private val targetLanguage = DaxTextView(context).apply {
+        isVisible = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        maxWidth = resources.displayMetrics.widthPixels / 3
+        setTextColorStateList(DaxTextView.TextType.Secondary)
+        layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            marginStart = resources.getDimensionPixelSize(DesignSystemR.dimen.keyline_2)
+        }
+    }
+
     private val menuItem: MenuItemView by lazy {
         MenuItemView(context).apply {
             setSize(MenuItemViewSize.MEDIUM)
+            addView(targetLanguage)
             // Placeholder until the Translate-24 icon can be imported from the internal Icons repository.
             setIcon(DesignSystemR.drawable.ic_globe_24)
         }
@@ -62,6 +80,7 @@ class TranslationMenuRowView @JvmOverloads constructor(
 
     private var onHostClick: (() -> Unit)? = null
     private var scope: CoroutineScope? = null
+    private var onMenuClosed: (() -> Unit)? = null
 
     init {
         orientation = VERTICAL
@@ -76,6 +95,7 @@ class TranslationMenuRowView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         AndroidSupportInjection.inject(this)
         super.onAttachedToWindow()
+        onMenuClosed = tabMenus.onMenuOpened()
 
         menuItem.setOnClickListener {
             tabMenus.onRowTapped()
@@ -89,30 +109,36 @@ class TranslationMenuRowView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        onMenuClosed?.invoke()
+        onMenuClosed = null
         scope?.cancel()
         scope = null
         super.onDetachedFromWindow()
     }
 
-    private fun render(viewState: TranslationMenuViewState) {
+    internal fun render(viewState: TranslationMenuViewState) {
         isGone = viewState == TranslationMenuViewState.Hidden
         when (viewState) {
             TranslationMenuViewState.Hidden -> Unit
             is TranslationMenuViewState.Translate -> {
                 val language = deviceLanguages.displayName(viewState.target)
-                show(context.getString(R.string.pageTranslationMenuTranslatePageLanguage, language), viewState.enabled)
+                show(context.getString(R.string.pageTranslationMenuTranslatePage), viewState.enabled, language = language)
             }
             TranslationMenuViewState.InProgress -> show(context.getString(R.string.pageTranslationMenuTranslating), enabled = false)
-            TranslationMenuViewState.ShowOriginal -> show(
+            is TranslationMenuViewState.ShowOriginal -> show(
                 context.getString(R.string.pageTranslationMenuShowOriginalPage),
                 enabled = true,
-                showDot = true,
+                showDot = viewState.showDot,
             )
         }
     }
 
-    private fun show(label: String, enabled: Boolean, showDot: Boolean = false) {
+    private fun show(label: String, enabled: Boolean, language: String? = null, showDot: Boolean = false) {
         menuItem.label(label)
+        targetLanguage.text = language
+        targetLanguage.isVisible = language != null
+        targetLanguage.isEnabled = enabled
+        if (language != null) menuItem.contentDescription = "$label, $language"
         menuItem.isEnabled = enabled
         menuItem.showDotIndicator = showDot
     }

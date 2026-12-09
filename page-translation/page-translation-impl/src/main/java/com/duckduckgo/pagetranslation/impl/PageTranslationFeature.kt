@@ -20,6 +20,8 @@ import com.duckduckgo.codegen.annotations.ContributesRemoteFeature
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.feature.toggles.api.Toggle.DefaultFeatureValue
+import org.json.JSONException
+import org.json.JSONObject
 
 @ContributesRemoteFeature(scope = AppScope::class, featureName = "pageTranslation")
 interface PageTranslationFeature {
@@ -28,4 +30,35 @@ interface PageTranslationFeature {
 
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
     fun translation(): Toggle
+}
+
+internal data class PageTranslationSettings(
+    val sampleLength: Int = 4_096,
+    val batchCharacterLimit: Int = 2_000,
+    val bannerDelayMilliseconds: Int = 500,
+    val bannerDismissDelayMilliseconds: Int = 5_000,
+)
+
+internal fun PageTranslationFeature.settings(): PageTranslationSettings {
+    val defaults = PageTranslationSettings()
+    val settings = try {
+        self().getSettings()?.let(::JSONObject)
+    } catch (_: JSONException) {
+        null
+    } ?: return defaults
+
+    fun positiveInt(key: String, default: Int): Int {
+        val value = settings.opt(key)
+        return when (value) {
+            is Int -> value.takeIf { it > 0 } ?: default
+            else -> default
+        }
+    }
+
+    return PageTranslationSettings(
+        sampleLength = positiveInt("sampleLength", defaults.sampleLength),
+        batchCharacterLimit = positiveInt("batchCharacterLimit", defaults.batchCharacterLimit),
+        bannerDelayMilliseconds = positiveInt("bannerDelayMilliseconds", defaults.bannerDelayMilliseconds),
+        bannerDismissDelayMilliseconds = positiveInt("bannerDismissDelayMilliseconds", defaults.bannerDismissDelayMilliseconds),
+    )
 }

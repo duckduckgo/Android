@@ -87,7 +87,7 @@ class RealTranslationMenuViewStateResolverTest {
     @Test
     fun whenTranslatedThenShowOriginalForEveryOffer() {
         for (offer in allOffers) {
-            assertEquals(offer.toString(), TranslationMenuViewState.ShowOriginal, viewState(SessionState.Translated, offer))
+            assertEquals(offer.toString(), TranslationMenuViewState.ShowOriginal(showDot = false), viewState(SessionState.Translated, offer))
         }
     }
 

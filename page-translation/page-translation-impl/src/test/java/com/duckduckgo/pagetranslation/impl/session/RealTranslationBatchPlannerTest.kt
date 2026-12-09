@@ -17,11 +17,20 @@
 package com.duckduckgo.pagetranslation.impl.session
 
 import com.duckduckgo.pagetranslation.impl.messaging.PageUnit
+import com.duckduckgo.pagetranslation.impl.translationFeature
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RealTranslationBatchPlannerTest {
-    private val planner = RealTranslationBatchPlanner()
+    private val planner = RealTranslationBatchPlanner(translationFeature())
+
+    @Test
+    fun splitBatchesAtTheRemoteLimit() {
+        val planner = RealTranslationBatchPlanner(translationFeature("""{"batchCharacterLimit":5}"""))
+        val units = listOf(createPlainUnit(0, "hola"), createPlainUnit(1, "a"), createPlainUnit(2, "b"))
+
+        assertEquals(listOf(units.take(2), units.drop(2)), planner.plan(units).map { it.units })
+    }
 
     @Test
     fun translateTheViewportFirstThenTheRestEachInPageOrder() {
