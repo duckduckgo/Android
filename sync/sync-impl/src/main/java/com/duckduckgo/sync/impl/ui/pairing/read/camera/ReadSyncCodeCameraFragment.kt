@@ -21,6 +21,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Intent
+import android.graphics.RectF
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -115,6 +116,7 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
     private var resetAnimationListener: OneShotPreDrawListener? = null
     private var cutoutAnimator: ValueAnimator? = null
     private var introFadeOutAnimator: ViewPropertyAnimator? = null
+    private val introCutoutBounds = RectF()
 
     private val introAnimation: LottieAnimationView
         get() = binding.includeIntro.introAnimation
@@ -136,6 +138,7 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
 
         configureInstructions()
         configureIntroAnimation()
+        configureIntroCardPosition()
         configureGotItButton()
         configureChangePermissionsButton()
         configureScanner()
@@ -292,6 +295,23 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
         }
     }
 
+    private fun configureIntroCardPosition() {
+        binding.includeIntro.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            alignIntroCardWithCutout()
+        }
+    }
+
+    private fun alignIntroCardWithCutout() {
+        val intro = _binding?.includeIntro ?: return
+        val frame = intro.root
+        val card = intro.introCard
+        if (frame.width == 0 || frame.height == 0) return
+
+        val fraction = expandedCutoutFraction(frame.width, frame.height, intro.pairingHeader.bottom)
+        CameraScannerOverlayView.setCutoutBounds(introCutoutBounds, frame.width, frame.height, fraction)
+        card.translationY = introCutoutBounds.centerY() - (card.top + card.height / 2f)
+    }
+
     private fun configureIntroAnimation() {
         introAnimation.addAnimatorListener(createIntroAnimationListener())
     }
@@ -364,15 +384,7 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
             val header = _binding?.includeCamera?.scannerHeader ?: return@doOnLayout
             if (cutoutAnimator?.isStarted == true) return@doOnLayout
 
-            // On tall phone screens the expanded cutout never reaches the header. But on frames with
-            // less free height (tablets, split screen, landscape) the square would collide with the
-            // text, so its size is capped instead.
-            val minDimension = minOf(overlay.width, overlay.height).toFloat()
-            val clearance = header.bottom + CUTOUT_HEADER_GAP_DP.toPx()
-            val maxSide = overlay.height - clearance / CameraScannerOverlayView.CUTOUT_TOP_SPACE_FRACTION
-            val endFraction = CUTOUT_FRACTION_END
-                .coerceAtMost(maxSide / minDimension)
-                .coerceAtLeast(CUTOUT_MIN_SIDE_DP.toPx() / minDimension)
+            val endFraction = expandedCutoutFraction(overlay.width, overlay.height, header.bottom)
             val startFraction = CUTOUT_FRACTION_START.coerceAtMost(endFraction)
 
             if (overlay.cutoutSizeFraction == endFraction) return@doOnLayout
@@ -391,6 +403,22 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
                 start()
             }
         }
+    }
+
+    // On tall phone screens the expanded cutout never reaches the header. But on frames with
+    // less free height (tablets, split screen, landscape, large fonts) the square would collide
+    // with the text, so its size is capped instead.
+    private fun expandedCutoutFraction(
+        frameWidth: Int,
+        frameHeight: Int,
+        headerBottom: Int,
+    ): Float {
+        val minDimension = minOf(frameWidth, frameHeight).toFloat()
+        val clearance = headerBottom + CUTOUT_HEADER_GAP_DP.toPx()
+        val maxSide = frameHeight - clearance / CameraScannerOverlayView.CUTOUT_TOP_SPACE_FRACTION
+        return CUTOUT_FRACTION_END
+            .coerceAtMost(maxSide / minDimension)
+            .coerceAtLeast(CUTOUT_MIN_SIDE_DP.toPx() / minDimension)
     }
 
     companion object {
