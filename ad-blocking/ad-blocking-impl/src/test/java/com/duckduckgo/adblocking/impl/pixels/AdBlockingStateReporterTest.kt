@@ -58,7 +58,7 @@ class AdBlockingStateReporterTest {
     }
 
     @Test
-    fun whenGateClosedThenSavedSkipIsReportedOff() {
+    fun whenGateClosedThenSegmentSkipStatusIsOmitted() {
         feature.mvpEnabled().setRawStoredState(Toggle.State(remoteEnableState = false))
         whenever(preferences.modeFlow()).thenReturn(flowOf(SegmentSkipMode.ALWAYS_SKIP))
         whenever(statusChecker.observeCanInject()).thenReturn(flowOf(true))
@@ -70,7 +70,6 @@ class AdBlockingStateReporterTest {
         verify(pixel).fire(
             AD_BLOCKING_STATE_DAILY,
             parameters = mapOf(
-                "segment_skip_status" to "off",
                 "is_enabled" to "true",
                 "user_opted_in" to "false",
                 "segment_skip_analytics_enabled" to "false",
@@ -260,7 +259,6 @@ class AdBlockingStateReporterTest {
         verify(pixel).fire(
             AD_BLOCKING_STATE_DAILY,
             parameters = mapOf(
-                "segment_skip_status" to "off",
                 "is_enabled" to "true",
                 "user_opted_in" to "false",
                 "segment_skip_analytics_enabled" to "false",

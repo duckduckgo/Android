@@ -30,7 +30,7 @@ Behaviour:
   while `mvpEnabled` or `softLaunchEnabled` is on and the mode isn't Never. It is never deleted when the feature or the
   mode turns off.
 - `segment-skip-state-pixel`: `adBlocking_state_daily` carries `segment_skip_status` (`ask`, `skip`, or `off` when the
-  mode is Never or both sub-flags are off) next to `is_enabled` and `user_opted_in`. It reports the Segment Skip mode
+  mode is Never; omitted while both sub-flags are off) next to `is_enabled` and `user_opted_in`. It reports the Segment Skip mode
   even with **Block Ads on YouTube** off (`is_enabled=false`, `segment_skip_status=skip` was seen); whether that's
   intended is open.
 - `segment-skip-settings`: the picker offers **Always**, **Ask to Skip**, **Never**, **Cancel** and **Save**; Save

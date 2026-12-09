@@ -21,7 +21,6 @@ import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_STATE_DAI
 import com.duckduckgo.adblocking.impl.domain.AdBlockingState
 import com.duckduckgo.adblocking.impl.domain.AdBlockingStatusChecker
 import com.duckduckgo.adblocking.impl.segmentskip.SegmentSkipFeature
-import com.duckduckgo.adblocking.impl.segmentskip.SegmentSkipMode
 import com.duckduckgo.adblocking.impl.segmentskip.SegmentSkipUserPreferences
 import com.duckduckgo.adblocking.impl.segmentskip.availableFlow
 import com.duckduckgo.app.di.AppCoroutineScope
@@ -60,12 +59,13 @@ class AdBlockingStateReporter @Inject constructor(
                 preferences.modeFlow(),
                 preferences.consentFlow(),
             ) { isActive, userState, available, mode, consent ->
-                mapOf(
-                    PARAM_SEGMENT_SKIP_STATUS to (if (available) mode else SegmentSkipMode.OFF).pixelValue,
-                    PARAM_IS_ENABLED to isActive.toString(),
-                    PARAM_USER_OPTED_IN to (userState is AdBlockingState.Enabled.WithPixelConsent).toString(),
-                    PARAM_SEGMENT_SKIP_ANALYTICS_ENABLED to (available && consent).toString(),
-                )
+                buildMap {
+                    // Omitted while unavailable so dashboards can tell "not available" from "available but off", matching Windows and Apple.
+                    if (available) put(PARAM_SEGMENT_SKIP_STATUS, mode.pixelValue)
+                    put(PARAM_IS_ENABLED, isActive.toString())
+                    put(PARAM_USER_OPTED_IN, (userState is AdBlockingState.Enabled.WithPixelConsent).toString())
+                    put(PARAM_SEGMENT_SKIP_ANALYTICS_ENABLED, (available && consent).toString())
+                }
             }.firstOrNull() ?: return@launch
             pixel.fire(AD_BLOCKING_STATE_DAILY, parameters = parameters, type = Pixel.PixelType.Daily())
         }
