@@ -56,6 +56,7 @@ import com.duckduckgo.sync.impl.setup.SyncPairingUrl
 import com.duckduckgo.sync.impl.setup.SyncPairingUrlFeature
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
 import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeViewModel
+import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeViewModel.Page
 import com.duckduckgo.sync.impl.ui.pairing.read.camera.ReadSyncCodeCameraIntroViewModel.Command
 import com.duckduckgo.sync.impl.ui.pairing.read.camera.ReadSyncCodeCameraIntroViewModel.Command.ExpandScannerCutout
 import com.duckduckgo.sync.impl.ui.pairing.read.camera.ReadSyncCodeCameraIntroViewModel.Command.OpenPermissionSettings
@@ -144,8 +145,19 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
     }
 
     private fun configureInstructions() {
+        val hasQrCodeTab = Page.QR_CODE in syncCodeViewModel.pages
+        if (hasQrCodeTab) {
+            val headline = R.string.sync_simplified_scanner_camera_header_headline_v2
+            binding.includeIntro.pairingHeader.setHeadline(headline)
+            binding.includeCamera.scannerHeader.setHeadline(headline)
+            binding.includeNoHardware.pairingHeader.setHeadline(headline)
+        }
         if (!syncPairingUrlFeature.isEnabled) return
-        val body = R.string.sync_simplified_scanner_camera_header_body_pairing_url_v2
+        val body = if (hasQrCodeTab) {
+            R.string.sync_simplified_scanner_camera_header_body_pairing_url_v3
+        } else {
+            R.string.sync_simplified_scanner_camera_header_body_pairing_url_v2
+        }
         binding.includeIntro.pairingHeader.setBody(body, SyncPairingUrl.INSTRUCTIONS_URL)
         binding.includeCamera.scannerHeader.setBody(body, SyncPairingUrl.INSTRUCTIONS_URL)
         binding.includeNoHardware.pairingHeader.setBody(body, SyncPairingUrl.INSTRUCTIONS_URL)

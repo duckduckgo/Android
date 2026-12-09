@@ -15,6 +15,22 @@
   -->
 
 <resources>
+    <!-- Scanner screen: camera tab -->
+    <string name="sync_simplified_scanner_camera_header_headline_v2">Scan QR&#160;code</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Open another <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo&#160;App</annotation></b>\n<annotation type="gap">\n</annotation>go to <b><annotation type="url">%1$s</annotation></b> to get the QR&#160;Code.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Open another <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo&#160;App</annotation></b>\n<annotation type="gap">\n</annotation>go to <b><annotation type="url">%1$s</annotation></b> to copy the Text&#160;Code and&#160;paste the code below.</string>
+
+    <!-- Show-code screen as a tab of the pairing screen -->
+    <string name="sync_simplified_qr_code_header_headline_v2">Scan QR with another device</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Open another <annotation type="icon">&#65532;</annotation>&#160;<b><annotation type="highlight">DuckDuckGo&#160;App</annotation></b>\n<annotation type="gap">\n</annotation>go to <b><annotation type="url">%1$s</annotation></b> and scan this code.</string>
+
     <!-- Scanner screen: manual entry tab -->
     <string name="sync_simplified_scanner_manual_entry_example_code">eyJyZWNvdmVyeSI6eyJ1c2VyX2lkIjoiNjgwRDQ1QjUtNUU2RS00MzQ3LTlDNDQtQjZGQkU4MEZDNEE3IiwicHJpbWFyelkasd92V9rZXkiOiJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFPSJ9fQ==</string>
+
+    <!-- smartling.character_limit = 12 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">Scan</string>
+    <!-- smartling.character_limit = 12 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">Enter</string>
+    <!-- smartling.character_limit = 12 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of one of three tabs that share the screen width. Keep it as short as possible.">QR Code</string>
 </resources>
