@@ -99,7 +99,6 @@ jobs:
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      # After setup-gradle, which would otherwise try to exchange DEVELOCITY_ACCESS_KEY again.
       - name: Mint Develocity credential
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         env:
