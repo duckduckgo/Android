@@ -1061,6 +1061,8 @@ patch_source() { [[ -f "$1.source.json" ]] && cat "$1.source.json" || echo null;
 
 # The SDK this tool found, so prove.py runs the same adb.
 cmd_sdk() { echo "$SDK"; }
+# The JDK build uses, so evidence.py draws with it too.
+cmd_jdk() { use_jdk21; echo "$JAVA_HOME"; }
 
 cmd_logcat() { local d; d="$(evidence_dir)"; a logcat -d > "$d/logcat-$(date +%H%M%S).txt"; echo "$d"; }
 
@@ -1088,7 +1090,7 @@ cmd_cleanup() {
 
 case "${1:-}" in
   staging-patch) shift; cmd_staging_patch "$@" ;;
-  devices|use|on|each|boot|build|install|doctor|subs|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|sdk|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
+  devices|use|on|each|boot|build|install|doctor|subs|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|sdk|jdk|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
   *) cat >&2 <<EOF
 usage: verify.sh devices                      attached devices and AVDs on this machine
        verify.sh use <serial>...              choose the device(s) to verify on
