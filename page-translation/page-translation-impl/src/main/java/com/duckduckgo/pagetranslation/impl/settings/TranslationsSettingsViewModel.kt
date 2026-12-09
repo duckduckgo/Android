@@ -96,7 +96,7 @@ class TranslationsSettingsViewModel @Inject constructor(
         if (!pendingUndo.compareAndSet(pair, null)) return
         hiddenPairs.update { it - pair }
         scheduler.undoDelete(pair)
-        pixels.fire(PageTranslationPixelNames.SETTINGS_PACK_DELETE_UNDONE, pair)
+        pixels.settingsPackDeleteUndone(pair)
     }
 
     fun onUndoExpired(pair: LanguagePair) {
@@ -106,7 +106,7 @@ class TranslationsSettingsViewModel @Inject constructor(
 
     private fun confirmDelete(pair: LanguagePair) {
         scheduler.confirmDelete(pair)
-        pixels.fire(PageTranslationPixelNames.SETTINGS_PACK_DELETED, pair)
+        pixels.settingsPackDeleted(pair)
     }
 
     override fun onCleared() {
