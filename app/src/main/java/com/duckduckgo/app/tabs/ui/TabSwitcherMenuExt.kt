@@ -16,11 +16,25 @@
 
 package com.duckduckgo.app.tabs.ui
 
+import android.animation.ValueAnimator
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.Menu
 import android.view.View
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.Toolbar
+import androidx.cardview.widget.CardView
+import androidx.core.animation.doOnEnd
+import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.withSave
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -143,6 +157,7 @@ fun PopupMenu.bindTabContextMenu(
 /**
  * Shows the menu below [card], or above it if it only fits there, lined up with the card's nearer screen edge.
  * With no room on either side, it goes on the side with more room and covers part of the card.
+ * The rest of the screen is dimmed while the menu is open.
  */
 fun PopupMenu.showNextToTab(
     rootView: View,
@@ -173,7 +188,79 @@ fun PopupMenu.showNextToTab(
         .coerceIn(margin, maxOf(margin, screen.width - margin - width))
 
     showAtLocation(rootView, Gravity.NO_GRAVITY, menuLeft, menuTop)
+    dimAroundTab(screen, card)
 }
+
+private fun PopupMenu.dimAroundTab(
+    screen: View,
+    card: View,
+) {
+    val cardLocation = IntArray(2).also(card::getLocationInWindow)
+    val hole = RectF(
+        cardLocation[0].toFloat(),
+        cardLocation[1].toFloat(),
+        (cardLocation[0] + card.width).toFloat(),
+        (cardLocation[1] + card.height).toFloat(),
+    )
+    val dim = DimAroundDrawable(hole, (card as? CardView)?.radius ?: 0f, dimColor(screen)).apply {
+        setBounds(0, 0, screen.width, screen.height)
+        alpha = 0
+    }
+    screen.overlay.add(dim)
+    dim.fadeTo(255)
+    setOnDismissListener {
+        dim.fadeTo(0).doOnEnd { screen.overlay.remove(dim) }
+    }
+}
+
+private fun Drawable.fadeTo(target: Int): ValueAnimator =
+    ValueAnimator.ofInt(alpha, target).apply {
+        duration = DIM_DURATION
+        addUpdateListener { alpha = it.animatedValue as Int }
+        start()
+    }
+
+private fun dimColor(view: View): Int {
+    val value = TypedValue()
+    val amount = if (view.context.theme.resolveAttribute(android.R.attr.backgroundDimAmount, value, true)) value.float else DEFAULT_DIM_AMOUNT
+    return ColorUtils.setAlphaComponent(Color.BLACK, (amount * 255).toInt())
+}
+
+private class DimAroundDrawable(
+    hole: RectF,
+    radius: Float,
+    color: Int,
+) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    private val colorAlpha = Color.alpha(color)
+    private val holePath = Path().apply { addRoundRect(hole, radius, radius, Path.Direction.CW) }
+    private var drawAlpha = 255
+
+    override fun draw(canvas: Canvas) {
+        paint.alpha = colorAlpha * drawAlpha / 255
+        canvas.withSave {
+            clipOutPath(holePath)
+            drawRect(bounds, paint)
+        }
+    }
+
+    override fun setAlpha(alpha: Int) {
+        drawAlpha = alpha
+        invalidateSelf()
+    }
+
+    override fun getAlpha(): Int = drawAlpha
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        paint.colorFilter = colorFilter
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+private const val DIM_DURATION = 150L
+private const val DEFAULT_DIM_AMOUNT = 0.6f
 
 private fun tabContextMenuTop(
     cardTop: Int,
