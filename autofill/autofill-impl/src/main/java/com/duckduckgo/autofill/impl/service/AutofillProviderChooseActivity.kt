@@ -42,6 +42,7 @@ import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Comm
 import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.ContinueWithoutAuthentication
 import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.ForceFinish
 import com.duckduckgo.autofill.impl.service.AutofillProviderChooseViewModel.Command.RequestAuthentication
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.view.SearchBar
@@ -52,6 +53,7 @@ import com.duckduckgo.common.ui.view.showKeyboard
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import logcat.LogPriority.INFO
@@ -79,6 +81,12 @@ class AutofillProviderChooseActivity : DuckDuckGoActivity() {
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
 
+    @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
+
+    @Inject
+    lateinit var browserMode: BrowserMode
+
     private var assistStructure: AssistStructure? = null
 
     private val credentialId: Long?
@@ -100,6 +108,7 @@ class AutofillProviderChooseActivity : DuckDuckGoActivity() {
 
         setContentView(binding.root)
         setupToolbar(binding.toolbar)
+        binding.searchBar.bindIncognitoKeyboard { incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode) }
 
         configureEdgeToEdgeInsets()
 

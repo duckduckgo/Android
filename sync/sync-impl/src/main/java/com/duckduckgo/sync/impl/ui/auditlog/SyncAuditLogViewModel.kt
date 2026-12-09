@@ -19,14 +19,21 @@ package com.duckduckgo.sync.impl.ui.auditlog
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.common.utils.CurrentTimeProvider
+import com.duckduckgo.sync.impl.ConnectedDevicesRepository
 import com.duckduckgo.sync.impl.auditlog.AuditLogCheckStateStore
+import com.duckduckgo.sync.impl.auditlog.AuditLogPixels
+import com.duckduckgo.sync.impl.auditlog.LoginAuditLogFeature
+import com.duckduckgo.sync.impl.auditlog.NewLoginNotifier
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -43,12 +50,17 @@ class SyncAuditLogViewModel @AssistedInject constructor(
     private val loader: SyncAuditLogLoader,
     private val currentTimeProvider: CurrentTimeProvider,
     private val stateStore: AuditLogCheckStateStore,
+    private val newLoginNotifier: NewLoginNotifier,
+    private val loginAuditLogFeature: LoginAuditLogFeature,
+    private val auditLogPixels: AuditLogPixels,
+    private val connectedDevicesRepository: ConnectedDevicesRepository,
 ) : ViewModel() {
 
     data class ViewState(
         val rows: List<SyncAuditLogRow> = emptyList(),
         val status: Status = Status.LOADING,
         val hasMore: Boolean = true,
+        val onlyThisDevice: Boolean = false,
     ) {
         val content: Content
             get() = when {
@@ -56,6 +68,7 @@ class SyncAuditLogViewModel @AssistedInject constructor(
                 status == Status.LOADING -> Content.LOADING
                 status == Status.FAILED -> Content.ERROR
                 hasMore -> Content.LIST
+                onlyThisDevice -> Content.ONLY_THIS_DEVICE
                 else -> Content.EMPTY
             }
 
@@ -70,12 +83,19 @@ class SyncAuditLogViewModel @AssistedInject constructor(
 
     enum class Status { IDLE, LOADING, FAILED }
 
-    enum class Content { LOADING, ERROR, EMPTY, LIST }
+    enum class Content { LOADING, ERROR, EMPTY, ONLY_THIS_DEVICE, LIST }
 
     enum class Footer { NONE, LOADING, ERROR }
 
+    sealed interface Command {
+        data object Close : Command
+    }
+
     private val _viewState = MutableStateFlow(ViewState())
     val viewState: StateFlow<ViewState> = _viewState.asStateFlow()
+
+    private val _commands = Channel<Command>(Channel.BUFFERED)
+    val commands: Flow<Command> = _commands.receiveAsFlow()
 
     private class Session(
         val monitor: SyncAuditLogUnseenMonitor,
@@ -86,6 +106,22 @@ class SyncAuditLogViewModel @AssistedInject constructor(
     private var retryAllowed = false
 
     init {
+        if (params.openedFromNotification) {
+            viewModelScope.launch {
+                auditLogPixels.fireNotificationTapped()
+                if (loginAuditLogFeature.isAuditLogEnabled()) {
+                    open()
+                } else {
+                    _commands.send(Command.Close)
+                }
+            }
+        } else {
+            open()
+        }
+    }
+
+    private fun open() {
+        auditLogPixels.fireDeviceActivityScreenShown()
         load()
     }
 
@@ -122,6 +158,8 @@ class SyncAuditLogViewModel @AssistedInject constructor(
             is SyncAuditLogLoadResult.Loaded -> {
                 session = Session(monitor, result)
                 markSeen(monitor, newestEntryId = result.pages.entries.firstOrNull()?.id)
+                val onlyThisDevice = connectedDevicesRepository.latestConnectedDeviceCount() == 1
+                _viewState.update { it.copy(onlyThisDevice = onlyThisDevice) }
                 onLoaded(result, monitor.unseenIds(result.pages.entries, result.items))
             }
         }
@@ -170,6 +208,7 @@ class SyncAuditLogViewModel @AssistedInject constructor(
             )
             updated.takeIf { it != state }
         }
+        newLoginNotifier.cancel()
     }
 
     // Times are fixed when a page loads: the screen does not refresh while it is open.

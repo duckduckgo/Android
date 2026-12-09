@@ -57,7 +57,7 @@ interface NextStepsPixels {
 
     data class Days(val activeDay: String, val calendarDay: String)
 
-    /** The section design the user saw; matches the experiment cohort names. */
+    /** The section design the user saw. Not the experiment cohort name: cohorts are camelCase (`stackedCards`), pixel values are snake_case. */
     enum class Variant(val value: String) {
         STACKED_CARDS("stacked_cards"),
         CHECK_LIST("check_list"),

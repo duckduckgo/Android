@@ -83,6 +83,32 @@ class WideEventRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun appendToWideEventPath(
+        eventId: Long,
+        step: String,
+        metadata: Map<String, String?>,
+    ) {
+        require(step.isNotEmpty()) { "Path step must not be empty" }
+        require(',' !in step) { "Path step must not contain commas: '$step'" }
+        require(step != WideEventRepository.PATH_TRUNCATED) { "Path step must not be '${WideEventRepository.PATH_TRUNCATED}'" }
+
+        updateWideEvent(eventId) { event ->
+            checkEventIsActive(event)
+
+            val path = when {
+                step == event.lastPathStep -> event.path
+                event.path.size < WideEventRepository.MAX_PATH_SIZE -> event.path + step
+                else -> event.path.take(WideEventRepository.MAX_PATH_SIZE - 1) + WideEventRepository.PATH_TRUNCATED
+            }
+
+            event.copy(
+                path = path,
+                lastPathStep = step,
+                metadata = mergeMetadata(event.metadata, metadata),
+            )
+        }
+    }
+
     override suspend fun setWideEventStatus(
         eventId: Long,
         status: WideEventRepository.WideEventStatus,
@@ -147,6 +173,7 @@ class WideEventRepositoryImpl @Inject constructor(
         name: String,
         timeout: Duration?,
         buckets: List<Duration>?,
+        rounding: WideEventRepository.BucketRounding,
     ) {
         if (buckets != null) {
             require(buckets.none { it.isNegative }) {
@@ -168,6 +195,7 @@ class WideEventRepositoryImpl @Inject constructor(
                     startedAt = timeProvider.getCurrentTime(),
                     timeout = timeout,
                     buckets = sortedBuckets,
+                    rounding = rounding.mapToDbBucketRounding(),
                 )
 
             event.copy(activeIntervals = event.activeIntervals + interval)
@@ -194,7 +222,10 @@ class WideEventRepositoryImpl @Inject constructor(
                 duration.isNegative -> NEGATIVE_INTERVAL_BUCKET_VALUE
                 intervalBuckets == null -> duration.toMillis().toString()
                 else -> {
-                    val matched = intervalBuckets.lastOrNull { it <= duration }
+                    val matched = when (interval.rounding) {
+                        WideEventEntity.BucketRounding.ROUND_DOWN -> intervalBuckets.lastOrNull { it <= duration }
+                        WideEventEntity.BucketRounding.ROUND_UP -> intervalBuckets.firstOrNull { it >= duration } ?: intervalBuckets.lastOrNull()
+                    }
                     (matched?.toMillis() ?: 0L).toString()
                 }
             }

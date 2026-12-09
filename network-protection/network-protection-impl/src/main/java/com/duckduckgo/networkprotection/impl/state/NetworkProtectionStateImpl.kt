@@ -70,19 +70,6 @@ class NetworkProtectionStateImpl @Inject constructor(
         }
     }
 
-    override fun restart() {
-        coroutineScope.launch(dispatcherProvider.io()) {
-            vpnFeaturesRegistry.refreshFeature(NetPVpnFeature.NETP_VPN)
-        }
-    }
-
-    override fun clearVPNConfigurationAndRestart() {
-        coroutineScope.launch(dispatcherProvider.io()) {
-            wgTunnelConfig.clearWgConfig()
-            restart()
-        }
-    }
-
     override suspend fun stop() {
         vpnFeaturesRegistry.unregisterFeature(NetPVpnFeature.NETP_VPN)
     }

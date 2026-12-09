@@ -57,6 +57,7 @@ data class NativeInputPrompt(
     val imagesJson: JSONArray?,
     val filesJson: JSONArray?,
     val selectionsJson: JSONArray? = null,
+    val pastedJson: JSONArray? = null,
 )
 
 interface ContextualNativeInputManager {
@@ -77,6 +78,8 @@ interface ContextualNativeInputManager {
         onPageContextRemoved: () -> Unit = {},
         onVoiceChatRequested: () -> Unit = {},
         onVoiceSearchRequested: () -> Unit = {},
+        // The sheet's new chat has no page to open the setting in, so each host leaves for a new tab.
+        onDefaultModelSettingsRequested: () -> Unit = {},
         onInputFocusChanged: (Boolean) -> Unit = {},
         onInputVisibilityChanged: (Boolean) -> Unit = {},
     )
@@ -88,7 +91,7 @@ interface ContextualNativeInputManager {
      * Called when the contextual sheet is closed (e.g. STATE_HIDDEN). Reverts the per-tab
      * [NativeInputState] back to a browser-context default so other observers (like StartChatView
      * in the main widget) don't keep reading the DUCK_AI_CONTEXTUAL/DUCK_AI values the contextual
-     * widget wrote during its lifetime.
+     * widget wrote during its lifetime. The sheet's unsent new-chat pick is dropped with them.
      */
     fun onContextualClosed(tabId: String)
 
@@ -97,6 +100,8 @@ interface ContextualNativeInputManager {
      * per-tab [NativeInputState] to the contextual (DUCK_AI) values that [onContextualClosed] reverted,
      * so the widget's plugin controls (attach, model picker, tools — gated on toggleSelection == DUCK_AI)
      * reappear. Without this the reused widget keeps the browser/search state and renders without them.
+     *
+     * The sheet starts its new chat on the default model, so the tab's new-chat pick is dropped.
      */
     fun onContextualReopened(tabId: String)
 }
@@ -136,6 +141,7 @@ class RealContextualNativeInputManager @Inject constructor(
         onPageContextRemoved: () -> Unit,
         onVoiceChatRequested: () -> Unit,
         onVoiceSearchRequested: () -> Unit,
+        onDefaultModelSettingsRequested: () -> Unit,
         onInputFocusChanged: (Boolean) -> Unit,
         onInputVisibilityChanged: (Boolean) -> Unit,
     ) {
@@ -152,6 +158,7 @@ class RealContextualNativeInputManager @Inject constructor(
             onPromptSubmitted, onAskAboutPage, onPageContextRemoved,
             onVoiceChatRequested, onVoiceSearchRequested, onInputFocusChanged,
         )
+        widget.onDefaultModelSettingsRequested = onDefaultModelSettingsRequested
         observeNativeInputSetting(lifecycleOwner)
         observeVoiceChatEntry(widget, lifecycleOwner)
         observeVoiceSearchEntry(widget, lifecycleOwner)
@@ -164,6 +171,8 @@ class RealContextualNativeInputManager @Inject constructor(
             it.copy(
                 inputContext = browser,
                 toggleSelection = NativeInputState.defaultToggleFor(browser),
+                newChatModelId = null,
+                newChatReasoningMode = null,
             )
         }
     }
@@ -175,12 +184,15 @@ class RealContextualNativeInputManager @Inject constructor(
             it.copy(
                 inputContext = contextual,
                 toggleSelection = NativeInputState.defaultToggleFor(contextual),
+                newChatModelId = null,
+                newChatReasoningMode = null,
             )
         }
     }
 
     override fun onWebViewMode() {
         lastMode = Mode.WEBVIEW
+        widget?.setContextualEntry(false)
         if (isNativeInputEnabled) {
             setInputVisible(true)
             // WEBVIEW mode means a chat is in progress.
@@ -193,6 +205,7 @@ class RealContextualNativeInputManager @Inject constructor(
 
     override fun onInputMode() {
         lastMode = Mode.INPUT
+        widget?.setContextualEntry(true)
         if (isContextualNativeInputEnabled) {
             // The unified input widget is the composer for the initial sheet.
             setInputVisible(true)
@@ -229,7 +242,6 @@ class RealContextualNativeInputManager @Inject constructor(
         onInputFocusChanged: (Boolean) -> Unit,
     ) {
         widget.configureContextual(tabId)
-        widget.bindTextSelections(tabId, textSelection = null)
         widget.bindChatIdSource(chatIdFlow)
         widget.bindModelPickerEnabledSource(modelPickerEnabled)
         widget.onStopTapped = ::sendStopEvent
@@ -256,6 +268,7 @@ class RealContextualNativeInputManager @Inject constructor(
                 val imagesJson = widget.getImageAttachmentsJson()
                 val filesJson = widget.getFileAttachmentsJson()
                 val selectionsJson = widget.getTextSelectionsJson()
+                val pastedJson = widget.getPastedTextsJson()
                 val modelId = widget.getSelectedModelId()
                 val reasoningEffort = widget.getResolvedReasoningEffort()
                 val selectedTool = widget.getSelectedTool()
@@ -268,7 +281,7 @@ class RealContextualNativeInputManager @Inject constructor(
                 // which, based on its own state, not on the native caller.
                 widget.onPromptSubmitted()
                 onPromptSubmitted(
-                    NativeInputPrompt(prompt, modelId, reasoningEffort, selectedTool, imagesJson, filesJson, selectionsJson),
+                    NativeInputPrompt(prompt, modelId, reasoningEffort, selectedTool, imagesJson, filesJson, selectionsJson, pastedJson),
                 )
                 widget.clearSelectedTool()
                 widget.text = ""

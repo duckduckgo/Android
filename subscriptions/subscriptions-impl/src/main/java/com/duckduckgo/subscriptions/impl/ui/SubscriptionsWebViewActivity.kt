@@ -25,6 +25,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Message
+import android.provider.Settings
 import android.view.MenuItem
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
@@ -52,9 +53,7 @@ import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
-import com.duckduckgo.common.ui.view.hide
 import com.duckduckgo.common.ui.view.makeSnackbarWithNoBottomInset
-import com.duckduckgo.common.ui.view.show
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
@@ -80,12 +79,16 @@ import com.duckduckgo.navigation.api.GlobalActivityStarter.ActivityParams
 import com.duckduckgo.navigation.api.getActivityParams
 import com.duckduckgo.pir.api.PirScreens.PirDashboardWebViewScreen
 import com.duckduckgo.pir.api.PirScreens.PirDesktopScreen
+import com.duckduckgo.subscriptions.api.SubscriptionOnboardingFeature
 import com.duckduckgo.subscriptions.api.SubscriptionScreens.RestoreSubscriptionScreenWithParams
+import com.duckduckgo.subscriptions.api.SubscriptionScreens.SubscriptionOnboardingFeatureInfoScreen
 import com.duckduckgo.subscriptions.api.SubscriptionScreens.SubscriptionOnboardingScreenWithEmptyParams
 import com.duckduckgo.subscriptions.api.SubscriptionScreens.SubscriptionPurchase
 import com.duckduckgo.subscriptions.api.SubscriptionScreens.SubscriptionUpgrade
 import com.duckduckgo.subscriptions.api.Subscriptions
 import com.duckduckgo.subscriptions.impl.PurchaseExperiments
+import com.duckduckgo.subscriptions.impl.R.drawable
+import com.duckduckgo.subscriptions.impl.R.plurals
 import com.duckduckgo.subscriptions.impl.R.string
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.FEATURE_PAGE_QUERY_PARAM_KEY
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.ITR_URL
@@ -93,6 +96,7 @@ import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.appendFunnelOriginParam
 import com.duckduckgo.subscriptions.impl.databinding.ActivitySubscriptionsWebviewBinding
 import com.duckduckgo.subscriptions.impl.internal.SubscriptionsUrlProvider
+import com.duckduckgo.subscriptions.impl.pixels.CancellationFlowLoadFailureReason
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelSender
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.BackToSettings
@@ -103,11 +107,15 @@ import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.GoToNetP
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.GoToPIR
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.GoToPIRDashboard
+import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.OpenNotificationSettings
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.Reload
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.RequestNotificationsPermission
+import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.RequestStoreCancellation
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.RestoreSubscription
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.SendJsEvent
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.SendResponseToJs
+import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.ShowFeatureInfo
+import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.ShowNotificationsDeniedDialog
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.SubscriptionChangeSelected
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.Command.SubscriptionSelected
 import com.duckduckgo.subscriptions.impl.ui.SubscriptionWebViewViewModel.PurchaseStateView
@@ -147,12 +155,15 @@ data class SubscriptionsWebViewActivityWithParams(
     }
 }
 
+data object SubscriptionCancellationFlowScreen : ActivityParams
+
 @InjectWith(
     scope = ActivityScope::class,
 )
 @ContributeToActivityStarter(SubscriptionPurchase::class, screenName = "subscriptions.purchase")
 @ContributeToActivityStarter(SubscriptionUpgrade::class, screenName = "subscriptions.upgrade")
 @ContributeToActivityStarter(SubscriptionsWebViewActivityWithParams::class)
+@ContributeToActivityStarter(SubscriptionCancellationFlowScreen::class)
 class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationDialogListener {
 
     @Inject
@@ -216,6 +227,8 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
     private val binding: ActivitySubscriptionsWebviewBinding by viewBinding()
 
     private lateinit var params: SubscriptionsWebViewActivityWithParams
+    private var isCancellationFlow = false
+    private var cancellationFlowLoadFailed = false
 
     // Used to represent a file to download, but may first require permission
     private var pendingFileDownload: PendingFileDownload? = null
@@ -228,6 +241,11 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
         }
         pendingNotificationsPermissionRequestId = null
     }
+    private var isShowingFeatureInfo = false
+    private val featureInfoLauncher = registerForActivityResult(StartActivityForResult()) {
+        isShowingFeatureInfo = false
+    }
+
     private val toolbar
         get() = binding.includeToolbar.toolbar
 
@@ -298,6 +316,7 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
                 context = this,
                 onRenderProcessCrash = ::recoverFromRenderProcessCrash,
                 subscriptionRestoreWideEvent = subscriptionRestoreWideEvent,
+                onMainFrameLoadError = if (isCancellationFlow) ::onCancellationFlowLoadError else null,
             )
             it.settings.apply {
                 userAgentString = CUSTOM_UA
@@ -360,11 +379,28 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
 
         val isRepeatedCrash = intent.getBooleanExtra(ACTIVITY_LAUNCHED_AFTER_WEBVIEW_RENDER_PROCESS_CRASH, false)
         pixelSender.reportSubscriptionsWebViewRenderProcessCrash(isRepeatedCrash)
+        if (isCancellationFlow) {
+            recoverCancellationFlowFromRenderProcessCrash(isRepeatedCrash)
+            return true
+        }
         if (!isRepeatedCrash) {
             startActivity(intent.putExtra(ACTIVITY_LAUNCHED_AFTER_WEBVIEW_RENDER_PROCESS_CRASH, true))
         }
         finish()
         return true
+    }
+
+    private fun recoverCancellationFlowFromRenderProcessCrash(isRepeatedCrash: Boolean) {
+        if (isRepeatedCrash) {
+            finishRequestingStoreCancellation()
+            return
+        }
+        startActivity(
+            Intent(intent)
+                .putExtra(ACTIVITY_LAUNCHED_AFTER_WEBVIEW_RENDER_PROCESS_CRASH, true)
+                .addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT),
+        )
+        finish()
     }
 
     override fun continueDownload(pendingFileDownload: PendingFileDownload) {
@@ -396,6 +432,15 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
                     webViewActivityWithParams
                 }
             }.appendFunnelOriginToUrl()
+        }
+
+        intent.getActivityParams(SubscriptionCancellationFlowScreen::class.java)?.let {
+            isCancellationFlow = true
+            return SubscriptionsWebViewActivityWithParams(
+                url = subscriptionsUrlProvider.cancelUrl,
+                toolbarConfig = CustomTitle(getString(string.subscriptionSettingCancelSubscription)),
+                origin = CANCELLATION_FLOW_ORIGIN,
+            )
         }
 
         intent.getActivityParams(SubscriptionUpgrade::class.java)?.let { params ->
@@ -469,6 +514,7 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
             subfolder = Environment.DIRECTORY_DOWNLOADS,
             // The subscription web flow runs in the default profile, so its downloads use the Regular cookie jar.
             browserMode = BrowserMode.REGULAR,
+            userAgent = binding.webview.settings.userAgentString,
         )
 
         if (hasWriteStoragePermission()) {
@@ -546,19 +592,12 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
     }
 
     private fun updateToolbarTitle(config: ToolbarConfig) {
+        supportActionBar?.setDisplayShowTitleEnabled(true)
         when (config) {
-            is CustomTitle -> {
-                supportActionBar?.setDisplayShowTitleEnabled(true)
-                binding.includeToolbar.logoToolbar.hide()
-                binding.includeToolbar.titleToolbar.hide()
-                title = config.title
-            }
+            is CustomTitle -> title = config.title
             DaxSubscription -> {
-                supportActionBar?.setDisplayShowTitleEnabled(false)
-                binding.includeToolbar.logoToolbar.show()
-                binding.includeToolbar.titleToolbar.show()
-                title = null
-                binding.includeToolbar.titleToolbar.text = getString(string.ddg_subscription)
+                title = getString(string.ddg_subscription)
+                toolbar.setLogo(drawable.ic_subs_toolbar_logo_with_gap)
                 toolbar.setNavigationOnClickListener { onBackPressed() }
             }
         }
@@ -566,7 +605,7 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
 
     private fun processCommand(command: Command) {
         when (command) {
-            is BackToSettings, BackToSettingsActivateSuccess -> finishToSettings()
+            is BackToSettings, BackToSettingsActivateSuccess -> if (isCancellationFlow) finish() else finishToSettings()
             is SendJsEvent -> sendJsEvent(command.event)
             is SendResponseToJs -> sendResponseToJs(command.data)
             is SubscriptionSelected -> selectSubscription(command.id, command.offerId, command.experiments)
@@ -579,7 +618,11 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
             is GoToDuckAI -> goToDuckAI()
             is ComputeUserSettings -> computeUserSettings(command.id)
             is RequestNotificationsPermission -> launchNotificationsPermission(command.id)
+            is ShowNotificationsDeniedDialog -> showNotificationsDeniedDialog(command.id, command.days)
+            is OpenNotificationSettings -> openNotificationSettings()
             Reload -> binding.webview.reload()
+            is ShowFeatureInfo -> showFeatureInfo(command.feature)
+            RequestStoreCancellation -> if (isCancellationFlow) finishRequestingStoreCancellation()
         }
     }
 
@@ -588,6 +631,37 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
             "SubscriptionsWebViewActivity: Loading subscriptions webview with URL: $url"
         }
         binding.webview.loadUrl(url)
+    }
+
+    private fun finishRequestingStoreCancellation() {
+        if (isFinishing) return
+        setResult(RESULT_STORE_CANCELLATION_REQUESTED)
+        finish()
+    }
+
+    private fun onCancellationFlowLoadError(reason: CancellationFlowLoadFailureReason, errorCode: Int) {
+        if (cancellationFlowLoadFailed || isFinishing) return
+        cancellationFlowLoadFailed = true
+        pixelSender.reportCancellationFlowLoadFailure(reason, errorCode)
+        TextAlertDialogBuilder(this)
+            .setTitle(string.subscriptionCancellationFlowErrorTitle)
+            .setMessage(string.subscriptionCancellationFlowErrorMessage)
+            .setPositiveButton(string.ok)
+            .addEventListener(
+                object : TextAlertDialogBuilder.EventListener() {
+                    override fun onDialogDismissed() {
+                        finishRequestingStoreCancellation()
+                    }
+                },
+            )
+            .show()
+    }
+
+    private fun showFeatureInfo(feature: SubscriptionOnboardingFeature) {
+        if (isShowingFeatureInfo) return
+        val intent = globalActivityStarter.startIntent(this, SubscriptionOnboardingFeatureInfoScreen(feature)) ?: return
+        isShowingFeatureInfo = true
+        featureInfoLauncher.launch(intent)
     }
 
     private fun goToPIRDashboard() {
@@ -641,6 +715,37 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
             viewModel.onNotificationsPermissionResult(id, granted)
             pendingNotificationsPermissionRequestId = null
         }
+    }
+
+    private fun showNotificationsDeniedDialog(id: String, days: Int) {
+        TextAlertDialogBuilder(this)
+            .setTitle(string.subscriptionNotificationsDeniedDialogTitle)
+            .setMessage(resources.getQuantityString(plurals.subscriptionNotificationsDeniedDialogMessage, days, days))
+            .setPositiveButton(string.subscriptionNotificationsDeniedDialogOpenSettings)
+            .setNegativeButton(string.subscriptionNotificationsDeniedDialogNotNow)
+            .setCancellable(true)
+            .addEventListener(
+                object : TextAlertDialogBuilder.EventListener() {
+                    override fun onPositiveButtonClicked() {
+                        viewModel.onNotificationsDeniedDialogOpenSettings(id)
+                    }
+
+                    override fun onNegativeButtonClicked() {
+                        viewModel.onNotificationsDeniedDialogNotNow(id)
+                    }
+
+                    override fun onDialogCancelled() {
+                        viewModel.onNotificationsDeniedDialogNotNow(id)
+                    }
+                },
+            )
+            .show()
+    }
+
+    private fun openNotificationSettings() {
+        val settingsIntent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        startActivity(settingsIntent)
     }
 
     private fun renderPurchaseState(purchaseState: PurchaseStateView) {
@@ -781,7 +886,7 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> {
-                super.onBackPressed()
+                if (isCancellationFlow) onBackPressed() else super.onBackPressed()
                 return true
             }
         }
@@ -814,6 +919,7 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
     override fun onResume() {
         launchDownloadMessagesJob()
         super.onResume()
+        viewModel.onResume { NotificationManagerCompat.from(this).areNotificationsEnabled() }
     }
 
     override fun onDestroy() {
@@ -835,6 +941,10 @@ class SubscriptionsWebViewActivity : DuckDuckGoActivity(), DownloadConfirmationD
         private const val PERMISSION_REQUEST_WRITE_EXTERNAL_STORAGE = 200
         private const val CUSTOM_UA =
             "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.0.0 Mobile DuckDuckGo/5 Safari/537.36"
+        const val RESULT_STORE_CANCELLATION_REQUESTED = RESULT_FIRST_USER + 1
+
+        // Attributes plan changes started from the cancellation flow in the plan change wide event
+        private const val CANCELLATION_FLOW_ORIGIN = "funnel_appsettings_android_cancellationflow"
         private const val ACTIVITY_LAUNCHED_AFTER_WEBVIEW_RENDER_PROCESS_CRASH = "activity_launched_after_webview_render_process_crash"
     }
 }

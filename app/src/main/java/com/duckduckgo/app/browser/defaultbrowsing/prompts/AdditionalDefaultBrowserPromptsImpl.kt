@@ -18,6 +18,7 @@ package com.duckduckgo.app.browser.defaultbrowsing.prompts
 
 import android.content.Context
 import androidx.annotation.VisibleForTesting
+import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserDetector
 import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserSystemSettings
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPrompts.Command
@@ -39,6 +40,7 @@ import com.duckduckgo.app.browser.defaultbrowsing.prompts.store.DefaultBrowserPr
 import com.duckduckgo.app.devicemigration.MigratedInstallCleanup
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.global.DefaultRoleBrowserDialog
+import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.app.onboarding.store.AppStage
 import com.duckduckgo.app.onboarding.store.UserStageStore
 import com.duckduckgo.app.pixels.AppPixelName
@@ -89,6 +91,10 @@ import javax.inject.Inject
     AppScope::class,
     binding = binding<PrivacyConfigCallbackPlugin>(),
 )
+@ContributesIntoSet(
+    scope = AppScope::class,
+    binding = binding<MainProcessLifecycleObserver>(),
+)
 @ContributesBinding(
     scope = AppScope::class,
     binding = binding<AdditionalDefaultBrowserPrompts>(),
@@ -111,7 +117,7 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
     private val nextSteps: NextSteps,
     private val migratedInstallCleanup: MigratedInstallCleanup,
     moshi: Moshi,
-) : AdditionalDefaultBrowserPrompts, ModalEvaluator, PrivacyConfigCallbackPlugin {
+) : AdditionalDefaultBrowserPrompts, ModalEvaluator, PrivacyConfigCallbackPlugin, MainProcessLifecycleObserver {
 
     override val priority: Int = 5
     override val evaluatorId: String = "additional_default_browser_prompts"
@@ -187,6 +193,18 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
      */
     private var browserSelectionWindowFallbackDeferred: Deferred<Unit>? = null
 
+    // The modal coordinator does not run this evaluator on every start (an intent launch, a prompt cooldown, another modal shown first),
+    // and each of those days is still a day the user used the app.
+    override fun onStart(owner: LifecycleOwner) {
+        appCoroutineScope.launch(dispatchers.io()) {
+            evaluationMutex.withLock {
+                if (getFlowUserType() != null && !nextSteps.isSectionActive()) {
+                    defaultBrowserPromptsAppUsageRepository.recordAppUsedNow()
+                }
+            }
+        }
+    }
+
     override fun onPrivacyConfigDownloaded() {
         appCoroutineScope.launch(dispatchers.io()) {
             featureSettings = defaultBrowserPromptsFeatureToggles.parseFeatureSettings()
@@ -203,30 +221,9 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
     }
 
     override suspend fun evaluate(): ModalEvaluator.EvaluationResult = evaluationMutex.withLock {
-        val isEnabled =
-            defaultBrowserPromptsFeatureToggles.self().isEnabled() && defaultBrowserPromptsFeatureToggles.defaultBrowserPrompts25().isEnabled()
-        logcat { "evaluate: default browser remote flag enabled = $isEnabled" }
-        if (!isEnabled) {
-            return@withLock ModalEvaluator.EvaluationResult.Skipped
-        }
+        val userType = getFlowUserType() ?: return@withLock ModalEvaluator.EvaluationResult.Skipped
 
-        if (migratedInstallCleanup.isPending()) {
-            logcat { "evaluate: prompt state still comes from the previous phone, skipping evaluation" }
-            return@withLock ModalEvaluator.EvaluationResult.Skipped
-        }
-
-        val isStopped = defaultBrowserPromptsDataStore.stage.firstOrNull() == STOPPED
-        logcat { "evaluate: has stopped = $isStopped" }
-        if (isStopped) {
-            return@withLock ModalEvaluator.EvaluationResult.Skipped
-        }
-
-        val userType = getUserType()
-        if (userType == DefaultBrowserPromptsDataStore.UserType.UNKNOWN) {
-            logcat { "evaluate: user stage is unknown, skipping evaluation" }
-            return@withLock ModalEvaluator.EvaluationResult.Skipped
-        }
-
+        // Also recorded here, since this pass can run before onStart records the day, and the count read below must include today.
         val isNextStepsSectionActive = nextSteps.isSectionActive()
         if (!isNextStepsSectionActive) {
             defaultBrowserPromptsAppUsageRepository.recordAppUsedNow()
@@ -238,13 +235,13 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
         val currentStage = defaultBrowserPromptsDataStore.stage.firstOrNull()
         logcat { "evaluate: current stage = $currentStage" }
 
-        val newStage = if (isDefaultBrowser) {
-            if (currentStage == STAGE_3) {
-                fireConversionPixel(MESSAGE)
-            }
+        if (isDefaultBrowser) {
             logcat { "evaluate: DuckDuckGo is default browser. Set the stage to STOPPED." }
-            STOPPED
-        } else if (currentStage == NOT_STARTED) {
+            stopFlow(currentStage)
+            return@withLock ModalEvaluator.EvaluationResult.Skipped
+        }
+
+        val newStage = if (currentStage == NOT_STARTED) {
             logcat { "evaluate: new stage is STARTED" }
             STARTED
         } else {
@@ -288,25 +285,44 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
         }
 
         if (newStage != null) {
-            defaultBrowserPromptsDataStore.storeStage(newStage)
-
-            val action = stageEvaluator.evaluate(newStage)
-            logcat { "evaluate: action = $action show message dialog = ${action.showMessageDialog}" }
-
-            if (action.showMessageDialog) {
-                _commands.send(OpenMessageDialog)
-            }
-            defaultBrowserPromptsDataStore.storeShowSetAsDefaultPopupMenuItemState(action.showSetAsDefaultPopupMenuItem)
-            defaultBrowserPromptsDataStore.storeHighlightPopupMenuState(action.highlightPopupMenu)
-            defaultBrowserPromptsDataStore.storeShowSetAsDefaultMessageState(action.showMessage)
-
-            return@withLock if (action.showMessageDialog) {
+            return@withLock if (applyStage(newStage)) {
                 ModalEvaluator.EvaluationResult.ModalShown
             } else {
                 ModalEvaluator.EvaluationResult.Skipped
             }
         }
         return@withLock ModalEvaluator.EvaluationResult.Skipped
+    }
+
+    /** Stores [stage] with the menu, highlight and message state it implies, and returns whether it opened the message dialog. */
+    private suspend fun applyStage(stage: Stage): Boolean {
+        defaultBrowserPromptsDataStore.storeStage(stage)
+
+        val action = stageEvaluator.evaluate(stage)
+        logcat { "evaluate: action = $action show message dialog = ${action.showMessageDialog}" }
+
+        if (action.showMessageDialog) {
+            _commands.send(OpenMessageDialog)
+        }
+        defaultBrowserPromptsDataStore.storeShowSetAsDefaultPopupMenuItemState(action.showSetAsDefaultPopupMenuItem)
+        defaultBrowserPromptsDataStore.storeHighlightPopupMenuState(action.highlightPopupMenu)
+        defaultBrowserPromptsDataStore.storeShowSetAsDefaultMessageState(action.showMessage)
+        return action.showMessageDialog
+    }
+
+    /** Callers hold [evaluationMutex]. */
+    private suspend fun stopFlow(currentStage: Stage?) {
+        if (currentStage == STAGE_3) {
+            fireConversionPixel(MESSAGE)
+        }
+        applyStage(STOPPED)
+    }
+
+    private suspend fun stopFlowIfDefaultBrowser() = evaluationMutex.withLock {
+        val currentStage = defaultBrowserPromptsDataStore.stage.firstOrNull()
+        if (currentStage != STOPPED && defaultBrowserDetector.isDefaultBrowser()) {
+            stopFlow(currentStage)
+        }
     }
 
     override fun onBrowserMenuLaunched() {
@@ -360,12 +376,14 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
                 MENU -> fireConversionPixel(trigger)
                 MESSAGE -> {
                     // no-op
-                    // the user selected the default browser from the message dialog and this is handled in evaluate()
+                    // the message conversion is reported by stopFlow()
                 }
                 UNKNOWN -> {
                     logcat(ERROR) { "Trigger for default browser dialog result wasn't provided." }
                 }
             }
+            // The dialog only pauses the app, so no APP_RESUME evaluation follows it to stop the flow.
+            stopFlowIfDefaultBrowser()
         }
     }
 
@@ -396,6 +414,30 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
                 }
             }
         }
+    }
+
+    /** The user type the flow runs for, or null when the flow can't run now. */
+    private suspend fun getFlowUserType(): DefaultBrowserPromptsDataStore.UserType? {
+        val isEnabled =
+            defaultBrowserPromptsFeatureToggles.self().isEnabled() && defaultBrowserPromptsFeatureToggles.defaultBrowserPrompts25().isEnabled()
+        logcat { "evaluate: default browser remote flag enabled = $isEnabled" }
+        if (!isEnabled) return null
+
+        if (migratedInstallCleanup.isPending()) {
+            logcat { "evaluate: prompt state still comes from the previous phone, skipping evaluation" }
+            return null
+        }
+
+        val isStopped = defaultBrowserPromptsDataStore.stage.firstOrNull() == STOPPED
+        logcat { "evaluate: has stopped = $isStopped" }
+        if (isStopped) return null
+
+        val userType = getUserType()
+        if (userType == DefaultBrowserPromptsDataStore.UserType.UNKNOWN) {
+            logcat { "evaluate: user stage is unknown, skipping evaluation" }
+            return null
+        }
+        return userType
     }
 
     private suspend fun getUserType(): DefaultBrowserPromptsDataStore.UserType {
@@ -539,7 +581,7 @@ class AdditionalDefaultBrowserPromptsImpl @Inject constructor(
         }
     }
 
-    private fun fireConversionPixel(trigger: SetAsDefaultActionTrigger) = appCoroutineScope.launch {
+    private suspend fun fireConversionPixel(trigger: SetAsDefaultActionTrigger) {
         val stage = defaultBrowserPromptsDataStore.stage.firstOrNull().toString().lowercase()
         val triggerValue = trigger.toString().lowercase()
         logcat { "fireConversionPixel: pixelName = ${AppPixelName.SET_AS_DEFAULT_SYSTEM_DIALOG_CLICK} - stage = $stage - trigger = $triggerValue" }

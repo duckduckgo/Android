@@ -1,7 +1,7 @@
 {
   "name": "411",
   "url": "411.com",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "addedDatetime": 1790716560795,
   "optOutUrl": "https://whitepagesprivacy.zendesk.com/hc/en-us/requests/new?ticket_form_id=360002296993",
   "_comment": "The opt-out also removes the record from peoplesearch.com and whitepages.com.",
@@ -30,6 +30,12 @@
           "id": "be8dbab3-31c4-4c94-82a6-2f7e39571539",
           "_comment": "Age bands such as '50s' only match within a year of their start, so a band that fits the user's age is replaced with it.",
           "script": "var a = parseInt(userProfile.age, 10); function fit(t) { var m = /^(\\d+)(s|\\+)$/.exec((t || '').trim()); if (!m || isNaN(a)) return null; var lo = +m[1], hi = m[2] === '+' ? 1e9 : lo + 9; return a >= lo - 1 && a <= hi + 1 ? String(a) : null; } root.querySelectorAll('span.text-center').forEach(function (e) { if (e.className !== 'text-center') return; var v = fit(e.textContent); if (v) e.textContent = v; });"
+        },
+        {
+          "actionType": "executeScript",
+          "id": "abf98a80-8711-45fe-9224-1fed5d032373",
+          "_comment": "Record links carry per-session parameters, so only wpId is kept to give each record a stable URL.",
+          "script": "root.querySelectorAll('a[href*=\"wpId=\"]').forEach(function (a) { var u = new URL(a.href); var id = u.searchParams.get('wpId'); if (id) a.setAttribute('href', u.origin + u.pathname + '?wpId=' + encodeURIComponent(id)); });"
         },
         {
           "actionType": "extract",

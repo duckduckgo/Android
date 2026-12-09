@@ -25,6 +25,7 @@ import com.duckduckgo.codegen.annotations.ContributesActivePluginPoint
 import com.duckduckgo.common.utils.plugins.ActivePlugin
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState.InputContext
+import com.duckduckgo.duckchat.impl.models.ReasoningMode
 
 /**
  * Communication surface from a plugin back to the host widget. Plugins use it to act on the host
@@ -66,7 +67,7 @@ interface NativeInputHost {
     /** The voice chat button was tapped. */
     fun onVoiceChatClicked()
 
-    fun attachmentChanged(hasStandaloneAttachments: Boolean, limitExceeded: Boolean, supportsUpload: Boolean)
+    fun attachmentChanged(hasStandaloneAttachments: Boolean, hasUploadAttachments: Boolean, limitExceeded: Boolean, supportsUpload: Boolean)
 
     /**
      * Plugins call this whenever the user's tool selection changes. The widget routes this into
@@ -87,6 +88,12 @@ interface NativeInputHost {
 
     /** The user picked a model during the FE model-change recovery flow. */
     fun changeModelSubmitted(modelId: String)
+
+    /** The user picked [modelId] for the next new chat in this tab. */
+    fun pickNewChatModel(modelId: String)
+
+    /** The user picked [mode] for the next new chat in this tab. */
+    fun pickNewChatReasoningMode(mode: ReasoningMode)
 
     /** Ask the host to run the camera capture flow; the activity owns the result plumbing. */
     fun requestCameraCapture(callback: ValueCallback<Array<Uri>>)

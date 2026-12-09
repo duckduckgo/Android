@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.duckduckgo.app.di.AppCoroutineScope
+import com.duckduckgo.app.di.IsMainProcess
 import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -29,6 +30,7 @@ import com.duckduckgo.subscriptions.impl.SubscriptionTier
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.ADVANCED_SUBSCRIPTION
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.BASIC_SUBSCRIPTION
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.LIST_OF_PRODUCTS
+import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.billing.BillingError.ERROR
 import com.duckduckgo.subscriptions.impl.billing.BillingError.NETWORK_ERROR
 import com.duckduckgo.subscriptions.impl.billing.BillingError.SERVICE_DISCONNECTED
@@ -51,8 +53,10 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +66,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.logcat
 import java.util.EnumSet
 import javax.inject.Inject
@@ -119,9 +124,10 @@ interface PlayBillingManager {
     /**
      * Returns the latest active (PURCHASED) subscription purchase. Queries Play Billing
      * directly on every call so the result reflects current state (no cache staleness).
-     * See [LatestPurchaseResult] for the meaning of each outcome.
+     * See [LatestPurchaseResult] for the meaning of each outcome, and [BillingConnect] for how the
+     * billing client was connected before the query.
      */
-    suspend fun getLatestPurchase(): LatestPurchaseResult
+    suspend fun getLatestPurchase(): LatestPurchaseLookup
 }
 
 @SingleIn(AppScope::class)
@@ -135,6 +141,8 @@ class RealPlayBillingManager @Inject constructor(
     private val subscriptionPurchaseWideEvent: SubscriptionPurchaseWideEvent,
     private val subscriptionSwitchWideEvent: SubscriptionSwitchWideEvent,
     private val subscriptionUndoCancellationWideEvent: SubscriptionUndoCancellationWideEvent,
+    private val subscriptionsFeature: Lazy<SubscriptionsFeature>,
+    @IsMainProcess private val isMainProcess: Boolean,
 ) : PlayBillingManager, MainProcessLifecycleObserver {
 
     private val connectionMutex = Mutex()
@@ -497,10 +505,27 @@ class RealPlayBillingManager @Inject constructor(
         }
     }
 
-    override suspend fun getLatestPurchase(): LatestPurchaseResult = withContext(dispatcherProvider.io()) {
-        if (!billingClient.ready) return@withContext LatestPurchaseResult.Unknown(cause = "billing_client_not_ready")
+    override suspend fun getLatestPurchase(): LatestPurchaseLookup = withContext(dispatcherProvider.io()) {
+        val flagIsOn = subscriptionsFeature.value.connectBillingBeforeQueryingPurchases().isEnabled()
+        if (billingClient.ready) {
+            val billingConnect = if (flagIsOn) BillingConnect.ALREADY_CONNECTED else BillingConnect.FLAG_OFF
+            return@withContext LatestPurchaseLookup(result = queryLatestPurchase(), billingConnect = billingConnect)
+        }
+        if (!flagIsOn) {
+            return@withContext LatestPurchaseLookup(result = BILLING_CLIENT_NOT_READY, billingConnect = BillingConnect.FLAG_OFF)
+        }
+        if (!isMainProcess) {
+            return@withContext LatestPurchaseLookup(result = BILLING_CLIENT_NOT_READY, billingConnect = null)
+        }
+        val connectFailureCause = connectWithTimeout()
+        if (connectFailureCause != null) {
+            return@withContext LatestPurchaseLookup(result = LatestPurchaseResult.Unknown(cause = connectFailureCause), billingConnect = null)
+        }
+        LatestPurchaseLookup(result = queryLatestPurchase(), billingConnect = BillingConnect.CONNECTED)
+    }
 
-        when (val result = billingClient.queryPurchases()) {
+    private suspend fun queryLatestPurchase(): LatestPurchaseResult {
+        return when (val result = billingClient.queryPurchases()) {
             is QueryPurchasesResult.Success -> {
                 val latest = result.purchases
                     .filter { purchase ->
@@ -516,6 +541,40 @@ class RealPlayBillingManager @Inject constructor(
             }
         }
     }
+
+    private suspend fun connectWithTimeout(): String? {
+        val connecting = coroutineScope.async(dispatcherProvider.io()) { connect() }
+        val failureCause = try {
+            withTimeoutOrNull(timeout = CONNECT_BEFORE_QUERY_TIMEOUT) {
+                connecting.await()
+                "billing_connect_failed"
+            } ?: "billing_connect_timeout"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat { "Billing: connect before query failed: ${e.javaClass.simpleName}" }
+            "billing_connect_error"
+        }
+        return if (billingClient.ready) null else failureCause
+    }
+
+    private companion object {
+        val CONNECT_BEFORE_QUERY_TIMEOUT = 5.seconds
+        val BILLING_CLIENT_NOT_READY = LatestPurchaseResult.Unknown(cause = "billing_client_not_ready")
+    }
+}
+
+data class LatestPurchaseLookup(
+    val result: LatestPurchaseResult,
+    /** Null when the client was not connected and the app did not connect it: outside the main process, or the connection failed. */
+    val billingConnect: BillingConnect?,
+)
+
+/** How the billing client came to be connected for a purchase query, as reported in the auth-token-refresh wide event. */
+enum class BillingConnect(val paramValue: String) {
+    FLAG_OFF("flag_off"),
+    ALREADY_CONNECTED("already_connected"),
+    CONNECTED("connected"),
 }
 
 sealed class LatestPurchaseResult {

@@ -22,6 +22,7 @@ import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.networkprotection.api.NetworkProtectionState
 import com.duckduckgo.pir.impl.PirRemoteFeatures
 import com.duckduckgo.pir.impl.brokers.BrokerJsonUpdateFailureReason
+import com.duckduckgo.pir.impl.common.FakePirGatedActionDelayProvider
 import com.duckduckgo.pir.impl.models.RemovedProfileWithIdentifierFound.ChangedField
 import com.duckduckgo.pir.impl.models.scheduling.JobRecord.OptOutJobRecord.OptOutJobStatus
 import com.duckduckgo.pir.impl.scheduling.PirExecutionType
@@ -33,6 +34,7 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -43,13 +45,17 @@ class RealPirPixelSenderTest {
     private val mockPixelSender: Pixel = mock()
     private val mockNetworkProtectionState: NetworkProtectionState = mock()
     private val mockPirRemoteFeatures: PirRemoteFeatures = mock()
+    private val fakeGatedActionDelayProvider = FakePirGatedActionDelayProvider()
     private val mockToggle: Toggle = mock()
+    private val mockScanWebViewSizeToggle: Toggle = mock()
 
     @Before
     fun setUp() {
         whenever(mockPirRemoteFeatures.trackerBlocking()).thenReturn(mockToggle)
         whenever(mockToggle.isEnabled()).thenReturn(false)
-        testee = RealPirPixelSender(mockPixelSender, mockNetworkProtectionState, mockPirRemoteFeatures)
+        whenever(mockPirRemoteFeatures.scanWebViewSize()).thenReturn(mockScanWebViewSizeToggle)
+        whenever(mockScanWebViewSizeToggle.isEnabled()).thenReturn(false)
+        testee = RealPirPixelSender(mockPixelSender, mockNetworkProtectionState, mockPirRemoteFeatures, fakeGatedActionDelayProvider)
     }
 
     @Test
@@ -62,6 +68,7 @@ class RealPirPixelSenderTest {
             brokerCount = 10,
             executionType = PirExecutionType.MANUAL_INITIAL,
             notificationsPermissionGranted = true,
+            isFreeScan = true,
         )
 
         val paramsCaptor = argumentCaptor<Map<String, String>>()
@@ -81,6 +88,7 @@ class RealPirPixelSenderTest {
         assert(paramsCaptor.firstValue["scan_trigger"] == "onboarding")
         assert(paramsCaptor.firstValue["vpn_connection_state"] == "disconnected")
         assert(paramsCaptor.firstValue["notifications_permission_granted"] == "true")
+        assert(paramsCaptor.firstValue["free_scan"] == "true")
     }
 
     @Test
@@ -93,6 +101,7 @@ class RealPirPixelSenderTest {
             brokerCount = 5,
             executionType = PirExecutionType.MANUAL_EDIT_PROFILE,
             notificationsPermissionGranted = false,
+            isFreeScan = false,
         )
 
         val paramsCaptor = argumentCaptor<Map<String, String>>()
@@ -106,6 +115,7 @@ class RealPirPixelSenderTest {
         assert(paramsCaptor.firstValue["scan_trigger"] == "profile_edit")
         assert(paramsCaptor.firstValue["vpn_connection_state"] == "connected")
         assert(paramsCaptor.firstValue["notifications_permission_granted"] == "false")
+        assert(paramsCaptor.firstValue["free_scan"] == "false")
     }
 
     @Test
@@ -123,6 +133,7 @@ class RealPirPixelSenderTest {
             isPowerSavingEnabled = true,
             executionType = PirExecutionType.MANUAL_INITIAL,
             notificationsPermissionGranted = true,
+            isFreeScan = true,
         )
 
         val paramsCaptor = argumentCaptor<Map<String, String>>()
@@ -150,6 +161,7 @@ class RealPirPixelSenderTest {
         assert(paramsCaptor.firstValue["scan_trigger"] == "onboarding")
         assert(paramsCaptor.firstValue["vpn_connection_state"] == "disconnected")
         assert(paramsCaptor.firstValue["notifications_permission_granted"] == "true")
+        assert(paramsCaptor.firstValue["free_scan"] == "true")
     }
 
     @Test
@@ -166,6 +178,7 @@ class RealPirPixelSenderTest {
             isPowerSavingEnabled = false,
             executionType = PirExecutionType.MANUAL_EDIT_PROFILE,
             notificationsPermissionGranted = false,
+            isFreeScan = false,
         )
 
         val paramsCaptor = argumentCaptor<Map<String, String>>()
@@ -179,6 +192,7 @@ class RealPirPixelSenderTest {
         assert(paramsCaptor.firstValue["scan_trigger"] == "profile_edit")
         assert(paramsCaptor.firstValue["vpn_connection_state"] == "connected")
         assert(paramsCaptor.firstValue["notifications_permission_granted"] == "false")
+        assert(paramsCaptor.firstValue["free_scan"] == "false")
     }
 
     @Test
@@ -208,7 +222,7 @@ class RealPirPixelSenderTest {
             type = any(),
         )
 
-        assert(paramsCaptor.firstValue.isEmpty())
+        assertEquals(mapOf("scan_webview_size_state" to "disabled"), paramsCaptor.firstValue)
     }
 
     @Test
@@ -231,6 +245,7 @@ class RealPirPixelSenderTest {
         testee.reportScheduledScanStarted(
             profileQueryCount = 3,
             brokerCount = 10,
+            isFreeScan = true,
         )
 
         val paramsCaptor = argumentCaptor<Map<String, String>>()
@@ -245,6 +260,7 @@ class RealPirPixelSenderTest {
         assert(paramsCaptor.firstValue["profile_queries"] == "3")
         assert(paramsCaptor.firstValue.containsKey("broker_count"))
         assert(paramsCaptor.firstValue["broker_count"] == "10")
+        assert(paramsCaptor.firstValue["free_scan"] == "true")
     }
 
     @Test
@@ -257,6 +273,7 @@ class RealPirPixelSenderTest {
             totalOptOutJobs = 4,
             profileQueryCount = 3,
             brokerCount = 10,
+            isFreeScan = false,
         )
 
         val paramsCaptor = argumentCaptor<Map<String, String>>()
@@ -277,6 +294,7 @@ class RealPirPixelSenderTest {
         assert(paramsCaptor.firstValue["profile_queries"] == "3")
         assert(paramsCaptor.firstValue.containsKey("broker_count"))
         assert(paramsCaptor.firstValue["broker_count"] == "10")
+        assert(paramsCaptor.firstValue["free_scan"] == "false")
     }
 
     @Test
@@ -306,6 +324,7 @@ class RealPirPixelSenderTest {
         assert(params["pattern"] == "pattern-abc")
         assert(params["vpn_connection_state"] == "disconnected")
         assert(params["tracker_blocking_state"] == "disabled")
+        assert(params["gated_action_delay_ms"] == "3000")
     }
 
     @Test
@@ -365,6 +384,7 @@ class RealPirPixelSenderTest {
         assert(params["action_type"] == "fillform")
         assert(params["vpn_connection_state"] == "connected")
         assert(params["tracker_blocking_state"] == "disabled")
+        assert(params["gated_action_delay_ms"] == "3000")
     }
 
     @Test
@@ -503,6 +523,7 @@ class RealPirPixelSenderTest {
         assert(params["action_id"] == "action-4")
         assert(params["duration"] == "1500")
         assert(params["tracker_blocking_state"] == "disabled")
+        assert(params["gated_action_delay_ms"] == "3000")
     }
 
     @Test
@@ -530,6 +551,7 @@ class RealPirPixelSenderTest {
         assert(params["action_id"] == "action-5")
         assert(params["duration"] == "1000")
         assert(params["tracker_blocking_state"] == "disabled")
+        assert(params["gated_action_delay_ms"] == "3000")
     }
 
     @Test
@@ -588,7 +610,7 @@ class RealPirPixelSenderTest {
             type = any(),
         )
 
-        assert(paramsCaptor.firstValue.isEmpty())
+        assertEquals(mapOf("scan_webview_size_state" to "disabled"), paramsCaptor.firstValue)
     }
 
     @Test
@@ -674,6 +696,7 @@ class RealPirPixelSenderTest {
                 "data_broker" to "https://broker.com",
                 "changed_field" to "name_and_profile_url",
                 "optout_status" to "pending_email_confirmation",
+                "scan_webview_size_state" to "disabled",
             ),
             paramsCaptor.firstValue,
         )
@@ -801,7 +824,7 @@ class RealPirPixelSenderTest {
 
     @Test
     fun whenReportScanStartedThenFiresPixelWithBrokerUrl() = runTest {
-        testee.reportScanStarted("https://broker.com")
+        testee.reportScanStarted(brokerUrl = "https://broker.com", isFreeScan = true)
 
         val paramsCaptor = argumentCaptor<Map<String, String>>()
         verify(mockPixelSender).fire(
@@ -812,6 +835,7 @@ class RealPirPixelSenderTest {
         )
 
         assert(paramsCaptor.firstValue["data_broker"] == "https://broker.com")
+        assert(paramsCaptor.firstValue["free_scan"] == "true")
     }
 
     @Test
@@ -874,6 +898,7 @@ class RealPirPixelSenderTest {
         assert(params["is_authenticated"] == "true")
         assert(params["free_scan"] == "false")
         assert(params["tracker_blocking_state"] == "disabled")
+        assert(params["gated_action_delay_ms"] == "3000")
     }
 
     @Test
@@ -910,6 +935,7 @@ class RealPirPixelSenderTest {
         assert(params["is_authenticated"] == "true")
         assert(params["free_scan"] == "false")
         assert(params["tracker_blocking_state"] == "disabled")
+        assert(params["gated_action_delay_ms"] == "3000")
     }
 
     @Test
@@ -950,6 +976,7 @@ class RealPirPixelSenderTest {
         assert(params["is_authenticated"] == "true")
         assert(params["free_scan"] == "false")
         assert(params["tracker_blocking_state"] == "disabled")
+        assert(params["gated_action_delay_ms"] == "3000")
     }
 
     @Test
@@ -1025,6 +1052,35 @@ class RealPirPixelSenderTest {
         )
 
         assert(paramsCaptor.firstValue["tracker_blocking_state"] == "enabled")
+    }
+
+    @Test
+    fun whenReportScanErrorWithRemoteDelayThenIncludesConfiguredDelay() = runTest {
+        whenever(mockNetworkProtectionState.isRunning()).thenReturn(false)
+        fakeGatedActionDelayProvider.delayMs = 1_500L
+
+        testee.reportScanError(
+            brokerUrl = "https://broker.com",
+            brokerVersion = "1.0",
+            durationMs = 1000L,
+            errorCategory = "client-error",
+            errorDetails = "details",
+            inManualStarted = false,
+            parentUrl = "https://parent.com",
+            actionId = "action-1",
+            actionType = "expectation",
+            isFreeScan = false,
+        )
+
+        val paramsCaptor = argumentCaptor<Map<String, String>>()
+        verify(mockPixelSender).fire(
+            pixelName = any(),
+            parameters = paramsCaptor.capture(),
+            encodedParameters = any(),
+            type = any(),
+        )
+
+        assert(paramsCaptor.firstValue["gated_action_delay_ms"] == "1500")
     }
 
     @Test
@@ -1476,7 +1532,10 @@ class RealPirPixelSenderTest {
             type = any(),
         )
 
-        assertEquals(mapOf("is_authenticated" to "false", "free_scan" to "true"), paramsCaptor.firstValue)
+        assertEquals(
+            mapOf("is_authenticated" to "false", "free_scan" to "true", "scan_webview_size_state" to "disabled"),
+            paramsCaptor.firstValue,
+        )
     }
 
     @Test
@@ -1502,12 +1561,24 @@ class RealPirPixelSenderTest {
     }
 
     @Test
-    fun whenReportFreemiumSettingsEntryPointImpressionThenFiresImpressionPixel() {
-        testee.reportFreemiumSettingsEntryPointImpression()
+    fun whenReportFreemiumSettingsEntryPointImpressionBeforeFirstScanThenCtaStateIsStartFreeScan() {
+        testee.reportFreemiumSettingsEntryPointImpression(PirFreemiumCtaState.START_FREE_SCAN)
 
         verify(mockPixelSender).fire(
             pixelName = "m_dbp_freemium_settings_entry_point_impression_c",
             type = Count,
+            parameters = mapOf("cta_state" to "start_free_scan"),
+        )
+    }
+
+    @Test
+    fun whenReportFreemiumSettingsEntryPointImpressionAfterFirstScanThenCtaStateIsViewScanResults() {
+        testee.reportFreemiumSettingsEntryPointImpression(PirFreemiumCtaState.VIEW_SCAN_RESULTS)
+
+        verify(mockPixelSender).fire(
+            pixelName = "m_dbp_freemium_settings_entry_point_impression_c",
+            type = Count,
+            parameters = mapOf("cta_state" to "view_scan_results"),
         )
     }
 
@@ -1531,5 +1602,57 @@ class RealPirPixelSenderTest {
             type = Count,
             parameters = mapOf("cta_state" to "view_scan_results"),
         )
+    }
+
+    @Test
+    fun whenScanWebViewSizeEnabledThenRunPixelReportsEnabledState() = runTest {
+        whenever(mockScanWebViewSizeToggle.isEnabled()).thenReturn(true)
+
+        testee.reportScanStarted(brokerUrl = "https://broker.com", isFreeScan = false)
+
+        assertEquals("enabled", firedParams().single()["scan_webview_size_state"])
+    }
+
+    @Test
+    fun whenScanWebViewSizeDisabledThenRunPixelReportsDisabledState() = runTest {
+        testee.reportScanStarted(brokerUrl = "https://broker.com", isFreeScan = false)
+
+        assertEquals("disabled", firedParams().single()["scan_webview_size_state"])
+    }
+
+    @Test
+    fun whenScanWebViewSizeEnabledThenEnqueuedRunPixelReportsEnabledState() = runTest {
+        whenever(mockScanWebViewSizeToggle.isEnabled()).thenReturn(true)
+
+        testee.reportManualScanLowMemory()
+
+        assertEquals("enabled", firedParams().single()["scan_webview_size_state"])
+    }
+
+    @Test
+    fun whenScanWebViewSizeEnabledThenPixelOutsideRunsHasNoScanWebViewSizeState() = runTest {
+        whenever(mockScanWebViewSizeToggle.isEnabled()).thenReturn(true)
+
+        testee.reportDashboardOpened(isAuthenticated = false)
+
+        firedParams().forEach { assertFalse(it.containsKey("scan_webview_size_state")) }
+    }
+
+    private fun firedParams(): List<Map<String, String>> {
+        val paramsCaptor = argumentCaptor<Map<String, String>>()
+        val enqueuedCaptor = argumentCaptor<Map<String, String>>()
+        verify(mockPixelSender, atLeast(0)).fire(
+            pixelName = any(),
+            parameters = paramsCaptor.capture(),
+            encodedParameters = any(),
+            type = any(),
+        )
+        verify(mockPixelSender, atLeast(0)).enqueueFire(
+            pixelName = any(),
+            parameters = enqueuedCaptor.capture(),
+            encodedParameters = any(),
+            type = any(),
+        )
+        return paramsCaptor.allValues + enqueuedCaptor.allValues
     }
 }

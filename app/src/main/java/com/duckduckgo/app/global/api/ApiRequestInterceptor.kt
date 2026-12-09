@@ -34,6 +34,11 @@ class ApiRequestInterceptor(
     }
 
     override fun intercept(chain: Interceptor.Chain): Response {
+        // Browser-initiated requests, such as file downloads, carry the WebView's user agent and must keep it.
+        if (chain.request().header(Header.USER_AGENT) != null) {
+            return chain.proceed(chain.request())
+        }
+
         val request = chain.request().newBuilder()
 
         val url = chain.request().url

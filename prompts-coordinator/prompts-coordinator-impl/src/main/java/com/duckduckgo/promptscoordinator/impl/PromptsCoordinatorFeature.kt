@@ -35,4 +35,8 @@ interface PromptsCoordinatorFeature {
 
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun self(): Toggle
+
+    /** When enabled, no modal is evaluated in a foreground arrival that came with an intent rather than from the launcher or Recents. */
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun skipPromptsOnIntentLaunch(): Toggle
 }

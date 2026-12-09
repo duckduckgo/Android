@@ -79,6 +79,36 @@ class AdBlockingSettingsActivity : DuckDuckGoActivity() {
         binding.adBlockingStatusIndicator.setStatus(StatusIndicatorView.Status.ALWAYS_ON)
         setupToolbar(binding.includeToolbar.toolbar)
 
+        binding.adBlockingHeaderDescription.addClickableSpan(
+            textSequence = getText(R.string.ad_blocking_settings_header_description_v2),
+            spans = listOf(
+                "learn_more_link" to object : DuckDuckGoClickableSpan() {
+                    override fun onClick(widget: View) {
+                        viewModel.onLearnMoreClicked()
+                    }
+                },
+            ),
+        )
+        binding.adBlockingDescription.addClickableSpan(
+            textSequence = getText(R.string.ad_blocking_settings_disclaimer),
+            spans = listOf(
+                "learn_more_link" to object : DuckDuckGoClickableSpan() {
+                    override fun onClick(widget: View) {
+                        viewModel.onInterferenceLearnMoreClicked()
+                    }
+                },
+            ),
+        )
+        binding.segmentSkipDisclaimer.addClickableSpan(
+            textSequence = getText(R.string.segment_skip_settings_disclaimer),
+            spans = listOf(
+                "learn_more_link" to object : DuckDuckGoClickableSpan() {
+                    override fun onClick(widget: View) {
+                        viewModel.onSegmentSkipLearnMoreClicked()
+                    }
+                },
+            ),
+        )
         binding.duckPlayerEntry.setClickListener { viewModel.onDuckPlayerClicked() }
         binding.duckPlayerDescription.setOnClickListener { viewModel.onDuckPlayerClicked() }
         binding.duckPlayerSettingsLink.setOnClickListener { viewModel.onDuckPlayerClicked() }
@@ -96,7 +126,7 @@ class AdBlockingSettingsActivity : DuckDuckGoActivity() {
 
     private fun render(state: AdBlockingSettingsViewModel.ViewState) {
         binding.blockAdsToggle.quietlySetIsChecked(state.isEnabled, blockAdsToggleListener)
-        renderDescription(state.showConsentDescription)
+        binding.adBlockingDescription.isVisible = state.showConsentDescription == true && !state.isContingencyMode
         binding.blockAdsToggle.isVisible = !state.disabledUntilRelaunch && !state.isContingencyMode
         binding.blockAdsToggleUntilRelaunch.isVisible = state.disabledUntilRelaunch && !state.isContingencyMode
         if (state.disabledUntilRelaunch) {
@@ -114,36 +144,13 @@ class AdBlockingSettingsActivity : DuckDuckGoActivity() {
         )
         binding.segmentSkipModeEntry.isVisible = state.segmentSkipMode != null
         binding.segmentSkipDescription.isVisible = state.segmentSkipMode != null
+        binding.segmentSkipDisclaimer.isVisible = state.segmentSkipMode != null && state.showSegmentSkipConsent
         state.segmentSkipMode?.let { binding.segmentSkipModeEntry.setSecondaryText(getString(it.labelRes())) }
         if (state.isContingencyMode) {
-            binding.adBlockingDescription.gone()
             binding.contingencyModeItem.show()
         } else {
             binding.contingencyModeItem.gone()
         }
-    }
-
-    private fun renderDescription(showConsentDescription: Boolean?) {
-        if (showConsentDescription == null) {
-            binding.adBlockingDescription.gone()
-            return
-        }
-        val descriptionRes = if (showConsentDescription) {
-            R.string.ad_blocking_settings_description_with_consent
-        } else {
-            R.string.ad_blocking_settings_description
-        }
-        binding.adBlockingDescription.addClickableSpan(
-            textSequence = getText(descriptionRes),
-            spans = listOf(
-                "learn_more_link" to object : DuckDuckGoClickableSpan() {
-                    override fun onClick(widget: View) {
-                        viewModel.onLearnMoreClicked()
-                    }
-                },
-            ),
-        )
-        binding.adBlockingDescription.show()
     }
 
     private fun observeViewModel() {
@@ -183,7 +190,10 @@ class AdBlockingSettingsActivity : DuckDuckGoActivity() {
             .addEventListener(
                 object : RadioListAlertDialogBuilder.EventListener() {
                     override fun onPositiveButtonClicked(selectedItem: Int) {
-                        viewModel.onSegmentSkipModeSelected(modes[selectedItem - 1])
+                        viewModel.onSegmentSkipModeDialogSaved(
+                            modes[selectedItem - 1],
+                            userConsent = binding.segmentSkipDisclaimer.isShown && viewModel.viewState.value.showSegmentSkipConsent,
+                        )
                     }
                 },
             )

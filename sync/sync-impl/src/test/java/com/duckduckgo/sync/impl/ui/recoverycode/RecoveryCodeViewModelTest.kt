@@ -20,6 +20,7 @@ import android.content.Context
 import app.cash.turbine.test
 import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.sync.impl.AccountErrorCodes
 import com.duckduckgo.sync.impl.AccountInfo
 import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.RecoveryCodePDF
@@ -29,6 +30,7 @@ import com.duckduckgo.sync.impl.SyncAccountRepository.AuthCode
 import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.pixels.SyncAccountOperation
 import com.duckduckgo.sync.impl.pixels.SyncPixels
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.ui.recoverycode.RecoveryCodeViewModel.Command.CheckStoragePermission
 import com.duckduckgo.sync.impl.ui.recoverycode.RecoveryCodeViewModel.Command.Close
 import com.duckduckgo.sync.impl.ui.recoverycode.RecoveryCodeViewModel.Command.ShareRecoveryCodeFile
@@ -107,6 +109,17 @@ class RecoveryCodeViewModelTest {
     }
 
     @Test
+    fun `when the recovery code is shown then the unified event succeeds on the recovery code step`() = runTest {
+        givenRecoveryCodeAvailable()
+
+        testee.viewState.test {
+            verify(syncSetupWideEvent).onUnifiedRecoveryCodeShown()
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `when fetching the recovery code fails then an error is shown`() = runTest {
         whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
         whenever(syncAccountRepository.getRecoveryCode()).thenReturn(Result.Error(reason = "boom"))
@@ -128,6 +141,44 @@ class RecoveryCodeViewModelTest {
 
         testee.viewState.test {
             verify(syncSetupWideEvent).onRecoveryCodeGenerationFailed()
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `when fetching the recovery code fails then the unified event fails with recovery code generation failed`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
+        whenever(syncAccountRepository.getRecoveryCode()).thenReturn(Result.Error(reason = "boom"))
+
+        testee.viewState.test {
+            verify(syncSetupWideEvent).onUnifiedRecoveryCodeFailed(SetupFailureReason.RECOVERY_CODE_GENERATION_FAILED)
+            verify(syncSetupWideEvent, never()).onUnifiedRecoveryCodeShown()
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `when the device is already signed in then the unified event fails with already signed in`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
+        whenever(syncAccountRepository.createAccount()).thenReturn(Result.Error(code = AccountErrorCodes.ALREADY_SIGNED_IN.code))
+
+        testee.viewState.test {
+            verify(syncSetupWideEvent).onUnifiedAlreadySignedIn()
+            verify(syncSetupWideEvent, never()).onUnifiedAccountCreationFailed()
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `when creating the account fails then the unified event fails with account creation failed`() = runTest {
+        whenever(syncAccountRepository.isSignedIn()).thenReturn(false)
+        whenever(syncAccountRepository.createAccount()).thenReturn(Result.Error(reason = "boom"))
+
+        testee.viewState.test {
+            verify(syncSetupWideEvent).onUnifiedAccountCreationFailed()
 
             cancelAndIgnoreRemainingEvents()
         }

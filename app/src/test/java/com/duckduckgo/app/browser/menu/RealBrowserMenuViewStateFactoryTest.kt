@@ -22,6 +22,7 @@ import com.duckduckgo.app.browser.SSLErrorType.NONE
 import com.duckduckgo.app.browser.WebViewErrorResponse
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode
 import com.duckduckgo.app.browser.viewstate.BrowserViewState
+import com.duckduckgo.app.browser.viewstate.HighlightableButton
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.appbuildconfig.api.BuildFlavor
 import com.duckduckgo.browser.ui.browsermenu.BrowserMenuViewState
@@ -219,6 +220,15 @@ class RealBrowserMenuViewStateFactoryTest {
         assertTrue(viewState.showDuckChatOption)
         assertTrue(viewState.showAutofill)
         assertTrue(viewState.vpnMenuState == VpnMenuState.Hidden)
+    }
+
+    @Test
+    fun `when creating menu in new tab mode then fire menu item follows the fire button`() = runTest {
+        val visible = testee.create(ViewMode.NewTab, BrowserViewState(fireButton = HighlightableButton.Visible()), false, "", null, null, null)
+        val gone = testee.create(ViewMode.NewTab, BrowserViewState(fireButton = HighlightableButton.Gone), false, "", null, null, null)
+
+        assertTrue((visible as BrowserMenuViewState.NewTabPage).showFireMenuItem)
+        assertFalse((gone as BrowserMenuViewState.NewTabPage).showFireMenuItem)
     }
 
     @Test
@@ -710,8 +720,8 @@ class RealBrowserMenuViewStateFactoryTest {
     }
 
     @Test
-    fun `when has new download then showDownloadDot is true`() = runTest {
-        whenever(newDownloadState.hasNewDownload()).thenReturn(true)
+    fun `when there are new downloads then the menu carries their count`() = runTest {
+        whenever(newDownloadState.newDownloadCount()).thenReturn(3)
 
         val result = testee.create(
             omnibarViewMode = ViewMode.Browser("https://example.com"),
@@ -723,12 +733,12 @@ class RealBrowserMenuViewStateFactoryTest {
             omnibarText = "https://example.com",
         )
 
-        assertTrue((result as BrowserMenuViewState.Browser).showDownloadDot)
+        assertEquals(3, (result as BrowserMenuViewState.Browser).newDownloadCount)
     }
 
     @Test
-    fun `when no new download then showDownloadDot is false`() = runTest {
-        whenever(newDownloadState.hasNewDownload()).thenReturn(false)
+    fun `when there are no new downloads then the menu count is zero`() = runTest {
+        whenever(newDownloadState.newDownloadCount()).thenReturn(0)
 
         val result = testee.create(
             omnibarViewMode = ViewMode.Browser("https://example.com"),
@@ -740,7 +750,7 @@ class RealBrowserMenuViewStateFactoryTest {
             omnibarText = "https://example.com",
         )
 
-        assertFalse((result as BrowserMenuViewState.Browser).showDownloadDot)
+        assertEquals(0, (result as BrowserMenuViewState.Browser).newDownloadCount)
     }
 
     @Test

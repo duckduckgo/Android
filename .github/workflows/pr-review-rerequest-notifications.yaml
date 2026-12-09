@@ -16,7 +16,7 @@ jobs:
       - name: Checkout native actions repo
         uses: actions/checkout@v4
         with:
-          ref: v2.8.0
+          ref: v2.8.1
           # Do not change the below path (the composite expects it)
           path: native-github-asana-sync
           repository: duckduckgo/native-github-asana-sync

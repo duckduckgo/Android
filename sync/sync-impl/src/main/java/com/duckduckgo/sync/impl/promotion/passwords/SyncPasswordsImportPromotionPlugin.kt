@@ -34,7 +34,6 @@ import com.duckduckgo.autofill.api.promotion.PasswordsImportScreenPromotionPlugi
 import com.duckduckgo.autofill.api.promotion.PasswordsImportScreenPromotionPlugin.Callback
 import com.duckduckgo.autofill.api.promotion.PasswordsImportScreenPromotionPlugin.Companion.PRIORITY_KEY_SYNC_PROMO
 import com.duckduckgo.autofill.api.promotion.PasswordsImportScreenPromotionPlugin.ImportResult
-import com.duckduckgo.browser.ui.promo.PromoMessageView.ActionStyle
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.codegen.annotations.PriorityKey
@@ -45,7 +44,7 @@ import com.duckduckgo.di.android.support.AndroidSupportInjection
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
-import com.duckduckgo.sync.impl.R
+import com.duckduckgo.sync.api.SyncActivityStartSyncFlow
 import com.duckduckgo.sync.impl.databinding.ViewSyncPasswordsImportPromotionBinding
 import com.duckduckgo.sync.impl.pixels.SyncPixelName
 import com.duckduckgo.sync.impl.pixels.SyncPixelParameters
@@ -53,8 +52,6 @@ import com.duckduckgo.sync.impl.promotion.SyncPromotionDataStore
 import com.duckduckgo.sync.impl.promotion.SyncPromotionDataStore.PromotionType.PasswordsImport
 import com.duckduckgo.sync.impl.promotion.passwords.SyncPasswordsImportPromotionViewModel.Command
 import com.duckduckgo.sync.impl.promotion.passwords.SyncPasswordsImportPromotionViewModel.Command.LaunchSyncSetup
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
-import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityStartSyncFlow
 import dev.zacsweers.metro.ContributesIntoMap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -70,15 +67,7 @@ class SyncPasswordsImportPromotionPlugin @Inject constructor(
     private val promotion: PasswordsImportSyncPromotion,
 ) : PasswordsImportScreenPromotionPlugin {
 
-    @Volatile
-    private var promoActionStyle = ActionStyle.Buttons
-
-    @Volatile
-    private var useUpdatedCopy = false
-
     override suspend fun isEligible(data: ImportResult): Boolean {
-        promoActionStyle = if (promotion.shouldUseToggle()) ActionStyle.Toggle else ActionStyle.Buttons
-        useUpdatedCopy = promotion.shouldUseUpdatedCopy()
         return promotion.canShowPromotion(data.successCount)
     }
 
@@ -89,8 +78,6 @@ class SyncPasswordsImportPromotionPlugin @Inject constructor(
         return SyncPasswordsImportPromotionView(context).apply {
             layoutParams = ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
             this.callback = callback
-            useUpdatedCopy = this@SyncPasswordsImportPromotionPlugin.useUpdatedCopy
-            actionStyle = promoActionStyle
         }
     }
 }
@@ -110,19 +97,6 @@ class SyncPasswordsImportPromotionView @JvmOverloads constructor(
 
     var callback: Callback? = null
 
-    internal var useUpdatedCopy: Boolean = false
-        set(value) {
-            field = value
-            updateTitle()
-        }
-
-    internal var actionStyle: ActionStyle
-        get() = binding.promoMessage.actionStyle
-        set(value) {
-            binding.promoMessage.actionStyle = value
-            updateTitle()
-        }
-
     private val binding: ViewSyncPasswordsImportPromotionBinding by viewBinding()
 
     private val viewModel: SyncPasswordsImportPromotionViewModel by lazy {
@@ -134,7 +108,6 @@ class SyncPasswordsImportPromotionView @JvmOverloads constructor(
     init {
         binding.promoMessage.apply {
             onPrimaryButtonClicked { viewModel.setUpSync() }
-            onToggleClicked { viewModel.setUpSync() }
         }
     }
 
@@ -154,16 +127,6 @@ class SyncPasswordsImportPromotionView @JvmOverloads constructor(
         job.cancel()
     }
 
-    private fun updateTitle() {
-        binding.promoMessage.title = context.getString(
-            when {
-                actionStyle == ActionStyle.Toggle -> R.string.sync_passwords_import_promo_title_toggle
-                useUpdatedCopy -> R.string.sync_passwords_import_promo_title_label
-                else -> R.string.sync_passwords_import_promo_title
-            },
-        )
-    }
-
     private fun processCommand(command: Command) {
         when (command) {
             LaunchSyncSetup -> launchSyncSetup()
@@ -171,7 +134,10 @@ class SyncPasswordsImportPromotionView @JvmOverloads constructor(
     }
 
     private fun launchSyncSetup() {
-        globalActivityStarter.start(context, SyncActivityStartSyncFlow(source = SyncLaunchSource.PromotionPasswordsImport))
+        globalActivityStarter.start(
+            context,
+            SyncActivityStartSyncFlow(source = "promotion_passwords_import"),
+        )
         callback?.dismissHost()
     }
 }
