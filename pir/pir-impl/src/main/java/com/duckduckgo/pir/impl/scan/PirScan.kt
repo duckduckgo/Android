@@ -60,6 +60,7 @@ interface PirScan {
         isFreeScan: Boolean,
         onJobCompleted: suspend () -> Unit = {},
         onScanJobsResolved: suspend (Int) -> Unit = {},
+        onRendererGone: suspend (didCrash: Boolean) -> Unit = {},
     ): Result<Unit>
 
     /**
@@ -136,6 +137,7 @@ class RealPirScan @Inject constructor(
         isFreeScan: Boolean,
         onJobCompleted: suspend () -> Unit,
         onScanJobsResolved: suspend (Int) -> Unit,
+        onRendererGone: suspend (didCrash: Boolean) -> Unit,
     ) = withContext(dispatcherProvider.io()) {
         logcat { "PIR-SCAN: Running scan on the following records: $jobRecords on ${Thread.currentThread().name}" }
         onJobStarted()
@@ -183,6 +185,7 @@ class RealPirScan @Inject constructor(
             runners = runners,
             work = processedJobRecords,
             onStepCompleted = onJobCompleted,
+            onRendererGone = onRendererGone,
         )
 
         completeScan(runType)

@@ -51,4 +51,20 @@ class InternalNewTabTransitionConfigProviderTest {
 
         assertEquals(tunedConfig, testee.enabledConfig())
     }
+
+    @Test
+    fun whenSwitcherOpenFlagOnThenMotionComesFromTheStore() = runTest {
+        tabManagerFeatureFlags.newTabTransitions().setRawStoredState(State(enable = false))
+        tabManagerFeatureFlags.tabSwitcherOpenTransition().setRawStoredState(State(enable = true))
+        store.config = NewTabTransitionConfig.DEFAULT.copy(switcherOpenDurationMs = 500)
+
+        assertEquals(SwitcherOpenMotion(durationMs = 500L), testee.switcherOpenMotion())
+    }
+
+    @Test
+    fun whenSwitcherOpenFlagOffThenNoSwitcherOpenMotion() = runTest {
+        tabManagerFeatureFlags.tabSwitcherOpenTransition().setRawStoredState(State(enable = false))
+
+        assertNull(testee.switcherOpenMotion())
+    }
 }

@@ -37,7 +37,7 @@ import org.mockito.kotlin.whenever
 
 class DownloadMenuHighlightPluginTest {
 
-    private val hasNewDownloadFlow = MutableStateFlow(false)
+    private val newDownloadCountFlow = MutableStateFlow(0)
     private val newDownloadState: NewDownloadState = mock()
 
     private val hydrationScheduler = TestCoroutineScheduler()
@@ -47,7 +47,7 @@ class DownloadMenuHighlightPluginTest {
     fun `when a new download completes then the icon dot is raised`() = runTest {
         val testee = createTestee()
         hydrationScheduler.advanceUntilIdle()
-        hasNewDownloadFlow.value = true
+        newDownloadCountFlow.value = 1
 
         testee.isHighlighted("A", BrowserViewMode.Browser).test {
             assertTrue(awaitItem())
@@ -59,7 +59,7 @@ class DownloadMenuHighlightPluginTest {
     fun `when mode is CustomTab then the icon dot is not raised`() = runTest {
         val testee = createTestee()
         hydrationScheduler.advanceUntilIdle()
-        hasNewDownloadFlow.value = true
+        newDownloadCountFlow.value = 1
 
         testee.isHighlighted("A", BrowserViewMode.CustomTab).test {
             assertFalse(awaitItem())
@@ -72,7 +72,7 @@ class DownloadMenuHighlightPluginTest {
         val testee = createTestee()
         val acknowledgement = RealBrowserMenuAcknowledgement(testee)
         hydrationScheduler.advanceUntilIdle()
-        hasNewDownloadFlow.value = true
+        newDownloadCountFlow.value = 1
 
         testee.isHighlighted("A", BrowserViewMode.Browser).test {
             assertTrue(awaitItem())
@@ -87,7 +87,7 @@ class DownloadMenuHighlightPluginTest {
         val testee = createTestee()
         val acknowledgement = RealBrowserMenuAcknowledgement(testee)
         hydrationScheduler.advanceUntilIdle()
-        hasNewDownloadFlow.value = true
+        newDownloadCountFlow.value = 1
 
         testee.isHighlighted("A", BrowserViewMode.Browser).test {
             assertTrue(awaitItem())
@@ -208,12 +208,12 @@ class DownloadMenuHighlightPluginTest {
     }
 
     private fun DownloadMenuHighlightPlugin.completeDownload() {
-        hasNewDownloadFlow.value = true
+        newDownloadCountFlow.value = 1
         onFileDownloaded()
     }
 
     private fun createTestee(preferences: SharedPreferences = InMemorySharedPreferences()): DownloadMenuHighlightPlugin {
-        whenever(newDownloadState.hasNewDownloadFlow).thenReturn(hasNewDownloadFlow)
+        whenever(newDownloadState.newDownloadCountFlow).thenReturn(newDownloadCountFlow)
         return DownloadMenuHighlightPlugin(
             newDownloadState = newDownloadState,
             sharedPreferencesProvider = FakeSharedPreferencesProvider(preferences),

@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Otključaj uređaj za pristup opciji Sync &amp; Backup.</string>
     <string name="sync_biometric_prompt_title">Opcija Sync &amp; Backup je zaključana</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Sinkroniziraj i sigurnosno kopiraj svoje lozinke</string>
-    <string name="syncPromoSubtitlePasswords">Nije potreban račun. Enkripcija s kraja na kraj znači da nitko osim tebe ne može vidjeti tvoje lozinke, čak ni mi.</string>
-
-    <string name="syncPromoTitleBookmarks">Sinkroniziraj i sigurnosno kopiraj svoje knjižne oznake</string>
-    <string name="syncPromoSubtitleBookmarks">Nije potreban račun. Enkripcija od početka do kraja znači da nitko osim tebe ne može vidjeti tvoje knjižne oznake, čak ni mi.</string>
-
-    <string name="syncPromoPrimaryButton">Postavljanje sinkronizacije</string>
-    <string name="syncPromoSecondaryButton">Ne, hvala</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Nabavi DuckDuckGo na drugim uređajima</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Nabavi DuckDuckGo na drugim uređajima za sinkronizaciju s ovim</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Prebaci sinkronizaciju</string>
     <string name="sync_dialog_switch_account_secondary_button">Odustani</string>
     <string name="sync_dialog_switch_account_description">Ovaj je uređaj već sinkroniziran. Jesi li siguran da ga želiš sinkronizirati s drugom sigurnosnom kopijom ili uređajem? Prebacivanjem se neće ukloniti nijedan podatak koji je već sinkroniziran s ovim uređajem.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Sinkroniziraj knjiške oznake na različitim uređajima</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Sakrij</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Nabavi preglednik za PC</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Otključaj uređaj za postavljanje opcije Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Pristupi svojim lozinkama na mobitelu i računalu.</string>
     <string name="sync_passwords_import_promo_title_label">Pristupi svojim lozinkama na mobitelu i računalu.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Pokreni sinkronizaciju</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sinkroniziraj i sigurnosno kopiraj svoje lozinke na mobilnim uređajima i računalu.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Pristupi svojim oznakama na mobilnim uređajima i računalima.</string>
     <string name="sync_bookmarks_import_promo_title_label">Pristupi svojim oznakama na mobilnim uređajima i računalima.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Pokreni sinkronizaciju</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sinkroniziraj &amp; sigurnosno kopiraj svoje knjižne oznake na mobilnim uređajima i računalu.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sinkroniziraj i sigurnosno kopiraj svoje knjižne oznake</string>
     <string name="sync_bookmarks_promo_message">Šifrirano od početka do kraja. Nitko ne može vidjeti tvoje knjižne oznake, čak ni mi.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Pokreni sinkronizaciju</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Želiš li sinkronizirati i knjižne oznake sa svojom aplikacijom za računala?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Sinkroniziraj i sigurnosno kopiraj svoje lozinke</string>
     <string name="sync_passwords_promo_message">Enkripcija od početka do kraja znači da nitko osim tebe ne može vidjeti tvoje lozinke, čak ni mi.</string>
     <string name="sync_passwords_promo_primary_button_label">Pokreni sinkronizaciju</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Želiš li također sinkronizirati lozinke sa svojom aplikacijom za računala?</string>

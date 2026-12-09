@@ -386,8 +386,7 @@ class DuckAiResponseWaitWideEventImpl @Inject constructor(
     // Native chat history is checked directly, not via DuckChat.isChatHistoryAvailable() to avoid a race condition with its internal cache
     private suspend fun isFeatureDisabled(): Boolean {
         val feature = duckChatFeature.value
-        return !feature.sendDuckAiResponseWaitWideEvent().isEnabled() ||
-            !feature.nativeChatInput().isEnabled() ||
+        return !feature.nativeChatInput().isEnabled() ||
             !feature.nativeDuckAiSidebar().isEnabled() ||
             !feature.self().isEnabled() ||
             !feature.useNativeStorageChatData().isEnabled() ||

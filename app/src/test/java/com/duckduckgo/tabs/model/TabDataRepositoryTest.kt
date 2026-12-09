@@ -582,6 +582,29 @@ class TabDataRepositoryTest {
     }
 
     @Test
+    fun whenPreviewUpdatedForMissingTabThenItsPreviewsAreDeleted() = runTest {
+        whenever(mockDao.tab("gone")).thenReturn(null)
+        val testee = tabDataRepository(webViewPreviewPersister = mockWebViewPreviewPersister)
+
+        testee.updateTabPreviewImage("gone", "preview.png")
+
+        verify(mockDao, never()).updateTab(any())
+        verify(mockWebViewPreviewPersister).deletePreviewsForTab("gone", null)
+    }
+
+    @Test
+    fun whenPreviewUpdatedForExistingTabThenOnlyOlderPreviewsAreDeleted() = runTest {
+        val tab = TabEntity("current", position = 0)
+        whenever(mockDao.tab("current")).thenReturn(tab)
+        val testee = tabDataRepository(webViewPreviewPersister = mockWebViewPreviewPersister)
+
+        testee.updateTabPreviewImage("current", "preview.png")
+
+        verify(mockDao).updateTab(tab.copy(tabPreviewFile = "preview.png"))
+        verify(mockWebViewPreviewPersister).deletePreviewsForTab("current", "preview.png")
+    }
+
+    @Test
     fun whenSelectedBlankTabDeletionIsRejectedThenStateIsNotCleared() = runTest {
         whenever(mockDao.deleteSelectedBlankTabAndSelectTarget("current", "target")).thenReturn(false)
         val testee = tabDataRepository(

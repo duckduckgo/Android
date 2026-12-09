@@ -266,11 +266,10 @@ interface DuckChatFeature {
     fun sendDuckAiSessionWideEvent(): Toggle
 
     /**
-     * @return `true` when the Duck.ai response wait wide event should be sent
-     * If the remote feature is not present defaults to `internal`
+     * @return `true` when Duck.ai response-ready notifications run. Defaults to `false`.
      */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun sendDuckAiResponseWaitWideEvent(): Toggle
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun responseReadyNotifications(): Toggle
 
     /**
      * @return `true` when the updated Duck.ai model and reasoning pickers are enabled: models grouped
@@ -297,13 +296,6 @@ interface DuckChatFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun contextualEntryDismissOnTabChange(): Toggle
-
-    /**
-     * @return `true` when the "Ask Duck.ai" text selection menu item is enabled.
-     * If the remote feature is not present defaults to `INTERNAL`.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun duckAiTextSelectionAction(): Toggle
 
     /**
      * @return `true` when "Ask Duck.ai" is offered in the system share sheet.
@@ -383,4 +375,11 @@ interface DuckChatFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
     fun unifiedToggleInputSimplifiedPromptBox(): Toggle
+
+    /**
+     * @return `true` when "Ask Duck.ai" is offered in the image long-press menu.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun askDuckAiLongPress(): Toggle
 }

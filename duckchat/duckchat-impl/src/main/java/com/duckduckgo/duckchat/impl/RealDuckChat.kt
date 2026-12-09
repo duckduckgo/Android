@@ -1154,11 +1154,7 @@ class RealDuckChat @Inject constructor(
 
             contextualMenuAllChatsEnabled = isContextualModeEnabled && duckChatFeature.contextualMenuAllChats().isEnabled()
 
-            _showTextSelectionAction.emit(
-                isContextualModeEnabled &&
-                    isContextualNativeInputEnabled &&
-                    duckChatFeature.duckAiTextSelectionAction().isEnabled(),
-            )
+            _showTextSelectionAction.emit(isContextualModeEnabled && isContextualNativeInputEnabled)
 
             _showShareSheetAction.emit(
                 isDuckChatFeatureEnabled &&

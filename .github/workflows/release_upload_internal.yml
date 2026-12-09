@@ -11,11 +11,6 @@ on:
         required: true
   workflow_dispatch:
 
-env:
-  ASANA_PAT: ${{ secrets.ASANA_ACCESS_TOKEN }}
-  GOOGLE_APPLICATION_CREDENTIALS: '#{ENV["HOME"]}/jenkins_static/com.duckduckgo.mobile.android/ddg-upload-firebase.json'
-  GH_TOKEN: ${{ secrets.GT_DAXMOBILE }}
-
 jobs:
   create-tag:
     name: Generate and upload bundle to Play Store Internal track
@@ -23,6 +18,9 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      flags_sha: ${{ steps.capture_flags_source.outputs.sha }}
+      flags_version: ${{ steps.capture_flags_source.outputs.version }}
 
     steps:
       - name: Checkout repository
@@ -71,7 +69,6 @@ jobs:
 
       - name: Set up git config
         run: |
-          git remote set-url origin https://${{ secrets.GT_DAXMOBILE }}@github.com/duckduckgo/Android.git/
           git config --local user.email "github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
 
@@ -93,7 +90,6 @@ jobs:
         run: |
           echo "No new commits since the last tag. Skipping internal release."
           echo "No new commits since the last tag. Skipping internal release." >> "$GITHUB_STEP_SUMMARY"
-          exit 0   
 
       - name: Decode upload keys
         if: steps.check_for_changes.outputs.has_changes == 'true'
@@ -141,13 +137,6 @@ jobs:
         if: steps.check_for_changes.outputs.has_changes == 'true'
         run: ./gradlew bundleInternalRelease writeInternalReleaseVersionName -PversionNameSuffix=-internal -PuseUploadSigning -PlatestTag=${{ steps.get_latest_tag.outputs.latest_tag }} -Pbuild-date-time
 
-      - name: Generate internal version name
-        if: steps.check_for_changes.outputs.has_changes == 'true'
-        id: generate_version_name
-        run: |
-          output=$(./gradlew --no-configuration-cache getBuildVersionName -PversionNameSuffix=-internal -PlatestTag=${{ steps.get_latest_tag.outputs.latest_tag }} --quiet | tail -n 1)
-          echo "version=$output" >> "$GITHUB_OUTPUT"
-
       - name: Capture App Bundle Path
         if: steps.check_for_changes.outputs.has_changes == 'true'
         id: capture_output
@@ -165,8 +154,28 @@ jobs:
       - name: Upload bundle to Play Store Internal track
         if: steps.check_for_changes.outputs.has_changes == 'true'
         id: create_app_bundle
+        env:
+          FLAGS_PLAY_UPLOAD_MARKER: ${{ runner.temp }}/flags-play-uploaded
         run: |
           bundle exec fastlane deploy_dogfood aab_path:${{ steps.capture_output.outputs.bundle_path }}
+
+      - name: Capture the uploaded source for flag indexing
+        if: ${{ !cancelled() && (steps.create_app_bundle.outcome == 'success' || steps.create_app_bundle.outcome == 'failure') }}
+        id: capture_flags_source
+        continue-on-error: true
+        shell: bash
+        env:
+          UPLOAD_OUTCOME: ${{ steps.create_app_bundle.outcome }}
+          VERSION: ${{ steps.r8_mapping.outputs.version_name }}
+        run: |
+          # A failed Firebase distribution can follow a successful Play upload.
+          if [[ "$UPLOAD_OUTCOME" != success && ! -f "$RUNNER_TEMP/flags-play-uploaded" ]]; then
+            exit 0
+          fi
+
+          sha=$(git rev-parse HEAD)
+          test -n "$VERSION"
+          printf 'sha=%s\nversion=%s\n' "$sha" "$VERSION" >> "$GITHUB_OUTPUT"
 
       # Failure is reported by "Fail if R8 mapping upload failed", after the release is tagged.
       - name: Upload R8 mapping file
@@ -194,17 +203,18 @@ jobs:
 
       - name: Tag Internal Release
         if: steps.check_for_changes.outputs.has_changes == 'true'
-        id: tag_internal_release
+        env:
+          VERSION: ${{ steps.r8_mapping.outputs.version_name }}
         run: |
           git checkout develop
-          git tag -a ${{ steps.generate_version_name.outputs.version }} -m "Create tag ${{ steps.generate_version_name.outputs.version }} for internal release."
-          git push origin ${{ steps.generate_version_name.outputs.version }}
+          git tag -a "$VERSION" -m "Create tag $VERSION for internal release."
+          git push origin "refs/tags/$VERSION"
 
       - name: Upload APK as artifact
         if: steps.check_for_changes.outputs.has_changes == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: duckduckgo-${{ steps.generate_version_name.outputs.version }}.apk
+          name: duckduckgo-${{ steps.r8_mapping.outputs.version_name }}.apk
           path: duckduckgo.apk
 
       - name: Fail if R8 mapping upload failed
@@ -219,25 +229,31 @@ jobs:
           echo "### Internal release completed! :rocket:" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install dependencies for create-asana-internal-release task
+        if: steps.check_for_changes.outputs.has_changes == 'true'
         run: |
-          python -m pip install --upgrade pip
-          pip install -r scripts/release/requirements.txt
+          python -m pip install -r scripts/release/requirements.txt
 
       - name: Create Asana internal release task
         if: steps.check_for_changes.outputs.has_changes == 'true'
         env:
           ASANA_ACCESS_TOKEN: ${{ secrets.ASANA_ACCESS_TOKEN }}
+          VERSION: ${{ steps.r8_mapping.outputs.version_name }}
         shell: bash
         run: |
-          RELEASE_TASK_URL=$(python ./scripts/release/create-asana-internal-release.py \
+          python ./scripts/release/create-asana-internal-release.py \
           --android-repo-path . \
-          --tag "${{ steps.generate_version_name.outputs.version }}" \
+          --tag "$VERSION" \
           --trigger-phrase 'Task/Issue URL:' \
           --asana-project-id "${{ vars.GH_ANDROID_APP_RELEASES_PROJECT_ID }}" \
           --asana-section-id "${{ vars.GH_ANDROID_APP_RELEASES_NIGHTLY_SECTION_ID }}" \
           --asana-workspace-id "${{ secrets.GH_ASANA_WORKSPACE_ID }}" \
-          --asana-api-key-env-var ASANA_ACCESS_TOKEN)
-          echo "RELEASE_TASK_URL=$RELEASE_TASK_URL" >> "$GITHUB_ENV"
+          --asana-api-key-env-var ASANA_ACCESS_TOKEN > /dev/null
+
+      - name: Fail if capturing the uploaded source failed
+        if: ${{ !cancelled() && steps.capture_flags_source.outcome == 'failure' }}
+        run: |
+          echo "::error::Flag indexing could not capture the uploaded build version or SHA."
+          exit 1
 
       - name: Find GitHub actor's Asana ID
         if: ${{ failure() }}
@@ -259,3 +275,33 @@ jobs:
           asana-task-description: The Internal Release Task workflow has failed. See https://github.com/duckduckgo/Android/actions/runs/${{ github.run_id }}
           asana-task-assignee: ${{ steps.get-asana-user-id.outputs.asanaUserId }}
           action: 'create-asana-task'
+
+  publish-flags:
+    name: Publish Internal Release flag snapshot
+    needs: create-tag
+    if: ${{ !cancelled() && needs.create-tag.outputs.flags_sha != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the uploaded source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.create-tag.outputs.flags_sha }}
+
+      - name: Publish flag snapshot to flags-data
+        shell: bash
+        env:
+          VERSION: ${{ needs.create-tag.outputs.flags_version }}
+        run: |
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          exporter=$(mktemp -d)
+          git fetch --no-tags --depth=1 origin "$GITHUB_WORKFLOW_SHA"
+          git archive "$GITHUB_WORKFLOW_SHA" scripts/flags | tar -x -C "$exporter"
+          printf '%s\n' "$VERSION" > "$exporter/version.txt"
+          python -m venv "$exporter/venv"
+          python="$exporter/venv/bin/python"
+          "$python" -m pip install -r "$exporter/scripts/flags/requirements.txt"
+          "$python" "$exporter/scripts/flags/export.py" --version-file "$exporter/version.txt" --output "$exporter/snapshot.json"
+          "$python" "$exporter/scripts/flags/publish.py" --snapshot "$exporter/snapshot.json"

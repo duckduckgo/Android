@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Oldd fel az eszközt a Szinkronizálás és biztonsági mentés funkció eléréséhez.</string>
     <string name="sync_biometric_prompt_title">A Szinkronizálás és biztonsági mentés funkció zárolva</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Jelszavak szinkronizálása és biztonsági mentése</string>
-    <string name="syncPromoSubtitlePasswords">Nincs szükség fiókra. A végpontok közötti titkosítás azt jelenti, hogy rajtad kívül senki sem láthatja a jelszavaidat, még mi sem.</string>
-
-    <string name="syncPromoTitleBookmarks">Könyvjelzők szinkronizálása és biztonsági mentése</string>
-    <string name="syncPromoSubtitleBookmarks">Nincs szükség fiókra. A végpontok közötti titkosítás azt jelenti, hogy rajtad kívül senki sem láthatja a könyvjelzőidet, még mi sem.</string>
-
-    <string name="syncPromoPrimaryButton">Szinkronizálás beállítása</string>
-    <string name="syncPromoSecondaryButton">Nem, köszönöm</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">DuckDuckGo letöltése más eszközökre</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">DuckDuckGo letöltése más eszközökre ezen eszközzel való szinkronizáláshoz</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Váltás másik szinkronizálási lehetőségre</string>
     <string name="sync_dialog_switch_account_secondary_button">Mégsem</string>
     <string name="sync_dialog_switch_account_description">Ez az eszköz már szinkronizálva van. Biztosan szinkronizálni szeretnéd egy másik biztonsági mentéssel vagy eszközzel? A váltás nem távolítja el ezzel az eszközzel már szinkronizált adatokat.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Könyvjelzők eszközök közötti szinkronizálása</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Elrejtés</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Asztali böngésző letöltése</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Oldd fel az eszközt a Sync &amp; Backup funkció beállításához</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Férj hozzá a jelszavaidhoz mobilon és asztali gépen.</string>
     <string name="sync_passwords_import_promo_title_label">Férj hozzá a jelszavaidhoz mobilon és asztali gépen.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Szinkronizálás indítása</string>
-    <string name="sync_passwords_import_promo_title_toggle">A Sync &amp; Backup segítségével szinkronizáld a jelszavaidat mobilon és asztali gépen.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Férj hozzá a könyvjelzőidhez mobilon és asztali gépen.</string>
     <string name="sync_bookmarks_import_promo_title_label">Férj hozzá a könyvjelzőidhez mobilon és asztali gépen.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Szinkronizálás indítása</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">A Sync &amp; Backup segítségével szinkronizáld a könyvjelzőidet mobilon és asztali gépen.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Könyvjelzők szinkronizálása és biztonsági mentése</string>
     <string name="sync_bookmarks_promo_message">Végpontok közötti titkosítás. Senki sem láthatja a könyvjelzőidet, még mi sem.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Szinkronizálás indítása</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">A könyvjelzőket is szinkronizálod az asztali alkalmazással?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Jelszavak szinkronizálása és biztonsági mentése</string>
     <string name="sync_passwords_promo_message">A végpontok közötti titkosítás azt jelenti, hogy rajtad kívül senki sem láthatja a jelszavaidat, még mi sem.</string>
     <string name="sync_passwords_promo_primary_button_label">Szinkronizálás indítása</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">A jelszavakat az asztali alkalmazással is szinkronizálod?</string>

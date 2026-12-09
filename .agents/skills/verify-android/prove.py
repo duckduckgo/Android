@@ -2,7 +2,7 @@
 """Runs a proof against the app on the selected device and gives a verdict.
 
   prove.py [--evidence-dir <dir> | --decision-log <decisions.tsv>] proofs/<name>.py
-  prove.py compare [--evidence-dir <dir> | --decision-log <decisions.tsv>] proofs/<name>.py
+  prove.py compare [--staging] [--evidence-dir <dir> | --decision-log <decisions.tsv>] proofs/<name>.py
                                runs it on the base build (verify.sh build --base <ref>), then on this checkout's
                                build, and lines up the checks and key frames: before and after
   prove.py pr-summary <attempt folder | compare folder | proof.json> [<after>]
@@ -26,6 +26,7 @@ proof.json, report.md, index.html, and per device the video, screenshots, ui.log
 Without --evidence-dir or --decision-log the attempt folders go in build/verify/evidence/.
 """
 import datetime
+import functools
 import importlib.util
 import json
 import os
@@ -74,6 +75,12 @@ def verify(*args, check=True):
     return p
 
 
+@functools.cache
+def adb():
+    """The adb verify.sh found, so a proof needs no SDK on PATH."""
+    return str(Path(verify("sdk").stdout.strip()) / "platform-tools" / "adb")
+
+
 class Android:
     def __init__(self, serial, evidence):
         self.serial, self.evidence = serial, evidence
@@ -101,6 +108,11 @@ class Android:
 
     def launch(self):
         verify("launch")
+
+    def subs(self, action):
+        """Staging app only: "state" returns unsubscribed, expired or "subscribed PLUS|PRO"; "buy plus", "buy pro",
+        "upgrade", "remove" and "restore" set the state (setup, not the step under test) and return what verify.sh subs printed."""
+        return verify("subs", *action.split()).stdout.strip().splitlines()[-1]
 
     def reset(self):
         verify("reset")
@@ -231,7 +243,7 @@ class Android:
 
     def _adb(self, *args):
         # Logcat carries raw bytes from other apps; decode leniently so one bad byte isn't an error.
-        p = subprocess.run(["adb", "-s", self.serial, *args], capture_output=True, text=True, errors="replace")
+        p = subprocess.run([adb(), "-s", self.serial, *args], capture_output=True, text=True, errors="replace")
         ui_log(f"  adb {' '.join(args)} -> {p.returncode}")
         if p.returncode != 0:
             raise Error(f"adb {' '.join(args)} failed: {p.stderr.strip()}")
@@ -282,7 +294,10 @@ def build_label(build):
         return f"external APK {build.get('sha256', '?')[:16]}, not built from this source"
     label = f"build {build.get('sha256', '?')[:16]} of {build.get('head', '?')[:10]}"
     if build.get("base"):
-        return f"base {label} ({build['base']})"
+        return f"base {'subscriptions staging ' if build.get('staging_patch') else ''}{label} ({build['base']})"
+    if build.get("staging_patch"):
+        label = f"subscriptions staging {label} + {build.get('staging_patch_name', 'staging patch')}"
+        label += "".join(f" + {x} (verification only)" for x in build.get("extra_patches", []))
     return label + (" + uncommitted changes" if build.get("dirty") else "")
 
 
@@ -293,8 +308,9 @@ def side_label(build):
     if build.get("external"):
         return f"external APK {build.get('sha256', '?')[:10]}"
     if build.get("base"):
-        return f"base {build['base']} ({build.get('head', '?')[:10]})"
-    return f"this branch ({build.get('head', '?')[:10]}{' + uncommitted' if build.get('dirty') else ''})"
+        return f"base {build['base']} ({'staging, ' if build.get('staging_patch') else ''}{build.get('head', '?')[:10]})"
+    staging = "staging, " if build.get("staging_patch") else ""
+    return f"this branch ({staging}{build.get('head', '?')[:10]}{' + uncommitted' if build.get('dirty') else ''})"
 
 
 def repo_path(path):
@@ -383,6 +399,8 @@ def prove(path, attempt):
         build = json.loads((STATE / "dev" / serial / "installed.json").read_text())
         proof = load(path)
         android = Android(serial, None)
+        # The app under test: the debug app, or the subscriptions staging app after install --staging.
+        android.package = build.get("pkg") or "com.duckduckgo.mobile.android.debug"
         for prop, key in (("ro.product.model", "model"), ("ro.build.version.sdk", "api")):
             props[key] = android._adb("shell", "getprop", prop).strip()
         # Named after the model, not the serial: the folder name reaches published URLs.
@@ -453,13 +471,15 @@ def check_rows(before, after):
     return [(k[0] if k[1] == 1 else f"{k[0]} ({k[1]})", mark(b.get(k)), mark(a.get(k))) for k in keys]
 
 
-def compare(path, root):
+def compare(path, root, staging=False):
     """Before and after: the proof on the base build, then on this checkout's build, each in its own attempt folder
     under one compare folder. Exit is the after run's."""
     name = Path(path).stem
     folder = new_attempt(root, f"{name}-vs-base")
     runs = {}
-    for side, args in (("before", ["--base"]), ("after", [])):
+    # --staging compares the subscriptions staging apps (build --base <ref> --staging, build --staging) instead.
+    sides = (("before", ["--base", "--staging"]), ("after", ["--staging"])) if staging else (("before", ["--base"]), ("after", []))
+    for side, args in sides:
         installed = verify("install", *args, check=False)
         if installed.returncode != 0:
             print(f"ERROR installing the {side} build: {(installed.stderr or installed.stdout).strip()}")
@@ -514,7 +534,8 @@ def build_public(build):
     if build.get("external"):
         return "an external APK" + (f" (sha256 `{build['sha256'][:12]}`)" if build.get("sha256") else "") + ", not built from this source"
     detail = ", ".join(x for x in (head, "uncommitted changes" if build.get("dirty") else "") if x)
-    return "this branch" + (f" ({detail})" if detail else "")
+    staging = " with the subscriptions staging patch" if build.get("staging_patch") else ""
+    return "this branch" + (f" ({detail})" if detail else "") + staging
 
 
 def outcome(run):
@@ -538,12 +559,18 @@ def cell(check):
 
 def rerun_lines(before, after, proof):
     def setup(build):
+        if build.get("base") and build.get("staging_patch"):
+            return f"$V build --base {build.get('head', build['base'])[:10]} --staging <patch> && $V install --base --staging"
         if build.get("base"):
             return f"$V build --base {build.get('head', build['base'])[:10]} && $V install --base"
         if build.get("external"):
             return f"$V install --apk <the APK with sha256 {build.get('sha256', '?')[:12]}>"
+        if build.get("staging_patch"):
+            return "$V build --staging <subscriptions staging patch> && $V install --staging"
         return "$V build && $V install"
 
+    if before and before["build"].get("base") and before["build"].get("staging_patch") and column(after["build"]) == "This branch":
+        return [f"$V build --base {before['build'].get('head', before['build']['base'])[:10]} --staging <patch> && $V build --staging <patch> && $P compare --staging {proof}"]
     if before and before["build"].get("base") and column(after["build"]) == "This branch":
         return [f"$V build --base {before['build'].get('head', before['build']['base'])[:10]} && $V build && $P compare {proof}"]
     return [f"{setup(run['build'])} && $P {proof}" for run in (before, after) if run]
@@ -1049,7 +1076,7 @@ def main(args):
     where = {"--evidence-dir": "", "--decision-log": ""}
     command = args[0] if args and args[0] in ("compare", "pr-summary", "publish", "selftest") else None
     opts, pos = parse(args[1:] if command else args, {
-        "compare": where, None: where, "pr-summary": {}, "publish": {"--into": ""},
+        "compare": {**where, "--staging": None}, None: where, "pr-summary": {}, "publish": {"--into": ""},
         "selftest": {"--offline": None, "--evidence-dir": ""}}[command])
     if opts is None:
         return __doc__
@@ -1062,7 +1089,7 @@ def main(args):
     if command in ("compare", None) and len(pos) == 1:
         try:
             root = evidence_root(opts.get("--evidence-dir"), opts.get("--decision-log"))
-            return compare(pos[0], root) if command else prove(pos[0], new_attempt(root, Path(pos[0]).stem))["exit"]
+            return compare(pos[0], root, staging=bool(opts.get("--staging"))) if command else prove(pos[0], new_attempt(root, Path(pos[0]).stem))["exit"]
         except Error as e:
             print(f"ERROR {e}")
             return 2

@@ -19,9 +19,7 @@ package com.duckduckgo.app.browser.rating.di
 import com.duckduckgo.app.browser.rating.db.AppEnjoymentDao
 import com.duckduckgo.app.browser.rating.db.AppEnjoymentDatabaseRepository
 import com.duckduckgo.app.browser.rating.db.AppEnjoymentRepository
-import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.global.rating.*
-import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.app.usage.app.AppDaysUsedRepository
 import com.duckduckgo.app.usage.search.SearchCountDao
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
@@ -30,34 +28,13 @@ import com.duckduckgo.common.utils.playstore.PlayStoreUtils
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
-import dev.zacsweers.metro.IntoSet
 import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
-import kotlinx.coroutines.CoroutineScope
 import javax.inject.Named
 
 @BindingContainer
 @ContributesTo(AppScope::class)
 class RatingModule {
-
-    @SingleIn(AppScope::class)
-    @Provides
-    @IntoSet
-    fun appEnjoymentManagerObserver(
-        appEnjoymentPromptEmitter: AppEnjoymentPromptEmitter,
-        promptTypeDecider: PromptTypeDecider,
-        @AppCoroutineScope appCoroutineScope: CoroutineScope,
-        preventDialogQueuingFeature: PreventFeedbackDialogQueuingFeature,
-        appRatingPromptModalFeature: AppRatingPromptModalFeature,
-    ): MainProcessLifecycleObserver {
-        return AppEnjoymentAppCreationObserver(
-            appEnjoymentPromptEmitter,
-            promptTypeDecider,
-            appCoroutineScope,
-            preventDialogQueuingFeature,
-            appRatingPromptModalFeature,
-        )
-    }
 
     @Provides
     @SingleIn(AppScope::class)

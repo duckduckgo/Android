@@ -471,6 +471,7 @@ class NativeInputModeWidgetViewModel @Inject constructor(
             inputContext = config.inputContext,
             promptSubmissions = promptSubmissions,
             hasUploadAttachments = hasUploadAttachments,
+            tabId = tabId,
         )
     }.stateIn(
         scope = viewModelScope,

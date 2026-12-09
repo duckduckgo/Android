@@ -1,6 +1,6 @@
 ---
 name: verify-android
-description: Verifies DuckDuckGo Android changes on the attached device (or an emulator the user picks). Builds this checkout's internal debug app, drives real user paths with the android CLI and adb (plus DevTools for WebView content), records a video and screenshots per feature, and runs Python proofs with a pass/fail verdict, before and after a change. Use to verify an app change works on device, reproduce a UI bug, or prove a feature end to end before a PR. Not for unit tests (./gradlew jvm_tests) or Maestro CI suites (.maestro/).
+description: Verifies DuckDuckGo Android changes on the attached device (or an emulator the user picks). Builds this checkout's internal debug app (or the subscriptions staging app, to verify Plus/Pro tiers, VPN, PIR, ITR and tier-dependent Duck.ai behaviour), drives real user paths with the android CLI and adb (plus DevTools for WebView content), records a video and screenshots per feature, and runs Python proofs with a pass/fail verdict, before and after a change. Use to verify an app change works on device, reproduce a UI bug, or prove a feature end to end before a PR. Not for unit tests (./gradlew jvm_tests) or Maestro CI suites (.maestro/).
 ---
 
 # Verify the DuckDuckGo Android app
@@ -16,11 +16,13 @@ Driving and evidence use the `android` CLI and `adb`, as the `android-cli` skill
 `screencap` and `screenrecord` for evidence, and Chrome DevTools inside WebViews. Every state a recipe
 needs is reached through the UI, the way a user gets there.
 
-Prerequisites: the `android` CLI (`~/.local/bin/android`), JDK 21 at `/opt/homebrew/opt/openjdk@21` (override
-with `JAVA_HOME_21`), the Android SDK, `node` 22+, `jq`, `python3`, `local.properties` with `sdk.dir`, and
-submodules (`git submodule update --init --recursive`). The fallback AVD needs
-`system-images;android-34;google_apis_playstore;arm64-v8a`. The PR images are drawn by `Compose.java` with that
-same JDK, so they need nothing more; `ffmpeg` (`brew install ffmpeg`) is optional and makes the poster the video's
+Prerequisites (macOS or Linux): the `android` CLI (`~/.local/bin/android`), JDK 21, the Android SDK, `node` 22+,
+`jq`, `python3`, `local.properties` with `sdk.dir`, and submodules (`git submodule update --init --recursive`).
+`verify.sh` finds the SDK through `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `sdk.dir`, `~/Android/Sdk`,
+`~/Library/Android/sdk` or `adb` on `PATH`, and JDK 21 through `JAVA_HOME_21`, `JAVA_HOME`, `/usr/lib/jvm/*21*`,
+`/usr/libexec/java_home` or Homebrew's `openjdk@21`. The fallback AVD needs
+`system-images;android-34;google_apis_playstore;arm64-v8a` (`x86_64` on an x86_64 host). The PR images are drawn by
+`Compose.java` with that same JDK, so they need nothing more; `ffmpeg` is optional and makes the poster the video's
 last frame instead of the last screenshot.
 
 ## Choose the device
@@ -50,6 +52,26 @@ $V install   # installs that build, refusing it if the source changed since, and
 $V install --apk <path>   # an APK this skill didn't build, such as one from CI
 $V doctor
 ```
+
+### Subscriptions staging app
+
+Subscribed states (Plus, Pro) and anything that differs by tier need the staging app, a separate install
+(`com.duckduckgo.dev.android`, gold icon) built from this checkout plus the subscriptions team's staging patch,
+which points subscriptions, auth and the VPN at staging and swaps in Play sandbox products:
+
+```bash
+P=$($V staging-patch [--listing <attachments.json> --stories <stories.json>])  # pinned patch on Asana task 1210448620621729 (subscriptions.md)
+$V build --staging "$P"
+$V install --staging                                 # beside the debug app; later commands drive it on this device
+```
+
+It builds in `build/verify/staging-worktree` (the checkout is never patched) and is stale like `build` when the
+source changes. Buying a plan needs a Play license-tester account on the device; how to buy, restore and read
+the tier is in [features/subscriptions.md](features/subscriptions.md). `$V subs state|buy [plus|pro]|upgrade|remove|restore` sets
+the subscription state on the staging app in under half a minute, for proofs that need one tier or the other. `$V build` and `$V install` put the
+debug app back in charge on that device. For before and after as a subscriber,
+`$V build --base <ref> --staging <patch>` builds the base's staging app and `$P compare --staging <proof>`
+runs the proof on it and on `build --staging`'s.
 
 `install --apk` records only the APK's sha256, marked external, with no source. `doctor` passes it, the
 way it passes a base build, and says the app isn't a build of this source; proofs run against it and the
@@ -95,6 +117,7 @@ P=.agents/skills/verify-android/prove.py
 $P [--evidence-dir <dir>] .agents/skills/verify-android/proofs/<name>.py   # exit 0 PASS, 1 FAIL (a check failed), 2 ERROR
 $V build --base origin/develop                     # the "before" build (git fetch first for the latest)
 $P compare [--evidence-dir <dir>] .agents/skills/verify-android/proofs/<name>.py   # base build, then this checkout's
+                                                    # (--staging: the subscriptions staging apps of both)
 $P publish <attempt or compare folder> [--into <dir>]   # uploads a copy to a fresh dstack evidence folder; prints the Evidence URL
 $P pr-summary <attempt or compare folder>          # the PR's Verification scenario (or <before> <after> folders)
 $P selftest                                        # after changing prove.py: the harness still tells pass from fail
@@ -110,7 +133,7 @@ names them.
 
 The `android` handle a proof gets:
 
-- **Act:** `tap`, `type`, `key`, `scroll`, `swipe(selector, direction, ms)`, `open`, `launch`, `reset`, `shot(name)`; a step that fails raises `Error` (ERROR).
+- **Act:** `tap`, `type`, `key`, `scroll`, `swipe(selector, direction, ms)`, `open`, `launch`, `reset`, `shot(name)`, `subs("state"|"buy plus"|"buy pro"|"upgrade"|"remove"|"restore")` (staging app); a step that fails raises `Error` (ERROR).
 - **Read:** `where`, `text`, `lines`, `checked`, `rows(label_id, control_id)` (each list row's label with the control in that same row, for a switch beside an app's name), `windows`, `ui`, `web_targets`, `visible`, `wait`, `web_eval`, `poll(read, until, timeout)`.
 - **Check:** `check(what, ok, detail)`; `mark()` right before the action under test, then `expect_pixel(name)` / `expect_no_pixel(name)` (the pixels the debug build logs, independently of the screen) and `expect_log(what, pattern)` (a logcat line matching the regex since the mark).
 - **Report:** `note(text)`, `section(title, markdown)`, and `unverified(what, why)` for something the proof couldn't check: listed in the report and `pr-summary`, never a pass and never a fail (a proof with only those is FAIL, as with no checks).

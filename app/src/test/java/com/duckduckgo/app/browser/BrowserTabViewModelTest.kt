@@ -277,6 +277,7 @@ import com.duckduckgo.app.trackerdetection.model.TrackerStatus
 import com.duckduckgo.app.trackerdetection.model.TrackerType
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.app.usage.search.SearchCountDao
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutPrompt
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.autoconsent.api.AutoconsentResult
 import com.duckduckgo.autoconsent.impl.pixels.AutoConsentPixel
@@ -331,6 +332,7 @@ import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
@@ -397,6 +399,7 @@ import com.duckduckgo.voice.api.VoiceSearchAvailabilityPixelLogger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -509,6 +512,9 @@ class BrowserTabViewModelTest {
     private val mockFaviconManager: FaviconManager = mock()
 
     private val mockAddToHomeCapabilityDetector: AddToHomeCapabilityDetector = mock()
+    private val mockYouTubeShortcutPrompt: YouTubeShortcutPrompt = mock {
+        onBlocking { claimPromptFor(any()) } doReturn false
+    }
 
     private val mockDismissedCtaDao: DismissedCtaDao = mock()
 
@@ -793,6 +799,7 @@ class BrowserTabViewModelTest {
     private val mockBadUrlErrorPageWideEvent: BadUrlErrorPageWideEvent = mock()
     private val mockDuckAiEntryCallback: DuckAiEntryCallback = mock()
     private val mockDuckAiSessionCallback: DuckAiSessionCallback = mock()
+    private val mockDuckAiAskActions: DuckAiAskActions = mock()
     private val mockBrowserMenuAcknowledgement: BrowserMenuAcknowledgement = mock()
     private val appMenuHighlight = MutableStateFlow(false)
     private val tabMenuHighlights = mapOf("abc" to MutableStateFlow(false), "other" to MutableStateFlow(false))
@@ -835,7 +842,6 @@ class BrowserTabViewModelTest {
 
             fakeRememberDesktopModeFeature.self().setRawStoredState(State(enable = true))
 
-            fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = true))
             fakeCustomTabsFeature.handleTrustedCallersNonHttpLinks().setRawStoredState(State(enable = true))
 
             whenever(mockDuckChatJSHelper.enrichPageContextIfPossible(any(), any())).thenAnswer { it.getArgument<String>(1) }
@@ -1164,6 +1170,8 @@ class BrowserTabViewModelTest {
                 suggestQueryTimingProvider = object : SuggestQueryTimingProvider {
                     override fun timing(): SuggestQueryTiming? = suggestQueryTiming
                 },
+                youTubeShortcutPrompt = mockYouTubeShortcutPrompt,
+                duckAiAskActions = mockDuckAiAskActions,
             )
 
         if (loadData) {
@@ -4883,6 +4891,52 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageThenImageIsAskedAboutAndNoSnackbarShown() = runTest {
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any())).thenReturn(true)
+        val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+
+        val handled = testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
+
+        assertTrue(handled)
+        verify(mockDuckAiAskActions).askAboutImage("https://example.com/image.png", false)
+        assertCommandNotIssued<Command.ShowSnackbar>()
+    }
+
+    @Test
+    fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageAndImageNotAttachedThenSnackbarShown() = runTest {
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any())).thenReturn(false)
+        val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+
+        testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
+
+        assertCommandIssued<Command.ShowSnackbar> {
+            assertEquals(R.string.askDuckAiAboutImageFailed, textResId)
+        }
+    }
+
+    @Test
+    fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageTwiceThenFirstAskIsCancelled() = runTest {
+        var firstAskCancelled = false
+        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/first.png", false)).doSuspendableAnswer {
+            try {
+                awaitCancellation()
+            } finally {
+                firstAskCancelled = true
+            }
+        }
+        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/second.png", false)).thenReturn(true)
+        val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+
+        testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/first.png"))
+        assertFalse(firstAskCancelled)
+        testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/second.png"))
+
+        assertTrue(firstAskCancelled)
+        verify(mockDuckAiAskActions).askAboutImage("https://example.com/second.png", false)
+        assertCommandNotIssued<Command.ShowSnackbar>()
+    }
+
+    @Test
     fun whenSiteLoadedAndUserSelectsToAddBookmarkThenAddBookmarkCommandSentWithUrlAndTitle() =
         runTest {
             val url = "http://foo.com"
@@ -7585,22 +7639,6 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenAppLinkClickedInCustomTabAndHandleTrustedCallersDisabledThenAlwaysOpenDirectlyEvenWhenPromptEnabled() {
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(false)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
-        appLinkCaptor.lastValue.invoke()
-        assertCommandIssued<Command.OpenAppLink> {
-            assertFalse(leaveTabOnLaunch)
-        }
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
     fun whenAppLinkClickedInCustomTabWithNoSessionButMatchingReferrerThenOpenDirectlyWithoutPrompt() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
@@ -7715,20 +7753,6 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenAskSettingAndTrustedCallerFlagsOffAndNoSessionAndGesturedAppLinkResolvesToReferrerAppThenLegacyPathOpensAppLinkWithoutPrompt() {
-        delegateAppLinksHandlerToRealImplementation()
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        setTrustedCallerFlags(enabled = false)
-        val appLink = appLinkResolvingTo("com.example.origin")
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = null, referrerPackage = "com.example.origin")
-
-        testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = true)
-
-        assertCommandIssued<Command.OpenAppLink>()
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
     fun whenCustomTabHasSessionAndAppLinkResolvesToClientAppThenAppLinkOpenedWithoutGesture() {
         delegateAppLinksHandlerToRealImplementation()
         val appLink = appLinkResolvingTo("com.example.origin")
@@ -7798,34 +7822,6 @@ class BrowserTabViewModelTest {
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.origin", referrerPackage = null)
 
         testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = false)
-
-        assertCommandNotIssued<Command.OpenAppLink>()
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
-    fun whenAskSettingAndTrustedCallerFlagsOffAndGesturedAppLinkResolvesToDifferentAppThanClientThenLegacyPathOpensAppLinkWithoutPrompt() {
-        delegateAppLinksHandlerToRealImplementation()
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        setTrustedCallerFlags(enabled = false)
-        val appLink = appLinkResolvingTo("com.google.android.youtube")
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.origin", referrerPackage = null)
-
-        testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = true)
-
-        assertCommandIssued<Command.OpenAppLink>()
-        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
-    }
-
-    @Test
-    fun whenNeverSettingAndTrustedCallerFlagsOffAndGesturedAppLinkResolvesToDifferentAppThanClientThenLegacyPathDoesNotOpenAppLink() {
-        delegateAppLinksHandlerToRealImplementation(appLinksEnabled = false)
-        setAppLinksSettingNever()
-        setTrustedCallerFlags(enabled = false)
-        val appLink = appLinkResolvingTo("com.google.android.youtube")
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.origin", referrerPackage = null)
-
-        testee.handleAppLink(appLink, isForMainFrame = true, hasGesture = true)
 
         assertCommandNotIssued<Command.OpenAppLink>()
         assertCommandNotIssued<Command.ShowAppLinkPrompt>()
@@ -8228,7 +8224,6 @@ class BrowserTabViewModelTest {
 
     private fun setTrustedCallerFlags(enabled: Boolean) {
         val state = State(enable = enabled)
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(state)
         fakeCustomTabsFeature.handleTrustedCallersNonHttpLinks().setRawStoredState(state)
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(state)
         fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(state)
@@ -8304,21 +8299,6 @@ class BrowserTabViewModelTest {
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
         // The launch carve-out must receive only the verified (session) package, never the referrer fallback.
         verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), any(), any(), any(), appLinkCaptor.capture())
-    }
-
-    @Test
-    fun whenAppLinkClickedInCustomTabAndHandleTrustedCallersDisabledThenCloseTabFeatureIsInertEvenForTrustedCaller() {
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        fakeCustomTabsFeature.closeTabAfterTrustedCallerNavigation().setRawStoredState(State(enable = true))
-        val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
-        whenever(mockAppLinksHandler.isTrustedCaller(eq(urlType), eq("com.example.app"))).thenReturn(true)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-        verify(mockAppLinksHandler).handleAppLink(any(), eq(urlType), any(), any(), any(), any(), any(), appLinkCaptor.capture())
-        appLinkCaptor.lastValue.invoke()
-        assertCommandIssued<Command.OpenAppLink> {
-            assertFalse(leaveTabOnLaunch)
-        }
     }
 
     @Test
@@ -8433,19 +8413,6 @@ class BrowserTabViewModelTest {
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = true))
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         whenever(mockAppLinksHandler.isTrustedCaller(urlType, "com.example.app")).thenReturn(false)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-
-        testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
-
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(false), any())
-    }
-
-    @Test
-    fun whenHandleAppLinkCalledInCustomTabWithNeverAndTrustedCallersDisabledThenHandlerMayNotOverride() {
-        whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(false)
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = true))
-        val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
 
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
@@ -8632,20 +8599,6 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenHandleNonHttpAppLinkCalledWithNeverAndTrustedCallersDisabledThenNavigateToFallback() {
-        whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(false)
-        fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = true))
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        val urlType = SpecialUrlDetector.UrlType.NonHttpAppLink("example://details", Intent(), exampleUrl)
-
-        assertTrue(testee.handleNonHttpAppLink(urlType, hasGesture = false))
-
-        assertCommandNotIssued<Command.HandleNonHttpAppLink>()
-        assertCommandIssued<NavigationCommand.Navigate> { assertEquals(exampleUrl, url) }
-    }
-
-    @Test
     fun whenHandleNonHttpAppLinkCalledWithNeverAndOverrideDisabledThenNavigateToFallback() {
         whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(false)
         fakeCustomTabsFeature.handleTrustedCallersWhenAppLinksDisabled().setRawStoredState(State(enable = false))
@@ -8743,19 +8696,6 @@ class BrowserTabViewModelTest {
         assertCommandIssued<Command.HandleNonHttpAppLink> {
             assertNull(this.trustedCallerPackage)
             assertTrue(this.showConfirmation)
-        }
-    }
-
-    @Test
-    fun whenHandleNonHttpAppLinkCalledInCustomTabAndHandleTrustedCallersDisabledThenNoTrustedCallerPackageForwarded() {
-        fakeCustomTabsFeature.handleTrustedCallers().setRawStoredState(State(enable = false))
-        whenever(ctaViewModelMockSettingsStore.appLinksEnabled).thenReturn(true)
-        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        testee.setIsCustomTab(isCustomTab = true, clientPackage = "com.example.app")
-        val urlType = SpecialUrlDetector.UrlType.NonHttpAppLink("example://details", Intent(), exampleUrl)
-        assertTrue(testee.handleNonHttpAppLink(urlType, hasGesture = false))
-        assertCommandIssued<Command.HandleNonHttpAppLink> {
-            assertNull(this.trustedCallerPackage)
         }
     }
 
@@ -10205,6 +10145,44 @@ class BrowserTabViewModelTest {
             ) { "someUrl" }
 
             verify(mockTabPageContextRepository, never()).storePageContext(anyString(), anyString(), anyString())
+        }
+
+    @Test
+    fun whenPageFinishedAndYouTubeShortcutPromptClaimedThenShowYouTubeShortcutPromptCommandIssued() =
+        runTest {
+            givenCurrentSite("https://m.youtube.com")
+            whenever(mockYouTubeShortcutPrompt.claimPromptFor("https://m.youtube.com")).thenReturn(true)
+
+            testee.pageFinished(mockWebView, WebViewNavigationState(mockStack, 100), "https://m.youtube.com")
+
+            assertCommandIssued<Command.ShowYouTubeShortcutPrompt>()
+        }
+
+    @Test
+    fun whenPageFinishedAndYouTubeShortcutPromptNotClaimedThenShowYouTubeShortcutPromptCommandNotIssued() =
+        runTest {
+            givenCurrentSite("https://example.com")
+            whenever(mockYouTubeShortcutPrompt.claimPromptFor(any())).thenReturn(false)
+
+            testee.pageFinished(mockWebView, WebViewNavigationState(mockStack, 100), "https://example.com")
+
+            assertCommandNotIssued<Command.ShowYouTubeShortcutPrompt>()
+        }
+
+    @Test
+    fun whenYouTubeShortcutAddClickedThenAddHomeShortcutCommandIssuedForYouTube() =
+        runTest {
+            val bitmap: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.RGB_565)
+            whenever(mockFaviconManager.loadFromDisk(any(), any())).thenReturn(bitmap)
+            loadUrl("https://m.youtube.com/watch?v=abc", "YouTube")
+
+            testee.onYouTubeShortcutAddClicked()
+
+            assertCommandIssued<Command.AddHomeShortcut> {
+                assertEquals(bitmap, this.icon)
+                assertEquals("https://m.youtube.com", this.url)
+                assertEquals("YouTube", this.title)
+            }
         }
 
     @Test

@@ -28,8 +28,12 @@ import com.duckduckgo.pir.impl.models.ProfileQuery
 import com.duckduckgo.pir.impl.scripts.models.BrokerAction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -45,6 +49,7 @@ class PirWorkDistributorTest {
 
     private val mockPirRemoteFeatures: PirRemoteFeatures = mock()
     private val mockWorkQueueToggle: Toggle = mock()
+    private val mockRendererGoneRecoveryToggle: Toggle = mock()
 
     private lateinit var testee: RealPirWorkDistributor
 
@@ -52,6 +57,8 @@ class PirWorkDistributorTest {
     fun setUp() {
         whenever(mockPirRemoteFeatures.workQueueScheduling()).thenReturn(mockWorkQueueToggle)
         whenever(mockWorkQueueToggle.isEnabled()).thenReturn(true)
+        whenever(mockPirRemoteFeatures.rendererGoneRecovery()).thenReturn(mockRendererGoneRecoveryToggle)
+        whenever(mockRendererGoneRecoveryToggle.isEnabled()).thenReturn(true)
         testee = RealPirWorkDistributor(mockPirRemoteFeatures, FakePirGatedActionDelayProvider())
     }
 
@@ -72,9 +79,14 @@ class PirWorkDistributorTest {
      * A mock cannot express "this suspend call takes N ms" - delay() is not callable from a Mockito
      * answer - so the distribution tests use a fake driven by runTest's virtual clock.
      */
-    private class FakeRunner(private val stepDurationMs: Long = 0L) : PirActionsRunner {
+    private class FakeRunner(
+        private val stepDurationMs: Long = 0L,
+        rendererDeathsByBroker: Map<String, Int> = emptyMap(),
+        private val rendererCrashes: Boolean = false,
+    ) : PirActionsRunner {
         val executed = mutableListOf<BrokerStep>()
         var stopCount = 0
+        private val remainingRendererDeaths = rendererDeathsByBroker.toMutableMap()
 
         override fun stop() {
             stopCount++
@@ -85,6 +97,11 @@ class PirWorkDistributorTest {
             brokerStep: BrokerStep,
         ): Result<Unit> {
             delay(stepDurationMs)
+            val deathsLeft = remainingRendererDeaths[brokerStep.broker.name] ?: 0
+            if (deathsLeft > 0) {
+                remainingRendererDeaths[brokerStep.broker.name] = deathsLeft - 1
+                throw PirRendererGoneException(didCrash = rendererCrashes)
+            }
             executed += brokerStep
             return Result.success(Unit)
         }
@@ -136,6 +153,141 @@ class PirWorkDistributorTest {
         val executed = runners.flatMap { it.executed }
         assertEquals(6, executed.size)
         assertEquals(work.map { it.second }.toSet(), executed.toSet())
+    }
+
+    @Test
+    fun whenTheRendererDiesMidStepThenTheInterruptedStepIsRetriedAndEveryStepCompletes() = runTest {
+        val dying = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1))
+        val healthy = FakeRunner(stepDurationMs = 100)
+        val work = work(4)
+
+        testee.executeAll(listOf(dying, healthy), work)
+
+        val executed = dying.executed + healthy.executed
+        assertEquals(work.map { it.second }.toSet(), executed.toSet())
+        assertEquals(4, executed.size)
+    }
+
+    @Test
+    fun whenTheDistributorRecoversFromARendererDeathThenItReportsTheDeathOnce() = runTest {
+        val dying = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1), rendererCrashes = true)
+        val reported = mutableListOf<Boolean>()
+
+        testee.executeAll(listOf(dying, FakeRunner(stepDurationMs = 100)), work(4), onRendererGone = { reported += it })
+
+        assertEquals(listOf(true), reported)
+    }
+
+    @Test
+    fun whenTheRendererDiesThenTheInterruptedStepRestartsAfterFifteenSeconds() = runTest {
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1))
+
+        testee.executeAll(listOf(runner), work(1))
+
+        assertEquals(1, runner.executed.size)
+        assertEquals(100 + 15_000 + 100L, currentTime)
+    }
+
+    @Test
+    fun whenTheRunIsStoppedDuringTheRecoveryPauseThenItDoesNotResume() = runTest {
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-2" to 1))
+        val callersRunners = mutableListOf<PirActionsRunner>(runner)
+
+        val run = launch { testee.executeAll(callersRunners, work(3), onRendererGone = { callersRunners.clear() }) }
+        advanceUntilIdle()
+
+        assertTrue(run.isActive)
+        assertEquals(1, runner.executed.size)
+        run.cancel()
+    }
+
+    @Test
+    fun whenANewRunTakesOverTheRunnerListDuringTheRecoveryPauseThenTheOldRunDoesNotResume() = runTest {
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1))
+        val nextRunsRunner = FakeRunner(stepDurationMs = 100)
+        val callersRunners = mutableListOf<PirActionsRunner>(runner)
+
+        val run = launch {
+            testee.executeAll(
+                callersRunners,
+                work(3),
+                onRendererGone = {
+                    callersRunners.clear()
+                    callersRunners += nextRunsRunner
+                },
+            )
+        }
+        advanceUntilIdle()
+
+        assertTrue(run.isActive)
+        assertTrue(runner.executed.isEmpty())
+        assertTrue(nextRunsRunner.executed.isEmpty())
+        assertEquals(0, nextRunsRunner.stopCount)
+        run.cancel()
+    }
+
+    @Test
+    fun whenTheRendererDiesAgainAfterAStepCompletedThenTheDistributorRecoversAgain() = runTest {
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1, "broker-2" to 1))
+        val work = work(3)
+        var reported = 0
+
+        testee.executeAll(listOf(runner), work, onRendererGone = { reported++ })
+
+        assertEquals(work.map { it.second }.toSet(), runner.executed.toSet())
+        assertEquals(2, reported)
+    }
+
+    @Test
+    fun whenTheRendererDiesAFourthTimeThenExecuteAllThrowsEvenIfStepsCompleted() = runTest {
+        val runner = FakeRunner(
+            stepDurationMs = 100,
+            rendererDeathsByBroker = mapOf("broker-1" to 1, "broker-2" to 1, "broker-3" to 1, "broker-4" to 1),
+        )
+        var reported = 0
+
+        val thrown = runCatching { testee.executeAll(listOf(runner), work(5), onRendererGone = { reported++ }) }.exceptionOrNull()
+
+        assertTrue(thrown is PirRendererGoneException)
+        assertEquals(3, reported)
+        assertFalse(runner.executed.any { it.broker.name == "broker-5" })
+    }
+
+    @Test
+    fun whenTheRendererDiesAgainBeforeAnyStepCompletesThenExecuteAllThrows() = runTest {
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 2))
+        var reported = 0
+
+        val thrown = runCatching { testee.executeAll(listOf(runner), work(2), onRendererGone = { reported++ }) }.exceptionOrNull()
+
+        assertTrue(thrown is PirRendererGoneException)
+        assertEquals(1, reported)
+        assertTrue(runner.executed.isEmpty())
+    }
+
+    @Test
+    fun whenRendererGoneRecoveryIsDisabledThenARendererDeathFailsExecuteAll() = runTest {
+        whenever(mockRendererGoneRecoveryToggle.isEnabled()).thenReturn(false)
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1))
+        var reported = 0
+
+        val thrown = runCatching { testee.executeAll(listOf(runner), work(2), onRendererGone = { reported++ }) }.exceptionOrNull()
+
+        assertTrue(thrown is PirRendererGoneException)
+        assertEquals(0, reported)
+    }
+
+    @Test
+    fun whenRendererGoneRecoveryIsEnabledOnlyAfterTheRunStartsThenARendererDeathFailsExecuteAll() = runTest {
+        whenever(mockRendererGoneRecoveryToggle.isEnabled()).thenReturn(false, true)
+        val runner = FakeRunner(stepDurationMs = 100, rendererDeathsByBroker = mapOf("broker-1" to 1))
+        var reported = 0
+
+        val thrown = runCatching { testee.executeAll(listOf(runner), work(2), onRendererGone = { reported++ }) }.exceptionOrNull()
+
+        assertTrue(thrown is PirRendererGoneException)
+        assertEquals(0, reported)
+        assertEquals(100L, currentTime)
     }
 
     @Test

@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Разблокируйте устройство, чтобы использовать эту функцию.</string>
     <string name="sync_biometric_prompt_title">Синхронизация и резервное копирование заблокированы</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Синхронизация и резервное копирование паролей</string>
-    <string name="syncPromoSubtitlePasswords">Учетная запись не требуется. Сквозное шифрование означает, что ваши пароли видны только вам. Даже у нас нет к ним доступа.</string>
-
-    <string name="syncPromoTitleBookmarks">Синхронизация и резервное копирование закладок</string>
-    <string name="syncPromoSubtitleBookmarks">Учетная запись не требуется. Сквозное шифрование означает, что ваши закладки видны только вам. Даже у нас нет к ним доступа.</string>
-
-    <string name="syncPromoPrimaryButton">Настройка синхронизации</string>
-    <string name="syncPromoSecondaryButton">Нет, спасибо</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Загрузить DuckDuckGo на другие устройства</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Для настройки синхронизации скачайте DuckDuckGo на другие устройства</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Переключить синхронизацию</string>
     <string name="sync_dialog_switch_account_secondary_button">Отменить</string>
     <string name="sync_dialog_switch_account_description">Это устройство уже синхронизировано. Действительно синхронизировать его с другой резервной копией или устройством? Переключение не приведет к удалению данных, синхронизированных с этим устройством ранее.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Синхронизировать закладки</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Скрыть</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Скачать настольный браузер</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Для настройки Sync &amp; Backup нужно разблокировать устройство</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Получай доступ к своим паролям на мобильных устройствах и настольном компьютере.</string>
     <string name="sync_passwords_import_promo_title_label">Получайте доступ к своим паролям на мобильных устройствах и настольном компьютере.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Начать синхронизацию</string>
-    <string name="sync_passwords_import_promo_title_toggle">Синхронизируй и создавай резервные копии своих паролей на мобильных устройствах и компьютере.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Получай доступ к закладкам на мобильных устройствах и компьютере.</string>
     <string name="sync_bookmarks_import_promo_title_label">Получайте доступ к своим закладкам на мобильных устройствах и настольном компьютере.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Начать синхронизацию</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Синхронизируй закладки и создавай их резервные копии на мобильных устройствах и компьютере.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Синхронизация и резервное копирование закладок</string>
     <string name="sync_bookmarks_promo_message">Защита сквозным шифрованием. Никто не может видеть твои закладки, даже мы.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Начать синхронизацию</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Синхронизировать закладки с приложением для компьютера тоже?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Синхронизация и резервное копирование паролей</string>
     <string name="sync_passwords_promo_message">Сквозное шифрование означает, что твои пароли видны только тебе, даже мы не можем их увидеть.</string>
     <string name="sync_passwords_promo_primary_button_label">Начать синхронизацию</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Синхронизировать пароли с приложением для компьютера тоже?</string>

@@ -105,4 +105,14 @@
 
     <string name="duckAiBackButtonContentDescription" instruction="Button in a Duck.ai chat that opens a new tab to search">Back</string>
 
+    <string name="youTubeShortcutPromptTitle">Add a shortcut to ad-free YouTube</string>
+    <string name="youTubeShortcutPromptDescription">Our Home screen shortcut sends you directly to YouTube to watch ad-free in DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton">Add Home Screen Shortcut</string>
+    <string name="youTubeShortcutNotificationTitle">Tired of YouTube ads?</string>
+    <string name="youTubeShortcutNotificationDescription">Add a Home screen shortcut to watch YouTube ad-free in DuckDuckGo.</string>
+
+    <!-- Ask Duck.ai about an image, from the long-press menu on a web page, or about open tabs, from the tab switcher -->
+    <string name="askDuckAiMenuItem" instruction="Menu item that opens a new Duck.ai chat with what the user chose attached: a long-pressed image, or the pages of open tabs">Ask Duck.ai</string>
+    <string name="askDuckAiAboutImageFailed" instruction="Shown when the long-pressed image could not be attached to a new Duck.ai chat">Couldn’t attach image</string>
+
 </resources>

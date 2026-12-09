@@ -21,12 +21,14 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.DeadSystemException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.store.impl.DuckAiChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -34,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
+import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -186,6 +189,28 @@ class DuckAiWidgetUpdaterTest {
         testee.onPrivacyConfigDownloaded()
 
         assertTrue(shadowOf(context).broadcastIntents.isEmpty())
+    }
+
+    @Test
+    fun whenSystemServerIsDeadThenRefreshAndObservationAreSkippedWithoutCrashing() {
+        val manager = mock<AppWidgetManager> { on { getAppWidgetIds(any()) } doThrow RuntimeException(DeadSystemException()) }
+        val widgetContext = object : ContextWrapper(context) {
+            override fun getSystemService(name: String): Any? = if (name == APPWIDGET_SERVICE) manager else super.getSystemService(name)
+        }
+        val updater = DuckAiWidgetUpdater(
+            widgetContext,
+            DuckAiChatsWidgetChats(stringContext, chatStore),
+            coroutineTestRule.testScope,
+            coroutineTestRule.testDispatcherProvider,
+        )
+
+        coroutineTestRule.testScope.runTest {
+            updater.onCreate(mock())
+            updater.startObservingIfNeeded()
+        }
+
+        assertTrue(shadowOf(context).broadcastIntents.isEmpty())
+        assertEquals(0, chatsFlow.subscriptionCount.value)
     }
 
     private fun createWidget(widgetId: Int = WIDGET_ID): Int {
