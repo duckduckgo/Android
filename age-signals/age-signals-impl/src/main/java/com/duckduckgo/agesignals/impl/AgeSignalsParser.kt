@@ -23,7 +23,9 @@ import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.UnknownStatus
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.VerificationRequired
 import com.google.android.play.agesignals.AgeSignalsAccessResult
 import com.google.android.play.agesignals.AgeSignalsException
+import com.google.android.play.agesignals.AgeSignalsResult
 import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
+import com.google.android.play.agesignals.model.AgeRangeSource
 import com.google.android.play.agesignals.model.AgeSignalsStatus
 import com.google.android.play.agesignals.model.ApplicableAgeFeature
 
@@ -38,6 +40,12 @@ internal object AgeSignalsParser {
         AgeSignalsStatus.NOT_SHARED -> NotShared
         AgeSignalsStatus.VERIFICATION_REQUIRED -> VerificationRequired
         else -> UnknownStatus
+    }
+
+    /** True when the result carries an age range source or an age bound. Only presence is checked; values are never kept. */
+    fun hasSignal(result: AgeSignalsResult): Boolean {
+        val source = result.ageRangeSource()
+        return (source != null && source != AgeRangeSource.UNSPECIFIED) || result.ageLower() != null || result.ageUpper() != null
     }
 
     fun parseFailure(step: Step, exception: AgeSignalsException): Failed =

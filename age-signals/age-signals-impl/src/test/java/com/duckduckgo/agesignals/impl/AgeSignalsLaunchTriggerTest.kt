@@ -43,6 +43,7 @@ import com.google.android.play.agesignals.AgeSignalsAccessResult
 import com.google.android.play.agesignals.AgeSignalsManager
 import com.google.android.play.agesignals.AgeSignalsResult
 import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
+import com.google.android.play.agesignals.model.AgeRangeSource
 import com.google.android.play.agesignals.model.AgeSignalsStatus
 import com.google.android.play.agesignals.model.ApplicableAgeFeature
 import com.google.android.play.agesignals.testing.FakeAgeSignalsManager
@@ -278,7 +279,7 @@ class AgeSignalsLaunchTriggerTest {
             ApplicableAgeFeaturesResult.builder().setFeatures(setOf(ApplicableAgeFeature.MANDATORY_SHARING)).build(),
         )
         setNextAgeSignalsAccessResult(AgeSignalsAccessResult.builder().setAgeSignalsStatus(AgeSignalsStatus.SHARED).build())
-        setNextAgeSignalsResult(AgeSignalsResult.builder().build())
+        setNextAgeSignalsResult(AgeSignalsResult.builder().setAgeRangeSource(AgeRangeSource.TIER_A).build())
     }
 
     @Test

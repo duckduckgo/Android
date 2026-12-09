@@ -20,6 +20,7 @@ import android.app.Activity
 import android.content.Context
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotApplicable
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotShared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -91,7 +92,8 @@ object AgeSignalsFlow {
      * Runs the gated Play Age Signals flow against [manager] and returns its outcome without recording it, or null when
      * [currentActivity] gives no live Activity to request access with. Each Play call fails with a timeout after 60 seconds.
      *
-     * Without [requestAccess], the access step is skipped and any answer from the signals check counts as [Shared].
+     * The signals check counts as [Shared] only when its result carries a signal, and as [NotShared] when it is empty.
+     * Without [requestAccess], the access step is skipped and the signals check runs directly.
      */
     suspend fun run(
         manager: AgeSignalsManager,
@@ -112,8 +114,8 @@ object AgeSignalsFlow {
             }
 
             step = Step.CHECK_SIGNALS
-            manager.checkAgeSignals(AgeSignalsRequest.builder().build()).awaitOrTimeout()
-            Shared
+            val signals = manager.checkAgeSignals(AgeSignalsRequest.builder().build()).awaitOrTimeout()
+            if (AgeSignalsParser.hasSignal(signals)) Shared else NotShared
         } catch (e: AgeSignalsException) {
             AgeSignalsParser.parseFailure(step, e)
         } catch (e: TimeoutCancellationException) {

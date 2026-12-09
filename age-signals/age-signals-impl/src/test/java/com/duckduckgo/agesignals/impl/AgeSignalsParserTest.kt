@@ -24,6 +24,8 @@ import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.VerificationRequired
 import com.google.android.gms.common.api.Status
 import com.google.android.play.agesignals.AgeSignalsAccessResult
 import com.google.android.play.agesignals.AgeSignalsException
+import com.google.android.play.agesignals.AgeSignalsResult
+import com.google.android.play.agesignals.model.AgeRangeSource
 import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
 import com.google.android.play.agesignals.model.AgeSignalsErrorCode
 import org.junit.Assert.assertEquals
@@ -121,6 +123,30 @@ class AgeSignalsParserTest {
         Step.entries.forEach { step ->
             assertEquals(step, AgeSignalsParser.parseFailure(step, AgeSignalsException(-3)).step)
         }
+    }
+
+    @Test
+    fun whenTheResultHasAnAgeRangeSourceThenItHasASignal() {
+        listOf(AgeRangeSource.TIER_A, AgeRangeSource.TIER_B, AgeRangeSource.TIER_C, AgeRangeSource.TIER_D).forEach { source ->
+            assertTrue("$source", AgeSignalsParser.hasSignal(AgeSignalsResult.builder().setAgeRangeSource(source).build()))
+        }
+    }
+
+    @Test
+    fun whenTheResultHasOnlyAnAgeBoundThenItHasASignal() {
+        assertTrue(AgeSignalsParser.hasSignal(AgeSignalsResult.builder().setAgeLower(18).build()))
+        assertTrue(AgeSignalsParser.hasSignal(AgeSignalsResult.builder().setAgeUpper(12).build()))
+    }
+
+    @Test
+    fun whenTheResultIsEmptyThenItHasNoSignal() {
+        assertFalse(AgeSignalsParser.hasSignal(AgeSignalsResult.builder().build()))
+    }
+
+    @Test
+    fun whenTheResultHasOnlyAnUnspecifiedSourceOrNonAgeFieldsThenItHasNoSignal() {
+        assertFalse(AgeSignalsParser.hasSignal(AgeSignalsResult.builder().setAgeRangeSource(AgeRangeSource.UNSPECIFIED).build()))
+        assertFalse(AgeSignalsParser.hasSignal(AgeSignalsResult.builder().setInstallId("id").setSignificantChangeStatus(1).build()))
     }
 
     private fun features(vararg features: Int): ApplicableAgeFeaturesResult =
