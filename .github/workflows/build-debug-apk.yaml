@@ -54,21 +54,41 @@ jobs:
         with:
           go-version: '1.18.3'
 
-      - name: Mint Develocity credential
-        id: develocity-credential
-        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
-        with:
-          script: |
-            const token = await core.getIDToken('https://duckduckgo.develocity.cloud')
-            core.setSecret(token)
-            core.setOutput('access-key', `duckduckgo.develocity.cloud=${token}`)
-
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
-          develocity-access-key: ${{ steps.develocity-credential.outputs.access-key }}
-          develocity-token-expiry: 1
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      # After setup-gradle, which would otherwise try to exchange DEVELOCITY_ACCESS_KEY again.
+      - name: Mint Develocity credential
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        env:
+          DEVELOCITY_URL: https://duckduckgo.develocity.cloud
+          DEVELOCITY_TOKEN_EXPIRY_HOURS: '1'
+        with:
+          script: |
+            const server = process.env.DEVELOCITY_URL
+            const host = new URL(server).host
+            const idToken = await core.getIDToken(server)
+            const url = `${server}/api/auth/token?expiresInHours=${process.env.DEVELOCITY_TOKEN_EXPIRY_HOURS}`
+            let failure
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              try {
+                const response = await fetch(url, {method: 'POST', headers: {Authorization: `Bearer ${idToken}`}})
+                if (response.ok) {
+                  const token = (await response.text()).trim()
+                  core.setSecret(token)
+                  core.exportVariable('DEVELOCITY_ACCESS_KEY', `${host}=${token}`)
+                  core.info(`Exported a short-lived Develocity access token for ${host}`)
+                  return
+                }
+                failure = `HTTP ${response.status}`
+              } catch (e) {
+                failure = e
+              }
+              await new Promise(resolve => setTimeout(resolve, 1000))
+            }
+            core.warning(`Failed to exchange the GitHub OIDC token for a Develocity access token: ${failure}`)
 
       - name: Capture runner info for build scans
         uses: ./.github/actions/develocity-runner-info
