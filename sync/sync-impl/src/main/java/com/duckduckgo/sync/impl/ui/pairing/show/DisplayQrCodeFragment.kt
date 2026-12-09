@@ -159,9 +159,12 @@ class DisplayQrCodeFragment : DuckDuckGoFragment() {
     }
 
     private fun configureInstructions() {
+        if (isTabPage) {
+            binding.pairingHeader.setHeadline(R.string.sync_simplified_qr_code_header_headline_v2)
+        }
         if (syncPairingUrlFeature.isEnabled) {
             val body = if (isTabPage) {
-                R.string.sync_simplified_qr_code_header_body_pairing_url_v2
+                R.string.sync_simplified_qr_code_header_body_pairing_url_v3
             } else {
                 R.string.sync_simplified_qr_code_header_body_pairing_url
             }
