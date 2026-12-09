@@ -24,6 +24,7 @@ import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.pagetranslation.impl.session.DocumentSampler
 import dev.zacsweers.metro.ContributesIntoSet
 import javax.inject.Inject
+import kotlin.time.TimeSource
 
 /** Passes a tab's page starts and loaded documents to its translation. */
 @ContributesIntoSet(AppScope::class)
@@ -41,9 +42,14 @@ class PageTranslationJsInjectorPlugin @Inject constructor(
     }
 
     override fun onPageFinished(webView: WebView, url: String?, site: Site?) {
-        if (tabTranslations.get(webView) == null) return
+        val tab = tabTranslations.get(webView) ?: return
+        val loadedAt = TimeSource.Monotonic.markNow()
+        if (url != webView.url) return
 
-        // the WebView can be detached while the page computes the sample
-        sampler.sample(webView) { tabTranslations.get(webView)?.onDocumentLoaded(it.timeOrigin, it.text) }
+        sampler.sample(webView) {
+            if (tabTranslations.get(webView) === tab && url == webView.url) {
+                tab.onDocumentLoaded(it.timeOrigin, it.text, loadedAt)
+            }
+        }
     }
 }
