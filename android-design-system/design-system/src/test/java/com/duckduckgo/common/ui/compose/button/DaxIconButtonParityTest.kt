@@ -50,13 +50,14 @@ class DaxIconButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
     fun enabled() = checker.check("enabled")
 
     // This drawable's fill is a colour selector with a disabled state. The three dots differ from XML by up to 6 levels on their anti-aliased
-    // edges, 44 of 14400 pixels at most, because Compose and the View system rasterise the vector's circles differently.
+    // edges, 44 of 14400 pixels at most on macOS and 46 on Linux, because Compose and the View system rasterise the vector's circles
+    // differently.
     @Test
-    fun disabled() = checker.check("disabled", icon = R.drawable.ic_menu_vertical_24, enabled = false, maxDifferingPixelsRatio = 0.0031f)
+    fun disabled() = checker.check("disabled", icon = R.drawable.ic_menu_vertical_24, enabled = false, maxDifferingPixelsRatio = 0.0033f)
 
-    // Same edge residual as above, 47 of 14400 pixels at most.
+    // Same edge residual as above, 47 of 14400 pixels at most on macOS and 49 on Linux.
     @Test
-    fun enabledStateList() = checker.check("edge_state_list", icon = R.drawable.ic_menu_vertical_24, maxDifferingPixelsRatio = 0.0033f)
+    fun enabledStateList() = checker.check("edge_state_list", icon = R.drawable.ic_menu_vertical_24, maxDifferingPixelsRatio = 0.0035f)
 
     @Test
     fun icon16() = checker.check("edge_icon_16", icon = R.drawable.ic_add_16)
