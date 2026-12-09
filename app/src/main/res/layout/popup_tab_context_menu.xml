@@ -16,10 +16,25 @@
 
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:background="@drawable/popup_menu_bg">
+
+    <com.duckduckgo.common.ui.view.text.DaxTextView
+        android:id="@+id/tabContextMenuHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/popupMenuItemHeight"
+        android:gravity="center_vertical"
+        android:paddingStart="@dimen/keyline_4"
+        android:paddingEnd="@dimen/keyline_4"
+        android:maxLines="1"
+        android:ellipsize="end"
+        app:typography="caption"
+        app:textType="secondary"
+        tools:ignore="RtlSymmetry" />
 
     <com.duckduckgo.common.ui.view.PopupMenuItemView
         android:id="@+id/shareTabMenuItem"
@@ -37,11 +52,22 @@
         android:layout_height="wrap_content"
         app:primaryText="@string/selectTabsMenuItem" />
 
+    <com.duckduckgo.common.ui.view.divider.HorizontalDivider
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:defaultPadding="false" />
+
     <com.duckduckgo.common.ui.view.PopupMenuItemView
         android:id="@+id/closeTabMenuItem"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:primaryTextType="destructive" />
+
+    <com.duckduckgo.common.ui.view.divider.HorizontalDivider
+        android:id="@+id/closeOtherTabsDivider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:defaultPadding="false" />
 
     <com.duckduckgo.common.ui.view.PopupMenuItemView
         android:id="@+id/closeOtherTabsMenuItem"

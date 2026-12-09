@@ -1121,7 +1121,7 @@ class TabSwitcherViewModelTest {
 
         val menu = testee.tabContextMenu("1")
 
-        assertEquals(TabContextMenu(tabId = "1", showShare = true, showBookmark = true, showCloseOthers = true), menu)
+        assertEquals(TabContextMenu(tabId = "1", host = "cnn.com", showShare = true, showBookmark = true, showCloseOthers = true), menu)
     }
 
     @Test
@@ -1130,7 +1130,7 @@ class TabSwitcherViewModelTest {
 
         val menu = testee.tabContextMenu("3")
 
-        assertEquals(TabContextMenu(tabId = "3", showShare = false, showBookmark = false, showCloseOthers = true), menu)
+        assertEquals(TabContextMenu(tabId = "3", host = null, showShare = false, showBookmark = false, showCloseOthers = true), menu)
     }
 
     @Test
@@ -1146,7 +1146,18 @@ class TabSwitcherViewModelTest {
         val menu = testee.tabContextMenu(DUCK_AI_TAB_ID)
 
         assertTrue(testee.tabs.single { it.id == DUCK_AI_TAB_ID } is DuckAiTab)
-        assertEquals(TabContextMenu(tabId = DUCK_AI_TAB_ID, showShare = true, showBookmark = true, showCloseOthers = true), menu)
+        assertEquals(TabContextMenu(tabId = DUCK_AI_TAB_ID, host = "duck.ai", showShare = true, showBookmark = true, showCloseOthers = true), menu)
+    }
+
+    @Test
+    fun whenTabLongPressMenuEnabledThenMenuHostDropsSchemeWwwAndPath() = runTest {
+        tabList = listOf(TabEntity("1", url = "https://www.bbc.com/news/world?a=b", position = 1))
+        initializeMockTabEntitesData()
+        givenTabLongPressMenuEnabled(true)
+
+        val menu = testee.tabContextMenu("1")
+
+        assertEquals("bbc.com", menu?.host)
     }
 
     @Test
@@ -1157,7 +1168,7 @@ class TabSwitcherViewModelTest {
 
         val menu = testee.tabContextMenu("1")
 
-        assertEquals(TabContextMenu(tabId = "1", showShare = true, showBookmark = true, showCloseOthers = false), menu)
+        assertEquals(TabContextMenu(tabId = "1", host = "cnn.com", showShare = true, showBookmark = true, showCloseOthers = false), menu)
     }
 
     @Test

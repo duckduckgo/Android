@@ -67,6 +67,7 @@ import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.SingleLiveEvent
+import com.duckduckgo.common.utils.baseHost
 import com.duckduckgo.common.utils.extensions.combine
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
@@ -520,6 +521,7 @@ class TabSwitcherViewModel @Inject constructor(
         val tab = tabs.firstOrNull { it.id == tabId } ?: return null
         return TabContextMenu(
             tabId = tabId,
+            host = tab.tabEntity.url?.toUri()?.baseHost,
             showShare = !tab.isNewTabPage,
             showBookmark = !tab.isNewTabPage,
             showCloseOthers = tabs.size > 1,
@@ -924,6 +926,7 @@ class TabSwitcherViewModel @Inject constructor(
 
     data class TabContextMenu(
         val tabId: String,
+        val host: String?,
         val showShare: Boolean,
         val showBookmark: Boolean,
         val showCloseOthers: Boolean,

@@ -16,9 +16,13 @@
 
 package com.duckduckgo.app.tabs.ui
 
+import android.view.Gravity
 import android.view.Menu
+import android.view.View
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.Toolbar
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.databinding.PopupTabContextMenuBinding
@@ -111,6 +115,10 @@ fun PopupMenu.bindTabContextMenu(
 ) {
     val binding = PopupTabContextMenuBinding.bind(contentView)
 
+    binding.tabContextMenuHeader.apply {
+        isVisible = menu.host != null
+        text = menu.host
+    }
     binding.shareTabMenuItem.apply {
         isVisible = menu.showShare
         setPrimaryText(resources.getQuantityString(R.plurals.shareLinksMenuItem, 1, 1))
@@ -122,6 +130,7 @@ fun PopupMenu.bindTabContextMenu(
     binding.closeTabMenuItem.apply {
         setPrimaryText(resources.getQuantityString(R.plurals.closeTabsMenuItem, 1, 1))
     }
+    binding.closeOtherTabsDivider.isVisible = menu.showCloseOthers
     binding.closeOtherTabsMenuItem.isVisible = menu.showCloseOthers
 
     onMenuItemClicked(binding.shareTabMenuItem) { onItemClicked(TabContextMenuAction.SHARE) }
@@ -129,4 +138,58 @@ fun PopupMenu.bindTabContextMenu(
     onMenuItemClicked(binding.selectTabsMenuItem) { onItemClicked(TabContextMenuAction.SELECT) }
     onMenuItemClicked(binding.closeTabMenuItem) { onItemClicked(TabContextMenuAction.CLOSE) }
     onMenuItemClicked(binding.closeOtherTabsMenuItem) { onItemClicked(TabContextMenuAction.CLOSE_OTHERS) }
+}
+
+/**
+ * Shows the menu below [card], or above it if it only fits there, lined up with the card's nearer screen edge.
+ * With no room on either side, it goes on the side with more room and covers part of the card.
+ */
+fun PopupMenu.showNextToTab(
+    rootView: View,
+    card: View,
+) {
+    val screen = rootView.rootView
+    val margin = card.resources.getDimensionPixelSize(commonR.dimen.keyline_4)
+    val insets = ViewCompat.getRootWindowInsets(screen)
+        ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+    val cardLocation = IntArray(2).also(card::getLocationOnScreen)
+    val cardLeft = cardLocation[0]
+    val cardTop = cardLocation[1]
+
+    contentView.measure(
+        View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+    )
+    val menuTop = tabContextMenuTop(
+        cardTop = cardTop,
+        cardBottom = cardTop + card.height,
+        menuHeight = contentView.measuredHeight,
+        gap = card.resources.getDimensionPixelSize(commonR.dimen.keyline_2),
+        areaTop = (insets?.top ?: 0) + margin,
+        areaBottom = screen.height - (insets?.bottom ?: 0) - margin,
+    )
+    val alignToCardStart = cardLeft + card.width / 2 < screen.width / 2
+    val menuLeft = (if (alignToCardStart) cardLeft else cardLeft + card.width - width)
+        .coerceIn(margin, maxOf(margin, screen.width - margin - width))
+
+    showAtLocation(rootView, Gravity.NO_GRAVITY, menuLeft, menuTop)
+}
+
+private fun tabContextMenuTop(
+    cardTop: Int,
+    cardBottom: Int,
+    menuHeight: Int,
+    gap: Int,
+    areaTop: Int,
+    areaBottom: Int,
+): Int {
+    val roomBelow = areaBottom - cardBottom - gap
+    val roomAbove = cardTop - areaTop - gap
+    val menuTop = when {
+        roomBelow >= menuHeight -> cardBottom + gap
+        roomAbove >= menuHeight -> cardTop - gap - menuHeight
+        roomBelow >= roomAbove -> areaBottom - menuHeight
+        else -> areaTop
+    }
+    return menuTop.coerceIn(areaTop, maxOf(areaTop, areaBottom - menuHeight))
 }

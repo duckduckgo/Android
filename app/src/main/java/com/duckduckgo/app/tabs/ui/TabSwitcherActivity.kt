@@ -1199,14 +1199,15 @@ class TabSwitcherActivity :
         tabsRecycler.addItemDecoration(tabItemDecorator)
     }
 
-    private fun showTabContextMenu(viewHolder: RecyclerView.ViewHolder) {
-        val tabId = tabsAdapter.getTabSwitcherItem(viewHolder.bindingAdapterPosition)?.id ?: return
-        val menu = viewModel.tabContextMenu(tabId) ?: return
+    private fun showTabContextMenu(viewHolder: RecyclerView.ViewHolder): Boolean {
+        val tabId = tabsAdapter.getTabSwitcherItem(viewHolder.bindingAdapterPosition)?.id ?: return false
+        val menu = viewModel.tabContextMenu(tabId) ?: return false
         tabContextMenu = PopupMenu(layoutInflater, R.layout.popup_tab_context_menu).apply {
             bindTabContextMenu(menu) { action -> viewModel.onTabContextMenuItemClicked(menu.tabId, action) }
-            showAnchoredToView(binding.root, viewHolder.itemView)
+            showNextToTab(binding.root, viewHolder.itemView)
         }
         viewModel.onTabContextMenuShown()
+        return true
     }
 
     private fun onTabDragged() {
