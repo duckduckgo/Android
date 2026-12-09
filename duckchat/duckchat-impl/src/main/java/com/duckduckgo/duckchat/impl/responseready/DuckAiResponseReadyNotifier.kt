@@ -16,11 +16,23 @@
 
 package com.duckduckgo.duckchat.impl.responseready
 
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.duckduckgo.common.utils.sha256
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.duckchat.impl.R
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
-import logcat.logcat
 import javax.inject.Inject
 
 /** Tells the user that a Duck.ai response they left is ready, and withdraws that notice when it no longer applies. */
@@ -31,19 +43,74 @@ interface DuckAiResponseReadyNotifier {
      */
     suspend fun notifyReady(tabId: String, chatId: String)
     suspend fun cancel(chatId: String)
+    suspend fun cancelAll()
 }
 
 /**
- * Only logs for now, concrete impl will follow in upcoming PRs.
+ * Posts one notification per chat: every notification shares [NOTIFICATION_ID] and is told apart by a tag derived from its chat ID,
+ * so a newer response in the same chat replaces the older notification.
  */
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<DuckAiResponseReadyNotifier>())
-class DuckAiResponseReadyNotifierImpl @Inject constructor() : DuckAiResponseReadyNotifier {
+class DuckAiResponseReadyNotifierImpl @Inject constructor(
+    private val context: Context,
+    private val pixels: Lazy<DuckChatPixels>,
+) : DuckAiResponseReadyNotifier {
+
+    private val notificationManager: NotificationManager
+        get() = context.getSystemService(NotificationManager::class.java)
+
     override suspend fun notifyReady(tabId: String, chatId: String) {
-        logcat { "Duck.ai response ready for tab=$tabId chat=$chatId" }
+        val compatManager = NotificationManagerCompat.from(context)
+        if (!compatManager.areNotificationsEnabled()) return
+        if (ActivityCompat.checkSelfPermission(context, POST_NOTIFICATIONS) != PERMISSION_GRANTED) return
+        createChannelIfMissing()
+        if (notificationManager.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE) return
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setContentTitle(context.getString(R.string.duckAiResponseReadyNotificationTitle))
+            .setSmallIcon(com.duckduckgo.mobile.android.R.drawable.notification_logo)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(launchPendingIntent())
+            .build()
+        compatManager.notify(tagFor(chatId), NOTIFICATION_ID, notification)
+        pixels.value.reportResponseReadyNotificationPosted()
     }
 
     override suspend fun cancel(chatId: String) {
-        logcat { "Duck.ai response ready cancelled for chat=$chatId" }
+        notificationManager.cancel(tagFor(chatId), NOTIFICATION_ID)
+    }
+
+    override suspend fun cancelAll() {
+        notificationManager.activeNotifications
+            .filter { it.id == NOTIFICATION_ID }
+            .forEach { notificationManager.cancel(it.tag, NOTIFICATION_ID) }
+    }
+
+    private fun createChannelIfMissing() {
+        if (notificationManager.getNotificationChannel(CHANNEL_ID) != null) return
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            context.getString(R.string.duckAiResponseReadyNotificationChannelName),
+            NotificationManager.IMPORTANCE_HIGH,
+        )
+        notificationManager.createNotificationChannel(channel)
+    }
+
+    private fun launchPendingIntent(): PendingIntent? {
+        val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        } ?: return null
+        return PendingIntent.getActivity(context, 0, launchIntent, PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    internal companion object {
+        const val NOTIFICATION_ID = 9201
+        const val CHANNEL_ID = "duck_ai_response_ready"
+
+        // Apps with notification access can read tags, so the tag must not reveal the chat ID. Stable across restarts, so a cancel
+        // after a process restart still finds the notification.
+        fun tagFor(chatId: String): String = chatId.sha256
     }
 }
