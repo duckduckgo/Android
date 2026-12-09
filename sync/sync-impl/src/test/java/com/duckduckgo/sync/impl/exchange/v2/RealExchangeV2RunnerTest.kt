@@ -146,8 +146,8 @@ class RealExchangeV2RunnerTest {
 
     @Test fun `cancel abandons the session`() = runTest {
         val runner = newRunner()
-        runner.startScan("")
-        runner.cancel()
+        val session = runner.startScan("")
+        runner.cancel(session)
 
         assertNull(runner.currentState)
     }
@@ -333,10 +333,10 @@ class RealExchangeV2RunnerTest {
         val runner = newRunner()
 
         givenOurVersion(ExchangeProtocolVersion.V2_1)
-        runner.startPresent()
+        val session = runner.startPresent()
         verify(qrCode).buildLinkingCode(any(), any(), eq(ExchangeProtocolVersion.V2_1))
 
-        runner.cancel()
+        runner.cancel(session)
 
         givenOurVersion(ExchangeProtocolVersion.V2_0)
         runner.startPresent()
@@ -482,8 +482,8 @@ class RealExchangeV2RunnerTest {
 
     @Test fun `cancel clears pairingRole`() = runTest {
         val runner = newRunner()
-        runner.startScan("")
-        runner.cancel()
+        val session = runner.startScan("")
+        runner.cancel(session)
 
         assertNull(runner.pairingRole)
     }
@@ -934,9 +934,9 @@ class RealExchangeV2RunnerTest {
         whenever(syncStore.userId).thenReturn("my-user")
         whenever(channel.poll(any(), any(), anyOrNull())).thenReturn(flow<ExchangeV2Message> { awaitCancellation() })
         val runner = newRunner()
-        runner.startPresent()
+        val session = runner.startPresent()
 
-        runner.cancel()
+        runner.cancel(session)
 
         val spurious = runner.events.replayCache
             .filterIsInstance<ExchangeV2Event.SessionError>()
@@ -946,9 +946,9 @@ class RealExchangeV2RunnerTest {
 
     @Test fun `cancel before startPresent gets to run leaves no session behind`() = runTest {
         val runner = newRunner(backgroundScope, queuedDispatchers())
-        runner.startPresent()
+        val session = runner.startPresent()
 
-        runner.cancel()
+        runner.cancel(session)
         runCurrent()
 
         assertNull(runner.currentState)
@@ -959,9 +959,9 @@ class RealExchangeV2RunnerTest {
 
     @Test fun `cancel before startScan gets to run leaves no session behind`() = runTest {
         val runner = newRunner(backgroundScope, queuedDispatchers())
-        runner.startScan("")
+        val session = runner.startScan("")
 
-        runner.cancel()
+        runner.cancel(session)
         runCurrent()
 
         assertNull(runner.currentState)
@@ -973,8 +973,8 @@ class RealExchangeV2RunnerTest {
 
     @Test fun `start, cancel, start leaves exactly one session, owned by the last start`() = runTest {
         val runner = newRunner(backgroundScope, queuedDispatchers())
-        runner.startScan("")
-        runner.cancel()
+        val session = runner.startScan("")
+        runner.cancel(session)
         runner.startPresent()
 
         runCurrent()
@@ -1090,8 +1090,8 @@ class RealExchangeV2RunnerTest {
         whenever(jweCrypto.generateSecureBytes(any())).thenReturn(utf8Secret.toByteArray())
 
         val runner = newRunner()
-        runner.startScan("")
-        runner.cancel()
+        val session = runner.startScan("")
+        runner.cancel(session)
 
         verify(channel).deleteChannel(any(), eq(expectedSecret))
     }
@@ -1125,8 +1125,8 @@ class RealExchangeV2RunnerTest {
         )
         val runner = newRunner()
 
-        runner.startScan("")
-        runner.cancel()
+        val session = runner.startScan("")
+        runner.cancel(session)
         runner.startScan("")
 
         verify(channel).createChannel(any(), eq(base64UrlSecrets[0]))
@@ -1149,9 +1149,9 @@ class RealExchangeV2RunnerTest {
         givenOurVersion(ExchangeProtocolVersion.V2_1)
         givenLinkingCodeVersion(ExchangeProtocolVersion.V2_1)
         val runner = newRunner()
-        runner.startScan("")
+        val session = runner.startScan("")
 
-        runner.cancel()
+        runner.cancel(session)
 
         verify(channel).sendMessage(
             argThat { this is Bye && reason == Bye.Reason.Cancelled },
@@ -1166,9 +1166,9 @@ class RealExchangeV2RunnerTest {
         givenOurVersion(ExchangeProtocolVersion.V2_1)
         givenLinkingCodeVersion(ExchangeProtocolVersion.V2_0)
         val runner = newRunner()
-        runner.startScan("")
+        val session = runner.startScan("")
 
-        runner.cancel()
+        runner.cancel(session)
 
         verify(channel, never()).sendMessage(argThat { this is Bye }, any(), any(), any(), anyOrNull())
     }
@@ -1237,9 +1237,9 @@ class RealExchangeV2RunnerTest {
         whenever(channel.sendMessage(any<Bye>(), any(), any(), any(), anyOrNull()))
             .thenReturn(Result.Error(code = 404, reason = "channel gone"))
         val runner = newRunner()
-        runner.startScan("")
+        val session = runner.startScan("")
 
-        runner.cancel()
+        runner.cancel(session)
 
         assertTrue(runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionError>().isEmpty())
         val notSent = runner.events.replayCache.filterIsInstance<ExchangeV2Event.MessageNotSent>().single()
@@ -1252,9 +1252,9 @@ class RealExchangeV2RunnerTest {
         givenOurVersion(ExchangeProtocolVersion.V2_1)
         givenLinkingCodeVersion(ExchangeProtocolVersion.V2_0)
         val runner = newRunner()
-        runner.startScan("")
+        val session = runner.startScan("")
 
-        runner.cancel()
+        runner.cancel(session)
 
         val notSent = runner.events.replayCache.filterIsInstance<ExchangeV2Event.MessageNotSent>().single()
         assertEquals(NotSentReason.TooHighProtocol(ExchangeProtocolVersion.V2_0), notSent.reason)
@@ -1416,9 +1416,9 @@ class RealExchangeV2RunnerTest {
 
     @Test fun `cancel emits SessionEnded with bye reason Cancelled`() = runTest {
         val runner = newRunner()
-        runner.startScan("")
+        val session = runner.startScan("")
 
-        runner.cancel()
+        runner.cancel(session)
 
         val ended = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionEnded>().single()
         assertSame(ExchangeV2State.Negotiating, ended.lastState)
@@ -1453,7 +1453,7 @@ class RealExchangeV2RunnerTest {
     @Test fun `tearing down nothing emits no SessionEnded`() = runTest {
         val runner = newRunner()
 
-        runner.cancel()
+        runner.cancel(SessionToken(0))
 
         assertTrue(runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionEnded>().isEmpty())
     }
