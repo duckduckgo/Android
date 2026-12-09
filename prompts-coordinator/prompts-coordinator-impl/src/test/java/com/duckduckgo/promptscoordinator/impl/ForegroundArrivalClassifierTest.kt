@@ -39,7 +39,8 @@ class ForegroundArrivalClassifierTest {
 
     private val application: Application = ApplicationProvider.getApplicationContext()
     private val processOwner: LifecycleOwner = mock()
-    private val classifier = ForegroundArrivalClassifier()
+    private val clock = FakeCurrentTimeProvider(elapsedRealtimeMillis = 1_000)
+    private val classifier = ForegroundArrivalClassifier(clock)
 
     @Before
     fun setUp() {
@@ -121,7 +122,7 @@ class ForegroundArrivalClassifierTest {
 
         activity.start().resume()
 
-        assertEquals(Arrival.Settled(1, canShowPrompts = true), classifier.arrival.value)
+        assertEquals(Arrival.Settled(1, canShowPrompts = true, timeAwayMillis = 0), classifier.arrival.value)
     }
 
     @Test
@@ -131,7 +132,7 @@ class ForegroundArrivalClassifierTest {
 
         activity.start().newIntent(linkIntent()).resume()
 
-        assertEquals(Arrival.Settled(1, canShowPrompts = false), classifier.arrival.value)
+        assertEquals(Arrival.Settled(1, canShowPrompts = false, timeAwayMillis = 0), classifier.arrival.value)
     }
 
     @Test
@@ -149,7 +150,25 @@ class ForegroundArrivalClassifierTest {
 
         leaveForeground(activity)
 
-        assertEquals(Arrival.Pending(1), classifier.arrival.value)
+        assertEquals(Arrival.Pending(1, stoppedAtMillis = 1_000), classifier.arrival.value)
+    }
+
+    @Test
+    fun whenAppReturnsToTheForegroundThenArrivalRecordsHowLongItWasAway() {
+        val activity = launch(launcherIntent()).resume()
+        leaveForeground(activity)
+
+        clock.elapsedRealtimeMillis += 90_000
+        activity.start().resume()
+
+        assertEquals(Arrival.Settled(1, canShowPrompts = true, timeAwayMillis = 90_000), classifier.arrival.value)
+    }
+
+    @Test
+    fun whenFirstArrivalOfTheProcessThenTimeAwayIsUnknown() {
+        launch(launcherIntent()).resume()
+
+        assertEquals(Arrival.Settled(0, canShowPrompts = true, timeAwayMillis = null), classifier.arrival.value)
     }
 
     private fun launch(intent: Intent): ActivityController<ComponentActivity> =
