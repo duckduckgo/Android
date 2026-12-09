@@ -21,7 +21,6 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Intent
-import android.graphics.RectF
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -48,7 +47,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.airbnb.lottie.LottieAnimationView
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoFragment
-import com.duckduckgo.common.ui.view.toPx
 import com.duckduckgo.common.utils.FragmentViewModelFactory
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.sync.impl.R
@@ -116,7 +114,6 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
     private var resetAnimationListener: OneShotPreDrawListener? = null
     private var cutoutAnimator: ValueAnimator? = null
     private var introFadeOutAnimator: ViewPropertyAnimator? = null
-    private val introCutoutBounds = RectF()
 
     private val introAnimation: LottieAnimationView
         get() = binding.includeIntro.introAnimation
@@ -295,14 +292,13 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
     }
 
     private fun alignIntroCardWithCutout() {
-        val intro = _binding?.includeIntro ?: return
-        val frame = intro.root
-        val card = intro.introCard
-        if (frame.width == 0 || frame.height == 0) return
+        val binding = _binding ?: return
+        val overlay = binding.includeCamera.scannerOverlay
+        val card = binding.includeIntro.introCard
+        if (overlay.width == 0 || overlay.height == 0) return
 
-        val fraction = expandedCutoutFraction(frame.width, frame.height, intro.pairingHeader.bottom)
-        CameraScannerOverlayView.setCutoutBounds(introCutoutBounds, frame.width, frame.height, fraction)
-        card.translationY = introCutoutBounds.centerY() - (card.top + card.height / 2f)
+        val cutoutCenterY = overlay.expandedCutoutCenterY(binding.includeCamera.scannerHeader.bottom)
+        card.translationY = cutoutCenterY - (card.top + card.height / 2f)
     }
 
     private fun configureIntroAnimation() {
@@ -377,7 +373,7 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
             val header = _binding?.includeCamera?.scannerHeader ?: return@doOnLayout
             if (cutoutAnimator?.isStarted == true) return@doOnLayout
 
-            val endFraction = expandedCutoutFraction(overlay.width, overlay.height, header.bottom)
+            val endFraction = overlay.expandedCutoutSizeFraction(header.bottom)
             val startFraction = CUTOUT_FRACTION_START.coerceAtMost(endFraction)
 
             if (overlay.cutoutSizeFraction == endFraction) return@doOnLayout
@@ -398,22 +394,6 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
         }
     }
 
-    // On tall phone screens the expanded cutout never reaches the header. But on frames with
-    // less free height (tablets, split screen, landscape, large fonts) the square would collide
-    // with the text, so its size is capped instead.
-    private fun expandedCutoutFraction(
-        frameWidth: Int,
-        frameHeight: Int,
-        headerBottom: Int,
-    ): Float {
-        val minDimension = minOf(frameWidth, frameHeight).toFloat()
-        val clearance = headerBottom + CUTOUT_HEADER_GAP_DP.toPx()
-        val maxSide = frameHeight - clearance / CameraScannerOverlayView.CUTOUT_TOP_SPACE_FRACTION
-        return CUTOUT_FRACTION_END
-            .coerceAtMost(maxSide / minDimension)
-            .coerceAtLeast(CUTOUT_MIN_SIDE_DP.toPx() / minDimension)
-    }
-
     companion object {
         private const val ENTRY_POINT_ARG = "entry_point"
         private const val LAUNCH_SOURCE_ARG = "launch_source"
@@ -429,9 +409,6 @@ class ReadSyncCodeCameraFragment : DuckDuckGoFragment() {
         }
 
         private const val CUTOUT_FRACTION_START = 0.53f
-        private const val CUTOUT_FRACTION_END = 0.72f
-        private const val CUTOUT_HEADER_GAP_DP = 16
-        private const val CUTOUT_MIN_SIDE_DP = 140f
 
         private const val CUTOUT_ANIMATION_START_DELAY_MS = 100L
         private const val CUTOUT_ANIMATION_DURATION_MS = 450L
