@@ -18,6 +18,7 @@ package com.duckduckgo.pagetranslation.impl.pixels
 
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType
+import com.duckduckgo.pagetranslation.impl.banner.Dismissal
 import com.duckduckgo.pagetranslation.impl.engine.EngineTemperature
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.PackTransferResult
@@ -143,6 +144,28 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
     fun modelLoaded(pair: LanguagePair, duration: Duration) {
         fire(PageTranslationPixelNames.MODEL_LOADED, pair, mapOf("duration_ms" to bucket(duration.inWholeMilliseconds, 0, 250, 500, 1000, 2000)))
     }
+
+    fun offerBannerDismissed(by: Dismissal) {
+        val reason = when (by) {
+            Dismissal.Swipe -> "swipe"
+            Dismissal.Timeout -> "timeout"
+            Dismissal.AccessibilityAction -> "accessibility"
+            Dismissal.Translate -> return
+        }
+        fire(PageTranslationPixelNames.OFFER_BANNER_DISMISSED, parameters = mapOf("reason" to reason))
+    }
+
+    fun translated() = fire(PageTranslationPixelNames.TRANSLATED)
+
+    fun settingsPackDeleted(pair: LanguagePair) = fire(PageTranslationPixelNames.SETTINGS_PACK_DELETED, pair)
+
+    fun settingsPackDeleteUndone(pair: LanguagePair) = fire(PageTranslationPixelNames.SETTINGS_PACK_DELETE_UNDONE, pair)
+
+    fun modelUpdateFailed(pair: LanguagePair, exception: Throwable?) = fire(
+        PageTranslationPixelNames.MODEL_UPDATE_FAILED,
+        pair,
+        exception = exception,
+    )
 
     private fun fire(
         event: PageTranslationPixelNames,

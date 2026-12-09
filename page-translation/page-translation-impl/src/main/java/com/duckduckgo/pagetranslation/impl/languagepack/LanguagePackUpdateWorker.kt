@@ -28,7 +28,6 @@ import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.PAIR_KEY
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
-import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
@@ -84,7 +83,7 @@ internal class LanguagePackUpdateWorker(
         if (result !is PackTransferResult.Failed) return@withContext Result.success()
         if (runAttemptCount + 1 < MAX_ATTEMPTS) return@withContext Result.retry()
 
-        pixels.fire(PageTranslationPixelNames.MODEL_UPDATE_FAILED, pair, exception = result.exception)
+        pixels.modelUpdateFailed(pair, result.exception)
         Result.success()
     }
 
