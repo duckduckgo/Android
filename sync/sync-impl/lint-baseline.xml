@@ -1240,4 +1240,15 @@
             file="src/main/AndroidManifest.xml"/>
     </issue>
 
+    <issue
+        id="ThreadConstraint"
+        message="Call must be from `@{Main,Ui}Thread`, but super method `RecoveryCodePDF.generateAndStoreRecoveryCodePDF(…)` is allowing `@WorkerThread`"
+        errorLine1="        ViewRecoveryCodePdfBinding.inflate(inflater, null, false).apply {"
+        errorLine2="                                                                  ^">
+        <location
+            file="src/main/java/com/duckduckgo/sync/impl/RecoveryCodePDF.kt"
+            line="57"
+            column="67"/>
+    </issue>
+
 </issues>
