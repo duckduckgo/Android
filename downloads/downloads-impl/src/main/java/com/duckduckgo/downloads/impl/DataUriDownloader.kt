@@ -37,8 +37,6 @@ class DataUriDownloader @Inject constructor(
     private val dataUriParser: DataUriParser,
 ) {
 
-    // Failures are reported without a URL, so no Retry is offered: a retry would decode the same payload and fail the same way,
-    // and storing a large data: URL for retry is itself enough to throw OutOfMemoryError.
     @WorkerThread
     fun download(
         pending: PendingFileDownload,
@@ -48,7 +46,7 @@ class DataUriDownloader @Inject constructor(
             when (val parsedDataUri = dataUriParser.generate(pending.url, pending.fileName)) {
                 is ParseResult.Invalid -> {
                     logcat { "Failed to extract data from data URI" }
-                    callback.onError(reason = DataUriParseException)
+                    callback.onError(url = pending.url, reason = DataUriParseException)
                     return
                 }
                 is ParseResult.ParsedDataUri -> {
@@ -74,13 +72,13 @@ class DataUriDownloader @Inject constructor(
                         }
                         .onFailure {
                             logcat { "Failed to decode Base64: ${it.asLog()}" }
-                            callback.onError(downloadId = downloadId, reason = DownloadFailReason.DataUriParseException)
+                            callback.onError(url = pending.url, downloadId = downloadId, reason = DownloadFailReason.DataUriParseException)
                         }
                 }
             }
         } catch (e: IOException) {
             logcat { "Failed to save data uri: ${e.asLog()}" }
-            callback.onError(reason = DownloadFailReason.DataUriParseException)
+            callback.onError(url = pending.url, reason = DownloadFailReason.DataUriParseException)
         }
     }
 
