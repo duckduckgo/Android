@@ -38,6 +38,8 @@ enum class PageTranslationPixelNames(override val pixelName: String) : Pixel.Pix
 }
 
 class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
+    fun offerBannerShown(pair: LanguagePair) = fire(PageTranslationPixelNames.OFFER_BANNER_SHOWN, pair)
+
     fun offerUnreliable() = fire(PageTranslationPixelNames.OFFER_NOT_OFFERED, parameters = mapOf("reason" to "unreliable"))
 
     fun offerMissingLanguage(language: String) {
@@ -49,7 +51,18 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
         fire(PageTranslationPixelNames.TRANSLATE_STARTED, pair, mapOf("entry" to entry.pixelValue, "downloaded" to downloaded.toString()))
     }
 
-    fun fire(event: PageTranslationPixelNames, pair: LanguagePair? = null, parameters: Map<String, String> = emptyMap()) {
+    fun downloadSheetShown(pair: LanguagePair) = fire(PageTranslationPixelNames.DOWNLOAD_SHEET_SHOWN, pair)
+
+    fun downloadSheetConfirmed(pair: LanguagePair) = fire(PageTranslationPixelNames.DOWNLOAD_SHEET_CONFIRMED, pair)
+
+    fun showOriginal() = fire(PageTranslationPixelNames.SHOW_ORIGINAL)
+
+    fun settingsAskToggled(enabled: Boolean) = fire(
+        PageTranslationPixelNames.SETTINGS_ASK_TOGGLED,
+        parameters = mapOf("enabled" to enabled.toString()),
+    )
+
+    private fun fire(event: PageTranslationPixelNames, pair: LanguagePair? = null, parameters: Map<String, String> = emptyMap()) {
         if (pair != null && (!LANGUAGE_CODE.matches(pair.source) || !LANGUAGE_CODE.matches(pair.target))) return
         val params = if (pair == null) parameters else parameters + ("pair" to pair.key)
         pixel.fire("${event.pixelName}_c", params)

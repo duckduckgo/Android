@@ -142,7 +142,8 @@ class RealTranslationEngine @Inject constructor(
             logcat(ERROR) { "Page translation language detection failed: ${e.asLog()}" }
             return@runCall null
         }
-        Detection(result.language, result.isReliable)
+        val language = result.language
+        if (language != null && result.isReliable) Detection.Reliable(language) else Detection.Unreliable
     }
 
     override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation =

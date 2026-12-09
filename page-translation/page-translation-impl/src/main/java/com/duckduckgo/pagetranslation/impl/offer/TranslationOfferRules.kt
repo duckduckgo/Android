@@ -58,15 +58,15 @@ class RealTranslationOfferRules @Inject constructor(
     ): TranslationOffer {
         if (content != TabContent.WebPage || detection == null) return TranslationOffer.None
 
-        val detected = detection.language
         val languages = deviceLanguages.get().map { it.baseLanguage() }
         val preferred = languages.firstOrNull() ?: return TranslationOffer.None
-
-        if (detected == preferred) return TranslationOffer.None
-        if (detected == null || !detection.isReliable) {
+        if (detection !is Detection.Reliable) {
             pixels.offerUnreliable()
             return TranslationOffer.None
         }
+
+        val detected = detection.language
+        if (detected == preferred) return TranslationOffer.None
         val pair = LanguagePair(detected, preferred)
         // a pair listed in the manifest is offered even if its language pack isn't installed yet, the download sheet installs it
         if (manifestStore.readManifest()?.getModel(pair) == null) {
