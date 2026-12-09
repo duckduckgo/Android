@@ -67,6 +67,7 @@ class NotificationRegistrar @Inject constructor(
         // 110 was already used previously
         // 111 is being used in VpnReminderNotification
         const val DefaultBrowserChangedSurvey = 112
+        const val YouTubeShortcut = 113
     }
 
     object ChannelType {

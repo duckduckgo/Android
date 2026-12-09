@@ -244,10 +244,10 @@ class TextAlertDialogBuilder(val context: Context) : DaxAlertDialog {
         dialog: AlertDialog,
     ) {
         // add buttons
-        val positiveButtonView = positiveButtonType.getView(context)
+        val positiveButtonView = context.dialogButtonView(positiveButtonType)
         val negativeButton = negativeButtonType
         if (negativeButton != null) {
-            val negativeButtonView = negativeButton.getView(context)
+            val negativeButtonView = context.dialogButtonView(negativeButton)
             setButtonListener(negativeButtonView, negativeButtonText, dialog) { listener.onNegativeButtonClicked() }
 
             binding.textAlertDialogButtonContainer.addView(negativeButtonView)

@@ -22,6 +22,8 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.fragment.app.DialogFragment
+import com.duckduckgo.common.ui.view.button.DaxButtonGhost
+import com.duckduckgo.common.ui.view.dialog.brandDialogSecondary
 import com.duckduckgo.common.utils.extensions.safeGetApplicationIcon
 import com.duckduckgo.networkprotection.impl.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -56,7 +58,7 @@ class ManuallyDisableAppProtectionDialog : DialogFragment() {
         val appIcon = rootView.findViewById<ImageView>(R.id.netp_disable_dialog_app_icon)
         val appLabel = rootView.findViewById<TextView>(R.id.netp_disable_dialog_label)
         val reportCTA = rootView.findViewById<Button>(R.id.netp_disable_dialog_action_report)
-        val skipCTA = rootView.findViewById<Button>(R.id.netp_disable_dialog_action_skip)
+        val skipCTA = rootView.findViewById<DaxButtonGhost>(R.id.netp_disable_dialog_action_skip).brandDialogSecondary()
 
         val alertDialog = MaterialAlertDialogBuilder(requireActivity(), com.duckduckgo.mobile.android.R.style.Widget_DuckDuckGo_Dialog)
             .setView(rootView)

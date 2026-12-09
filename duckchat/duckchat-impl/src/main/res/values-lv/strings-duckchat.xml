@@ -306,6 +306,8 @@
     <string name="attachmentTakePhoto">Uzņemt foto</string>
     <string name="attachmentAttachPhoto">Pievienot attēlu</string>
     <string name="attachmentAttachFile">Pievienot failu</string>
+    <string name="attachmentAddImages" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more images to a message">Pievienot attēlus</string>
+    <string name="attachmentAddFiles" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more files to a message">Pievienot failus</string>
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Noņemt failu</string>
