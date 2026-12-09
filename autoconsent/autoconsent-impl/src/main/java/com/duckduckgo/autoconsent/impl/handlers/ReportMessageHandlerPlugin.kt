@@ -85,9 +85,12 @@ class ReportMessageHandlerPlugin @Inject constructor(
 
     override val supportedTypes: List<String> = listOf("report")
 
-    /** CPM rule-count measurement only: logs a `report` that carries the instrumented bundle's `cpmPerf` snapshot. */
+    /**
+     * CPM rule-count measurement only: logs a `report` that carries the instrumented bundle's `cpmPerf` snapshot or
+     * autoconsent's own `performance` entries.
+     */
     private fun logCpmPerfReport(jsonString: String, webView: WebView) {
-        if (!jsonString.contains("\"cpmPerf\"")) return
+        if (!jsonString.contains("\"cpmPerf\"") && !jsonString.contains("\"performance\":{")) return
         cpmPerfLogger.log(
             mapOf(
                 "kind" to "report",

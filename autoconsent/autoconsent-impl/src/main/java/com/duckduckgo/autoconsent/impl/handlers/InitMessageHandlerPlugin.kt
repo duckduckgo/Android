@@ -145,6 +145,8 @@ class InitMessageHandlerPlugin @Inject constructor(
                         cpmTimes["handlerMs"] = cpmPerfLogger.nowMs() - cpmStart
                     }
                     cpmLog("initResp", response)
+                    // Outside the timed path, so the measured handler time is unchanged.
+                    cpmPerfLogger.onInit(webView)
                 } catch (e: Exception) {
                     logcat { e.localizedMessage }
                     cpmLog("error")

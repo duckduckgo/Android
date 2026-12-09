@@ -16,14 +16,23 @@
 
 package com.duckduckgo.autoconsent.impl
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.SystemClock
 import android.util.Log
+import android.webkit.WebView
 import com.duckduckgo.autoconsent.impl.cache.AutoconsentSettingsCache
+import com.duckduckgo.autoconsent.impl.handlers.ReplyHandler
+import com.duckduckgo.common.utils.extensions.registerExportedReceiver
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.privacy.config.api.PrivacyConfig
 import dev.zacsweers.metro.SingleIn
 import org.json.JSONObject
+import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 /**
@@ -32,14 +41,40 @@ import javax.inject.Inject
  * Writes one perf record as `CPMPERF[<seq>:<part>/<parts>] <json>` logcat lines, in the same format as the iOS build, so
  * the same parser joins them. Long records are split because logcat truncates long lines. Serialization and logging run
  * on one background thread, off the thread that handled the message.
+ *
+ * The `com.duckduckgo.cpm.MEASURE_PERFORMANCE` broadcast asks the page that sent the last `init` for autoconsent's own
+ * `measurePerformance` entries; the report it sends back is logged like any other.
  */
 @SingleIn(AppScope::class)
 class CpmPerfLogger @Inject constructor(
+    private val context: Context,
     private val privacyConfig: PrivacyConfig,
     private val settingsCache: AutoconsentSettingsCache,
 ) {
     private val executor = Executors.newSingleThreadExecutor()
     private var sequence = 0
+
+    @Volatile
+    private var lastInitWebView: WeakReference<WebView>? = null
+    private val receiverRegistered = AtomicBoolean(false)
+
+    fun onInit(webView: WebView) {
+        lastInitWebView = WeakReference(webView)
+        if (receiverRegistered.compareAndSet(false, true)) {
+            context.registerExportedReceiver(
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) = requestMeasurePerformance()
+                },
+                IntentFilter(ACTION_MEASURE_PERFORMANCE),
+            )
+        }
+    }
+
+    private fun requestMeasurePerformance() {
+        val webView = lastInitWebView?.get()
+        webView?.evaluateJavascript("javascript:${ReplyHandler.constructReply("""{ "type": "measurePerformance" }""")}", null)
+        log(mapOf("kind" to "measurePerformanceRequest", "sent" to (webView != null), "webViewId" to webView?.let { System.identityHashCode(it) }))
+    }
 
     fun nowMs(): Double = SystemClock.elapsedRealtimeNanos() / 1_000_000.0
 
@@ -87,6 +122,7 @@ class CpmPerfLogger @Inject constructor(
 
     private companion object {
         const val TAG = "CPMPERF"
+        const val ACTION_MEASURE_PERFORMANCE = "com.duckduckgo.cpm.MEASURE_PERFORMANCE"
 
         // Well under logcat's ~4 KB line limit, even for multi-byte characters.
         const val MAX_PART_CHARS = 800
