@@ -39,6 +39,7 @@ dependencies {
     implementation project(path: ':browser-mode-api')
     implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
+    implementation project(path: ':data-store-api')
     implementation project(path: ':di')
     implementation project(path: ':saved-sites-api')
     implementation project(path: ':saved-sites-store')

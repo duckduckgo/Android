@@ -177,6 +177,7 @@ import com.duckduckgo.app.browser.commands.Command.ShowVideoCamera
 import com.duckduckgo.app.browser.commands.Command.ShowWarningMaliciousSite
 import com.duckduckgo.app.browser.commands.Command.ShowWebContent
 import com.duckduckgo.app.browser.commands.Command.ShowWebPageTitle
+import com.duckduckgo.app.browser.commands.Command.ShowYouTubeShortcutPrompt
 import com.duckduckgo.app.browser.commands.Command.ToggleReportFeedback
 import com.duckduckgo.app.browser.commands.Command.UiLockChanged
 import com.duckduckgo.app.browser.commands.Command.WebShareRequest
@@ -334,6 +335,9 @@ import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.tabs.store.TabStatsBucketing
 import com.duckduckgo.app.trackerdetection.model.TrackingEvent
 import com.duckduckgo.app.usage.search.SearchCountDao
+import com.duckduckgo.app.youtubeshortcut.RealYouTubeShortcutPrompt.Companion.SHORTCUT_TITLE
+import com.duckduckgo.app.youtubeshortcut.RealYouTubeShortcutPrompt.Companion.SHORTCUT_URL
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutPrompt
 import com.duckduckgo.autoconsent.api.AutoconsentResult
 import com.duckduckgo.autoconsent.impl.pixels.AutoConsentPixel
 import com.duckduckgo.autoconsent.impl.pixels.AutoconsentPixelManager
@@ -397,6 +401,7 @@ import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
@@ -645,6 +650,8 @@ class BrowserTabViewModel @Inject constructor(
     private val currentTimeProvider: CurrentTimeProvider,
     private val trackerStatsWriter: TrackerStatsWriter,
     private val suggestQueryTimingProvider: SuggestQueryTimingProvider,
+    private val youTubeShortcutPrompt: YouTubeShortcutPrompt,
+    private val duckAiAskActions: DuckAiAskActions,
 ) : ViewModel(),
     WebViewClientListener,
     EditSavedSiteListener,
@@ -809,6 +816,7 @@ class BrowserTabViewModel @Inject constructor(
     private var favouriteSerpLogoUrl: String? = null
     private var pdfDownloadJob = ConflatedJob()
     private var suggestRedirectJob = ConflatedJob()
+    private val askDuckAiJob = ConflatedJob()
 
     private var site: Site? = null
         set(value) {
@@ -2981,6 +2989,7 @@ class BrowserTabViewModel @Inject constructor(
             url?.let { prefetchFavicon(url) }
 
             evaluateDuckAIPage(url)
+            evaluateYouTubeShortcutPrompt(url)
             serpLogoJob += viewModelScope.launch {
                 evaluateSerpLogoState(url)
             }
@@ -3756,7 +3765,7 @@ class BrowserTabViewModel @Inject constructor(
         menu: ContextMenu,
     ) {
         logcat(INFO) { "Long pressed on ${target.type}, (url=${target.url}), (image url = ${target.imageUrl})" }
-        longPressHandler.handleLongPress(target.type, target.url, menu)
+        longPressHandler.handleLongPress(target.type, target.url, menu, target.imageUrl)
     }
 
     fun userSelectedItemFromLongPressMenu(
@@ -3820,6 +3829,15 @@ class BrowserTabViewModel @Inject constructor(
 
             is RequiredAction.CopyLink -> {
                 command.value = CopyLink(requiredAction.url)
+                true
+            }
+
+            is RequiredAction.AskDuckAiAboutImage -> {
+                askDuckAiJob += viewModelScope.launch {
+                    if (!duckAiAskActions.askAboutImage(requiredAction.url, currentBrowserViewState().isDesktopBrowsingMode)) {
+                        command.value = Command.ShowSnackbar(R.string.askDuckAiAboutImageFailed)
+                    }
+                }
                 true
             }
 
@@ -4056,6 +4074,22 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     @SuppressLint("CheckResult")
+    private fun evaluateYouTubeShortcutPrompt(url: String?) {
+        if (url == null) return
+        viewModelScope.launch {
+            if (youTubeShortcutPrompt.claimPromptFor(url)) {
+                command.value = ShowYouTubeShortcutPrompt
+            }
+        }
+    }
+
+    fun onYouTubeShortcutAddClicked() {
+        viewModelScope.launch {
+            val favicon = url?.let { faviconManager.loadFromDisk(tabId = tabId, url = it) }
+            command.value = AddHomeShortcut(SHORTCUT_TITLE, SHORTCUT_URL, favicon)
+        }
+    }
+
     fun onPinPageToHomeSelected() {
         val currentPage = url ?: return
         val title =
@@ -4372,7 +4406,6 @@ class BrowserTabViewModel @Inject constructor(
     private fun appLinkClicked(appLink: AppLink, hasGesture: Boolean) {
         val inCustomTab = customTab != null
         when {
-            inCustomTab && !customTabsFeature.handleTrustedCallers().isEnabled() -> command.value = OpenAppLink(appLink)
             appLinksHandler.isTrustedCaller(appLink, trustedCallerPackage(nonHttpLink = false, overridingDisabledAppLinks = false)) -> {
                 consumePlainTabTrust()
                 // The handoff opens another app, leaving a stale tab behind; leave it, but only once
@@ -4391,8 +4424,7 @@ class BrowserTabViewModel @Inject constructor(
         overridingDisabledAppLinks: Boolean,
     ): String? {
         val customTab = customTab ?: return plainTabTrustedCaller()
-        val enabled = customTabsFeature.handleTrustedCallers().isEnabled() &&
-            (!nonHttpLink || customTabsFeature.handleTrustedCallersNonHttpLinks().isEnabled()) &&
+        val enabled = (!nonHttpLink || customTabsFeature.handleTrustedCallersNonHttpLinks().isEnabled()) &&
             (!overridingDisabledAppLinks || customTabsFeature.handleTrustedCallersWhenAppLinksDisabled().isEnabled())
         return if (enabled) customTab.clientPackage ?: customTab.referrerPackage else null
     }
@@ -6233,6 +6265,12 @@ class BrowserTabViewModel @Inject constructor(
             }
             duckChat.reportDuckChatEntry(entryPoint, opensNewTab = true, hasPrompt = false)
             command.value = OpenInNewTab(duckChat.getDuckChatUrl("", false), tabId)
+        }
+    }
+
+    fun onDefaultModelSettingsRequested() {
+        viewModelScope.launch {
+            _subscriptionEventDataChannel.send(duckChatJSHelper.onNativeAction(NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS))
         }
     }
 

@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
-import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -69,7 +68,6 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.math.BigDecimal
-import java.util.Locale
 
 @SuppressLint("DenyListedApi")
 @RunWith(AndroidJUnit4::class)
@@ -87,7 +85,6 @@ class SubscriptionSettingsViewModelTest {
     private val subscriptionOnboardingExperiments: SubscriptionOnboardingExperiments = mock()
     private val currentTimeProvider: CurrentTimeProvider = mock()
     private val subscriptionWithdrawal: SubscriptionWithdrawal = mock()
-    private val appBuildConfig: AppBuildConfig = mock()
     private val currentPurchaseState = MutableSharedFlow<CurrentPurchase>()
 
     private lateinit var viewModel: SubscriptionSettingsViewModel
@@ -96,7 +93,6 @@ class SubscriptionSettingsViewModelTest {
     fun before() {
         runBlocking { whenever(subscriptionOnboardingExperiments.isTreatment()).thenReturn(false) }
         whenever(subscriptionsManager.currentPurchaseState).thenReturn(currentPurchaseState)
-        whenever(appBuildConfig.deviceLocale).thenReturn(Locale.US)
         viewModel = SubscriptionSettingsViewModel(
             subscriptionsManager,
             pixelSender,
@@ -107,7 +103,6 @@ class SubscriptionSettingsViewModelTest {
             subscriptionOnboardingExperiments,
             currentTimeProvider,
             subscriptionWithdrawal,
-            appBuildConfig,
         )
     }
 
@@ -1412,19 +1407,6 @@ class SubscriptionSettingsViewModelTest {
     fun whenCancellationFlowEnabledForNonGoogleSubscriptionThenDoNotShowCancelSubscription() = runTest {
         givenCancellationFlowEnabled(true)
         stubReadySubscription(status = AUTO_RENEWABLE, platform = "stripe")
-
-        viewModel.onCreate(mock())
-
-        val state = viewModel.viewState.value as Ready
-        assertFalse(state.isCancellationFlowAvailable)
-        assertFalse(state.showCancelSubscription)
-    }
-
-    @Test
-    fun whenCancellationFlowEnabledAndLocaleIsNotEnUsThenDoNotShowCancelSubscription() = runTest {
-        givenCancellationFlowEnabled(true)
-        whenever(appBuildConfig.deviceLocale).thenReturn(Locale.UK)
-        stubReadySubscription(status = AUTO_RENEWABLE, platform = "google")
 
         viewModel.onCreate(mock())
 

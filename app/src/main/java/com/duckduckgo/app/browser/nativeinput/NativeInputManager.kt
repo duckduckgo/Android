@@ -108,6 +108,7 @@ class NativeInputCallbacks(
         imagesJson: JSONArray?,
         filesJson: JSONArray?,
         selectionsJson: JSONArray?,
+        pastedJson: JSONArray?,
     ) -> Unit,
     val onChatSuggestionSelected: (String) -> Unit,
     val duckAiEntryPointResolver: (DuckChatEntryPoint) -> DuckChatEntryPoint = { it },
@@ -116,6 +117,8 @@ class NativeInputCallbacks(
     val onChangeModelSubmitted: (modelId: String) -> Unit = {},
     /** User tapped "Start using weekly limit" on the usage card (→ submitStartUsingWeeklyLimitAction). */
     val onStartUsingWeeklyLimit: () -> Unit = {},
+    /** A footer asked the page to open the default model setting (→ submitOpenSettingsAction on the Default AI Model picker). */
+    val onDefaultModelSettingsRequested: () -> Unit = {},
     val onCustomizeResponsesClicked: () -> Unit = {},
     val onChatUrlSuggestionClicked: (AutoCompleteSuggestion) -> Unit = {},
     val onChatHistoryShortcutClicked: () -> Unit = {},
@@ -954,6 +957,7 @@ class RealNativeInputManager @Inject constructor(
                     val imagesJson = widget.getImageAttachmentsJson()
                     val filesJson = widget.getFileAttachmentsJson()
                     val selectionsJson = widget.getTextSelectionsJson()
+                    val pastedJson = widget.getPastedTextsJson()
                     widget.text = ""
                     widget.clearAttachments()
                     callbacks.onDuckAiChatSubmitted(
@@ -964,6 +968,7 @@ class RealNativeInputManager @Inject constructor(
                         imagesJson,
                         filesJson,
                         selectionsJson,
+                        pastedJson,
                     )
                     widget.clearSelectedTool()
                     widget.onPromptSubmitted()
@@ -1004,6 +1009,7 @@ class RealNativeInputManager @Inject constructor(
         )
         widget.onChangeModelSubmitted = { modelId -> callbacks.onChangeModelSubmitted(modelId) }
         widget.onStartUsingWeeklyLimit = { callbacks.onStartUsingWeeklyLimit() }
+        widget.onDefaultModelSettingsRequested = { callbacks.onDefaultModelSettingsRequested() }
         widget.onBack = {
             hideNativeInput()
         }

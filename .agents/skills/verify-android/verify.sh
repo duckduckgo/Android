@@ -20,6 +20,8 @@ find_sdk() {
   die "no Android SDK found: set ANDROID_HOME (tried ANDROID_HOME, ANDROID_SDK_ROOT, sdk.dir in local.properties, ~/Android/Sdk, ~/Library/Android/sdk and adb on PATH)"
 }
 SDK="$(find_sdk)" || exit 1
+# Worktrees this tool builds in (base, staging) may have no local.properties; Gradle finds the SDK from this.
+export ANDROID_HOME="$SDK"
 ADB="$SDK/platform-tools/adb"
 EMULATOR="$SDK/emulator/emulator"
 export PATH="$HOME/.local/bin:$SDK/platform-tools:$PATH"
@@ -41,7 +43,9 @@ use_jdk21() {
 
 SHA256=(sha256sum); command -v sha256sum >/dev/null || SHA256=(shasum -a 256)
 
-PKG="com.duckduckgo.mobile.android.debug"
+DEBUG_PKG="com.duckduckgo.mobile.android.debug"
+# The subscriptions staging build (build --staging) is a separate app: Play Console knows it by this id.
+STAGING_PKG="com.duckduckgo.dev.android"
 APK_DIR="$REPO/app/build/outputs/apk/internal/debug"
 VERIFY_ROOT="$REPO/build/verify"
 STATE="$VERIFY_ROOT/state"
@@ -97,6 +101,13 @@ evidence_dir() {
 }
 # prove.py sets VERIFY_UI_LOG to the run's ui.log, so a failed run shows every device command and its exit code.
 uilog() { [[ -z "${VERIFY_UI_LOG:-}" ]] || printf '  %s -> %s\n' "$1" "$2" >> "$VERIFY_UI_LOG"; }
+# The app under test on the device: the one verify.sh last installed there (debug or staging), else the debug app.
+pkg() {
+  [[ -n "${VERIFY_PKG:-}" ]] && { echo "$VERIFY_PKG"; return; }
+  local rec="$STATE/dev/$(serial)/installed.json" p=""
+  [[ -f "$rec" ]] && p="$(jq -r '.pkg // empty' "$rec")"
+  echo "${p:-$DEBUG_PKG}"
+}
 a() { local rc=0; "$ADB" -s "$(serial)" "$@" || rc=$?; uilog "adb $*" "$rc"; return "$rc"; }
 
 # adb's own reason decides the advice: only a signing mismatch needs the user, since uninstalling deletes their data.
@@ -117,8 +128,10 @@ cmd_devices() {
   local any=0
   for s in $(online_serials); do
     any=1
-    local app="no app"
-    "$ADB" -s "$s" shell pm path "$PKG" >/dev/null 2>&1 && app="internal app installed"
+    local app="no app" apps=()
+    "$ADB" -s "$s" shell pm path "$DEBUG_PKG" >/dev/null 2>&1 && apps+=("internal")
+    "$ADB" -s "$s" shell pm path "$STAGING_PKG" >/dev/null 2>&1 && apps+=("staging")
+    (( ${#apps[@]} )) && app="$(IFS=+; echo "${apps[*]}") app installed"
     printf '  %-16s %-22s %-22s %s%s\n' "$s" "$(label "$s")" "$app" \
       "$( [[ "$s" == emulator-* ]] && echo emulator || echo physical)" \
       "$(grep -qx "$s" <<<"$sel" && echo ", selected" || true)"
@@ -247,7 +260,7 @@ PY
 
 file_sha256() { "${SHA256[@]}" "$1" | cut -d' ' -f1; }
 installed_sha256() {
-  local path; path="$(a shell pm path "${1:-$PKG}" 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -1 || true)"
+  local path; path="$(a shell pm path "${1:-$(pkg)}" 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -1 || true)"
   [[ -n "$path" ]] && a shell sha256sum "$path" | tr -d '\r' | cut -d' ' -f1
 }
 # Assembles the internal debug app in checkout $1 and prints the APK it produced. The auth properties
@@ -264,7 +277,12 @@ assemble() {
 }
 cmd_build() {
   use_jdk21
-  [[ "${1:-}" == "--base" ]] && { cmd_build_base "${2:?usage: verify.sh build --base <ref>, e.g. origin/develop}"; return; }
+  if [[ "${1:-}" == "--base" ]]; then
+    local ref="${2:?usage: verify.sh build --base <ref> [--staging <patch>], e.g. origin/develop}"
+    [[ "${3:-}" == "--staging" ]] && { cmd_build_base "$ref" "${4:?usage: verify.sh build --base <ref> --staging <patch>}"; return; }
+    cmd_build_base "$ref"; return
+  fi
+  [[ "${1:-}" == "--staging" ]] && { shift; cmd_build_staging "${1:?usage: verify.sh build --staging <subscriptions staging patch> [--with <extra.patch>]...}" "${@:2}"; return; }
   local source newest kept digest
   source="$(source_fingerprint)"
   newest="$(assemble "$REPO")"
@@ -276,43 +294,113 @@ cmd_build() {
 }
 # The "before" side of a comparison: builds <ref> in a worktree this tool owns. The worktree is moved
 # between base commits so later base builds are incremental, and APKs are kept per commit.
+# With a staging patch (build --base <ref> --staging <patch>) it builds the base's subscriptions staging app instead,
+# for comparing a change as a subscriber; that build has its own worktree, APK and record.
 cmd_build_base() {
-  local ref="$1" sha tree kept digest
+  local ref="$1" patch="${2:-}" sha tree kept digest record patch_sha=""
   sha="$(git -C "$REPO" rev-parse --verify "$ref^{commit}")" || die "unknown ref $ref (git fetch first for the latest)"
-  tree="$VERIFY_ROOT/base-worktree"; kept="$BUILDS/base-${sha:0:12}.apk"; mkdir -p "$BUILDS"
+  tree="$VERIFY_ROOT/base-worktree"; kept="$BUILDS/base-${sha:0:12}.apk"; record="$BUILDS/base.json"; mkdir -p "$BUILDS"
+  if [[ -n "$patch" ]]; then
+    [[ -f "$patch" ]] || die "no patch at $patch"
+    patch="$(cd "$(dirname "$patch")" && pwd)/$(basename "$patch")"; patch_sha="$(file_sha256 "$patch")"
+    tree="$VERIFY_ROOT/staging-base-worktree"; kept="$BUILDS/base-staging-${sha:0:12}-${patch_sha:0:8}.apk"
+    record="$BUILDS/base-staging.json"
+  fi
   if [[ ! -f "$kept" ]]; then
     if [[ -e "$tree/.git" ]]; then
-      # Nobody edits this worktree, so forcing the checkout can't lose work.
+      # Nobody edits this worktree, so forcing the checkout and cleaning it can't lose work.
       git -C "$tree" checkout -q --detach --force "$sha"
+      git -C "$tree" clean -fdq
     else
       git -C "$REPO" worktree add -q --detach "$tree" "$sha"
     fi
     git -C "$tree" submodule update -q --init --recursive
     [[ -f "$REPO/local.properties" ]] && cp "$REPO/local.properties" "$tree/local.properties"
+    if [[ -n "$patch" ]]; then
+      git -C "$tree" apply --whitespace=nowarn "$patch" \
+        || die "the staging patch doesn't apply to $ref (${sha:0:10}); pick a base the patch fits, or a newer patch"
+      grep -q "applicationId \"$STAGING_PKG\"" "$tree/app/build.gradle" || die "the patch didn't set applicationId $STAGING_PKG"
+    fi
     cp "$(assemble "$tree")" "$kept"
   fi
   digest="$(file_sha256 "$kept")"
   jq -n --arg base "$ref" --arg head "$sha" --arg apk "$kept" --arg sha256 "$digest" \
-    --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{base: $base, head: $head, apk: $apk, sha256: $sha256, built_at: $at}' \
-    > "$BUILDS/base.json"
-  echo "built base $ref (${sha:0:10}) as ${digest:0:16}"
+    --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg patch "$patch_sha" --arg name "$(basename "${patch:-none}")" --arg pkg "$STAGING_PKG" \
+    '{base: $base, head: $head, apk: $apk, sha256: $sha256, built_at: $at}
+     + (if $patch != "" then {pkg: $pkg, staging_patch: $patch, staging_patch_name: $name} else {} end)' \
+    | jq --argjson src "$( [[ -n "$patch" ]] && patch_source "$patch" || echo null)" 'if .staging_patch then . + {staging_patch_source: $src} else . end' > "$record"
+  echo "built base $ref (${sha:0:10})$([[ -n "$patch" ]] && echo " subscriptions staging") as ${digest:0:16}"
+}
+# The subscriptions staging app: this checkout's source (uncommitted changes included) plus the staging patch from
+# Asana task 1210448620621729, built in a worktree this tool owns so the patch never touches the user's checkout.
+# The patch changes the applicationId to com.duckduckgo.dev.android, so it installs beside the debug app.
+cmd_build_staging() {
+  local patch="$1" tree source sha digest kept rel extras=() e; shift
+  # --with <patch>: a verification-only change on top (kept outside the repo, e.g. fake-entitlements.patch). The build record
+  # names it, so the evidence never reads as a plain staging build.
+  while (( $# )); do
+    [[ "$1" == "--with" && -f "${2:-}" ]] || die "usage: verify.sh build --staging <patch> [--with <extra.patch>]..."
+    extras+=("$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"); shift 2
+  done
+  [[ -f "$patch" ]] || die "no patch at $patch (download the pinned one from https://app.asana.com/1/137249556945/project/1200163258163052/task/1210448620621729)"
+  patch="$(cd "$(dirname "$patch")" && pwd)/$(basename "$patch")"
+  source="$(source_fingerprint)"; sha="$(jq -r .head <<<"$source")"
+  tree="$VERIFY_ROOT/staging-worktree"; mkdir -p "$BUILDS"
+  if [[ -e "$tree/.git" ]]; then
+    # Nobody edits this worktree, so forcing it back to a clean HEAD can't lose work. Ignored files
+    # (build outputs) stay, so later staging builds are incremental.
+    git -C "$tree" checkout -q --detach --force "$sha"
+    git -C "$tree" clean -fdq
+  else
+    git -C "$REPO" worktree add -q --detach "$tree" "$sha"
+  fi
+  git -C "$tree" submodule update -q --init --recursive
+  [[ -f "$REPO/local.properties" ]] && cp "$REPO/local.properties" "$tree/local.properties"
+  # Carry the checkout's uncommitted and untracked changes over, outside the agent tooling folders.
+  local ex=(":(exclude).claude" ":(exclude).agents" ":(exclude).codex")
+  git -C "$REPO" diff HEAD --binary -- . "${ex[@]}" > "$tree.local.diff"
+  [[ -s "$tree.local.diff" ]] && { git -C "$tree" apply --whitespace=nowarn "$tree.local.diff" || die "couldn't carry the checkout's uncommitted changes into $tree"; }
+  rm -f "$tree.local.diff"
+  while IFS= read -r -d '' rel; do mkdir -p "$tree/$(dirname "$rel")"; cp "$REPO/$rel" "$tree/$rel"; done \
+    < <(git -C "$REPO" ls-files -z --others --exclude-standard -- . "${ex[@]}")
+  git -C "$tree" apply --whitespace=nowarn "$patch" \
+    || die "the staging patch doesn't apply to $(git -C "$REPO" rev-parse --short HEAD); get the latest pinned patch from the Asana task, or ask the subscriptions team"
+  grep -q "applicationId \"$STAGING_PKG\"" "$tree/app/build.gradle" \
+    || die "the patch didn't set applicationId $STAGING_PKG; it isn't the subscriptions staging patch this tool expects"
+  for e in ${extras[@]+"${extras[@]}"}; do git -C "$tree" apply --whitespace=nowarn "$e" || die "$(basename "$e") doesn't apply on top of the staging patch"; done
+  kept="$(assemble "$tree")"
+  digest="$(file_sha256 "$kept")"; cp "$kept" "$BUILDS/staging-${digest:0:16}.apk"
+  python3 -I -c 'import json,sys; r=json.loads(sys.argv[1]); r.update(apk=sys.argv[2], sha256=sys.argv[3], built_at=sys.argv[4], pkg=sys.argv[5], staging_patch=sys.argv[6], staging_patch_name=sys.argv[7]); print(json.dumps(r))' \
+    "$source" "$BUILDS/staging-${digest:0:16}.apk" "$digest" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STAGING_PKG" \
+    "$(file_sha256 "$patch")" "$(basename "$patch")" | jq --argjson src "$(patch_source "$patch")" \
+    --argjson extra "$(for e in ${extras[@]+"${extras[@]}"}; do basename "$e"; done | jq -R . | jq -s .)" \
+    '. + {staging_patch_source: $src} + (if ($extra | length) > 0 then {extra_patches: $extra} else {} end)' > "$BUILDS/staging.json"
+  echo "built subscriptions staging ${digest:0:16} ($STAGING_PKG) from $(git -C "$REPO" rev-parse --short HEAD) + $(basename "$patch")$(for e in ${extras[@]+"${extras[@]}"}; do printf ' + %s' "$(basename "$e")"; done)"
 }
 cmd_install() {
   local record apk want s; record="$BUILDS/build.json"
   [[ "${1:-}" == "--apk" ]] && { cmd_install_apk "${2:?usage: verify.sh install --apk <path>}"; return; }
-  if [[ "${1:-}" == "--base" ]]; then
+  if [[ "${1:-}" == "--base" && "${2:-}" == "--staging" ]]; then
+    record="$BUILDS/base-staging.json"
+    [[ -f "$record" ]] || die "no staging base build: run verify.sh build --base <ref> --staging <patch>"
+  elif [[ "${1:-}" == "--base" ]]; then
     record="$BUILDS/base.json"
     [[ -f "$record" ]] || die "no base build: run verify.sh build --base <ref>"
+  elif [[ "${1:-}" == "--staging" ]]; then
+    record="$BUILDS/staging.json"
+    [[ -f "$record" ]] || die "no staging build: run verify.sh build --staging <patch>"
+    [[ "$(jq -r .fingerprint "$record")" == "$(source_fingerprint | jq -r .fingerprint)" ]] || die "stale staging build: the source changed since verify.sh build --staging; build again"
   else
     [[ -f "$record" ]] || die "no recorded build: run verify.sh build"
     [[ "$(jq -r .fingerprint "$record")" == "$(source_fingerprint | jq -r .fingerprint)" ]] || die "stale build: the source changed since verify.sh build; build again"
   fi
   apk="$(jq -r .apk "$record")"; want="$(jq -r .sha256 "$record")"; s="$(serial)"
+  export VERIFY_PKG; VERIFY_PKG="$(jq -r --arg d "$DEBUG_PKG" '.pkg // $d' "$record")"
   adb_install "$apk"
   [[ "$(installed_sha256)" == "$want" ]] || die "the installed APK doesn't match the one just installed"
-  jq --arg serial "$s" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + {serial: $serial, installed_at: $at}' "$record" > "$(dstate "$s")/installed.json"
-  a shell am force-stop "$PKG"
-  echo "installed ${want:0:16}$(jq -r 'if .base then " (base \(.base), \(.head[0:10]))" else "" end' "$record") on $s"
+  jq --arg serial "$s" --arg pkg "$VERIFY_PKG" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '. + {serial: $serial, pkg: $pkg, installed_at: $at}' "$record" > "$(dstate "$s")/installed.json"
+  a shell am force-stop "$(pkg)"
+  echo "installed ${want:0:16}$(jq -r 'if .base then " (base \(.base), \(.head[0:10])\(if .staging_patch then ", subscriptions staging" else "" end))" elif .staging_patch then " (subscriptions staging, \(.pkg))" else "" end' "$record") on $s"
 }
 # An APK this tool didn't build, such as one from CI. Its record has the hash and no source, so doctor and the
 # evidence say the app under test isn't a build of this checkout.
@@ -321,11 +409,12 @@ cmd_install_apk() {
   [[ -f "$apk" ]] || die "no APK at $apk"
   apk="$(cd "$(dirname "$apk")" && pwd)/$(basename "$apk")"
   digest="$(file_sha256 "$apk")"; s="$(serial)"
+  export VERIFY_PKG="$DEBUG_PKG"
   adb_install "$apk"
-  [[ "$(installed_sha256)" == "$digest" ]] || die "the installed $PKG isn't this APK: it must be an internal debug build ($PKG)"
+  [[ "$(installed_sha256)" == "$digest" ]] || die "the installed $(pkg) isn't this APK: it must be an internal debug build ($(pkg))"
   jq -n --arg apk "$apk" --arg sha256 "$digest" --arg serial "$s" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     '{external: true, apk: $apk, sha256: $sha256, serial: $serial, installed_at: $at}' > "$(dstate "$s")/installed.json"
-  a shell am force-stop "$PKG"
+  a shell am force-stop "$(pkg)"
   echo "installed external APK ${digest:0:16} on $s: not a build of this source, and the evidence says so"
 }
 
@@ -356,6 +445,11 @@ cmd_doctor() {
   if [[ ! -f "$rec" ]]; then echo "FAIL nothing installed by verify.sh on this device: run verify.sh build, then verify.sh install"; ok=0
   elif [[ "$(installed_sha256)" != "$(jq -r .sha256 "$rec")" ]]; then echo "FAIL the app on the device isn't the APK verify.sh installed; install again"; ok=0
   elif [[ "$(jq -r '.external // false' "$rec")" == "true" ]]; then echo "PASS installed app is an external APK ($(jq -r '.sha256[0:16]' "$rec")), not a build of this source: the evidence marks it external"
+  elif [[ "$(jq -r '.base // empty' "$rec")" != "" && "$(jq -r '.staging_patch // empty' "$rec")" != "" ]]; then echo "PASS installed app is the subscriptions staging base build of $(jq -r '.base' "$rec") ($(jq -r '.head[0:10]' "$rec")), not this checkout: a before run"
+  elif [[ "$(jq -r '.staging_patch // empty' "$rec")" != "" && "$(jq -r .fingerprint "$rec")" == "$(source_fingerprint | jq -r .fingerprint)" ]]; then
+    echo "PASS installed app is the subscriptions staging build of the current source ($(jq -r '.pkg' "$rec"), $(jq -r '.sha256[0:16]' "$rec"), $(jq -r '.head[0:10]' "$rec") + patch $(jq -r '.staging_patch_name' "$rec"))"
+    [[ "$(jq -r '.extra_patches // [] | length' "$rec")" == 0 ]] || echo "INFO verification-only patches in this build: $(jq -r '.extra_patches | join(", ")' "$rec") (the evidence must say so)"
+    echo "INFO staging talks to the staging subscription, auth and VPN backends; purchases go through Google Play's sandbox (features/subscriptions.md)"
   elif [[ "$(jq -r '.base // empty' "$rec")" != "" ]]; then echo "PASS installed app is the base build of $(jq -r '.base' "$rec") ($(jq -r '.head[0:10]' "$rec")), not this checkout: a before run"
   elif [[ "$(jq -r .fingerprint "$rec")" != "$(source_fingerprint | jq -r .fingerprint)" ]]; then echo "FAIL stale build: the source changed since it was built; build and install again"; ok=0
   else echo "PASS installed app is the build of the current source ($(jq -r '.sha256[0:16]' "$rec"), $(jq -r '.head[0:10]' "$rec")$(jq -r 'if .dirty then " + uncommitted changes" else "" end' "$rec"))"; fi
@@ -385,8 +479,11 @@ layout_json() {
 # Captured first so an empty layout returns non-zero instead of handing layout.py empty input.
 lp() { local j; j="$(layout_json)" || return 1; printf '%s' "$j" | python3 -I "$HERE/layout.py" "$@"; }
 
+# A selector with an unknown kind would make every lookup fail as "not on screen", so wait would poll it until
+# its timeout; reject it before reading the screen.
+check_sel() { [[ "$1" =~ ^(id|text|text~|desc|desc~):.+ ]] || die "bad selector '$1': use id:X, text:X, text~:X, desc:X or desc~:X"; }
 # Parses "<selector> [--index N]" into SEL and IDX.
-sel_index() { SEL="${1:?a selector: id:X, text:X, text~:X, desc:X or desc~:X}"; IDX=1; [[ "${2:-}" == "--index" ]] && IDX="${3:?--index needs a number}"; true; }
+sel_index() { SEL="${1:?a selector: id:X, text:X, text~:X, desc:X or desc~:X}"; check_sel "$SEL"; IDX=1; [[ "${2:-}" == "--index" ]] && IDX="${3:?--index needs a number}"; true; }
 
 cmd_tap() {
   sel_index "$@"; local xy
@@ -451,7 +548,7 @@ cmd_where() {
   # API 31 prints no topResumedActivity line, only mResumedActivity.
   top="$( { grep -m1 'topResumedActivity' <<<"$dump" || grep -m1 'mResumedActivity' <<<"$dump"; } \
     | grep -o '[A-Za-z0-9_.]*/[A-Za-z0-9_.$]*' | head -1 || true)"
-  if [[ "${top%%/*}" == "$PKG" ]]; then echo "${top##*.}"; else echo "-"; fi
+  if [[ "${top%%/*}" == "$(pkg)" ]]; then echo "${top##*.}"; else echo "-"; fi
 }
 
 # assert visible|not-visible <selector> [--index N], assert text <selector> <expected>, assert where <Activity>.
@@ -471,6 +568,7 @@ cmd_assert() {
 
 cmd_wait() {
   local selector="${1:?usage: verify.sh wait <selector> [secs]}" secs="${2:-20}" end
+  check_sel "$selector"
   end=$((SECONDS + secs))
   while (( SECONDS < end )); do
     lp find "$selector" >/dev/null 2>&1 && { echo "visible: $selector"; return; }
@@ -553,16 +651,16 @@ cmd_record() {
 # Brings the app to the front through its launcher icon, as a user does. Debug builds have a second
 # launcher entry (LeakCanary's "Leaks"), so start the browser's own one by name rather than with monkey.
 cmd_launch() {
-  a shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$PKG/com.duckduckgo.app.launch.Launcher" >/dev/null 2>&1
+  a shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$(pkg)/com.duckduckgo.app.launch.Launcher" >/dev/null 2>&1
   # The launcher entry is a short-lived "Launcher" activity that hands over to the browser.
   local i at; for i in $(seq 1 20); do at="$(cmd_where)"; [[ "$at" != "-" && "$at" != "Launcher" ]] && { echo "app in front: $at"; return; }; sleep 1; done
   die "the app did not come to the front"
 }
-cmd_restart() { a shell am force-stop "$PKG"; cmd_launch; }
+cmd_restart() { a shell am force-stop "$(pkg)"; cmd_launch; }
 
 # Opens a URL in the app the way another app's link does (setup, not the step under test).
 cmd_open() {
-  a shell am start -a android.intent.action.VIEW -d "${1:?usage: verify.sh open <url>}" -p "$PKG" >/dev/null
+  a shell am start -a android.intent.action.VIEW -d "${1:?usage: verify.sh open <url>}" -p "$(pkg)" >/dev/null
   echo "opened $1"
 }
 
@@ -655,8 +753,8 @@ cmd_probe() {
 # cover onboarding, and takes the internal build's Skip Onboarding. Only on an emulator this run booted.
 cmd_reset() {
   owned "$(serial)" || die "reset clears app data; this device is not an emulator this run booted, so ask the user first"
-  a shell pm clear "$PKG" >/dev/null || die "couldn't clear the app's data"
-  a shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+  a shell pm clear "$(pkg)" >/dev/null || die "couldn't clear the app's data"
+  a shell pm grant "$(pkg)" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
   cmd_launch >/dev/null
   cmd_wait id:skipOnboardingButton 30 >/dev/null || die "onboarding didn't show Skip Onboarding"
   cmd_tap id:skipOnboardingButton >/dev/null
@@ -668,8 +766,8 @@ cmd_reset() {
 # Needs Developer Settings > Web Content Debugging on.
 cdp_port() {
   local s pid sock port d; s="$(serial)"; d="$(dstate "$s")"
-  pid="$(a shell pidof "$PKG" | tr -d '\r')"
-  [[ -n "$pid" ]] || die "$PKG is not running on $s"
+  pid="$(a shell pidof "$(pkg)" | tr -d '\r')"
+  [[ -n "$pid" ]] || die "$(pkg) is not running on $s"
   sock="webview_devtools_remote_$pid"
   a shell cat /proc/net/unix | grep -q "@$sock" \
     || die "no $sock socket: enable web content debugging (SKILL.md, Web content) and load a page"
@@ -692,7 +790,7 @@ web_point() {
   [[ "$rect" != "null" ]] || die "no element for selector: $selector"
   # android layout drops the WebView's id once it lists the page's own content, so its position comes
   # from uiautomator, which keeps the class: the outermost android.webkit.WebView of the app.
-  wv="$(a exec-out uiautomator dump /dev/tty 2>/dev/null | grep -o "<node [^>]*class=\"android.webkit.WebView\" package=\"$PKG\"[^>]*>" \
+  wv="$(a exec-out uiautomator dump /dev/tty 2>/dev/null | grep -o "<node [^>]*class=\"android.webkit.WebView\" package=\"$(pkg)\"[^>]*>" \
     | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]' | grep -o '[0-9]*,[0-9]*' | tr ',' ' ')"
   [[ -n "$wv" ]] || die "no WebView on screen (or uiautomator was killed by another UI-automation client)"
   jq -rn --argjson r "$rect" --arg wv "$wv" '($wv | split(" ") | map(tonumber)) as $b | "\(($b[0] + $r.x * $r.dpr) | round) \(($b[1] + $r.y * $r.dpr) | round)"'
@@ -710,6 +808,256 @@ cmd_web() {
     *) die "usage: verify.sh web targets | eval '<js>' [url-regex] | tap '<css selector>' | type '<text>'" ;;
   esac
 }
+
+# --- Subscription state on the staging app (features/subscriptions.md, Screens) ---------------------------------
+# A layout read costs seconds on a phone, so these read each screen once (snap), resolve every target from that
+# snapshot, and wait for dialogs and screen changes through dumpsys (about 0.1 s) instead of re-reading the layout.
+
+SNAP=""
+snap() { SNAP="$(layout_json)"; }
+in_snap() { printf '%s' "$SNAP" | python3 -I "$HERE/layout.py" find "$1" 1 2>/dev/null; }
+snap_text() { printf '%s' "$SNAP" | python3 -I "$HERE/layout.py" text "$1" 2>/dev/null; }
+tap_snap() { local xy; xy="$(in_snap "$1")" || die "not on screen: $1"; a shell input tap $xy; }
+focus() { a shell dumpsys window | tr -d '\r' | sed -n 's/.*mCurrentFocus=Window{\([0-9a-f]*\) u0 \([^ }]*\).*/\1 \2/p' | head -1; }
+# Waits until the focused window differs from $1 (a dialog, popup or another screen took focus).
+focus_change() {
+  local old="$1" secs="${2:-15}" f end=$((SECONDS + ${2:-15}))
+  while (( SECONDS < end )); do f="$(focus)"; [[ -n "$f" && "$f" != "$old" ]] && { sleep 0.4; return 0; }; sleep 0.25; done
+  return 1
+}
+await_where() { local want="$1" end=$((SECONDS + ${2:-15})); while (( SECONDS < end )); do [[ "$(cmd_where)" == "$want" ]] && return 0; sleep 0.3; done; return 1; }
+# Scrolls Settings until one of the selectors is on screen and sets FOUND to the first that is (no subshell, so
+# SNAP stays the screen it was found on). Down first: the
+# subscription section sits below the fold, and a Settings screen returned to keeps its scroll position.
+scan() {
+  local dir sel i; FOUND=""
+  for dir in up down; do
+    for i in 1 2 3 4; do
+      snap; for sel in "$@"; do in_snap "$sel" >/dev/null && { FOUND="$sel"; return 0; }; done
+      cmd_scroll "$dir" >/dev/null
+    done
+  done
+  return 1
+}
+# Some subscription dialogs ignore back ("Subscription Not Found"): close one with its dismiss button.
+close_dialog() {
+  snap 2>/dev/null || return 1
+  in_snap id:textAlertDialogTitle >/dev/null || return 1
+  local b; for b in "text:Cancel" "text:OK" "text:Not Now"; do in_snap "$b" >/dev/null && { tap_snap "$b"; sleep 0.5; return 0; }; done
+  return 1
+}
+goto_settings() {
+  local at i
+  for i in 1 2 3 4 5; do
+    at="$(cmd_where)"
+    case "$at" in
+      SettingsActivity) return 0 ;;
+      BrowserActivity) break ;;
+      -) cmd_launch >/dev/null ;;
+      *) close_dialog || cmd_key back; sleep 0.5 ;;
+    esac
+  done
+  [[ "$(cmd_where)" == SettingsActivity ]] && return 0
+  [[ "$(cmd_where)" == BrowserActivity ]] || die "couldn't get back to the browser (at $(cmd_where))"
+  # Prompts can cover the toolbar on launch (VPN disconnected due to expired subscription, default browser);
+  # dismiss them the way a user does before looking for the menu.
+  local menu="" tries b
+  for tries in 1 2 3 4; do
+    snap
+    for b in id:inputModeWidgetNavMenu id:browserMenuImageView id:browserMenu; do in_snap "$b" >/dev/null && { menu="$b"; break; }; done
+    [[ -n "$menu" ]] && break
+    for b in "text:Dismiss" "text:Not Now" "text:Cancel" "text:OK"; do in_snap "$b" >/dev/null && { tap_snap "$b"; sleep 1; break; }; done
+  done
+  [[ -n "$menu" ]] || die "no browser menu on screen, and no prompt to dismiss (take a shot to see what covers it)"
+  local f; f="$(focus)"; tap_snap "$menu"; focus_change "$f" 5 || true
+  snap; tap_snap id:settingsMenuItem
+  await_where SettingsActivity 10 || die "Settings didn't open"
+  sleep 0.5
+}
+subs_state() {
+  goto_settings
+  scan id:subscriptionGet id:subscriptionSettingContainer || die "no DuckDuckGo Subscription section in Settings"
+  if [[ "$FOUND" == id:subscriptionGet ]]; then echo unsubscribed; return; fi
+  if printf '%s' "$SNAP" | grep -q 'subscription expired'; then echo expired; return; fi
+  tap_snap id:subscriptionSettingContainer
+  await_where SubscriptionSettingsActivity 10 || die "Subscription Settings didn't open"
+  local tier="" end=$((SECONDS + 10)); while (( SECONDS < end )) && [[ -z "$tier" ]]; do snap; tier="$(snap_text tierName)"; done
+  echo "subscribed ${tier:-UNKNOWN}"
+}
+subs_remove() {
+  local st; st="$(subs_state)"
+  [[ "$st" == unsubscribed ]] && { echo "already unsubscribed"; return; }
+  [[ "$(cmd_where)" == SubscriptionSettingsActivity ]] || { scan id:subscriptionSettingContainer; tap_snap id:subscriptionSettingContainer; await_where SubscriptionSettingsActivity 10 || die "Subscription Settings didn't open"; }
+  local i f; for i in 1 2 3 4; do snap; in_snap "text:Remove From This Device" >/dev/null && break; cmd_scroll up >/dev/null; done
+  f="$(focus)"; tap_snap "text:Remove From This Device"
+  focus_change "$f" 10 || die "the Remove dialog didn't open"
+  snap; tap_snap "text:Remove Subscription"
+  await_where SettingsActivity 15 || die "Remove didn't return to Settings"
+  scan id:subscriptionGet id:subscriptionSettingContainer; [[ "$FOUND" == id:subscriptionGet ]] || die "still subscribed after Remove"
+  echo "unsubscribed (was: $st)"
+}
+subs_restore() {
+  local st; st="$(subs_state)"
+  case "$st" in subscribed*) echo "already $st"; return ;; expired) die "the subscription expired: Restore can't bring it back; run subs remove, then subs buy" ;; esac
+  scan id:subscriptionRestore || die "no I Have a Subscription row"; tap_snap id:subscriptionRestore
+  await_where RestoreSubscriptionActivity 10 || die "I Have a Subscription didn't open"
+  local f; snap; f="$(focus)"; tap_snap "text:Restore Purchase"
+  focus_change "$f" 40 || die "no answer from Restore Purchase after 40 s"
+  snap; local msg; msg="$(snap_text textAlertDialogMessage)"
+  [[ "$msg" == *restored* ]] || { close_dialog || true; die "Restore Purchase said: ${msg:-nothing readable} (expired or no purchase on this Google account: subs buy)"; }
+  tap_snap "text:OK"
+  local i; for i in 1 2 3 4; do sleep 1; [[ "$(cmd_where)" == SettingsActivity ]] && break; cmd_key back; done
+  st="$(subs_state)"; [[ "$st" == subscribed* ]] || die "after Restore the app is $st"
+  echo "$st (restored)"
+}
+# Buys a monthly plan (plus or pro) through Google Play's sandbox. Stops before paying unless Play shows its test card.
+web_wait_text() { local i; for i in $(seq 30); do [[ "$(cmd_web eval "document.body.innerText.includes(\"$1\")" 2>/dev/null)" == true ]] && return 0; sleep 1; done; return 1; }
+# Waits for the page to show any of the labels and prints the first one it shows.
+web_wait_any() {
+  local labels i hit; labels="$(printf '%s\n' "$@" | jq -R . | jq -sc .)"
+  for i in $(seq 30); do
+    hit="$(cmd_web eval "(() => { const t = document.body.innerText; return $labels.find(l => t.includes(l)) || \"\"; })()" 2>/dev/null | tr -d '"')"
+    [[ -n "$hit" ]] && { echo "$hit"; return 0; }
+    sleep 1
+  done
+  return 1
+}
+web_tap_button() {
+  cmd_web eval "(() => { const b = [...document.querySelectorAll(\"button\")].find(b => b.innerText.trim() == \"$1\"); if (!b) return false; b.setAttribute(\"data-verify\", \"target\"); return true; })()" | grep -q true \
+    || die "no \"$1\" button on $(cmd_web eval 'location.pathname' 2>/dev/null)"
+  cmd_web tap '[data-verify=target]' >/dev/null
+  cmd_web eval 'document.querySelector("[data-verify=target]")?.removeAttribute("data-verify"); 1' >/dev/null 2>&1 || true
+}
+# On Google Play's sheet (it has focus): checks it shows the license tester's test card, confirms, dismisses the Play
+# Points offer, and returns once the app shows its result dialog, in PAYMSG. Never confirms with a real card.
+PAYMSG=""
+play_pay() {
+  local i sheet xy="" label end f
+  for i in $(seq 15); do
+    sheet="$(cmd_windows)"
+    for label in Subscribe Upgrade Update Change Confirm; do
+      xy="$(awk -F'\t' -v t="$label" '$2==t{print $1}' <<<"$sheet" | tail -1)"; [[ -n "$xy" ]] && break
+    done
+    [[ -n "$xy" ]] && break; sleep 1
+  done
+  [[ -n "$xy" ]] || die "no confirm button on Play's sheet; it showed: $(cut -f2 <<<"$sheet" | grep -v '^[0-9]$' | tr '\n' '|' | cut -c1-400)"
+  grep -q 'Test card, always approves' <<<"$sheet" \
+    || die "Play's sheet doesn't show the test card: this account isn't a license tester and would be charged; not paying"
+  a shell input tap $xy
+  end=$((SECONDS + 60)); PAYMSG=""
+  while (( SECONDS < end )); do
+    f="$(focus)"
+    if [[ "$f" == *com.android.vending* ]]; then
+      xy="$(cmd_windows 2>/dev/null | awk -F'\t' '$2=="Not now"{print $1}' | tail -1)"; [[ -n "$xy" ]] && a shell input tap $xy
+    elif [[ "$f" == *"$(pkg)"* ]]; then
+      snap 2>/dev/null || true; PAYMSG="$(snap_text textAlertDialogMessage)"; [[ -n "$PAYMSG" ]] && break
+    fi
+    sleep 1
+  done
+  [[ -n "$PAYMSG" ]] && in_snap "text:OK" >/dev/null && tap_snap "text:OK"
+  return 0
+}
+back_to_settings() { local i; for i in 1 2 3 4 5; do sleep 1; [[ "$(cmd_where)" == SettingsActivity ]] && return; cmd_key back; done; }
+# Plus to Pro in place, the way a Plus subscriber does it: Subscription Settings, Upgrade to Pro, Play charges the
+# prorated difference straight away (CHARGE_PRORATED_PRICE in SubscriptionWebViewViewModel).
+subs_upgrade() {
+  local st; st="$(subs_state)"
+  [[ "$st" == "subscribed PLUS" ]] || die "upgrade needs a live Plus subscription; the app is $st (subs buy plus first)"
+  local i; for i in 1 2 3; do snap; in_snap "text:Upgrade to Pro" >/dev/null && break; cmd_scroll up >/dev/null; done
+  tap_snap "text:Upgrade to Pro"
+  await_where SubscriptionsWebViewActivity 15 || die "Upgrade to Pro didn't open the plans page"
+  local btn="" end=$((SECONDS + 30))
+  while (( SECONDS < end )) && [[ -z "$btn" ]]; do
+    btn="$(cmd_web eval '(() => { const b = [...document.querySelectorAll("button")].map(b => b.innerText.trim()).find(t => /^(Upgrade|Subscribe|Switch).*Pro/.test(t)); return b || ""; })()' 2>/dev/null | tr -d '"')"
+    [[ -n "$btn" ]] || sleep 1
+  done
+  [[ -n "$btn" ]] || die "the Pro page showed no Upgrade or Subscribe button: $(cmd_web eval 'document.body.innerText.slice(0,300)' 2>/dev/null)"
+  cmd_web eval '(() => { const b = [...document.querySelectorAll("button")].find(b => b.innerText.includes("Monthly")); if (b) b.setAttribute("data-verify","monthly"); return !!b; })()' | grep -q true \
+    && { cmd_web tap '[data-verify=monthly]' >/dev/null; sleep 0.5; }
+  web_tap_button "$btn"
+  end=$((SECONDS + 30)); while (( SECONDS < end )); do [[ "$(focus)" == *com.android.vending* ]] && break; sleep 0.3; done
+  [[ "$(focus)" == *com.android.vending* ]] || die "Google Play's sheet didn't open after \"$btn\""
+  play_pay
+  back_to_settings
+  st="$(subs_state)"
+  [[ "$st" == "subscribed PRO" ]] || die "after upgrading the app is $st (dialog said: ${PAYMSG:-nothing})"
+  echo "$st (upgraded from Plus through \"$btn\"; app said: ${PAYMSG:-no dialog})"
+}
+subs_buy() {
+  local plan="${1:-plus}" label; case "$plan" in plus) label=Plus ;; pro) label=Pro ;; *) die "usage: verify.sh subs buy [plus|pro]" ;; esac
+  local st; st="$(subs_state)"
+  case "$st" in subscribed*) echo "already $st"; return ;; expired) die "the subscription expired: run subs remove first" ;; esac
+  scan id:subscriptionGet || die "no Subscribe row"; tap_snap id:subscriptionGet
+  await_where SubscriptionsWebViewActivity 15 || die "the paywall didn't open"
+  local i ok=""
+  for i in $(seq 30); do [[ "$(cmd_web eval 'document.querySelectorAll("button").length > 0' 2>/dev/null)" == true ]] && { ok=1; break; }; sleep 1; done
+  [[ -n "$ok" ]] || die "the paywall page didn't load"
+  cmd_web tap 'button' >/dev/null
+  # See Plans lands on Plus; Pro is one step further, through All Plans. An account eligible for a free trial sees
+  # trial labels on the same buttons.
+  local sub sel
+  sub="$(web_wait_any "Subscribe to Plus" "Start free trial")" || die "the plans page showed neither Subscribe to Plus nor Start free trial"
+  if [[ "$plan" == pro ]]; then
+    web_tap_button "See All Plans"
+    sel="$(web_wait_any "Select Pro" "Try Pro for free")" || die "All Plans showed neither Select Pro nor Try Pro for free"
+    web_tap_button "$sel"
+    sub="$(web_wait_any "Subscribe to Pro" "Start Free Trial")" || die "the Pro plan page showed neither Subscribe to Pro nor Start Free Trial"
+  fi
+  cmd_web eval '[...document.querySelectorAll("button")].find(b=>b.innerText.includes("Monthly")).setAttribute("data-verify","monthly"); 1' >/dev/null \
+    || die "couldn't find the Monthly button"
+  cmd_web tap '[data-verify=monthly]' >/dev/null; sleep 0.5
+  local f; f="$(focus)"; web_tap_button "$sub"
+  # While Play still owns a subscription on this account, the app recovers it instead of opening Play's sheet.
+  local end=$((SECONDS + 30)) g
+  while (( SECONDS < end )); do
+    g="$(focus)"; [[ "$g" == *com.android.vending* ]] && break
+    if [[ "$g" != "$f" ]]; then
+      snap 2>/dev/null || true
+      if [[ "$(snap_text textAlertDialogMessage)" == *recovered* ]]; then
+        tap_snap "text:OK"
+        for i in 1 2 3 4; do sleep 1; [[ "$(cmd_where)" == SettingsActivity ]] && break; cmd_key back; done
+        st="$(subs_state)"; [[ "$st" == subscribed* ]] || die "after recovering the purchase the app is $st"
+        # A Google account holds one live test subscription: asking for the other tier recovers this one instead.
+        [[ "$st" == "subscribed $(tr a-z A-Z <<<"$label")" ]] \
+          || die "asked for $label, but Play already has a live ${st#subscribed } subscription on this account and the app recovered it (now $st). Test subscriptions lapse 35 to 50 minutes after purchase; buy $label after that, or from Plus use subs upgrade"
+        echo "$st (recovered the purchase Play already had; nothing bought)"; return
+      fi
+      f="$g"
+    fi
+    sleep 0.3
+  done
+  [[ "$(focus)" == *com.android.vending* ]] || die "Google Play's purchase sheet didn't open"
+  play_pay
+  [[ "$PAYMSG" == *successful* ]] || die "purchase didn't confirm: ${PAYMSG:-no dialog within 60 s}"
+  back_to_settings
+  st="$(subs_state)"; [[ "$st" == subscribed* ]] || die "after the purchase the app is $st"
+  [[ "$st" == "subscribed $(tr a-z A-Z <<<"$label")" ]] || die "bought $label but the app reports $st"
+  echo "$st (bought monthly $label through \"$sub\", sandbox)"
+}
+# Verification only, and only in a build made with --with fake-entitlements.patch (not in the repo): adds a product the
+# backend didn't grant (pir) on top of the real subscription, or turns that off. Restarts the app to apply it.
+subs_fake() {
+  local what="${1:?usage: verify.sh subs fake pir|off}"
+  jq -e '.extra_patches // [] | index("fake-entitlements.patch")' "$(dstate "$(serial)")/installed.json" >/dev/null 2>&1 \
+    || die "the installed build has no fake-entitlements.patch: build --staging <patch> --with <path to fake-entitlements.patch>"
+  case "$what" in pir) a shell setprop debug.ddg.fake_entitlements pir ;; off) a shell setprop debug.ddg.fake_entitlements "''" ;; *) die "usage: verify.sh subs fake pir|off" ;; esac
+  cmd_restart >/dev/null
+  echo "fake entitlements: $what (verification only; evidence must say so)"
+}
+cmd_subs() {
+  [[ "$(pkg)" == "$STAGING_PKG" ]] || die "subs drives the staging app; run verify.sh install --staging first"
+  case "${1:-}" in
+    state) subs_state ;; remove) subs_remove ;; restore) subs_restore ;; buy) subs_buy "${2:-plus}" ;; upgrade) subs_upgrade ;; fake) subs_fake "${2:-}" ;;
+    *) die "usage: verify.sh subs state | buy [plus|pro] | upgrade | remove | restore | fake pir|off" ;;
+  esac
+}
+
+# The subscriptions staging patch from its Asana task: staging_patch.py picks the one of the pinned comment from the
+# agent's connector output (--listing, --stories) or, without it, lists the task with ASANA_ACCESS_TOKEN or the Keychain.
+cmd_staging_patch() { python3 -I "$HERE/staging_patch.py" --out "$VERIFY_ROOT/staging-patches" "$@"; }
+
+# Records where a patch came from when staging_patch.py left a <patch>.source.json beside it.
+patch_source() { [[ -f "$1.source.json" ]] && cat "$1.source.json" || echo null; }
 
 # The SDK this tool found, so prove.py runs the same adb.
 cmd_sdk() { echo "$SDK"; }
@@ -739,12 +1087,16 @@ cmd_cleanup() {
 }
 
 case "${1:-}" in
-  devices|use|on|each|boot|build|install|doctor|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|sdk|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
+  staging-patch) shift; cmd_staging_patch "$@" ;;
+  devices|use|on|each|boot|build|install|doctor|subs|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|sdk|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
   *) cat >&2 <<EOF
 usage: verify.sh devices                      attached devices and AVDs on this machine
        verify.sh use <serial>...              choose the device(s) to verify on
        verify.sh boot [<avd>]                 start a user AVD, or the fallback when there are none
-       verify.sh build [--base <ref>] | install [--base | --apk <path>] | doctor | cleanup
+       verify.sh build [--base <ref>] [--staging <patch>] | install [--base] [--staging] | install --apk <path>
+       verify.sh staging-patch [--listing <attachments.json> --stories <stories.json>]   download the pinned subscriptions staging patch
+       verify.sh subs state|buy [plus|pro]|upgrade|remove|restore   subscription state on the staging app (features/subscriptions.md)
+       verify.sh doctor | cleanup
        verify.sh each <command>...            run a command on every selected device
        verify.sh on <serial> <command>...     run a command on one selected device
    drive (android layout + adb):

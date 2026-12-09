@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Ak chcete získať prístup k službe Sync &amp; Backup, odomknite zariadenie.</string>
     <string name="sync_biometric_prompt_title">Služba Sync &amp; Backup je uzamknutá</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Synchronizujte a zálohujte svoje heslá</string>
-    <string name="syncPromoSubtitlePasswords">Účet nie je potrebný. End-to-end šifrovanie znamená, že nikto okrem vás nevidí vaše heslá, dokonca ani my.</string>
-
-    <string name="syncPromoTitleBookmarks">Synchronizujte a zálohujte svoje záložky</string>
-    <string name="syncPromoSubtitleBookmarks">Účet nie je potrebný. Šifrovanie end-to-end znamená, že vaše záložky nevidí nikto okrem vás, dokonca ani my.</string>
-
-    <string name="syncPromoPrimaryButton">Nastavenie synchronizácie</string>
-    <string name="syncPromoSecondaryButton">Nie, ďakujem</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Získajte DuckDuckGo v iných zariadeniach</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Získajte DuckDuckGo na iných zariadeniach na synchronizáciu s týmto</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Prepnutie synchronizácie</string>
     <string name="sync_dialog_switch_account_secondary_button">Zrušiť</string>
     <string name="sync_dialog_switch_account_description">Toto zariadenie je už synchronizované. Naozaj ho že chceš synchronizovať s inou zálohou alebo zariadením? Prepínanie neodstráni žiadne údaje, ktoré už boli synchronizované s týmto zariadením.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Synchronizuj záložky medzi zariadeniami</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Skryť</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Získajte prehliadač pre desktop PC</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Ak chceš nastaviť službu Sync &amp; Backup, odomkni zariadenie.</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Pristupuj k svojim heslám na mobile aj počítači.</string>
     <string name="sync_passwords_import_promo_title_label">Pristupuj k svojim heslám na mobile aj počítači.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_passwords_import_promo_title_toggle">Synchronizuj a zálohuj svoje heslá na mobile a počítači pomocou Sync &amp; Backup</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Maj prístup k svojim záložkám na mobile aj v počítači.</string>
     <string name="sync_bookmarks_import_promo_title_label">Maj prístup k svojim záložkám na mobile aj v počítači.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Synchronizuj a zálohuj svoje záložky na mobile a počítači pomocou Sync &amp; Backup</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Synchronizuj a zálohuj svoje záložky pomocou Sync &amp; Backup</string>
     <string name="sync_bookmarks_promo_message">Šifrované end-to-end. Nikto nevidí tvoje záložky, dokonca ani my.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Chceš synchronizovať záložky aj s aplikáciou pre počítač?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Synchronizuj a zálohuj svoje heslá pomocou Sync &amp; Backup</string>
     <string name="sync_passwords_promo_message">End-to-end šifrovanie znamená, že tvoje heslá nevidí nikto okrem teba, dokonca ani my.</string>
     <string name="sync_passwords_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Chceš synchronizovať heslá aj s aplikáciou pre počítač?</string>

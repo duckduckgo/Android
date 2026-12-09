@@ -146,6 +146,9 @@ interface NativeInputWidget {
     /** Fired when the user asks to start using the weekly allowance (→ submitStartUsingWeeklyLimitAction). */
     var onStartUsingWeeklyLimit: (() -> Unit)?
 
+    /** Fired when a footer asks the page to open the default model setting (→ submitOpenSettingsAction on the Default AI Model picker). */
+    var onDefaultModelSettingsRequested: (() -> Unit)?
+
     var onCustomizeResponsesClicked: (() -> Unit)?
     val isModelMenuVisible: Boolean
 
@@ -205,12 +208,13 @@ interface NativeInputWidget {
     fun configureContextual(tabId: String)
     fun configureForEdit(sessionId: String)
     fun setFooterSuppressed(suppressed: Boolean)
-    fun adoptEditAttachments(images: List<SubmittedImage>, files: List<SubmittedFile>)
+    fun adoptEditAttachments(images: List<SubmittedImage>, files: List<SubmittedFile>, pastedTexts: List<String>)
     fun isWidgetBottom(): Boolean
     fun setWidgetPosition(isBottom: Boolean)
     fun setWidgetRootView(view: View)
 
     fun getTextSelectionsJson(): JSONArray?
+    fun getPastedTextsJson(): JSONArray?
     fun addAttachments(tabId: String, textSelection: String?, files: List<Uri>)
 
     /**
@@ -340,6 +344,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     private var isStreaming: Boolean = false
     private var attachmentLimitExceeded: Boolean = false
     private var hasStandaloneAttachments: Boolean = false
+    private var hasUploadAttachments: Boolean = false
 
     // Set by the manager; the toggle-row back arrow is the inverse of this (fills in while the nav bar is hidden).
     private var navBarVisible: Boolean = false
@@ -363,6 +368,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     override var onInputFocusChanged: ((focused: Boolean) -> Unit)? = null
     override var onChangeModelSubmitted: ((modelId: String) -> Unit)? = null
     override var onStartUsingWeeklyLimit: (() -> Unit)? = null
+    override var onDefaultModelSettingsRequested: (() -> Unit)? = null
     override var onCustomizeResponsesClicked: (() -> Unit)? = null
     override var onImageClick: (() -> Unit)? = null
     override var onVoiceSearchClick: (() -> Unit)? = null
@@ -405,6 +411,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // applied by applyPendingAttachmentState().
     private var pendingAdoptedImages: List<SubmittedImage> = emptyList()
     private var pendingAdoptedFiles: List<SubmittedFile> = emptyList()
+    private var pendingAdoptedPastedTexts: List<String> = emptyList()
 
     // True when this widget instance hosts the contextual sheet. Set in configureContextual();
     // never reset. Used to prevent the shared per-tab NativeInputStateProvider from leaking
@@ -1536,6 +1543,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun getTextSelectionsJson(): JSONArray? = attachmentViewModel?.getTextSelectionsJson()
 
+    override fun getPastedTextsJson(): JSONArray? = attachmentViewModel?.getPastedTextsJson()
+
     override fun addAttachments(tabId: String, textSelection: String?, files: List<Uri>) {
         val viewModel = attachmentViewModel
         if (viewModel == null) {
@@ -1568,6 +1577,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         val files = attachmentViewModel?.getFileAttachments()?.map {
             PendingNativeFile(base64Data = it.base64Data, fileName = it.fileName, mimeType = it.mimeType)
         } ?: emptyList()
+        val pastedTexts = attachmentViewModel?.getPastedTexts()?.map { it.content } ?: emptyList()
         // Only the Duck.ai tab shows the ToS footer. A chat sent from elsewhere (the search-only address bar) has not
         // shown the terms, so it must not accept them.
         viewModel.storePendingPrompt(
@@ -1577,6 +1587,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
             getSelectedTool(),
             images,
             files,
+            pastedTexts,
             carriesTermsConsent = isChatTabSelected(),
         )
         attachmentViewModel?.clearAttachmentsForNewChat()
@@ -1588,7 +1599,11 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // instance is shared across tabs).
     private fun publishGatingSnapshot() {
         viewModel.setHasText(inputField.text?.isNotEmpty() == true)
-        viewModel.setAttachmentState(hasAttachments = hasStandaloneAttachments, limitExceeded = attachmentLimitExceeded)
+        viewModel.setAttachmentState(
+            hasAttachments = hasStandaloneAttachments,
+            hasUploadAttachments = hasUploadAttachments,
+            limitExceeded = attachmentLimitExceeded,
+        )
         viewModel.setVoiceSearchAvailable(voiceSearchAvailable)
         viewModel.setVoiceChatAvailable(voiceChatAvailable)
     }
@@ -1605,6 +1620,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
             publishGatingSnapshot()
             if (isDuckAiMode) selectChatTab()
             if (shouldLaunchCameraCapture(isDuckAiMode, launch, viewModel.supportsImageUpload())) launchCameraCapture()
+            if (isDuckAiMode && launch is DuckChatLaunch.Attachments) attachmentViewModel?.addPendingAttachments(tabId, launch.token)
         }
     }
 
@@ -1672,10 +1688,12 @@ class NativeInputModeWidget @JvmOverloads constructor(
     override fun adoptEditAttachments(
         images: List<SubmittedImage>,
         files: List<SubmittedFile>,
+        pastedTexts: List<String>,
     ) {
         pendingAdoptedImages = images
         pendingAdoptedFiles = files
-        attachmentViewModel?.adopt(images, files)
+        pendingAdoptedPastedTexts = pastedTexts
+        attachmentViewModel?.adopt(images, files, pastedTexts)
     }
 
     /**
@@ -1688,8 +1706,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
         pendingAttachmentsTabId?.let { tabId ->
             if (pendingTextSelection != null || pendingFiles.isNotEmpty()) addAttachments(tabId, pendingTextSelection, pendingFiles)
         }
-        if (hasPendingAdoptedAttachments(pendingAdoptedImages, pendingAdoptedFiles)) {
-            viewModel.adopt(pendingAdoptedImages, pendingAdoptedFiles)
+        if (hasPendingAdoptedAttachments(pendingAdoptedImages, pendingAdoptedFiles, pendingAdoptedPastedTexts)) {
+            viewModel.adopt(pendingAdoptedImages, pendingAdoptedFiles, pendingAdoptedPastedTexts)
         }
     }
 
@@ -1995,12 +2013,20 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun attachmentChanged(
         hasStandaloneAttachments: Boolean,
+        hasUploadAttachments: Boolean,
         limitExceeded: Boolean,
         supportsUpload: Boolean,
     ) {
         attachmentLimitExceeded = limitExceeded
         this.hasStandaloneAttachments = hasStandaloneAttachments
-        if (isAttachedToWindow) viewModel.setAttachmentState(hasAttachments = hasStandaloneAttachments, limitExceeded = limitExceeded)
+        this.hasUploadAttachments = hasUploadAttachments
+        if (isAttachedToWindow) {
+            viewModel.setAttachmentState(
+                hasAttachments = hasStandaloneAttachments,
+                hasUploadAttachments = hasUploadAttachments,
+                limitExceeded = limitExceeded,
+            )
+        }
         updateNewLineButtonVisibility()
     }
 
@@ -2096,9 +2122,16 @@ class NativeInputModeWidget @JvmOverloads constructor(
         onStartUsingWeeklyLimit?.invoke()
     }
 
+    override fun openDefaultModelSettings() {
+        onDefaultModelSettingsRequested?.invoke()
+    }
+
     override fun openSubscriptionPurchase(origin: String) {
         globalActivityStarter.start(context, SubscriptionPurchase(origin = origin, featurePage = DUCK_AI_FEATURE_PAGE))
     }
+
+    internal val isInputBlocked: Boolean
+        get() = nativeInputBlock.isBlocked
 
     internal fun setFooterInputBlocked(blocked: Boolean) {
         nativeInputBlock.set(blocked)
@@ -2214,7 +2247,8 @@ internal fun shouldShowInputControls(
 internal fun hasPendingAdoptedAttachments(
     pendingImages: List<SubmittedImage>,
     pendingFiles: List<SubmittedFile>,
-): Boolean = pendingImages.isNotEmpty() || pendingFiles.isNotEmpty()
+    pendingPastedTexts: List<String>,
+): Boolean = pendingImages.isNotEmpty() || pendingFiles.isNotEmpty() || pendingPastedTexts.isNotEmpty()
 
 internal fun shouldLaunchCameraCapture(
     isDuckAiMode: Boolean,

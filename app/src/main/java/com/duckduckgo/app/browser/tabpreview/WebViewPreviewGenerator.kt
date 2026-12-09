@@ -16,64 +16,40 @@
 
 package com.duckduckgo.app.browser.tabpreview
 
-import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.webkit.WebView
-import androidx.core.view.drawToBitmap
-import com.duckduckgo.common.utils.DispatcherProvider
+import androidx.core.graphics.createBitmap
 import com.duckduckgo.mobile.android.R
-import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 interface WebViewPreviewGenerator {
-    suspend fun generatePreview(webView: WebView): Bitmap
+    fun generatePreview(webView: WebView): Bitmap?
 }
 
-class FileBasedWebViewPreviewGenerator(private val dispatchers: DispatcherProvider) : WebViewPreviewGenerator {
+class FileBasedWebViewPreviewGenerator : WebViewPreviewGenerator {
 
-    override suspend fun generatePreview(webView: WebView): Bitmap {
+    override fun generatePreview(webView: WebView): Bitmap? {
+        if (webView.width == 0 || webView.height == 0) return null
+        val scale = webView.resources.getDimension(R.dimen.gridItemPreviewHeight) / webView.height
+        val preview = createBitmap(
+            (webView.width * scale).roundToInt().coerceAtLeast(1),
+            (webView.height * scale).roundToInt().coerceAtLeast(1),
+        )
+        val canvas = Canvas(preview).apply {
+            scale(scale, scale)
+            translate(-webView.scrollX.toFloat(), -webView.scrollY.toFloat())
+        }
+        val verticalScrollBar = webView.isVerticalScrollBarEnabled
+        val horizontalScrollBar = webView.isHorizontalScrollBarEnabled
+        webView.isVerticalScrollBarEnabled = false
+        webView.isHorizontalScrollBarEnabled = false
         try {
-            disableScrollbars(webView)
-            val fullSizeBitmap = createBitmap(webView)
-
-            val scaledHeight = webView.context.resources.getDimension(R.dimen.gridItemPreviewHeight)
-            val scaledWidth = scaledHeight / fullSizeBitmap.height * fullSizeBitmap.width
-            return scaleBitmap(fullSizeBitmap, scaledHeight.roundToInt(), scaledWidth.roundToInt())
+            webView.draw(canvas)
         } finally {
-            enableScrollbars(webView)
+            webView.isVerticalScrollBarEnabled = verticalScrollBar
+            webView.isHorizontalScrollBarEnabled = horizontalScrollBar
         }
-    }
-
-    @SuppressLint("AvoidComputationUsage")
-    private suspend fun createBitmap(webView: WebView): Bitmap {
-        return withContext(dispatchers.computation()) {
-            webView.drawToBitmap()
-        }
-    }
-
-    private suspend fun enableScrollbars(webView: WebView) {
-        withContext(dispatchers.main()) {
-            webView.isVerticalScrollBarEnabled = true
-            webView.isHorizontalScrollBarEnabled = true
-        }
-    }
-
-    private suspend fun disableScrollbars(webView: WebView) {
-        withContext(dispatchers.main()) {
-            webView.isVerticalScrollBarEnabled = false
-            webView.isHorizontalScrollBarEnabled = false
-        }
-    }
-
-    @SuppressLint("AvoidComputationUsage")
-    private suspend fun scaleBitmap(bitmap: Bitmap, scaledHeight: Int, scaledWidth: Int): Bitmap {
-        return withContext(dispatchers.computation()) {
-            return@withContext Bitmap.createScaledBitmap(
-                bitmap,
-                scaledWidth,
-                scaledHeight,
-                false,
-            )
-        }
+        return preview
     }
 }

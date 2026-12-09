@@ -251,8 +251,8 @@ class BrowserModule {
     }
 
     @Provides
-    fun webViewPreviewGenerator(dispatchers: DispatcherProvider): WebViewPreviewGenerator {
-        return FileBasedWebViewPreviewGenerator(dispatchers = dispatchers)
+    fun webViewPreviewGenerator(): WebViewPreviewGenerator {
+        return FileBasedWebViewPreviewGenerator()
     }
 
     @Provides

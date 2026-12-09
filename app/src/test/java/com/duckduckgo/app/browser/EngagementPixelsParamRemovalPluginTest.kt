@@ -17,6 +17,8 @@
 package com.duckduckgo.app.browser
 
 import com.duckduckgo.app.pixels.AppPixelName.BROWSER_MODE_SWITCHED
+import com.duckduckgo.app.pixels.AppPixelName.LONG_PRESS_ASK_DUCK_AI_CLICKED
+import com.duckduckgo.app.pixels.AppPixelName.LONG_PRESS_ASK_DUCK_AI_SHOWN
 import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -28,6 +30,26 @@ class EngagementPixelsParamRemovalPluginTest {
         val parameters = EngagementPixelsParamRemovalPlugin()
             .names()
             .single { it.first == BROWSER_MODE_SWITCHED.pixelName }
+            .second
+
+        assertEquals(PixelParameter.removeAtb(), parameters)
+    }
+
+    @Test
+    fun whenAskDuckAiIsShownInTheLongPressMenuThenAtbIsRemoved() {
+        val parameters = EngagementPixelsParamRemovalPlugin()
+            .names()
+            .single { it.first == LONG_PRESS_ASK_DUCK_AI_SHOWN.pixelName }
+            .second
+
+        assertEquals(PixelParameter.removeAtb(), parameters)
+    }
+
+    @Test
+    fun whenAskDuckAiIsClickedInTheLongPressMenuThenAtbIsRemoved() {
+        val parameters = EngagementPixelsParamRemovalPlugin()
+            .names()
+            .single { it.first == LONG_PRESS_ASK_DUCK_AI_CLICKED.pixelName }
             .second
 
         assertEquals(PixelParameter.removeAtb(), parameters)

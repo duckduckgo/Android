@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Sync &amp; Backup\'a erişmek için cihazın kilidini açın.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup Kilitli</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Şifrelerinizi Senkronize Edin ve Yedekleyin</string>
-    <string name="syncPromoSubtitlePasswords">Hesaba gerek yoktur. Uçtan uca şifreleme, şifrelerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.</string>
-
-    <string name="syncPromoTitleBookmarks">Yer İşaretlerinizi Senkronize Edin ve Yedekleyin</string>
-    <string name="syncPromoSubtitleBookmarks">Hesaba gerek yok. Uçtan uca şifreleme, yer işaretlerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.</string>
-
-    <string name="syncPromoPrimaryButton">Senkronizasyonu Ayarla</string>
-    <string name="syncPromoSecondaryButton">Hayır Teşekkürler</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">DuckDuckGo\'yu Diğer Cihazlarda Edinin</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Bu cihazla senkronize etmek için DuckDuckGo\'yu diğer cihazlara yükleyin</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Senkronizasyonu Değiştir</string>
     <string name="sync_dialog_switch_account_secondary_button">Vazgeç</string>
     <string name="sync_dialog_switch_account_description">Bu cihaz zaten senkronize edilmiş. Farklı bir yedekleme veya cihazla senkronize etmek istediğinden emin misin? Senkronizasyonu değiştirmek, bu cihazla önceden senkronize edilmiş verileri kaldırmayacaktır.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Yer İşaretlerini Cihazlar Arasında Senkronize Et</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Gizle</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Masaüstü Tarayıcısını Edinin</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Sync &amp; Backup kurulumu için cihazın kilidini açın</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Parolalarına mobilde ve Masaüstünde eriş.</string>
     <string name="sync_passwords_import_promo_title_label">Şifrelerinize mobil ve masaüstü cihazlarda erişin.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_passwords_import_promo_title_toggle">Şifrelerinizi mobil ve masaüstü cihazlarda senkronize edin ve yedekleyin.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Yer işaretlerine Mobilde ve Masaüstünde eriş.</string>
     <string name="sync_bookmarks_import_promo_title_label">Yer işaretlerinize mobil ve masaüstü cihazlarda erişin.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Yer işaretlerinizi mobil ve masaüstü cihazlarda senkronize edin ve yedekleyin.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Yer İşaretlerinizi Senkronize Edin ve Yedekleyin</string>
     <string name="sync_bookmarks_promo_message">Uçtan uca şifrelenmiş. Yer işaretlerinizi kimse göremez. Biz bile.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Yer işaretleriniz masaüstü uygulamanızla da senkronize edilsin mi?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Şifreleri Senkronize Et ve Yedekle</string>
     <string name="sync_passwords_promo_message">Uçtan uca şifreleme, şifrelerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.</string>
     <string name="sync_passwords_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Şifreler masaüstü uygulamanızla da senkronize edilsin mi?</string>

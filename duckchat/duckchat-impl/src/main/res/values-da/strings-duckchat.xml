@@ -305,6 +305,8 @@
     <string name="attachmentTakePhoto">Tag et billede</string>
     <string name="attachmentAttachPhoto">Tilføj billede</string>
     <string name="attachmentAttachFile">Tilføj fil</string>
+    <string name="attachmentAddImages" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more images to a message">Tilføj billeder</string>
+    <string name="attachmentAddFiles" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more files to a message">Tilføj filer</string>
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Fjern fil</string>

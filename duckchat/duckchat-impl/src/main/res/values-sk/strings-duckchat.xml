@@ -307,6 +307,8 @@
     <string name="attachmentTakePhoto">Urobiť fotografiu</string>
     <string name="attachmentAttachPhoto">Pridať obrázok</string>
     <string name="attachmentAttachFile">Pridať súbor</string>
+    <string name="attachmentAddImages" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more images to a message">Pridať obrázky</string>
+    <string name="attachmentAddFiles" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more files to a message">Pridať súbory</string>
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Odstrániť súbor</string>

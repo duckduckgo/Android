@@ -53,6 +53,7 @@ interface PirOptOut {
     suspend fun executeOptOutForJobs(
         jobRecords: List<OptOutJobRecord>,
         context: Context,
+        onRendererGone: suspend (didCrash: Boolean) -> Unit = {},
     ): Result<Unit>
 
     /**
@@ -122,6 +123,7 @@ class RealPirOptOut @Inject constructor(
     override suspend fun executeOptOutForJobs(
         jobRecords: List<OptOutJobRecord>,
         context: Context,
+        onRendererGone: suspend (didCrash: Boolean) -> Unit,
     ): Result<Unit> = withContext(dispatcherProvider.io()) {
         logcat { "PIR-OPT-OUT: Running opt-out on the following records [${jobRecords.size}]: $jobRecords on ${Thread.currentThread().name}" }
         onJobStarted()
@@ -162,7 +164,7 @@ class RealPirOptOut @Inject constructor(
             runners.add(pirActionsRunnerFactory.create(context, script, OPTOUT))
         }
 
-        pirWorkDistributor.executeAll(runners = runners, work = processedJobRecords)
+        pirWorkDistributor.executeAll(runners = runners, work = processedJobRecords, onRendererGone = onRendererGone)
 
         completeOptOut()
         return@withContext Result.success(Unit)

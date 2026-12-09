@@ -139,6 +139,7 @@ enum class NativeAction {
     NEW_CHAT,
     SIDEBAR,
     DUCK_AI_SETTINGS,
+    DUCK_AI_MODEL_SELECTION_SETTINGS,
     END_VOICE_SESSION,
     CUSTOMIZE_RESPONSES,
 }
@@ -269,7 +270,7 @@ class RealDuckChatJSHelper @Inject constructor(
                 if (mode == Mode.FULL && tabId.isNotEmpty()) {
                     val status = data?.optString("status").orEmpty()
                     responseWaitWideEvent.onResponseState(tabId, status)
-                    attentionTracker.onResponseState(tabId, status)
+                    attentionTracker.onResponseState(tabId, status, browserMode)
                 }
                 data?.optJSONObject("attachments")?.let { attachments ->
                     val usage = AIChatAttachmentUsage(
@@ -451,14 +452,22 @@ class RealDuckChatJSHelper @Inject constructor(
             NativeAction.NEW_CHAT -> SUBSCRIPTION_NEW_CHAT
             NativeAction.SIDEBAR -> SUBSCRIPTION_TOGGLE_SIDEBAR
             NativeAction.DUCK_AI_SETTINGS -> SUBSCRIPTION_DUCK_AI_SETTINGS
+            NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS -> SUBSCRIPTION_DUCK_AI_SETTINGS
             NativeAction.END_VOICE_SESSION -> SUBSCRIPTION_END_VOICE_SESSION
             NativeAction.CUSTOMIZE_RESPONSES -> SUBSCRIPTION_CUSTOMIZE_RESPONSES
+        }
+
+        val params = when (action) {
+            NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS -> JSONObject()
+                .put(SETTINGS_SECTION, SETTINGS_SECTION_CHATS)
+                .put(SETTINGS_ACTION, SETTINGS_ACTION_OPEN_DEFAULT_MODEL_PICKER)
+            else -> JSONObject()
         }
 
         return SubscriptionEventData(
             DUCK_CHAT_FEATURE_NAME,
             subscriptionName,
-            JSONObject(),
+            params,
         )
     }
 
@@ -575,8 +584,7 @@ class RealDuckChatJSHelper @Inject constructor(
         val (supportsNativeUsageWarnings, supportsDefaultModelSetting) = withContext(dispatcherProvider.io()) {
             val usageWarnings = browserMode != BrowserMode.FIRE &&
                 duckChat.isNativeChatInputEnabled() &&
-                duckChat.isNativeStorageEnabled() &&
-                duckChatFeature.duckAiUsageWarnings().isEnabled()
+                duckChat.isNativeStorageEnabled()
             val defaultModelSetting = browserMode == BrowserMode.REGULAR && userDefaultModelSetting.isUserDefaultEnabled()
             usageWarnings to defaultModelSetting
         }
@@ -753,6 +761,9 @@ class RealDuckChatJSHelper @Inject constructor(
                                 },
                             )
                         }
+                        if (pending.pastedTexts.isNotEmpty()) {
+                            put(TEXT_PASTED, pending.pastedTexts.toPastedTextsJsonArray())
+                        }
                     },
                 )
             }
@@ -777,6 +788,7 @@ class RealDuckChatJSHelper @Inject constructor(
             prompt = data?.optString(EDIT_PROMPT) ?: "",
             images = data?.optJSONArray(EDIT_IMAGES).toSubmittedImages(),
             files = data?.optJSONArray(EDIT_FILES).toSubmittedFiles(),
+            pastedTexts = data?.optJSONArray(TEXT_PASTED).toPastedTexts(),
         )
         val sessionId = editPromptSessionStore.open(payload)
         activeEditSessionId.set(sessionId)
@@ -797,6 +809,7 @@ class RealDuckChatJSHelper @Inject constructor(
                 put(EDIT_PROMPT, result.prompt)
                 put(EDIT_IMAGES, result.images.toSubmittedImagesJsonArray())
                 put(EDIT_FILES, result.files.toSubmittedFilesJsonArray())
+                put(TEXT_PASTED, result.pastedTexts.toPastedTextsJsonArray())
             }
             EditPromptResult.Cancelled -> JSONObject().apply { put(EDIT_CANCELLED, true) }
         }
@@ -823,6 +836,15 @@ class RealDuckChatJSHelper @Inject constructor(
                 )
             }
         }
+    }
+
+    private fun JSONArray?.toPastedTexts(): List<String> {
+        val array = this ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index -> array.optJSONObject(index)?.opt("content") as? String }
+    }
+
+    private fun List<String>.toPastedTextsJsonArray(): JSONArray = JSONArray().also { array ->
+        forEach { array.put(JSONObject().put("content", it)) }
     }
 
     private fun List<SubmittedImage>.toSubmittedImagesJsonArray(): JSONArray = JSONArray().also { array ->
@@ -953,6 +975,7 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val EDIT_PROMPT = "prompt"
         private const val EDIT_IMAGES = "images"
         private const val EDIT_FILES = "files"
+        private const val TEXT_PASTED = "textPasted"
         private const val EDIT_CANCELLED = "cancelled"
         private const val METHOD_TOGGLE_PAGE_CONTEXT = "togglePageContextTelemetry"
         private const val METHOD_VOICE_SESSION_STARTED = "voiceSessionStarted"
@@ -1003,6 +1026,10 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val SUBSCRIPTION_NEW_CHAT = "submitNewChatAction"
         private const val SUBSCRIPTION_TOGGLE_SIDEBAR = "submitToggleSidebarAction"
         private const val SUBSCRIPTION_DUCK_AI_SETTINGS = "submitOpenSettingsAction"
+        private const val SETTINGS_SECTION = "section"
+        private const val SETTINGS_SECTION_CHATS = "chats"
+        private const val SETTINGS_ACTION = "action"
+        private const val SETTINGS_ACTION_OPEN_DEFAULT_MODEL_PICKER = "openDefaultModelPicker"
         private const val SUBSCRIPTION_SUBMIT_NATIVE_PROMPT = "submitAIChatNativePrompt"
         private const val SUBSCRIPTION_END_VOICE_SESSION = "endVoiceSession"
         private const val SUBSCRIPTION_CUSTOMIZE_RESPONSES = "submitCustomizeResponsesAction"

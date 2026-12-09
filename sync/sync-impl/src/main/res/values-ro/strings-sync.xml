@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Deblochează dispozitivul pentru a accesa Sync &amp; Backup.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup blocat</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Sincronizează și creează copii de rezervă pentru parolele tale</string>
-    <string name="syncPromoSubtitlePasswords">Nu este nevoie să ai un cont. Criptarea de la un punct la altul (end-to-end) înseamnă că nimeni în afară de tine nu îți poate vedea parolele, nici măcar noi.</string>
-
-    <string name="syncPromoTitleBookmarks">Sincronizează și creează copii de rezervă pentru marcajele tale</string>
-    <string name="syncPromoSubtitleBookmarks">Nu este nevoie să ai un cont. Criptarea de la un punct la altul (end-to-end) înseamnă că nimeni în afară de tine nu îți poate vedea marcajele, nici măcar noi.</string>
-
-    <string name="syncPromoPrimaryButton">Configurează sincronizarea</string>
-    <string name="syncPromoSecondaryButton">Nu, mulțumesc</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Obține DuckDuckGo pe alte dispozitive</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Obține DuckDuckGo pe alte dispozitive pentru a le sincroniza cu acesta</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Comută sincronizarea</string>
     <string name="sync_dialog_switch_account_secondary_button">Anulare</string>
     <string name="sync_dialog_switch_account_description">Acest dispozitiv este deja sincronizat, sigur dorești să-l sincronizezi cu o altă copie de rezervă sau alt dispozitiv? Schimbarea nu va șterge datele deja sincronizate cu acest dispozitiv.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Sincronizează marcajele pe mai multe dispozitive</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Ascunde</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Obține browserul pentru desktop</string>
@@ -306,24 +292,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Deblochează dispozitivul pentru a configura Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Accesează-ți parolele pe mobil și desktop.</string>
     <string name="sync_passwords_import_promo_title_label">Accesează-ți parolele pe mobil și desktop.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Începe sincronizarea</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sincronizează și efectuează o copie de rezervă pentru parolele tale pe mobil și desktop.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Accesează marcajele pe mobil și desktop.</string>
     <string name="sync_bookmarks_import_promo_title_label">Accesează-ți marcajele pe mobil și desktop.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Începe sincronizarea</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sincronizează și efectuează o copie de rezervă pentru marcajele tale pe mobil și desktop.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sincronizează și creează copii de rezervă pentru marcajele tale</string>
     <string name="sync_bookmarks_promo_message">Criptat de la un capăt la altul. Nimeni nu poate vedea marcajele tale, nici măcar noi.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Începe sincronizarea</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Vrei să sincronizezi și marcajele cu aplicația pentru desktop?</string>
@@ -351,7 +330,6 @@
     <string name="sync_passwords_promo_title">Sincronizează și creează copii de rezervă pentru parolele tale</string>
     <string name="sync_passwords_promo_message">Criptarea de la un capăt la altul înseamnă că nimeni în afară de tine nu îți poate vedea parolele, nici măcar noi.</string>
     <string name="sync_passwords_promo_primary_button_label">Începe sincronizarea</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Sincronizezi parolele și cu aplicația pentru desktop?</string>

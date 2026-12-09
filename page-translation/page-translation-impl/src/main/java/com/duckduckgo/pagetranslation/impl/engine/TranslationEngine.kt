@@ -43,7 +43,10 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.LogPriority.ERROR
 import logcat.asLog
 import logcat.logcat
@@ -78,6 +81,12 @@ interface TranslationEngine {
 
     /** Translates [units] with [pair]'s installed language pack, replacing another pair's loaded translator. */
     suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation
+
+    /**
+     * Waits until no translator of [pair] is loaded, then runs [replace] while none can be loaded, so a pack is never replaced
+     * under a translator that's using it. Returns what [replace] returns.
+     */
+    suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean): Boolean
 }
 
 @SingleIn(AppScope::class)
@@ -99,6 +108,11 @@ class RealTranslationEngine @Inject constructor(
 
     // only touched on engineDispatcher
     private var loadedTranslator: LoadedTranslator? = null
+        set(value) {
+            field = value
+            loadedPair.value = value?.pair
+        }
+    private val loadedPair = MutableStateFlow<LanguagePair?>(null)
 
     // only touched on engineDispatcher; a pack that failed to load fails again until it's replaced, and each failure checks it again
     private var failedPackVersion: PackVersion? = null
@@ -137,6 +151,14 @@ class RealTranslationEngine @Inject constructor(
 
             BatchTranslation.Translated(translateUnits(translator, units))
         }
+
+    override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean): Boolean {
+        while (true) {
+            loadedPair.first { it != pair }
+            // a call can load the pair's translator again before this runs on the engine's thread
+            withContext(engineDispatcher) { if (loadedTranslator?.pair == pair) null else replace() }?.let { return it }
+        }
+    }
 
     private suspend fun <T> runCall(isVisible: () -> Boolean, block: () -> T): T = callQueue.run(isVisible) {
         idleUnloadJob.cancel()
