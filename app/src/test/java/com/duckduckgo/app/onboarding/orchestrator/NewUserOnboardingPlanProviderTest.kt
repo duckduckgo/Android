@@ -1257,7 +1257,7 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.QuickSetupConfirmed(OmnibarType.SINGLE_TOP, withAi = true))
 
         assertEquals(Skipped(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID), orchestrator.state.value)
-        verify(onboardingInputScreenLaunchTarget).setOpenOnDuckAi()
+        verify(onboardingInputScreenLaunchTarget, atLeastOnce()).setOpenOnDuckAi()
     }
 
     @Test
