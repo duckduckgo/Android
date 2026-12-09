@@ -43,6 +43,7 @@ import com.google.android.play.agesignals.AgeSignalsRequest
 import com.google.android.play.agesignals.AgeSignalsResult
 import com.google.android.play.agesignals.ApplicableAgeFeaturesRequest
 import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
+import com.google.android.play.agesignals.model.AgeRangeSource
 import com.google.android.play.agesignals.model.AgeSignalsStatus
 import com.google.android.play.agesignals.model.ApplicableAgeFeature
 import com.google.android.play.agesignals.testing.FakeAgeSignalsManager
@@ -247,6 +248,19 @@ class AgeSignalsCheckerTest {
     }
 
     @Test
+    fun whenTheSignalsResultIsEmptyThenNotSharedIsRecordedWithOrWithoutTheAccessRequest() = runTest {
+        listOf(true, false).forEach { requestAccess ->
+            accessRequestEnabled = requestAccess
+            use(playManager(signals = EMPTY_SIGNALS))
+
+            val returned = checker.check { activity }
+
+            assertEquals("requestAccess=$requestAccess", NotShared, returned)
+            assertEquals("requestAccess=$requestAccess", NotShared, store.lastOutcome()?.outcome)
+        }
+    }
+
+    @Test
     fun whenAccessRequestIsDisabledAndSharingIsNotMandatoryThenOnlyFeaturesAreQueried() = runTest {
         accessRequestEnabled = false
         val recording = use(RecordingManager(playManager(mandatorySharing = false)))
@@ -304,6 +318,7 @@ class AgeSignalsCheckerTest {
         mandatorySharing: Boolean = true,
         accessStatus: Int = AgeSignalsStatus.SHARED,
         failure: Pair<Step, AgeSignalsError>? = null,
+        signals: AgeSignalsResult = WITH_SIGNAL,
     ): AgeSignalsManager = FakeAgeSignalsManager().apply {
         fun exceptionAt(step: Step) = failure?.takeIf { it.first == step }?.let { AgeSignalsException(it.second.code) }
 
@@ -313,7 +328,7 @@ class AgeSignalsCheckerTest {
         exceptionAt(REQUEST_ACCESS)?.let { setNextRequestAgeSignalsAccessException(it) }
             ?: setNextAgeSignalsAccessResult(AgeSignalsAccessResult.builder().setAgeSignalsStatus(accessStatus).build())
         exceptionAt(CHECK_SIGNALS)?.let { setNextAgeSignalsException(it) }
-            ?: setNextAgeSignalsResult(AgeSignalsResult.builder().build())
+            ?: setNextAgeSignalsResult(signals)
     }
 
     private enum class Call { GET_APPLICABLE_FEATURES, REQUEST_ACCESS, CHECK_SIGNALS }
@@ -374,6 +389,8 @@ class AgeSignalsCheckerTest {
         val UP_TO_ACCESS = listOf(Call.GET_APPLICABLE_FEATURES, Call.REQUEST_ACCESS)
         val FEATURES_THEN_CHECK = listOf(Call.GET_APPLICABLE_FEATURES, Call.CHECK_SIGNALS)
         val ALL_CALLS = listOf(Call.GET_APPLICABLE_FEATURES, Call.REQUEST_ACCESS, Call.CHECK_SIGNALS)
+        val WITH_SIGNAL: AgeSignalsResult = AgeSignalsResult.builder().setAgeRangeSource(AgeRangeSource.TIER_A).build()
+        val EMPTY_SIGNALS: AgeSignalsResult = AgeSignalsResult.builder().build()
         val NOT_MANDATORY: ApplicableAgeFeaturesResult = ApplicableAgeFeaturesResult.builder().setFeatures(emptySet()).build()
     }
 }

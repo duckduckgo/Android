@@ -43,6 +43,7 @@ import com.duckduckgo.agesignals.internal.AgeSignalsScenario.NETWORK_ERROR_AT_FE
 import com.duckduckgo.agesignals.internal.AgeSignalsScenario.NOT_APPLICABLE
 import com.duckduckgo.agesignals.internal.AgeSignalsScenario.NOT_SHARED
 import com.duckduckgo.agesignals.internal.AgeSignalsScenario.SHARED
+import com.duckduckgo.agesignals.internal.AgeSignalsScenario.SHARED_EMPTY_RESULT
 import com.duckduckgo.agesignals.internal.AgeSignalsScenario.UNKNOWN_STATUS
 import com.duckduckgo.agesignals.internal.AgeSignalsScenario.VERIFICATION_REQUIRED
 import kotlinx.coroutines.test.runTest
@@ -61,6 +62,7 @@ class AgeSignalsScenarioTest {
             NOT_SHARED to NotShared,
             VERIFICATION_REQUIRED to VerificationRequired,
             SHARED to Shared,
+            SHARED_EMPTY_RESULT to NotShared,
             UNKNOWN_STATUS to UnknownStatus,
             APP_NOT_OWNED_AT_FEATURES to Failed(APPLICABLE_FEATURES, APP_NOT_OWNED),
             NETWORK_ERROR_AT_FEATURES to Failed(APPLICABLE_FEATURES, NETWORK_ERROR),
