@@ -41,6 +41,7 @@ import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
+import com.duckduckgo.localmodels.api.LocalModels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -75,6 +76,7 @@ class DuckChatContextualEntryViewModelTest {
     private val entryWideEvent: DuckAiEntryWideEvent = mock()
     private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
     private val dataStore: DuckChatDataStore = mock()
+    private val localModels: LocalModels = mock()
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
     private val viewModel = createViewModel(BrowserMode.REGULAR)
 
@@ -90,6 +92,7 @@ class DuckChatContextualEntryViewModelTest {
         duckChatFeature,
         browserMode,
         dataStore,
+        localModels,
         CoroutineScope(UnconfinedTestDispatcher()),
     )
 
@@ -780,9 +783,10 @@ class DuckChatContextualEntryViewModelTest {
     }
 
     @Test
-    fun whenOnDeviceInstallAcceptedThenOnDeviceAiSavedOn() = runTest {
+    fun whenOnDeviceInstallAcceptedThenOnDeviceAiSavedOnAndLocalModelSetUp() = runTest {
         viewModel.onOnDeviceInstallAccepted()
 
         verify(dataStore).setOnDeviceAiEnabled(true)
+        verify(localModels).setUp()
     }
 }

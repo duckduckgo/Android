@@ -42,6 +42,7 @@ import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Comman
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.ShowSearchAssistDialog
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.localmodels.api.LocalModels
 import com.duckduckgo.settings.api.HideAiGeneratedImages
 import com.duckduckgo.settings.api.SearchAssistVisibility
 import com.duckduckgo.settings.api.SerpSettingsDataProvider
@@ -79,6 +80,7 @@ class DuckChatSettingsViewModelTest {
     private val subscriptionOnboardingExperimentMetrics: SubscriptionOnboardingExperimentMetrics = mock()
     private val browserToolsFeature = FakeFeatureToggleFactory.create(AiChatBrowserToolsFeature::class.java)
     private val onDeviceAiEnabled = MutableStateFlow(false)
+    private val mockLocalModels: LocalModels = mock()
     private val mockDataStore: DuckChatDataStore = mock { on { observeOnDeviceAiEnabled() } doReturn onDeviceAiEnabled }
 
     @Before
@@ -108,6 +110,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
         }
 
@@ -192,6 +195,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -217,6 +221,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -242,6 +247,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -267,6 +273,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -292,6 +299,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -317,6 +325,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -343,6 +352,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -370,6 +380,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -438,6 +449,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.duckChatSearchAISettingsClicked()
@@ -539,6 +551,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -564,6 +577,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -587,6 +601,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -613,6 +628,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -639,6 +655,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -710,6 +727,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -777,6 +795,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -837,6 +856,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -912,6 +932,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -963,6 +984,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -992,6 +1014,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1021,6 +1044,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1050,6 +1074,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1075,6 +1100,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1099,6 +1125,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1161,6 +1188,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1185,6 +1213,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1212,6 +1241,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1239,6 +1269,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1265,6 +1296,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1291,6 +1323,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1317,6 +1350,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1343,6 +1377,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1369,6 +1404,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1393,6 +1429,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1484,6 +1521,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1512,6 +1550,7 @@ class DuckChatSettingsViewModelTest {
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
+                localModels = mockLocalModels,
             )
 
             testee.viewState.test {
@@ -1568,13 +1607,23 @@ class DuckChatSettingsViewModelTest {
         }
 
     @Test
-    fun `on-device AI toggled - writes the stored setting`() =
+    fun `on-device AI toggled on - writes the stored setting and sets up the local model`() =
         runTest {
             testee.onOnDeviceAiToggled(true)
-            verify(mockDataStore).setOnDeviceAiEnabled(true)
 
+            verify(mockDataStore).setOnDeviceAiEnabled(true)
+            verify(mockLocalModels).setUp()
+            verify(mockLocalModels, never()).remove()
+        }
+
+    @Test
+    fun `on-device AI toggled off - writes the stored setting and removes the local model`() =
+        runTest {
             testee.onOnDeviceAiToggled(false)
+
             verify(mockDataStore).setOnDeviceAiEnabled(false)
+            verify(mockLocalModels).remove()
+            verify(mockLocalModels, never()).setUp()
         }
 
     private fun createViewModel() = DuckChatSettingsViewModel(
@@ -1590,5 +1639,6 @@ class DuckChatSettingsViewModelTest {
         subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
         browserToolsFeature = browserToolsFeature,
         duckChatDataStore = mockDataStore,
+        localModels = mockLocalModels,
     )
 }
