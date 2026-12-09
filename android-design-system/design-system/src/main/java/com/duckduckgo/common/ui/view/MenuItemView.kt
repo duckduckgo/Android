@@ -64,6 +64,8 @@ constructor(
         }
 
         binding.label.text = attributes.getString(R.styleable.MenuItemView_primaryText) ?: ""
+        binding.secondaryText.maxWidth = resources.displayMetrics.widthPixels / 3
+        secondaryText(attributes.getString(R.styleable.MenuItemView_secondaryText))
         binding.icon.setImageResource(
             attributes.getResourceId(
                 R.styleable.MenuItemView_iconDrawable,
@@ -76,6 +78,7 @@ constructor(
         updateContentDescription()
         binding.icon.setEnabledOpacity(isEnabled)
         binding.label.setEnabledOpacity(isEnabled)
+        binding.secondaryText.setEnabledOpacity(isEnabled)
         attributes.recycle()
     }
 
@@ -86,6 +89,15 @@ constructor(
 
     fun label(label: () -> String) {
         binding.label.text = label()
+        updateContentDescription()
+    }
+
+    /**
+     * Shows [text] at the end of the row, after the label. Null hides it.
+     */
+    fun secondaryText(text: String?) {
+        binding.secondaryText.text = text
+        binding.secondaryText.isVisible = text != null
         updateContentDescription()
     }
 
@@ -130,15 +142,16 @@ constructor(
     override fun setEnabled(enabled: Boolean) {
         binding.icon.setEnabledOpacity(enabled)
         binding.label.setEnabledOpacity(enabled)
+        binding.secondaryText.setEnabledOpacity(enabled)
         super.setEnabled(enabled)
     }
 
     private fun updateContentDescription() {
-        binding.root.contentDescription = if (binding.countBadge.isVisible) {
-            "${binding.label.text}, ${binding.countBadge.text}"
-        } else {
-            binding.label.text
-        }
+        binding.root.contentDescription = listOfNotNull(
+            binding.label.text,
+            binding.secondaryText.text.takeIf { binding.secondaryText.isVisible },
+            binding.countBadge.text.takeIf { binding.countBadge.isVisible },
+        ).joinToString(", ")
     }
 
     companion object {
