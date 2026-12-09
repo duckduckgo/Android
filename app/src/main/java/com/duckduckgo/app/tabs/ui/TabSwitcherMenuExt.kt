@@ -207,8 +207,9 @@ private fun PopupMenu.dimAroundTab(
         alpha = 0
     }
     screen.overlay.add(dim)
-    dim.fadeTo(255)
+    val fadeIn = dim.fadeTo(255)
     setOnDismissListener {
+        fadeIn.cancel()
         dim.fadeTo(0).doOnEnd { screen.overlay.remove(dim) }
     }
 }
