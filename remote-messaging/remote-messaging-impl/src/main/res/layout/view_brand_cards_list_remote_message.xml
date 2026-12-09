@@ -40,7 +40,7 @@
         android:layout_width="@dimen/keyline_7"
         android:layout_height="@dimen/keyline_7"
         android:layout_marginTop="@dimen/keyline_4"
-        android:layout_marginEnd="@dimen/brandWhatsNewCloseButtonEndMargin"
+        android:layout_marginEnd="@dimen/keyline_4"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 

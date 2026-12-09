@@ -22,7 +22,6 @@
 
     <dimen name="brandWhatsNewContentTopPadding">70dp</dimen>
     <dimen name="brandWhatsNewCloseButtonSize">44dp</dimen>
-    <dimen name="brandWhatsNewCloseButtonEndMargin">10dp</dimen>
     <dimen name="brandWhatsNewFooterVerticalMargin">18dp</dimen>
     <dimen name="brandWhatsNewHeaderImageSize">96dp</dimen>
     <dimen name="brandWhatsNewListItemImageSize">48dp</dimen>
