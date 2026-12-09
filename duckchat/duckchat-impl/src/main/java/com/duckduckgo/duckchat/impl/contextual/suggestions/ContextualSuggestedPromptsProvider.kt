@@ -112,11 +112,12 @@ class RealContextualSuggestedPromptsProvider @Inject constructor(
         private const val CATALOG_ASSET_PATH = "PageSuggestionsCatalog.json"
         private const val SUGGESTION_ID_SUMMARIZE_PAGE = "summarize-page"
 
-        /** Suggestions that summarize the page or part of it, and so may be answered by on-device AI. */
+        /**
+         * Summary chips with an evaluated on-device prompt, and so may be answered by on-device AI.
+         * Selection, video and book summaries stay on the cloud: selected text is out of scope across platforms,
+         * and video and book have no evaluated prompt.
+         */
         val SUMMARIZE_SUGGESTION_IDS = setOf(
-            "summarize-selection",
-            "summarize-video",
-            "summarize-book",
             "summarize-thread",
             "key-takeaways",
             "faq-summary",
