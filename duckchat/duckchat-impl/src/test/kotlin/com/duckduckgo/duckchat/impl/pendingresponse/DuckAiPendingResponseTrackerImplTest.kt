@@ -1130,6 +1130,15 @@ class DuckAiPendingResponseTrackerImplTest {
             }
             log += "cancel $chatId"
         }
+
+        override suspend fun cancelAll() {
+            yield()
+            cancelFailure?.let {
+                log += "cancelAll failed"
+                throw it
+            }
+            log += "cancelAll"
+        }
     }
 
     private class FakeServiceController(private val log: MutableList<String>) : DuckAiRespondingServiceController {
