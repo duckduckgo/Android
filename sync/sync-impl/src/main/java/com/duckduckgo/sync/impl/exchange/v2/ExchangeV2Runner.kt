@@ -229,13 +229,13 @@ class RealExchangeV2Runner @Inject constructor(
         appScope.launch(dispatchers.io()) {
             mutex.withLock {
                 if (isSupersededLocked(generation)) return@launch
+                cancelLocked(ExchangeV2Message.Bye.Reason.Cancelled) // abandon any prior session
                 logcat { "Sync-ExchangeV2: startScan (parsing pasted URL)" }
                 val parsed = qrCode.parse(pastedUrl)
                 if (parsed !is ExchangeV2CodeParseResult.LinkingV2) {
                     emitSessionError("Pasted code is not a v2 linking code: $parsed")
                     return@launch
                 }
-                cancelLocked(ExchangeV2Message.Bye.Reason.Cancelled) // abandon any prior session
                 ownData = OwnData(PairingRole.Scanner, linkingCode = null)
                 peerChannel = PeerChannelData(parsed.channelId, parsed.publicKey)
                 bootstrapLocked(PairingRole.Scanner)
