@@ -111,6 +111,9 @@ class RealContextualSuggestedPromptsProvider @Inject constructor(
     companion object {
         private const val CATALOG_ASSET_PATH = "PageSuggestionsCatalog.json"
         private const val SUGGESTION_ID_SUMMARIZE_PAGE = "summarize-page"
+
+        /** Suggestions that summarize the page or part of it, and so may be answered by on-device AI. */
+        val SUMMARIZE_SUGGESTION_IDS = setOf("summarize-selection", "summarize-video", "summarize-book", "summarize-thread")
         private val TEXT_SELECTION_SUGGESTION_IDS = listOf("summarize-selection", "translate-selection")
 
         private val LOCALIZED_COPY_RES = mapOf(
