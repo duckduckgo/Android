@@ -20,7 +20,6 @@ import android.content.Context
 import android.net.Uri
 import android.net.http.SslCertificate
 import android.os.BadParcelableException
-import android.os.Build
 import android.os.Parcel
 import android.provider.OpenableColumns
 import androidx.annotation.VisibleForTesting
@@ -30,6 +29,7 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.extensions.takeIfValidHeaderValue
 import com.duckduckgo.cookies.api.CookieManagerProvider
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.pdfviewer.api.PdfViewer
 import com.duckduckgo.user.agent.api.UserAgentProvider
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -59,10 +59,10 @@ interface InlinePdfHandler {
     /**
      * Decides how a download response should be handled for PDF rendering.
      *
-     * - [PdfRenderDecision.Inline]: SDK >= Android 12, MIME or `.pdf` URL extension
-     *   matches, and `Content-Disposition: attachment` not set.
-     * - [PdfRenderDecision.Fallback]: same eligibility but the device is below
-     *   Android 12 — caller should fall back to the standard file download.
+     * - [PdfRenderDecision.Inline]: the PDF viewer is available, MIME or `.pdf` URL
+     *   extension matches, and `Content-Disposition: attachment` not set.
+     * - [PdfRenderDecision.Fallback]: same eligibility but the PDF viewer is not
+     *   available — caller should fall back to the standard file download.
      * - [PdfRenderDecision.NotApplicable]: response is not an inline-eligible PDF.
      */
     fun classifyPdfRequest(url: String, contentDisposition: String?, mimeType: String): PdfRenderDecision
@@ -75,7 +75,7 @@ interface InlinePdfHandler {
      * success.
      *
      * Returns [PdfDownloadResult.Failure] with an error category when the network,
-     * server, or file content prevents inline rendering. The SDK gate lives in
+     * server, or file content prevents inline rendering. The availability gate lives in
      * [classifyPdfRequest] so callers shouldn't reach this method when ineligible.
      *
      * Cancellation-safe: if the calling coroutine is cancelled (e.g. the user
@@ -146,6 +146,7 @@ class RealInlinePdfHandler @Inject constructor(
     private val cookieManagerProvider: CookieManagerProvider,
     private val dispatcherProvider: DispatcherProvider,
     private val userAgentProvider: UserAgentProvider,
+    private val pdfViewer: PdfViewer,
 ) : InlinePdfHandler {
 
     override fun classifyPdfRequest(url: String, contentDisposition: String?, mimeType: String): PdfRenderDecision {
@@ -160,7 +161,7 @@ class RealInlinePdfHandler @Inject constructor(
         if (contentDisposition != null && contentDisposition.trim().startsWith("attachment", ignoreCase = true)) {
             return PdfRenderDecision.NotApplicable
         }
-        if (Build.VERSION.SDK_INT < 31) return PdfRenderDecision.Fallback
+        if (!pdfViewer.isAvailable()) return PdfRenderDecision.Fallback
         return PdfRenderDecision.Inline
     }
 

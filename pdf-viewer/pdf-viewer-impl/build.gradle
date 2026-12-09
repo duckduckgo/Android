@@ -37,6 +37,7 @@ dependencies {
     implementation project(':pdf-viewer-api')
     implementation project(':statistics-api')
     implementation "androidx.pdf:pdf-viewer-fragment:_"
+    implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.appCompat
     implementation AndroidX.core.ktx
     implementation Google.android.material

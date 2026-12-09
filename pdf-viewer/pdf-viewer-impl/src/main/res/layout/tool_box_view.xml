@@ -24,9 +24,12 @@
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="0dp"
     android:layout_height="0dp"
-    android:visibility="gone">
+    android:visibility="gone"
+    tools:ignore="UnusedResources"
+    tools:override="true">
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/edit_fab"
@@ -34,6 +37,7 @@
         android:layout_height="0dp"
         android:visibility="gone"
         app:fabCustomSize="0dp"
-        app:elevation="0dp" />
+        app:elevation="0dp"
+        tools:ignore="ContentDescription" />
 
 </FrameLayout>

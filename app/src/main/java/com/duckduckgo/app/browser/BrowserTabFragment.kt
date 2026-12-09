@@ -371,7 +371,7 @@ import com.duckduckgo.newtabpage.api.NewTabPageProvider
 import com.duckduckgo.newtabpage.api.NtpAfterIdleManager
 import com.duckduckgo.pagetranslation.api.PageTranslation
 import com.duckduckgo.pagetranslation.api.TabContent
-import com.duckduckgo.pdfviewer.impl.DdgPdfViewerFragment
+import com.duckduckgo.pdfviewer.api.PdfViewer
 import com.duckduckgo.privacy.dashboard.api.ui.DashboardOpener
 import com.duckduckgo.privacy.dashboard.api.ui.PrivacyDashboardHybridScreenParams.BrokenSiteForm
 import com.duckduckgo.privacy.dashboard.api.ui.PrivacyDashboardHybridScreenParams.BrokenSiteForm.BrokenSiteFormReportFlow
@@ -514,6 +514,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var pdfPreviewGenerator: PdfPreviewGenerator
+
+    @Inject
+    lateinit var pdfViewer: PdfViewer
 
     @Inject
     lateinit var internalFeedbackScreenshotCapturer: InternalFeedbackScreenshotCapturer
@@ -2471,18 +2474,9 @@ class BrowserTabFragment :
         maliciousWarningView.gone()
 
         binding.pdfViewerContainer.show()
-        val pdfFragment = DdgPdfViewerFragment()
-        pdfFragment.listener = object : DdgPdfViewerFragment.Listener {
-            override fun onLoadDocumentError(throwable: Throwable) {
-                viewModel.onPdfRenderFailure(throwable)
-            }
-        }
         childFragmentManager.beginTransaction()
-            .replace(R.id.pdfViewerContainer, pdfFragment, PDF_VIEWER_FRAGMENT_TAG)
+            .replace(R.id.pdfViewerContainer, pdfViewer.createFragment(cachedFileUri), PDF_VIEWER_FRAGMENT_TAG)
             .commitNowAllowingStateLoss()
-        // documentUri must be set AFTER the fragment is attached — PdfViewerFragmentV2's setter
-        // resolves a viewModels() delegate, which throws IllegalStateException if detached.
-        pdfFragment.documentUri(cachedFileUri)
 
         binding.swipeRefreshContainer.isEnabled = false
         omnibar.setViewMode(ViewMode.Pdf(url))
@@ -2504,7 +2498,7 @@ class BrowserTabFragment :
             currentWebViewTitle = webView?.title,
             currentWebViewCertificate = webView?.certificate,
         )
-        // PdfViewerFragmentV2 dispatches window insets to handle edge-to-edge, which can
+        // The PDF viewer dispatches window insets to handle edge-to-edge, which can
         // leave a bottom padding on the WebView. Re-dispatch so siblings recompute insets.
         ViewCompat.requestApplyInsets(binding.root)
     }

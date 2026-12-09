@@ -4765,13 +4765,6 @@
     </issue>
 
     <issue
-        id="PrivateResource"
-        message="Overriding `@layout/tool_box_view` which is marked as private in androidx.pdf:pdf-viewer:1.0.0-alpha08. If deliberate, use tools:override=&quot;true&quot;, otherwise pick a different name.">
-        <location
-            file="src/main/res/layout/tool_box_view.xml"/>
-    </issue>
-
-    <issue
         id="DiscouragedApi"
         message="Fixed screen orientations will be ignored in most cases, starting from Android 16. Android is moving toward a model where apps are expected to adapt to various orientations, display sizes, and aspect ratios."
         errorLine1="            android:screenOrientation=&quot;portrait&quot;"
@@ -9708,17 +9701,6 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.layout.tool_box_view` appears to be unused"
-        errorLine1="&lt;FrameLayout xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
-        errorLine2="^">
-        <location
-            file="src/main/res/layout/tool_box_view.xml"
-            line="25"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.layout.view_location_permissions_toggle` appears to be unused"
         errorLine1="&lt;com.duckduckgo.common.ui.view.listitem.OneLineListItem"
         errorLine2="^">
@@ -10756,17 +10738,6 @@
             file="src/main/res/layout/include_onboarding_in_context_dax_dialog.xml"
             line="33"
             column="10"/>
-    </issue>
-
-    <issue
-        id="ContentDescription"
-        message="Missing `contentDescription` attribute on image"
-        errorLine1="    &lt;com.google.android.material.floatingactionbutton.FloatingActionButton"
-        errorLine2="     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/tool_box_view.xml"
-            line="31"
-            column="6"/>
     </issue>
 
     <issue

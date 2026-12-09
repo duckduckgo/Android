@@ -15,31 +15,38 @@
  */
 package com.duckduckgo.pdfviewer.api
 
+import android.app.Activity
 import android.net.Uri
+import androidx.fragment.app.Fragment
 
-/**
- * Entry point to DuckDuckGo's native PDF viewer. Inject it at ActivityScope; the viewer is launched from the
- * injecting Activity.
- */
+/** DuckDuckGo's native PDF viewer, shown on its own screen ([launch]) or inside the caller's layout ([createFragment]). */
 interface PdfViewer {
+
+    /** Whether this device supports the viewer. Call [launch] and [createFragment] only when this is true. */
+    fun isAvailable(): Boolean
+
     /**
-     * Opens the PDF at [fileUri] in the native viewer, showing [fileName] in the toolbar.
+     * Opens the PDF on the viewer's own screen. Does nothing if [isAvailable] is false.
      *
-     * [source] identifies where the open came from: it gates the external-open pixels (fired only for
-     * [PdfViewerSource.EXTERNAL_APP]) and the back-navigation target (external opens land in the browser,
-     * in-app opens return to the launching screen).
-     *
-     * @return true if the viewer was launched, false if it is not available on this device. On false, the
-     * caller handles the file another way.
+     * @param fileUri a URI DuckDuckGo can read while the viewer is open. Don't pass a URI from another app, copy the file first.
+     * @param fileName the title shown on the screen.
      */
-    fun launch(fileUri: Uri, fileName: String, source: PdfViewerSource): Boolean
+    fun launch(activity: Activity, fileUri: Uri, fileName: String, source: PdfViewerSource)
+
+    /**
+     * Creates a Fragment that renders the PDF inside the caller's layout.
+     *
+     * @param fileUri same rule as in [launch].
+     * @throws IllegalStateException if [isAvailable] is false.
+     */
+    fun createFragment(fileUri: Uri): Fragment
 }
 
-/** Whether a [PdfViewer.launch] came from another app or from a screen inside DuckDuckGo. */
+/** Where a [PdfViewer.launch] comes from. Decides where Back and Up lead. */
 enum class PdfViewerSource {
-    /** Another app handed us the PDF, for example through the system "Open with" chooser. */
+    /** Another app handed over the PDF. Back and Up open the browser. */
     EXTERNAL_APP,
 
-    /** A DuckDuckGo screen opened the PDF; back returns to that screen. */
+    /** A DuckDuckGo screen opened the PDF. Back and Up return to it. */
     IN_APP,
 }

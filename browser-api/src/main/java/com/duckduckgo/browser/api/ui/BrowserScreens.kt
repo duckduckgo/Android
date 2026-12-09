@@ -66,7 +66,8 @@ sealed class BrowserScreens {
     data class TabSwitcherScreenWithParams(val browserMode: BrowserMode) : GlobalActivityStarter.ActivityParams
 
     /**
-     * Use this model to bring the browser to the foreground on its current tab
+     * Use this model to bring the browser to the foreground on its current tab and mode.
+     * Treated as in-app navigation, so use it only from a DuckDuckGo screen.
      */
     data object BrowserScreenNoParams : GlobalActivityStarter.ActivityParams
 }

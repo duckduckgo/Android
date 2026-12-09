@@ -15,13 +15,14 @@
  */
 package com.duckduckgo.pdfviewer.impl
 
-import android.content.Context
+import android.app.Activity
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.pdfviewer.api.PdfViewerSource
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,33 +36,59 @@ import org.mockito.kotlin.whenever
 @RunWith(AndroidJUnit4::class)
 class RealPdfViewerTest {
 
-    private val context: Context = mock()
+    private val activity: Activity = mock()
     private val appBuildConfig: AppBuildConfig = mock()
     private val globalActivityStarter: GlobalActivityStarter = mock()
     private val fileUri = Uri.parse("content://com.example.provider/files/doc.pdf")
 
-    private val testee = RealPdfViewer(context, appBuildConfig, globalActivityStarter)
+    private val testee = RealPdfViewer(appBuildConfig, globalActivityStarter)
 
     @Test
-    fun `when launched below Android 12 then returns false and does not start the viewer`() {
+    fun `when below Android 12 then the viewer is not available`() {
         whenever(appBuildConfig.sdkInt).thenReturn(30)
 
-        val launched = testee.launch(fileUri, "doc.pdf", PdfViewerSource.IN_APP)
+        assertFalse(testee.isAvailable())
+    }
 
-        assertFalse(launched)
+    @Test
+    fun `when on Android 12 then the viewer is available`() {
+        whenever(appBuildConfig.sdkInt).thenReturn(31)
+
+        assertTrue(testee.isAvailable())
+    }
+
+    @Test
+    fun `when launched below Android 12 then does not start the viewer`() {
+        whenever(appBuildConfig.sdkInt).thenReturn(30)
+
+        testee.launch(activity, fileUri, "doc.pdf", PdfViewerSource.IN_APP)
+
         verify(globalActivityStarter, never()).start(any(), any<GlobalActivityStarter.ActivityParams>(), anyOrNull())
     }
 
     @Test
-    fun `when launched on Android 12 or later then returns true and starts the viewer with the file`() {
+    fun `when launched on Android 12 or later then starts the viewer from the given activity`() {
         whenever(appBuildConfig.sdkInt).thenReturn(31)
 
-        val launched = testee.launch(fileUri, "doc.pdf", PdfViewerSource.IN_APP)
+        testee.launch(activity, fileUri, "doc.pdf", PdfViewerSource.IN_APP)
 
-        assertTrue(launched)
         verify(globalActivityStarter).start(
-            context,
+            activity,
             PdfViewerActivityParams(fileUri.toString(), "doc.pdf", PdfViewerSource.IN_APP),
         )
+    }
+
+    @Test
+    fun `when below Android 12 then creating the fragment throws`() {
+        whenever(appBuildConfig.sdkInt).thenReturn(30)
+
+        assertThrows(IllegalStateException::class.java) { testee.createFragment(fileUri) }
+    }
+
+    @Test
+    fun `when on Android 12 then creating the fragment returns the viewer`() {
+        whenever(appBuildConfig.sdkInt).thenReturn(31)
+
+        assertTrue(testee.createFragment(fileUri) is DdgPdfViewerFragment)
     }
 }

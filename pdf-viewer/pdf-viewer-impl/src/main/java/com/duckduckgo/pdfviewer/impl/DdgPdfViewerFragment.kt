@@ -17,29 +17,56 @@
 package com.duckduckgo.pdfviewer.impl
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
+import androidx.core.net.toUri
+import androidx.core.os.bundleOf
 import androidx.pdf.viewer.fragment.PdfViewerFragmentV2
+import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.codegen.annotations.InjectWith
+import com.duckduckgo.di.android.support.AndroidSupportInjection
+import com.duckduckgo.di.scopes.FragmentScope
+import javax.inject.Inject
 
 /**
- * Thin subclass of [PdfViewerFragmentV2] that applies a DDG-flavored Material3 theme overlay
- * and exposes a public method to set the document URI.
- *
- * The URI must be set AFTER the fragment is attached — `PdfViewerFragmentV2.setDocumentUri`
- * internally resolves a `viewModels()` delegate, which throws `IllegalStateException` if the
- * fragment is detached.
+ * Renders the PDF passed to [newInstance] with a DDG-flavored Material3 theme overlay, and owns the render pixels.
  */
 @SuppressLint("RestrictedApi")
+@InjectWith(FragmentScope::class)
 class DdgPdfViewerFragment : PdfViewerFragmentV2() {
 
-    interface Listener {
-        fun onLoadDocumentSuccess() {}
-        fun onLoadDocumentError(throwable: Throwable) {}
+    @Inject
+    lateinit var pixel: Pixel
+
+    // The library replays the last load result each time the fragment returns to STARTED, so each pixel is
+    // reported at most once per viewer, across recreation.
+    private var renderFailureReported = false
+    private var externalRenderedReported = false
+
+    override fun onAttach(context: Context) {
+        AndroidSupportInjection.inject(this)
+        super.onAttach(context)
     }
 
-    var listener: Listener? = null
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) {
+            // On restore, the library's view model reloads the document from its own saved state.
+            requireArguments().getString(ARG_FILE_URI)?.let { documentUri = it.toUri() }
+        } else {
+            renderFailureReported = savedInstanceState.getBoolean(KEY_RENDER_FAILURE_REPORTED)
+            externalRenderedReported = savedInstanceState.getBoolean(KEY_EXTERNAL_RENDERED_REPORTED)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_RENDER_FAILURE_REPORTED, renderFailureReported)
+        outState.putBoolean(KEY_EXTERNAL_RENDERED_REPORTED, externalRenderedReported)
+    }
 
     override fun onGetLayoutInflater(savedInstanceState: Bundle?): LayoutInflater {
         val inflater = super.onGetLayoutInflater(savedInstanceState)
@@ -50,17 +77,37 @@ class DdgPdfViewerFragment : PdfViewerFragmentV2() {
         return inflater.cloneInContext(themedContext)
     }
 
-    fun documentUri(uri: Uri) {
-        documentUri = uri
-    }
-
     override fun onLoadDocumentSuccess() {
         super.onLoadDocumentSuccess()
-        listener?.onLoadDocumentSuccess()
+        if (requireArguments().getBoolean(ARG_EXTERNAL_OPEN) && !externalRenderedReported) {
+            externalRenderedReported = true
+            pixel.fire(PdfViewerPixelName.PDF_EXTERNAL_RENDERED)
+        }
     }
 
     override fun onLoadDocumentError(throwable: Throwable) {
         super.onLoadDocumentError(throwable)
-        listener?.onLoadDocumentError(throwable)
+        if (!renderFailureReported) {
+            renderFailureReported = true
+            pixel.fire(PdfViewerPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "unknown"))
+        }
+    }
+
+    companion object {
+        private const val ARG_FILE_URI = "file_uri"
+        private const val ARG_EXTERNAL_OPEN = "external_open"
+        private const val KEY_RENDER_FAILURE_REPORTED = "render_failure_reported"
+        private const val KEY_EXTERNAL_RENDERED_REPORTED = "external_rendered_reported"
+
+        /**
+         * @param externalOpen true when another app handed over the PDF, so a successful render counts as an external render.
+         */
+        fun newInstance(fileUri: Uri, externalOpen: Boolean): DdgPdfViewerFragment =
+            DdgPdfViewerFragment().apply {
+                arguments = bundleOf(
+                    ARG_FILE_URI to fileUri.toString(),
+                    ARG_EXTERNAL_OPEN to externalOpen,
+                )
+            }
     }
 }

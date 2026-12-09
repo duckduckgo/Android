@@ -17,12 +17,24 @@
 package com.duckduckgo.pdfviewer.impl
 
 import android.content.Intent
+import android.os.Bundle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.duckduckgo.browser.api.ui.BrowserScreens.BrowserScreenNoParams
+import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.navigation.api.getActivityParams
 import com.duckduckgo.pdfviewer.api.PdfViewerSource
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.CALLS_REAL_METHODS
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doNothing
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
 class PdfViewerActivityTest {
@@ -34,6 +46,32 @@ class PdfViewerActivityTest {
         val intent = intentWithParams(params)
 
         assertEquals(params, intent.getActivityParams(PdfViewerActivityParams::class.java))
+    }
+
+    @Test
+    fun `activity params never print the file uri or the file name`() {
+        val params = PdfViewerActivityParams("file:///data/user/0/com.example/cache/pdf_cache/secret.pdf", "secret.pdf", PdfViewerSource.IN_APP)
+
+        assertFalse(params.toString().contains("secret"))
+    }
+
+    /**
+     * Runs the real Up handling on a partial mock, since building the injected activity isn't practical here.
+     */
+    @Test
+    fun `when the browser has no intent then up from an external open finishes without starting anything`() {
+        val globalActivityStarter: GlobalActivityStarter = mock()
+        val activity: PdfViewerActivity = mock(defaultAnswer = CALLS_REAL_METHODS)
+        activity.globalActivityStarter = globalActivityStarter
+        PdfViewerActivity::class.java.getDeclaredField("source").apply { isAccessible = true }.set(activity, PdfViewerSource.EXTERNAL_APP)
+        doNothing().whenever(activity).finish()
+        doNothing().whenever(activity).startActivities(any<Array<Intent>>(), anyOrNull<Bundle>())
+
+        activity.onSupportNavigateUp()
+
+        verify(globalActivityStarter).startIntent(activity, BrowserScreenNoParams)
+        verify(activity).finish()
+        verify(activity, never()).startActivities(any<Array<Intent>>(), anyOrNull<Bundle>())
     }
 
     private fun intentWithParams(params: PdfViewerActivityParams): Intent =

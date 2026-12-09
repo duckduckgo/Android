@@ -39,6 +39,8 @@ import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.navigation.api.getActivityParams
 import com.duckduckgo.pdfviewer.api.PdfViewerSource
 import com.duckduckgo.pdfviewer.impl.databinding.ActivityPdfViewerBinding
+import logcat.LogPriority.ERROR
+import logcat.logcat
 import javax.inject.Inject
 
 @InjectWith(ActivityScope::class)
@@ -69,9 +71,12 @@ class PdfViewerActivity : DuckDuckGoActivity() {
             TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16f, resources.displayMetrics).toInt()
 
         val params = intent.getActivityParams(PdfViewerActivityParams::class.java)
-        val cachedFileUri = params?.cachedFileUri.orEmpty()
-        val fileName = params?.fileName.orEmpty()
-        source = params?.source ?: PdfViewerSource.EXTERNAL_APP
+        if (params == null) {
+            finish()
+            return
+        }
+        val fileName = params.fileName
+        source = params.source
         // External-open pixels measure the system "Open with" handler only. In-app opens
         // reuse this screen but must not inflate those counts.
         val isExternalOpen = source == PdfViewerSource.EXTERNAL_APP
@@ -81,23 +86,10 @@ class PdfViewerActivity : DuckDuckGoActivity() {
         showFullFileNameOnTitleTap(binding.includeToolbar.toolbar, fileName)
 
         if (savedInstanceState == null) {
-            val pdfFragment = DdgPdfViewerFragment()
-            pdfFragment.listener = object : DdgPdfViewerFragment.Listener {
-                override fun onLoadDocumentSuccess() {
-                    if (isExternalOpen) pixel.fire(PdfViewerPixelName.PDF_EXTERNAL_RENDERED)
-                }
-
-                override fun onLoadDocumentError(throwable: Throwable) {
-                    pixel.fire(
-                        PdfViewerPixelName.PDF_RENDER_FAILURE,
-                        parameters = mapOf("error_type" to "unknown"),
-                    )
-                }
-            }
+            val pdfFragment = DdgPdfViewerFragment.newInstance(params.cachedFileUri.toUri(), externalOpen = isExternalOpen)
             supportFragmentManager.beginTransaction()
                 .replace(binding.pdfViewerContainer.id, pdfFragment, PDF_VIEWER_FRAGMENT_TAG)
                 .commitNow()
-            pdfFragment.documentUri(cachedFileUri.toUri())
 
             if (isExternalOpen) {
                 pixel.fire(PdfViewerPixelName.PDF_EXTERNAL_OPENED)
@@ -140,7 +132,10 @@ class PdfViewerActivity : DuckDuckGoActivity() {
     // already have their launching screen beneath, so just finish() back to it.
     private fun navigateUp() {
         if (source == PdfViewerSource.EXTERNAL_APP) {
-            globalActivityStarter.startIntent(this, BrowserScreenNoParams)?.let { browser ->
+            val browser = globalActivityStarter.startIntent(this, BrowserScreenNoParams)
+            if (browser == null) {
+                logcat(ERROR) { "No Intent for BrowserScreenNoParams, finishing without opening the browser" }
+            } else {
                 TaskStackBuilder.create(this).addNextIntentWithParentStack(browser).startActivities()
             }
         }

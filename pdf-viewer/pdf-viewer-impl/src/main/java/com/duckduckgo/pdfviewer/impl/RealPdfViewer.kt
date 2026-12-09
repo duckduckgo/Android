@@ -15,29 +15,39 @@
  */
 package com.duckduckgo.pdfviewer.impl
 
-import android.content.Context
+import android.app.Activity
 import android.net.Uri
-import com.duckduckgo.app.di.ActivityContext
+import androidx.fragment.app.Fragment
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
-import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.pdfviewer.api.PdfViewer
 import com.duckduckgo.pdfviewer.api.PdfViewerSource
 import dev.zacsweers.metro.ContributesBinding
+import logcat.LogPriority.WARN
+import logcat.logcat
 import javax.inject.Inject
 
-@ContributesBinding(ActivityScope::class)
+@ContributesBinding(AppScope::class)
 class RealPdfViewer @Inject constructor(
-    @ActivityContext private val context: Context,
     private val appBuildConfig: AppBuildConfig,
     private val globalActivityStarter: GlobalActivityStarter,
 ) : PdfViewer {
 
-    override fun launch(fileUri: Uri, fileName: String, source: PdfViewerSource): Boolean {
-        // androidx.pdf renders only on Android 12+.
-        if (appBuildConfig.sdkInt < 31) return false
-        globalActivityStarter.start(context, PdfViewerActivityParams(fileUri.toString(), fileName, source))
-        return true
+    // androidx.pdf declares minSdk 31.
+    override fun isAvailable(): Boolean = appBuildConfig.sdkInt >= 31
+
+    override fun launch(activity: Activity, fileUri: Uri, fileName: String, source: PdfViewerSource) {
+        if (!isAvailable()) {
+            logcat(WARN) { "PdfViewer.launch called while the viewer is unavailable, nothing opened" }
+            return
+        }
+        globalActivityStarter.start(activity, PdfViewerActivityParams(fileUri.toString(), fileName, source))
+    }
+
+    override fun createFragment(fileUri: Uri): Fragment {
+        check(isAvailable()) { "PdfViewer.isAvailable() is false on this device" }
+        return DdgPdfViewerFragment.newInstance(fileUri, externalOpen = false)
     }
 }
 
@@ -45,4 +55,7 @@ internal data class PdfViewerActivityParams(
     val cachedFileUri: String,
     val fileName: String,
     val source: PdfViewerSource,
-) : GlobalActivityStarter.ActivityParams
+) : GlobalActivityStarter.ActivityParams {
+    // GlobalActivityStarter logs the params it starts; keep the file location and name out of logs.
+    override fun toString(): String = "PdfViewerActivityParams(source=$source)"
+}

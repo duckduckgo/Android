@@ -23,3 +23,7 @@ apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 android {
     namespace 'com.duckduckgo.pdfviewer.api'
 }
+
+dependencies {
+    implementation AndroidX.fragment.ktx
+}

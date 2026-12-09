@@ -16398,7 +16398,7 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenPdfRefreshFailsThenRenderFailurePixelFiresAndStandardDownloadCommandEmitted() = runTest {
+    fun whenPdfRefreshFailsThenDownloadFailurePixelFiresAndStandardDownloadCommandEmitted() = runTest {
         val pdfUrl = "https://example.com/doc.pdf"
         val originalUri = Uri.parse("file:///cache/doc.pdf")
         loadUrl(pdfUrl)
@@ -16413,7 +16413,7 @@ class BrowserTabViewModelTest {
         testee.onRefreshRequested(triggeredByUser = true)
         advanceUntilIdle()
 
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "io_error"))
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "io_error"))
         assertEquals(originalUri, browserViewState().currentPdfCachedUri)
         assertCommandIssued<Command.RequestFileDownload> {
             assertEquals(pdfUrl, this.url)
@@ -16664,32 +16664,36 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenPdfDownloadFailsWithIoErrorThenRenderFailurePixelFiresWithErrorType() = runTest {
+    fun whenPdfDownloadFailsWithIoErrorThenDownloadFailurePixelFiresWithErrorType() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Failure(PdfErrorType.IO_ERROR))
 
         testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
 
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "io_error"))
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "io_error"))
     }
 
     @Test
-    fun whenPdfDownloadFailsWithUnknownThenRenderFailurePixelFiresWithUnknownErrorType() = runTest {
+    fun whenPdfDownloadFailsWithSecurityErrorThenDownloadFailurePixelFiresWithSecurityErrorType() = runTest {
+        whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
+        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
+            .thenReturn(PdfDownloadResult.Failure(PdfErrorType.SECURITY_ERROR))
+
+        testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
+
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "security_error"))
+    }
+
+    @Test
+    fun whenPdfDownloadFailsWithUnknownThenDownloadFailurePixelFiresWithUnknownErrorType() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Failure(PdfErrorType.UNKNOWN))
 
         testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
 
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "unknown"))
-    }
-
-    @Test
-    fun whenOnPdfRenderFailureThenRenderFailurePixelFiresWithUnknownErrorType() {
-        testee.onPdfRenderFailure(RuntimeException("malformed pdf"))
-
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "unknown"))
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "unknown"))
     }
 
     @Test

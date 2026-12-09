@@ -39,6 +39,7 @@ import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.navigation.api.GlobalActivityStarter.ActivityParams
+import com.duckduckgo.pdfviewer.api.PdfViewer
 import com.duckduckgo.sync.api.setup.SyncUrlIdentifier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -56,6 +57,7 @@ class IntentDispatcherViewModel @Inject constructor(
     private val duckChat: DuckChat,
     private val appBuildConfig: AppBuildConfig,
     private val inlinePdfHandler: InlinePdfHandler,
+    private val pdfViewer: PdfViewer,
     private val androidBrowserConfigFeature: AndroidBrowserConfigFeature,
     private val customTabDetector: CustomTabDetector,
     private val customTabsFeature: CustomTabsFeature,
@@ -182,7 +184,7 @@ class IntentDispatcherViewModel @Inject constructor(
 
     private fun localPdfUriOrNull(intent: Intent?): Uri? {
         if (intent?.action != Intent.ACTION_VIEW) return null
-        if (appBuildConfig.sdkInt < 31) return null
+        if (!pdfViewer.isAvailable()) return null
         if (!androidBrowserConfigFeature.externalPdfHandler().isEnabled()) return null
         val data = intent.data ?: return null
         val scheme = data.scheme?.lowercase()

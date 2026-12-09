@@ -94,10 +94,9 @@ class IntentDispatcherActivity : DuckDuckGoActivity() {
 
         val localPdf = viewState.localPdf
         if (localPdf != null) {
-            val opened = localPdf is LocalPdfResult.Success &&
-                pdfViewer.launch(localPdf.uri, localPdf.displayName, PdfViewerSource.EXTERNAL_APP)
-            if (!opened) {
-                Toast.makeText(this, R.string.downloadConfirmationUnableToOpenFileText, Toast.LENGTH_LONG).show()
+            when (localPdf) {
+                is LocalPdfResult.Success -> pdfViewer.launch(this, localPdf.uri, localPdf.displayName, PdfViewerSource.EXTERNAL_APP)
+                is LocalPdfResult.Failure -> Toast.makeText(this, R.string.downloadConfirmationUnableToOpenFileText, Toast.LENGTH_LONG).show()
             }
             finish()
         } else if (viewState.activityParams != null) {
