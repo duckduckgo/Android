@@ -33,7 +33,8 @@ class RealPageTranslationTest {
     private val messaging: PageTranslationMessaging = mock()
     private val tabTranslation: TabTranslation = mock()
     private val tabTranslations = RealWebViewTabTranslations()
-    private val pageTranslation = RealPageTranslation(mock(), attachedWebView, mock(), mock(), messaging, tabTranslation, tabTranslations)
+    private val pageTranslation =
+        RealPageTranslation(mock(), attachedWebView, mock(), mock(), messaging, tabTranslation, tabTranslations, translationFeature(), mock())
     private val webView: WebView = mock()
 
     @Test

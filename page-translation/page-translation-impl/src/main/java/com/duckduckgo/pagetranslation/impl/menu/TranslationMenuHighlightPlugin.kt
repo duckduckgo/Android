@@ -34,6 +34,6 @@ class TranslationMenuHighlightPlugin @Inject constructor(
 
     override fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean> {
         if (mode == BrowserViewMode.CustomTab) return flowOf(false)
-        return tabMenus.viewState(tabId).map { it == TranslationMenuViewState.ShowOriginal }.distinctUntilChanged()
+        return tabMenus.viewState(tabId).map { (it as? TranslationMenuViewState.ShowOriginal)?.showDot == true }.distinctUntilChanged()
     }
 }

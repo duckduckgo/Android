@@ -81,6 +81,9 @@ interface TabMenus {
      */
     fun hide(tab: TabMenu)
 
+    /** Returns the action to acknowledge the visible tab's translation when this menu closes. */
+    fun onMenuOpened(): (() -> Unit)?
+
     /**
      * Forwards a tap on the row to the visible tab, doing nothing when no tab is visible.
      */
@@ -125,6 +128,8 @@ class RealTabMenus @Inject constructor(
     override fun hide(tab: TabMenu) {
         visible.compareAndSet(tab, null)
     }
+
+    override fun onMenuOpened(): (() -> Unit)? = visible.value?.onMenuOpened()
 
     override fun onRowTapped() {
         visible.value?.onRowTapped()

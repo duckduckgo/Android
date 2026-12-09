@@ -41,13 +41,18 @@ class TabMenu @Inject constructor(
     private var visible = false
     private var tabId: String? = null
 
-    private val snapshot: Flow<TabTranslationSnapshot> = combine(tabTranslation.offer, tabTranslation.state, ::TabTranslationSnapshot)
+    private val snapshot: Flow<TabTranslationSnapshot> = combine(
+        tabTranslation.offer,
+        tabTranslation.state,
+        tabTranslation.unseenTranslation,
+        ::TabTranslationSnapshot,
+    )
 
     val viewState: Flow<TranslationMenuViewState> = combine(content, snapshot, resolver::resolve).distinctUntilChanged()
 
     private fun current(): TranslationMenuViewState = resolver.resolve(
         content.value,
-        TabTranslationSnapshot(tabTranslation.offer.value, tabTranslation.state.value),
+        TabTranslationSnapshot(tabTranslation.offer.value, tabTranslation.state.value, tabTranslation.unseenTranslation.value),
     )
 
     fun onTabStateChanged(isVisible: Boolean, content: TabContent) {
@@ -66,13 +71,21 @@ class TabMenu @Inject constructor(
         tabMenus.detach(tabId, this)
     }
 
+    fun onMenuOpened(): (() -> Unit)? {
+        val state = current() as? TranslationMenuViewState.ShowOriginal ?: return null
+        if (!state.showDot) return null
+
+        val id = tabTranslation.unseenTranslation.value ?: return null
+        return { tabTranslation.acknowledgeTranslation(id) }
+    }
+
     fun onRowTapped() {
         when (val viewState = current()) {
             is TranslationMenuViewState.Translate -> {
                 val offer = tabTranslation.offer.value
                 if (viewState.enabled && offer is TranslationOffer.Translate) tabTranslation.translate(offer.pair, TranslationEntry.Menu)
             }
-            TranslationMenuViewState.ShowOriginal -> tabTranslation.showOriginal()
+            is TranslationMenuViewState.ShowOriginal -> tabTranslation.showOriginal()
             TranslationMenuViewState.InProgress, TranslationMenuViewState.Hidden -> Unit
         }
     }

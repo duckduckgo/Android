@@ -32,6 +32,7 @@ import javax.inject.Inject
 data class TabTranslationSnapshot(
     val offer: TranslationOffer,
     val session: SessionState,
+    val unseenTranslation: Long? = null,
 )
 
 interface TranslationMenuViewStateResolver {
@@ -50,7 +51,9 @@ class RealTranslationMenuViewStateResolver @Inject constructor() : TranslationMe
     override fun resolve(content: TabContent, snapshot: TabTranslationSnapshot): TranslationMenuViewState {
         if (content != TabContent.WebPage) return TranslationMenuViewState.Hidden
         return when (snapshot.session) {
-            SessionState.Translated, SessionState.PartlyTranslated -> TranslationMenuViewState.ShowOriginal
+            SessionState.Translated, SessionState.PartlyTranslated -> TranslationMenuViewState.ShowOriginal(
+                showDot = snapshot.unseenTranslation != null,
+            )
             is SessionState.Translating -> TranslationMenuViewState.InProgress
             is SessionState.Downloading -> translate(snapshot, enabled = false)
             SessionState.Idle -> translate(snapshot, enabled = true)
