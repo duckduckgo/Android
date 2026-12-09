@@ -18,7 +18,6 @@ package com.duckduckgo.pir.internal.settings
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -33,7 +32,6 @@ interface PirInternalSettingsDataStore {
 @ContributesBinding(AppScope::class)
 class RealPirInternalSettingsDataStore @Inject constructor(
     private val sharedPreferencesProvider: SharedPreferencesProvider,
-    private val appBuildConfig: AppBuildConfig,
 ) : PirInternalSettingsDataStore {
 
     private val preferences: SharedPreferences by lazy {
@@ -55,7 +53,7 @@ class RealPirInternalSettingsDataStore @Inject constructor(
     override var environment: PirEnvironment
         get() = preferences.getString(KEY_ENVIRONMENT, null)
             ?.let { stored -> PirEnvironment.entries.firstOrNull { it.name == stored } }
-            ?: if (appBuildConfig.isDebug) PirEnvironment.STAGING else PirEnvironment.PRODUCTION
+            ?: PirEnvironment.PRODUCTION
         set(value) = preferences.edit { putString(KEY_ENVIRONMENT, value.name) }
 
     companion object {

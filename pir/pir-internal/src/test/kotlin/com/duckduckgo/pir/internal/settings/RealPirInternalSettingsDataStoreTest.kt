@@ -16,7 +16,6 @@
 
 package com.duckduckgo.pir.internal.settings
 
-import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.common.test.api.InMemorySharedPreferences
 import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import org.junit.Assert.assertEquals
@@ -33,40 +32,32 @@ class RealPirInternalSettingsDataStoreTest {
     }
 
     @Test
-    fun whenUnsetOnDebugBuildThenEnvironmentIsStaging() {
-        assertEquals(PirEnvironment.STAGING, store(isDebug = true).environment)
+    fun whenUnsetThenEnvironmentIsProduction() {
+        assertEquals(PirEnvironment.PRODUCTION, store().environment)
     }
 
     @Test
-    fun whenUnsetOnReleaseBuildThenEnvironmentIsProduction() {
-        assertEquals(PirEnvironment.PRODUCTION, store(isDebug = false).environment)
+    fun whenStagingSavedThenStagingIsReadBack() {
+        store().environment = PirEnvironment.STAGING
+
+        assertEquals(PirEnvironment.STAGING, store().environment)
     }
 
     @Test
-    fun whenProductionSavedOnDebugBuildThenSavedValueWins() {
-        store(isDebug = true).environment = PirEnvironment.PRODUCTION
+    fun whenProductionSavedAfterStagingThenProductionIsReadBack() {
+        store().environment = PirEnvironment.STAGING
+        store().environment = PirEnvironment.PRODUCTION
 
-        assertEquals(PirEnvironment.PRODUCTION, store(isDebug = true).environment)
+        assertEquals(PirEnvironment.PRODUCTION, store().environment)
     }
 
     @Test
-    fun whenStagingSavedOnReleaseBuildThenSavedValueWins() {
-        store(isDebug = false).environment = PirEnvironment.STAGING
+    fun whenStoredValueIsUnknownThenEnvironmentIsProduction() {
+        store().environment = PirEnvironment.STAGING
+        preferences.all.keys.forEach { key -> preferences.edit().putString(key, "QA").apply() }
 
-        assertEquals(PirEnvironment.STAGING, store(isDebug = false).environment)
+        assertEquals(PirEnvironment.PRODUCTION, store().environment)
     }
 
-    @Test
-    fun whenStoredValueIsUnknownThenEnvironmentFallsBackToBuildDefault() {
-        val unknownName = "QA"
-        store(isDebug = false).environment = PirEnvironment.STAGING
-        preferences.all.keys.forEach { key -> preferences.edit().putString(key, unknownName).apply() }
-
-        assertEquals(PirEnvironment.PRODUCTION, store(isDebug = false).environment)
-    }
-
-    private fun store(isDebug: Boolean): RealPirInternalSettingsDataStore {
-        val appBuildConfig: AppBuildConfig = mock { on { this.isDebug } doReturn isDebug }
-        return RealPirInternalSettingsDataStore(preferencesProvider, appBuildConfig)
-    }
+    private fun store() = RealPirInternalSettingsDataStore(preferencesProvider)
 }
