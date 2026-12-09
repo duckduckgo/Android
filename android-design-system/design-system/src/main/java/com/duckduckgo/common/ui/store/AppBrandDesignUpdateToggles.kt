@@ -82,4 +82,8 @@ interface AppBrandDesignUpdateToggles {
 
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun rmfCards(): Toggle
+
+    /** Gates the Sync multi-device promos moving from PromoMiniMessageView to the design system MiniMessageView. */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun miniMessage(): Toggle
 }
