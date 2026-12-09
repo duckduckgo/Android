@@ -20,7 +20,6 @@ import android.content.Context
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pagetranslation.impl.PageTranslationDeviceSupport
 import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
-import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.translatekit.LanguageResult
 import com.duckduckgo.translatekit.ModelSpec
@@ -106,7 +105,7 @@ class RealTranslateKitLibrary internal constructor(
 
     private fun failInitialization(exception: Throwable? = null): Boolean {
         hasInitFailed = true
-        pixels.fire(PageTranslationPixelNames.SETUP_FAILED, parameters = mapOf("component" to "translate-kit"), exception = exception)
+        pixels.translateKitSetupFailed(exception)
         logcat(ERROR) { "TranslateKit failed to initialize" }
         return false
     }

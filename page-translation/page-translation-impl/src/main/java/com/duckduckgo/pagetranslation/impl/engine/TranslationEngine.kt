@@ -34,7 +34,6 @@ import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.Companion.SOU
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.Companion.TARGET_VOCAB_FILE
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.Companion.VOCAB_FILE
 import com.duckduckgo.pagetranslation.impl.offer.Detection
-import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.translatekit.TranslateKitLibrary
 import com.duckduckgo.pagetranslation.impl.translatekit.Translator
@@ -142,7 +141,7 @@ class RealTranslationEngine @Inject constructor(
         val result = try {
             library.detectLanguage(text)
         } catch (e: RuntimeException) {
-            pixels.fire(PageTranslationPixelNames.LANGUAGE_DETECTION_FAILED, exception = e)
+            pixels.languageDetectionFailed(e)
             logcat(ERROR) { "Page translation language detection failed: ${e.javaClass.simpleName}" }
             return@runCall null
         }
