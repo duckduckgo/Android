@@ -76,7 +76,7 @@ fun DaxCheckbox(
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
 ) {
-    val dimensions = DaxCheckboxDefaults.dimensions
+    val dimensions = DaxCheckboxDefaults.Dimensions
     val colors = DaxCheckboxDefaults.colors
     val boxColor = when {
         checked -> colors.boxOn
@@ -286,7 +286,7 @@ internal data class DaxCheckboxDimensions(
 
 private object DaxCheckboxDefaults {
 
-    val dimensions = DaxCheckboxDimensions()
+    val Dimensions = DaxCheckboxDimensions()
 
     val colors: DaxCheckboxColors
         @Composable
