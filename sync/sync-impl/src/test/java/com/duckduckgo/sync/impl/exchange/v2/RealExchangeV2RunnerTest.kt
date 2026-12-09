@@ -21,7 +21,9 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.sync.impl.RealSyncCodeDispatcher
 import com.duckduckgo.sync.impl.Result
+import com.duckduckgo.sync.impl.RouteDecision
 import com.duckduckgo.sync.impl.SyncDeviceIds
 import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.crypto.RsaKeyPair
@@ -42,11 +44,14 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.google.testing.junit.testparameterinjector.TestParameters
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -980,6 +985,23 @@ class RealExchangeV2RunnerTest {
         verify(channel, times(1)).createChannel(any(), anyOrNull())
         verify(channel, times(1)).poll(any(), any(), anyOrNull())
         verify(channel, never()).sendMessage(any(), any(), any(), any(), anyOrNull())
+    }
+
+    @Test fun `a cancelled scan flow tearing down late does not end the session a newer present flow started`() = runTest {
+        val runner = newRunner(backgroundScope, queuedDispatchers())
+        val dispatcher = RealSyncCodeDispatcher(syncAccountRepository = mock(), qrCode = qrCode, runner = runner, setupEvent = mock())
+        val scanFlow = backgroundScope.launch { (dispatcher.route("") as RouteDecision.V2InProgress).outcomes.collect() }
+        runCurrent()
+
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { dispatcher.presentV2().collect() }
+        scanFlow.cancel()
+        runCurrent()
+
+        assertSame(PairingRole.Presenter, runner.pairingRole)
+        assertSame(ExchangeV2State.Bootstrapped, runner.currentState)
+        val presenterChannel = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionStarted>().last().ownChannelId
+        verify(channel, never()).deleteChannel(eq(presenterChannel), anyOrNull())
+        assertFalse(runner.events.replayCache.last() is ExchangeV2Event.SessionEnded)
     }
 
     @Test fun `startScan with a failed channel bootstrap aborts cleanly without the misleading reach-Presenter error`() = runTest {
