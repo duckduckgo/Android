@@ -70,7 +70,10 @@ abstract class CardAnchoredLinearLayout @JvmOverloads constructor(
     private var restoreAncestorClipping: (() -> Unit)? = null
     private var lastFrame: LogoFrame? = null
     private var lastFrameTime = -1L
+    private var heldCell: View? = null
+    private var heldCellTop = 0f
     private val placeLogoEachFrame = ViewTreeObserver.OnPreDrawListener {
+        holdCellWhileItFadesOut()
         placeFloatingLogo()
         true
     }
@@ -93,14 +96,20 @@ abstract class CardAnchoredLinearLayout @JvmOverloads constructor(
         if (anchored == isAnchoredToCard) return
         val logoCell = floatingLogo()?.cell
         isAnchoredToCard = anchored
-        releaseFloatingCell()
+        val animated = animate && isLaidOut
+        releaseFloatingCell(restore = !animated || floatingCell !== logoCell)
         restoreAncestorClipping?.invoke()
         restoreAncestorClipping = null
         val fading = sectionsBottomUp() + listOfNotNull(logoCell)
-        if (animate && isLaidOut) {
+        if (animated) {
             sectionsBottomUp().forEach { PlacementFade.start(it) }
-            if (logoCell != null) fadeLogoThroughPlacementChange(logoCell, anchored)
+            if (logoCell != null) {
+                heldCell = logoCell
+                heldCellTop = exactWindowTop(logoCell)
+                fadeLogoThroughPlacementChange(logoCell, anchored)
+            }
         } else {
+            heldCell = null
             fading.forEach { PlacementFade.cancel(it) }
         }
         requestLayout()
@@ -210,7 +219,7 @@ abstract class CardAnchoredLinearLayout @JvmOverloads constructor(
         val logoTop = centredTop(top = frame.freeTop, bottom = frame.stackTop, height = frame.logoHeight)
         // Measured from the page, not the cell, so the cell's own (sub-pixel) translation can't feed back into it.
         val translation = logoTop - (exactWindowTop(this) + cell.top + logo.top)
-        if (cell.translationY != translation) cell.translationY = translation
+        if (cell !== heldCell && cell.translationY != translation) cell.translationY = translation
 
         val previous = lastFrame
         lastFrame = frame
@@ -236,6 +245,16 @@ abstract class CardAnchoredLinearLayout @JvmOverloads constructor(
         }
     }
 
+    private fun holdCellWhileItFadesOut() {
+        val cell = heldCell ?: return
+        if (PlacementFade.isFading(cell) && ViewFade.target(cell) == 0f) {
+            cell.translationY += heldCellTop - exactWindowTop(cell)
+            return
+        }
+        heldCell = null
+        if (!isAnchoredToCard) cell.translationY = 0f
+    }
+
     private fun fitsAboveStack(frame: LogoFrame): Boolean =
         !isLogoCovered(freeTop = frame.freeTop, stackTop = frame.stackTop, logoHeight = frame.logoHeight)
 
@@ -245,8 +264,8 @@ abstract class CardAnchoredLinearLayout @JvmOverloads constructor(
         if (animate) ViewFade.fadeTo(cell, alpha, LOGO_FADE_MS, interpolator = ViewFade.EASED) else ViewFade.snap(cell, alpha)
     }
 
-    private fun releaseFloatingCell() {
-        floatingCell?.let { cell ->
+    private fun releaseFloatingCell(restore: Boolean = true) {
+        floatingCell?.takeIf { restore }?.let { cell ->
             cell.translationY = 0f
             ViewFade.snap(cell, 1f)
         }

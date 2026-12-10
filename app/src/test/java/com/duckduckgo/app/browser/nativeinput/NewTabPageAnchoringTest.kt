@@ -301,6 +301,53 @@ class NewTabPageAnchoringTest {
     }
 
     @Test
+    fun whenTheInputSlidesDownThenTheLogoFadesOutWhereItWasTopDown() {
+        givenNewTabPage(sectionHeight = SECTION_HEIGHT, hatchCardTopMargin = SECTION_SPACING_PX)
+        placeInputAtTop()
+        val topDownTop = screenTop(page.logo)
+
+        val frames = movePlacement(toBottom = true)
+
+        val landing = frames.indexOfFirst { it.cardAtRest && it.elapsed >= FADE_OUT_MS }
+        val fadingOut = frames.take(landing).filter { it.logoAlpha > 0f }
+        assertTrue(fadingOut.isNotEmpty())
+        assertTrue(fadingOut.all { it.logoTop == topDownTop })
+    }
+
+    @Test
+    fun whenTheHiddenLogoIsLeftBehindAsTheInputSlidesBackUpThenItNeverShowsBeforeTheInputLands() {
+        givenNewTabPage(sectionHeight = 1_300, hatchCardTopMargin = SECTION_SPACING_PX)
+        placeInputAtTop()
+        hangPageOffInputAtBottom()
+        assertFalse(page.isFloatingLogoShown)
+
+        val frames = movePlacement(toBottom = false)
+
+        val landing = frames.indexOfFirst { it.cardAtRest && it.elapsed >= FADE_OUT_MS }
+        assertTrue(frames.take(landing).all { it.logoAlpha == 0f })
+        assertEquals(1f, frames.last().logoAlpha)
+        assertEquals(0f, logoCell().translationY)
+    }
+
+    @Test
+    fun whenTheShownLogoIsLeftBehindAsTheInputSlidesBackUpThenItFadesOutWhereItFloated() {
+        givenNewTabPage(sectionHeight = SECTION_HEIGHT, hatchCardTopMargin = SECTION_SPACING_PX)
+        placeInputAtTop()
+        hangPageOffInputAtBottom()
+        assertLogoCentredAboveTheCards()
+        val floatedTop = screenTop(page.logo)
+
+        val frames = movePlacement(toBottom = false)
+
+        val landing = frames.indexOfFirst { it.cardAtRest && it.elapsed >= FADE_OUT_MS }
+        val fadingOut = frames.take(landing).filter { it.logoAlpha > 0f }
+        assertTrue(fadingOut.isNotEmpty())
+        assertTrue(fadingOut.all { it.logoTop == floatedTop })
+        assertFadedOutThenInOnce(frames.map { it.logoAlpha }, frames)
+        assertEquals(0f, logoCell().translationY)
+    }
+
+    @Test
     fun whenThePlacementChangesWithoutAnimationThenEverythingShowsInPlaceAtOnce() {
         givenNewTabPage(sectionHeight = SECTION_HEIGHT, hatchCardTopMargin = SECTION_SPACING_PX)
 
