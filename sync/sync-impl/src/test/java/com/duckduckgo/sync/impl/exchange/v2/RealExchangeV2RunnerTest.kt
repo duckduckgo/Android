@@ -18,9 +18,12 @@ package com.duckduckgo.sync.impl.exchange.v2
 
 import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.sync.impl.RealSyncCodeDispatcher
 import com.duckduckgo.sync.impl.Result
+import com.duckduckgo.sync.impl.RouteDecision
 import com.duckduckgo.sync.impl.SyncDeviceIds
 import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.crypto.RsaKeyPair
@@ -39,12 +42,20 @@ import com.duckduckgo.sync.store.SyncStore
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.google.testing.junit.testparameterinjector.TestParameters
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,6 +74,7 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.Base64
@@ -86,7 +98,10 @@ class RealExchangeV2RunnerTest {
     private val syncFeature = FakeFeatureToggleFactory.create(SyncFeature::class.java)
     private val advertisedVersion: AdvertisedExchangeV2Version = mock()
 
-    private fun newRunner(): RealExchangeV2Runner =
+    private fun newRunner(
+        appScope: CoroutineScope = coroutineTestRule.testScope,
+        dispatchers: DispatcherProvider = coroutineTestRule.testDispatcherProvider,
+    ): RealExchangeV2Runner =
         RealExchangeV2Runner(
             smFactory = factory,
             clock = clock,
@@ -98,8 +113,8 @@ class RealExchangeV2RunnerTest {
             syncDeviceIds = syncDeviceIds,
             advertisedExchangeV2Version = advertisedVersion,
             syncFeature = syncFeature,
-            appScope = coroutineTestRule.testScope,
-            dispatchers = coroutineTestRule.testDispatcherProvider,
+            appScope = appScope,
+            dispatchers = dispatchers,
         )
 
     @Before fun stubWireDeps() {
@@ -131,8 +146,8 @@ class RealExchangeV2RunnerTest {
 
     @Test fun `cancel abandons the session`() = runTest {
         val runner = newRunner()
-        runner.startScan("")
-        runner.cancel()
+        val session = runner.startScan("")
+        runner.cancel(session)
 
         assertNull(runner.currentState)
     }
@@ -318,10 +333,10 @@ class RealExchangeV2RunnerTest {
         val runner = newRunner()
 
         givenOurVersion(ExchangeProtocolVersion.V2_1)
-        runner.startPresent()
+        val session = runner.startPresent()
         verify(qrCode).buildLinkingCode(any(), any(), eq(ExchangeProtocolVersion.V2_1))
 
-        runner.cancel()
+        runner.cancel(session)
 
         givenOurVersion(ExchangeProtocolVersion.V2_0)
         runner.startPresent()
@@ -467,8 +482,8 @@ class RealExchangeV2RunnerTest {
 
     @Test fun `cancel clears pairingRole`() = runTest {
         val runner = newRunner()
-        runner.startScan("")
-        runner.cancel()
+        val session = runner.startScan("")
+        runner.cancel(session)
 
         assertNull(runner.pairingRole)
     }
@@ -919,14 +934,125 @@ class RealExchangeV2RunnerTest {
         whenever(syncStore.userId).thenReturn("my-user")
         whenever(channel.poll(any(), any(), anyOrNull())).thenReturn(flow<ExchangeV2Message> { awaitCancellation() })
         val runner = newRunner()
-        runner.startPresent()
+        val session = runner.startPresent()
 
-        runner.cancel()
+        runner.cancel(session)
 
         val spurious = runner.events.replayCache
             .filterIsInstance<ExchangeV2Event.SessionError>()
             .any { it.message.contains("Pairing failed") }
         assertFalse("cancellation must not surface as a 'Pairing failed' error", spurious)
+    }
+
+    @Test fun `cancel before startPresent gets to run leaves no session behind`() = runTest {
+        val runner = newRunner(backgroundScope, queuedDispatchers())
+        val session = runner.startPresent()
+
+        runner.cancel(session)
+        runCurrent()
+
+        assertNull(runner.currentState)
+        assertTrue(runner.events.replayCache.none { it is ExchangeV2Event.SessionStarted })
+        verify(channel, never()).createChannel(any(), anyOrNull())
+        verify(channel, never()).poll(any(), any(), anyOrNull())
+    }
+
+    @Test fun `cancel before startScan gets to run leaves no session behind`() = runTest {
+        val runner = newRunner(backgroundScope, queuedDispatchers())
+        val session = runner.startScan("")
+
+        runner.cancel(session)
+        runCurrent()
+
+        assertNull(runner.currentState)
+        assertTrue(runner.events.replayCache.none { it is ExchangeV2Event.SessionStarted || it is ExchangeV2Event.SessionError })
+        verify(channel, never()).createChannel(any(), anyOrNull())
+        verify(channel, never()).sendMessage(any(), any(), any(), any(), anyOrNull())
+        verify(channel, never()).poll(any(), any(), anyOrNull())
+    }
+
+    @Test fun `start, cancel, start leaves exactly one session, owned by the last start`() = runTest {
+        val runner = newRunner(backgroundScope, queuedDispatchers())
+        val session = runner.startScan("")
+        runner.cancel(session)
+        runner.startPresent()
+
+        runCurrent()
+
+        val started = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionStarted>()
+        assertEquals(listOf(PairingRole.Presenter), started.map { it.pairingRole })
+        assertSame(ExchangeV2State.Bootstrapped, runner.currentState)
+        verify(channel, times(1)).createChannel(any(), anyOrNull())
+        verify(channel, times(1)).poll(any(), any(), anyOrNull())
+        verify(channel, never()).sendMessage(any(), any(), any(), any(), anyOrNull())
+    }
+
+    @Test fun `a cancelled scan flow tearing down late does not end the session a newer present flow started`() = runTest {
+        val runner = newRunner(backgroundScope, queuedDispatchers())
+        val dispatcher = RealSyncCodeDispatcher(syncAccountRepository = mock(), qrCode = qrCode, runner = runner, setupEvent = mock())
+        val scanFlow = backgroundScope.launch { (dispatcher.route("") as RouteDecision.V2InProgress).outcomes.collect() }
+        runCurrent()
+
+        backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) { dispatcher.presentV2().collect() }
+        scanFlow.cancel()
+        runCurrent()
+
+        assertSame(PairingRole.Presenter, runner.pairingRole)
+        assertSame(ExchangeV2State.Bootstrapped, runner.currentState)
+        val presenterChannel = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionStarted>().last().ownChannelId
+        verify(channel, never()).deleteChannel(eq(presenterChannel), anyOrNull())
+        assertFalse(runner.events.replayCache.last() is ExchangeV2Event.SessionEnded)
+    }
+
+    @Test fun `cancel with a stale token leaves the newer session running`() = runTest {
+        val runner = newRunner()
+        val scan = runner.startScan("")
+        runner.startPresent()
+        val presenterChannel = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionStarted>().last().ownChannelId
+
+        runner.cancel(scan)
+
+        assertSame(PairingRole.Presenter, runner.pairingRole)
+        assertSame(ExchangeV2State.Bootstrapped, runner.currentState)
+        verify(channel, never()).deleteChannel(eq(presenterChannel), anyOrNull())
+        assertFalse(runner.events.replayCache.last() is ExchangeV2Event.SessionEnded)
+    }
+
+    @Test fun `cancel with the current token ends that session`() = runTest {
+        val runner = newRunner()
+        val present = runner.startPresent()
+        val presenterChannel = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionStarted>().last().ownChannelId
+
+        runner.cancel(present)
+
+        assertNull(runner.currentState)
+        val ended = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionEnded>().single()
+        assertEquals(Bye.Reason.Cancelled, ended.byeReason)
+        verify(channel).deleteChannel(eq(presenterChannel), anyOrNull())
+    }
+
+    @Test fun `startScan with an unusable code still ends the session it replaces`() = runTest {
+        val runner = newRunner()
+        runner.startPresent()
+        val presenterChannel = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionStarted>().last().ownChannelId
+        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.Unknown)
+
+        runner.startScan("not-a-code")
+
+        assertNull(runner.currentState)
+        verify(channel).deleteChannel(eq(presenterChannel), anyOrNull())
+    }
+
+    @Test fun `cancel with a token before its start gets to run leaves no session behind`() = runTest {
+        val runner = newRunner(backgroundScope, queuedDispatchers())
+        val present = runner.startPresent()
+
+        runner.cancel(present)
+        runCurrent()
+
+        assertNull(runner.currentState)
+        assertTrue(runner.events.replayCache.none { it is ExchangeV2Event.SessionStarted })
+        verify(channel, never()).createChannel(any(), anyOrNull())
     }
 
     @Test fun `startScan with a failed channel bootstrap aborts cleanly without the misleading reach-Presenter error`() = runTest {
@@ -976,8 +1102,8 @@ class RealExchangeV2RunnerTest {
         whenever(jweCrypto.generateSecureBytes(any())).thenReturn(utf8Secret.toByteArray())
 
         val runner = newRunner()
-        runner.startScan("")
-        runner.cancel()
+        val session = runner.startScan("")
+        runner.cancel(session)
 
         verify(channel).deleteChannel(any(), eq(expectedSecret))
     }
@@ -1011,8 +1137,8 @@ class RealExchangeV2RunnerTest {
         )
         val runner = newRunner()
 
-        runner.startScan("")
-        runner.cancel()
+        val session = runner.startScan("")
+        runner.cancel(session)
         runner.startScan("")
 
         verify(channel).createChannel(any(), eq(base64UrlSecrets[0]))
@@ -1035,9 +1161,9 @@ class RealExchangeV2RunnerTest {
         givenOurVersion(ExchangeProtocolVersion.V2_1)
         givenLinkingCodeVersion(ExchangeProtocolVersion.V2_1)
         val runner = newRunner()
-        runner.startScan("")
+        val session = runner.startScan("")
 
-        runner.cancel()
+        runner.cancel(session)
 
         verify(channel).sendMessage(
             argThat { this is Bye && reason == Bye.Reason.Cancelled },
@@ -1052,9 +1178,9 @@ class RealExchangeV2RunnerTest {
         givenOurVersion(ExchangeProtocolVersion.V2_1)
         givenLinkingCodeVersion(ExchangeProtocolVersion.V2_0)
         val runner = newRunner()
-        runner.startScan("")
+        val session = runner.startScan("")
 
-        runner.cancel()
+        runner.cancel(session)
 
         verify(channel, never()).sendMessage(argThat { this is Bye }, any(), any(), any(), anyOrNull())
     }
@@ -1123,9 +1249,9 @@ class RealExchangeV2RunnerTest {
         whenever(channel.sendMessage(any<Bye>(), any(), any(), any(), anyOrNull()))
             .thenReturn(Result.Error(code = 404, reason = "channel gone"))
         val runner = newRunner()
-        runner.startScan("")
+        val session = runner.startScan("")
 
-        runner.cancel()
+        runner.cancel(session)
 
         assertTrue(runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionError>().isEmpty())
         val notSent = runner.events.replayCache.filterIsInstance<ExchangeV2Event.MessageNotSent>().single()
@@ -1138,9 +1264,9 @@ class RealExchangeV2RunnerTest {
         givenOurVersion(ExchangeProtocolVersion.V2_1)
         givenLinkingCodeVersion(ExchangeProtocolVersion.V2_0)
         val runner = newRunner()
-        runner.startScan("")
+        val session = runner.startScan("")
 
-        runner.cancel()
+        runner.cancel(session)
 
         val notSent = runner.events.replayCache.filterIsInstance<ExchangeV2Event.MessageNotSent>().single()
         assertEquals(NotSentReason.TooHighProtocol(ExchangeProtocolVersion.V2_0), notSent.reason)
@@ -1302,9 +1428,9 @@ class RealExchangeV2RunnerTest {
 
     @Test fun `cancel emits SessionEnded with bye reason Cancelled`() = runTest {
         val runner = newRunner()
-        runner.startScan("")
+        val session = runner.startScan("")
 
-        runner.cancel()
+        runner.cancel(session)
 
         val ended = runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionEnded>().single()
         assertSame(ExchangeV2State.Negotiating, ended.lastState)
@@ -1339,7 +1465,7 @@ class RealExchangeV2RunnerTest {
     @Test fun `tearing down nothing emits no SessionEnded`() = runTest {
         val runner = newRunner()
 
-        runner.cancel()
+        runner.cancel(SessionToken(0))
 
         assertTrue(runner.events.replayCache.filterIsInstance<ExchangeV2Event.SessionEnded>().isEmpty())
     }
@@ -1393,6 +1519,17 @@ class RealExchangeV2RunnerTest {
     }
 
     // ---- Helpers ----
+
+    // Unlike coroutineTestRule's, starts stay queued until runCurrent(), so a test can cancel before one runs.
+    private fun TestScope.queuedDispatchers(): DispatcherProvider {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        return object : DispatcherProvider {
+            override fun computation(): CoroutineDispatcher = dispatcher
+            override fun io(): CoroutineDispatcher = dispatcher
+            override fun main(): CoroutineDispatcher = dispatcher
+            override fun unconfined(): CoroutineDispatcher = dispatcher
+        }
+    }
 
     private fun givenOurVersion(version: ExchangeProtocolVersion.V2) {
         whenever(advertisedVersion.resolve()).thenReturn(version)

@@ -42,6 +42,7 @@ import com.duckduckgo.sync.impl.exchange.v2.LocalTrigger
 import com.duckduckgo.sync.impl.exchange.v2.PairingRole
 import com.duckduckgo.sync.impl.exchange.v2.RealExchangeV2QrCode
 import com.duckduckgo.sync.impl.exchange.v2.SessionErrorKind
+import com.duckduckgo.sync.impl.exchange.v2.SessionToken
 import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPath
@@ -1294,7 +1295,8 @@ class RealSyncCodeDispatcherTest {
         verify(runner).startPresent()
     }
 
-    @Test fun `Presenter cancels runner when collecting coroutine is cancelled`() = runTest {
+    @Test fun `Presenter cancels the session it started when collecting coroutine is cancelled`() = runTest {
+        whenever(runner.startPresent()).thenReturn(SessionToken(7))
         val flow = dispatcher.presentV2()
         val job = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             flow.collect { /* no-op */ }
@@ -1304,10 +1306,11 @@ class RealSyncCodeDispatcherTest {
         job.cancel()
         job.join()
 
-        verify(runner).cancel()
+        verify(runner).cancel(SessionToken(7))
     }
 
-    @Test fun `Scanner cancels runner when collecting coroutine is cancelled`() = runTest {
+    @Test fun `Scanner cancels the session it started when collecting coroutine is cancelled`() = runTest {
+        whenever(runner.startScan(any())).thenReturn(SessionToken(7))
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(
                 channelId = "c",
@@ -1324,7 +1327,7 @@ class RealSyncCodeDispatcherTest {
         job.cancel()
         job.join()
 
-        verify(runner).cancel()
+        verify(runner).cancel(SessionToken(7))
     }
 
     @Test fun `Presenter terminates silently when another SessionStarted with different channel arrives`() = runTest {

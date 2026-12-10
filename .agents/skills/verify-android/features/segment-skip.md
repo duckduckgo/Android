@@ -61,7 +61,7 @@ Behaviour:
 
 ## Driving it with verify.sh
 
-Use the [baseline](README.md#baseline-preconditions) with Web Content Debugging on, and a video with known sponsor
+Use the [baseline](README.md#baseline-preconditions) and a video with known sponsor
 segments: `https://m.youtube.com/watch?v=grBaH7LMnEY` had segments at about 767–846 s and 1605–1644 s of 2239 s on
 2026-12-01. Derive the live range from the markers rather than trusting those numbers:
 `end = duration * (1 - parseFloat(marker.style.right) / 100)`.
@@ -157,29 +157,22 @@ Read state with one `web eval` that works on both players:
   the layout too) followed by `$V tap` can outlast the 8-second **Skip** or 5-second **Undo Skip** window.
 - **Closed shadow root.** The buttons live in a closed shadow root, so `$V web tap '.ddg-segmentskip-skip'` can't reach
   the button and is too slow for the 8-second window. Tap them by text from the accessibility tree.
-- **`$V open` opens a new tab** each time; older YouTube tabs stay `detached` in `web targets` and keep playing.
+- **Older YouTube tabs keep playing.** They stay `detached` in `web targets` after each `$V open` (tabs.md, Gotchas).
 - **Dataset arrival and caches.** A page doesn't re-fetch segments when the dataset arrives; refresh a page opened
   before the download finished. Failed lookups aren't cached; a successful empty result can be.
 - **The parent flag isn't a kill switch on the Android side.** `Toggle.isEnabled()` doesn't consult the parent
-  (`FeatureToggles.kt:511-558`), Segment Skip only reads `mvpEnabled` and `softLaunchEnabled` (and the parent's
+  (`Toggle.isEnabled` in [FeatureToggles.kt](../../../../feature-toggles/feature-toggles-api/src/main/java/com/duckduckgo/feature/toggles/api/FeatureToggles.kt)), Segment Skip only reads `mvpEnabled` and `softLaunchEnabled` (and the parent's
   settings JSON), and a remote `"state": "disabled"` on the parent only rewrites `self`, leaving sub-feature states as
-  sent (`ContributesRemoteFeatureProcessor.kt:514-526`). So the Feature Flag Inventory parent switch changes nothing on
+  sent (the generated remote-feature code in [ContributesRemoteFeatureProcessor.kt](../../../../codegen/codegen-ksp/src/main/java/com/duckduckgo/codegen/ksp/ContributesRemoteFeatureProcessor.kt)). So the Feature Flag Inventory parent switch changes nothing on
   device. A remote parent-off would still stop the page script if content-scope-scripts reads the `segmentSkip` state
   from the privacy config, but this map hasn't driven that: it needs a remote config override.
 - **`user_opted_in=true` takes a toggle.** Only switching **Block Ads on YouTube** Off→On in Ad Blocking
   (`onBlockAdsToggled(true)`) records pixel consent (`WithPixelConsent`); onboarding and the menu enable record none.
   Switching it off gives `Disabled.Permanent` (`is_enabled=false`) and shows the consent notice. Getting back to the
   remote-default state needs cleared data.
-- **`android` on PATH.** If `which android` is the legacy SDK `tools/android`, `android layout` returns nothing and
-  every selector fails; put the android CLI (`~/.local/bin`, or `/opt/homebrew/bin` with Homebrew) first on `PATH`.
-- **Driven on 2026-12-01** on the `ddg_verify_api34` emulator (API 34) from cleared data, with a throwaway proof: every
-  behaviour sub-feature, the defaults, the dataset, Duck Player, both-flags-off and the parent switch passed or behaved as
-  written above on a build of `e3692a367f` plus uncommitted changes. `segment-skip-soft-launch` opt-in left videos
-  unmarked on the build before #10895. Motion details (edge light, `0.96` press scale, reduced motion), fullscreen placement in Duck Player and the no-match cases were not driven.
-  Also on 2026-12-01, on the same emulator with build `b8c819cfc29cca03` (the #10895 code), another session drove the
-  soft-launch opt-in (Never and the consent notice before opting in, no dataset, then the dataset, markers and a Skip
-  from 767 s to 846.6 s after choosing Ask to Skip), both-sub-flags-off, and `segment-skip-state-pixel` for soft launch
-  with Ask and Always, both sub-flags off, and Block Ads off and back on. Then, on a clean install of build
-  `24614d40ab8779d2` (`ca83cf351c` with the soft-launch patch), the patch recipe above passed: flags set by the patch,
-  **Never** with the consent notice, no dataset for 30 s after removing the first-start copy, then the dataset, markers
-  and a **Skip** past the segment after opting in to Ask to Skip.
+- **Coverage.** Driven: every behaviour sub-feature, the defaults, the dataset, Duck Player, both-flags-off, the parent
+  switch, the soft-launch opt-in (Never and the consent notice before opting in, no dataset, then the dataset, markers
+  and a **Skip** after choosing Ask to Skip), `segment-skip-state-pixel` for soft launch with Ask and Always, both
+  sub-flags off, and Block Ads off and back on, and the patch recipe above. `segment-skip-soft-launch` opt-in needs
+  #10895; before it videos stay unmarked. Not driven: motion details (edge light, `0.96` press scale, reduced motion),
+  fullscreen placement in Duck Player and the no-match cases.

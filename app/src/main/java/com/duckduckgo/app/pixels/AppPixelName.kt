@@ -100,6 +100,8 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     SEARCH_WIDGET_DELETED(pixelName = "m_search_widget_deleted"),
     SEARCH_ONLY_WIDGET_ADDED(pixelName = "m_search_only_widget_added"),
     SEARCH_ONLY_WIDGET_DELETED(pixelName = "m_search_only_widget_deleted"),
+    SEARCH_BOX_WIDGET_ADDED(pixelName = "m_search_box_widget_added"),
+    SEARCH_BOX_WIDGET_DELETED(pixelName = "m_search_box_widget_deleted"),
     DUCKAI_ONLY_WIDGET_ADDED(pixelName = "m_duckai_only_widget_added"),
     DUCKAI_ONLY_WIDGET_DELETED(pixelName = "m_duckai_only_widget_deleted"),
 

@@ -14,17 +14,15 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.promptscoordinator.api
+package com.duckduckgo.promptscoordinator.impl
 
-/**
- * Allows code outside the prompts-coordinator to report that a modal-equivalent UI
- * has just been surfaced to the user (for example, an Activity launched directly
- * from a notification tap or deep link).
- */
-interface ModalShownReporter {
+import com.duckduckgo.common.utils.CurrentTimeProvider
+import java.time.LocalDateTime
 
-    /**
-     * Records that a modal-equivalent UI has just been shown by an external source.
-     */
-    fun reportModalShown()
+class FakeCurrentTimeProvider(var elapsedRealtimeMillis: Long = 0L) : CurrentTimeProvider {
+    override fun elapsedRealtime(): Long = elapsedRealtimeMillis
+
+    override fun currentTimeMillis(): Long = elapsedRealtimeMillis
+
+    override fun localDateTimeNow(): LocalDateTime = LocalDateTime.now()
 }
