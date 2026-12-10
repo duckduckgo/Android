@@ -431,4 +431,20 @@
     <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Ne tagad</string>
     <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Ieslēgt Duck.ai</string>
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Atstāt Duck.ai izslēgtu</string>
+
+    <!-- Duck.ai pasted text -->
+    <string name="duckAiPastedTextRemoveContentDescription">Noņemt ielīmēto tekstu</string>
+    <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Rediģēt tekstu</string>
+    <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Ielīmētais teksts</string>
+    <string name="duckAiPastedTextCounter" instruction="Character counter. First placeholder is the characters used, second is the maximum allowed">%1$d/%2$d</string>
+    <plurals name="duckAiPastedTextOverLimit" instruction="Counter in the pasted text sheet when the whole message is too long. First placeholder is the pasted text&apos;s character count, second is how many characters the whole message is over the limit">
+        <item quantity="zero">%1$d rakstzīmju – ziņojumā ir par %2$d vairāk, nekā atļauts.</item>
+        <item quantity="one">%1$d rakstzīme – ziņojumā ir par %2$d vairāk, nekā atļauts.</item>
+        <item quantity="other">%1$d rakstzīmes – ziņojumā ir par %2$d vairāk, nekā atļauts.</item>
+    </plurals>
+    <plurals name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. Placeholder is how many characters the message is over the limit">
+        <item quantity="zero">Ziņojums kopā ar ielīmēto tekstu un failiem pārsniedz atļauto garumu par %1$d rakstzīmēm.</item>
+        <item quantity="one">Ziņojums kopā ar ielīmēto tekstu un failiem pārsniedz atļauto garumu par %1$d rakstzīmi.</item>
+        <item quantity="other">Ziņojums kopā ar ielīmēto tekstu un failiem pārsniedz atļauto garumu par %1$d rakstzīmēm.</item>
+    </plurals>
 </resources>
