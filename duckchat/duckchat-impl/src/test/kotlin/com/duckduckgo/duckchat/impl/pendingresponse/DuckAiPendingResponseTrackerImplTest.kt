@@ -30,6 +30,7 @@ import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responding.DuckAiRespondingServiceController
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyMonitor
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifier
+import com.duckduckgo.duckchat.impl.responseready.PageSignal
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsSettings
 import com.duckduckgo.duckchat.impl.responseready.WaitResult
 import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
@@ -37,6 +38,8 @@ import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -206,6 +209,17 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     @Test
+    fun `when user returns while loading then later statuses are not forwarded`() {
+        promptInChat()
+        status("loading")
+        switchToOtherSite()
+        onChat("t1", "A")
+        status("streaming")
+
+        assertEquals(listOf("await t1 A", "wait cancelled t1", "cancel A"), effects)
+    }
+
+    @Test
     fun `when ready on screen then leaving awaits nothing`() {
         promptInChat()
         status("ready")
@@ -224,6 +238,46 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     @Test
+    fun `when stale ready arrives while away then it is not forwarded`() {
+        promptInChat(streamStarted = false)
+        switchToOtherSite()
+        status("ready")
+
+        assertEquals(listOf("await t1 A"), effects)
+    }
+
+    @Test
+    fun `when away then page signals are forwarded`() {
+        promptInChat()
+        switchToOtherSite()
+        status("streaming")
+        status("start_stream:restart_stream_reconnection")
+        status("error")
+        status("ready")
+
+        assertEquals(
+            listOf(
+                "await t1 A",
+                "signal NONE",
+                "signal CANCEL_ERROR_SETTLE",
+                "signal START_ERROR_SETTLE",
+                "signal NONE",
+            ),
+            effects,
+        )
+    }
+
+    @Test
+    fun `when the page restarts a stream on screen and the user leaves before it streams then ready is not a ready signal`() {
+        promptInChat()
+        status("start_stream:restart_stream_reconnection")
+        switchToOtherSite()
+        status("ready")
+
+        assertEquals(listOf("await t1 A", "signal NONE"), effects)
+    }
+
+    @Test
     fun `when error on screen and the page retries then leaving awaits the response`() {
         promptInChat()
         status("error")
@@ -236,13 +290,13 @@ class DuckAiPendingResponseTrackerImplTest {
     @Test
     fun `when returned after ready while away then a later leave awaits nothing`() {
         promptInChat()
-        status("loading")
+        status("streaming")
         switchToOtherSite()
         status("ready")
         onChat("t1", "A")
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A", "wait cancelled t1", "cancel A"), effects)
+        assertEquals(listOf("await t1 A", "signal READY", "wait cancelled t1", "cancel A"), effects)
     }
 
     @Test
@@ -412,10 +466,23 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     @Test
+    fun `when a status arrives while away without a wait then it is not forwarded`() {
+        duckChatFeature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
+        promptInChat()
+        switchToOtherSite()
+        status("streaming")
+
+        assertEquals(emptyList<String>(), log)
+    }
+
+    // --- Notifier failures ---
+
+    @Test
     fun `when the notifier throws then later actions still go through and keep alive still updates`() {
         notifier.cancelFailure = IllegalStateException("notifier failure")
 
         promptInChat()
+        status("streaming")
         switchToOtherSite()
         onChat("t1", "A")
         switchToOtherSite()
@@ -429,6 +496,7 @@ class DuckAiPendingResponseTrackerImplTest {
                 "wait cancelled t1",
                 "cancel A failed",
                 "await t1 A",
+                "signal READY",
                 "wait cancelled t1",
                 "cancel A failed",
                 "keepAlive false",
@@ -489,7 +557,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onLaunchLandingResolved(tabId = "t1", url = chatUrl("A"))
         idle()
 
-        assertEquals(listOf("await t1 null", "wait cancelled t1", "cancel A"), effects)
+        assertEquals(listOf("await t1 null", "signal CANCEL_ERROR_SETTLE", "wait cancelled t1", "cancel A"), effects)
     }
 
     @Test
@@ -500,7 +568,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("start_stream:new_prompt")
         onChat(tabId = "t1", chatId = "A")
 
-        assertEquals(listOf("await t1 null", "wait cancelled t1", "cancel A"), effects)
+        assertEquals(listOf("await t1 null", "signal CANCEL_ERROR_SETTLE", "wait cancelled t1", "cancel A"), effects)
     }
 
     @Test
@@ -512,7 +580,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("start_stream:new_prompt")
         idle()
 
-        assertEquals(listOf("await t1 null"), effects)
+        assertEquals(listOf("await t1 null", "signal CANCEL_ERROR_SETTLE"), effects)
     }
 
     @Test
@@ -559,13 +627,13 @@ class DuckAiPendingResponseTrackerImplTest {
     @Test
     fun `when user returns after ready while away then keep alive turns off`() {
         promptInChat()
-        status("loading")
+        status("streaming")
         switchToOtherSite()
         status("ready")
         onChat("t1", "A")
 
         assertEquals(
-            listOf("keepAlive true", "await t1 A", "wait cancelled t1", "cancel A", "keepAlive false"),
+            listOf("keepAlive true", "await t1 A", "signal READY", "wait cancelled t1", "cancel A", "keepAlive false"),
             log,
         )
     }
@@ -872,7 +940,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onClose()
         status("start_stream:auto_retry_last_prompt")
 
-        assertEquals(listOf("keepAlive true", "await t1 null"), log)
+        assertEquals(listOf("keepAlive true", "await t1 null", "signal CANCEL_ERROR_SETTLE"), log)
     }
 
     @Test
@@ -881,7 +949,7 @@ class DuckAiPendingResponseTrackerImplTest {
         switchToOtherSite()
         status("start_stream:auto_retry_last_prompt")
 
-        assertEquals(listOf("keepAlive true", "await t1 null"), log)
+        assertEquals(listOf("keepAlive true", "await t1 null", "signal CANCEL_ERROR_SETTLE"), log)
     }
 
     @Test
@@ -1013,17 +1081,23 @@ class DuckAiPendingResponseTrackerImplTest {
         override suspend fun await(
             tabId: String,
             chatId: String?,
+            signals: ReceiveChannel<PageSignal>,
             settings: ResponseReadyNotificationsSettings,
             onChatIdFound: suspend (String) -> Unit,
-        ): WaitResult {
+        ): WaitResult = coroutineScope {
             log += "await $tabId $chatId"
             val result = CompletableDeferred<WaitResult>()
             waits += result
             chatIdCallbacks += onChatIdFound
-            // Logs when the wait is cancelled, not when its coroutine next runs on the IO dispatcher.
-            return suspendCancellableCoroutine { continuation ->
-                continuation.invokeOnCancellation { log += "wait cancelled $tabId" }
-                result.invokeOnCompletion { continuation.resume(result.getCompleted()) }
+            val signalLog = launch { for (signal in signals) log += "signal $signal" }
+            try {
+                // Logs when the wait is cancelled, not when its coroutine next runs on the IO dispatcher.
+                suspendCancellableCoroutine { continuation ->
+                    continuation.invokeOnCancellation { log += "wait cancelled $tabId" }
+                    result.invokeOnCompletion { continuation.resume(result.getCompleted()) }
+                }
+            } finally {
+                signalLog.cancel()
             }
         }
 

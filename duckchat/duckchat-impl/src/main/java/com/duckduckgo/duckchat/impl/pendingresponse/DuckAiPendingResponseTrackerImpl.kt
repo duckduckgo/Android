@@ -36,6 +36,8 @@ import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responding.DuckAiRespondingServiceController
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyMonitor
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifier
+import com.duckduckgo.duckchat.impl.responseready.PageSignal
+import com.duckduckgo.duckchat.impl.responseready.PageSignals
 import com.duckduckgo.duckchat.impl.responseready.WaitResult
 import com.duckduckgo.duckchat.impl.responseready.responseReadySettings
 import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
@@ -241,6 +243,8 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
             }
             status.isTerminal -> response.done = true
         }
+        val signal = response.pageSignals.onStatus(status)
+        response.wait?.signals?.trySend(signal)
     }
 
     private suspend fun startPageInitiatedResponse(
@@ -269,7 +273,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         val chatId = response.chatId
         val settings = duckChatFeature.value.responseReadySettings()
         wait.job = coroutineScope.launch(dispatchers.io()) {
-            val result = readyMonitor.await(tabId, chatId, settings) { foundChatId ->
+            val result = readyMonitor.await(tabId, chatId, wait.signals, settings) { foundChatId ->
                 channel.send(Action.ChatIdFound(response, wait, chatId = foundChatId))
             }
             channel.send(Action.WaitFinished(response, wait, result))
@@ -381,6 +385,9 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
          */
         var awaitingFirstProgressStatus = true
 
+        /** Fed every status, on screen or away, so a wait started later still knows a `start_stream` it did not see. */
+        val pageSignals = PageSignals()
+
         /** Non-null while the user is away and a wait runs for it. */
         var wait: Wait? = null
 
@@ -390,7 +397,9 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         }
     }
 
+    /** A running wait, and the page signals it reads while the user is away. */
     private class Wait {
+        val signals = Channel<PageSignal>(capacity = Channel.UNLIMITED)
         lateinit var job: Job
     }
 
