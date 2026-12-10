@@ -1501,6 +1501,7 @@ class BrowserTabFragment :
             tabs = viewModel.tabs,
             currentTabUrl = viewModel.siteLiveData.asFlow().map { it?.url },
             query = query,
+            onSearchResultsPage = viewModel.isOnSearchResultsPage(),
             initialInputMode = viewModel.consumeInitialInputMode(),
             launch = launch,
             textSelection = textSelection,
