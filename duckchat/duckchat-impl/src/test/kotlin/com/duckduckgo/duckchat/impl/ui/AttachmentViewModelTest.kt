@@ -1322,6 +1322,19 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenPendingImageIsAddedToARunningChatThenTheModelIsLeftAlone() = runTest {
+        resetModelForNewChats.setRawStoredState(Toggle.State(enable = false))
+        modelStateFlow.value = ModelState(models = listOf(aModel(id = "text"), imageModel), selectedModelId = "text")
+
+        viewModel.addPendingAttachments(INPUT_TAB, pendingImageToken(CompletableDeferred(pendingImage)), startsNewChat = false)
+        advanceUntilIdle()
+
+        assertNull(nativeInputStateStore.stateForTab(INPUT_TAB).value.newChatModelId)
+        verify(modelManager, never()).selectModel(any())
+        assertEquals(1, viewModel.attachmentState.value.images.size)
+    }
+
+    @Test
     fun whenPendingImageAddedTwiceThenItIsAttachedOnce() = runTest {
         val token = pendingImageToken(CompletableDeferred(pendingImage))
 

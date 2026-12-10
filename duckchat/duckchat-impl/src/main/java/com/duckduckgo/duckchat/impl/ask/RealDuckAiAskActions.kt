@@ -18,21 +18,27 @@ package com.duckduckgo.duckchat.impl.ask
 
 import android.content.Context
 import android.content.Intent
+import androidx.core.net.toUri
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ActivityScope
+import com.duckduckgo.duckchat.api.AskAboutImageResult
 import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
+import com.duckduckgo.duckchat.api.toChatIdOrNull
 import com.duckduckgo.duckchat.impl.DuckChatInternal
+import com.duckduckgo.duckchat.impl.contextual.ContextualChatInProgress
+import com.duckduckgo.duckchat.impl.contextual.ContextualPendingImages
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.PendingChatAttachment
 import com.duckduckgo.duckchat.impl.helper.PendingChatAttachmentsStore
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.models.capableModel
+import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -47,6 +53,9 @@ class RealDuckAiAskActions @Inject constructor(
     private val modelManager: DuckAiModelManager,
     private val imageFetcher: AskImageFetcher,
     private val pendingAttachments: PendingChatAttachmentsStore,
+    private val contextualPendingImages: ContextualPendingImages,
+    private val contextualChatInProgress: ContextualChatInProgress,
+    private val chatStore: DuckAiChatStore,
     private val browserNav: BrowserNav,
     private val context: Context,
     private val browserMode: BrowserMode,
@@ -61,8 +70,8 @@ class RealDuckAiAskActions @Inject constructor(
             (models.models.isEmpty() || models.imageModel() != null)
     }
 
-    override suspend fun askAboutImage(imageUrl: String, isDesktop: Boolean): Boolean {
-        if (!isAskAboutImageEnabled()) return false
+    override suspend fun askAboutImage(imageUrl: String, isDesktop: Boolean, tabId: String): AskAboutImageResult {
+        if (!isAskAboutImageEnabled()) return AskAboutImageResult.NotAsked
         // The chat opens without waiting for the model list; its input picks the model, or drops the image when none takes it.
         val model = appCoroutineScope.async {
             if (modelManager.modelState.value.models.isEmpty()) modelManager.fetchModels()
@@ -70,16 +79,32 @@ class RealDuckAiAskActions @Inject constructor(
         }
         val image = appCoroutineScope.async { imageFetcher.fetch(imageUrl, browserMode, isDesktop) }
         val token = pendingAttachments.put(PendingChatAttachment.Image(image, model, browserMode))
+        // The sheet attaches the image through its native input, so without that input the image goes to a new chat tab.
+        val inContextualChat = duckChat.isDuckChatContextualModeEnabled() &&
+            duckChat.isContextualNativeInputEnabled() &&
+            contextualChatReadsImages(tabId)
         withContext(dispatchers.main()) {
-            duckChat.reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = true, hasPrompt = false)
-            browserNav
-                .openDuckChat(context, launch = DuckChatLaunch.Attachments(token))
-                .apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                    context.startActivity(this)
-                }
+            duckChat.reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = !inContextualChat, hasPrompt = false)
+            if (inContextualChat) {
+                contextualPendingImages.put(tabId, token)
+            } else {
+                browserNav
+                    .openDuckChat(context, launch = DuckChatLaunch.Attachments(token))
+                    .apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        context.startActivity(this)
+                    }
+            }
         }
-        return true
+        return if (inContextualChat) AskAboutImageResult.AttachedToContextualChat else AskAboutImageResult.OpenedNewChat
+    }
+
+    // The sheet can't change a running chat's model, so an image for a chat on a model that can't read images opens in a new chat tab
+    // and leaves that chat as it is. Without the models or the chat to check, the image joins the chat.
+    private suspend fun contextualChatReadsImages(tabId: String): Boolean {
+        val chatId = contextualChatInProgress.chatUrl(tabId)?.toUri()?.toChatIdOrNull(duckChat) ?: return true
+        val modelId = chatStore.getChatById(chatId)?.model ?: return true
+        return modelManager.modelState.value.models.find { it.id == modelId }?.supportsImageUpload ?: true
     }
 
     private fun isAskAboutImageEnabled(): Boolean =

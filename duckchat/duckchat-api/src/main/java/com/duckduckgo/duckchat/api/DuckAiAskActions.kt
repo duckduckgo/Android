@@ -22,10 +22,23 @@ interface DuckAiAskActions {
     fun canAskAboutImage(): Boolean
 
     /**
-     * Opens a new Duck.ai chat with the image at [imageUrl] attached.
+     * Attaches the image at [imageUrl] to a Duck.ai chat: the contextual chat of [tabId] when the contextual sheet is available
+     * and that chat can read images, otherwise a new chat in a new tab.
      *
      * @param isDesktop whether the image's tab is in desktop mode.
-     * @return false when no chat opened.
+     * @param tabId the tab the image is in.
      */
-    suspend fun askAboutImage(imageUrl: String, isDesktop: Boolean): Boolean
+    suspend fun askAboutImage(imageUrl: String, isDesktop: Boolean, tabId: String): AskAboutImageResult
+}
+
+/** The result of [DuckAiAskActions.askAboutImage]. */
+sealed interface AskAboutImageResult {
+    /** A new chat opened in a new tab with the image attached. */
+    data object OpenedNewChat : AskAboutImageResult
+
+    /** The image waits for the tab's contextual chat; the caller shows it with [DuckChatContextual.launch]. */
+    data object AttachedToContextualChat : AskAboutImageResult
+
+    /** Nothing was attached. */
+    data object NotAsked : AskAboutImageResult
 }

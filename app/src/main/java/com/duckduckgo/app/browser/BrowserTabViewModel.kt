@@ -400,6 +400,7 @@ import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
+import com.duckduckgo.duckchat.api.AskAboutImageResult
 import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
@@ -3860,8 +3861,10 @@ class BrowserTabViewModel @Inject constructor(
 
             is RequiredAction.AskDuckAiAboutImage -> {
                 askDuckAiJob += viewModelScope.launch {
-                    if (!duckAiAskActions.askAboutImage(requiredAction.url, currentBrowserViewState().isDesktopBrowsingMode)) {
-                        command.value = Command.ShowSnackbar(R.string.askDuckAiAboutImageFailed)
+                    when (duckAiAskActions.askAboutImage(requiredAction.url, currentBrowserViewState().isDesktopBrowsingMode, tabId)) {
+                        AskAboutImageResult.NotAsked -> command.value = Command.ShowSnackbar(R.string.askDuckAiAboutImageFailed)
+                        AskAboutImageResult.AttachedToContextualChat -> command.value = Command.ShowDuckAIContextualImage
+                        AskAboutImageResult.OpenedNewChat -> Unit
                     }
                 }
                 true

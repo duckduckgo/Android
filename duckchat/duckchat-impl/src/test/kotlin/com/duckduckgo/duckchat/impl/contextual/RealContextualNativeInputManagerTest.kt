@@ -72,7 +72,7 @@ class RealContextualNativeInputManagerTest {
         whenever(it.observeVoiceSearchAvailability()).thenReturn(voiceSearchAvailable)
     }
     private val testee =
-        RealContextualNativeInputManager(duckChatInternal, publisher, duckAiFeatureState, voiceSearchAvailability)
+        RealContextualNativeInputManager(duckChatInternal, publisher, duckAiFeatureState, voiceSearchAvailability, RealContextualPendingImages())
 
     @Test
     fun `when onContextualClosed called with blank tabId then publisher is not touched`() {
@@ -84,7 +84,8 @@ class RealContextualNativeInputManagerTest {
     @Test
     fun `when sheet opens then the tab new chat pick is dropped and stays dropped after close`() {
         val store = FakeStatePublisher()
-        val manager = RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability)
+        val manager =
+            RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability, RealContextualPendingImages())
         store.update("tab") { it.copy(newChatModelId = "omnibar-model", newChatReasoningMode = "reasoning") }
 
         manager.onContextualReopened("tab")
@@ -99,7 +100,8 @@ class RealContextualNativeInputManagerTest {
     @Test
     fun `when sheet closes then its unsent new chat pick does not reach the omnibar`() {
         val store = FakeStatePublisher()
-        val manager = RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability)
+        val manager =
+            RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability, RealContextualPendingImages())
         manager.onContextualReopened("tab")
         store.update("tab") { it.copy(newChatModelId = "sheet-model", newChatReasoningMode = "reasoning") }
 

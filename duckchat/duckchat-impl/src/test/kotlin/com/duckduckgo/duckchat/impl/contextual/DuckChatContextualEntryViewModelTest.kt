@@ -645,6 +645,43 @@ class DuckChatContextualEntryViewModelTest {
     }
 
     @Test
+    fun whenImageAttachedThenPageContextNotAttached() {
+        viewModel.start("tab-1")
+        viewModel.onImageAttached()
+
+        viewModel.onPageContextReceived(validContext)
+
+        assertNull(viewModel.viewState.value.attachedContext)
+    }
+
+    @Test
+    fun whenSuggestionSubmittedWithImageThenPageContextNotAttached() = runTest {
+        viewModel.start("tab-1")
+        viewModel.onImageAttached()
+        viewModel.onPageContextReceived(validContext)
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertNull(captor.firstValue.serializedPageContext)
+    }
+
+    @Test
+    fun whenContextManuallyAttachedWithImageThenPageContextAttached() {
+        viewModel.start("tab-1")
+        viewModel.onImageAttached()
+        viewModel.onPageContextReceived(validContext)
+
+        viewModel.onAttachContextRequested()
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
+    }
+
+    @Test
     fun whenContextManuallyAttachedWithTextSelectionThenPageContextAttached() = runTest {
         viewModel.start("tab-1")
         textSelectionRepository.add("tab-1", "selected words", "https://example.com")

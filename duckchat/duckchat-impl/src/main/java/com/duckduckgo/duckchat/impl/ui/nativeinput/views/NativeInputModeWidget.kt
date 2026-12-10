@@ -1651,6 +1651,14 @@ class NativeInputModeWidget @JvmOverloads constructor(
         }
     }
 
+    /** Attaches the image stored under [token] once the contextual input is configured; see [AttachmentViewModel.addPendingAttachments]. */
+    fun addPendingImage(token: String, startsNewChat: Boolean) {
+        doOnAttach {
+            val tabId = activeTabId ?: return@doOnAttach
+            attachmentViewModel?.addPendingAttachments(tabId, token, startsNewChat)
+        }
+    }
+
     override fun configureForEdit(sessionId: String) {
         isEditWidget = true
         // The edit widget publishes to a synthetic session-scoped key (not the browser tab id) so it

@@ -37,7 +37,6 @@ import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
-import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import dev.zacsweers.metro.ContributesBinding
@@ -47,14 +46,13 @@ import javax.inject.Inject
 class RealDuckChatContextual @Inject constructor(
     private val duckChatInternal: DuckChatInternal,
     private val browserNav: BrowserNav,
-    private val contextualDataStore: DuckChatContextualDataStore,
-    private val sessionTimeoutProvider: DuckChatContextualSessionTimeoutProvider,
-    private val timeProvider: DuckChatContextualTimeProvider,
+    private val chatInProgress: ContextualChatInProgress,
     private val duckChatPixels: DuckChatPixels,
     private val duckDuckGoUrlDetector: DuckDuckGoUrlDetector,
     private val contextualEntryPromptStore: ContextualEntryPromptStore,
     private val globalActivityStarter: GlobalActivityStarter,
     private val textSelectionRepository: TextSelectionRepository,
+    private val pendingImages: ContextualPendingImages,
 ) : DuckChatContextual {
 
     override suspend fun launch(
@@ -73,13 +71,14 @@ class RealDuckChatContextual @Inject constructor(
         }
         textSelection?.let { textSelectionRepository.add(sourceTabId, it, sourceUrl.orEmpty()) }
         val pageType = pageType(sourceUrl)
+        val hasPendingImage = pendingImages.has(sourceTabId)
         if (hasChatInProgress(sourceTabId)) {
             // The sheet would reopen the existing chat for this tab, so skip the entry menu and open it directly.
-            if (textSelection == null) duckChatPixels.reportContextualAddressBarMenuSkipped(pageType)
+            if (textSelection == null && !hasPendingImage) duckChatPixels.reportContextualAddressBarMenuSkipped(pageType)
             showChatSurface()
             return
         }
-        if (textSelectionRepository.selections(sourceTabId).value.isNotEmpty()) {
+        if (hasPendingImage || textSelectionRepository.selections(sourceTabId).value.isNotEmpty()) {
             showEntryDialog(anchor, sourceTabId, askAboutPage = false, showChatSurface)
             return
         }
@@ -102,17 +101,7 @@ class RealDuckChatContextual @Inject constructor(
         else -> DuckChatPixelPageType.WEBSITE
     }
 
-    private suspend fun hasChatInProgress(tabId: String): Boolean {
-        if (contextualDataStore.getTabChatUrl(tabId).isNullOrBlank()) return false
-        return shouldReuseStoredChatUrl(tabId)
-    }
-
-    private suspend fun shouldReuseStoredChatUrl(tabId: String): Boolean {
-        val lastClosedTimestamp = contextualDataStore.getTabClosedTimestamp(tabId) ?: return true
-        val timeoutMs = sessionTimeoutProvider.sessionTimeoutMillis()
-        if (timeoutMs <= 0) return false
-        return timeProvider.currentTimeMillis() - lastClosedTimestamp <= timeoutMs
-    }
+    private suspend fun hasChatInProgress(tabId: String): Boolean = chatInProgress.chatUrl(tabId) != null
 
     override fun createChatSurface(tabId: String): Fragment {
         return DuckChatContextualWebViewFragment().apply {

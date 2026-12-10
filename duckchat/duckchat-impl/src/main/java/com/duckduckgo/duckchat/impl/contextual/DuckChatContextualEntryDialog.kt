@@ -415,6 +415,7 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
         )
         contextualNativeInputManager.onInputMode()
         contextualNativeInputManager.onContextualReopened(tabId)
+        if (contextualNativeInputManager.attachPendingImage(tabId, startsNewChat = true)) viewModel.onImageAttached()
     }
 
     private fun onVoiceRecognitionSuccess(
