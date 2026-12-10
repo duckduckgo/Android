@@ -46,9 +46,11 @@ import com.google.android.play.agesignals.model.AgeSignalsStatus
 import com.google.android.play.agesignals.model.ApplicableAgeFeature
 import com.google.android.play.agesignals.testing.FakeAgeSignalsManager
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -60,6 +62,7 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import java.io.File
 import java.time.LocalDateTime
+import kotlin.time.Duration.Companion.minutes
 
 class AgeSignalsCheckerTest {
 
@@ -187,8 +190,8 @@ class AgeSignalsCheckerTest {
     }
 
     @Test
-    fun whenAPlayCallNeverAnswersThenTheRunRecordsATimeoutAtThatStep() = runTest {
-        Step.entries.forEach { step ->
+    fun whenAPlayCallOtherThanTheAccessRequestNeverAnswersThenTheRunRecordsATimeoutAtThatStep() = runTest {
+        listOf(APPLICABLE_FEATURES, CHECK_SIGNALS).forEach { step ->
             use(HangingManager(step, playManager()))
 
             checker.check { activity }
@@ -196,6 +199,26 @@ class AgeSignalsCheckerTest {
             assertEquals("$step", LastFailure(step, AgeSignalsError.TIMEOUT, 1_000), store.lastFailure())
             assertNull("$step", store.lastOutcome())
         }
+    }
+
+    @Test
+    fun whenTheUserTakesLongToAnswerTheConsentScreenThenTheAccessRequestKeepsWaitingAndRecordsTheAnswer() = runTest {
+        val pendingAccess = TaskCompletionSource<AgeSignalsAccessResult>()
+        use(
+            object : AgeSignalsManager by playManager() {
+                override fun requestAgeSignalsAccess(request: AgeSignalsAccessRequest): Task<AgeSignalsAccessResult> = pendingAccess.task
+            },
+        )
+
+        val check = launch { checker.check { activity } }
+        advanceTimeBy(10.minutes)
+        assertFalse(check.isCompleted)
+        assertNull(store.lastFailure())
+
+        pendingAccess.setResult(AgeSignalsAccessResult.builder().setAgeSignalsStatus(AgeSignalsStatus.NOT_SHARED).build())
+        runCurrent()
+        assertTrue(check.isCompleted)
+        assertEquals(NotShared, store.lastOutcome()?.outcome)
     }
 
     @Test
