@@ -45,9 +45,9 @@ interface AgeSignalsChecker {
     /**
      * Runs the gated Play Age Signals flow and records its outcome. Concurrent calls run one after another.
      *
-     * @return the outcome this run recorded, or null when it recorded nothing.
+     * @return the outcome this run recorded.
      */
-    suspend fun check(currentActivity: () -> Activity?): AgeSignalsOutcome?
+    suspend fun check(currentActivity: () -> Activity?): AgeSignalsOutcome
 }
 
 @ContributesBinding(AppScope::class)
@@ -65,32 +65,30 @@ class RealAgeSignalsChecker internal constructor(
 
     private val mutex = Mutex()
 
-    override suspend fun check(currentActivity: () -> Activity?): AgeSignalsOutcome? = mutex.withLock {
+    override suspend fun check(currentActivity: () -> Activity?): AgeSignalsOutcome = mutex.withLock {
         val outcome = AgeSignalsFlow.run(createManager(), currentActivity)
-        if (outcome == null) {
-            logcat(VERBOSE) { "Age signals: no live Activity to request access, nothing recorded" }
-        } else {
-            logcat(VERBOSE) { "Age signals outcome: $outcome" }
-            store.record(outcome)
-        }
+        logcat(VERBOSE) { "Age signals outcome: $outcome" }
+        store.record(outcome)
         outcome
     }
 }
 
 object AgeSignalsFlow {
     /**
-     * Runs the gated Play Age Signals flow against [manager] and returns its outcome without recording it, or null when
-     * [currentActivity] gives no live Activity to request access with. Each Play call fails with a timeout after 60 seconds, except
-     * the access request, which waits for as long as the user takes to answer Play's consent screen.
+     * Runs the gated Play Age Signals flow against [manager] and returns its outcome without recording it. When
+     * [currentActivity] gives no live Activity to request access with, the run fails with [AgeSignalsError.ACTIVITY_GONE].
+     * Each Play call fails with a timeout after 60 seconds, except the access request, which waits for as long as the user
+     * takes to answer Play's consent screen.
      */
-    suspend fun run(manager: AgeSignalsManager, currentActivity: () -> Activity?): AgeSignalsOutcome? {
+    suspend fun run(manager: AgeSignalsManager, currentActivity: () -> Activity?): AgeSignalsOutcome {
         var step = Step.APPLICABLE_FEATURES
         return try {
             val features = manager.getApplicableAgeFeatures(ApplicableAgeFeaturesRequest.builder().build()).awaitOrTimeout()
             if (!AgeSignalsParser.isSharingMandatory(features)) return NotApplicable
 
             step = Step.REQUEST_ACCESS
-            val activity = currentActivity()?.takeUnless { it.isFinishing || it.isDestroyed } ?: return null
+            val activity = currentActivity()?.takeUnless { it.isFinishing || it.isDestroyed }
+                ?: return Failed(step, AgeSignalsError.ACTIVITY_GONE)
             val accessRequest = AgeSignalsAccessRequest.builder().setActivity(activity).build()
             val access = AgeSignalsParser.parseAccess(manager.requestAgeSignalsAccess(accessRequest).await())
             if (access != Shared) return access
