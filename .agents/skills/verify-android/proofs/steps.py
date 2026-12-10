@@ -12,7 +12,7 @@ def dismiss_cookie_prompt(android):
     """Declines "Tired of cookie pop-ups?" when it is up; returns whether it was.
 
     The app shows it once onboarding is done and some days have passed since install
-    (CookiePopupOptInEvaluator.kt:66-109), and clearing data keeps the install date, so a reset app gets it.
+    (CookiePopupOptInEvaluator.evaluate), and clearing data keeps the install date, so a reset app gets it.
     """
     if android.where() != "CookiePopupOptInActivity":
         return False

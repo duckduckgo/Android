@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.logcat
+import org.json.JSONObject
 import javax.inject.Inject
 
 /**
@@ -48,6 +49,7 @@ import javax.inject.Inject
  * Key behaviors:
  * - A pass only considers evaluators declaring the [ModalTrigger] that started it
  * - No pass runs in a foreground arrival that came with an intent (see [ForegroundArrivalClassifier])
+ * - No pass runs in a foreground arrival that came back soon after the app left
  * - Evaluators are sorted by priority (lowest number = highest priority)
  * - Only one evaluator runs per coordinated pass
  * - Evaluators blocked by 24-hour window are skipped entirely (evaluate() not called)
@@ -90,7 +92,7 @@ class ModalEvaluatorCoordinator @Inject constructor(
         val arrivalId = foregroundArrivalClassifier.arrival.value.id
         appCoroutineScope.launch(dispatchers.io()) {
             if (!canArrivalShowPrompts(arrivalId)) {
-                logcat { "ModalEvaluatorCoordinator: Evaluation skipped for trigger $trigger, the app was opened with an intent" }
+                logcat { "ModalEvaluatorCoordinator: Evaluation skipped for trigger $trigger" }
                 return@launch
             }
             evaluate(trigger)
@@ -102,9 +104,25 @@ class ModalEvaluatorCoordinator @Inject constructor(
      * An arrival that ended before it settled is skipped too, since the app has already left the foreground.
      */
     private suspend fun canArrivalShowPrompts(arrivalId: Int): Boolean {
-        if (!promptsCoordinatorFeature.skipPromptsOnIntentLaunch().isEnabled()) return true
+        val skipIntentLaunches = promptsCoordinatorFeature.skipPromptsOnIntentLaunch().isEnabled()
+        val minTimeAwayMillis = minTimeAwayMillis()
+        if (!skipIntentLaunches && minTimeAwayMillis == null) return true
+
         val arrival = foregroundArrivalClassifier.arrival.first { it.id != arrivalId || it is Arrival.Settled }
-        return arrival == Arrival.Settled(arrivalId, canShowPrompts = true)
+        if (arrival !is Arrival.Settled || arrival.id != arrivalId) return false
+        if (skipIntentLaunches && !arrival.canShowPrompts) return false
+        val timeAwayMillis = arrival.timeAwayMillis
+        return minTimeAwayMillis == null || timeAwayMillis == null || timeAwayMillis >= minTimeAwayMillis
+    }
+
+    private fun minTimeAwayMillis(): Long? {
+        val toggle = promptsCoordinatorFeature.skipPromptsOnQuickReturn()
+        if (!toggle.isEnabled()) return null
+        val seconds = runCatching { toggle.getSettings()?.let { JSONObject(it).optLong(MIN_TIME_AWAY_SECONDS_KEY, -1) } }
+            .getOrNull()
+            ?.takeIf { it >= 0 }
+            ?: DEFAULT_MIN_TIME_AWAY_SECONDS
+        return seconds * 1000
     }
 
     private suspend fun evaluate(trigger: ModalTrigger) = evaluationMutex.withLock {
@@ -165,5 +183,10 @@ class ModalEvaluatorCoordinator @Inject constructor(
         }
 
         logcat { "ModalEvaluatorCoordinator: Coordination complete for trigger $trigger, no action taken" }
+    }
+
+    private companion object {
+        const val MIN_TIME_AWAY_SECONDS_KEY = "minTimeAwaySeconds"
+        const val DEFAULT_MIN_TIME_AWAY_SECONDS = 1800L
     }
 }

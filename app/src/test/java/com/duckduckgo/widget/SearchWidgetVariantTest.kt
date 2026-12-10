@@ -14,22 +14,20 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.promptscoordinator.impl
+package com.duckduckgo.widget
 
-import com.duckduckgo.promptscoordinator.impl.store.ModalEvaluatorCompletionStore
+import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.verify
 
-class RealModalShownReporterTest {
-
-    private val completionStore: ModalEvaluatorCompletionStore = mock()
-    private val testee = RealModalShownReporter(completionStore)
+class SearchWidgetVariantTest {
 
     @Test
-    fun whenNotifyExternalModalShownThenRecordCompletionSyncIsCalled() {
-        testee.reportModalShown()
+    fun duckAiIsAllowedOnlyOnVariantsThatShipItToday() {
+        val allowed = SearchWidgetVariant.values().filter { it.allowsDuckAi }.toSet()
 
-        verify(completionStore).recordCompletionSync()
+        assertEquals(
+            setOf(SearchWidgetVariant.SEARCH, SearchWidgetVariant.SEARCH_AND_FAVORITES, SearchWidgetVariant.SEARCH_BOX),
+            allowed,
+        )
     }
 }
