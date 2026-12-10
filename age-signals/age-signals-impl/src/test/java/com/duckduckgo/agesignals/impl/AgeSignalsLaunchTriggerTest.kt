@@ -27,6 +27,7 @@ import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.UnknownStatus
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.VerificationRequired
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
+import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.google.android.play.agesignals.AgeSharingConsentWrapperActivity
@@ -52,6 +53,7 @@ class AgeSignalsLaunchTriggerTest {
 
     private val feature = FakeFeatureToggleFactory.create(AgeSignalsFeature::class.java)
     private val checker = FakeChecker()
+    private val customTabDetector = FakeCustomTabDetector()
     private lateinit var store: AgeSignalsStore
     private lateinit var trigger: AgeSignalsLaunchTrigger
 
@@ -67,7 +69,7 @@ class AgeSignalsLaunchTriggerTest {
     }
 
     private fun newTrigger(checker: AgeSignalsChecker) =
-        AgeSignalsLaunchTrigger(feature, checker, store, coroutineRule.testScope, coroutineRule.testDispatcherProvider)
+        AgeSignalsLaunchTrigger(feature, checker, store, coroutineRule.testScope, coroutineRule.testDispatcherProvider, customTabDetector)
 
     @Test
     fun whenTwoActivitiesResumeThenTheCheckRunsOnce() {
@@ -81,6 +83,26 @@ class AgeSignalsLaunchTriggerTest {
     fun whenTheToggleIsOffThenTheCheckDoesNotRun() {
         feature.self().setRawStoredState(Toggle.State(enable = false))
 
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(0, checker.runs)
+    }
+
+    @Test
+    fun whenTheAppStartsInACustomTabThenTheCheckDoesNotRun() {
+        customTabDetector.setCustomTab(true)
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(0, checker.runs)
+    }
+
+    @Test
+    fun whenTheAppStartsInACustomTabThenALaterResumeInTheSameProcessDoesNotRunTheCheck() {
+        customTabDetector.setCustomTab(true)
+        trigger.onActivityResumed(mock<Activity>())
+
+        customTabDetector.setCustomTab(false)
         trigger.onActivityResumed(mock<Activity>())
 
         assertEquals(0, checker.runs)
@@ -203,6 +225,14 @@ class AgeSignalsLaunchTriggerTest {
         override suspend fun check(currentActivity: () -> Activity?) {
             runs++
             this.currentActivity = currentActivity
+        }
+    }
+
+    private class FakeCustomTabDetector : CustomTabDetector {
+        private var customTab = false
+        override fun isCustomTab(): Boolean = customTab
+        override fun setCustomTab(value: Boolean) {
+            customTab = value
         }
     }
 

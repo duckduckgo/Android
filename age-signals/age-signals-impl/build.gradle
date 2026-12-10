@@ -30,6 +30,7 @@ dependencies {
     implementation project(path: ':browser-api')
     implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
+    implementation project(path: ':custom-tabs-api')
     implementation project(path: ':di')
     implementation "androidx.datastore:datastore-preferences:_"
     implementation "com.google.android.play:age-signals:_"
