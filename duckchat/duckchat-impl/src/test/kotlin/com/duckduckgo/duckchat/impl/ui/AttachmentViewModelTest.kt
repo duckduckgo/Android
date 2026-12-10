@@ -1077,7 +1077,7 @@ class AttachmentViewModelTest {
     fun whenImageSharedAndImageUploadEnabledThenItIsAdded() = runTest {
         val uri = givenSharedPdf("content://com.other.app.provider/photo.jpg", providerPackage = "com.other.app")
         whenever(context.contentResolver.getType(uri)).thenReturn("image/jpeg")
-        whenever(context.contentResolver.openInputStream(uri)).thenReturn(java.io.ByteArrayInputStream(ByteArray(8)))
+        whenever(context.contentResolver.openInputStream(uri)).thenAnswer { java.io.ByteArrayInputStream(ByteArray(8)) }
         whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
         modelStateFlow.value = ModelState(models = listOf(aModel(id = "m1", supportsImageUpload = true)), selectedModelId = "m1")
 
@@ -1627,7 +1627,7 @@ class AttachmentViewModelTest {
         whenever(context.packageManager).thenReturn(packageManager)
         whenever(context.packageName).thenReturn(ownPackage)
         whenever(contentResolver.getType(uri)).thenReturn("image/png")
-        whenever(contentResolver.openInputStream(uri)).thenReturn(java.io.ByteArrayInputStream(ByteArray(8)))
+        whenever(contentResolver.openInputStream(uri)).thenAnswer { java.io.ByteArrayInputStream(ByteArray(8)) }
         whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
         modelStateFlow.value = ModelState(models = listOf(aModel(id = "m1", supportsImageUpload = true)), selectedModelId = "m1")
         return uri
@@ -1638,7 +1638,7 @@ class AttachmentViewModelTest {
         whenever(context.contentResolver).thenReturn(contentResolver)
         val uri: Uri = mock()
         whenever(contentResolver.openInputStream(uri))
-            .thenReturn(java.io.ByteArrayInputStream(ByteArray(8)))
+            .thenAnswer { java.io.ByteArrayInputStream(ByteArray(8)) }
         whenever(contentResolver.getType(uri)).thenReturn("image/png")
         return uri
     }
