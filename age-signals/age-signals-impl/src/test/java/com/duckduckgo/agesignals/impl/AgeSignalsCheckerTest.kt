@@ -280,7 +280,7 @@ class AgeSignalsCheckerTest {
         accessStatus: Int = AgeSignalsStatus.SHARED,
         failure: Pair<Step, AgeSignalsError>? = null,
     ): AgeSignalsManager = FakeAgeSignalsManager().apply {
-        fun exceptionAt(step: Step) = failure?.takeIf { it.first == step }?.let { AgeSignalsException(it.second.code) }
+        fun exceptionAt(step: Step) = failure?.takeIf { it.first == step }?.let { AgeSignalsException(requireNotNull(it.second.code)) }
 
         val features = if (mandatorySharing) setOf(ApplicableAgeFeature.MANDATORY_SHARING) else emptySet()
         exceptionAt(APPLICABLE_FEATURES)?.let { setNextApplicableAgeFeaturesException(it) }

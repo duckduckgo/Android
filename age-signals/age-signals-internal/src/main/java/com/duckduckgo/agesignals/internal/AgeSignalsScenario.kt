@@ -82,4 +82,4 @@ internal fun FakeResponses.toFakeManager(): FakeAgeSignalsManager = FakeAgeSigna
 }
 
 private fun FakeResponses.exceptionAt(step: Step): AgeSignalsException? =
-    failure?.takeIf { it.first == step }?.let { AgeSignalsException(it.second.code) }
+    failure?.takeIf { it.first == step }?.let { AgeSignalsException(requireNotNull(it.second.code)) }

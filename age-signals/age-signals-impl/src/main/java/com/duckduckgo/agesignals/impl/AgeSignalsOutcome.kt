@@ -36,7 +36,7 @@ sealed interface AgeSignalsOutcome {
 
 enum class Step { APPLICABLE_FEATURES, REQUEST_ACCESS, CHECK_SIGNALS }
 
-enum class AgeSignalsError(val code: Int, val pixelValue: String) {
+enum class AgeSignalsError(val code: Int?, val pixelValue: String) {
     API_NOT_AVAILABLE(AgeSignalsErrorCode.API_NOT_AVAILABLE, "-1"),
     PLAY_STORE_NOT_FOUND(AgeSignalsErrorCode.PLAY_STORE_NOT_FOUND, "-2"),
     NETWORK_ERROR(AgeSignalsErrorCode.NETWORK_ERROR, "-3"),
@@ -49,7 +49,7 @@ enum class AgeSignalsError(val code: Int, val pixelValue: String) {
     SDK_VERSION_OUTDATED(AgeSignalsErrorCode.SDK_VERSION_OUTDATED, "-10"),
     DEVICE_NOT_SUPPORTED(AgeSignalsErrorCode.DEVICE_NOT_SUPPORTED, "-11"),
     INTERNAL_ERROR(AgeSignalsErrorCode.INTERNAL_ERROR, "-100"),
-    UNKNOWN(Int.MIN_VALUE, "unknown"),
-    TIMEOUT(Int.MIN_VALUE + 1, "timeout"),
-    ACTIVITY_GONE(Int.MIN_VALUE + 2, "activity_gone"),
+    UNKNOWN(null, "unknown"),
+    TIMEOUT(null, "timeout"),
+    ACTIVITY_GONE(null, "activity_gone"),
 }
