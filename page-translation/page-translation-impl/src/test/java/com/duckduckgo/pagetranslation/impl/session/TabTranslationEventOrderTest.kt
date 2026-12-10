@@ -53,7 +53,6 @@ class TabTranslationEventOrderTest {
         private var document = 0
         private var isLastNavigationLoaded = true
         private var liveDocument: Int? = null
-        private var retry: Retry? = null
 
         fun run() {
             repeat(3 + random.nextInt(8)) {
@@ -61,7 +60,7 @@ class TabTranslationEventOrderTest {
                     0, 1, 2 -> navigate(isReload = false)
                     3 -> deliverSomeStarts()
                     4 -> reportAnOldDocument()
-                    5 -> if (retry == null) failAndRetry()
+                    5 -> failAndRetry()
                     6 -> showOriginal()
                     7 -> endSession()
                 }
@@ -71,7 +70,6 @@ class TabTranslationEventOrderTest {
             val live = factory.sessions.filterNot { it.isEnded }.map { it.timeOrigin }
             check(live == listOfNotNull(liveDocument?.let(::timeOrigin))) { "live sessions are $live instead of document $liveDocument's" }
             check(factory.sessions.map { it.timeOrigin }.let { it.size == it.toSet().size }) { "a document got a second session" }
-            retry?.let(::checkRetry)
             checkEndedSessionsAreIgnored()
         }
 
@@ -101,15 +99,15 @@ class TabTranslationEventOrderTest {
             if (random.nextBoolean()) deliverSomeStarts()
             val failedSession = factory.sessions.last { it.timeOrigin == timeOrigin(live) }
             tabTranslation.translate(PAIR)
+            val isTranslating = failedSession.translated.isNotEmpty()
             failedSession.fail(hasAppliedUnits = true)
             log += "retry($live)"
+            val translatedBefore = factory.sessions.map { it.translated.size }
             tabTranslation.retry()
-            liveDocument = null
-            val sessionsBefore = factory.sessions.size
-            val documentBefore = document
-            reload()
-            val reloaded = document.takeIf { it != documentBefore && isLastNavigationLoaded }
-            retry = Retry(sessionsBefore, reloaded)
+
+            val retried = factory.sessions.filterIndexed { i, it -> it.translated.size != translatedBefore[i] }
+            check(retried == listOfNotNull(failedSession.takeIf { isTranslating })) { "the retry didn't continue only the failed session" }
+            failedSession.translated.clear()
         }
 
         private fun showOriginal() {
@@ -147,12 +145,6 @@ class TabTranslationEventOrderTest {
             tabTranslation.onNavigationStarted()
         }
 
-        private fun checkRetry(retry: Retry) {
-            val translations = factory.sessions.drop(retry.sessionsBefore).filter { PAIR in it.translated }.map { it.timeOrigin }
-            val expected = listOfNotNull(retry.reloadedDocument?.let(::timeOrigin))
-            check(translations == expected) { "the retry translated $translations instead of $expected" }
-        }
-
         private fun checkEndedSessionsAreIgnored() {
             val state = tabTranslation.state.value
             factory.sessions.filter { it.isEnded }.forEach { it.report(SessionState.Translated) }
@@ -163,9 +155,6 @@ class TabTranslationEventOrderTest {
             assertTrue("seed $seed: ${message()}\nevents: ${log.joinToString()}", condition)
         }
     }
-
-    /** The retry should translate [reloadedDocument] and nothing else, or nothing when the reload didn't load a document. */
-    private class Retry(val sessionsBefore: Int, val reloadedDocument: Int?)
 
     private class RecordingSessionFactory : TranslationSessionFactory {
         val sessions = mutableListOf<RecordingSession>()
