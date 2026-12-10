@@ -244,6 +244,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         }
         val firstDialog = SuspendMemo { resolveFirstDialog(ctx.isReinstall) }
         val quickSetupPlan = quickSetupPlan(ctx, forceWithAiInput = directPath == DownloadReasonSelection.AI_CHAT)
+        val showPasswordImport = onboardingPasswordImportExperimentManager.enroll() == OnboardingPasswordImportVariant.TREATMENT
         val togglePositionChoice = singleChoiceDataPlugin(OnboardingSingleChoiceDataPlugin.Id.DuckAiNewTabTogglePosition)
         val duckAiStateChoice = singleChoiceDataPlugin(OnboardingSingleChoiceDataPlugin.Id.DuckAiState)
 
@@ -257,7 +258,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         } else {
             {
                 onboardingStore.setDownloadReason(directPath)
-                SwitchTo(segmentedPathPlan(ctx, directPath, togglePositionChoice, duckAiStateChoice, showPasswordImport = false))
+                SwitchTo(segmentedPathPlan(ctx, directPath, togglePositionChoice, duckAiStateChoice, showPasswordImport))
             }
         }
 
@@ -272,7 +273,6 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                 add(initialReinstallUserStep(firstDialog, quickSetupPlan, nextStep = afterWelcome))
                 add(initialStep(firstDialog, nextStep = afterWelcome))
                 if (directPath == null) {
-                    val showPasswordImport = onboardingPasswordImportExperimentManager.enroll() == OnboardingPasswordImportVariant.TREATMENT
                     add(downloadReasonStep(ctx, togglePositionChoice, duckAiStateChoice, showPasswordImport))
                 }
             },

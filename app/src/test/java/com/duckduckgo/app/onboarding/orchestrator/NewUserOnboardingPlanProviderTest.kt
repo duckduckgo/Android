@@ -1370,16 +1370,23 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun `when custom ai install on the segmented ai path then it is not enrolled in the password import experiment`() = runTest {
+    fun `when custom ai install on the segmented ai path in password import treatment then import steps follow widget steps`() = runTest {
+        assertPasswordImportStepsRightAfterWidgetSteps(customAiSegmentedAiPathStepIds(OnboardingPasswordImportVariant.TREATMENT))
+    }
+
+    @Test
+    fun `when custom ai install on the segmented ai path in password import control then no import steps`() = runTest {
+        assertNoPasswordImportSteps(customAiSegmentedAiPathStepIds(OnboardingPasswordImportVariant.CONTROL))
+    }
+
+    private suspend fun customAiSegmentedAiPathStepIds(variant: OnboardingPasswordImportVariant): List<String> {
         whenever(widgetCapabilities.hasInstalledWidgets).thenReturn(false)
-        whenever(passwordImportExperiment.enroll()).thenReturn(OnboardingPasswordImportVariant.TREATMENT)
+        whenever(passwordImportExperiment.enroll()).thenReturn(variant)
         startCustomAiOnSegmentedAiPath()
         orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
         orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
-
-        verify(passwordImportExperiment, never()).enroll()
-        assertNoPasswordImportSteps((orchestrator.state.value as InProgress).currentPlan.steps.map { it.id })
+        return (orchestrator.state.value as InProgress).currentPlan.steps.map { it.id }
     }
 
     @Test
