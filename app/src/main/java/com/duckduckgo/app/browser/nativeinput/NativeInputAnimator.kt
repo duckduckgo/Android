@@ -20,6 +20,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.LayoutTransition
 import android.animation.ValueAnimator
+import android.graphics.PointF
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
@@ -78,6 +79,16 @@ interface NativeInputAnimator {
         isBottom: Boolean,
         onUpdate: (fraction: Float) -> Unit = {},
         onCancel: () -> Unit = {},
+        onComplete: () -> Unit,
+    )
+
+    fun animateExitFrom(
+        widgetCard: View,
+        widgetView: View,
+        omnibarCard: View,
+        from: PointF,
+        onUpdate: (fraction: Float) -> Unit,
+        onCancel: () -> Unit,
         onComplete: () -> Unit,
     )
 
@@ -225,7 +236,7 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
                 onCancel = onCancel,
                 onComplete = onComplete,
             )
-            cardTravel = travel
+            cardMotion = travel
             travel.start()
             onStart()
         }
@@ -244,17 +255,13 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
         private val keyboard: () -> KeyboardMotion,
         private val onCancel: () -> Unit,
         private val onComplete: () -> Unit,
-    ) {
+    ) : CardMotion {
         private val content = card.findViewById<View?>(com.duckduckgo.duckchat.impl.R.id.inputModeWidget)
         private val observer: ViewTreeObserver = card.viewTreeObserver
-        private val interpolator = FastOutSlowInInterpolator()
-        private var elapsed = 0L
-        private var lastFrame = -1L
+        private val clock = TravelClock(keyboard)
         private var lastRestTop: Float? = null
         private var visualTop = startTop
         private var landed = false
-        private var travelled = 0f
-        private var handoff: Pair<Float, Long>? = null
         private val step = ViewTreeObserver.OnPreDrawListener {
             advance()
             true
@@ -275,22 +282,20 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
             advance()
         }
 
-        fun cancel() {
+        override fun cancel() {
             stop()
             onCancel()
         }
 
         private fun advance() {
-            val now = SystemClock.uptimeMillis()
-            if (lastFrame >= 0) elapsed += (now - lastFrame).coerceAtMost(MAX_FRAME_STEP_MS)
-            lastFrame = now
+            clock.tick()
             val layoutTop = exactWindowTop(card) - card.translationY
             if (landed) {
                 hold(layoutTop)
                 return
             }
-            val growth = eased(elapsed)
-            travelled = maxOf(travelled, travelFraction(growth))
+            val growth = clock.growth
+            val travelled = clock.travelled
             val restTop = layoutTop + card.height + (params.bottomMargin - margins.bottom) - to.height - pendingLift()
             lastRestTop?.let { previous ->
                 if (restTop != previous && travelled < 1f) startTop -= (restTop - previous) * travelled / (1f - travelled)
@@ -321,20 +326,6 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
             card.postInvalidateOnAnimation()
         }
 
-        private fun eased(time: Long): Float = interpolator.getInterpolation((time.toFloat() / TRAVEL_DURATION_MS).coerceIn(0f, 1f))
-
-        private fun travelFraction(growth: Float): Float {
-            val ahead = AWAITED_KEYBOARD_SHARE * growth
-            val motion = keyboard()
-            if (motion == KeyboardMotion.Awaited) return ahead
-            val (from, since) = handoff ?: (travelled to elapsed).also { handoff = it }
-            val rest = when (motion) {
-                is KeyboardMotion.Rising -> motion.fraction
-                else -> eased(elapsed - since)
-            }
-            return maxOf(ahead, from + (1f - from) * rest.coerceIn(0f, 1f))
-        }
-
         private fun land() {
             if (landed) return
             landed = true
@@ -358,14 +349,145 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
             card.removeCallbacks(timeout)
             if (observer.isAlive) observer.removeOnPreDrawListener(step)
             card.viewTreeObserver.removeOnPreDrawListener(step)
-            if (cardTravel === this) {
-                cardTravel = null
+            if (cardMotion === this) {
+                cardMotion = null
                 animationCleanup = null
             }
         }
     }
 
-    private var cardTravel: CardTravel? = null
+    private class TravelClock(private val keyboard: () -> KeyboardMotion) {
+        private val interpolator = FastOutSlowInInterpolator()
+        private var elapsed = 0L
+        private var lastFrame = -1L
+        private var handoff: Pair<Float, Long>? = null
+        var growth = 0f
+            private set
+        var travelled = 0f
+            private set
+
+        fun tick() {
+            val now = SystemClock.uptimeMillis()
+            if (lastFrame >= 0) elapsed += (now - lastFrame).coerceAtMost(MAX_FRAME_STEP_MS)
+            lastFrame = now
+            growth = eased(elapsed)
+            travelled = maxOf(travelled, travelFraction())
+        }
+
+        private fun eased(time: Long): Float = interpolator.getInterpolation((time.toFloat() / TRAVEL_DURATION_MS).coerceIn(0f, 1f))
+
+        private fun travelFraction(): Float {
+            val ahead = AWAITED_KEYBOARD_SHARE * growth
+            val motion = keyboard()
+            if (motion == KeyboardMotion.Awaited) return ahead
+            val (from, since) = handoff ?: (travelled to elapsed).also { handoff = it }
+            val rest = when (motion) {
+                is KeyboardMotion.Rising -> motion.fraction
+                else -> eased(elapsed - since)
+            }
+            return maxOf(ahead, from + (1f - from) * rest.coerceIn(0f, 1f))
+        }
+    }
+
+    private interface CardMotion {
+        fun cancel()
+    }
+
+    private var cardMotion: CardMotion? = null
+
+    override fun animateExitFrom(
+        widgetCard: View,
+        widgetView: View,
+        omnibarCard: View,
+        from: PointF,
+        onUpdate: (fraction: Float) -> Unit,
+        onCancel: () -> Unit,
+        onComplete: () -> Unit,
+    ) {
+        cancelMorphAnimation()
+        captureCardProperties(widgetCard, omnibarCard)
+        clearLayoutTransitions(widgetView)
+        (widgetView as? ViewGroup)?.clipChildren = false
+        (widgetView.parent as? ViewGroup)?.clipChildren = false
+        val startSize = stripCompatPadding(widgetCard, isBottom = false)
+        val params = widgetCard.layoutParams as ViewGroup.MarginLayoutParams
+        animationCleanup = { omnibarCard.alpha = 1f }
+
+        waitForLayout(widgetCard) {
+            val travel = CardReturn(widgetCard, omnibarCard, params, startSize, from, onUpdate, onCancel, onComplete)
+            cardMotion = travel
+            travel.start()
+        }
+    }
+
+    private inner class CardReturn(
+        private val card: View,
+        private val omnibarCard: View,
+        private val params: ViewGroup.MarginLayoutParams,
+        private val startSize: Bounds,
+        private val from: PointF,
+        private val onUpdate: (fraction: Float) -> Unit,
+        private val onCancel: () -> Unit,
+        private val onComplete: () -> Unit,
+    ) : CardMotion {
+        private val content = card.findViewById<View?>(com.duckduckgo.duckchat.impl.R.id.inputModeWidget)
+        private val observer: ViewTreeObserver = card.viewTreeObserver
+        private val clock = TravelClock { KeyboardMotion.Absent }
+        private val layoutLeft = windowPosition(card).x - card.translationX
+        private val step = ViewTreeObserver.OnPreDrawListener {
+            advance()
+            true
+        }
+        private val timeout = Runnable { finish() }
+
+        fun start() {
+            omnibarCard.alpha = 0f
+            observer.addOnPreDrawListener(step)
+            card.postDelayed(timeout, TRAVEL_TIMEOUT_MS)
+            advance()
+        }
+
+        override fun cancel() {
+            stop()
+            onCancel()
+        }
+
+        private fun advance() {
+            clock.tick()
+            val fraction = clock.travelled
+            place(fraction)
+            if (fraction >= 1f) finish() else card.postInvalidateOnAnimation()
+        }
+
+        private fun place(fraction: Float) {
+            val target = visibleSurfacePosition(omnibarCard)
+            card.translationX = lerpF(from.x, target.x.toFloat(), fraction) - layoutLeft
+            card.translationY = lerpF(from.y, target.y.toFloat(), fraction) - (exactWindowTop(card) - card.translationY)
+            params.width = lerp(startSize.width, omnibarCard.width, fraction)
+            params.height = lerp(startSize.height, omnibarCard.height, fraction)
+            card.layoutParams = params
+            animateCornerRadius(card, lerpF(widgetCornerRadius, omnibarCornerRadius, fraction))
+            content?.alpha = 1 - fraction
+            omnibarCard.alpha = fraction
+            onUpdate(fraction)
+        }
+
+        private fun finish() {
+            stop()
+            place(1f)
+            onComplete()
+        }
+
+        private fun stop() {
+            card.removeCallbacks(timeout)
+            if (observer.isAlive) observer.removeOnPreDrawListener(step)
+            card.viewTreeObserver.removeOnPreDrawListener(step)
+            if (cardMotion === this) {
+                cardMotion = null
+                animationCleanup = null
+            }
+        }
+    }
 
     override fun animateExit(
         widgetCard: View,
@@ -565,7 +687,7 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
     }
 
     override fun cancelMorphAnimation() {
-        cardTravel?.cancel()
+        cardMotion?.cancel()
         pendingPreDraw?.let { (view, listener) -> view.viewTreeObserver.removeOnPreDrawListener(listener) }
         pendingPreDraw = null
         animationCleanup?.invoke()

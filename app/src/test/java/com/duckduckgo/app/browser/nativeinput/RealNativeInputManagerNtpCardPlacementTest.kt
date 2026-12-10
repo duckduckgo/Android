@@ -41,6 +41,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.newtab.BottomUpLinearLayout
+import com.duckduckgo.app.browser.newtab.ViewFade
 import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.OmnibarLayout
 import com.duckduckgo.app.browser.omnibar.OmnibarType
@@ -1008,39 +1009,40 @@ class RealNativeInputManagerNtpCardPlacementTest {
     }
 
     @Test
-    fun whenBackArrowAtTheComposerThenCardSlidesUpThenMorphsIntoTheAddressBar() {
+    fun whenBackArrowAtTheComposerThenCardShrinksIntoTheAddressBarInOneMotion() {
         givenCardAtComposer()
 
         widget.pressBack()
         drawFrame()
 
-        assertSlidUpThenClosedThroughTheAddressBar()
+        assertClosingInOneMotionIntoTheAddressBar()
     }
 
     @Test
-    fun whenSystemBackAtTheComposerThenCardSlidesUpThenMorphsIntoTheAddressBar() {
+    fun whenSystemBackAtTheComposerThenCardShrinksIntoTheAddressBarInOneMotion() {
         givenCardAtComposer()
 
         assertTrue(testee.hideNativeInput())
         drawFrame()
 
-        assertSlidUpThenClosedThroughTheAddressBar()
+        assertClosingInOneMotionIntoTheAddressBar()
     }
 
     @Test
-    fun whenBackPressedAgainDuringTheSlideUpThenCloseRunsOnce() {
+    fun whenBackPressedAgainDuringTheCloseFromTheComposerThenCloseRunsOnce() {
         givenCardAtComposer()
         testee.hideNativeInput()
         drawFrame()
 
         testee.hideNativeInput()
-        finishCardSlide()
+        drawFrame()
 
-        verify(animator).animateExit(any(), any(), any(), any(), any(), any(), any())
+        verify(animator).animateExitFrom(any(), any(), any(), any(), any(), any(), any())
+        verify(animator, never()).animateExit(any(), any(), any(), any(), any(), any(), any())
     }
 
     @Test
-    fun whenCardAtTheComposerThenBackBeforeTheKeyboardClosesTheInputThroughTheSlideUp() {
+    fun whenCardAtTheComposerThenBackBeforeTheKeyboardClosesTheInputInOneMotion() {
         givenCardAtComposer()
         val handler = nullableArgumentCaptor<() -> Boolean>()
         verify(delegate).setBackBeforeKeyboardHandler(handler.capture())
@@ -1048,7 +1050,35 @@ class RealNativeInputManagerNtpCardPlacementTest {
         assertTrue(handler.lastValue!!.invoke())
         drawFrame()
 
-        assertSlidUpThenClosedThroughTheAddressBar()
+        assertClosingInOneMotionIntoTheAddressBar()
+        assertEquals(1, systemBacksClosingInput)
+    }
+
+    @Test
+    fun whenTheCloseFromTheComposerLandsThenTheNewTabPageFadesBackAndTheInputCloses() {
+        givenCardAtComposer()
+        testee.hideNativeInput()
+        drawFrame()
+
+        finishExitFromComposer()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+        assertEquals(1f, ViewFade.target(ntpScrollView) ?: ntpScrollView.alpha)
+        assertFalse(testee.isNativeInputShown())
+        assertNtpAnchored(false)
+    }
+
+    @Test
+    fun whenTheCloseFromTheComposerIsCancelledThenTheNewTabPageShowsAgain() {
+        givenCardAtComposer()
+        testee.hideNativeInput()
+        drawFrame()
+
+        val onCancel = argumentCaptor<() -> Unit>()
+        verify(animator).animateExitFrom(any(), any(), any(), any(), any(), onCancel.capture(), any())
+        onCancel.lastValue.invoke()
+
+        assertEquals(1f, ntpScrollView.alpha)
     }
 
     @Test
@@ -1235,7 +1265,7 @@ class RealNativeInputManagerNtpCardPlacementTest {
         val closed = delegate
         testee.hideNativeInput()
         drawFrame()
-        finishCardSlide()
+        finishExitFromComposer()
 
         givenNtpInput(initialInputMode = InputMode.SEARCH)
         drawFrame()
@@ -1386,6 +1416,23 @@ class RealNativeInputManagerNtpCardPlacementTest {
         val onEnd = argumentCaptor<() -> Unit>()
         verify(animator).animateCardSlide(any(), any(), onEnd.capture())
         onEnd.lastValue.invoke()
+    }
+
+    private fun assertClosingInOneMotionIntoTheAddressBar() {
+        assertCardAtTop()
+        assertTrue(testee.isNativeInputShown())
+        verify(delegate).setWidgetPosition(false)
+        verify(delegate).clearInputFocus()
+        verify(animator, never()).animateCardSlide(any(), any(), any())
+        verify(animator, never()).animateExit(any(), any(), any(), any(), any(), any(), any())
+        verify(animator).animateExitFrom(any(), any(), any(), any(), any(), any(), any())
+        assertEquals(0f, ntpScrollView.alpha)
+    }
+
+    private fun finishExitFromComposer() {
+        val onComplete = argumentCaptor<() -> Unit>()
+        verify(animator).animateExitFrom(any(), any(), any(), any(), any(), any(), onComplete.capture())
+        onComplete.lastValue.invoke()
     }
 
     private fun assertSlidUpThenClosedThroughTheAddressBar() {

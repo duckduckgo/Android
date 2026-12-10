@@ -19,6 +19,7 @@ package com.duckduckgo.app.browser.nativeinput
 import android.app.Activity
 import android.content.res.Configuration
 import android.graphics.Outline
+import android.graphics.PointF
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.SystemClock
@@ -38,6 +39,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
@@ -495,7 +497,10 @@ class RealNativeInputManager @Inject constructor(
             ?: return false
         keyboardWait?.invoke()
         if (isExiting && animate) return !omnibarController.isDuckAiMode()
-        if (animate && cardPlacement.isBottom) {
+        var exitFrom: PointF? = null
+        if (animate && cardPlacement.isBottom && widgetView.isAttachedToWindow && omnibarController.isNewTabMode()) {
+            exitFrom = layOutAtTheTopForExit(widgetView)
+        } else if (animate && cardPlacement.isBottom) {
             // Back at the top first, so the close below is the same morph into the address bar as any other close.
             if (widgetView.isAttachedToWindow) {
                 isExiting = true
@@ -514,6 +519,9 @@ class RealNativeInputManager @Inject constructor(
         // the window re-requests the keyboard after the hide. Dropping focus first removes the
         // target so the hide sticks. In SEARCH_AND_DUCK_AI the field has already lost focus, so
         // this is a no-op there.
+        if (exitFrom != null && isImeVisible()) {
+            (rootView.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, rootView).hide(WindowInsetsCompat.Type.ime()) }
+        }
         widgetFrom(widgetView)?.clearInputFocus()
 
         if (isNavigation) {
@@ -577,30 +585,31 @@ class RealNativeInputManager @Inject constructor(
             // stale top padding.
             layoutCoordinator.suspendContentReflow()
             widgetFrom(widgetView)?.setFooterSuppressed(true)
-            animator.animateExit(
-                widgetCard = card,
-                widgetView = widgetView,
-                omnibarCard = omnibarCard,
-                isBottom = isBottom,
-                onUpdate = { layoutCoordinator.onWidgetAnimationFrame(card) },
-                onCancel = {
-                    if (rootView.findViewById<View?>(R.id.inputModeRoot) === widgetView) {
-                        isExiting = false
-                        widgetView.background = rootBackground
-                        widgetFrom(widgetView)?.setFooterSuppressed(false)
-                        layoutCoordinator.setWidgetAnimating(false)
-                        layoutCoordinator.resumeContentReflow()
-                    }
-                },
-                onComplete = {
-                    // Reset content under the still-suspended reflow and keep isWidgetAnimating true
-                    // until removeWidget calls onWidgetRemoved: clearing the animating flag here lets layout
-                    // listeners re-apply the exit-end inset during the fade and race that reset,
-                    // which is what left intermittent leftover space under the omnibar.
-                    layoutCoordinator.resetContentOffsetToBase()
-                    onHide(widgetView)
-                },
-            )
+            val onUpdate = { _: Float -> layoutCoordinator.onWidgetAnimationFrame(card) }
+            val onCancel = {
+                if (rootView.findViewById<View?>(R.id.inputModeRoot) === widgetView) {
+                    isExiting = false
+                    widgetView.background = rootBackground
+                    widgetFrom(widgetView)?.setFooterSuppressed(false)
+                    layoutCoordinator.setWidgetAnimating(false)
+                    layoutCoordinator.resumeContentReflow()
+                    showPageHiddenForTravel(fade = false)
+                }
+            }
+            val onComplete = {
+                // Reset content under the still-suspended reflow and keep isWidgetAnimating true
+                // until removeWidget calls onWidgetRemoved: clearing the animating flag here lets layout
+                // listeners re-apply the exit-end inset during the fade and race that reset,
+                // which is what left intermittent leftover space under the omnibar.
+                layoutCoordinator.resetContentOffsetToBase()
+                showPageHiddenForTravel(fade = true)
+                onHide(widgetView)
+            }
+            if (exitFrom != null) {
+                animator.animateExitFrom(card, widgetView, omnibarCard, exitFrom, onUpdate, onCancel, onComplete)
+            } else {
+                animator.animateExit(card, widgetView, omnibarCard, isBottom, onUpdate, onCancel, onComplete)
+            }
         } else {
             onHide(widgetView)
         }
@@ -1417,6 +1426,21 @@ class RealNativeInputManager @Inject constructor(
         } else {
             onSettled()
         }
+    }
+
+    private fun layOutAtTheTopForExit(widgetView: View): PointF? {
+        val card = widgetView.findViewById<View?>(R.id.inputModeWidgetCard) ?: return null
+        val from = PointF(
+            IntArray(2).also { card.getLocationInWindow(it) }[0] + card.paddingLeft.toFloat(),
+            exactWindowTop(card) + card.paddingTop,
+        )
+        isExiting = true
+        applyCardPlacement(widgetView, InputCardPlacement.ADDRESS_BAR, animate = false)
+        rootView.findViewById<View?>(R.id.newTabContainerScrollView)?.let { page ->
+            ViewFade.snap(page, 0f)
+            pageHiddenForTravel = page
+        }
+        return from
     }
 
     // Still the system back, so it reports the same back interaction as one the activity hands the tab with the keyboard down.
