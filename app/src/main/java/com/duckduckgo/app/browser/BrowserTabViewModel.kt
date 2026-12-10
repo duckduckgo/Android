@@ -52,6 +52,7 @@ import com.duckduckgo.adblocking.api.duckplayer.DuckPlayer
 import com.duckduckgo.adblocking.api.duckplayer.DuckPlayer.DuckPlayerState.ENABLED
 import com.duckduckgo.adclick.api.AdClickManager
 import com.duckduckgo.app.accessibility.data.AccessibilitySettingsDataStore
+import com.duckduckgo.app.autocomplete.AskDuckAiSuggestionHighlightFeature
 import com.duckduckgo.app.autocomplete.SuggestQueryTiming
 import com.duckduckgo.app.autocomplete.SuggestQueryTimingProvider
 import com.duckduckgo.app.browser.LongPressHandler.RequiredAction
@@ -633,6 +634,7 @@ class BrowserTabViewModel @Inject constructor(
     private val downloadsRepository: DownloadsRepository,
     private val onboardingStore: OnboardingStore,
     private val autocompleteHistoryDeleteFeature: AutocompleteHistoryDeleteFeature,
+    private val askDuckAiSuggestionHighlightFeature: AskDuckAiSuggestionHighlightFeature,
     private val customAiOnboardingStore: CustomAiOnboardingStore,
     private val onboardingInputScreenLaunchTarget: OnboardingInputScreenLaunchTarget,
     private val browserMode: BrowserMode,
@@ -1496,6 +1498,9 @@ class BrowserTabViewModel @Inject constructor(
 
     suspend fun isAutocompleteHistoryDeleteButtonEnabled(): Boolean =
         withContext(dispatchers.io()) { autocompleteHistoryDeleteFeature.self().isEnabled() }
+
+    suspend fun isAskDuckAiSuggestionHighlightEnabled(): Boolean =
+        withContext(dispatchers.io()) { askDuckAiSuggestionHighlightFeature.self().isEnabled() }
 
     fun onUserRequestedToDeleteAutocompleteItem(suggestion: AutoCompleteSuggestion) {
         when (suggestion) {
