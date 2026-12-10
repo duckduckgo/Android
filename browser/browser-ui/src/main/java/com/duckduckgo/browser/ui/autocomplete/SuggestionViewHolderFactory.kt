@@ -16,6 +16,8 @@
 
 package com.duckduckgo.browser.ui.autocomplete
 
+import android.animation.Animator
+import android.animation.ObjectAnimator
 import android.content.pm.PackageManager.NameNotFoundException
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
@@ -23,6 +25,8 @@ import android.text.style.StyleSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.browser.api.autocomplete.AutoComplete.AutoCompleteSuggestion
@@ -248,7 +252,9 @@ class DividerViewHolderFactory : SuggestionViewHolderFactory {
     }
 }
 
-class DuckAIPromptSuggestionViewHolderFactory : SuggestionViewHolderFactory {
+class DuckAIPromptSuggestionViewHolderFactory internal constructor(
+    private val rowStyle: () -> DuckAiPromptRowStyle,
+) : SuggestionViewHolderFactory {
     override fun onCreateViewHolder(parent: ViewGroup): AutoCompleteViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         val binding = ItemAutocompleteDuckaiSuggestionBinding.inflate(inflater, parent, false)
@@ -266,6 +272,7 @@ class DuckAIPromptSuggestionViewHolderFactory : SuggestionViewHolderFactory {
         val viewHolder = holder as AutoCompleteViewHolder.DuckAIPromptViewHolder
         viewHolder.bind(
             suggestion as AutoCompleteSuggestion.AutoCompleteDuckAIPrompt,
+            rowStyle(),
             immediateSearchClickListener,
         )
     }
@@ -420,13 +427,56 @@ sealed class AutoCompleteViewHolder(
     class DuckAIPromptViewHolder(
         val binding: ItemAutocompleteDuckaiSuggestionBinding,
     ) : AutoCompleteViewHolder(binding.root) {
-        fun bind(
+        private var shownStyle: DuckAiPromptRowStyle? = null
+        private var logoFade: Animator? = null
+
+        internal fun bind(
             item: AutoCompleteSuggestion.AutoCompleteDuckAIPrompt,
+            style: DuckAiPromptRowStyle,
             itemClickListener: (AutoCompleteSuggestion) -> Unit,
         ) = with(binding) {
-            title.text = item.phrase
+            logoFade?.cancel()
+            logoFade = null
+            when (style) {
+                DuckAiPromptRowStyle.QUERY_FIRST -> {
+                    duckAIIndicator.setImageResource(CommonR.drawable.ic_ai_chat_24)
+                    duckAILogoFullColour.isVisible = false
+                    title.text = item.phrase
+                    message.setText(R.string.autocompleteDuckAiPrompt)
+                }
+                DuckAiPromptRowStyle.ASK_FIRST,
+                DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO,
+                -> {
+                    duckAIIndicator.setImageResource(CommonR.drawable.ic_duck_ai_menu_logo_24)
+                    duckAILogoFullColour.isVisible = true
+                    title.setText(R.string.autocompleteDuckAiPrompt)
+                    message.text = item.phrase
+                    showFullColourLogo(fullColour = style == DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO)
+                }
+            }
+            shownStyle = style
 
             root.setOnClickListener { itemClickListener(item) }
+        }
+
+        private fun showFullColourLogo(fullColour: Boolean) {
+            val logo = binding.duckAILogoFullColour
+            val targetAlpha = if (fullColour) 1f else 0f
+            val wasAskFirst = shownStyle == DuckAiPromptRowStyle.ASK_FIRST || shownStyle == DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO
+            // Fade only while the row stays on screen in the Ask Duck.ai layout; a fresh or restyled row snaps.
+            if (wasAskFirst && logo.alpha != targetAlpha) {
+                logoFade = ObjectAnimator.ofFloat(logo, View.ALPHA, targetAlpha).apply {
+                    duration = LOGO_FADE_DURATION_MS
+                    interpolator = DecelerateInterpolator()
+                    start()
+                }
+            } else {
+                logo.alpha = targetAlpha
+            }
+        }
+
+        private companion object {
+            const val LOGO_FADE_DURATION_MS = 400L
         }
     }
 
