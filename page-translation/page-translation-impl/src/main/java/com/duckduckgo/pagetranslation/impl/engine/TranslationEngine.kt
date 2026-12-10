@@ -109,6 +109,9 @@ class RealTranslationEngine @Inject constructor(
     // only touched on engineDispatcher
     private var loadedTranslator: LoadedTranslator? = null
         set(value) {
+            if ((field == null) != (value == null)) {
+                if (value == null) context.unregisterComponentCallbacks(memoryCallbacks) else context.registerComponentCallbacks(memoryCallbacks)
+            }
             field = value
             loadedPair.value = value?.pair
         }
@@ -117,17 +120,14 @@ class RealTranslationEngine @Inject constructor(
     // only touched on engineDispatcher; a pack that failed to load fails again until it's replaced, and each failure checks it again
     private var failedPackVersion: PackVersion? = null
 
-    override fun onCreate(owner: LifecycleOwner) {
-        context.registerComponentCallbacks(
-            object : ComponentCallbacks2 {
-                override fun onTrimMemory(level: Int) = unloadTranslatorSoon()
+    // registered only while a translator is loaded, so no translation code runs on the main thread under memory pressure otherwise
+    private val memoryCallbacks = object : ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) = unloadTranslatorSoon()
 
-                override fun onConfigurationChanged(newConfig: Configuration) = Unit
+        override fun onConfigurationChanged(newConfig: Configuration) = Unit
 
-                @Deprecated("Deprecated in Java")
-                override fun onLowMemory() = unloadTranslatorSoon()
-            },
-        )
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() = unloadTranslatorSoon()
     }
 
     override fun onStop(owner: LifecycleOwner) = unloadTranslatorSoon()
@@ -243,6 +243,8 @@ class RealTranslationEngine @Inject constructor(
     }
 
     private fun unloadTranslatorSoon() {
+        if (loadedPair.value == null) return
+
         appScope.launch(engineDispatcher) {
             idleUnloadJob.cancel()
             unloadTranslator()

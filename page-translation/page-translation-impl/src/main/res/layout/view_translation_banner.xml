@@ -88,6 +88,16 @@
                 app:indicatorSize="24dp"
                 app:trackColor="?attr/daxColorLines"
                 app:trackThickness="3dp" />
+
+            <ImageView
+                android:id="@+id/translationBannerTranslated"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center_vertical|end"
+                android:layout_marginEnd="@dimen/keyline_2"
+                android:importantForAccessibility="no"
+                android:visibility="gone"
+                app:srcCompat="@drawable/avd_check_recolorable_24" />
         </FrameLayout>
     </LinearLayout>
 </merge>
