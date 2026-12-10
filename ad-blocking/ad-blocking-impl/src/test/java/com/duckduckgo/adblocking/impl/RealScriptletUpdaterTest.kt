@@ -292,4 +292,163 @@ class RealScriptletUpdaterTest {
         verify(validator, never()).validate(any(), any())
         verify(repository, never()).storeScriptlets(any(), any())
     }
+
+    @Test
+    fun whenExtensionManifestReferencesScriptletsThenTheyAreDownloadedAndStoredWithIt() = runTest {
+        val settings = extensionManifestSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(
+            settings,
+            extensionManifest = extensionManifestJson(
+                """{"group": "allUsers", "js": ["scriptlets/main/site-fix.js", "scriptlets/isolated/site-fix.js"], "matches": ["<all_urls>"]}""",
+            ),
+        )
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(repository).storeScriptlets(
+            eq("2026.3.9"),
+            check { stored ->
+                assertEquals(
+                    setOf(EXTENSION_MANIFEST_NAME, isolatedPath, mainPath, "scriptlets/main/site-fix.js", "scriptlets/isolated/site-fix.js"),
+                    stored.keys,
+                )
+            },
+        )
+    }
+
+    @Test
+    fun whenScriptletIsNotReferencedByExtensionManifestThenItIsNotDownloaded() = runTest {
+        val settings = extensionManifestSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(
+            settings,
+            extensionManifest = extensionManifestJson(
+                """{"group": "allUsers", "js": ["scriptlets/main/site-fix.js"], "matches": ["<all_urls>"]}""",
+                """{"group": "someoneElse", "js": ["scriptlets/main/unknown-group.js"], "matches": ["<all_urls>"]}""",
+            ),
+        )
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(downloader, never()).download(urlFor("scriptlets/main/unreferenced.js"))
+        verify(downloader, never()).download(urlFor("scriptlets/main/unknown-group.js"))
+        verify(repository).storeScriptlets(
+            eq("2026.3.9"),
+            check { stored -> assertEquals(setOf(EXTENSION_MANIFEST_NAME, isolatedPath, mainPath, "scriptlets/main/site-fix.js"), stored.keys) },
+        )
+    }
+
+    @Test
+    fun whenExtensionManifestIsMissingThenReferencedNamesAreNotDownloaded() = runTest {
+        val settings = extensionManifestSettings().let { it.copy(scriptlets = it.scriptlets - EXTENSION_MANIFEST_NAME) }
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(settings, extensionManifest = "")
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(downloader, never()).download(urlFor("scriptlets/main/site-fix.js"))
+        verify(repository).storeScriptlets(eq("2026.3.9"), check { stored -> assertEquals(setOf(isolatedPath, mainPath), stored.keys) })
+    }
+
+    @Test
+    fun whenExtensionManifestIsEmptyThenItIsNotStoredAndNothingElseIsDownloaded() = runTest {
+        val settings = extensionManifestSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(settings, extensionManifest = "")
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(downloader, never()).download(urlFor("scriptlets/main/site-fix.js"))
+        verify(repository).storeScriptlets(eq("2026.3.9"), check { stored -> assertEquals(setOf(isolatedPath, mainPath), stored.keys) })
+    }
+
+    @Test
+    fun whenExtensionManifestCannotBeParsedThenItIsNotStored() = runTest {
+        val settings = extensionManifestSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(settings, extensionManifest = "not json")
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(repository).storeScriptlets(eq("2026.3.9"), check { stored -> assertEquals(setOf(isolatedPath, mainPath), stored.keys) })
+    }
+
+    @Test
+    fun whenReferencedScriptletIsEmptyThenItIsNotStored() = runTest {
+        val settings = extensionManifestSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(
+            settings,
+            extensionManifest = extensionManifestJson(
+                """{"group": "allUsers", "js": ["scriptlets/main/site-fix.js"], "matches": ["<all_urls>"]}""",
+            ),
+            overrides = mapOf("scriptlets/main/site-fix.js" to ByteArray(0)),
+        )
+
+        assertEquals(ScriptletUpdateResult.Success, updater.update(settings))
+        verify(repository).storeScriptlets(
+            eq("2026.3.9"),
+            check { stored -> assertEquals(setOf(EXTENSION_MANIFEST_NAME, isolatedPath, mainPath), stored.keys) },
+        )
+    }
+
+    @Test
+    fun whenExtensionManifestFailsValidationThenNothingIsDownloadedOrStored() = runTest {
+        val settings = extensionManifestSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(
+            settings,
+            extensionManifest = extensionManifestJson(
+                """{"group": "allUsers", "js": ["scriptlets/main/site-fix.js"], "matches": ["<all_urls>"]}""",
+            ),
+        )
+        whenever(validator.validate(any(), eq("sig-$EXTENSION_MANIFEST_NAME")))
+            .thenReturn(ScriptletValidationResult.Invalid.SignatureVerificationFailed)
+
+        assertEquals(ScriptletUpdateResult.Retry, updater.update(settings))
+        verify(downloader, never()).download(urlFor("scriptlets/main/site-fix.js"))
+        verify(repository, never()).storeScriptlets(any(), any())
+    }
+
+    @Test
+    fun whenReferencedScriptletFailsToDownloadThenNothingIsStored() = runTest {
+        val settings = extensionManifestSettings()
+        whenever(repository.getStoredVersion()).thenReturn("0.0.0")
+        givenValidDownloads(
+            settings,
+            extensionManifest = extensionManifestJson(
+                """{"group": "allUsers", "js": ["scriptlets/main/site-fix.js"], "matches": ["<all_urls>"]}""",
+            ),
+        )
+        whenever(downloader.download(urlFor("scriptlets/main/site-fix.js"))).thenReturn(kotlin.Result.failure(IOException("boom")))
+
+        assertEquals(ScriptletUpdateResult.Retry, updater.update(settings))
+        verify(repository, never()).storeScriptlets(any(), any())
+        verify(pixel).enqueueFire(AD_BLOCKING_SCRIPTLETS_FETCH_ERROR_COUNT)
+    }
+
+    private fun urlFor(name: String) = "https://cdn.example/$name"
+
+    private fun extensionManifestJson(vararg entries: String) = """{"content_scripts": [${entries.joinToString()}]}"""
+
+    private fun extensionManifestSettings(): AdBlockingExtensionSettings {
+        val names = listOf(
+            EXTENSION_MANIFEST_NAME,
+            isolatedPath,
+            mainPath,
+            "scriptlets/main/site-fix.js",
+            "scriptlets/isolated/site-fix.js",
+            "scriptlets/main/unreferenced.js",
+            "scriptlets/main/unknown-group.js",
+        )
+        return validSettings.copy(scriptlets = names.associateWith { ScriptletEntry(url = urlFor(it), signature = "sig-$it") })
+    }
+
+    private suspend fun givenValidDownloads(
+        settings: AdBlockingExtensionSettings,
+        extensionManifest: String,
+        overrides: Map<String, ByteArray> = emptyMap(),
+    ) {
+        settings.scriptlets.forEach { (name, entry) ->
+            val bytes = overrides[name] ?: if (name == EXTENSION_MANIFEST_NAME) extensionManifest.toByteArray() else "content of $name".toByteArray()
+            whenever(downloader.download(entry.url)).thenReturn(kotlin.Result.success(bytes))
+            whenever(validator.validate(bytes, entry.signature)).thenReturn(ScriptletValidationResult.Valid)
+        }
+    }
 }

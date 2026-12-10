@@ -26,8 +26,11 @@ import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_SCRIPTLET
 import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_SCRIPTLETS_INSTALL_ERROR_DAILY
 import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_SCRIPTLETS_VALIDATION_ERROR_COUNT
 import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_SCRIPTLETS_VALIDATION_ERROR_DAILY
+import com.duckduckgo.adblocking.impl.ContentScriptsParser
+import com.duckduckgo.adblocking.impl.EXTENSION_MANIFEST_NAME
 import com.duckduckgo.adblocking.impl.ScriptletDownloader
 import com.duckduckgo.adblocking.impl.remoteconfig.AdBlockingExtensionSettings
+import com.duckduckgo.adblocking.impl.remoteconfig.ScriptletEntry
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
@@ -66,32 +69,22 @@ class RealScriptletUpdater @Inject constructor(
             return ScriptletUpdateResult.Success
         }
 
-        val allowedScriptlets = settings.scriptlets.filterKeys { it in ALLOWED_SCRIPTLET_NAMES }
-
         val downloaded = try {
-            coroutineScope {
-                allowedScriptlets.map { (name, entry) ->
-                    async {
-                        logcat { "Downloading ${entry.url}" }
-                        val bytes = downloader.download(entry.url).getOrElse {
-                            logcat(WARN) { "ScriptletUpdater: download failed for $name: ${it.message}" }
-                            throw ScriptletFailure.Fetch()
-                        }
+            // We keep only the scriptlet files that extension-manifest.json references, so we fetch it first.
+            val manifestFile = settings.scriptlets[EXTENSION_MANIFEST_NAME]?.let { fetchVerified(EXTENSION_MANIFEST_NAME, it) }
+            val contentScripts = manifestFile?.let { ContentScriptsParser.parse(String(it, Charsets.UTF_8)) }
+            val referencedScriptlets = contentScripts.orEmpty().flatMapTo(mutableSetOf()) { it.js }
+            val wantedScriptlets = settings.scriptlets.filterKeys { it in ALLOWED_SCRIPTLET_NAMES || it in referencedScriptlets }
 
-                        when (val validationResult = validator.validate(bytes, entry.signature)) {
-                            ScriptletValidationResult.Valid -> if (bytes.isEmpty()) {
-                                logcat { "ScriptletUpdater: skipping empty scriptlet $name" }
-                                null
-                            } else {
-                                name to bytes
-                            }
-                            is ScriptletValidationResult.Invalid -> {
-                                logcat(WARN) { "ScriptletUpdater: validation failed for $name: $validationResult" }
-                                throw ScriptletFailure.Validation(validationResult::class.simpleName ?: "Unknown")
-                            }
-                        }
-                    }
+            val scriptlets = coroutineScope {
+                wantedScriptlets.map { (name, entry) ->
+                    async { fetchVerified(name, entry)?.let { name to it } }
                 }.awaitAll().filterNotNull().toMap()
+            }
+            if (manifestFile == null || contentScripts == null) {
+                scriptlets
+            } else {
+                scriptlets + (EXTENSION_MANIFEST_NAME to manifestFile)
             }
         } catch (failure: ScriptletFailure) {
             // Multiple scriptlets download/validate in parallel, but coroutineScope + awaitAll
@@ -125,6 +118,27 @@ class RealScriptletUpdater @Inject constructor(
         pixel.enqueueFire(AD_BLOCKING_SCRIPTLETS_INSTALLED_DAILY, parameters = installedParams, type = Pixel.PixelType.Daily())
         pixel.enqueueFire(AD_BLOCKING_SCRIPTLETS_INSTALLED_COUNT, parameters = installedParams)
         return ScriptletUpdateResult.Success
+    }
+
+    private suspend fun fetchVerified(name: String, entry: ScriptletEntry): ByteArray? {
+        logcat { "Downloading ${entry.url}" }
+        val bytes = downloader.download(entry.url).getOrElse {
+            logcat(WARN) { "ScriptletUpdater: download failed for $name: ${it.message}" }
+            throw ScriptletFailure.Fetch()
+        }
+
+        return when (val validationResult = validator.validate(bytes, entry.signature)) {
+            ScriptletValidationResult.Valid -> if (bytes.isEmpty()) {
+                logcat { "ScriptletUpdater: skipping empty scriptlet $name" }
+                null
+            } else {
+                bytes
+            }
+            is ScriptletValidationResult.Invalid -> {
+                logcat(WARN) { "ScriptletUpdater: validation failed for $name: $validationResult" }
+                throw ScriptletFailure.Validation(validationResult::class.simpleName ?: "Unknown")
+            }
+        }
     }
 
     private sealed class ScriptletFailure : RuntimeException() {
