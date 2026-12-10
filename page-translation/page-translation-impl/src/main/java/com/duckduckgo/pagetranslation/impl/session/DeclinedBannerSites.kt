@@ -28,22 +28,22 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 /**
- * The sites each tab has shown the translation banner on. It outlives the tab's fragment, so a tab offers the banner once per
- * site for as long as the tab is open.
+ * The site on which each tab's user let the translation banner go by without translating. It outlives the tab's fragment, so the
+ * rest of that site gets no banner in the tab until the user translates a page or goes to another site.
  */
-interface BannerSites {
-    fun contains(tabId: String, site: String): Boolean
+interface DeclinedBannerSites {
+    operator fun get(tabId: String): String?
 
-    fun add(tabId: String, site: String)
+    operator fun set(tabId: String, site: String?)
 }
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class RealBannerSites @Inject constructor(
+class RealDeclinedBannerSites @Inject constructor(
     @AppCoroutineScope appScope: CoroutineScope,
     tabs: AggregateTabProvider,
-) : BannerSites {
-    private val sites = ConcurrentHashMap<String, MutableSet<String>>()
+) : DeclinedBannerSites {
+    private val sites = ConcurrentHashMap<String, String>()
 
     init {
         tabs.observe()
@@ -51,9 +51,9 @@ class RealBannerSites @Inject constructor(
             .launchIn(appScope)
     }
 
-    override fun contains(tabId: String, site: String): Boolean = sites[tabId]?.contains(site) == true
+    override fun get(tabId: String): String? = sites[tabId]
 
-    override fun add(tabId: String, site: String) {
-        sites.getOrPut(tabId) { ConcurrentHashMap.newKeySet() }.add(site)
+    override fun set(tabId: String, site: String?) {
+        if (site == null) sites.remove(tabId) else sites[tabId] = site
     }
 }
