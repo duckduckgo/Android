@@ -26,18 +26,16 @@ android {
 }
 
 dependencies {
-    implementation project(path: ':di')
     implementation project(path: ':common-utils')
-
+    implementation project(path: ':di')
+    implementation "androidx.datastore:datastore-preferences:_"
+    implementation "com.google.android.play:age-signals:_"
     implementation KotlinX.coroutines.core
     implementation KotlinX.coroutines.playServices
-    implementation "androidx.datastore:datastore-preferences:_"
 
-    implementation "com.google.android.play:age-signals:_"
-
-    testImplementation Testing.junit4
     testImplementation project(path: ':common-test')
     testImplementation (KotlinX.coroutines.test) {
         exclude group: "org.jetbrains.kotlinx", module: "kotlinx-coroutines-debug"
     }
+    testImplementation Testing.junit4
 }
