@@ -90,7 +90,8 @@ class RealAgeSignalsChecker internal constructor(
 object AgeSignalsFlow {
     /**
      * Runs the gated Play Age Signals flow against [manager] and returns its outcome without recording it, or null when
-     * [currentActivity] gives no live Activity to request access with. Each Play call fails with a timeout after 60 seconds.
+     * [currentActivity] gives no live Activity to request access with. Each Play call fails with a timeout after 60 seconds, except
+     * the access request, which waits for as long as the user takes to answer Play's consent screen.
      *
      * The signals check counts as [Shared] only when its result carries a signal, and as [NotShared] when it is empty.
      * Without [requestAccess], the access step is skipped and the signals check runs directly.
@@ -109,7 +110,7 @@ object AgeSignalsFlow {
                 step = Step.REQUEST_ACCESS
                 val activity = currentActivity()?.takeUnless { it.isFinishing || it.isDestroyed } ?: return null
                 val accessRequest = AgeSignalsAccessRequest.builder().setActivity(activity).build()
-                val access = AgeSignalsParser.parseAccess(manager.requestAgeSignalsAccess(accessRequest).awaitOrTimeout())
+                val access = AgeSignalsParser.parseAccess(manager.requestAgeSignalsAccess(accessRequest).await())
                 if (access != Shared) return access
             }
 
