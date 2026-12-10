@@ -32,28 +32,25 @@ enum class PageTranslationPixelNames(override val pixelName: String) : Pixel.Pix
     OFFER_NOT_OFFERED("m_page_translation_offer_not_offered"),
     TRANSLATE_STARTED("m_page_translation_translate_started"),
     DOWNLOAD_SHEET_SHOWN("m_page_translation_download_sheet_shown"),
-    DOWNLOAD_SHEET_CONFIRMED("m_page_translation_download_sheet_confirmed"),
     SHOW_ORIGINAL("m_page_translation_show_original"),
     SETTINGS_ASK_TOGGLED("m_page_translation_settings_ask_toggled"),
 }
 
 class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
-    fun offerBannerShown(pair: LanguagePair) = fire(PageTranslationPixelNames.OFFER_BANNER_SHOWN, pair)
+    fun offerBannerShown() = fireDaily(PageTranslationPixelNames.OFFER_BANNER_SHOWN)
 
-    fun offerUnreliable() = fire(PageTranslationPixelNames.OFFER_NOT_OFFERED, parameters = mapOf("reason" to "unreliable"))
+    fun offerUnreliable() = fireDaily(PageTranslationPixelNames.OFFER_NOT_OFFERED, mapOf("reason" to "unreliable"))
 
     fun offerMissingLanguage(language: String) {
         if (!LANGUAGE_CODE.matches(language)) return
-        fire(PageTranslationPixelNames.OFFER_NOT_OFFERED, parameters = mapOf("reason" to "missing-language", "source_language" to language))
+        fireDaily(PageTranslationPixelNames.OFFER_NOT_OFFERED, mapOf("reason" to "missing-language", "source_language" to language))
     }
 
     fun translateStarted(pair: LanguagePair, entry: TranslationEntry, downloaded: Boolean) {
         fire(PageTranslationPixelNames.TRANSLATE_STARTED, pair, mapOf("entry" to entry.pixelValue, "downloaded" to downloaded.toString()))
     }
 
-    fun downloadSheetShown(pair: LanguagePair) = fire(PageTranslationPixelNames.DOWNLOAD_SHEET_SHOWN, pair)
-
-    fun downloadSheetConfirmed(pair: LanguagePair) = fire(PageTranslationPixelNames.DOWNLOAD_SHEET_CONFIRMED, pair)
+    fun downloadSheetShown() = fire(PageTranslationPixelNames.DOWNLOAD_SHEET_SHOWN)
 
     fun showOriginal() = fire(PageTranslationPixelNames.SHOW_ORIGINAL)
 
@@ -67,6 +64,12 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
         val params = if (pair == null) parameters else parameters + ("pair" to pair.key)
         pixel.fire("${event.pixelName}_c", params)
         pixel.fire("${event.pixelName}_d", params, type = PixelType.Daily())
+    }
+
+    private fun fireDaily(event: PageTranslationPixelNames, parameters: Map<String, String> = emptyMap()) {
+        val name = "${event.pixelName}_d"
+        val tag = parameters.toSortedMap().entries.joinToString(separator = "", prefix = name) { "_${it.key}_${it.value}" }
+        pixel.fire(name, parameters, type = PixelType.Daily(tag))
     }
 
     private companion object {
