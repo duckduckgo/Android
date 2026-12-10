@@ -52,9 +52,7 @@ class LanguagePackSheetPresenter @Inject constructor(
         fragment.childFragmentManager.setFragmentResultListener(LanguagePackSheetFragment.RESULT_KEY, fragment.viewLifecycleOwner) { _, result ->
             val answer = pending?.takeIf { it.pair == LanguagePackSheetFragment.pairFromResult(result) } ?: return@setFragmentResultListener
             pending = null
-            val confirmed = LanguagePackSheetFragment.isConfirmed(result)
-            if (confirmed) pixels.downloadSheetConfirmed(answer.pair)
-            answer.confirmed.complete(confirmed)
+            answer.confirmed.complete(LanguagePackSheetFragment.isConfirmed(result))
         }
     }
 
@@ -68,7 +66,7 @@ class LanguagePackSheetPresenter @Inject constructor(
 
         val answer = PendingAnswer(pair).also { pending = it }
         LanguagePackSheetFragment.newInstance(pair, sizeBytes).show(fragmentManager, LanguagePackSheetFragment.TAG)
-        pixels.downloadSheetShown(pair)
+        pixels.downloadSheetShown()
         return try {
             answer.confirmed.await()
         } finally {

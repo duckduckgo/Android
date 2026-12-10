@@ -23,7 +23,7 @@ import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
-import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
+import com.duckduckgo.pagetranslation.impl.pixels.verifyDailyOnly
 import com.duckduckgo.pagetranslation.impl.store.TranslationPreferencesStore
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -92,13 +92,17 @@ class RealTranslationOfferRulesTest {
     @Test
     fun whenDetectionIsNotReliableThenNone() = runTest {
         assertEquals(TranslationOffer.None, decide(detection = Detection.Unreliable))
-        pixel.verifyCountAndDaily("offer_not_offered", mapOf("reason" to "unreliable"))
+        pixel.verifyDailyOnly("offer_not_offered", "_reason_unreliable", mapOf("reason" to "unreliable"))
     }
 
     @Test
     fun whenNoPairFromDetectedToPreferredLanguageThenNone() = runTest {
         assertEquals(TranslationOffer.None, decide(detection = Detection.Reliable("ja")))
-        pixel.verifyCountAndDaily("offer_not_offered", mapOf("reason" to "missing-language", "source_language" to "ja"))
+        pixel.verifyDailyOnly(
+            "offer_not_offered",
+            "_reason_missing-language_source_language_ja",
+            mapOf("reason" to "missing-language", "source_language" to "ja"),
+        )
     }
 
     @Test

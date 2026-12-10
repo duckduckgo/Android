@@ -127,7 +127,7 @@ class LanguagePackSheetPresenterTest {
 
         assertNotNull(findSheet())
         assertTrue(answer.isActive)
-        pixel.verifyCountAndDaily("download_sheet_shown", mapOf("pair" to "es-en"))
+        pixel.verifyCountAndDaily("download_sheet_shown")
         answer.cancel()
     }
 
@@ -159,7 +159,6 @@ class LanguagePackSheetPresenterTest {
         tap(R.id.languagePackSheetButton)
 
         assertTrue(answer.await())
-        pixel.verifyCountAndDaily("download_sheet_confirmed", mapOf("pair" to "es-en"))
         assertNull(findSheet())
     }
 

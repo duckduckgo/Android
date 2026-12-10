@@ -69,7 +69,7 @@ class BannerController(
         val offer = ((state.value as? BannerState.Showing)?.content as? BannerContent.Offer)?.offer ?: return
         if (!onScreen.value || offer.document == lastShownDocument) return
         lastShownDocument = offer.document
-        pixels.offerBannerShown(offer.pair)
+        pixels.offerBannerShown()
     }
 
     /**

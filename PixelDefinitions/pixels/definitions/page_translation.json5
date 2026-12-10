@@ -3,22 +3,14 @@
         "description": "The browser displays the page translation offer banner.",
         "owners": ["0nko"],
         "triggers": ["impression"],
-        "suffixes": ["daily_count_short", "form_factor"],
-        "parameters": [
-            "appVersion",
-            {
-                "key": "pair",
-                "type": "string",
-                "description": "Source and target language codes in the manifest pair ID.",
-                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
-            }
-        ]
+        "suffixes": ["daily_short", "form_factor"],
+        "parameters": ["appVersion"]
     },
     "m_page_translation_offer_not_offered": {
         "description": "Language detection finds no reliable language or finds a language without a supported pair.",
         "owners": ["0nko"],
         "triggers": ["page_load"],
-        "suffixes": ["daily_count_short", "form_factor"],
+        "suffixes": ["daily_short", "form_factor"],
         "parameters": [
             "appVersion",
             {
@@ -66,30 +58,7 @@
         "owners": ["0nko"],
         "triggers": ["user_interaction"],
         "suffixes": ["daily_count_short", "form_factor"],
-        "parameters": [
-            "appVersion",
-            {
-                "key": "pair",
-                "type": "string",
-                "description": "Source and target language codes in the manifest pair ID.",
-                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
-            }
-        ]
-    },
-    "m_page_translation_download_sheet_confirmed": {
-        "description": "The user confirms the language pack download in the sheet.",
-        "owners": ["0nko"],
-        "triggers": ["user_interaction"],
-        "suffixes": ["daily_count_short", "form_factor"],
-        "parameters": [
-            "appVersion",
-            {
-                "key": "pair",
-                "type": "string",
-                "description": "Source and target language codes in the manifest pair ID.",
-                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
-            }
-        ]
+        "parameters": ["appVersion"]
     },
     "m_page_translation_show_original": {
         "description": "The user selects Show Original Page.",
