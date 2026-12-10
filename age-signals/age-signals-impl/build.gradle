@@ -31,15 +31,11 @@ dependencies {
     implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
     implementation project(path: ':di')
-    implementation project(path: ':experiments-api')
-    implementation project(path: ':feature-toggles-api')
-    implementation project(path: ':privacy-config-api')
     implementation "androidx.datastore:datastore-preferences:_"
     implementation "com.google.android.play:age-signals:_"
     implementation "com.squareup.logcat:logcat:_"
     implementation KotlinX.coroutines.core
     implementation KotlinX.coroutines.playServices
-    implementation Square.moshi
 
     testImplementation project(path: ':common-test')
     testImplementation project(path: ':feature-toggles-test')
