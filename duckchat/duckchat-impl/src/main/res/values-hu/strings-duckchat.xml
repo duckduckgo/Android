@@ -429,6 +429,7 @@
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">A Duck.ai maradjon kikapcsolva</string>
 
     <!-- Duck.ai pasted text -->
+    <string name="duckAiPastedTextChipTitle" instruction="Label of a pasted text attachment in the Duck.ai input. Placeholder is the first line of the pasted text, shown in quotation marks. Long text is cut off at the end">„%1$s”</string>
     <string name="duckAiPastedTextRemoveContentDescription">Beillesztett szöveg eltávolítása</string>
     <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Szöveg szerkesztése</string>
     <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Beillesztett szöveg</string>

@@ -392,7 +392,7 @@ class AttachmentView(
             findViewById<ImageView>(R.id.fileIcon).setImageResource(R.drawable.clipboard_color_24)
             findViewById<DaxTextView>(R.id.fileName).apply {
                 ellipsize = TextUtils.TruncateAt.END
-                text = paste.title
+                text = context.getString(R.string.duckAiPastedTextChipTitle, paste.title)
             }
             findViewById<View>(R.id.fileRemove).apply {
                 contentDescription = context.getString(R.string.duckAiPastedTextRemoveContentDescription)
