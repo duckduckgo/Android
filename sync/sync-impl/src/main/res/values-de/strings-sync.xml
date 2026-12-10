@@ -196,11 +196,19 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">QR-Code anzeigen</string>
     <string name="sync_simplified_scanner_camera_tab_label">QR-Code scannen</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Code eingeben</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of the tab that opens the camera to scan the QR code shown on another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Scannen</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of the tab where the user pastes a text code copied from another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Eingeben</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of the tab that shows this device&apos;s QR code for another device to scan, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">QR-Code</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">QR-Code zum Synchronisieren scannen</string>
+    <string name="sync_simplified_scanner_camera_header_headline_v2">QR-Code scannen</string>
     <string name="sync_simplified_scanner_camera_header_body">Öffne <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo für Desktop</annotation></b>\n<annotation type="gap">\n</annotation>und gehe zu <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Mit einem anderen Gerät synchronisieren</annotation></string>
     <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Öffne <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo für Desktop</annotation></b>\n<annotation type="gap">\n</annotation>gehe zu <b><annotation type="url">%1$s</annotation></b>, um den QR-Code zu erhalten.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Öffne eine andere <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-App</annotation></b>\n<annotation type="gap">\n</annotation>gehe zu <b><annotation type="url">%1$s</annotation></b>, um den QR-Code zu erhalten.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Verstanden</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo muss auf deine Kamera zugreifen.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Kameraberechtigungen sind erforderlich, um den QR-Code zu scannen.</string>
@@ -211,6 +219,7 @@
     <string name="sync_simplified_scanner_manual_entry_header_headline">Gib den Sync Code ein</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Öffne deine andere <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-App</annotation></b>\n<annotation type="gap">\n</annotation>Gehe zu <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Mit einem anderen Gerät synchronisieren</annotation> › <annotation type="highlight">Text-Code kopieren</annotation></string>
     <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Öffne eine andere <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-App</annotation></b>\n<annotation type="gap">\n</annotation>gehe zu <b><annotation type="url">%1$s</annotation></b> und kopiere den Text-Code.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Öffne eine andere <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-App</annotation></b>\n<annotation type="gap">\n</annotation>gehe zu <b><annotation type="url">%1$s</annotation></b>, um den Text-Code zu kopieren und den Code unten einzufügen.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Beispielcode:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Sync-Code einfügen</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Sorry, der eingefügte Code ist ungültig.</string>
@@ -218,10 +227,16 @@
     <!-- QR Code screen -->
     <string name="sync_simplified_qr_code_screen_title">QR-Code</string>
     <string name="sync_simplified_qr_code_header_headline">Von einem anderen Gerät scannen</string>
+    <string name="sync_simplified_qr_code_header_headline_v2">QR-Code mit einem anderen Gerät scannen</string>
     <string name="sync_simplified_qr_code_header_body">Öffne auf einem anderen Gerät <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>und gehe zu <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Mit einem anderen Gerät synchronisieren</annotation> und diesen Code scannen:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Öffne ein weiteres <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>gehe zu <b><annotation type="url">%1$s</annotation></b> und scanne diesen Code:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Öffne eine andere <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-App</annotation></b>\n<annotation type="gap">\n</annotation>gehe zu <b><annotation type="url">%1$s</annotation></b> und scanne diesen Code.</string>
     <string name="sync_simplified_qr_code_copy_button">Textcode kopieren</string>
     <string name="sync_simplified_qr_code_share_button">Teilen</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Button that shares this device&apos;s sync code as text with another app. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Teilen</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Button that copies this device&apos;s sync code as text to the clipboard. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopieren</string>
     <string name="sync_simplified_qr_code_copied_message">Wiederherstellungscode kopiert</string>
 
     <!-- Pairing screen -->
