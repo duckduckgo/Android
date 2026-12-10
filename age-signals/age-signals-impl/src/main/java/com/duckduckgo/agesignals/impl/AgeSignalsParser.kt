@@ -49,5 +49,5 @@ internal object AgeSignalsParser {
     }
 
     fun parseFailure(step: Step, exception: AgeSignalsException): Failed =
-        Failed(step, AgeSignalsError.entries.firstOrNull { it.code == exception.errorCode } ?: AgeSignalsError.UNKNOWN)
+        Failed(step, AgeSignalsError.entries.firstOrNull { it.code != null && it.code == exception.errorCode } ?: AgeSignalsError.UNKNOWN)
 }

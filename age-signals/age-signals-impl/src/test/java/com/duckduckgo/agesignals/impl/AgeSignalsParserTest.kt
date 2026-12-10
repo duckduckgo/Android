@@ -119,6 +119,16 @@ class AgeSignalsParserTest {
     }
 
     @Test
+    fun whenAnErrorHasNoPlayCodeThenNoPlayExceptionMapsToIt() {
+        val appErrors = AgeSignalsError.entries.filter { it.code == null }
+        assertEquals(setOf(AgeSignalsError.UNKNOWN, AgeSignalsError.TIMEOUT, AgeSignalsError.ACTIVITY_GONE), appErrors.toSet())
+
+        listOf(Int.MIN_VALUE, Int.MIN_VALUE + 1, Int.MIN_VALUE + 2).forEach { code ->
+            assertEquals(AgeSignalsError.UNKNOWN, AgeSignalsParser.parseFailure(Step.REQUEST_ACCESS, AgeSignalsException(code)).error)
+        }
+    }
+
+    @Test
     fun whenExceptionIsParsedThenFailureKeepsTheStep() {
         Step.entries.forEach { step ->
             assertEquals(step, AgeSignalsParser.parseFailure(step, AgeSignalsException(-3)).step)
