@@ -1,7 +1,7 @@
 // Play Age Signals API pixels: health of the automatic check that runs on app launch until Play gives a final answer
 {
     "m_age_signals_check": {
-        "description": "Fires once for every automatic Play Age Signals check that runs on app launch. The check runs at most once per app launch, and stops running once Play has given a final answer. It doesn't run, and this pixel doesn't fire, when the app opens in a custom tab. Reports only whether Play gave a usable answer (success) or not (failure), and on failure a fixed error code. It never says which answer Play gave or which step failed. Not sent when the check is run from the internal dev screen.",
+        "description": "Fires once for every automatic Play Age Signals check that runs on app launch. The check runs at most once per app launch, stops running once Play has given a final answer or a permanent error, and waits 30 days after Play says age signals don't apply in the user's region. It doesn't run, and this pixel doesn't fire, when the app opens in a custom tab. Reports only whether Play gave a usable answer (success) or not (failure), and on failure a fixed error code. It never says which answer Play gave or which step failed. Not sent when the check is run from the internal dev screen.",
         "owners": ["cmonfortep"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["form_factor"],
