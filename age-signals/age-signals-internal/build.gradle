@@ -28,23 +28,22 @@ android {
 
 dependencies {
     implementation project(':age-signals-impl')
-
-    ksp project(':codegen-ksp')
     implementation project(':codegen-annotations')
-    implementation project(':di')
     implementation project(':common-utils')
     implementation project(':design-system')
+    implementation project(':di')
     implementation project(':internal-features-api')
     implementation project(':navigation-api')
-
+    implementation "com.google.android.play:age-signals:_"
     implementation AndroidX.appCompat
     implementation Google.android.material
     implementation KotlinX.coroutines.core
-    implementation "com.google.android.play:age-signals:_"
 
-    testImplementation Testing.junit4
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation (KotlinX.coroutines.test) {
         exclude group: "org.jetbrains.kotlinx", module: "kotlinx-coroutines-debug"
     }
+    testImplementation Testing.junit4
+
+    ksp project(':codegen-ksp')
 }
