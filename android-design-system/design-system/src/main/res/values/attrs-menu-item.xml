@@ -27,7 +27,7 @@
         <attr name="typography" />
         <attr name="textType" />
         <attr name="showDotIndicator" format="boolean" />
-        <attr name="secondaryText" />
+        <attr name="trailingText" format="string" />
     </declare-styleable>
 
     <declare-styleable name="PopupMenuItemView">
