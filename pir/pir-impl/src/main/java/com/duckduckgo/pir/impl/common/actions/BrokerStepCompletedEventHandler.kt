@@ -48,6 +48,8 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
 import javax.inject.Inject
 import kotlin.reflect.KClass
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 @ContributesIntoSet(
     scope = AppScope::class,
@@ -76,6 +78,8 @@ class BrokerStepCompletedEventHandler @Inject constructor(
                     durationMs = currentTimeProvider.currentTimeMillis() - state.stageStatus.stageStartMs,
                     currentActionAttemptCount = state.actionRetryCount + 1,
                     generatedEmail = state.generatedEmailData?.emailAddress,
+                    emailExpiry = (currentBrokerStep.step.actions.getOrNull(state.currentActionIndex) as? BrokerAction.EmailConfirmation)
+                        ?.emailExpiryDuration(),
                 ),
             )
         } else {
@@ -227,3 +231,10 @@ class BrokerStepCompletedEventHandler @Inject constructor(
         return getOrNull(currentActionIndex)
     }
 }
+
+/**
+ * Stored broker steps are re-serialized from a generic map, which turns every JSON number into a decimal,
+ * so an `emailExpiry` of 3600 in the broker JSON reaches us as "3600.0".
+ */
+internal fun BrokerAction.EmailConfirmation.emailExpiryDuration(): Duration? =
+    emailExpiry?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }?.seconds

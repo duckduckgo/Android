@@ -45,6 +45,7 @@ import com.duckduckgo.pir.impl.models.scheduling.JobRecord.OptOutJobRecord
 import com.duckduckgo.pir.impl.models.scheduling.JobRecord.OptOutJobRecord.OptOutJobStatus
 import com.duckduckgo.pir.impl.pixels.PirPixelSender
 import com.duckduckgo.pir.impl.pixels.PirStage.OTHER
+import com.duckduckgo.pir.impl.scan.PirScanScheduler
 import com.duckduckgo.pir.impl.scheduling.JobRecordUpdater
 import com.duckduckgo.pir.impl.scripts.models.BrokerAction
 import com.duckduckgo.pir.impl.scripts.models.PirSuccessResponse.ExtractedResponse
@@ -76,6 +77,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration.Companion.seconds
 
 class RealPirRunStateHandlerTest {
     @get:Rule
@@ -89,6 +91,7 @@ class RealPirRunStateHandlerTest {
     private val mockJobRecordUpdater: JobRecordUpdater = mock()
     private val mockSchedulingRepository: PirSchedulingRepository = mock()
     private val mockCurrentTimeProvider: CurrentTimeProvider = mock()
+    private val mockPirScanScheduler: PirScanScheduler = mock()
     private val moshi: Moshi = Moshi.Builder().build()
 
     @Before
@@ -103,6 +106,7 @@ class RealPirRunStateHandlerTest {
                 pirSchedulingRepository = mockSchedulingRepository,
                 currentTimeProvider = mockCurrentTimeProvider,
                 moshi = moshi,
+                pirScanScheduler = mockPirScanScheduler,
             )
 
         whenever(mockCurrentTimeProvider.currentTimeMillis()).thenReturn(testEventTimeInMillis)
@@ -849,6 +853,43 @@ class RealPirRunStateHandlerTest {
                 email = "generated@duck.com",
                 attemptId = "c9982ded-021a-4251-9e03-2c58b130410f",
             )
+        }
+
+    @Test
+    fun whenHandleBrokerRecordEmailConfirmationNeededWithEmailExpiryThenSchedulesFollowUpChecksForThatRecord() =
+        runTest {
+            val state =
+                BrokerRecordEmailConfirmationNeeded(
+                    broker = testBroker,
+                    extractedProfile = testExtractedProfile,
+                    attemptId = "c9982ded-021a-4251-9e03-2c58b130410f",
+                    lastActionId = "hello82ded-021a-4251-9e03-2c58b130410f",
+                    durationMs = testTotalTimeMillis,
+                    currentActionAttemptCount = 1,
+                    emailExpiry = 3600.seconds,
+                )
+
+            testee.handleState(state)
+
+            verify(mockPirScanScheduler).scheduleEmailConfirmationFollowUps(testExtractedProfileId, 3600.seconds)
+        }
+
+    @Test
+    fun whenHandleBrokerRecordEmailConfirmationNeededWithoutEmailExpiryThenDoesNotScheduleFollowUpChecks() =
+        runTest {
+            val state =
+                BrokerRecordEmailConfirmationNeeded(
+                    broker = testBroker,
+                    extractedProfile = testExtractedProfile,
+                    attemptId = "c9982ded-021a-4251-9e03-2c58b130410f",
+                    lastActionId = "hello82ded-021a-4251-9e03-2c58b130410f",
+                    durationMs = testTotalTimeMillis,
+                    currentActionAttemptCount = 1,
+                )
+
+            testee.handleState(state)
+
+            verifyNoInteractions(mockPirScanScheduler)
         }
 
     @Test

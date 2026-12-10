@@ -52,6 +52,7 @@ import com.duckduckgo.pir.impl.models.ExtractedProfile
 import com.duckduckgo.pir.impl.models.scheduling.JobRecord.OptOutJobRecord
 import com.duckduckgo.pir.impl.pixels.PirPixelSender
 import com.duckduckgo.pir.impl.pixels.PirStage
+import com.duckduckgo.pir.impl.scan.PirScanScheduler
 import com.duckduckgo.pir.impl.scheduling.JobRecordUpdater
 import com.duckduckgo.pir.impl.scripts.models.BrokerAction
 import com.duckduckgo.pir.impl.scripts.models.PirSuccessResponse
@@ -71,6 +72,7 @@ import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Named
+import kotlin.time.Duration
 
 interface PirRunStateHandler {
     suspend fun handleState(pirRunState: PirRunState)
@@ -130,6 +132,7 @@ interface PirRunStateHandler {
             val durationMs: Long,
             val currentActionAttemptCount: Int,
             val generatedEmail: String? = null,
+            val emailExpiry: Duration? = null,
         ) : PirRunState(broker)
 
         data class BrokerRecordEmailConfirmationStarted(
@@ -297,6 +300,7 @@ class RealPirRunStateHandler @Inject constructor(
     private val pirSchedulingRepository: PirSchedulingRepository,
     private val currentTimeProvider: CurrentTimeProvider,
     @Named("pir") private val moshi: Moshi,
+    private val pirScanScheduler: PirScanScheduler,
 ) : PirRunStateHandler {
     private val pirSuccessAdapter by lazy { moshi.adapter(PirSuccessResponse::class.java) }
 
@@ -648,6 +652,9 @@ class RealPirRunStateHandler @Inject constructor(
             email = email,
             attemptId = pirRunState.attemptId,
         )
+        pirRunState.emailExpiry?.let { emailExpiry ->
+            pirScanScheduler.scheduleEmailConfirmationFollowUps(pirRunState.extractedProfile.dbId, emailExpiry)
+        }
         pixelSender.reportStagePendingEmailConfirmation(
             brokerUrl = pirRunState.broker.url,
             brokerVersion = pirRunState.broker.version,

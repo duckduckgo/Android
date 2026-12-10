@@ -17,9 +17,11 @@
 package com.duckduckgo.pir.impl.common
 
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.pir.impl.brokers.RealBrokerJsonProcessor
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.EmailConfirmationStep
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.OptOutStep
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.ScanStep
+import com.duckduckgo.pir.impl.common.actions.emailExpiryDuration
 import com.duckduckgo.pir.impl.di.PirModule
 import com.duckduckgo.pir.impl.models.AddressCityState
 import com.duckduckgo.pir.impl.models.Broker
@@ -33,6 +35,7 @@ import com.duckduckgo.pir.impl.scripts.models.asActionType
 import com.duckduckgo.pir.impl.store.PirRepository
 import com.squareup.moshi.Moshi
 import kotlinx.coroutines.test.runTest
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,6 +45,7 @@ import org.junit.Test
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration.Companion.seconds
 
 class RealBrokerStepsParserTest {
     @get:Rule
@@ -326,6 +330,78 @@ class RealBrokerStepsParserTest {
         assertTrue(emailConfStep.step.actions[0] is BrokerAction.EmailConfirmation)
         assertEquals("email-conf-1", emailConfStep.step.actions[0].id)
         assertTrue(emailConfStep.step.actions[1] is BrokerAction.Navigate)
+    }
+
+    @Test
+    fun whenEmailConfirmationActionHasNumericEmailExpiryThenParsesIt() = runTest {
+        assertEquals("3600", parseEmailConfirmationAction(""""pollingTime": 30, "emailExpiry": 3600""").emailExpiry)
+    }
+
+    @Test
+    fun whenEmailConfirmationActionHasNoEmailExpiryThenParsesItAsNull() = runTest {
+        assertNull(parseEmailConfirmationAction(""""pollingTime": 30""").emailExpiry)
+    }
+
+    @Test
+    fun whenDownloadedBrokerHasIntegerEmailExpiryThenStoredOptOutStepYieldsThatExpiry() = runTest {
+        val brokerJson = """
+            {
+                "name": "testBroker",
+                "url": "https://testbroker.com",
+                "version": "1.0",
+                "parent": null,
+                "addedDatetime": 1000,
+                "optOutUrl": "https://testbroker.com/optout",
+                "steps": [
+                    {
+                        "stepType": "optOut",
+                        "optOutType": "form",
+                        "actions": [
+                            { "actionType": "emailConfirmation", "id": "email-conf-1", "pollingTime": 30, "emailExpiry": 3600 }
+                        ]
+                    }
+                ],
+                "schedulingConfig": { "retryError": 24, "confirmOptOutScan": 7, "maintenanceScan": 30, "maxAttempts": 3 },
+                "removedAt": null
+            }
+        """.trimIndent()
+        val storedStep = RealBrokerJsonProcessor(mock(), mock(), mock(), mock())
+            .parseBroker(Buffer().writeUtf8(brokerJson))!!
+            .steps
+            .single()
+        whenever(mockRepository.getExtractedProfiles("testBroker", 100L)).thenReturn(listOf(testProfile1))
+
+        val optOutStep = testee.parseStep(testBroker, storedStep, profileQueryId = 100L).single() as OptOutStep
+        val action = optOutStep.step.actions.single() as BrokerAction.EmailConfirmation
+
+        assertEquals(3600.seconds, action.emailExpiryDuration())
+    }
+
+    private suspend fun parseEmailConfirmationAction(fields: String): BrokerAction.EmailConfirmation {
+        val optOutJson = """
+            {
+                "stepType": "optOut",
+                "optOutType": "form",
+                "actions": [
+                    {
+                        "actionType": "emailConfirmation",
+                        "id": "email-conf-1",
+                        $fields
+                    }
+                ]
+            }
+        """.trimIndent()
+        val emailConfirmationJob = EmailConfirmationJobRecord(
+            brokerName = "testBroker",
+            userProfileId = 100L,
+            extractedProfileId = 1L,
+            emailData = EmailData(email = "test@example.com", attemptId = "attempt-123"),
+            linkFetchData = LinkFetchData(emailConfirmationLink = "https://confirm.link"),
+        )
+        whenever(mockRepository.getExtractedProfile(eq(1L))).thenReturn(testProfile1)
+
+        val step = testee.parseEmailConfirmationStep(testBroker, optOutJson, emailConfirmationJob) as EmailConfirmationStep
+        return step.step.actions.single() as BrokerAction.EmailConfirmation
     }
 
     @Test

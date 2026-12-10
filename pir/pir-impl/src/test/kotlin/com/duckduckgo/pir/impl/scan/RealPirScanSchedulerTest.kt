@@ -19,10 +19,13 @@ package com.duckduckgo.pir.impl.scan
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.multiprocess.RemoteListenableWorker
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.pir.impl.email.PirEmailConfirmationRemoteWorker
@@ -50,6 +53,9 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 @RunWith(AndroidJUnit4::class)
 class RealPirScanSchedulerTest {
@@ -481,6 +487,82 @@ class RealPirScanSchedulerTest {
         verify(mockWorkManager, never()).cancelUniqueWork(PirScheduledScanRemoteWorker.TAG_SCHEDULED_SCAN)
         verify(mockWorkManager, never()).cancelUniqueWork(PirCustomStatsWorker.TAG_PIR_RECURRING_CUSTOM_STATS)
         verify(mockWorkManager, never()).cancelUniqueWork(PirBackgroundScanStatsWorker.TAG_PIR_BACKGROUND_STATS_DAILY)
+    }
+
+    @Test
+    fun whenScheduleEmailConfirmationFollowUpsForOneHourLinkThenEnqueuesChecksAtFiveTwentyAndFortyFiveMinutes() {
+        testee.scheduleEmailConfirmationFollowUps(extractedProfileId = 456L, emailExpiry = 3600.seconds)
+
+        val requests = captureFollowUpWorkRequests()
+
+        assertEquals(
+            listOf(
+                "TAG-PIR-EMAIL-CONFIRMATION-FOLLOW-UP-456-0",
+                "TAG-PIR-EMAIL-CONFIRMATION-FOLLOW-UP-456-1",
+                "TAG-PIR-EMAIL-CONFIRMATION-FOLLOW-UP-456-2",
+            ),
+            requests.keys.toList(),
+        )
+        assertEquals(
+            listOf(5L, 20L, 45L).map { TimeUnit.MINUTES.toMillis(it) },
+            requests.values.map { it.workSpec.initialDelay },
+        )
+    }
+
+    @Test
+    fun whenScheduleEmailConfirmationFollowUpsForTwoHourLinkThenDelaysScaleWithExpiry() {
+        testee.scheduleEmailConfirmationFollowUps(extractedProfileId = 456L, emailExpiry = 2.hours)
+
+        assertEquals(
+            listOf(10L, 40L, 90L).map { TimeUnit.MINUTES.toMillis(it) },
+            captureFollowUpWorkRequests().values.map { it.workSpec.initialDelay },
+        )
+    }
+
+    @Test
+    fun whenScheduleEmailConfirmationFollowUpsThenEachCheckRunsEmailConfirmationWorkerInPirProcessForThatRecord() {
+        testee.scheduleEmailConfirmationFollowUps(extractedProfileId = 456L, emailExpiry = 3600.seconds)
+
+        captureFollowUpWorkRequests().values.forEach { request ->
+            assertEquals(PirEmailConfirmationRemoteWorker::class.java.name, request.workSpec.workerClassName)
+            assertTrue(request.tags.contains(PirEmailConfirmationRemoteWorker.TAG_EMAIL_CONFIRMATION_FOLLOW_UP))
+            assertEquals(NetworkType.CONNECTED, request.workSpec.constraints.requiredNetworkType)
+            assertEquals(456L, request.workSpec.input.getLong(PirEmailConfirmationRemoteWorker.KEY_EXTRACTED_PROFILE_ID, -1L))
+            assertEquals("com.test.app", request.workSpec.input.getString(RemoteListenableWorker.ARGUMENT_PACKAGE_NAME))
+            assertEquals(PirRemoteWorkerService::class.java.name, request.workSpec.input.getString(RemoteListenableWorker.ARGUMENT_CLASS_NAME))
+        }
+    }
+
+    @Test
+    fun whenScheduleEmailConfirmationFollowUpsThenReplacesPendingChecksForThatRecord() {
+        testee.scheduleEmailConfirmationFollowUps(extractedProfileId = 456L, emailExpiry = 3600.seconds)
+
+        verify(mockWorkManager, times(3)).enqueueUniqueWork(any<String>(), eq(ExistingWorkPolicy.REPLACE), any<OneTimeWorkRequest>())
+    }
+
+    @Test
+    fun whenCancelScheduledScansThenCancelsEmailConfirmationFollowUps() {
+        testee.cancelScheduledScans(mockContext)
+
+        verify(mockWorkManager).cancelAllWorkByTag(PirEmailConfirmationRemoteWorker.TAG_EMAIL_CONFIRMATION_FOLLOW_UP)
+    }
+
+    @Test
+    fun whenCancelScheduledEmailConfirmationThenCancelsEmailConfirmationFollowUps() {
+        testee.cancelScheduledEmailConfirmation()
+
+        verify(mockWorkManager).cancelAllWorkByTag(PirEmailConfirmationRemoteWorker.TAG_EMAIL_CONFIRMATION_FOLLOW_UP)
+    }
+
+    private fun captureFollowUpWorkRequests(): Map<String, OneTimeWorkRequest> {
+        val nameCaptor = argumentCaptor<String>()
+        val requestCaptor = argumentCaptor<OneTimeWorkRequest>()
+        verify(mockWorkManager, times(3)).enqueueUniqueWork(
+            nameCaptor.capture(),
+            any<ExistingWorkPolicy>(),
+            requestCaptor.capture(),
+        )
+        return nameCaptor.allValues.zip(requestCaptor.allValues).toMap()
     }
 
     private fun capturePeriodicWorkRequests(): Map<String, PeriodicWorkRequest> {

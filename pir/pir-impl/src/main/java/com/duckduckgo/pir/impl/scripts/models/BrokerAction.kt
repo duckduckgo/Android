@@ -124,6 +124,7 @@ sealed class BrokerAction(
     data class EmailConfirmation(
         override val id: String,
         val pollingTime: String,
+        val emailExpiry: String? = null,
     ) : BrokerAction(id)
 
     data class Condition(

@@ -29,6 +29,7 @@ import com.duckduckgo.pir.impl.checker.PirRunMode
 import com.duckduckgo.pir.impl.checker.PirWorkHandler
 import com.duckduckgo.pir.impl.checker.runModeOrNull
 import com.duckduckgo.pir.impl.scan.PirScanScheduler
+import com.duckduckgo.pir.impl.store.PirSchedulingRepository
 import com.duckduckgo.pir.impl.wideevents.PirScanWideEvent.CancellationReason
 import kotlinx.coroutines.flow.firstOrNull
 import logcat.logcat
@@ -53,6 +54,9 @@ class PirEmailConfirmationRemoteWorker(
 
     @Inject
     lateinit var pirScanScheduler: PirScanScheduler
+
+    @Inject
+    lateinit var pirSchedulingRepository: PirSchedulingRepository
 
     override suspend fun doRemoteWork(): Result {
         logcat { "PIR-WORKER ($this}: doRemoteWork ${Process.myPid()}" }
@@ -80,6 +84,14 @@ class PirEmailConfirmationRemoteWorker(
                 return Result.success()
             }
 
+            val followUpForProfileId = inputData.getLong(KEY_EXTRACTED_PROFILE_ID, NO_EXTRACTED_PROFILE_ID)
+            if (followUpForProfileId != NO_EXTRACTED_PROFILE_ID &&
+                pirSchedulingRepository.getEmailConfirmationJob(followUpForProfileId) == null
+            ) {
+                logcat { "PIR-WORKER ($this}: No email confirmation pending for $followUpForProfileId, skipping follow-up" }
+                return Result.success()
+            }
+
             val result = pirEmailConfirmationJobsRunner.runEligibleJobs(context.applicationContext)
 
             if (result.isSuccess) {
@@ -98,5 +110,8 @@ class PirEmailConfirmationRemoteWorker(
 
     companion object {
         internal const val TAG_EMAIL_CONFIRMATION = "TAG-PIR-EMAIL-CONFIRMATION"
+        internal const val TAG_EMAIL_CONFIRMATION_FOLLOW_UP = "TAG-PIR-EMAIL-CONFIRMATION-FOLLOW-UP"
+        internal const val KEY_EXTRACTED_PROFILE_ID = "extractedProfileId"
+        private const val NO_EXTRACTED_PROFILE_ID = -1L
     }
 }
