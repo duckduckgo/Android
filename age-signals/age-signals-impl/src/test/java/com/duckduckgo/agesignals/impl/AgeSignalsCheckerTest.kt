@@ -156,19 +156,19 @@ class AgeSignalsCheckerTest {
     }
 
     @Test
-    fun whenNoActivityIsAvailableToRequestAccessThenNothingIsRecordedAndAccessIsNotRequested() = runTest {
+    fun whenNoActivityIsAvailableToRequestAccessThenTheRunFailsWithActivityGoneAndAccessIsNotRequested() = runTest {
         val recording = use(RecordingManager(playManager()))
 
         val returned = checker.check { null }
 
-        assertNull(returned)
+        assertEquals(Failed(REQUEST_ACCESS, AgeSignalsError.ACTIVITY_GONE), returned)
         assertEquals(FEATURES_ONLY, recording.calls)
         assertNull(store.lastOutcome())
-        assertNull(store.lastFailure())
+        assertEquals(LastFailure(REQUEST_ACCESS, AgeSignalsError.ACTIVITY_GONE, 1_000), store.lastFailure())
     }
 
     @Test
-    fun whenTheActivityIsFinishingOrDestroyedThenNothingIsRecordedAndAccessIsNotRequested() = runTest {
+    fun whenTheActivityIsFinishingOrDestroyedThenTheRunFailsWithActivityGoneAndAccessIsNotRequested() = runTest {
         val finishing: Activity = mock { on { isFinishing } doReturn true }
         val destroyed: Activity = mock { on { isDestroyed } doReturn true }
 
@@ -179,7 +179,7 @@ class AgeSignalsCheckerTest {
 
             assertEquals(FEATURES_ONLY, recording.calls)
             assertNull(store.lastOutcome())
-            assertNull(store.lastFailure())
+            assertEquals(LastFailure(REQUEST_ACCESS, AgeSignalsError.ACTIVITY_GONE, 1_000), store.lastFailure())
         }
     }
 
