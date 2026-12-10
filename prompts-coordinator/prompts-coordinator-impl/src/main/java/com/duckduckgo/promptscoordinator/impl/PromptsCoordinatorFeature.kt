@@ -39,4 +39,11 @@ interface PromptsCoordinatorFeature {
     /** When enabled, no modal is evaluated in a foreground arrival that came with an intent rather than from the launcher or Recents. */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun skipPromptsOnIntentLaunch(): Toggle
+
+    /**
+     * When enabled, no modal is evaluated in a foreground arrival that comes back soon after the app left, such as a
+     * return from a password manager. Settings: `{"minTimeAwaySeconds": 1800}`, defaulting to 30 minutes.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun skipPromptsOnQuickReturn(): Toggle
 }

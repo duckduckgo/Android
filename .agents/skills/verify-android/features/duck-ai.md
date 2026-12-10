@@ -24,7 +24,7 @@ into the chat WebView. Previous chats are listed in the history.
 
 ## Driving it with verify.sh
 
-Preconditions: baseline; Web Content Debugging on; network access to duck.ai.
+Preconditions: baseline; network access to duck.ai.
 
 - **Open.** `$V record start duckai.mp4`, `$V tap id:aiChatIconMenu`, `$V tap id:contextualChatMenuNewChat` (or `inputModeWidgetNavMenu` then `newDuckChatMenuItem`; inside a Duck.ai tab the menu has no Duck.ai shortcut, so use `duckAiNewChatMenuItem`), `$V wait id:duckAIHeader 25`, `$V assert where BrowserActivity`; the header reads "Free Plan" (`$V text duckAIFreePillTitle`). `$V web targets` shows `https://duck.ai/chat?...` as `visible attached`.
 - **Ask.** `$V tap id:inputField`, `$V type id:inputField "Reply with only the word pineapple"`, `$V wait id:nativeInputAskButton 5`, `$V tap id:nativeInputAskButton` ("Ask"). Poll `$V web eval 'document.body.innerText.toLowerCase().split("pineapple").length - 1'` until it is 2 or more (prompt plus reply, about 5 s). `$V web eval 'location.search'` gains `chatID=`. `$V shot duckai-answered.png`, `$V record stop`.
@@ -48,6 +48,6 @@ Preconditions: baseline; Web Content Debugging on; network access to duck.ai.
 - A new image chat always opens a new tab on the default. Free's default (6 Luna) already generates images, so its model switch can't be reached on a Free account (2026-11-23).
 - Subscription onboarding's Duck.ai step needs a purchase: `SubscriptionOnboardingActivity` is not exported, and `am start` fails with SecurityException (2026-11-23).
 - With a Custom Duck.ai URL left pointing at an SSO-protected dev instance whose sign-in has expired, every chat opened from history hangs on a grey spinner and `web eval` reads empty text. Reset it (the **Duck.ai developer settings** path in the README, "URL Settings", `$V tap id:reset`) before blaming the data.
-- Driven with the android CLI on 2026-11-17 (ddg_verify_api34, API 34, `$V build` of `725af5b466`): `duckai-open` (via `aiChatIconMenu` and the tab switcher's `duckAIToolbarButton`), `duckai-ask`, `duckai-pickers` (model and reasoning, read with `$V windows`) and `duckai-history`, as 20 checks in a proof that all passed. `duckai-delete-fire` is driven in `fire-button.md`.
-- `duckai-tiers` on Plus driven on 2026-11-26 (Pixel 7, `$V build --staging` of `8cb2a0a145`): no Free Plan pill, chip "5.6 Terra", picker rows as in **Tiers**. Free read the same day after **Remove** (subscriptions.md); Pro on 2026-11-27 after `$V subs buy pro`.
-- Driven on a Pixel 6 (Free account) on 2026-11-24, `$V build` of `f15e9858fa`: `duckai-new-chat-model` (new chats on the default, a pick lasting one send in its tab or sheet, history chats keeping their model, launches, flag off, cold start), as 47 checks over four proofs; the two that failed on the proof's reads passed on a rerun. The **New-chat model drive** above was driven on 2026-11-26 (`$V build` of `0dcb76bd79`), 12 checks, all passed. Plus and Pro defaults were not driven.
+- Driven: `duckai-open` (via `aiChatIconMenu` and the tab switcher's `duckAIToolbarButton`), `duckai-ask`, `duckai-pickers` (model and reasoning, read with `$V windows`) and `duckai-history`. `duckai-delete-fire` is driven in `fire-button.md`.
+- Driven: `duckai-tiers` on Plus (no Free Plan pill, chip "5.6 Terra", picker rows as in **Tiers**), on Free after **Remove** (subscriptions.md) and on Pro after `$V subs buy pro`.
+- Driven on a Free account: `duckai-new-chat-model` (new chats on the default, a pick lasting one send in its tab or sheet, history chats keeping their model, launches, flag off, cold start) and the **New-chat model drive** above.
