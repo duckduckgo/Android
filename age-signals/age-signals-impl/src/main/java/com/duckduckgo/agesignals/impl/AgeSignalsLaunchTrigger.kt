@@ -20,6 +20,7 @@ import android.app.Activity
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.browser.api.ActivityLifecycleCallbacks
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.di.scopes.AppScope
 import com.google.android.play.agesignals.AgeSharingConsentWrapperActivity
 import dev.zacsweers.metro.ContributesIntoSet
@@ -44,6 +45,7 @@ class AgeSignalsLaunchTrigger @Inject constructor(
     private val pixels: AgeSignalsPixels,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
+    private val customTabDetector: CustomTabDetector,
 ) : ActivityLifecycleCallbacks {
 
     private val launched = AtomicBoolean(false)
@@ -63,6 +65,7 @@ class AgeSignalsLaunchTrigger @Inject constructor(
 
         if (launched.compareAndSet(false, true)) {
             launchGuarded {
+                if (customTabDetector.isCustomTab()) return@launchGuarded
                 if (!feature.self().isEnabled()) return@launchGuarded
                 if (store.lastOutcome()?.outcome?.isFinal == true) return@launchGuarded
                 val outcome = checker.check { resumedActivity.get() } ?: return@launchGuarded

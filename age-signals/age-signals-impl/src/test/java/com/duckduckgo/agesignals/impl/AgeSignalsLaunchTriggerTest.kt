@@ -36,6 +36,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelValues.PETAL_RANDOMIZE
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
+import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.google.android.play.agesignals.AgeSharingConsentWrapperActivity
@@ -78,6 +79,7 @@ class AgeSignalsLaunchTriggerTest {
     private val feature = FakeFeatureToggleFactory.create(AgeSignalsFeature::class.java)
     private val checker = FakeChecker()
     private val pixel: Pixel = mock()
+    private val customTabDetector = FakeCustomTabDetector()
     private lateinit var store: AgeSignalsStore
     private lateinit var trigger: AgeSignalsLaunchTrigger
 
@@ -106,6 +108,7 @@ class AgeSignalsLaunchTriggerTest {
         AgeSignalsPixels(pixel),
         scope,
         coroutineRule.testDispatcherProvider,
+        customTabDetector,
     )
 
     @Test
@@ -120,6 +123,26 @@ class AgeSignalsLaunchTriggerTest {
     fun whenTheToggleIsOffThenTheCheckDoesNotRun() {
         feature.self().setRawStoredState(Toggle.State(enable = false))
 
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(0, checker.runs)
+    }
+
+    @Test
+    fun whenTheAppStartsInACustomTabThenTheCheckDoesNotRun() {
+        customTabDetector.setCustomTab(true)
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(0, checker.runs)
+    }
+
+    @Test
+    fun whenTheAppStartsInACustomTabThenALaterResumeInTheSameProcessDoesNotRunTheCheck() {
+        customTabDetector.setCustomTab(true)
+        trigger.onActivityResumed(mock<Activity>())
+
+        customTabDetector.setCustomTab(false)
         trigger.onActivityResumed(mock<Activity>())
 
         assertEquals(0, checker.runs)
@@ -345,6 +368,14 @@ class AgeSignalsLaunchTriggerTest {
             runs++
             this.currentActivity = currentActivity
             return outcome
+        }
+    }
+
+    private class FakeCustomTabDetector : CustomTabDetector {
+        private var customTab = false
+        override fun isCustomTab(): Boolean = customTab
+        override fun setCustomTab(value: Boolean) {
+            customTab = value
         }
     }
 
