@@ -25,8 +25,8 @@ import com.google.android.gms.common.api.Status
 import com.google.android.play.agesignals.AgeSignalsAccessResult
 import com.google.android.play.agesignals.AgeSignalsException
 import com.google.android.play.agesignals.AgeSignalsResult
-import com.google.android.play.agesignals.model.AgeRangeSource
 import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
+import com.google.android.play.agesignals.model.AgeRangeSource
 import com.google.android.play.agesignals.model.AgeSignalsErrorCode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
