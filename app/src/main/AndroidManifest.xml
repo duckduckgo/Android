@@ -107,13 +107,24 @@
             </intent-filter>
         </activity>
 
+        <!-- Launcher aliases below target BrowserActivity, which must be declared before them. It sends launches that still
+             need LaunchBridgeActivity (onboarding owed, test seeding extras) there. -->
+        <activity
+            android:name=".BrowserActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|navigation|keyboard"
+            android:exported="true"
+            android:label="@string/appDescription"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.DuckDuckGo.SplashScreen"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
+
         <activity-alias
             android:name="com.duckduckgo.app.launch.Launcher"
             android:enabled="true"
             android:exported="true"
             android:icon="${appIcon}"
             android:roundIcon="${appIconRound}"
-            android:targetActivity="com.duckduckgo.app.launch.LaunchBridgeActivity">
+            android:targetActivity="com.duckduckgo.app.browser.BrowserActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -128,7 +139,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_pink"
             android:roundIcon="@mipmap/ic_launcher_pink_round"
-            android:targetActivity="com.duckduckgo.app.launch.LaunchBridgeActivity">
+            android:targetActivity="com.duckduckgo.app.browser.BrowserActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -143,7 +154,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_blue"
             android:roundIcon="@mipmap/ic_launcher_blue_round"
-            android:targetActivity="com.duckduckgo.app.launch.LaunchBridgeActivity">
+            android:targetActivity="com.duckduckgo.app.browser.BrowserActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -158,7 +169,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_black"
             android:roundIcon="@mipmap/ic_launcher_black_round"
-            android:targetActivity="com.duckduckgo.app.launch.LaunchBridgeActivity">
+            android:targetActivity="com.duckduckgo.app.browser.BrowserActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -173,7 +184,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_gold"
             android:roundIcon="@mipmap/ic_launcher_gold_round"
-            android:targetActivity="com.duckduckgo.app.launch.LaunchBridgeActivity">
+            android:targetActivity="com.duckduckgo.app.browser.BrowserActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -188,7 +199,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_green"
             android:roundIcon="@mipmap/ic_launcher_green_round"
-            android:targetActivity="com.duckduckgo.app.launch.LaunchBridgeActivity">
+            android:targetActivity="com.duckduckgo.app.browser.BrowserActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -203,7 +214,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_purple"
             android:roundIcon="@mipmap/ic_launcher_purple_round"
-            android:targetActivity="com.duckduckgo.app.launch.LaunchBridgeActivity">
+            android:targetActivity="com.duckduckgo.app.browser.BrowserActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -219,7 +230,7 @@
             android:icon="@mipmap/ic_launcher_silhouette"
             android:label="@string/appName"
             android:roundIcon="@mipmap/ic_launcher_silhouette_round"
-            android:targetActivity="com.duckduckgo.app.launch.LaunchBridgeActivity">
+            android:targetActivity="com.duckduckgo.app.browser.BrowserActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -353,14 +364,6 @@
                 <data android:mimeType="application/pdf" />
             </intent-filter>
         </activity-alias>
-
-        <activity
-            android:name=".BrowserActivity"
-            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|navigation|keyboard"
-            android:exported="true"
-            android:label="@string/appDescription"
-            android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize|stateHidden" />
 
         <activity
             android:name="com.duckduckgo.app.SelectedTextSearchActivity"

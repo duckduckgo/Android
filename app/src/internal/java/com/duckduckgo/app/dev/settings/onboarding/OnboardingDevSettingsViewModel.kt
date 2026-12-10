@@ -22,6 +22,7 @@ import com.duckduckgo.app.cta.db.DismissedCtaDao
 import com.duckduckgo.app.cta.model.CtaId
 import com.duckduckgo.app.cta.model.DismissedCta
 import com.duckduckgo.app.cta.ui.CtaViewModel
+import com.duckduckgo.app.launch.LaunchBridgeSkipSignal
 import com.duckduckgo.app.onboarding.ContextualOnboardingTimeLimit
 import com.duckduckgo.app.onboarding.store.AppStage
 import com.duckduckgo.app.onboarding.store.UserStageStore
@@ -44,6 +45,7 @@ class OnboardingDevSettingsViewModel @Inject constructor(
     private val ctaViewModel: CtaViewModel,
     private val contextualOnboardingTimeLimit: ContextualOnboardingTimeLimit,
     private val dispatchers: DispatcherProvider,
+    private val launchBridgeSkipSignal: LaunchBridgeSkipSignal,
 ) : ViewModel() {
 
     data class ViewState(
@@ -101,6 +103,7 @@ class OnboardingDevSettingsViewModel @Inject constructor(
                 } else {
                     contextualOnboardingTimeLimit.restartTimeLimit()
                     userStageStore.moveToStage(AppStage.NEW)
+                    launchBridgeSkipSignal.clear()
                     settingsDataStore.hideTips = false
                     _viewState.value.visibleCtaIds.forEach { ctaId ->
                         dismissedCtaDao.delete(ctaId)

@@ -71,6 +71,16 @@ class PendingOnboardingStarter @Inject constructor(
         }
     }
 
+    /**
+     * True when no run is in progress and none is owed or can become owed later on this install. A migration flow
+     * held back by its remote switch still counts as owed.
+     */
+    suspend fun isSettled(): Boolean = mutex.withLock {
+        orchestrator.state.value !is LinearOnboardingState.InProgress &&
+            !deviceMigration.isMigrationFlowPending() &&
+            !userStageStore.isNewUser()
+    }
+
     private suspend fun startMigrationPlan(): LinearOnboardingState.InProgress? {
         orchestrator.startPlan(
             deviceMigrationPlanProvider.buildPlan(

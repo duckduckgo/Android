@@ -34,6 +34,8 @@ import com.duckduckgo.app.referral.StubAppReferrerFoundStateListener
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.test.api.InMemorySharedPreferences
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.devicemigration.api.DeviceMigration
 import com.duckduckgo.onboarding.api.LinearOnboardingEvent
 import com.duckduckgo.onboarding.api.LinearOnboardingHost
@@ -45,11 +47,13 @@ import com.duckduckgo.onboarding.impl.LinearOnboardingOrchestratorImpl
 import com.duckduckgo.testseeder.api.TestScenarioSeeder
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
@@ -104,6 +108,10 @@ class LaunchViewModelTest {
             dispatchers = coroutineRule.testDispatcherProvider,
         )
     }
+    private val launchBridgeSkipSignal = LaunchBridgeSkipSignal(
+        mock<SharedPreferencesProvider> { on { getSharedPreferences(any(), any(), any()) } doReturn InMemorySharedPreferences() },
+    )
+    private val launcherIntent = mock<Intent> { on { action } doReturn Intent.ACTION_MAIN }
     private lateinit var testee: LaunchViewModel
 
     @After
@@ -118,6 +126,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.NEW)
         testee.command.observeForever(mockCommandObserver)
@@ -126,6 +135,7 @@ class LaunchViewModelTest {
         coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
 
         verify(mockCommandObserver).onChanged(any<Onboarding>())
+        assertTrue(launchBridgeSkipSignal.mustOpenLaunchBridge(launcherIntent))
     }
 
     @Test
@@ -135,6 +145,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.NEW)
         testee.command.observeForever(mockCommandObserver)
@@ -152,6 +163,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.NEW)
         testee.command.observeForever(mockCommandObserver)
@@ -176,6 +188,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         testee.command.observeForever(mockCommandObserver)
 
@@ -199,6 +212,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         testee.command.observeForever(mockCommandObserver)
 
@@ -224,6 +238,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
 
         val exception = runCatching { testee.showOnboardingOrHome() }.exceptionOrNull()
@@ -239,6 +254,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         testee.command.observeForever(mockCommandObserver)
 
@@ -255,6 +271,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.DAX_ONBOARDING)
         testee.command.observeForever(mockCommandObserver)
@@ -271,6 +288,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.DAX_ONBOARDING)
         testee.command.observeForever(mockCommandObserver)
@@ -287,6 +305,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.DAX_ONBOARDING)
         testee.command.observeForever(mockCommandObserver)
@@ -303,6 +322,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
 
         testee.start(mock<Intent>())
@@ -318,6 +338,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         val intent = intentWithExtras(
             "isMaestro" to "true",
@@ -350,6 +371,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.DAX_ONBOARDING)
         whenever(testScenarioSeeder.seedIfNeeded(anyOrNull())).thenThrow(RuntimeException("seed failed"))
@@ -368,6 +390,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         whenever(userStageStore.getUserAppStage()).thenReturn(AppStage.DAX_ONBOARDING)
         testee.command.observeForever(mockCommandObserver)
@@ -390,6 +413,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         testee.command.observeForever(mockCommandObserver)
 
@@ -398,6 +422,7 @@ class LaunchViewModelTest {
 
         verify(mockCommandObserver).onChanged(any<Onboarding>())
         verify(newUserOnboardingPlanBootstrapper, never()).startNewUserOnboardingPlan()
+        assertTrue(launchBridgeSkipSignal.mustOpenLaunchBridge(launcherIntent))
     }
 
     @Test
@@ -410,6 +435,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         testee.command.observeForever(mockCommandObserver)
 
@@ -418,6 +444,10 @@ class LaunchViewModelTest {
 
         verify(mockCommandObserver).onChanged(any<Home>())
         verify(newUserOnboardingPlanBootstrapper, never()).startNewUserOnboardingPlan()
+        assertTrue(
+            "a migration flow held back by its remote switch must keep launches going through the bridge",
+            launchBridgeSkipSignal.mustOpenLaunchBridge(launcherIntent),
+        )
     }
 
     @Test
@@ -429,6 +459,7 @@ class LaunchViewModelTest {
             pixel = pixel,
             testScenarioSeeder = testScenarioSeeder,
             pendingOnboardingStarter = pendingOnboardingStarter,
+            launchBridgeSkipSignal = launchBridgeSkipSignal,
         )
         testee.command.observeForever(mockCommandObserver)
 
@@ -437,6 +468,7 @@ class LaunchViewModelTest {
 
         verify(mockCommandObserver).onChanged(any<Home>())
         verify(newUserOnboardingPlanBootstrapper, never()).startNewUserOnboardingPlan()
+        assertFalse(launchBridgeSkipSignal.mustOpenLaunchBridge(launcherIntent))
     }
 
     private fun stepHostedIn(stepHost: LinearOnboardingHost): LinearOnboardingStep = object : LinearOnboardingStep {

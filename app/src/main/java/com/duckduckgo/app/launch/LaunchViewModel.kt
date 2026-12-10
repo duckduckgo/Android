@@ -44,6 +44,7 @@ class LaunchViewModel @Inject constructor(
     private val pixel: Pixel,
     private val testScenarioSeeder: TestScenarioSeeder,
     private val pendingOnboardingStarter: PendingOnboardingStarter,
+    private val launchBridgeSkipSignal: LaunchBridgeSkipSignal,
 ) : ViewModel() {
 
     val command: SingleLiveEvent<Command> = SingleLiveEvent()
@@ -78,6 +79,7 @@ class LaunchViewModel @Inject constructor(
     suspend fun showOnboardingOrHome() {
         val startState = pendingOnboardingStarter.startPending()
         if (startState == null) {
+            if (pendingOnboardingStarter.isSettled()) launchBridgeSkipSignal.markOnboardingSettled()
             command.value = Command.Home()
             return
         }

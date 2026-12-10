@@ -21,6 +21,7 @@ import com.duckduckgo.app.cta.db.DismissedCtaDao
 import com.duckduckgo.app.cta.model.CtaId
 import com.duckduckgo.app.cta.model.DismissedCta
 import com.duckduckgo.app.cta.ui.CtaViewModel
+import com.duckduckgo.app.launch.LaunchBridgeSkipSignal
 import com.duckduckgo.app.onboarding.ContextualOnboardingTimeLimit
 import com.duckduckgo.app.onboarding.store.AppStage
 import com.duckduckgo.app.onboarding.store.UserStageStore
@@ -64,6 +65,8 @@ class OnboardingDevSettingsViewModelTest {
         CtaId.DAX_DIALOG_OTHER,
     )
 
+    private val launchBridgeSkipSignal: LaunchBridgeSkipSignal = mock()
+
     private val testee = OnboardingDevSettingsViewModel(
         userStageStore = userStageStore,
         settingsDataStore = settingsDataStore,
@@ -71,6 +74,7 @@ class OnboardingDevSettingsViewModelTest {
         ctaViewModel = ctaViewModel,
         contextualOnboardingTimeLimit = contextualOnboardingTimeLimit,
         dispatchers = coroutineTestRule.testDispatcherProvider,
+        launchBridgeSkipSignal = launchBridgeSkipSignal,
     )
 
     @Test
@@ -172,6 +176,7 @@ class OnboardingDevSettingsViewModelTest {
         testee.onOnboardingCompletedToggled(false)
 
         verify(userStageStore).moveToStage(AppStage.NEW)
+        verify(launchBridgeSkipSignal).clear()
         allCtaIds.forEach { ctaId -> verify(dismissedCtaDao).delete(ctaId) }
     }
 

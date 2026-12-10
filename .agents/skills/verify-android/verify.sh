@@ -568,6 +568,11 @@ cmd_where() {
   # API 31 prints no topResumedActivity line, only mResumedActivity.
   top="$( { grep -m1 'topResumedActivity' <<<"$dump" || grep -m1 'mResumedActivity' <<<"$dump"; } \
     | grep -o '[A-Za-z0-9_.]*/[A-Za-z0-9_.$]*' | head -1 || true)"
+  # A launcher alias resumes under the alias's name; its record's mActivityComponent names the activity that runs.
+  local real
+  real="$(awk -v rec="$top" 'index($0, "Hist") && index($0, rec "}") || index($0, rec " ") { on = 1 }
+    on && /mActivityComponent=/ { sub(/.*mActivityComponent=/, ""); print; exit }' <<<"$dump")"
+  [[ -n "$real" ]] && top="$real"
   if [[ "${top%%/*}" == "$(pkg)" ]]; then echo "${top##*.}"; else echo "-"; fi
 }
 
@@ -675,8 +680,8 @@ cmd_record() {
 # launcher entry (LeakCanary's "Leaks"), so start the browser's own one by name rather than with monkey.
 cmd_launch() {
   a shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$(pkg)/com.duckduckgo.app.launch.Launcher" >/dev/null 2>&1
-  # The launcher entry is a short-lived "Launcher" activity that hands over to the browser.
-  local i at; for i in $(seq 1 20); do at="$(cmd_where)"; [[ "$at" != "-" && "$at" != "Launcher" ]] && { echo "app in front: $at"; return; }; sleep 1; done
+  # On builds where the launcher alias targets LaunchBridgeActivity, the bridge is short-lived and hands over to the browser.
+  local i at; for i in $(seq 1 20); do at="$(cmd_where)"; [[ "$at" != "-" && "$at" != "Launcher" && "$at" != "LaunchBridgeActivity" ]] && { echo "app in front: $at"; return; }; sleep 1; done
   die "the app did not come to the front"
 }
 cmd_restart() { a shell am force-stop "$(pkg)"; cmd_launch; }

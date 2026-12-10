@@ -44,6 +44,7 @@ import androidx.activity.result.contract.ActivityResultContracts.StartActivityFo
 import androidx.activity.viewModels
 import androidx.annotation.VisibleForTesting
 import androidx.core.net.toUri
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
@@ -100,6 +101,8 @@ import com.duckduckgo.app.global.view.ORIGIN_CHAT_AUTOCOMPLETE
 import com.duckduckgo.app.global.view.ORIGIN_DUCK_AI_CONTEXTUAL_CHAT
 import com.duckduckgo.app.global.view.ORIGIN_HATCH
 import com.duckduckgo.app.global.view.renderIfChanged
+import com.duckduckgo.app.launch.LaunchBridgeActivity
+import com.duckduckgo.app.launch.LaunchBridgeSkipSignal
 import com.duckduckgo.app.onboarding.orchestrator.NewUserBrowserOnboardingViewModel
 import com.duckduckgo.app.onboarding.ui.OnboardingActivity
 import com.duckduckgo.app.onboarding.ui.page.DefaultBrowserPage
@@ -217,6 +220,9 @@ open class BrowserActivity : DuckDuckGoActivity() {
     lateinit var serviceWorkerClientCompat: ServiceWorkerClientCompat
 
     @Inject
+    lateinit var launchBridgeSkipSignal: LaunchBridgeSkipSignal
+
+    @Inject
     lateinit var emailProtectionLinkVerifier: EmailProtectionLinkVerifier
 
     @Inject
@@ -311,6 +317,8 @@ open class BrowserActivity : DuckDuckGoActivity() {
      * persisted for that replay.
      */
     private var pendingLaunchSource: String? = null
+
+    private var openedLaunchBridge = false
 
     /**
      * Holds an [Intent] that arrived in [onNewIntent] while [dataClearer] was still clearing,
@@ -448,7 +456,21 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
     @SuppressLint("MissingSuperCall")
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.injectDependencies()
+
+        intent?.sanitize()
+        if (savedInstanceState == null && launchBridgeSkipSignal.mustOpenLaunchBridge(intent)) {
+            super.onCreate(savedInstanceState = null, injectDependencies = false)
+            openedLaunchBridge = true
+            // putExtras(Intent) would mark the launch as carrying another app's unfiltered extras.
+            val bridgeIntent = Intent(this, LaunchBridgeActivity::class.java)
+            intent.extras?.let { bridgeIntent.putExtras(it) }
+            startActivity(bridgeIntent)
+            overridePendingTransition(0, 0)
+            finish()
+            return
+        }
 
         val savedMode = savedInstanceState?.getString(KEY_SAVED_BROWSER_MODE)
         val modeChangedSinceSave = savedMode != null && savedMode != currentBrowserMode.name
@@ -456,7 +478,6 @@ open class BrowserActivity : DuckDuckGoActivity() {
             savedInstanceState?.remove(KEY_TAB_PAGER_STATE)
         }
 
-        intent?.sanitize()
         if (savedInstanceState == null && intent != null && !intent.launchedFromRecents) {
             trackDuckAiLaunchIntent(intent)
             launchIntentOpensTab = intent.opensTab()
@@ -810,6 +831,10 @@ open class BrowserActivity : DuckDuckGoActivity() {
     }
 
     override fun onDestroy() {
+        if (openedLaunchBridge) {
+            super.onDestroy()
+            return
+        }
         currentTab = null
 
         if (swipingTabsFeature.isEnabled) {
