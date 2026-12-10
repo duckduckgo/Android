@@ -73,7 +73,8 @@ interface DbpService {
     )
 
     companion object {
-        private const val BASE_URL = "https://dbp.duckduckgo.com/dbp"
+        const val DBP_PRODUCTION_HOST = "dbp.duckduckgo.com"
+        private const val BASE_URL = "https://$DBP_PRODUCTION_HOST/dbp"
     }
 
     data class PirMainConfig(
