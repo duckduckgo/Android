@@ -158,6 +158,19 @@ class BannerControllerTest {
 
         assertEquals(BannerState.Hidden(HiddenReason.Dismissed(1, Dismissal.Timeout)), testee.state.value)
         pixel.verifyCountAndDaily("offer_banner_dismissed", mapOf("reason" to "timeout"))
+        verify(tabTranslation).onBannerDeclined(first)
+    }
+
+    @Test
+    fun aSwipedOfferIsDeclinedButATranslatedOneIsNot() = runTest {
+        showFirst()
+        testee.onDismiss(Dismissal.Swipe)
+        verify(tabTranslation).onBannerDeclined(first)
+
+        offers.value = second
+        runCurrent()
+        testee.onTranslate()
+        verify(tabTranslation, never()).onBannerDeclined(second)
     }
 
     @Test

@@ -69,7 +69,6 @@ class BannerController(
         val offer = ((state.value as? BannerState.Showing)?.content as? BannerContent.Offer)?.offer ?: return
         if (!onScreen.value || offer.document == lastShownDocument) return
         lastShownDocument = offer.document
-        tabTranslation.onBannerShown(offer)
         pixels.offerBannerShown()
     }
 
@@ -152,7 +151,11 @@ class BannerController(
         _state.value = next
         recordOfferImpression()
         val dismissed = (next as? BannerState.Hidden)?.reason as? HiddenReason.Dismissed
-        if (previous != next && dismissed != null) pixels.offerBannerDismissed(dismissed.by)
+        if (previous != next && dismissed != null) {
+            pixels.offerBannerDismissed(dismissed.by)
+            val declined = (previous as? BannerState.Showing)?.content as? BannerContent.Offer
+            if (declined != null && dismissed.by != Dismissal.Translate) tabTranslation.onBannerDeclined(declined.offer)
+        }
     }
 
     private companion object {
