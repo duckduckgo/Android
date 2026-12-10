@@ -456,6 +456,7 @@ dependencies {
     implementation project(':web-compat-store')
     implementation project(':web-detection-impl')
     implementation project(':web-interference-detection-impl')
+    implementation project(':web-scriptlets-impl')
     implementation project(":widget-api")
     implementation project(':windows-api')
     implementation project(':windows-impl')

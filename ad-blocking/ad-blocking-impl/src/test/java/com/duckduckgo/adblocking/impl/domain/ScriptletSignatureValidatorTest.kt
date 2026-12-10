@@ -17,6 +17,8 @@
 package com.duckduckgo.adblocking.impl.domain
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.duckduckgo.adblocking.api.scriptlet.ScriptletSignatureValidator
+import com.duckduckgo.adblocking.api.scriptlet.ScriptletValidationResult
 import org.junit.Assert
 import org.junit.Before
 import org.junit.Test

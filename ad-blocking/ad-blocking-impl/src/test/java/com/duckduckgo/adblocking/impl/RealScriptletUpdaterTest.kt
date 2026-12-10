@@ -16,6 +16,9 @@
 
 package com.duckduckgo.adblocking.impl
 
+import com.duckduckgo.adblocking.api.scriptlet.ScriptletDownloader
+import com.duckduckgo.adblocking.api.scriptlet.ScriptletSignatureValidator
+import com.duckduckgo.adblocking.api.scriptlet.ScriptletValidationResult
 import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_SCRIPTLETS_FETCH_ERROR_COUNT
 import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_SCRIPTLETS_FETCH_ERROR_DAILY
 import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_SCRIPTLETS_INSTALLED_COUNT
@@ -25,9 +28,7 @@ import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_SCRIPTLET
 import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_SCRIPTLETS_VALIDATION_ERROR_COUNT
 import com.duckduckgo.adblocking.impl.AdBlockingPixelNames.AD_BLOCKING_SCRIPTLETS_VALIDATION_ERROR_DAILY
 import com.duckduckgo.adblocking.impl.domain.RealScriptletUpdater
-import com.duckduckgo.adblocking.impl.domain.ScriptletSignatureValidator
 import com.duckduckgo.adblocking.impl.domain.ScriptletUpdateResult
-import com.duckduckgo.adblocking.impl.domain.ScriptletValidationResult
 import com.duckduckgo.adblocking.impl.remoteconfig.AdBlockingExtensionSettings
 import com.duckduckgo.adblocking.impl.remoteconfig.ScriptletEntry
 import com.duckduckgo.app.statistics.pixels.Pixel
