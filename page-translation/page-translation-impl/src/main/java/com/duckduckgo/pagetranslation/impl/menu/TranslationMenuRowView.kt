@@ -116,7 +116,7 @@ class TranslationMenuRowView @JvmOverloads constructor(
 
     private fun show(label: String, enabled: Boolean, language: String? = null, showDot: Boolean = false) {
         menuItem.label(label)
-        menuItem.secondaryText(language)
+        menuItem.trailingText(language)
         menuItem.isEnabled = enabled
         menuItem.showDotIndicator = showDot
     }
