@@ -1,0 +1,44 @@
+# Screenshot tests
+
+We use Google's [Compose Preview Screenshot Testing](https://developer.android.com/studio/preview/compose-screenshot-testing).
+A screenshot test is a `@Preview` composable annotated with `@PreviewTest`. The first run records a reference PNG,
+later runs compare against it.
+
+Screenshot tests cover UI components only, so they live only in `:design-system`.
+
+## Write a test
+
+Put tests in `android-design-system/design-system/src/screenshotTest/kotlin/`, in the same package as the component:
+
+```kotlin
+@PreviewTest
+@Preview(showBackground = true)
+@Composable
+fun DaxButtonScreenshotTest() {
+    DuckDuckGoTheme {
+        DaxPrimaryButton(text = "Button", onClick = {})
+    }
+}
+```
+
+## Run
+
+```bash
+# Record or refresh the reference images
+./gradlew :design-system:updateDebugScreenshotTestDefaultTestSuite
+
+# Compare against the reference images
+./gradlew :design-system:testDebugScreenshotTestDefaultTestSuite
+```
+
+Reference images are written to `src/screenshotTestDefaultDebug/reference/` and are committed with the test.
+On a mismatch, the failure in `build/reports/tests/testDebugScreenshotTestDefaultTestSuite/` gives the paths of the
+expected, rendered and diff images.
+
+Text renders with DuckSans only when the proprietary font is available (see `android-design-system/fonts/readme.md`).
+Record references with the same font setup the comparison will use, or text-heavy screenshots won't match.
+
+## Upgrade
+
+The engine and the validation API share one version: `version.com.android.tools.screenshot..screenshot-validation-api`
+in `versions.properties`. Newer engine versions may need a newer AGP; upgrade that in its own PR first.
