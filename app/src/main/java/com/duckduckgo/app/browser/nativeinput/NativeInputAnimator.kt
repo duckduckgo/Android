@@ -20,6 +20,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.LayoutTransition
 import android.animation.ValueAnimator
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -35,6 +36,12 @@ import dev.zacsweers.metro.ContributesBinding
 import javax.inject.Inject
 
 data class Margins(val top: Int, val bottom: Int)
+
+sealed interface KeyboardMotion {
+    data object Awaited : KeyboardMotion
+    data class Rising(val fraction: Float) : KeyboardMotion
+    data object Absent : KeyboardMotion
+}
 
 interface NativeInputAnimator {
     fun init(widgetCard: View, omnibarCard: View, omnibarWidth: Int, omnibarHeight: Int, isBottom: Boolean): Margins?
@@ -53,6 +60,17 @@ interface NativeInputAnimator {
         onCancel: () -> Unit = {},
         onComplete: () -> Unit = {},
     )
+    fun animateEnterToRest(
+        widgetCard: View,
+        omnibarCard: View,
+        margins: Margins,
+        pendingLift: () -> Float,
+        keyboard: () -> KeyboardMotion,
+        onStart: () -> Unit,
+        onCancel: () -> Unit,
+        onComplete: () -> Unit,
+    )
+
     fun animateExit(
         widgetCard: View,
         widgetView: View,
@@ -175,6 +193,179 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
             )
         }
     }
+
+    override fun animateEnterToRest(
+        widgetCard: View,
+        omnibarCard: View,
+        margins: Margins,
+        pendingLift: () -> Float,
+        keyboard: () -> KeyboardMotion,
+        onStart: () -> Unit,
+        onCancel: () -> Unit,
+        onComplete: () -> Unit,
+    ) {
+        cancelMorphAnimation()
+        val params = widgetCard.layoutParams as ViewGroup.MarginLayoutParams
+        val startSize = Bounds(params.width, params.height)
+        animationCleanup = { omnibarCard.alpha = 1f }
+
+        waitForLayout(widgetCard) {
+            val omnibarPosition = visibleSurfacePosition(omnibarCard)
+            val travel = CardTravel(
+                card = widgetCard,
+                omnibarCard = omnibarCard,
+                params = params,
+                margins = margins,
+                from = startSize,
+                to = measureFullSize(widgetCard, params),
+                startX = (omnibarPosition.x - visibleSurfacePosition(widgetCard).x).toFloat(),
+                startTop = (omnibarPosition.y - widgetCard.paddingTop).toFloat(),
+                pendingLift = pendingLift,
+                keyboard = keyboard,
+                onCancel = onCancel,
+                onComplete = onComplete,
+            )
+            cardTravel = travel
+            travel.start()
+            onStart()
+        }
+    }
+
+    private inner class CardTravel(
+        private val card: View,
+        private val omnibarCard: View,
+        private val params: ViewGroup.MarginLayoutParams,
+        private val margins: Margins,
+        private val from: Bounds,
+        private val to: Bounds,
+        private val startX: Float,
+        private var startTop: Float,
+        private val pendingLift: () -> Float,
+        private val keyboard: () -> KeyboardMotion,
+        private val onCancel: () -> Unit,
+        private val onComplete: () -> Unit,
+    ) {
+        private val content = card.findViewById<View?>(com.duckduckgo.duckchat.impl.R.id.inputModeWidget)
+        private val observer: ViewTreeObserver = card.viewTreeObserver
+        private val interpolator = FastOutSlowInInterpolator()
+        private var elapsed = 0L
+        private var lastFrame = -1L
+        private var lastRestTop: Float? = null
+        private var visualTop = startTop
+        private var landed = false
+        private var travelled = 0f
+        private var handoff: Pair<Float, Long>? = null
+        private val step = ViewTreeObserver.OnPreDrawListener {
+            advance()
+            true
+        }
+        private val timeout = Runnable {
+            stop()
+            land()
+            card.translationY = 0f
+            onComplete()
+        }
+
+        fun start() {
+            card.translationX = startX
+            content?.alpha = 0f
+            card.visibility = View.VISIBLE
+            observer.addOnPreDrawListener(step)
+            card.postDelayed(timeout, TRAVEL_TIMEOUT_MS)
+            advance()
+        }
+
+        fun cancel() {
+            stop()
+            onCancel()
+        }
+
+        private fun advance() {
+            val now = SystemClock.uptimeMillis()
+            if (lastFrame >= 0) elapsed += (now - lastFrame).coerceAtMost(MAX_FRAME_STEP_MS)
+            lastFrame = now
+            val layoutTop = exactWindowTop(card) - card.translationY
+            if (landed) {
+                hold(layoutTop)
+                return
+            }
+            val growth = eased(elapsed)
+            travelled = maxOf(travelled, travelFraction(growth))
+            val restTop = layoutTop + card.height + (params.bottomMargin - margins.bottom) - to.height - pendingLift()
+            lastRestTop?.let { previous ->
+                if (restTop != previous && travelled < 1f) startTop -= (restTop - previous) * travelled / (1f - travelled)
+            }
+            lastRestTop = restTop
+            visualTop = lerpF(startTop, restTop, travelled)
+            card.translationY = visualTop - layoutTop
+            card.translationX = startX * (1 - growth)
+            animateCornerRadius(card, lerpF(omnibarCornerRadius, widgetCornerRadius, growth))
+            content?.alpha = growth
+            omnibarCard.alpha = 1 - growth
+            if (growth >= 1f && travelled >= 1f) {
+                land()
+                card.translationY = visualTop - layoutTop
+            } else if (growth < 1f) {
+                params.width = lerp(from.width, to.width, growth)
+                params.height = lerp(from.height, to.height, growth)
+                params.topMargin = lerp(0, margins.top, growth)
+                params.bottomMargin = lerp(0, margins.bottom, growth)
+                card.layoutParams = params
+            } else if (params.height != to.height) {
+                params.width = to.width
+                params.height = to.height
+                params.topMargin = margins.top
+                params.bottomMargin = margins.bottom
+                card.layoutParams = params
+            }
+            card.postInvalidateOnAnimation()
+        }
+
+        private fun eased(time: Long): Float = interpolator.getInterpolation((time.toFloat() / TRAVEL_DURATION_MS).coerceIn(0f, 1f))
+
+        private fun travelFraction(growth: Float): Float {
+            val ahead = AWAITED_KEYBOARD_SHARE * growth
+            val motion = keyboard()
+            if (motion == KeyboardMotion.Awaited) return ahead
+            val (from, since) = handoff ?: (travelled to elapsed).also { handoff = it }
+            val rest = when (motion) {
+                is KeyboardMotion.Rising -> motion.fraction
+                else -> eased(elapsed - since)
+            }
+            return maxOf(ahead, from + (1f - from) * rest.coerceIn(0f, 1f))
+        }
+
+        private fun land() {
+            if (landed) return
+            landed = true
+            content?.alpha = 1f
+            animateCornerRadius(card, widgetCornerRadius)
+            restoreLayout(card, params, margins)
+        }
+
+        private fun hold(layoutTop: Float) {
+            val offset = visualTop - layoutTop
+            if (pendingLift() != 0f) {
+                card.translationY = offset
+                card.postInvalidateOnAnimation()
+                return
+            }
+            stop()
+            if (offset != 0f) animateCardSlide(card, offset, onComplete) else onComplete()
+        }
+
+        private fun stop() {
+            card.removeCallbacks(timeout)
+            if (observer.isAlive) observer.removeOnPreDrawListener(step)
+            card.viewTreeObserver.removeOnPreDrawListener(step)
+            if (cardTravel === this) {
+                cardTravel = null
+                animationCleanup = null
+            }
+        }
+    }
+
+    private var cardTravel: CardTravel? = null
 
     override fun animateExit(
         widgetCard: View,
@@ -374,6 +565,7 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
     }
 
     override fun cancelMorphAnimation() {
+        cardTravel?.cancel()
         pendingPreDraw?.let { (view, listener) -> view.viewTreeObserver.removeOnPreDrawListener(listener) }
         pendingPreDraw = null
         animationCleanup?.invoke()
@@ -457,31 +649,7 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
         widgetContent?.alpha = 0f
 
         val params = card.layoutParams as ViewGroup.MarginLayoutParams
-        // Subtract the parent's horizontal padding as well as the card's margins: in bottom mode
-        // #8730 moved the keyline_2 inset from the card's margins onto the LinearLayout's padding,
-        // so omitting it would land the card 2×keyline_2 too wide. Top-mode parent has no padding.
-        val parent = card.parent as View
-        val fullWidth = parent.width - parent.paddingLeft - parent.paddingRight - params.leftMargin - params.rightMargin
-        // MaterialCardView compat padding scales with corner radius, but setRadius doesn't
-        // trigger updatePadding — only setMaxCardElevation does. Measure with the final radius
-        // (re-set maxCardElevation to force the padding update); otherwise fullHeight is short
-        // by the padding delta and lands as a bottom step after restoreLayout's wrap_content.
-        val materialCard = card as? MaterialCardView
-        val savedRadius = materialCard?.radius ?: 0f
-        val savedMaxElevation = materialCard?.maxCardElevation ?: 0f
-        if (!widgetUsesRelativeCornerSize) {
-            materialCard?.apply {
-                radius = widgetCornerRadius
-                maxCardElevation = savedMaxElevation
-            }
-        }
-        val fullHeight = measureUnconstrainedHeight(card, fullWidth)
-        if (!widgetUsesRelativeCornerSize) {
-            materialCard?.apply {
-                radius = savedRadius
-                maxCardElevation = savedMaxElevation
-            }
-        }
+        val (fullWidth, fullHeight) = measureFullSize(card, params)
 
         runAnimator(
             cleanup = { omnibarCard.alpha = 1f },
@@ -510,6 +678,35 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
                 onComplete()
             },
         )
+    }
+
+    private fun measureFullSize(card: View, params: ViewGroup.MarginLayoutParams): Bounds {
+        // Subtract the parent's horizontal padding as well as the card's margins: in bottom mode
+        // #8730 moved the keyline_2 inset from the card's margins onto the LinearLayout's padding,
+        // so omitting it would land the card 2×keyline_2 too wide. Top-mode parent has no padding.
+        val parent = card.parent as View
+        val fullWidth = parent.width - parent.paddingLeft - parent.paddingRight - params.leftMargin - params.rightMargin
+        // MaterialCardView compat padding scales with corner radius, but setRadius doesn't
+        // trigger updatePadding — only setMaxCardElevation does. Measure with the final radius
+        // (re-set maxCardElevation to force the padding update); otherwise fullHeight is short
+        // by the padding delta and lands as a bottom step after restoreLayout's wrap_content.
+        val materialCard = card as? MaterialCardView
+        val savedRadius = materialCard?.radius ?: 0f
+        val savedMaxElevation = materialCard?.maxCardElevation ?: 0f
+        if (!widgetUsesRelativeCornerSize) {
+            materialCard?.apply {
+                radius = widgetCornerRadius
+                maxCardElevation = savedMaxElevation
+            }
+        }
+        val fullHeight = measureUnconstrainedHeight(card, fullWidth)
+        if (!widgetUsesRelativeCornerSize) {
+            materialCard?.apply {
+                radius = savedRadius
+                maxCardElevation = savedMaxElevation
+            }
+        }
+        return Bounds(fullWidth, fullHeight)
     }
 
     private fun positionCardOverOmnibar(card: View, omnibarPosition: Position): Offset {
@@ -663,5 +860,9 @@ class RealNativeInputAnimator @Inject constructor() : NativeInputAnimator {
 
     companion object {
         const val ANIMATION_DURATION_MS = 200L
+        private const val TRAVEL_DURATION_MS = 320L
+        private const val MAX_FRAME_STEP_MS = 34L
+        private const val TRAVEL_TIMEOUT_MS = 3_000L
+        private const val AWAITED_KEYBOARD_SHARE = 0.6f
     }
 }

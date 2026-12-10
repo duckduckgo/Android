@@ -112,6 +112,7 @@ class RealNativeInputManagerNtpCardPlacementTest {
     private val inputModeCapability = MutableStateFlow(NativeInputState.InputMode.SEARCH_AND_DUCK_AI)
     private var storedToggle = CompletableDeferred(NativeInputState.ToggleSelection.SEARCH)
     private val lifecycleOwner = FakeLifecycleOwner()
+    private val keyboardLiftStore = FakeKeyboardLiftStore()
 
     private val testee = RealNativeInputManager(
         duckChat,
@@ -131,6 +132,7 @@ class RealNativeInputManagerNtpCardPlacementTest {
         },
         FakeFeatureToggleFactory.create(NativeInputRecalculateContentPaddingOnTabSwitchFeature::class.java),
         ntpToggleAnimationFeature,
+        keyboardLiftStore,
     )
 
     private lateinit var root: CoordinatorLayout
@@ -298,6 +300,176 @@ class RealNativeInputManagerNtpCardPlacementTest {
         drawFrame()
 
         assertTrue(card().isVisible)
+        assertCardAtBottom()
+        verify(animator, never()).init(any(), any(), any(), any(), any())
+        verify(animator, never()).animateCardSlide(any(), any(), any())
+    }
+
+    @Test
+    fun whenUserTapsTheAddressBarAndStoredToggleIsDuckAiThenTheCardTravelsFromTheBarToTheComposer() {
+        givenTapTravel()
+
+        assertCardAtBottom()
+        assertTrue(widget.isChatTabSelected())
+        verify(animator).animateEnterToRest(any(), any(), any(), any(), any(), any(), any(), any())
+        verify(animator, never()).animateEnter(any(), any(), any(), any(), any(), any(), any(), any())
+        verify(animator, never()).animateCardSlide(any(), any(), any())
+        assertEquals(0f, ntpScrollView.alpha)
+    }
+
+    @Test
+    fun whenTheTravelSetsOffThenTheKeyboardIsRequested() {
+        givenTapTravel()
+
+        travel().onStart()
+
+        verify(delegate).focusInput(anyOrNull())
+    }
+
+    @Test
+    fun whenTheTravelLandsThenThePageFadesBackIn() {
+        givenTapTravel()
+
+        travel().onComplete()
+        repeat(5) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+            drawFrame()
+        }
+
+        assertCardAtBottom()
+        assertEquals(1f, ntpScrollView.alpha)
+    }
+
+    @Test
+    fun whenTheKeyboardHasNotResizedTheTabThenTheCardAimsAboveTheRememberedKeyboard() {
+        givenTapTravel(keyboardLift = 640)
+
+        assertEquals(640f, travel().pendingLift())
+        assertEquals(KeyboardMotion.Awaited, travel().keyboard())
+    }
+
+    @Test
+    fun whenNoKeyboardComesWithinTheWaitThenTheCardHeadsForItsLayoutPlace() {
+        givenTapTravel(keyboardLift = 640)
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1_100))
+
+        assertEquals(0f, travel().pendingLift())
+        assertEquals(KeyboardMotion.Absent, travel().keyboard())
+    }
+
+    @Test
+    fun whenTheToggleFlipsInCodeWhileTheCardTravelsThenItKeepsHeadingForTheComposer() {
+        givenTapTravel()
+
+        widget.selectSearchTab()
+        drawFrame()
+        assertCardAtBottom()
+        widget.selectChatTab()
+        travel().onComplete()
+        drawFrame()
+
+        assertCardAtBottom()
+    }
+
+    @Test
+    fun whenTheInputClosesWhileTheCardTravelsThenThePageShowsAgain() {
+        givenTapTravel()
+
+        testee.hideNativeInput(animate = false)
+
+        assertEquals(1f, ntpScrollView.alpha)
+    }
+
+    @Test
+    fun whenUserTapsTheAddressBarBeforeAnyKeyboardHeightIsKnownThenTheCardWaitsForTheKeyboardAtTheComposer() {
+        storedToggle = CompletableDeferred(NativeInputState.ToggleSelection.DUCK_AI)
+        whenever(animator.init(any(), any(), any(), any(), any())).thenReturn(Margins(0, 0))
+        givenNtpInput(openedByUserTap = true)
+        drawFrame()
+
+        assertCardAtBottom()
+        assertEquals(0f, card().alpha)
+        assertEquals(0f, ntpScrollView.alpha)
+        verify(animator, never()).animateEnterToRest(any(), any(), any(), any(), any(), any(), any(), any())
+        verify(animator, never()).init(any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenUserTapsTheAddressBarAndTheTravelCannotRunThenTheCardWaitsForTheKeyboardAtTheComposer() {
+        keyboardLiftStore.lift = 640
+        storedToggle = CompletableDeferred(NativeInputState.ToggleSelection.DUCK_AI)
+        givenNtpInput(openedByUserTap = true)
+        drawFrame()
+
+        assertCardAtBottom()
+        assertEquals(0f, card().alpha)
+        verify(animator, never()).animateEnterToRest(any(), any(), any(), any(), any(), any(), any(), any())
+    }
+
+    @Test
+    fun whenUserTapsTheAddressBarAndStoredToggleIsSearchThenCardStaysAtTheTop() {
+        whenever(animator.init(any(), any(), any(), any(), any())).thenReturn(Margins(0, 0))
+        givenNtpInput(openedByUserTap = true)
+        drawFrame()
+
+        finishEnterMorph()
+        drawFrame()
+
+        assertCardAtTop()
+        verify(animator, never()).animateCardSlide(any(), any(), any())
+    }
+
+    @Test
+    fun whenInputOpensAtTheComposerByItselfThenCardAndPageStayHiddenUntilTheKeyboardIsUp() {
+        storedToggle = CompletableDeferred(NativeInputState.ToggleSelection.DUCK_AI)
+        givenNtpInput()
+        drawFrame()
+
+        assertCardAtBottom()
+        assertEquals(0f, card().alpha)
+        assertEquals(0f, ntpScrollView.alpha)
+        verify(delegate).focusInput(anyOrNull())
+    }
+
+    @Test
+    fun whenTheKeyboardNeverComesThenCardAndPageAppearAtTheComposer() {
+        givenNtpInput(initialInputMode = InputMode.DUCK_AI)
+        drawFrame()
+
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+        drawFrame()
+
+        assertCardAtBottom()
+        assertCardShown()
+        assertEquals(1f, ntpScrollView.alpha)
+    }
+
+    @Test
+    fun whenInputClosesBeforeTheKeyboardComesThenThePageShowsAgain() {
+        givenNtpInput(initialInputMode = InputMode.DUCK_AI)
+        drawFrame()
+
+        testee.hideNativeInput(animate = false)
+
+        assertEquals(1f, ntpScrollView.alpha)
+    }
+
+    @Test
+    fun whenFlagOffAndInputOpensByItselfThenCardAndPageShowAtOnce() {
+        ntpToggleAnimationFeature.self().setRawStoredState(State(enable = false))
+        givenNtpInput(initialInputMode = InputMode.DUCK_AI)
+        drawFrame()
+
+        assertCardShown()
+        assertEquals(1f, ntpScrollView.alpha)
+    }
+
+    @Test
+    fun whenUserTapsTheAddressBarWithADuckAiTargetThenCardAppearsAtTheComposerWithoutTheMorph() {
+        givenNtpInput(initialInputMode = InputMode.DUCK_AI, openedByUserTap = true)
+        drawFrame()
+
         assertCardAtBottom()
         verify(animator, never()).init(any(), any(), any(), any(), any())
         verify(animator, never()).animateCardSlide(any(), any(), any())
@@ -1166,6 +1338,50 @@ class RealNativeInputManagerNtpCardPlacementTest {
         assertTrue(root.findViewById<View>(R.id.browserLayout).isVisible)
     }
 
+    private fun assertCardShown() {
+        assertTrue(card().isVisible)
+        assertEquals(1f, card().alpha)
+    }
+
+    private fun finishEnterMorph() {
+        val onComplete = argumentCaptor<() -> Unit>()
+        verify(animator).animateEnter(any(), any(), any(), any(), any(), any(), any(), onComplete.capture())
+        onComplete.lastValue.invoke()
+    }
+
+    private class Travel(
+        val pendingLift: () -> Float,
+        val keyboard: () -> KeyboardMotion,
+        val onStart: () -> Unit,
+        val onComplete: () -> Unit,
+    )
+
+    private fun givenTapTravel(keyboardLift: Int = 640) {
+        keyboardLiftStore.lift = keyboardLift
+        storedToggle = CompletableDeferred(NativeInputState.ToggleSelection.DUCK_AI)
+        whenever(animator.init(any(), any(), any(), any(), any())).thenReturn(Margins(0, 0))
+        givenNtpInput(openedByUserTap = true)
+        drawFrame()
+    }
+
+    private fun travel(): Travel {
+        val pendingLift = argumentCaptor<() -> Float>()
+        val keyboard = argumentCaptor<() -> KeyboardMotion>()
+        val onStart = argumentCaptor<() -> Unit>()
+        val onComplete = argumentCaptor<() -> Unit>()
+        verify(animator).animateEnterToRest(
+            any(),
+            any(),
+            any(),
+            pendingLift.capture(),
+            keyboard.capture(),
+            onStart.capture(),
+            any(),
+            onComplete.capture(),
+        )
+        return Travel(pendingLift.lastValue, keyboard.lastValue, onStart.lastValue, onComplete.lastValue)
+    }
+
     private fun finishCardSlide() {
         val onEnd = argumentCaptor<() -> Unit>()
         verify(animator).animateCardSlide(any(), any(), onEnd.capture())
@@ -1240,7 +1456,12 @@ class RealNativeInputManagerNtpCardPlacementTest {
         root.viewTreeObserver.dispatchOnPreDraw()
     }
 
-    private fun givenNtpInput(initialInputMode: InputMode? = null, url: String? = null, withPositionChrome: Boolean = false) {
+    private fun givenNtpInput(
+        initialInputMode: InputMode? = null,
+        url: String? = null,
+        withPositionChrome: Boolean = false,
+        openedByUserTap: Boolean = false,
+    ) {
         delegate = mock()
         widget = ToggleWidget(activity, delegate).apply { id = com.duckduckgo.duckchat.impl.R.id.inputModeWidget }
         val card = FrameLayout(activity).apply {
@@ -1298,6 +1519,7 @@ class RealNativeInputManagerNtpCardPlacementTest {
                 onStopTapped = {},
             ),
             initialInputMode = initialInputMode,
+            openedByUserTap = openedByUserTap,
         )
         shadowOf(Looper.getMainLooper()).idle()
     }

@@ -152,6 +152,7 @@ class RealNativeInputManagerTest {
             newChatHintsRenderer,
             nativeInputRecalculateContentPaddingOnTabSwitchFeature,
             FakeFeatureToggleFactory.create(DuckAiNtpToggleAnimationFeature::class.java),
+            FakeKeyboardLiftStore(),
         )
     }
 

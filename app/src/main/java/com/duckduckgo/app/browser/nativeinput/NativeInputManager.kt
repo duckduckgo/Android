@@ -21,6 +21,7 @@ import android.content.res.Configuration
 import android.graphics.Outline
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.SystemClock
 import android.transition.ChangeBounds
 import android.transition.Fade
 import android.transition.TransitionManager
@@ -37,6 +38,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import androidx.core.view.doOnPreDraw
@@ -49,6 +51,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.map
 import androidx.recyclerview.widget.RecyclerView
 import com.duckduckgo.app.browser.R
+import com.duckduckgo.app.browser.newtab.FADE_IN_MS
+import com.duckduckgo.app.browser.newtab.ViewFade
 import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
 import com.duckduckgo.app.pixels.AppPixelName
@@ -185,6 +189,7 @@ interface NativeInputManager {
         launch: DuckChatLaunch = DuckChatLaunch.Open(),
         textSelection: String? = null,
         files: List<Uri> = emptyList(),
+        openedByUserTap: Boolean = false,
     )
 
     /** Applies [launch] to the Duck.ai input already shown, which [showNativeInput] ignores. */
@@ -249,6 +254,7 @@ class RealNativeInputManager @Inject constructor(
     private val newChatHintsRenderer: NewChatHintsRenderer,
     private val nativeInputRecalculateContentPaddingOnTabSwitchFeature: NativeInputRecalculateContentPaddingOnTabSwitchFeature,
     private val duckAiNtpToggleAnimationFeature: DuckAiNtpToggleAnimationFeature,
+    private val keyboardLiftStore: KeyboardLiftStore,
 ) : NativeInputManager {
     private lateinit var omnibarController: NativeInputOmnibarController
     private lateinit var rootView: ViewGroup
@@ -291,6 +297,8 @@ class RealNativeInputManager @Inject constructor(
 
     // A placement picked while the enter morph runs waits for it: the morph sizes the card from the omnibar at the top.
     private var cardPlacementAfterEnter: InputCardPlacement? = null
+    private var pageHiddenForTravel: View? = null
+    private var keyboardWait: (() -> Unit)? = null
 
     // True while the card stays hidden until the stored toggle position says whether it opens at the top or the bottom.
     private var isEnterHeldForPlacement = false
@@ -361,6 +369,7 @@ class RealNativeInputManager @Inject constructor(
         this.omnibarController = RealNativeInputOmnibarController(omnibar, rootView, nativeInputStateBugKillSwitch)
         this.rootView = rootView
         ViewTreeInputCardPlacement.set(rootView, cardPlacementChanges)
+        rootView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> rememberKeyboardLift() }
         this.layoutCoordinator = NativeInputLayoutCoordinator(
             rootView,
             this.omnibarController,
@@ -484,6 +493,7 @@ class RealNativeInputManager @Inject constructor(
 
         val widgetView = rootView.findViewById<View?>(R.id.inputModeRoot)
             ?: return false
+        keyboardWait?.invoke()
         if (isExiting && animate) return !omnibarController.isDuckAiMode()
         if (animate && cardPlacement.isBottom) {
             // Back at the top first, so the close below is the same morph into the address bar as any other close.
@@ -714,6 +724,7 @@ class RealNativeInputManager @Inject constructor(
         launch: DuckChatLaunch,
         textSelection: String?,
         files: List<Uri>,
+        openedByUserTap: Boolean,
     ) {
         if (!::rootView.isInitialized) return
 
@@ -796,6 +807,7 @@ class RealNativeInputManager @Inject constructor(
             textSelection,
             files,
             opensOnDuckAi = opensOnDuckAi(initialInputMode, isNewTab),
+            openedByUserTap = openedByUserTap,
             lifecycleOwner = lifecycleOwner,
         )
         // Bottom omnibar: slide the nav bar in with open. Top omnibar: snap the bar so the enter
@@ -1147,15 +1159,22 @@ class RealNativeInputManager @Inject constructor(
     }
 
     /**
-     * Opens the card where its opening toggle puts it. At the top it morphs out of the address bar; at the composer it
-     * just appears there, since a morph from the top would travel the whole screen.
+     * Opens the card where its opening toggle puts it. At the top it morphs out of the address bar. At the composer it
+     * appears there once the keyboard has settled when the code opened it; when the user tapped the address bar, the bar
+     * grows into the card on its way down to its place above the keyboard, in one movement.
      */
-    private fun beginEnter(widgetView: View, isBottom: Boolean, opensOnDuckAi: Boolean?, lifecycleOwner: LifecycleOwner) {
+    private fun beginEnter(
+        widgetView: View,
+        isBottom: Boolean,
+        opensOnDuckAi: Boolean?,
+        openedByUserTap: Boolean,
+        lifecycleOwner: LifecycleOwner,
+    ) {
         val canOpenAtComposer = cardPlacementFor(isDuckAiSelected = true) == InputCardPlacement.DUCK_AI_COMPOSER
         when {
             !canOpenAtComposer || opensOnDuckAi == false -> startEnter(widgetView, isBottom)
             opensOnDuckAi == true -> openAtComposer(widgetView)
-            else -> holdEnterUntilToggleKnown(widgetView, isBottom, lifecycleOwner)
+            else -> holdEnterUntilToggleKnown(widgetView, isBottom, openedByUserTap, lifecycleOwner)
         }
     }
 
@@ -1173,12 +1192,42 @@ class RealNativeInputManager @Inject constructor(
     private fun openAtComposer(widgetView: View) {
         applyCardPlacement(widgetView, InputCardPlacement.DUCK_AI_COMPOSER, animate = false)
         animator.applyLayoutTransitions(widgetView, true)
+        hideUntilKeyboardSettles(widgetView)
         onEnterComplete(widgetView)
     }
 
+    private fun hideUntilKeyboardSettles(widgetView: View) {
+        val card = widgetView.findViewById<View?>(R.id.inputModeWidgetCard) ?: return
+        if (isImeVisible()) return
+        val hidden = listOfNotNull(card, rootView.findViewById<View?>(R.id.newTabContainerScrollView))
+        hidden.forEach { it.alpha = 0f }
+        lateinit var reveal: () -> Unit
+        val revealWithoutKeyboard = Runnable { reveal() }
+        val callback = object : WindowInsetsAnimationCompat.Callback(WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            override fun onProgress(insets: WindowInsetsCompat, runningAnimations: MutableList<WindowInsetsAnimationCompat>) = insets
+
+            override fun onEnd(animation: WindowInsetsAnimationCompat) {
+                if (animation.isIme()) card.doOnPreDraw { reveal() }
+            }
+        }
+        reveal = {
+            if (keyboardWait != null) {
+                keyboardWait = null
+                ViewCompat.setWindowInsetsAnimationCallback(card, null)
+                rootView.removeCallbacks(revealWithoutKeyboard)
+                hidden.forEach { it.alpha = 1f }
+            }
+        }
+        keyboardWait = reveal
+        ViewCompat.setWindowInsetsAnimationCallback(card, callback)
+        rootView.postDelayed(revealWithoutKeyboard, KEYBOARD_WAIT_LIMIT_MS)
+    }
+
+    private fun WindowInsetsAnimationCompat.isIme(): Boolean = typeMask and WindowInsetsCompat.Type.ime() != 0
+
     // The widget applies the stored default only after it attaches and its state emits, by which time a morph to the
     // top would already be on screen. Reading the same setting here first lets the card show up in the right place.
-    private fun holdEnterUntilToggleKnown(widgetView: View, isBottom: Boolean, lifecycleOwner: LifecycleOwner) {
+    private fun holdEnterUntilToggleKnown(widgetView: View, isBottom: Boolean, openedByUserTap: Boolean, lifecycleOwner: LifecycleOwner) {
         val card = widgetView.findViewById<View?>(R.id.inputModeWidgetCard) ?: return startEnter(widgetView, isBottom)
         card.visibility = View.INVISIBLE
         isEnterHeldForPlacement = true
@@ -1188,8 +1237,123 @@ class RealNativeInputManager @Inject constructor(
             if (widgetRoot !== widgetView || !isEnterHeldForPlacement) return@launch
             isEnterHeldForPlacement = false
             card.visibility = View.VISIBLE
-            if (selection == NativeInputState.ToggleSelection.DUCK_AI) openAtComposer(widgetView) else startEnter(widgetView, isBottom)
+            when {
+                selection != NativeInputState.ToggleSelection.DUCK_AI -> startEnter(widgetView, isBottom)
+                openedByUserTap -> travelToComposer(widgetView)
+                else -> openAtComposer(widgetView)
+            }
         }
+    }
+
+    private fun travelToComposer(widgetView: View) {
+        val keyboardLift = if (isImeVisible()) 0 else rememberedKeyboardLift()
+        if (keyboardLift == null) return openAtComposer(widgetView)
+        widgetFrom(widgetView)?.selectChatTab()
+        if (cardPlacement != InputCardPlacement.DUCK_AI_COMPOSER) {
+            applyCardPlacement(widgetView, InputCardPlacement.DUCK_AI_COMPOSER, animate = false)
+        }
+        val travelStarted = startTravelToComposer(widgetView, keyboardLift)
+        pendingEnterOwnsAnimating = travelStarted
+        if (!travelStarted) {
+            animator.applyLayoutTransitions(widgetView, true)
+            hideUntilKeyboardSettles(widgetView)
+            onEnterComplete(widgetView)
+        }
+    }
+
+    private fun startTravelToComposer(widgetView: View, keyboardLift: Int): Boolean {
+        if (inlineNavButtonsShown) return false
+        val widgetCard = widgetView.findViewById<View?>(R.id.inputModeWidgetCard) ?: return false
+        val omnibarCard = omnibarController.getCardView() ?: return false
+        widgetFrom(widgetView)?.apply {
+            beginEnterAnimationPreview(false, inputModeCapability)
+            requestInputFocus()
+        }
+        (widgetCard as? ViewGroup)?.let(TransitionManager::endTransitions)
+        val margins = animator.init(widgetCard, omnibarCard, omnibarCard.width, omnibarCard.height, true) ?: return false
+        val page = rootView.findViewById<View?>(R.id.newTabContainerScrollView)
+        page?.let { ViewFade.snap(it, 0f) }
+        pageHiddenForTravel = page
+        val rootHeightBeforeKeyboard = rootView.height
+        val keyboardDeadline = SystemClock.uptimeMillis() + KEYBOARD_WAIT_LIMIT_MS
+        var keyboardFraction: Float? = null
+        ViewCompat.setWindowInsetsAnimationCallback(
+            widgetCard,
+            object : WindowInsetsAnimationCompat.Callback(WindowInsetsAnimationCompat.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                override fun onPrepare(animation: WindowInsetsAnimationCompat) {
+                    if (animation.isIme() && keyboardFraction == null) keyboardFraction = 0f
+                }
+
+                override fun onProgress(insets: WindowInsetsCompat, runningAnimations: MutableList<WindowInsetsAnimationCompat>): WindowInsetsCompat {
+                    runningAnimations.firstOrNull { it.isIme() }?.let { keyboardFraction = it.interpolatedFraction }
+                    return insets
+                }
+
+                override fun onEnd(animation: WindowInsetsAnimationCompat) {
+                    if (animation.isIme()) keyboardFraction = 1f
+                }
+            },
+        )
+        val stopFollowingKeyboard = { ViewCompat.setWindowInsetsAnimationCallback(widgetCard, null) }
+        layoutCoordinator.setWidgetAnimating(true)
+        animator.animateEnterToRest(
+            widgetCard = widgetCard,
+            omnibarCard = omnibarCard,
+            margins = margins,
+            pendingLift = {
+                val keyboardResized = rootView.height < rootHeightBeforeKeyboard
+                if (keyboardResized || SystemClock.uptimeMillis() > keyboardDeadline) 0f else keyboardLift.toFloat()
+            },
+            keyboard = {
+                val fraction = keyboardFraction
+                when {
+                    keyboardLift == 0 -> KeyboardMotion.Absent
+                    fraction != null -> KeyboardMotion.Rising(fraction)
+                    SystemClock.uptimeMillis() > keyboardDeadline -> KeyboardMotion.Absent
+                    else -> KeyboardMotion.Awaited
+                }
+            },
+            onStart = {
+                if (navBarRoot != null) omnibarController.hide()
+                widgetFrom(widgetView)?.focusInput(rootView.context as? Activity)
+            },
+            onCancel = {
+                stopFollowingKeyboard()
+                applyDeferredRootBackground(widgetView)
+                pendingEnterOwnsAnimating = false
+                layoutCoordinator.setWidgetAnimating(false)
+                showPageHiddenForTravel(fade = false)
+                widgetFrom(widgetView)?.endEnterAnimationPreview()
+            },
+            onComplete = {
+                stopFollowingKeyboard()
+                pendingEnterOwnsAnimating = false
+                layoutCoordinator.setWidgetAnimating(false)
+                onEnterComplete(widgetView)
+                showPageHiddenForTravel(fade = true)
+            },
+        )
+        return true
+    }
+
+    private fun showPageHiddenForTravel(fade: Boolean) {
+        val page = pageHiddenForTravel ?: return
+        pageHiddenForTravel = null
+        if (fade) ViewFade.fadeTo(page, alpha = 1f, durationMs = FADE_IN_MS) else ViewFade.snap(page, 1f)
+    }
+
+    private fun rememberKeyboardLift() {
+        val insets = ViewCompat.getRootWindowInsets(rootView) ?: return
+        if (!insets.isVisible(WindowInsetsCompat.Type.ime())) return
+        val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout()).bottom
+        val window = rootView.rootView
+        keyboardLiftStore.remember(window.width, window.height, maxOf(0, keyboard - bars))
+    }
+
+    private fun rememberedKeyboardLift(): Int? {
+        val window = rootView.rootView
+        return keyboardLiftStore.liftFor(window.width, window.height)
     }
 
     /** Re-lays the open input for [placement], the way [attachWidget] lays it out for that position. */
@@ -1336,6 +1500,8 @@ class RealNativeInputManager @Inject constructor(
             layoutCoordinator.anchorNewTabPageToCard(anchored = false, animate = false)
         }
         cardPlacementAfterEnter = null
+        showPageHiddenForTravel(fade = false)
+        keyboardWait?.invoke()
         deferredRootBackground = null
         savedTopNtpStrokeVisibility?.let { vis ->
             rootView.findViewById<View?>(R.id.topNtpOutlineStroke)?.visibility = vis
@@ -1831,6 +1997,7 @@ class RealNativeInputManager @Inject constructor(
         textSelection: String?,
         files: List<Uri>,
         opensOnDuckAi: Boolean?,
+        openedByUserTap: Boolean,
         lifecycleOwner: LifecycleOwner,
     ) {
         // Inflated from a ?attr/actionBarSize height, so layoutParams carries the resolved nav bar height.
@@ -1872,7 +2039,7 @@ class RealNativeInputManager @Inject constructor(
 
         applyWindowChrome(widgetView, isBottom)
 
-        beginEnter(widgetView, isBottom, opensOnDuckAi, lifecycleOwner)
+        beginEnter(widgetView, isBottom, opensOnDuckAi, openedByUserTap, lifecycleOwner)
 
         if (launch is DuckChatLaunch.ImageGeneration || textSelection != null || files.isNotEmpty()) {
             widgetView.doOnAttach {
@@ -2167,6 +2334,7 @@ class RealNativeInputManager @Inject constructor(
 
     companion object {
         private const val WIDGET_ELEVATION_DP = 8f
+        private const val KEYBOARD_WAIT_LIMIT_MS = 1_000L
         private const val FADE_OUT_DURATION_MS = 150L
         private const val DUCK_AI_FEATURE_PAGE = "duckai"
         private const val PURCHASE_ORIGIN = "funnel_duckai_android__freelabel"

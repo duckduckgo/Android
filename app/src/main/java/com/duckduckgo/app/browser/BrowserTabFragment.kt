@@ -1454,7 +1454,7 @@ class BrowserTabFragment :
     private fun configureNativeInputLauncher() {
         omnibar.configureNativeInputLaunchListener { query ->
             removeDuckChatContextualSheet()
-            showNativeInput(query)
+            showNativeInput(query, openedByUserTap = true)
         }
     }
 
@@ -1463,6 +1463,7 @@ class BrowserTabFragment :
         launch: DuckChatLaunch = DuckChatLaunch.Open(),
         textSelection: String? = null,
         files: List<Uri> = emptyList(),
+        openedByUserTap: Boolean = false,
     ) {
         viewModel.onSearchInputOpened(prefill = query.ifEmpty { omnibar.getText() })
         nativeInputManager.showNativeInput(
@@ -1476,6 +1477,7 @@ class BrowserTabFragment :
             launch = launch,
             textSelection = textSelection,
             files = files,
+            openedByUserTap = openedByUserTap,
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = { text -> onUserEnteredText(text) },
                 onClearAutocomplete = {

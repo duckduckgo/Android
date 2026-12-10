@@ -80,6 +80,7 @@ class RealNativeInputManagerHideDuringLayoutTest {
         },
         FakeFeatureToggleFactory.create(NativeInputRecalculateContentPaddingOnTabSwitchFeature::class.java),
         FakeFeatureToggleFactory.create(DuckAiNtpToggleAnimationFeature::class.java),
+        FakeKeyboardLiftStore(),
     )
 
     private val rootView = object : FrameLayout(activity) {
