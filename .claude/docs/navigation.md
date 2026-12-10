@@ -34,6 +34,9 @@ For `ActivityParams`:
 | Need a result back | `globalActivityStarter.startForResult(context, params, launcher)` |
 | Need the raw `Intent` (e.g. `PendingIntent` for a notification) | `globalActivityStarter.startIntent(context, params)` |
 
+Don't pair `startIntent()` with `launcher.launch(intent)` to get a result: `startIntent()` returns a nullable
+`Intent` and `launch(null)` crashes. Use `startForResult()`.
+
 Each takes an optional trailing `options: Bundle?`, and each has a `DeeplinkActivityParams`
 counterpart for deeplink entry points.
 

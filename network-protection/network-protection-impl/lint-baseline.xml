@@ -2318,4 +2318,15 @@
             file="src/main/AndroidManifest.xml"/>
     </issue>
 
+    <issue
+        id="ThreadConstraint"
+        message="Call must be from `@WorkerThread`, but super method `Activity.onCreate(…)` is allowing `@{Main,Ui}Thread`"
+        errorLine1="        observeViewModel()"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/duckduckgo/networkprotection/impl/exclusion/ui/NetpAppExclusionListActivity.kt"
+            line="100"
+            column="9"/>
+    </issue>
+
 </issues>

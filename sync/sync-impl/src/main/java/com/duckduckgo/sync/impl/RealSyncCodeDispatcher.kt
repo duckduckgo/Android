@@ -100,7 +100,7 @@ class RealSyncCodeDispatcher @Inject constructor(
         val observer = SyncSetupPairingObserver(setupEvent)
         val sessionStartMs = System.currentTimeMillis()
         logcat { "$TAG: V2 Presenter starting runner.startPresent (scoped to events since $sessionStartMs)" }
-        runner.startPresent()
+        val session = runner.startPresent()
         var ownChannelId: String? = null
         // Snapshot the peer kind while the session is live; the runner clears it on terminal teardown,
         // so by the time we map the terminal event runner.peerKind is already null.
@@ -124,16 +124,17 @@ class RealSyncCodeDispatcher @Inject constructor(
                         .withFailureContext(SetupPath.PAIRING, roleFromTerminalState(event), peerKind)
                     emit(outcome)
                     !outcome.isTerminal()
+                }
+                .onCompletion { cause ->
+                    if (cause != null) {
+                        // Cancelled/threw before a terminal state — tear down the session so the channel
+                        // DELETE fires. Spec: Unified Algorithm §Aborting.
+                        logcat { "$TAG: V2 Presenter flow completed with cause=${cause::class.simpleName}; cancelling runner" }
+                        runner.cancel(session)
+                    }
                 },
         )
         logcat { "$TAG: V2 Presenter flow completed" }
-    }.onCompletion { cause ->
-        if (cause != null) {
-            // Cancelled/threw before a terminal state — tear down the session so the channel
-            // DELETE fires. Spec: Unified Algorithm §Aborting.
-            logcat { "$TAG: V2 Presenter flow completed with cause=${cause::class.simpleName}; cancelling runner" }
-            runner.cancel()
-        }
     }
 
     private suspend fun mapV2PresentEventToOutcome(event: ExchangeV2Event, peerKind: PeerKind?): DispatchOutcome? = when (event) {
@@ -259,7 +260,7 @@ class RealSyncCodeDispatcher @Inject constructor(
         val observer = SyncSetupPairingObserver(setupEvent)
         val sessionStartMs = System.currentTimeMillis()
         logcat { "$TAG: V2 LinkingV2 starting runner.startScan (scoped to events since $sessionStartMs)" }
-        runner.startScan(pastedCode)
+        val session = runner.startScan(pastedCode)
         var ownChannelId: String? = null
         // Snapshot the peer kind while the session is live (see presentV2): the runner clears it on
         // terminal teardown, before we map the terminal event.
@@ -283,16 +284,17 @@ class RealSyncCodeDispatcher @Inject constructor(
                         .withFailureContext(SetupPath.PAIRING, roleFromTerminalState(event), peerKind)
                     emit(outcome)
                     !outcome.isTerminal()
+                }
+                .onCompletion { cause ->
+                    if (cause != null) {
+                        // Cancelled/threw before a terminal state — tear down the session so the channel
+                        // DELETE fires. Spec: Unified Algorithm §Aborting.
+                        logcat { "$TAG: V2 LinkingV2 flow completed with cause=${cause::class.simpleName}; cancelling runner" }
+                        runner.cancel(session)
+                    }
                 },
         )
         logcat { "$TAG: V2 LinkingV2 flow completed" }
-    }.onCompletion { cause ->
-        if (cause != null) {
-            // Cancelled/threw before a terminal state — tear down the session so the channel
-            // DELETE fires. Spec: Unified Algorithm §Aborting.
-            logcat { "$TAG: V2 LinkingV2 flow completed with cause=${cause::class.simpleName}; cancelling runner" }
-            runner.cancel()
-        }
     }
 
     private fun DispatchOutcome.isTerminal(): Boolean = when (this) {

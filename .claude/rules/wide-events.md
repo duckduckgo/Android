@@ -7,9 +7,7 @@ paths:
 
 Wide events measure a user's complete journey through a multi-step flow, sending a single event when the journey concludes. Use them when a flow has multiple steps that can succeed or fail independently and you need to understand drop-off and errors across the whole journey.
 
-**Use a wide event when:** a user journey has multiple steps, the outcome of earlier steps affects the interpretation of later ones, or you need to understand where users drop off.
-
-**Use a pixel when:** recording a single discrete action with no multi-step flow.
+Choosing between a pixel and a wide event: `.claude/docs/pixels.md`.
 
 Cross-platform design guidance on naming, status, data selection and latency bucketing lives in the
 `windows-browser` repository, not here — ask the user for it if you need it.

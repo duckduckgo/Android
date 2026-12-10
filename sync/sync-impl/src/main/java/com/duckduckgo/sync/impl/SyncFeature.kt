@@ -86,4 +86,10 @@ interface SyncFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun syncPairingUrl(): Toggle
+
+    /**
+     * Gates the QR Code tab on the pairing screen, which replaces the corner icon that opens the show-code screen.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun pairingQrCodeTab(): Toggle
 }
