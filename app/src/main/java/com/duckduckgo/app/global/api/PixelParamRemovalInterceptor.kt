@@ -233,6 +233,8 @@ object PixelInterceptorPixelsRequiringDataCleaning : PixelParamRemovalPlugin {
             AppPixelName.DUCKAI_ONLY_WIDGET_ADDED.pixelName to PixelParameter.removeAtb(),
             AppPixelName.SEARCH_ONLY_WIDGET_ADDED.pixelName to PixelParameter.removeAtb(),
             AppPixelName.SEARCH_ONLY_WIDGET_DELETED.pixelName to PixelParameter.removeAtb(),
+            AppPixelName.SEARCH_BOX_WIDGET_ADDED.pixelName to PixelParameter.removeAtb(),
+            AppPixelName.SEARCH_BOX_WIDGET_DELETED.pixelName to PixelParameter.removeAtb(),
             CustomTabPixelNames.CUSTOM_TABS_COPY_URL.pixelName to PixelParameter.removeAtb(),
         )
     }

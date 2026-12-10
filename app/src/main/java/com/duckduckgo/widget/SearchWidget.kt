@@ -111,7 +111,7 @@ open class SearchWidget(
             searchWidgetConfigurator.populateRemoteViews(
                 context = context,
                 remoteViews = views,
-                fromFavWidget = false,
+                variant = SearchWidgetVariant.SEARCH,
                 widgetTheme = widgetTheme,
             )
             appWidgetManager.updateAppWidget(appWidgetId, views)

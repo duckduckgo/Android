@@ -99,7 +99,7 @@ def main():
     parser = argparse.ArgumentParser(description='Create an Asana task with links to tasks from git commits')
     parser.add_argument('--tag', required=True, help='Tag to use as end commit') # Example: v0.44.0
     parser.add_argument('--android-repo-path', default='.', help='Path to Android git repository (default: current directory)')
-    parser.add_argument('--trigger-phrase', required=True, help='Prefix for Asana task URLs in commit messages')
+    parser.add_argument('--trigger-phrase', required=True, action='append', help='Prefix for Asana task URLs in commit messages; repeat for several')
     parser.add_argument('--asana-project-id', required=True, help='Asana project ID')
     parser.add_argument('--asana-section-id', required=True, help='Asana section ID to place the task in')
     parser.add_argument('--asana-workspace-id', required=True, help='Asana workspace ID')

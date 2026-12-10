@@ -32,6 +32,7 @@ import com.duckduckgo.fingerprintprotection.api.FingerprintProtectionManager
 import com.duckduckgo.privacy.config.api.UnprotectedTemporary
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
+import junit.framework.TestCase.assertSame
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
@@ -77,10 +78,27 @@ class RealContentScopeScriptsTest {
         val config = contentScopeRegex.find(script.substringAfterLast('\n'))!!
         val transportInterface = config.groupValues[3]
 
-        assertTrue(script.startsWith("\"use strict\";"))
+        assertTrue(script.startsWith("javascript:\"use strict\";"))
         assertTrue(script.contains("""const name = "${testee.javascriptInterface}""""))
         assertTrue(script.contains("""Object.defineProperty(globalThis, "$transportInterface","""))
         assertTrue(testee.javascriptInterface != transportInterface)
+    }
+
+    @Test
+    fun whenInputsAreUnchangedThenLegacyPathReturnsTheSameCachedInstance() {
+        val first = testee.getScript(null, listOf())
+
+        assertTrue(first.startsWith("javascript:"))
+        assertSame(first, testee.getScript(null, listOf()))
+    }
+
+    @Test
+    fun whenInputsAreUnchangedThenOptimizedPathReturnsTheSameCachedInstance() {
+        contentScopeScriptsFeature.optimizeContentScopeInjection().setRawStoredState(State(enable = true))
+        val first = testee.getScript(null, listOf())
+
+        assertTrue(first.startsWith("javascript:"))
+        assertSame(first, testee.getScript(null, listOf()))
     }
 
     @Test

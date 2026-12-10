@@ -51,6 +51,7 @@ import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -80,13 +81,28 @@ class DisplayQrCodeViewModel @AssistedInject constructor(
     private val syncType: ScreenType
         get() = if (isSignedIn) SYNC_EXCHANGE else SYNC_CONNECT
 
+    private val isPageActive = MutableStateFlow(false)
+
     init {
-        viewModelScope.launch(dispatchers.io()) {
-            isSignedIn = accountRepository.getAccountInfo().isSignedIn
-            switchedAccountDetector.onPairingStarted()
-            pixels.fireSyncBarcodeScreenShown(syncType)
-            startV2Presentation()
+        viewModelScope.launch {
+            // collectLatest cancels and joins the previous session before starting the next one, so the old
+            // session's teardown can never land after the new session has started.
+            isPageActive.collectLatest { isActive ->
+                _viewState.value = ViewState()
+                if (isActive) runSession()
+            }
         }
+    }
+
+    fun onPageActiveChanged(isActive: Boolean) {
+        isPageActive.value = isActive
+    }
+
+    private suspend fun runSession() = withContext(dispatchers.io()) {
+        isSignedIn = accountRepository.getAccountInfo().isSignedIn
+        switchedAccountDetector.onPairingStarted()
+        pixels.fireSyncBarcodeScreenShown(syncType)
+        startV2Presentation()
     }
 
     fun onHostConfirmed() {

@@ -23,7 +23,8 @@ stops at the first one instead of failing every check after it.
 
 Each run writes a fresh attempt folder, <evidence dir>/<stamp>-<name>-<id>/, and never reuses one: proof.py,
 proof.json, report.md, index.html, and per device the video, screenshots, ui.log, key-frames.png and poster.png.
-Without --evidence-dir or --decision-log the attempt folders go in build/verify/evidence/.
+Without --evidence-dir or --decision-log the attempt folders go in ~/.cache/ddg-verify-android/evidence/
+(VERIFY_EVIDENCE_ROOT overrides it), outside the checkout.
 """
 import datetime
 import functools
@@ -42,7 +43,7 @@ import traceback
 import uuid
 import zlib
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import evidence as ev
 
@@ -51,7 +52,7 @@ REPO = Path(subprocess.run(["git", "-C", str(SKILL), "rev-parse", "--show-toplev
                            capture_output=True, text=True, check=True).stdout.strip())
 V = str(SKILL / "verify.sh")
 STATE = REPO / "build" / "verify" / "state"
-DEFAULT_EVIDENCE = REPO / "build" / "verify" / "evidence"
+DEFAULT_EVIDENCE = Path(os.environ.get("VERIFY_EVIDENCE_ROOT") or Path.home() / ".cache" / "ddg-verify-android" / "evidence")
 PIXEL_LINE = re.compile(r"Pixel (?:sent|enqueued): (?:\S+ )?(\S+) with params")
 
 
@@ -324,7 +325,7 @@ def inside(path, root):
 
 
 def evidence_root(evidence_dir=None, decision_log=None):
-    """Where attempt folders go: --evidence-dir, proofs/ beside dstack's decision log, or build/verify/evidence."""
+    """Where attempt folders go: --evidence-dir, proofs/ beside dstack's decision log, or DEFAULT_EVIDENCE."""
     if evidence_dir and decision_log:
         raise Error("pass --evidence-dir or --decision-log, not both")
     if evidence_dir:
@@ -335,7 +336,7 @@ def evidence_root(evidence_dir=None, decision_log=None):
             raise Error(f"--decision-log must be an existing decisions .tsv file: {decision_log}")
         root, what = log.parent / "proofs", "the decision log"
     else:
-        return DEFAULT_EVIDENCE
+        root, what = DEFAULT_EVIDENCE.expanduser().resolve(), "VERIFY_EVIDENCE_ROOT"
     if inside(root, REPO):
         # Untracked evidence there could be committed, and would make every build look stale.
         raise Error(f"keep {what} outside this checkout: evidence written there would land in the repo")
@@ -576,39 +577,23 @@ def rerun_lines(before, after, proof):
     return [f"{setup(run['build'])} && $P {proof}" for run in (before, after) if run]
 
 
-def plugin_version(install):
-    """A dstack install's version: its plugin manifest, else a VERSION file (org-synced installs), else the folder name."""
-    for manifest in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
-        try:
-            text = json.loads((install / manifest).read_text())["version"]
-            break
-        except (OSError, ValueError, KeyError):
-            continue
-    else:
-        try:
-            text = (install / "VERSION").read_text().strip()
-        except OSError:
-            text = install.name
-    return tuple(int(x) if x.isdigit() else -1 for x in text.split("."))
+def evidence_folder(url, path):
+    """The evidence folder that holds path, named by its served URL: the store uploads only whole top-level folders, so
+    an --into nested inside one still uploads the folder it sits in."""
+    name = urlparse(url).path.split("/")[3]
+    for folder in reversed([path, *path.parents]):
+        if folder.name == name:
+            return folder
+    raise Error(f"{path} is not inside the evidence folder {name} that {url} serves")
 
 
-def dstack_evidence_scripts(home=None):
-    """show-me-your-work's scripts from the newest installed dstack: only dstack's evidence store serves evidence to a PR."""
-    if os.environ.get("VERIFY_DSTACK_EVIDENCE_SCRIPTS") and home is None:
-        candidates = [Path(os.environ["VERIFY_DSTACK_EVIDENCE_SCRIPTS"])]
-    else:
-        home = home or Path.home()
-        # Matched on the plugin name, not the marketplace: a git marketplace caches <marketplace>/dstack/<version>,
-        # and an org-pushed install syncs to synced/<org>/dstack, with a ~gN suffix on later generations.
-        installs = [*home.glob(".claude/plugins/cache/*/dstack/*"), *home.glob(".codex/plugins/cache/*/dstack/*"),
-                    *home.glob(".claude/plugins/synced/*/dstack"), *home.glob(".claude/plugins/synced/*/dstack~*")]
-        installs = [i for i in installs if i.is_dir()]
-        candidates = [i / "skills/show-me-your-work/scripts" for i in sorted(installs, key=plugin_version, reverse=True)]
-    for scripts in candidates:
-        if (scripts / "evidence-url.ts").is_file():
-            return scripts
-    raise Error("dstack isn't installed: publishing evidence needs its show-me-your-work scripts "
-                "(or point VERIFY_DSTACK_EVIDENCE_SCRIPTS at them)")
+def dstack_evidence_scripts():
+    """dstack's show-me-your-work scripts, from the caller: only dstack's evidence store serves evidence to a PR."""
+    scripts = os.environ.get("VERIFY_DSTACK_EVIDENCE_SCRIPTS")
+    if scripts and (Path(scripts) / "evidence-url.ts").is_file():
+        return Path(scripts)
+    raise Error("publishing needs VERIFY_DSTACK_EVIDENCE_SCRIPTS set to dstack's show-me-your-work scripts directory")
+
 
 def node(script, *args):
     p = subprocess.run(["node", str(script), *map(str, args)], capture_output=True, text=True)
@@ -616,11 +601,6 @@ def node(script, *args):
         detail = ((p.stderr or p.stdout).strip().splitlines() or ["no output"])[-1]
         raise Error(f"{script.name} failed: {detail}")
     return p.stdout.strip().splitlines()[-1]
-
-
-def dstack_root():
-    home = Path(os.environ.get("DDG_DSTACK_HOME") or Path.home() / ".dstack")
-    return Path(os.environ.get("DDG_DSTACK_AUDIT_ROOT") or home / "evidence").resolve()
 
 
 def publish(arg, into=None):
@@ -638,7 +618,6 @@ def publish(arg, into=None):
             raise Error(f"no run at {arg}: pass an attempt folder (proof.json) or a compare folder (compare.json)")
         scripts = dstack_evidence_scripts()
         os.umask(0o022)  # the store serves what it uploads; keep files readable
-        root = dstack_root()
         # upload-evidence uploads a whole evidence folder, so without --into each publish gets a fresh one: only the
         # run passed here ever leaves the machine, never another attempt that sits beside it.
         target = Path(into).resolve() if into else Path(node(scripts / "new-evidence.ts"))
@@ -648,8 +627,6 @@ def publish(arg, into=None):
             if dest.exists():
                 raise Error(f"{dest} exists: the store never replaces a file, so publish a run once")
             shutil.copytree(src, dest)
-        if not inside(dest, root) or dest == root:
-            raise Error(f"{dest} isn't in dstack's evidence store ({root}): pass --into an evidence folder from new-evidence.ts")
         urls = {}
         for rel in (["compare.json", "before/proof.json", "after/proof.json"] if compared else ["proof.json"]):
             url = node(scripts / "evidence-url.ts", (dest / rel).parent / "index.html")
@@ -658,7 +635,7 @@ def publish(arg, into=None):
                 data = json.loads(copy.read_text())
                 data["evidence_url"] = url
                 copy.write_text(json.dumps(data, indent=2) + "\n")
-        uploaded = json.loads(node(scripts / "upload-evidence.ts", "--directory", root / dest.relative_to(root).parts[0]))
+        uploaded = json.loads(node(scripts / "upload-evidence.ts", "--directory", evidence_folder(urls["index.html"], dest)))
         if uploaded.get("failed"):
             raise Error(f"{uploaded['failed']} files failed to upload; rerun publish on {dest}")
     except Error as e:
@@ -937,37 +914,6 @@ def selftest_evidence(folder):
     return problems
 
 
-def selftest_dstack_lookup(home):
-    """Lays out dstack the ways it gets installed and checks the lookup picks the newest one that has the scripts."""
-    def install(path, version, manifest=None, scripts=True):
-        path.mkdir(parents=True)
-        if scripts:
-            (path / "skills/show-me-your-work/scripts").mkdir(parents=True)
-            (path / "skills/show-me-your-work/scripts/evidence-url.ts").write_text("")
-        if manifest:
-            (path / manifest).parent.mkdir()
-            (path / manifest).write_text(json.dumps({"name": "dstack", "version": version}))
-        else:
-            (path / "VERSION").write_text(version + "\n")
-        return path / "skills/show-me-your-work/scripts"
-
-    problems = []
-    try:
-        dstack_evidence_scripts(home)
-        problems.append("found dstack in an empty home")
-    except Error:
-        pass
-    install(home / ".claude/plugins/cache/ddg-dstack/dstack/2.0.0", "2.0.0", ".claude-plugin/plugin.json")
-    install(home / ".codex/plugins/cache/workspace-directory/dstack/2.1.0", "2.1.0", ".codex-plugin/plugin.json")
-    synced = install(home / ".claude/plugins/synced/org/dstack~g2", "2.2.0")
-    install(home / ".claude/plugins/synced/org/dstack-tools", "3.0.0")
-    install(home / ".claude/plugins/cache/ddg-dstack/dstack/9.9.9", "9.9.9", ".claude-plugin/plugin.json", scripts=False)
-    found = dstack_evidence_scripts(home)
-    if found != synced:
-        problems.append(f"picked {found.relative_to(home)}, expected the org-synced 2.2.0")
-    return problems
-
-
 def selftest(offline=False, evidence_dir=None):
     """Runs the offline cases (pr-summary, evidence folders, images and pages), then the tests/ proofs and a stale build,
     and checks each verdict. Exit 0 when all behave."""
@@ -1019,7 +965,6 @@ def selftest(offline=False, evidence_dir=None):
             ("a decision log must be an existing .tsv", *case(
                 ["compare", "--decision-log", folder / "decisions.md", tests / "harness.py"], 2, ("--decision-log",), ("VERDICT",))),
         ]
-        results.append(("publish finds the newest dstack however it was installed", selftest_dstack_lookup(folder / "home"), ""))
         drawn = selftest_evidence(folder)
         results.append(("an attempt gets key frames, a poster, report.md in scenario order and a self-contained index.html",
                         drawn, "; ".join(drawn)))

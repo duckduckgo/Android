@@ -70,11 +70,14 @@ class AdBlockingExtensionJsInjectorPluginTest {
         on { matches(any<String>()) } doReturn true
     }
 
+    private val videoSites: AdBlockingVideoSites = mock()
+
     private val plugin by lazy {
         AdBlockingExtensionJsInjectorPlugin(
             statusChecker = statusChecker,
             repository = repository,
             domainMatcher = mockDomainMatcher,
+            videoSites = videoSites,
             contingencyMessageHandler = contingencyMessageHandler,
             appScope = testScope,
         )
@@ -254,5 +257,49 @@ class AdBlockingExtensionJsInjectorPluginTest {
         plugin.onPageFinished(webView, url = url, site = null)
 
         verify(contingencyMessageHandler).onPageLoaded(webView, url)
+    }
+
+    @Test
+    fun whenVideoSiteShouldInjectThenScriptIsInjected() {
+        scriptletsFlow.value = singleScriptlet
+        whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
+        whenever(videoSites.shouldInject("https://www.pornhub.com/view_video.php")).thenReturn(true)
+
+        plugin.onPageStarted(webView, url = "https://www.pornhub.com/view_video.php", isDesktopMode = null)
+
+        verify(webView).evaluateJavascript(eq("javascript:console.log('a')"), isNull())
+    }
+
+    @Test
+    fun whenVideoSiteShouldNotInjectThenScriptIsNotInjected() {
+        scriptletsFlow.value = singleScriptlet
+        whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
+        whenever(videoSites.shouldInject(any())).thenReturn(false)
+
+        plugin.onPageStarted(webView, url = "https://www.pornhub.com/", isDesktopMode = null)
+
+        verify(webView, never()).evaluateJavascript(any(), isNull())
+    }
+
+    @Test
+    fun whenVideoSiteShouldInjectButStatusCheckerRejectsThenScriptIsNotInjected() {
+        canInject = false
+        scriptletsFlow.value = singleScriptlet
+        whenever(mockDomainMatcher.matches(any<String>())).thenReturn(false)
+        whenever(videoSites.shouldInject(any())).thenReturn(true)
+
+        plugin.onPageStarted(webView, url = "https://www.xvideos.com/", isDesktopMode = null)
+
+        verify(webView, never()).evaluateJavascript(any(), isNull())
+    }
+
+    @Test
+    fun whenYouTubeAndVideoSitesRejectsThenScriptIsStillInjected() {
+        scriptletsFlow.value = singleScriptlet
+        whenever(videoSites.shouldInject(any())).thenReturn(false)
+
+        plugin.onPageStarted(webView, url = "https://www.youtube.com/watch", isDesktopMode = null)
+
+        verify(webView).evaluateJavascript(eq("javascript:console.log('a')"), isNull())
     }
 }

@@ -110,6 +110,21 @@ credential detection logic and `android-design-system/fonts/readme.md` for detai
 
 ---
 
+## PR body header
+
+The PR body starts with the Asana task on an `Asana:` line (with dstack's auto, pass `--asana <task URL>`),
+followed by:
+
+```
+Tech Design URL (if applicable): <link, or blank>
+API Proposals URL(s) (if applicable): <links one per line, or None>
+Evidence URL (if applicable): <link, or blank>
+```
+
+The API Proposal check reads `API Proposals`.
+
+---
+
 ## Code Formatting
 
 - **Spotless** with ktlint for Kotlin; Google Java Format in AOSP style for Java
