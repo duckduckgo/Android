@@ -30,10 +30,33 @@ class PageSignalsTest {
     }
 
     @Test
-    fun `when restart then ready without streaming then NONE`() {
-        signal("start_stream:restart_stream")
+    fun `when reconnection then ready without streaming then NONE`() {
+        signal("start_stream:restart_stream_reconnection")
 
         assertEquals(PageSignal.NONE, signal("ready"))
+    }
+
+    @Test
+    fun `when reconnection then streaming then ready then READY`() {
+        signal("start_stream:restart_stream_reconnection")
+        signal("streaming")
+
+        assertEquals(PageSignal.READY, signal("ready"))
+    }
+
+    @Test
+    fun `when restart then ready without streaming then READY`() {
+        signal("start_stream:restart_stream")
+
+        assertEquals(PageSignal.READY, signal("ready"))
+    }
+
+    @Test
+    fun `when reconnection then restart then ready then READY`() {
+        signal("start_stream:restart_stream_reconnection")
+        signal("start_stream:restart_stream")
+
+        assertEquals(PageSignal.READY, signal("ready"))
     }
 
     @Test

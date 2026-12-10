@@ -28,12 +28,13 @@ enum class PageSignal { READY, START_ERROR_SETTLE, CANCEL_ERROR_SETTLE, NONE }
 /** Maps the page's statuses for one response to [PageSignal]s. It sees every status, on screen or away, so it remembers a `start_stream`. */
 internal class PageSignals {
 
-    // After a `start_stream`, a reconnection can post `ready` without the response. So `ready` counts only after `streaming`.
+    // After a reconnection, the page can post `ready` with no response. So `ready` counts only once `streaming` follows the reconnection.
+    // Other restarts can post `ready` with no `streaming`, such as a reopened chat that reads back a stored response.
     private var awaitingStreaming = false
 
     fun onStatus(status: PendingResponseStatus): PageSignal = when (status) {
         is StartStream -> {
-            awaitingStreaming = true
+            awaitingStreaming = status.isReconnection
             PageSignal.CANCEL_ERROR_SETTLE
         }
         Streaming -> {

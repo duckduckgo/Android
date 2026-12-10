@@ -132,7 +132,7 @@ class DuckAiResponseReadyMonitorImplTest {
         saveChat("A", pendingUser("r1"))
         syncAnswers(404)
         val wait = TestWait()
-        wait.send("start_stream:auto_retry_last_prompt")
+        wait.send("start_stream:restart_stream_reconnection")
         val result = launchAwait(wait)
 
         wait.send("ready")
@@ -361,11 +361,11 @@ class DuckAiResponseReadyMonitorImplTest {
     }
 
     @Test
-    fun `when page restarts then ready without streaming is ignored`() {
+    fun `when page reconnects then ready without streaming is ignored`() {
         saveChat("A", pendingUser("r1"))
         val (wait, result) = startAwait()
 
-        pageStatus(wait, "start_stream:restart_stream")
+        pageStatus(wait, "start_stream:restart_stream_reconnection")
         pageStatus(wait, "ready")
 
         assertFalse(result.isCompleted)

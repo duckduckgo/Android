@@ -251,7 +251,7 @@ class DuckAiPendingResponseTrackerImplTest {
         promptInChat()
         switchToOtherSite()
         status("streaming")
-        status("start_stream:auto_retry_last_prompt")
+        status("start_stream:restart_stream_reconnection")
         status("error")
         status("ready")
 
