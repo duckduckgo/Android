@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import static de.fayard.refreshVersions.core.Versions.versionFor
+
 plugins {
     id 'com.android.library'
     id 'dev.zacsweers.metro'
@@ -35,6 +37,13 @@ android {
     testOptions {
         unitTests {
             includeAndroidResources = true
+        }
+        screenshotTests.create("screenshotTest") {
+            engineVersion = versionFor(project, "version.com.android.tools.screenshot..screenshot-validation-api")
+            targetVariants.add("debug")
+            dependencies {
+                implementation("com.android.tools.screenshot:screenshot-validation-api:_")
+            }
         }
     }
 
