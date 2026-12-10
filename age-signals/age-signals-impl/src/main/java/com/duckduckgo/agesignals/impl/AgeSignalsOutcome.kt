@@ -51,4 +51,5 @@ enum class AgeSignalsError(val code: Int, val pixelValue: String) {
     INTERNAL_ERROR(AgeSignalsErrorCode.INTERNAL_ERROR, "-100"),
     UNKNOWN(Int.MIN_VALUE, "unknown"),
     TIMEOUT(Int.MIN_VALUE + 1, "timeout"),
+    ACTIVITY_GONE(Int.MIN_VALUE + 2, "activity_gone"),
 }

@@ -22,14 +22,11 @@ import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotShared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.UnknownStatus
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.VerificationRequired
-import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK_COUNT
-import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK_DAILY
-import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN_COUNT
-import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN_DAILY
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.PETAL
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
-import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelValues.PETAL_RANDOMIZE
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -49,19 +46,21 @@ class AgeSignalsPixelsTest {
     private val pixels = AgeSignalsPixels(pixel)
 
     @Test
-    fun whenARunSucceedsThenTheCheckPixelSaysSuccessWithoutAnErrorCode() {
-        listOf(NotApplicable, NotShared, VerificationRequired, Shared, UnknownStatus).forEach { outcome ->
+    fun whenPlayGivesAUsableAnswerThenTheCheckPixelSaysSuccessWithoutAnErrorCode() {
+        listOf(NotApplicable, NotShared, VerificationRequired, Shared).forEach { outcome ->
             clearInvocations(pixel)
 
             pixels.fireCheck(outcome)
 
-            verifyCountAndDaily(
-                CHECK_COUNT,
-                CHECK_DAILY,
-                mapOf("result" to "success", PETAL to PETAL_RANDOMIZE),
-                "m_age_signals_check_daily:success",
-            )
+            verifyFiredOnce(CHECK, mapOf("result" to "success", PETAL to PETAL_RANDOMIZE))
         }
+    }
+
+    @Test
+    fun whenPlayReturnsAnUnknownStatusThenTheCheckPixelSaysFailureWithUnknownStatus() {
+        pixels.fireCheck(UnknownStatus)
+
+        verifyFiredOnce(CHECK, mapOf("result" to "failure", "error_code" to "unknown_status", PETAL to PETAL_RANDOMIZE))
     }
 
     @Test
@@ -81,6 +80,7 @@ class AgeSignalsPixelsTest {
             AgeSignalsError.INTERNAL_ERROR to "-100",
             AgeSignalsError.UNKNOWN to "unknown",
             AgeSignalsError.TIMEOUT to "timeout",
+            AgeSignalsError.ACTIVITY_GONE to "activity_gone",
         )
         assertEquals(AgeSignalsError.entries.toSet(), expectedCodes.keys)
 
@@ -90,12 +90,7 @@ class AgeSignalsPixelsTest {
 
                 pixels.fireCheck(Failed(step, error))
 
-                verifyCountAndDaily(
-                    CHECK_COUNT,
-                    CHECK_DAILY,
-                    mapOf("result" to "failure", "error_code" to code, PETAL to PETAL_RANDOMIZE),
-                    "m_age_signals_check_daily:failure:$code",
-                )
+                verifyFiredOnce(CHECK, mapOf("result" to "failure", "error_code" to code, PETAL to PETAL_RANDOMIZE))
             }
         }
     }
@@ -104,7 +99,7 @@ class AgeSignalsPixelsTest {
     fun whenThePromptIsShownThenThePromptPixelFiresWithoutData() {
         pixels.firePromptShown()
 
-        verifyCountAndDaily(PROMPT_SHOWN_COUNT, PROMPT_SHOWN_DAILY, mapOf(PETAL to PETAL_RANDOMIZE), null)
+        verifyFiredOnce(PROMPT_SHOWN, mapOf(PETAL to PETAL_RANDOMIZE))
     }
 
     @Test
@@ -122,14 +117,8 @@ class AgeSignalsPixelsTest {
         assertTrue("leaked: ${values intersect forbidden}", (values intersect forbidden).isEmpty())
     }
 
-    private fun verifyCountAndDaily(
-        count: AgeSignalsPixelName,
-        daily: AgeSignalsPixelName,
-        parameters: Map<String, String>,
-        dailyTag: String?,
-    ) {
-        verify(pixel).fire(eq(count), eq(parameters), any(), eq(Count))
-        verify(pixel).fire(eq(daily), eq(parameters), any(), eq(Daily(dailyTag)))
+    private fun verifyFiredOnce(name: AgeSignalsPixelName, parameters: Map<String, String>) {
+        verify(pixel).fire(eq(name), eq(parameters), any(), eq(Count))
         verifyNoMoreInteractions(pixel)
     }
 }

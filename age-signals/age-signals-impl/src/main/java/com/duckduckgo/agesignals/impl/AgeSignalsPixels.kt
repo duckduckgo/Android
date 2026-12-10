@@ -17,20 +17,17 @@
 package com.duckduckgo.agesignals.impl
 
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
-import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK_COUNT
-import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK_DAILY
-import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN_COUNT
-import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN_DAILY
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.UnknownStatus
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.PETAL
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelValues.PETAL_RANDOMIZE
 import javax.inject.Inject
 
 enum class AgeSignalsPixelName(override val pixelName: String) : Pixel.PixelName {
-    CHECK_COUNT("m_age_signals_check_count"),
-    CHECK_DAILY("m_age_signals_check_daily"),
-    PROMPT_SHOWN_COUNT("m_age_signals_prompt_shown_count"),
-    PROMPT_SHOWN_DAILY("m_age_signals_prompt_shown_daily"),
+    CHECK("m_age_signals_check"),
+    PROMPT_SHOWN("m_age_signals_prompt_shown"),
 }
 
 class AgeSignalsPixels @Inject constructor(
@@ -40,24 +37,14 @@ class AgeSignalsPixels @Inject constructor(
     fun fireCheck(outcome: AgeSignalsOutcome) {
         val result = when (outcome) {
             is Failed -> mapOf(PARAM_RESULT to FAILURE, PARAM_ERROR_CODE to outcome.error.pixelValue)
+            UnknownStatus -> mapOf(PARAM_RESULT to FAILURE, PARAM_ERROR_CODE to UNKNOWN_STATUS)
             else -> mapOf(PARAM_RESULT to SUCCESS)
         }
-        val dailyTag = (listOf(CHECK_DAILY.pixelName) + result.values).joinToString(":")
-        fireCountAndDaily(CHECK_COUNT, CHECK_DAILY, result + RANDOMIZED_TIMESTAMP, dailyTag)
+        pixel.fire(CHECK, result + RANDOMIZED_TIMESTAMP)
     }
 
     fun firePromptShown() {
-        fireCountAndDaily(PROMPT_SHOWN_COUNT, PROMPT_SHOWN_DAILY, RANDOMIZED_TIMESTAMP)
-    }
-
-    private fun fireCountAndDaily(
-        count: AgeSignalsPixelName,
-        daily: AgeSignalsPixelName,
-        parameters: Map<String, String>,
-        dailyTag: String? = null,
-    ) {
-        pixel.fire(count, parameters)
-        pixel.fire(daily, parameters, type = Pixel.PixelType.Daily(dailyTag))
+        pixel.fire(PROMPT_SHOWN, RANDOMIZED_TIMESTAMP)
     }
 
     companion object {
@@ -65,6 +52,7 @@ class AgeSignalsPixels @Inject constructor(
         const val PARAM_ERROR_CODE = "error_code"
         const val SUCCESS = "success"
         const val FAILURE = "failure"
+        const val UNKNOWN_STATUS = "unknown_status"
         private val RANDOMIZED_TIMESTAMP = mapOf(PETAL to PETAL_RANDOMIZE)
     }
 }

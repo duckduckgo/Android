@@ -17,6 +17,7 @@
 package com.duckduckgo.agesignals.impl
 
 import android.app.Activity
+import android.os.Bundle
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.browser.api.ActivityLifecycleCallbacks
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -53,22 +54,24 @@ class AgeSignalsLaunchTrigger @Inject constructor(
     @Volatile
     private var resumedActivity = WeakReference<Activity>(null)
 
-    override fun onActivityResumed(activity: Activity) {
-        resumedActivity = WeakReference(activity)
-
-        if (activity.javaClass.name == CONSENT_ACTIVITY) {
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+        if (savedInstanceState == null && activity.javaClass.name == CONSENT_ACTIVITY) {
             launchGuarded {
                 store.recordPromptShown()
                 pixels.firePromptShown()
             }
         }
+    }
+
+    override fun onActivityResumed(activity: Activity) {
+        resumedActivity = WeakReference(activity)
 
         if (launched.compareAndSet(false, true)) {
             launchGuarded {
                 if (customTabDetector.isCustomTab()) return@launchGuarded
                 if (!feature.self().isEnabled()) return@launchGuarded
                 if (store.lastOutcome()?.outcome?.isFinal == true) return@launchGuarded
-                val outcome = checker.check { resumedActivity.get() } ?: return@launchGuarded
+                val outcome = checker.check { resumedActivity.get() }
                 pixels.fireCheck(outcome)
             }
         }
