@@ -41,6 +41,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.mockito.kotlin.mock
 import java.time.LocalDateTime
+import kotlin.time.Duration.Companion.days
 
 @SuppressLint("DenyListedApi")
 class AgeSignalsLaunchTriggerTest {
@@ -54,6 +55,7 @@ class AgeSignalsLaunchTriggerTest {
     private val feature = FakeFeatureToggleFactory.create(AgeSignalsFeature::class.java)
     private val checker = FakeChecker()
     private val customTabDetector = FakeCustomTabDetector()
+    private val timeProvider = FixedTimeProvider()
     private lateinit var store: AgeSignalsStore
     private lateinit var trigger: AgeSignalsLaunchTrigger
 
@@ -64,12 +66,19 @@ class AgeSignalsLaunchTriggerTest {
             scope = coroutineRule.testScope,
             produceFile = { tempFolder.newFile("age_signals.preferences_pb") },
         )
-        store = RealAgeSignalsStore(dataStore, coroutineRule.testDispatcherProvider, FixedTimeProvider())
+        store = RealAgeSignalsStore(dataStore, coroutineRule.testDispatcherProvider, timeProvider)
         trigger = newTrigger(checker)
     }
 
-    private fun newTrigger(checker: AgeSignalsChecker) =
-        AgeSignalsLaunchTrigger(feature, checker, store, coroutineRule.testScope, coroutineRule.testDispatcherProvider, customTabDetector)
+    private fun newTrigger(checker: AgeSignalsChecker) = AgeSignalsLaunchTrigger(
+        feature,
+        checker,
+        store,
+        coroutineRule.testScope,
+        coroutineRule.testDispatcherProvider,
+        customTabDetector,
+        timeProvider,
+    )
 
     @Test
     fun whenTwoActivitiesResumeThenTheCheckRunsOnce() {
@@ -121,8 +130,37 @@ class AgeSignalsLaunchTriggerTest {
     }
 
     @Test
+    fun whenAFinalFailureIsStoredThenTheCheckDoesNotRun() = runTest {
+        store.record(Failed(Step.CHECK_SIGNALS, AgeSignalsError.APP_NOT_OWNED))
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(0, checker.runs)
+    }
+
+    @Test
+    fun whenNotApplicableWasStoredLessThan30DaysAgoThenTheCheckDoesNotRun() = runTest {
+        store.record(NotApplicable)
+        timeProvider.now = NOW + 29.days.inWholeMilliseconds
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(0, checker.runs)
+    }
+
+    @Test
+    fun whenNotApplicableWasStored30DaysAgoThenTheCheckRuns() = runTest {
+        store.record(NotApplicable)
+        timeProvider.now = NOW + 30.days.inWholeMilliseconds
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        assertEquals(1, checker.runs)
+    }
+
+    @Test
     fun whenANonFinalOutcomeIsStoredThenTheCheckRuns() = runTest {
-        listOf(VerificationRequired, NotApplicable, UnknownStatus).forEach { outcome ->
+        listOf(VerificationRequired, UnknownStatus).forEach { outcome ->
             val checker = FakeChecker()
             store.record(outcome)
 
@@ -237,8 +275,9 @@ class AgeSignalsLaunchTriggerTest {
     }
 
     private class FixedTimeProvider : CurrentTimeProvider {
-        override fun currentTimeMillis(): Long = NOW
-        override fun elapsedRealtime(): Long = NOW
+        var now = NOW
+        override fun currentTimeMillis(): Long = now
+        override fun elapsedRealtime(): Long = now
         override fun localDateTimeNow(): LocalDateTime = LocalDateTime.MIN
     }
 
