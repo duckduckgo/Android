@@ -37,7 +37,7 @@
         tools:text="Text label" />
 
     <com.duckduckgo.common.ui.view.text.DaxTextView
-        android:id="@+id/secondaryText"
+        android:id="@+id/trailingText"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical"

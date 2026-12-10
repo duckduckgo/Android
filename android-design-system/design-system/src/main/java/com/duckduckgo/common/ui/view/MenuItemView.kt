@@ -64,8 +64,8 @@ constructor(
         }
 
         binding.label.text = attributes.getString(R.styleable.MenuItemView_primaryText) ?: ""
-        binding.secondaryText.maxWidth = resources.displayMetrics.widthPixels / 3
-        secondaryText(attributes.getString(R.styleable.MenuItemView_secondaryText))
+        binding.trailingText.maxWidth = resources.displayMetrics.widthPixels / 3
+        trailingText(attributes.getString(R.styleable.MenuItemView_trailingText))
         binding.icon.setImageResource(
             attributes.getResourceId(
                 R.styleable.MenuItemView_iconDrawable,
@@ -74,11 +74,11 @@ constructor(
         )
         val attrSizeValue = attributes.getInt(R.styleable.MenuItemView_menuSize, 0)
         setSize(MenuItemViewSize.getMenuItemSize(attrSizeValue))
-        binding.dotIndicator.isVisible = attributes.getBoolean(R.styleable.MenuItemView_showDotIndicator, false)
+        if (attributes.getBoolean(R.styleable.MenuItemView_showDotIndicator, false)) showDotIndicator = true
         updateContentDescription()
         binding.icon.setEnabledOpacity(isEnabled)
         binding.label.setEnabledOpacity(isEnabled)
-        binding.secondaryText.setEnabledOpacity(isEnabled)
+        binding.trailingText.setEnabledOpacity(isEnabled)
         attributes.recycle()
     }
 
@@ -94,10 +94,12 @@ constructor(
 
     /**
      * Shows [text] at the end of the row, after the label. Null hides it.
+     * A row shows at most one trailing item: showing the text hides the dot indicator and the count badge.
      */
-    fun secondaryText(text: String?) {
-        binding.secondaryText.text = text
-        binding.secondaryText.isVisible = text != null
+    fun trailingText(text: String?) {
+        if (text != null) hideTrailingItems()
+        binding.trailingText.text = text
+        binding.trailingText.isVisible = text != null
         updateContentDescription()
     }
 
@@ -105,15 +107,25 @@ constructor(
         binding.icon.setImageResource(iconResId)
     }
 
+    /**
+     * Shows a dot at the end of the row.
+     * A row shows at most one trailing item: showing the dot hides the trailing text and the count badge.
+     */
     var showDotIndicator: Boolean
         get() = binding.dotIndicator.isVisible
-        set(value) { binding.dotIndicator.isVisible = value }
+        set(value) {
+            if (value) hideTrailingItems()
+            binding.dotIndicator.isVisible = value
+            updateContentDescription()
+        }
 
     /**
      * Shows a count pill at the end of the row; counts above [MAX_BADGE_COUNT] show as "99+". 0 hides it.
+     * A row shows at most one trailing item: showing the badge hides the trailing text and the dot indicator.
      */
     var badgeCount: Int = 0
         set(value) {
+            if (value > 0) hideTrailingItems()
             field = value
             binding.countBadge.text = if (value > MAX_BADGE_COUNT) "$MAX_BADGE_COUNT+" else value.toString()
             binding.countBadge.isVisible = value > 0
@@ -142,16 +154,24 @@ constructor(
     override fun setEnabled(enabled: Boolean) {
         binding.icon.setEnabledOpacity(enabled)
         binding.label.setEnabledOpacity(enabled)
-        binding.secondaryText.setEnabledOpacity(enabled)
+        binding.trailingText.setEnabledOpacity(enabled)
         super.setEnabled(enabled)
     }
 
+    private fun hideTrailingItems() {
+        binding.trailingText.text = null
+        binding.trailingText.isVisible = false
+        binding.dotIndicator.isVisible = false
+        badgeCount = 0
+    }
+
     private fun updateContentDescription() {
-        binding.root.contentDescription = listOfNotNull(
-            binding.label.text,
-            binding.secondaryText.text.takeIf { binding.secondaryText.isVisible },
-            binding.countBadge.text.takeIf { binding.countBadge.isVisible },
-        ).joinToString(", ")
+        val trailing = when {
+            binding.trailingText.isVisible -> binding.trailingText.text
+            binding.countBadge.isVisible -> binding.countBadge.text
+            else -> null
+        }
+        binding.root.contentDescription = listOfNotNull(binding.label.text, trailing).joinToString(", ")
     }
 
     companion object {
