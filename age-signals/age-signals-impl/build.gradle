@@ -27,25 +27,24 @@ android {
 }
 
 dependencies {
-    ksp project(':codegen-ksp')
-    implementation project(path: ':codegen-annotations')
-    implementation project(path: ':di')
-    implementation project(path: ':common-utils')
     implementation project(path: ':browser-api')
+    implementation project(path: ':codegen-annotations')
+    implementation project(path: ':common-utils')
+    implementation project(path: ':di')
     implementation project(path: ':statistics-api')
+    implementation "androidx.datastore:datastore-preferences:_"
+    implementation "com.google.android.play:age-signals:_"
     implementation "com.squareup.logcat:logcat:_"
-
     implementation KotlinX.coroutines.core
     implementation KotlinX.coroutines.playServices
-    implementation "androidx.datastore:datastore-preferences:_"
 
-    implementation "com.google.android.play:age-signals:_"
-
-    testImplementation Testing.junit4
-    testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation project(path: ':common-test')
     testImplementation project(path: ':feature-toggles-test')
+    testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation (KotlinX.coroutines.test) {
         exclude group: "org.jetbrains.kotlinx", module: "kotlinx-coroutines-debug"
     }
+    testImplementation Testing.junit4
+
+    ksp project(':codegen-ksp')
 }
