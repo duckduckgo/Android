@@ -28,6 +28,8 @@ import com.duckduckgo.app.pixels.AppPixelName.SEARCH_BOX_WIDGET_ADDED
 import com.duckduckgo.app.pixels.AppPixelName.SEARCH_BOX_WIDGET_DELETED
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.test.api.InMemorySharedPreferences
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.feature.toggles.api.Toggle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,6 +37,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
@@ -57,12 +60,21 @@ class SearchWidgetTest {
     private val appWidgetManager: AppWidgetManager = mock()
     private val configurator: SearchWidgetConfigurator = mock()
     private val pixel: Pixel = mock()
+    private val sharedPreferencesProvider: SharedPreferencesProvider = mock {
+        on { getSharedPreferences(any(), any(), any()) } doReturn InMemorySharedPreferences()
+    }
     private val testee = SearchWidget()
 
     @Before
     fun setUp() {
         testee.searchWidgetConfigurator = configurator
-        testee.searchBoxWidgetRenderer = RealSearchBoxWidgetRenderer(configurator, feature, coroutineTestRule.testDispatcherProvider, pixel, context)
+        testee.searchBoxWidgetRenderer = RealSearchBoxWidgetRenderer(
+            configurator,
+            feature,
+            coroutineTestRule.testDispatcherProvider,
+            pixel,
+            sharedPreferencesProvider,
+        )
         testee.appCoroutineScope = coroutineTestRule.testScope
     }
 

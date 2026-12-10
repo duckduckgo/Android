@@ -28,6 +28,8 @@ import com.duckduckgo.app.pixels.AppPixelName.SEARCH_BOX_WIDGET_ADDED
 import com.duckduckgo.app.pixels.AppPixelName.SEARCH_BOX_WIDGET_DELETED
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.test.api.InMemorySharedPreferences
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -37,6 +39,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -58,7 +61,10 @@ class RealSearchBoxWidgetRendererTest {
     private val feature: SearchBoxWidgetFeature = mock { on { self() } doReturn toggle }
     private val appWidgetManager: AppWidgetManager = mock()
     private val pixel: Pixel = mock()
-    private val testee = RealSearchBoxWidgetRenderer(mock(), feature, coroutineTestRule.testDispatcherProvider, pixel, context)
+    private val sharedPreferencesProvider: SharedPreferencesProvider = mock {
+        on { getSharedPreferences(any(), any(), any()) } doReturn InMemorySharedPreferences()
+    }
+    private val testee = RealSearchBoxWidgetRenderer(mock(), feature, coroutineTestRule.testDispatcherProvider, pixel, sharedPreferencesProvider)
 
     @Test
     fun whenSearchBoxHostAndFlagOnThenViewsAreRendered() = runTest {

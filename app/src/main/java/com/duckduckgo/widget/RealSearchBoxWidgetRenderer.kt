@@ -30,6 +30,7 @@ import com.duckduckgo.app.pixels.AppPixelName.SEARCH_BOX_WIDGET_DELETED
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.systemsearch.SystemSearchActivity
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.sync.Mutex
@@ -43,10 +44,10 @@ class RealSearchBoxWidgetRenderer @Inject constructor(
     private val searchBoxWidgetFeature: SearchBoxWidgetFeature,
     private val dispatcherProvider: DispatcherProvider,
     private val pixel: Pixel,
-    private val context: Context,
+    private val sharedPreferencesProvider: SharedPreferencesProvider,
 ) : SearchBoxWidgetRenderer {
 
-    private val preferences: SharedPreferences by lazy { context.getSharedPreferences(FILENAME, Context.MODE_PRIVATE) }
+    private val preferences: SharedPreferences by lazy { sharedPreferencesProvider.getSharedPreferences(FILENAME) }
 
     override suspend fun renderIfEligible(
         context: Context,
