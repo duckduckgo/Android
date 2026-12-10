@@ -44,4 +44,11 @@ interface AdBlockingExtensionFeature {
      */
     @Toggle.DefaultValue(Toggle.DefaultFeatureValue.FALSE)
     fun videoSites(): Toggle
+
+    /**
+     * Runs the `allUsers` content scripts of `extension-manifest.json` for every user, whatever
+     * their ad blocking setting and the site's Protections.
+     */
+    @Toggle.DefaultValue(Toggle.DefaultFeatureValue.FALSE)
+    fun allUsersScripts(): Toggle
 }
