@@ -90,9 +90,8 @@ class PirEmailConfirmationRemoteWorker(
                 Result.failure()
             }
         } catch (_: Exception) {
-            // this can happen as a result of scanning error or cancellation because PIR is no longer enabled
-            logcat { "PIR-WORKER ($this}: Exception occurred, stopping all work!" }
-            pirEmailConfirmationJobsRunner.stop()
+            // The runner cleans up its own run; this worker may never have held the run lock.
+            logcat { "PIR-WORKER ($this}: Exception occurred, failing this run" }
             Result.failure()
         }
     }

@@ -26,6 +26,7 @@ import com.duckduckgo.pir.impl.checker.PirRunMode
 import com.duckduckgo.pir.impl.checker.PirWorkHandler
 import com.duckduckgo.pir.impl.scan.PirScanScheduler
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -33,10 +34,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 class PirEmailConfirmationRemoteWorkerTest {
@@ -102,6 +105,28 @@ class PirEmailConfirmationRemoteWorkerTest {
         buildWorker().doRemoteWork()
 
         verify(mockPirScanScheduler, never()).cancelScheduledEmailConfirmation()
+    }
+
+    @Test
+    fun whenEmailConfirmationRunThrowsThenWorkerFailsWithoutFurtherRunnerCalls() = runTest {
+        whenever(mockPirWorkHandler.canRunPir()).thenReturn(flowOf(PirEligibility.Enabled(PirRunMode.SCAN_AND_OPT_OUT)))
+        whenever(mockPirEmailConfirmationJobsRunner.runEligibleJobs(any())).doSuspendableAnswer { throw IllegalStateException() }
+
+        val result = buildWorker().doRemoteWork()
+
+        assertEquals(ListenableWorker.Result.failure(), result)
+        verify(mockPirEmailConfirmationJobsRunner).runEligibleJobs(any())
+        verifyNoMoreInteractions(mockPirEmailConfirmationJobsRunner)
+    }
+
+    @Test
+    fun whenEligibilityCheckThrowsThenWorkerFailsWithoutTouchingEmailConfirmation() = runTest {
+        whenever(mockPirWorkHandler.canRunPir()).thenReturn(flow { throw IllegalStateException() })
+
+        val result = buildWorker().doRemoteWork()
+
+        assertEquals(ListenableWorker.Result.failure(), result)
+        verifyNoInteractions(mockPirEmailConfirmationJobsRunner)
     }
 
     @Test
