@@ -11,12 +11,12 @@ appId: com.duckduckgo.mobile.android
 - tapOn: "Duck.ai"
 - extendedWaitUntil:
     visible:
-      id: "optionsButtonContainer"
+      id: "attachButtonContainer"
     timeout: 10000
 
-# select Web Search via the options menu
+# select Web Search via the Add menu
 - tapOn:
-    id: "optionsButtonContainer"
+    id: "attachButtonContainer"
 - tapOn:
     text: "Web Search"
 - assertVisible:
