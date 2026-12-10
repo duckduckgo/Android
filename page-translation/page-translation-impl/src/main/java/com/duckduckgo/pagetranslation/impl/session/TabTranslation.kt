@@ -49,8 +49,9 @@ interface TabTranslation {
     @MainThread
     fun isCurrentBannerOffer(offer: BannerOffer): Boolean
 
+    /** The user let the banner of [offer] go by without translating, so the rest of its site gets no banner in this tab. */
     @MainThread
-    fun onBannerShown(offer: BannerOffer)
+    fun onBannerDeclined(offer: BannerOffer)
 
     @MainThread
     fun onSameDocumentNavigation(url: String)
@@ -125,7 +126,7 @@ class RealTabTranslation @Inject constructor(
     private val attachedWebView: AttachedWebView,
     private val errors: TranslationErrorPresenter,
     private val pixels: PageTranslationPixels,
-    private val bannerSites: BannerSites,
+    private val declinedSites: DeclinedBannerSites,
 ) : TabTranslation {
     private val isVisible = MutableStateFlow(false)
     private var content = TabContent.WebPage
@@ -159,10 +160,10 @@ class RealTabTranslation @Inject constructor(
     override fun isCurrentBannerOffer(offer: BannerOffer): Boolean =
         bannerOffer.value == offer && (tabState as? TabState.Active)?.url.withoutFragment() == attachedWebView.webView?.url.withoutFragment()
 
-    override fun onBannerShown(offer: BannerOffer) {
+    override fun onBannerDeclined(offer: BannerOffer) {
         val active = tabState as? TabState.Active ?: return
         val tabId = tabId ?: return
-        if (active.document == offer.document) active.site?.let { bannerSites.add(tabId, it) }
+        if (active.document == offer.document) declinedSites[tabId] = active.site
     }
 
     override fun onSameDocumentNavigation(url: String) {
@@ -194,6 +195,7 @@ class RealTabTranslation @Inject constructor(
         val url = attachedWebView.webView?.url
         val isReloaded = reload?.url != null && reload.url == url
         val active = createSession(timeOrigin, url, loadedAt)
+        tabId?.let { if (declinedSites[it] != active.site) declinedSites[it] = null }
         moveTo(active)
         active.session.detect(text, content, isBannerSuppressed = isReloaded)
     }
@@ -232,6 +234,7 @@ class RealTabTranslation @Inject constructor(
         val active = tabState as? TabState.Active ?: return
         active.failure = null
         active.isTranslationRequested = true
+        tabId?.let { declinedSites[it] = null }
         publishOffer()
         active.session.translate(pair, entry)
     }
@@ -310,12 +313,12 @@ class RealTabTranslation @Inject constructor(
     private fun publishOffer() {
         val active = tabState as? TabState.Active
         _offer.value = active?.offer ?: TranslationOffer.Undecided
-        _bannerOffer.value = active?.takeUnless { hasShownBanner(it.site) }?.bannerOffer()
+        _bannerOffer.value = active?.takeUnless { isDeclined(it.site) }?.bannerOffer()
     }
 
-    private fun hasShownBanner(site: String?): Boolean {
+    private fun isDeclined(site: String?): Boolean {
         val tabId = tabId ?: return false
-        return site != null && bannerSites.contains(tabId, site)
+        return site != null && declinedSites[tabId] == site
     }
 
     private fun String?.withoutFragment(): String? = this?.substringBefore('#')

@@ -61,10 +61,10 @@ class RealTabTranslationTest {
     private val attachedWebView = AttachedWebView().also { it.attach(webView) }
     private val errors: TranslationErrorPresenter = mock()
     private val pixel: Pixel = mock()
-    private val bannerSites = FakeBannerSites()
+    private val declinedSites = FakeDeclinedBannerSites()
     private val tabTranslation = newTabTranslation()
 
-    private fun newTabTranslation() = RealTabTranslation(sessionFactory, attachedWebView, errors, PageTranslationPixels(pixel), bannerSites)
+    private fun newTabTranslation() = RealTabTranslation(sessionFactory, attachedWebView, errors, PageTranslationPixels(pixel), declinedSites)
         .also { it.onWebViewAttached(TAB) }
 
     private val session: FakeTranslationSession
@@ -117,11 +117,11 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun aShownBannerSuppressesTheSameSiteAcrossPagesButKeepsTheMenuOffer() {
+    fun aDeclinedBannerSuppressesTheSameSiteAcrossPagesButKeepsTheMenuOffer() {
         tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
         session.offer(BANNER_OFFER)
-        tabTranslation.onBannerShown(checkNotNull(tabTranslation.bannerOffer.value))
+        tabTranslation.onBannerDeclined(checkNotNull(tabTranslation.bannerOffer.value))
 
         whenever(webView.url).thenReturn("https://www.example.es/other")
         tabTranslation.onNavigationStarted()
@@ -140,7 +140,41 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun aBannerThatNeverAppearedDoesNotSuppressTheNextPageAtTheSameSite() {
+    fun afterATranslationTheNextPageAtTheSameSiteIsOfferedTheBannerAgain() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.onBannerDeclined(checkNotNull(tabTranslation.bannerOffer.value))
+        tabTranslation.translate(PAIR)
+
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+    }
+
+    @Test
+    fun goingToAnotherSiteForgetsTheDeclinedSite() {
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.onBannerDeclined(checkNotNull(tabTranslation.bannerOffer.value))
+
+        whenever(webView.url).thenReturn("https://another.es/")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        whenever(webView.url).thenReturn(URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND + 1, SAMPLE)
+        session.offer(BANNER_OFFER)
+
+        assertEquals(PAIR, tabTranslation.bannerOffer.value?.pair)
+    }
+
+    @Test
+    fun aBannerThatWasNotDeclinedDoesNotSuppressTheNextPageAtTheSameSite() {
         tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
         session.offer(BANNER_OFFER)
@@ -189,11 +223,11 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun whenTheTabIsRecreatedThenASiteThatShowedTheBannerIsNotOfferedItAgain() {
+    fun whenTheTabIsRecreatedThenADeclinedSiteIsNotOfferedTheBannerAgain() {
         tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
         session.offer(BANNER_OFFER)
-        tabTranslation.onBannerShown(checkNotNull(tabTranslation.bannerOffer.value))
+        tabTranslation.onBannerDeclined(checkNotNull(tabTranslation.bannerOffer.value))
 
         val recreated = newTabTranslation()
         recreated.onNavigationStarted()
@@ -764,12 +798,12 @@ class RealTabTranslationTest {
     }
 }
 
-private class FakeBannerSites : BannerSites {
-    private val sites = mutableSetOf<Pair<String, String>>()
+private class FakeDeclinedBannerSites : DeclinedBannerSites {
+    private val sites = mutableMapOf<String, String>()
 
-    override fun contains(tabId: String, site: String) = (tabId to site) in sites
+    override fun get(tabId: String) = sites[tabId]
 
-    override fun add(tabId: String, site: String) {
-        sites += tabId to site
+    override fun set(tabId: String, site: String?) {
+        if (site == null) sites.remove(tabId) else sites[tabId] = site
     }
 }
