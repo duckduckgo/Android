@@ -330,14 +330,22 @@ class RealTranslationEngineTest {
     @Test
     fun unloadTheModelWhenTheSystemTrimsMemory() = runEngineTest {
         install(ES_EN)
-        engine.onCreate(lifecycleOwner)
-        val callbacks = argumentCaptor<ComponentCallbacks2>().also { verify(context).registerComponentCallbacks(it.capture()) }.firstValue
         call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        val callbacks = argumentCaptor<ComponentCallbacks2>().also { verify(context).registerComponentCallbacks(it.capture()) }.firstValue
 
         callbacks.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
         runCurrent()
 
         assertEquals(listOf(true), library.translators.map { it.isClosed })
+        verify(context).unregisterComponentCallbacks(callbacks)
+    }
+
+    @Test
+    fun whenNoModelIsLoadedThenTheEngineDoesNotListenForMemoryPressure() = runEngineTest {
+        install(ES_EN)
+        call { engine.detectLanguage("hola", visible) }
+
+        verify(context, never()).registerComponentCallbacks(any())
     }
 
     @Test
