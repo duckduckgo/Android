@@ -1813,9 +1813,10 @@ class SyncSetupWideEventImplTest {
             syncPixels = mock(),
             codeDispatcher = mock(),
             setupEvent = wideEvent,
+            qrCodeTabFeature = mock(),
         )
         startSelectedFlow(launchSource = "other", setupMode = SetupMode.MULTI_DEVICE)
-        reader.onCodeEntryShown()
+        reader.onResumed()
 
         reader.pasteSyncCode()
         advanceUntilIdle()
@@ -2005,6 +2006,7 @@ class SyncSetupWideEventImplTest {
             dispatchers = coroutineRule.testDispatcherProvider,
             setupEvent = wideEvent,
         )
+        presentation.onPageActiveChanged(true)
         advanceUntilIdle()
 
         ViewModelStore().apply { put("presentation", presentation) }.clear()

@@ -162,7 +162,7 @@ Title: [Android Maintenance] <brief description of what was fixed>
 
 Body (follow the template exactly — replace the placeholder sections):
 
-    Task/Issue URL: <Asana task URL>
+    Asana: <Asana task URL>
 
     ### Description
     <What was changed and why — drawn from the task's Context and Approach (if present)>

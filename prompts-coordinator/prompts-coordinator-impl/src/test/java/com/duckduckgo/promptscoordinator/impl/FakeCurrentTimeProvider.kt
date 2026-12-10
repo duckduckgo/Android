@@ -16,20 +16,13 @@
 
 package com.duckduckgo.promptscoordinator.impl
 
-import com.duckduckgo.di.scopes.AppScope
-import com.duckduckgo.promptscoordinator.api.ModalShownReporter
-import com.duckduckgo.promptscoordinator.impl.store.ModalEvaluatorCompletionStore
-import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.SingleIn
-import javax.inject.Inject
+import com.duckduckgo.common.utils.CurrentTimeProvider
+import java.time.LocalDateTime
 
-@SingleIn(AppScope::class)
-@ContributesBinding(AppScope::class)
-class RealModalShownReporter @Inject constructor(
-    private val completionStore: ModalEvaluatorCompletionStore,
-) : ModalShownReporter {
+class FakeCurrentTimeProvider(var elapsedRealtimeMillis: Long = 0L) : CurrentTimeProvider {
+    override fun elapsedRealtime(): Long = elapsedRealtimeMillis
 
-    override fun reportModalShown() {
-        completionStore.recordCompletionSync()
-    }
+    override fun currentTimeMillis(): Long = elapsedRealtimeMillis
+
+    override fun localDateTimeNow(): LocalDateTime = LocalDateTime.now()
 }

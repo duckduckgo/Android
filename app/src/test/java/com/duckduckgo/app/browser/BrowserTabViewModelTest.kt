@@ -332,6 +332,7 @@ import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
@@ -398,6 +399,7 @@ import com.duckduckgo.voice.api.VoiceSearchAvailabilityPixelLogger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -797,6 +799,7 @@ class BrowserTabViewModelTest {
     private val mockBadUrlErrorPageWideEvent: BadUrlErrorPageWideEvent = mock()
     private val mockDuckAiEntryCallback: DuckAiEntryCallback = mock()
     private val mockDuckAiSessionCallback: DuckAiSessionCallback = mock()
+    private val mockDuckAiAskActions: DuckAiAskActions = mock()
     private val mockBrowserMenuAcknowledgement: BrowserMenuAcknowledgement = mock()
     private val appMenuHighlight = MutableStateFlow(false)
     private val tabMenuHighlights = mapOf("abc" to MutableStateFlow(false), "other" to MutableStateFlow(false))
@@ -1168,6 +1171,7 @@ class BrowserTabViewModelTest {
                     override fun timing(): SuggestQueryTiming? = suggestQueryTiming
                 },
                 youTubeShortcutPrompt = mockYouTubeShortcutPrompt,
+                duckAiAskActions = mockDuckAiAskActions,
             )
 
         if (loadData) {
@@ -4884,6 +4888,52 @@ class BrowserTabViewModelTest {
         testee.onLongPressRequiredAction(target, RequiredAction.OpenInFireTab("https://example.com"))
 
         verify(mockDuckAiSessionCallback, never()).onExitIntent(any(), any())
+    }
+
+    @Test
+    fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageThenImageIsAskedAboutAndNoSnackbarShown() = runTest {
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any())).thenReturn(true)
+        val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+
+        val handled = testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
+
+        assertTrue(handled)
+        verify(mockDuckAiAskActions).askAboutImage("https://example.com/image.png", false)
+        assertCommandNotIssued<Command.ShowSnackbar>()
+    }
+
+    @Test
+    fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageAndImageNotAttachedThenSnackbarShown() = runTest {
+        whenever(mockDuckAiAskActions.askAboutImage(any(), any())).thenReturn(false)
+        val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+
+        testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
+
+        assertCommandIssued<Command.ShowSnackbar> {
+            assertEquals(R.string.askDuckAiAboutImageFailed, textResId)
+        }
+    }
+
+    @Test
+    fun whenOnLongPressRequiredActionWithAskDuckAiAboutImageTwiceThenFirstAskIsCancelled() = runTest {
+        var firstAskCancelled = false
+        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/first.png", false)).doSuspendableAnswer {
+            try {
+                awaitCancellation()
+            } finally {
+                firstAskCancelled = true
+            }
+        }
+        whenever(mockDuckAiAskActions.askAboutImage("https://example.com/second.png", false)).thenReturn(true)
+        val target = LongPressTarget(url = "https://example.com", type = WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+
+        testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/first.png"))
+        assertFalse(firstAskCancelled)
+        testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/second.png"))
+
+        assertTrue(firstAskCancelled)
+        verify(mockDuckAiAskActions).askAboutImage("https://example.com/second.png", false)
+        assertCommandNotIssued<Command.ShowSnackbar>()
     }
 
     @Test

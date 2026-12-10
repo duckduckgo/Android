@@ -305,6 +305,8 @@
     <string name="attachmentTakePhoto">Направете снимка</string>
     <string name="attachmentAttachPhoto">Добавяне на изображение</string>
     <string name="attachmentAttachFile">Добавяне на файл</string>
+    <string name="attachmentAddImages" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more images to a message">Добавяне на изображения</string>
+    <string name="attachmentAddFiles" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more files to a message">Добавяне на файлове</string>
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Премахване на файл</string>
@@ -428,4 +430,16 @@
 
     <!-- Duck.ai pasted text -->
     <string name="duckAiPastedTextChipTitle" instruction="Label of a pasted text attachment in the Duck.ai input. Placeholder is the first line of the pasted text, shown in quotation marks. Long text is cut off at the end">„%1$s“</string>
+    <string name="duckAiPastedTextRemoveContentDescription">Премахване на поставения текст</string>
+    <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Редактиране на текста</string>
+    <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Поставен текст</string>
+    <string name="duckAiPastedTextCounter" instruction="Character counter. First placeholder is the characters used, second is the maximum allowed">%1$d/%2$d</string>
+    <plurals name="duckAiPastedTextOverLimit" instruction="Counter in the pasted text sheet when the whole message is too long. First placeholder is the pasted text&apos;s character count, second is how many characters the whole message is over the limit">
+        <item quantity="one">%1$d символ – Съобщението надвишава ограничението с %2$d символ.</item>
+        <item quantity="other">%1$d символа – Съобщението надвишава ограничението с %2$d символа.</item>
+    </plurals>
+    <plurals name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. Placeholder is how many characters the message is over the limit">
+        <item quantity="one">С %1$d символ над ограничението, включително поставения текст и файловете.</item>
+        <item quantity="other">С %1$d символа над ограничението, включително поставения текст и файловете.</item>
+    </plurals>
 </resources>

@@ -307,6 +307,8 @@
     <string name="attachmentTakePhoto">Pořídit fotku</string>
     <string name="attachmentAttachPhoto">Přidat obrázek</string>
     <string name="attachmentAttachFile">Přidat soubor</string>
+    <string name="attachmentAddImages" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more images to a message">Přidat obrázky</string>
+    <string name="attachmentAddFiles" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more files to a message">Přidat soubory</string>
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Odstranit soubor</string>
@@ -436,4 +438,20 @@
 
     <!-- Duck.ai pasted text -->
     <string name="duckAiPastedTextChipTitle" instruction="Label of a pasted text attachment in the Duck.ai input. Placeholder is the first line of the pasted text, shown in quotation marks. Long text is cut off at the end">„%1$s“</string>
+    <string name="duckAiPastedTextRemoveContentDescription">Odstranit vložený text</string>
+    <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Upravit text</string>
+    <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Vložený text</string>
+    <string name="duckAiPastedTextCounter" instruction="Character counter. First placeholder is the characters used, second is the maximum allowed">%1$d/%2$d</string>
+    <plurals name="duckAiPastedTextOverLimit" instruction="Counter in the pasted text sheet when the whole message is too long. First placeholder is the pasted text&apos;s character count, second is how many characters the whole message is over the limit">
+        <item quantity="one">%1$d znak — zpráva překračuje limit o %2$d zn.</item>
+        <item quantity="few">%1$d znaky — zpráva překračuje limit o %2$d zn.</item>
+        <item quantity="many">%1$d znaků — zpráva překračuje limit o %2$d zn.</item>
+        <item quantity="other">%1$d znaků — zpráva překračuje limit o %2$d zn.</item>
+    </plurals>
+    <plurals name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. Placeholder is how many characters the message is over the limit">
+        <item quantity="one">%1$d znak nad limit, včetně vloženého textu a souborů.</item>
+        <item quantity="few">%1$d znaky nad limit, včetně vloženého textu a souborů.</item>
+        <item quantity="many">%1$d znaků nad limit, včetně vloženého textu a souborů.</item>
+        <item quantity="other">%1$d znaků nad limit, včetně vloženého textu a souborů.</item>
+    </plurals>
 </resources>

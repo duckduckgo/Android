@@ -14,17 +14,11 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.promptscoordinator.api
+package com.duckduckgo.pir.internal.settings
 
-/**
- * Allows code outside the prompts-coordinator to report that a modal-equivalent UI
- * has just been surfaced to the user (for example, an Activity launched directly
- * from a notification tap or deep link).
- */
-interface ModalShownReporter {
+import com.duckduckgo.pir.impl.service.DbpService
 
-    /**
-     * Records that a modal-equivalent UI has just been shown by an external source.
-     */
-    fun reportModalShown()
+enum class PirEnvironment(val dbpHost: String) {
+    PRODUCTION(DbpService.DBP_PRODUCTION_HOST),
+    STAGING("dbp-staging.duckduckgo.com"),
 }

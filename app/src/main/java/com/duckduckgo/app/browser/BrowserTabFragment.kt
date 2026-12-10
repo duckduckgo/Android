@@ -136,7 +136,9 @@ import com.duckduckgo.app.browser.commands.Command.OpenBrokenSiteLearnMore
 import com.duckduckgo.app.browser.commands.Command.ReportBrokenSiteError
 import com.duckduckgo.app.browser.commands.Command.ShowBackNavigationHistory
 import com.duckduckgo.app.browser.commands.NavigationCommand
+import com.duckduckgo.app.browser.contextmenu.AskDuckAiTarget
 import com.duckduckgo.app.browser.contextmenu.LongPressPopupMenu
+import com.duckduckgo.app.browser.contextmenu.canAskDuckAiAboutImageAt
 import com.duckduckgo.app.browser.contextmenu.longPressMenuConfigFor
 import com.duckduckgo.app.browser.cookies.ThirdPartyCookieManager
 import com.duckduckgo.app.browser.customtabs.CustomTabActivity
@@ -304,16 +306,19 @@ import com.duckduckgo.browsermode.api.WebViewModeInitializer
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.DuckDuckGoFragment
+import com.duckduckgo.common.ui.isRebrandAreaEnabled
 import com.duckduckgo.common.ui.menu.PopupMenu
 import com.duckduckgo.common.ui.store.BrowserAppTheme
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
 import com.duckduckgo.common.ui.view.DaxDialog
 import com.duckduckgo.common.ui.view.PopupMenuItemView
 import com.duckduckgo.common.ui.view.addClickableLink
+import com.duckduckgo.common.ui.view.button.ButtonType.SECONDARY
 import com.duckduckgo.common.ui.view.dialog.ActionBottomSheetDialog
 import com.duckduckgo.common.ui.view.dialog.CustomAlertDialogBuilder
 import com.duckduckgo.common.ui.view.dialog.DaxAlertDialog
 import com.duckduckgo.common.ui.view.dialog.StackedAlertDialogBuilder
+import com.duckduckgo.common.ui.view.dialog.StackedButton
 import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
 import com.duckduckgo.common.ui.view.fadeTransitionConfig
 import com.duckduckgo.common.ui.view.getColorFromAttr
@@ -350,6 +355,7 @@ import com.duckduckgo.downloads.api.DownloadConfirmationDialogListener
 import com.duckduckgo.downloads.api.DownloadsFileActions
 import com.duckduckgo.downloads.api.FileDownloader
 import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiTermsConsent
 import com.duckduckgo.duckchat.api.DuckAiToolPermissionPrompts
@@ -438,6 +444,7 @@ import javax.inject.Named
 import kotlin.coroutines.CoroutineContext
 import kotlin.getValue
 import kotlin.time.Duration.Companion.seconds
+import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(FragmentScope::class)
 class BrowserTabFragment :
@@ -703,6 +710,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var fireModeAvailability: FireModeAvailability
+
+    @Inject
+    lateinit var duckAiAskActions: DuckAiAskActions
 
     @Inject
     lateinit var tabManagerFeatureFlags: TabManagerFeatureFlags
@@ -3106,6 +3116,10 @@ class BrowserTabFragment :
                 Toast.makeText(requireActivity(), it.textResId, Toast.LENGTH_LONG).show()
             }
 
+            is Command.ShowSnackbar -> {
+                binding.rootView.makeSnackbarWithNoBottomInset(it.textResId, Snackbar.LENGTH_LONG).show()
+            }
+
             is Command.HideKeyboardForChat -> {
                 hideKeyboardForChat()
             }
@@ -3931,7 +3945,13 @@ class BrowserTabFragment :
                 StackedAlertDialogBuilder(context)
                     .setTitle(R.string.automaticFireproofWebsiteLoginDialogTitle)
                     .setMessage(getString(R.string.automaticFireproofWebsiteLoginDialogDescription))
-                    .setStackedButtons(AutomaticFireproofDialogOptions.asOptions())
+                    .apply {
+                        if (context.isRebrandAreaEnabled(CommonR.attr.daxRebrandDialogButtons)) {
+                            setStackedButtons(AutomaticFireproofDialogOptions.asOptions().map { StackedButton(it, SECONDARY) })
+                        } else {
+                            setStackedButtons(AutomaticFireproofDialogOptions.asOptions())
+                        }
+                    }
                     .addEventListener(
                         object : StackedAlertDialogBuilder.EventListener() {
                             override fun onButtonClicked(position: Int) {
@@ -3993,7 +4013,14 @@ class BrowserTabFragment :
                 StackedAlertDialogBuilder(context)
                     .setTitle(R.string.launchingExternalApp)
                     .setMessage(getString(R.string.confirmOpenExternalApp))
-                    .setStackedButtons(LaunchInExternalAppOptions.asOptions())
+                    .apply {
+                        val options = LaunchInExternalAppOptions.asOptions()
+                        if (context.isRebrandAreaEnabled(CommonR.attr.daxRebrandDialogButtons)) {
+                            setStackedButtons(options.map { StackedButton(it, SECONDARY) })
+                        } else {
+                            setStackedButtons(options)
+                        }
+                    }
                     .addEventListener(
                         object : StackedAlertDialogBuilder.EventListener() {
                             override fun onButtonClicked(position: Int) {
@@ -5129,7 +5156,8 @@ class BrowserTabFragment :
         // Mirror WebViewLongPressHandler.isLinkSupported: only network/data URLs get a menu, so
         // tel:/mailto:/javascript: anchors fall through to native handling (which shows nothing) as before.
         if (!URLUtil.isNetworkUrl(target.url) && !URLUtil.isDataUrl(target.url)) return false
-        if (longPressMenuConfigFor(target.type, browserMode == BrowserMode.FIRE) == null) return false
+        val canAskAboutImage = canAskDuckAiAboutImageAt(target.imageUrl) && duckAiAskActions.canAskAboutImage()
+        val config = longPressMenuConfigFor(target.type, browserMode == BrowserMode.FIRE, canAskAboutImage) ?: return false
 
         lastLongPressUrl = target.url
 
@@ -5142,11 +5170,13 @@ class BrowserTabFragment :
             layoutInflater = layoutInflater,
             target = target,
             isFireMode = browserMode == BrowserMode.FIRE,
+            canAskAboutImage = canAskAboutImage,
             listener = longPressMenuListener,
         ).show(binding.rootView, screenX, screenY)
         if (shown) {
             // Parity with the native long-press menu, which fires LONG_PRESS when the menu is shown.
             pixel.fire(AppPixelName.LONG_PRESS, mapOf(PixelParameter.BROWSER_MODE to browserMode.name.lowercase()))
+            config.askDuckAiTarget?.let { pixel.fire(AppPixelName.LONG_PRESS_ASK_DUCK_AI_SHOWN, it.pixelParams()) }
         }
         return shown
     }
@@ -5166,6 +5196,9 @@ class BrowserTabFragment :
         override fun onOpenImageInNewTab(imageUrl: String) =
             dispatchLongPress(AppPixelName.LONG_PRESS_OPEN_IMAGE_IN_BACKGROUND_TAB, RequiredAction.OpenInNewBackgroundTab(imageUrl))
 
+        override fun onAskDuckAi(imageUrl: String, target: AskDuckAiTarget) =
+            dispatchLongPress(AppPixelName.LONG_PRESS_ASK_DUCK_AI_CLICKED, RequiredAction.AskDuckAiAboutImage(imageUrl), target.pixelParams())
+
         override fun onCopyLinkText() = copyLinkTextFromLongPress()
     }
 
@@ -5179,13 +5212,14 @@ class BrowserTabFragment :
     private fun dispatchLongPress(
         pixelName: AppPixelName,
         action: RequiredAction,
+        rowParams: Map<String, String> = emptyMap(),
     ) {
         val params = when (pixelName) {
             AppPixelName.LONG_PRESS_NEW_TAB, AppPixelName.LONG_PRESS_NEW_FIRE_TAB, AppPixelName.LONG_PRESS_NEW_BACKGROUND_TAB ->
                 mapOf(PixelParameter.BROWSER_MODE to browserMode.name.lowercase())
             else -> emptyMap()
         }
-        pixel.fire(pixelName, params)
+        pixel.fire(pixelName, params + rowParams)
         val actionUrl = when (action) {
             is RequiredAction.OpenInNewTab -> action.url
             is RequiredAction.OpenInFireTab -> action.url
@@ -5193,6 +5227,7 @@ class BrowserTabFragment :
             is RequiredAction.CopyLink -> action.url
             is RequiredAction.ShareLink -> action.url
             is RequiredAction.DownloadFile -> action.url
+            is RequiredAction.AskDuckAiAboutImage -> action.url
             RequiredAction.None -> null
         }
         val target = LongPressTarget(url = actionUrl ?: lastLongPressUrl, type = HitTestResult.SRC_ANCHOR_TYPE)

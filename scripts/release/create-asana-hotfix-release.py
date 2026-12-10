@@ -51,7 +51,7 @@ def dedupe_links_by_task_id(task_links: List[AsanaTaskLink]) -> List[AsanaTaskLi
     return deduped
 
 
-def collect_shipped_links(repo_path: str, tag: str, trigger_phrase: str) -> List[AsanaTaskLink]:
+def collect_shipped_links(repo_path: str, tag: str, trigger_phrases: List[str]) -> List[AsanaTaskLink]:
     """
     Collect Asana task links already shipped in this minor line: the base normal
     release X.Y.0 plus any prior hotfixes, i.e. commits between the public release
@@ -74,15 +74,15 @@ def collect_shipped_links(repo_path: str, tag: str, trigger_phrase: str) -> List
 
     log(f"Collecting shipped commits between {start_tag} and {latest_line_tag}")
     commits = get_commits_between(repo_path, start_tag, latest_line_tag)
-    links = extract_asana_task_links(commits, trigger_phrase)
+    links = extract_asana_task_links(commits, trigger_phrases)
     return [link for link in links if link.url]
 
 
-def collect_cherry_links(repo_path: str, commit_hashes: List[str], trigger_phrase: str) -> List[AsanaTaskLink]:
+def collect_cherry_links(repo_path: str, commit_hashes: List[str], trigger_phrases: List[str]) -> List[AsanaTaskLink]:
     """Collect Asana task links from the explicitly cherry-picked commits."""
     log(f"Collecting cherry-picked commits: {', '.join(commit_hashes)}")
     commits = get_commits_by_hashes(repo_path, commit_hashes)
-    links = extract_asana_task_links(commits, trigger_phrase)
+    links = extract_asana_task_links(commits, trigger_phrases)
     return [link for link in links if link.url]
 
 
@@ -91,7 +91,7 @@ def main():
     parser.add_argument('--tag', required=True, help='Hotfix version tag (e.g., 5.284.1)')
     parser.add_argument('--commit-hashes', required=True, help='Space- or comma-separated commit SHAs cherry-picked into the hotfix')
     parser.add_argument('--android-repo-path', default='.', help='Path to Android git repository (default: current directory)')
-    parser.add_argument('--trigger-phrase', required=True, help='Prefix for Asana task URLs in commit messages')
+    parser.add_argument('--trigger-phrase', required=True, action='append', help='Prefix for Asana task URLs in commit messages; repeat for several')
     parser.add_argument('--asana-project-id', help='Asana project ID (not required with --dry-run)')
     parser.add_argument('--asana-section-id', help='Asana section ID to place the task in (not required with --dry-run)')
     parser.add_argument('--asana-workspace-id', help='Asana workspace ID (not required with --dry-run)')

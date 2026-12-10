@@ -23,6 +23,7 @@ import androidx.work.*
 import com.duckduckgo.app.notification.model.ClearDataNotification
 import com.duckduckgo.app.notification.model.PrivacyProtectionNotification
 import com.duckduckgo.app.notification.model.SchedulableNotification
+import com.duckduckgo.app.youtubeshortcut.notification.YouTubeShortcutNotification
 import com.duckduckgo.codegen.annotations.ContributesWorker
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.HasMemberInjections
@@ -135,6 +136,18 @@ class PrivacyNotificationWorker(
 
     @Inject
     override lateinit var notification: PrivacyProtectionNotification
+}
+
+@ContributesWorker(AppScope::class)
+class YouTubeShortcutNotificationWorker(
+    context: Context,
+    params: WorkerParameters,
+) : SchedulableNotificationWorker<YouTubeShortcutNotification>(context, params) {
+    @Inject
+    override lateinit var notificationSender: NotificationSender
+
+    @Inject
+    override lateinit var notification: YouTubeShortcutNotification
 }
 
 abstract class SchedulableNotificationWorker<T : SchedulableNotification>(
