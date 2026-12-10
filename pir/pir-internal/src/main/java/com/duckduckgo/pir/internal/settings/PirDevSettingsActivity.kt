@@ -166,6 +166,16 @@ class PirDevSettingsActivity : DuckDuckGoActivity() {
         binding.pirForceFreemiumEligibility.setOnCheckedChangeListener { _, isChecked ->
             pirInternalSettingsDataStore.isFreemiumEligibilityForced = isChecked
         }
+
+        val environment = pirInternalSettingsDataStore.environment
+        binding.pirUseStagingEnvironment.setIsChecked(environment == PirEnvironment.STAGING)
+        binding.pirUseStagingEnvironment.setSecondaryText(getString(R.string.pirDevEnvironmentHost, environment.dbpHost))
+        binding.pirUseStagingEnvironment.setOnCheckedChangeListener { _, isChecked ->
+            val selected = if (isChecked) PirEnvironment.STAGING else PirEnvironment.PRODUCTION
+            pirInternalSettingsDataStore.environment = selected
+            binding.pirUseStagingEnvironment.setSecondaryText(getString(R.string.pirDevEnvironmentHost, selected.dbpHost))
+            Toast.makeText(this, getString(R.string.pirDevEnvironmentSwitched, selected.dbpHost), Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun simulateFreeScanResult(result: PirFreemiumFirstScanResult) {
