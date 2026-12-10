@@ -8,7 +8,7 @@ Screenshot tests cover UI components only, so they live only in `:design-system`
 
 ## Write a test
 
-Put tests in `android-design-system/design-system/src/screenshotTest/kotlin/`, in the same package as the component:
+Put tests in `src/screenshotTest/kotlin/` of `:design-system`, in the same package as the component:
 
 ```kotlin
 @PreviewTest
@@ -32,7 +32,7 @@ fun DaxButtonScreenshotTest() {
 ```
 
 Reference images are written to `src/screenshotTestDefaultDebug/reference/` and are committed with the test.
-On a mismatch, the failure in `build/reports/tests/testDebugScreenshotTestDefaultTestSuite/` gives the paths of the
+On a mismatch, the failure in the `testDebugScreenshotTestDefaultTestSuite` test report gives the paths of the
 expected, rendered and diff images.
 
 Text renders with DuckSans only when the proprietary font is available (see `android-design-system/fonts/readme.md`).
