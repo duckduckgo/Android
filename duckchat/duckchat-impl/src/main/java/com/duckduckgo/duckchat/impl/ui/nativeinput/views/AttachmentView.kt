@@ -405,6 +405,7 @@ class AttachmentView(
         val vm = viewModel ?: return
         val onSave: ((String) -> Unit)? = if (isEditMode) null else { content -> vm.updatePastedText(paste.id, content) }
         showPastedTextSheet(context, paste, vm.attachmentState.value.promptLength, onSave)
+        vm.onPastedTextSheetOpened()
     }
 
     private fun showLastTextSelection() {

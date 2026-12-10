@@ -1932,6 +1932,68 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenLongTextInsertedThenPastedTextAttachedPixelFires() = runTest {
+        enablePastedText()
+
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        verify(duckChatPixels).firePastedTextAttached(any())
+    }
+
+    @Test
+    fun whenShortTextInsertedThenPastedTextAttachedPixelDoesNotFire() = runTest {
+        enablePastedText()
+
+        viewModel.onTextInserted("a".repeat(3_999))
+
+        verify(duckChatPixels, never()).firePastedTextAttached(any())
+    }
+
+    @Test
+    fun whenPastedTextSavedThenPastedTextEditedPixelFires() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        viewModel.updatePastedText(viewModel.getPastedTexts().first().id, "short")
+
+        verify(duckChatPixels).firePastedTextEdited(any())
+    }
+
+    @Test
+    fun whenPastedTextRemovedThenPastedTextRemovedPixelFires() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        viewModel.removePastedText(viewModel.getPastedTexts().first().id)
+
+        verify(duckChatPixels).firePastedTextRemoved(any())
+    }
+
+    @Test
+    fun whenUnknownPastedTextRemovedThenPastedTextRemovedPixelDoesNotFire() = runTest {
+        viewModel.removePastedText("missing")
+
+        verify(duckChatPixels, never()).firePastedTextRemoved(any())
+    }
+
+    @Test
+    fun whenAttachmentsClearedThenPastedTextRemovedPixelDoesNotFire() = runTest {
+        enablePastedText()
+        viewModel.onTextInserted("a".repeat(4_000))
+
+        viewModel.clearAttachments()
+
+        verify(duckChatPixels, never()).firePastedTextRemoved(any())
+    }
+
+    @Test
+    fun whenPastedTextSheetOpenedThenSheetOpenedPixelFires() = runTest {
+        viewModel.onPastedTextSheetOpened()
+
+        verify(duckChatPixels).firePastedTextSheetOpened(any())
+    }
+
+    @Test
     fun whenAttachmentsClearedThenPastedTextsCleared() = runTest {
         enablePastedText()
         viewModel.onTextInserted("a".repeat(4_000))
