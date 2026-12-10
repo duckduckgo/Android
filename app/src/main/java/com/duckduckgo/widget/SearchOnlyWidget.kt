@@ -104,8 +104,7 @@ class SearchOnlyWidget : AppWidgetProvider() {
             searchWidgetConfigurator.populateRemoteViews(
                 context = context,
                 remoteViews = views,
-                fromFavWidget = false,
-                fromSearchOnlyWidget = true,
+                variant = SearchWidgetVariant.SEARCH_ONLY,
                 widgetTheme = WidgetTheme.SYSTEM_DEFAULT,
             )
             appWidgetManager.updateAppWidget(appWidgetId, views)

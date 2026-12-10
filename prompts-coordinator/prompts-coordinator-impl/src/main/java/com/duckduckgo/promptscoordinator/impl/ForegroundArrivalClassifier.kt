@@ -23,6 +23,7 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.browser.api.ActivityLifecycleCallbacks
+import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
@@ -40,9 +41,11 @@ import javax.inject.Inject
 sealed interface Arrival {
     val id: Int
 
-    data class Pending(override val id: Int) : Arrival
+    /** [stoppedAtMillis] is the elapsed realtime the process stopped at, or null for the first arrival of a process. */
+    data class Pending(override val id: Int, val stoppedAtMillis: Long? = null) : Arrival
 
-    data class Settled(override val id: Int, val canShowPrompts: Boolean) : Arrival
+    /** [timeAwayMillis] is how long the app was in the background before this arrival, or null when that is unknown. */
+    data class Settled(override val id: Int, val canShowPrompts: Boolean, val timeAwayMillis: Long? = null) : Arrival
 }
 
 /**
@@ -67,7 +70,9 @@ sealed interface Arrival {
     binding = binding<MainProcessLifecycleObserver>(),
 )
 @SingleIn(AppScope::class)
-class ForegroundArrivalClassifier @Inject constructor() : ActivityLifecycleCallbacks, MainProcessLifecycleObserver {
+class ForegroundArrivalClassifier @Inject constructor(
+    private val currentTimeProvider: CurrentTimeProvider,
+) : ActivityLifecycleCallbacks, MainProcessLifecycleObserver {
 
     private val _arrival = MutableStateFlow<Arrival>(Arrival.Pending(0))
     val arrival: StateFlow<Arrival> = _arrival.asStateFlow()
@@ -93,11 +98,16 @@ class ForegroundArrivalClassifier @Inject constructor() : ActivityLifecycleCallb
     }
 
     override fun onStop(owner: LifecycleOwner) {
-        _arrival.update { Arrival.Pending(it.id + 1) }
+        val stoppedAtMillis = currentTimeProvider.elapsedRealtime()
+        _arrival.update { Arrival.Pending(it.id + 1, stoppedAtMillis) }
     }
 
     private fun settle(canShowPrompts: Boolean) {
-        _arrival.update { if (it is Arrival.Pending) Arrival.Settled(it.id, canShowPrompts) else it }
+        _arrival.update {
+            if (it !is Arrival.Pending) return@update it
+            val timeAwayMillis = it.stoppedAtMillis?.let { stoppedAt -> currentTimeProvider.elapsedRealtime() - stoppedAt }
+            Arrival.Settled(it.id, canShowPrompts, timeAwayMillis)
+        }
     }
 
     // Extras are never read: a foreign intent's Parcelable can throw while unparcelling.

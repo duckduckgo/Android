@@ -8,12 +8,13 @@ Recipes for verifying user-facing behaviour of the internal debug build. Each is
 - The app starts past onboarding with one tab on the New Tab Page. On an emulator the run booted, `$V reset` gets there (it clears data and taps Skip Onboarding); on the user's device, ask before clearing anything and close the tabs a recipe opened.
 - Default settings: omnibar at the top, native input on (internal builds), light theme.
 - Web Content Debugging on (SKILL.md, Web content). Recipes prove page loads with `web eval`, so this is part of every baseline; `reset` clears it, so switch it on again after one.
+- "Tired of cookie pop-ups?" (`CookiePopupOptInActivity`) can open over the browser after a fresh install, a `reset`, a `restart` or Delete All: it shows once onboarding is done and enough days have passed since install ([CookiePopupOptInEvaluator.kt](../../../../autoconsent/autoconsent-impl/src/main/java/com/duckduckgo/autoconsent/impl/prompt/CookiePopupOptInEvaluator.kt), `evaluate`), and clearing data keeps the install date. `steps.dismiss_cookie_prompt` declines it with `id:cookiePopupOptInDeclineButton` ("I'll accept them myself") and notes that it showed. Right after a cold start the button can be missing from `android layout` for a moment, so wait for that id before tapping it.
 - Use `privacy-test-pages.site` and `www.search-company.site` as web targets; they are DDG controlled and stable.
 
 ## Driving conventions
 
 - Reach the starting state through the Common paths below and `open`; drive the step under test with `tap`, `type` and `web tap` on the entry points the file lists.
-- Select by `id:` first, then `text:` / `desc:`. When none fits, `android screen capture --annotate` and `android screen resolve` (android-cli `references/interact.md`) find an element by its label.
+- Select by `id:` first, then `text:` / `desc:`. When none fits, `android screen capture --annotate` and `android screen resolve` (`android screen --help`) find an element by its label.
 - The New Tab Page and a loaded page use different ids for the same toolbar buttons (`inputModeWidgetNavFire` vs `fireIconMenu`); run `$V where` and `$V ui` when unsure.
 - `android layout` does not list `browserWebView`, so prove a page load by polling `$V web eval 'location.host'`, not with `$V wait id:browserWebView`.
 - Popup windows (the Duck.ai model and reasoning pickers) are not in `$V ui` or `$V text`; read them with `$V windows`.
@@ -23,7 +24,7 @@ Recipes for verifying user-facing behaviour of the internal debug build. Each is
 Recipes reach their starting point the way a user does. `$V wait` for the first element of each screen before tapping on it.
 
 - **Back to the browser:** from another screen, `$V key back` until `$V where` prints `BrowserActivity` (`-` means the app was left: `$V launch`).
-- **Browser menu:** `$V tap id:inputModeWidgetNavMenu` on the New Tab Page, `$V tap id:browserMenu` on a page. A page hides its toolbar once scrolled; `$V scroll down` brings it back.
+- **Browser menu:** `$V tap id:inputModeWidgetNavMenu` on the New Tab Page, `$V tap id:browserMenu` on a page.
 - **New tab:** browser menu, `$V tap id:newTabMenuItem`, `$V wait id:inputField`.
 - **Settings:** browser menu, `$V wait id:settingsMenuItem 5`, `$V tap id:settingsMenuItem`, `$V assert where SettingsActivity`.
 - **AI Features:** Settings, `$V scroll up`, `$V tap id:includeDuckChatSetting`, `$V assert where DuckChatSettingsActivity`.
@@ -40,10 +41,8 @@ Recipes reach their starting point the way a user does. `$V wait` for the first 
 
 ## Proof and skip reporting
 
-- Every recipe runs inside `$V record start <feature-id>.mp4` / `$V record stop`, so each feature has a video.
-- Shot before and after the step under test (`$V shot <name>.png`), plus the `assert` or `web eval` results, all in the same run id (a proof records and shoots into its own attempt folder).
-- A mutation is proved through a second view (tab switcher, bookmarks list), not the screen that made it.
-- Report every entry point in a file as verified, failed (command and exit code) or not attempted. Do not report one as verified because another worked.
+Proofs follow SKILL.md, Proof standards. Report every entry point in a file as verified, failed (command and exit
+code) or not attempted.
 
 ## Features
 
@@ -80,7 +79,7 @@ No proofs are committed. An agent writes one for each change from the feature ma
 ignores everything but `steps.py`, the shared paths a proof imports. Add a path to `steps.py` when a second
 recipe needs it.
 
-The proof is linked from the PR with `../prove.py pr-summary` (SKILL.md, Prove). It can be as specific as the
+How a proof reaches the PR is in SKILL.md, Publishing it in a PR. It can be as specific as the
 change needs (a long journey, a live service, a one-off edge case) because CI never runs it. When a proof keeps its value after the change ships,
 ask the agent to turn it into a Maestro flow under `.maestro/` and commit that instead
 (`.claude/rules/maestro-ui-tests.md`). If that flow should block a release, promote it through the
@@ -108,7 +107,7 @@ A map is a recipe for reaching and driving a feature and what proves it works; i
 - `How to get to it (user POV)`: every entry point a user has, not only the shortest.
 - `Driving it with verify.sh`: the commands for each entry point and the observable end state that proves it.
 - `Gotchas`: what tripped the agent up (timing, dialogs some devices show, state that survives `reset`), ending
-  with which sub-features have been driven and when.
+  with which sub-features have been driven and which have not.
 
 [app-tracking-protection.md](app-tracking-protection.md) is the worked example, added in
 [#10591](https://github.com/duckduckgo/Android/pull/10591): it covers onboarding and the VPN consent dialog, the
@@ -124,4 +123,4 @@ per-app switches, the dev settings, and blocking a tracker in another app throug
 3. Write `<feature>.md`, add a row to the Features table above, remove the area from "Without a recipe yet", and
    add a Common path if the feature has a new starting point.
 4. Prove the map once by driving every sub-feature with a throwaway proof in `../proofs/`, and hand
-   the evidence and the `pr-summary` output to the person who asked. The proof isn't committed (see Proofs).
+   the evidence to the person who asked, as SKILL.md, Publishing it in a PR says. The proof isn't committed (see Proofs).
