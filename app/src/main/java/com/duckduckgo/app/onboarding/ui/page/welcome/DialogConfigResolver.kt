@@ -108,13 +108,19 @@ class DialogConfigResolver @Inject constructor(
             ),
         )
 
-        NewUserOnboardingActivityDialog.WidgetPrompt -> DialogConfig(
+        is NewUserOnboardingActivityDialog.WidgetPrompt -> DialogConfig(
             background = OnboardingBackground.Horizon,
             embellishment = Embellishment.LeftWing,
             cardArrow = CardArrowConfig.AtEnd,
             content = ContentConfig.WidgetPrompt(
                 title = TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogTitle),
-                body = TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogSubTitle),
+                body = TextConfig.Resource(
+                    if (dialog.withDuckAi) {
+                        R.string.preOnboardingWidgetPromptBodyCustomAi
+                    } else {
+                        R.string.experimentHomeScreenWidgetBottomSheetDialogSubTitle
+                    },
+                ),
             ),
             primaryCta = CtaConfig(
                 text = TextConfig.Resource(R.string.preOnboardingWidgetPromptPrimaryCta),

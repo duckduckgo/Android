@@ -86,6 +86,7 @@ import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.nextsteps.api.NextSteps
+import com.duckduckgo.onboarding.api.LinearOnboardingPlan
 import com.duckduckgo.onboarding.api.LinearOnboardingState
 import com.duckduckgo.onboarding.api.LinearOnboardingState.Completed
 import com.duckduckgo.onboarding.api.LinearOnboardingState.InProgress
@@ -1975,6 +1976,40 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.DownloadReasonConfirmed(DownloadReasonSelection.SEARCH))
 
         verify(passwordImportExperiment, times(1)).enroll()
+    }
+
+    private suspend fun LinearOnboardingPlan.widgetPromptDialog(): NewUserOnboardingActivityDialog =
+        (steps.single { it.id == NewUserOnboardingStepIds.WIDGET_PROMPT } as NewUserOnboardingActivityStep).resolveDialog()
+
+    private suspend fun currentPlanWidgetPromptDialog(): NewUserOnboardingActivityDialog =
+        (orchestrator.state.value as InProgress).currentPlan.widgetPromptDialog()
+
+    @Test
+    fun whenCustomAiInstallOnSegmentedAiPathThenWidgetPromptMentionsDuckAi() = runTest {
+        whenever(widgetCapabilities.hasInstalledWidgets).thenReturn(false)
+        startCustomAiOnSegmentedAiPath()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+
+        assertEquals(NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = true), currentPlanWidgetPromptDialog())
+    }
+
+    @Test
+    fun whenSegmentedAiChatPathChosenThenWidgetPromptKeepsDefaultCopy() = runTest {
+        segmentedPlanStepIds(DownloadReasonSelection.AI_CHAT)
+
+        assertEquals(NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = false), currentPlanWidgetPromptDialog())
+    }
+
+    @Test
+    fun whenCustomAiPlanWithoutSegmentedAiPathThenWidgetPromptKeepsDefaultCopy() = runTest {
+        whenever(customAiOnboardingResolver.resolve()).thenReturn(true)
+        whenever(widgetCapabilities.hasInstalledWidgets).thenReturn(false)
+
+        val plan = provider.buildRootPlan(onCompleted = {}, onSkipped = {})
+
+        assertEquals(NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = false), plan.widgetPromptDialog())
     }
 
     @Test
