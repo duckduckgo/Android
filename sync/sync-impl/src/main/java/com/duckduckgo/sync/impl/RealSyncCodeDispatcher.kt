@@ -365,13 +365,13 @@ class RealSyncCodeDispatcher @Inject constructor(
 
         ExchangeV2State.Joiner.AbortedByHost -> when (transition.trigger) {
             is ExchangeV2Message.RecoveryCodeDenied ->
-                DispatchOutcome.Failed("peer_denied_recovery_code", PAIRING_REJECTED.code)
+                DispatchOutcome.Failed("peer_denied_recovery_code", PAIRING_REJECTED.code, cancellationReason = SetupCancellationReason.PEER_LEFT)
 
             is ExchangeV2Message.RecoveryCodeUnavailable ->
                 DispatchOutcome.Failed("peer_recovery_code_unavailable", PEER_RECOVERY_CODE_UNAVAILABLE.code)
 
             else ->
-                DispatchOutcome.Failed("peer_aborted", PAIRING_REJECTED.code)
+                DispatchOutcome.Failed("peer_aborted", PAIRING_REJECTED.code, cancellationReason = SetupCancellationReason.PEER_LEFT)
         }
 
         ExchangeV2State.Joiner.AbortedLocal ->

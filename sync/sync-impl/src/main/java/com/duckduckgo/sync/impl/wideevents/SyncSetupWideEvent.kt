@@ -309,9 +309,7 @@ class SyncSetupWideEventImpl @Inject constructor(
             is DispatchOutcome.UpgradeRequired -> fail(SetupFailureReason.NEEDS_UPGRADE)
             is DispatchOutcome.Failed -> {
                 val cancelled = outcome.cancellationReason ?: when (outcome.code) {
-                    AccountErrorCodes.PAIRING_CANCELLED.code,
-                    AccountErrorCodes.PAIRING_REJECTED.code,
-                    -> SetupCancellationReason.SYNC_CONFIRMATION_DENIED
+                    AccountErrorCodes.PAIRING_CANCELLED.code -> SetupCancellationReason.SYNC_CONFIRMATION_DENIED
                     else -> null
                 }
                 if (cancelled != null) cancel(cancelled) else fail(outcome.code.toSetupFailureReason(), outcome.timeoutStage)
