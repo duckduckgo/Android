@@ -121,7 +121,7 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
     private fun fireDaily(event: PageTranslationPixelNames, parameters: Map<String, String> = emptyMap()) {
         val name = "${event.pixelName}_d"
         val tag = parameters.toSortedMap().entries.joinToString(separator = "", prefix = name) { "_${it.key}_${it.value}" }
-        pixel.fire(name, parameters, type = PixelType.Daily(tag))
+        pixel.enqueueFire(name, parameters, type = PixelType.Daily(tag))
     }
 
     private fun Throwable.pixelClassName(): String? = javaClass.simpleName.takeIf(CLASS_NAME::matches)

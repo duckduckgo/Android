@@ -28,6 +28,6 @@ fun Pixel.verifyCountAndDaily(name: String, parameters: Map<String, String> = em
 }
 
 fun Pixel.verifyDailyOnly(name: String, tag: String, parameters: Map<String, String> = emptyMap()) {
-    verify(this, never()).fire(eq("m_page_translation_${name}_c"), any(), any(), any())
-    verify(this).fire("m_page_translation_${name}_d", parameters, type = Pixel.PixelType.Daily("m_page_translation_${name}_d$tag"))
+    verify(this, never()).enqueueFire(eq("m_page_translation_${name}_c"), any(), any(), any())
+    verify(this).enqueueFire("m_page_translation_${name}_d", parameters, type = Pixel.PixelType.Daily("m_page_translation_${name}_d$tag"))
 }
