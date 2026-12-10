@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">İndir ve Çevir</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Sayfayı Çevir (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Sayfayı Çevir</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Çevriliyor</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Orijinal Sayfayı Göster</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Dil paketi silindi</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Dil paketi indirilemedi</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Yeniden Dene</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Yeniden Dene</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Yeterli depolama alanı yok. Yer açıp tekrar dene.</string>
     <string name="pageTranslationLanguagePackOffline">Dil paketini indirmek için çevrimiçi ol</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Sayfa çevrilemedi</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Sayfanın tamamı çevrilemedi</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Dil paketi indirmeleri</string>
