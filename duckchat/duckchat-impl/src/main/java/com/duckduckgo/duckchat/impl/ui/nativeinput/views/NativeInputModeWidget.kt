@@ -1062,7 +1062,14 @@ class NativeInputModeWidget @JvmOverloads constructor(
     }
 
     private fun updateSelectedTab(toggle: TabLayout, state: NativeInputState) {
-        val targetIndex = if (state.toggleSelection == NativeInputState.ToggleSelection.DUCK_AI) 1 else 0
+        val target = when (val sync = toggleSelectionSync.onState(state)) {
+            is ToggleSync.KeepPick -> {
+                viewModel.setToggleSelection(sync.selection)
+                return
+            }
+            is ToggleSync.Follow -> sync.selection
+        }
+        val targetIndex = if (target == NativeInputState.ToggleSelection.DUCK_AI) 1 else 0
         if (toggle.selectedTabPosition != targetIndex) {
             syncingTabFromState = true
             try {
@@ -1077,6 +1084,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // previous input (a new widget reads it before configure()'s reset lands), and writing it back would make that
     // stale selection win over the reset and over an explicit pick.
     private var syncingTabFromState = false
+
+    private val toggleSelectionSync = ToggleSelectionSync()
 
     private fun updateToggleVisibility(toggle: TabLayout, state: NativeInputState) {
         // Always sync the TabLayout selection to state.toggleSelection so a tab switch (which
@@ -1207,13 +1216,13 @@ class NativeInputModeWidget @JvmOverloads constructor(
     // would make the chat-tab selection sticky in state and prevent updateSelectedTab() from
     // reverting it to the context-derived default when applyState() next fires.
     private fun pushToggleSelectionIfUserDriven() {
-        if (syncingTabFromState || nativeInputState?.toggleVisible != true) return
+        if (syncingTabFromState) return
         val selection = if (isChatTabSelected()) {
             NativeInputState.ToggleSelection.DUCK_AI
         } else {
             NativeInputState.ToggleSelection.SEARCH
         }
-        viewModel.setToggleSelection(selection)
+        toggleSelectionSync.selectionToStore(selection, nativeInputState)?.let(viewModel::setToggleSelection)
     }
 
     private fun EditText.applyChatInputType() {
@@ -1654,6 +1663,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         activeTabId = tabId
         setOmnibarPosition(isBottom)
         doOnAttach {
+            toggleSelectionSync.reset()
             viewModel.configure(tabId, isDuckAiMode, isBottom, launch)
             publishGatingSnapshot()
             if (isDuckAiMode) selectChatTab()
