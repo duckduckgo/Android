@@ -1557,7 +1557,7 @@ class RealSyncCodeDispatcherTest {
         }
     }
 
-    @Test fun `Scanner - Joiner_AbortedByHost with an unrecognised trigger maps to Failed PAIRING_REJECTED (peer_aborted) with peer_left`() = runTest {
+    @Test fun `Scanner - Joiner_AbortedByHost with an unrecognised trigger maps to Failed PAIRING_REJECTED peer_aborted with peer_left`() = runTest {
         startLinking().test {
             runnerEventsFlow.emit(
                 transition(
