@@ -21,9 +21,9 @@ import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserDetector
 import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.cta.db.DismissedCtaDao
 import com.duckduckgo.app.global.DefaultRoleBrowserDialog
-import com.duckduckgo.app.onboarding.CustomAiOnboardingFeature
 import com.duckduckgo.app.onboarding.CustomAiOnboardingPixelName
 import com.duckduckgo.app.onboarding.CustomAiOnboardingResolver
+import com.duckduckgo.app.onboarding.CustomAiOnboardingStore
 import com.duckduckgo.app.onboarding.DuckAiOnboardingAvailability
 import com.duckduckgo.app.onboarding.DuckAiOnboardingDemo
 import com.duckduckgo.app.onboarding.FakeOnboardingDuckAiModelChoice
@@ -135,7 +135,7 @@ class NewUserOnboardingPlanProviderTest {
     private val dismissedCtaDao: DismissedCtaDao = mock()
     private val onboardingInputScreenLaunchTarget: OnboardingInputScreenLaunchTarget = mock()
     private val customAiOnboardingResolver: CustomAiOnboardingResolver = mock()
-    private val customAiOnboardingFeature = FakeFeatureToggleFactory.create(CustomAiOnboardingFeature::class.java)
+    private val customAiOnboardingStore: CustomAiOnboardingStore = mock()
     private val duckAiOnboardingDemo: DuckAiOnboardingDemo = mock()
     private val onboardingExperimentMetrics: OnboardingExperimentMetrics = mock()
     private val nextSteps: NextSteps = mock()
@@ -180,14 +180,13 @@ class NewUserOnboardingPlanProviderTest {
         // Most flows are exercised without the widget prompt; widget tests opt in by clearing this.
         whenever(widgetCapabilities.hasInstalledWidgets).thenReturn(true)
         whenever(appBuildConfig.sdkInt).thenReturn(33)
-        // The custom AI tests that don't opt in cover the legacy AI-tailored plan.
-        customAiOnboardingFeature.useSegmentedAiPath().setRawStoredState(State(enable = false))
         runBlocking {
             whenever(deviceMigration.isMigratedInstall()).thenReturn(false)
             whenever(syncAutoRestore.canRestore()).thenReturn(false)
             whenever(appBuildConfig.isAppReinstall()).thenReturn(false)
             whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(false)
             whenever(customAiOnboardingResolver.resolve()).thenReturn(false)
+            whenever(customAiOnboardingStore.isSegmentedAiPath()).thenReturn(false)
             whenever(passwordImportExperiment.enroll()).thenReturn(null)
             whenever(privacyConfigPersistedGate.awaitPersisted()).thenReturn(true)
         }
@@ -209,7 +208,7 @@ class NewUserOnboardingPlanProviderTest {
             dismissedCtaDao = dismissedCtaDao,
             onboardingInputScreenLaunchTarget = onboardingInputScreenLaunchTarget,
             customAiOnboardingResolver = customAiOnboardingResolver,
-            customAiOnboardingFeature = customAiOnboardingFeature,
+            customAiOnboardingStore = customAiOnboardingStore,
             duckAiOnboardingDemo = duckAiOnboardingDemo,
             onboardingExperimentMetrics = onboardingExperimentMetrics,
             nextSteps = nextSteps,
@@ -1310,7 +1309,7 @@ class NewUserOnboardingPlanProviderTest {
 
     private suspend fun startCustomAiOnSegmentedAiPath() {
         whenever(customAiOnboardingResolver.resolve()).thenReturn(true)
-        customAiOnboardingFeature.useSegmentedAiPath().setRawStoredState(State(enable = true))
+        whenever(customAiOnboardingStore.isSegmentedAiPath()).thenReturn(true)
         start()
     }
 

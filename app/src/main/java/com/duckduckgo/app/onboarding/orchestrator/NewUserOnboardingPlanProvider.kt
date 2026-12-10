@@ -25,9 +25,9 @@ import com.duckduckgo.app.cta.model.CtaId
 import com.duckduckgo.app.cta.model.DismissedCta
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.global.DefaultRoleBrowserDialog
-import com.duckduckgo.app.onboarding.CustomAiOnboardingFeature
 import com.duckduckgo.app.onboarding.CustomAiOnboardingPixelName
 import com.duckduckgo.app.onboarding.CustomAiOnboardingResolver
+import com.duckduckgo.app.onboarding.CustomAiOnboardingStore
 import com.duckduckgo.app.onboarding.DuckAiOnboardingAvailability
 import com.duckduckgo.app.onboarding.DuckAiOnboardingDemo
 import com.duckduckgo.app.onboarding.OnboardingExperimentMetrics
@@ -117,7 +117,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
     private val dismissedCtaDao: DismissedCtaDao,
     private val onboardingInputScreenLaunchTarget: OnboardingInputScreenLaunchTarget,
     private val customAiOnboardingResolver: CustomAiOnboardingResolver,
-    private val customAiOnboardingFeature: CustomAiOnboardingFeature,
+    private val customAiOnboardingStore: CustomAiOnboardingStore,
     private val duckAiOnboardingDemo: DuckAiOnboardingDemo,
     private val onboardingExperimentMetrics: OnboardingExperimentMetrics,
     private val nextSteps: NextSteps,
@@ -157,7 +157,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
 
         pixel.fire(CustomAiOnboardingPixelName.PLAN_STARTED, type = Unique())
 
-        if (useSegmentedAiPath()) {
+        if (customAiOnboardingStore.isSegmentedAiPath()) {
             return buildSegmentedPlan(ctx, onCompleted, onSkipped, directPath = DownloadReasonSelection.AI_CHAT)
         }
 
@@ -169,10 +169,6 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         duckAiOnboardingDemo.arm()
 
         return buildCustomAiPlan(ctx, onCompleted, onSkipped)
-    }
-
-    private suspend fun useSegmentedAiPath(): Boolean = withContext(dispatchers.io()) {
-        customAiOnboardingFeature.useSegmentedAiPath().isEnabled()
     }
 
     private suspend fun buildCustomAiPlan(
