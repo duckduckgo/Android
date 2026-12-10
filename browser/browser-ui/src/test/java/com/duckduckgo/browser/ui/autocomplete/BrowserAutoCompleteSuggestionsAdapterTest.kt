@@ -68,6 +68,7 @@ class BrowserAutoCompleteSuggestionsAdapterTest {
         assertEquals(QUERY, row.title)
         assertEquals(ASK_DUCK_AI, row.message)
         assertEquals(MobileR.drawable.ic_ai_chat_24, row.indicatorResId)
+        assertFalse(row.messageIsPrimaryColour)
         assertFalse(row.fullColourLogo.isVisible)
     }
 
@@ -81,6 +82,7 @@ class BrowserAutoCompleteSuggestionsAdapterTest {
         assertEquals(ASK_DUCK_AI, row.title)
         assertEquals(QUERY, row.message)
         assertEquals(MobileR.drawable.ic_duck_ai_menu_logo_24, row.indicatorResId)
+        assertTrue(row.messageIsPrimaryColour)
         assertEquals(0f, row.fullColourLogo.alpha)
     }
 
@@ -146,6 +148,8 @@ class BrowserAutoCompleteSuggestionsAdapterTest {
     private class DuckAiRow(view: View) {
         val title: String = view.findViewById<TextView>(R.id.title).text.toString()
         val message: String = view.findViewById<TextView>(R.id.message).text.toString()
+        val messageIsPrimaryColour: Boolean =
+            view.findViewById<TextView>(R.id.message).currentTextColor == view.findViewById<TextView>(R.id.title).currentTextColor
         val indicatorResId: Int = shadowOf(view.findViewById<ImageView>(R.id.duckAIIndicator).drawable).createdFromResId
         val fullColourLogo: ImageView = view.findViewById(R.id.duckAILogoFullColour)
     }

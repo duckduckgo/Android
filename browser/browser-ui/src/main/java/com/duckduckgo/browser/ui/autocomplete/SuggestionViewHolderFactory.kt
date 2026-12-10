@@ -46,6 +46,7 @@ import com.duckduckgo.browser.ui.databinding.ItemAutocompleteHistorySearchSugges
 import com.duckduckgo.browser.ui.databinding.ItemAutocompleteHistorySuggestionBinding
 import com.duckduckgo.browser.ui.databinding.ItemAutocompleteSearchSuggestionBinding
 import com.duckduckgo.browser.ui.databinding.ItemAutocompleteSwitchToTabSuggestionBinding
+import com.duckduckgo.common.ui.view.text.DaxTextView.TextType
 import com.duckduckgo.mobile.android.R as CommonR
 
 interface SuggestionViewHolderFactory {
@@ -443,6 +444,7 @@ sealed class AutoCompleteViewHolder(
                     duckAILogoFullColour.isVisible = false
                     title.text = item.phrase
                     message.setText(R.string.autocompleteDuckAiPrompt)
+                    message.setTextColorStateList(TextType.Secondary)
                 }
                 DuckAiPromptRowStyle.ASK_FIRST,
                 DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO,
@@ -451,6 +453,7 @@ sealed class AutoCompleteViewHolder(
                     duckAILogoFullColour.isVisible = true
                     title.setText(R.string.autocompleteDuckAiPrompt)
                     message.text = item.phrase
+                    message.setTextColorStateList(TextType.Primary)
                     showFullColourLogo(fullColour = style == DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO)
                 }
             }
