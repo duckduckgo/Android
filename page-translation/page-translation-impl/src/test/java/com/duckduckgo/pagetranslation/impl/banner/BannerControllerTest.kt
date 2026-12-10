@@ -21,7 +21,7 @@ import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
-import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
+import com.duckduckgo.pagetranslation.impl.pixels.verifyDailyOnly
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,7 +67,7 @@ class BannerControllerTest {
         testee.setOnScreen(false)
         testee.setOnScreen(true)
 
-        pixel.verifyCountAndDaily("offer_banner_shown", mapOf("pair" to "es-en"))
+        pixel.verifyDailyOnly("offer_banner_shown", "")
     }
 
     private fun TestScope.showFirst() {
