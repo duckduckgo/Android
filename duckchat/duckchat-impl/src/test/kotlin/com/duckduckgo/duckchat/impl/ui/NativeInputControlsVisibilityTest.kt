@@ -16,9 +16,15 @@
 
 package com.duckduckgo.duckchat.impl.ui
 
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.chatImeOptions
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.chatInputType
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.effectiveLimitError
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.newLineOnEnter
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.shouldShowAttachButton
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.shouldShowInputControls
+import com.duckduckgo.duckchat.impl.ui.nativeinput.views.usesBottomEnterBehaviour
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -104,5 +110,41 @@ class NativeInputControlsVisibilityTest {
     @Test
     fun `limit errors surfaced outside edit mode`() {
         assertEquals("too many images", effectiveLimitError(imageLimitError = "too many images", isEditMode = false))
+    }
+
+    @Test
+    fun `duck_ai on the new tab page keeps its keyboard setup when the card only shows at the bottom`() {
+        val atTop = newLineOnEnter(isDuckAiPage = false, usesBottomEnterBehaviour = usesBottomEnterBehaviour(false, false), termsBlockSubmit = false)
+        val shownAtBottom = newLineOnEnter(
+            isDuckAiPage = false,
+            usesBottomEnterBehaviour = usesBottomEnterBehaviour(isBottom = true, bottomPlacementIsVisualOnly = true),
+            termsBlockSubmit = false,
+        )
+
+        assertFalse(atTop)
+        assertFalse(shownAtBottom)
+        assertEquals(chatInputType(atTop), chatInputType(shownAtBottom))
+        assertEquals(chatImeOptions(atTop), chatImeOptions(shownAtBottom))
+        // Single line, Enter is Go: the browser input's own setup for Duck.ai under a top address bar.
+        assertEquals(0xc001, chatInputType(shownAtBottom))
+        assertEquals(EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_GO, chatImeOptions(shownAtBottom))
+    }
+
+    @Test
+    fun `a real bottom address bar keeps enter as a newline`() {
+        val newLine = newLineOnEnter(
+            isDuckAiPage = false,
+            usesBottomEnterBehaviour = usesBottomEnterBehaviour(isBottom = true, bottomPlacementIsVisualOnly = false),
+            termsBlockSubmit = false,
+        )
+
+        assertTrue(newLine)
+        assertEquals(EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_NONE, chatImeOptions(newLine))
+        assertTrue(chatInputType(newLine) and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0)
+    }
+
+    @Test
+    fun `a duck_ai chat page keeps enter as a newline wherever the input sits`() {
+        assertTrue(newLineOnEnter(isDuckAiPage = true, usesBottomEnterBehaviour = false, termsBlockSubmit = false))
     }
 }

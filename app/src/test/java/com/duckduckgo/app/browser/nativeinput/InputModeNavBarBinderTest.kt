@@ -35,6 +35,7 @@ class InputModeNavBarBinderTest {
     private var fire = 0
     private var tabs = 0
     private var menu = 0
+    private var chats = 0
 
     private fun bind(navBar: View) = bindInputModeNavBar(
         navBarView = navBar,
@@ -42,6 +43,7 @@ class InputModeNavBarBinderTest {
         onFire = { fire++ },
         onTabs = { tabs++ },
         onBrowserMenu = { menu++ },
+        onChats = { chats++ },
     )
 
     private fun navBarWithAllButtons(): View = FrameLayout(context).apply {
@@ -49,6 +51,45 @@ class InputModeNavBarBinderTest {
         addView(View(context).apply { id = R.id.inputModeWidgetNavFire })
         addView(View(context).apply { id = R.id.inputModeWidgetNavTabs })
         addView(View(context).apply { id = R.id.inputModeWidgetNavMenu })
+        addView(View(context).apply { id = R.id.inputModeWidgetNavChats })
+    }
+
+    @Test
+    fun whenChatsClickedThenOnlyOnChatsInvoked() {
+        val navBar = navBarWithAllButtons()
+        bind(navBar)
+
+        navBar.findViewById<View>(R.id.inputModeWidgetNavChats).performClick()
+
+        assertEquals(1, chats)
+        assertEquals(0, back + fire + tabs + menu)
+    }
+
+    @Test
+    fun whenChatActionsAppliedThenChatsShowAndFireAndMenuHide() {
+        val navBar = navBarWithAllButtons()
+
+        applyInputNavBarActions(navBar, InputNavBarActions.DUCK_AI)
+
+        assertVisible(navBar, chats = true, fire = false, menu = false)
+        assertEquals(View.VISIBLE, navBar.findViewById<View>(R.id.inputModeWidgetNavTabs).visibility)
+        assertEquals(View.VISIBLE, navBar.findViewById<View>(R.id.inputModeWidgetNavBack).visibility)
+    }
+
+    @Test
+    fun whenAddressBarActionsAppliedAgainThenTheBarIsAsBefore() {
+        val navBar = navBarWithAllButtons()
+        applyInputNavBarActions(navBar, InputNavBarActions.DUCK_AI)
+
+        applyInputNavBarActions(navBar, InputNavBarActions.BROWSER)
+
+        assertVisible(navBar, chats = false, fire = true, menu = true)
+    }
+
+    private fun assertVisible(navBar: View, chats: Boolean, fire: Boolean, menu: Boolean) {
+        assertEquals(chats, navBar.findViewById<View>(R.id.inputModeWidgetNavChats).visibility == View.VISIBLE)
+        assertEquals(fire, navBar.findViewById<View>(R.id.inputModeWidgetNavFire).visibility == View.VISIBLE)
+        assertEquals(menu, navBar.findViewById<View>(R.id.inputModeWidgetNavMenu).visibility == View.VISIBLE)
     }
 
     @Test

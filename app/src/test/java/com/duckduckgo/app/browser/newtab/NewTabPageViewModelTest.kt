@@ -46,6 +46,7 @@ import com.duckduckgo.savedsites.api.SavedSitesRepository
 import com.duckduckgo.savedsites.api.models.SavedSite
 import com.duckduckgo.sync.api.engine.SyncEngine
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -908,6 +909,86 @@ class NewTabPageViewModelTest {
             }
         }
     }
+
+    @Test
+    fun whenFavouritesYieldToDuckAiThenFavouritesHideAndLogoShows() = runTest {
+        givenFavourites()
+        testee.onStart(mockLifecycleOwner)
+
+        testee.onFavouritesYieldToDuckAi(true)
+
+        testee.viewState.test {
+            expectMostRecentItem().also {
+                assertFalse(it.showFavourites)
+                assertTrue(it.shouldShowLogo)
+                assertTrue(it.hasContent)
+            }
+        }
+    }
+
+    @Test
+    fun whenFavouritesStopYieldingThenFavouritesReturnAndLogoHides() = runTest {
+        givenFavourites()
+        testee.onStart(mockLifecycleOwner)
+        testee.onFavouritesYieldToDuckAi(true)
+
+        testee.onFavouritesYieldToDuckAi(false)
+
+        testee.viewState.test {
+            expectMostRecentItem().also {
+                assertTrue(it.showFavourites)
+                assertFalse(it.shouldShowLogo)
+            }
+        }
+    }
+
+    @Test
+    fun whenFavouritesYieldThenNewFavouritesStayHidden() = runTest {
+        val favouritesFlow = MutableStateFlow(listOf(aFavourite("1")))
+        whenever(mockSavedSitesRepository.getFavorites()).thenReturn(favouritesFlow)
+        whenever(mockCtaViewModel.areBubbleDaxDialogsCompleted()).thenReturn(true)
+        testee.onStart(mockLifecycleOwner)
+        testee.onFavouritesYieldToDuckAi(true)
+
+        favouritesFlow.value = listOf(aFavourite("1"), aFavourite("2"))
+
+        testee.viewState.test {
+            expectMostRecentItem().also {
+                assertEquals(2, it.favourites?.size)
+                assertFalse(it.showFavourites)
+                assertTrue(it.shouldShowLogo)
+            }
+        }
+    }
+
+    @Test
+    fun whenFavouritesYieldButAMessageShowsThenTheMessageStillKeepsTheLogoAway() {
+        val state = NewTabPageViewModel.ViewState(
+            showDaxLogo = true,
+            message = aNextStepsMessage(),
+            onboardingComplete = true,
+            favourites = listOf(aFavourite("1")),
+            favouritesYieldToDuckAi = true,
+        )
+
+        assertFalse(state.showFavourites)
+        assertFalse(state.shouldShowLogo)
+    }
+
+    @Test
+    fun whenFavouritesDoNotYieldThenTheyShowAsBefore() {
+        val state = NewTabPageViewModel.ViewState(showDaxLogo = true, favourites = listOf(aFavourite("1")))
+
+        assertTrue(state.showFavourites)
+        assertFalse(state.shouldShowLogo)
+    }
+
+    private suspend fun givenFavourites() {
+        whenever(mockSavedSitesRepository.getFavorites()).thenReturn(flowOf(listOf(aFavourite("1"))))
+        whenever(mockCtaViewModel.areBubbleDaxDialogsCompleted()).thenReturn(true)
+    }
+
+    private fun aFavourite(id: String) = SavedSite.Favorite(id, "Test", "https://test.com/$id", lastModified = "2024-01-01", 0)
 
     @Test
     fun `when favourites loading, then hide logo but still report content`() = runTest {

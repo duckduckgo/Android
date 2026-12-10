@@ -151,6 +151,7 @@ class RealNativeInputManagerTest {
             duckAiChatStore,
             newChatHintsRenderer,
             nativeInputRecalculateContentPaddingOnTabSwitchFeature,
+            FakeFeatureToggleFactory.create(DuckAiNtpToggleAnimationFeature::class.java),
         )
     }
 

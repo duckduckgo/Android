@@ -39,6 +39,8 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
+import androidx.core.view.doOnPreDraw
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LiveData
@@ -100,6 +102,15 @@ import javax.inject.Inject
 class NativeInputCallbacks(
     val onSearchTextChanged: (String) -> Unit,
     val onSearchSubmitted: (String) -> Unit,
+    /**
+     * Shows the tab's New Tab Page content behind an input over a page, creating it if the tab never showed its New Tab
+     * Page: an input hanging at the Duck.ai composer over a page shows what it would on the New Tab Page.
+     */
+    val showNewTabPageContentOverPage: () -> Unit = {},
+    /** Undoes [showNewTabPageContentOverPage], leaving the page's New Tab Page layer as it was. */
+    val hideNewTabPageContentOverPage: () -> Unit = {},
+    /** A system back the input's field took from the keyboard closed the input, as the tab's own back handling would have. */
+    val onSystemBackClosedInput: () -> Unit = {},
     val onDuckAiChatSubmitted: (
         query: String,
         modelId: String?,
@@ -130,6 +141,8 @@ class NativeInputCallbacks(
     val onFireButtonPressed: () -> Unit = {},
     val onTabSwitcherPressed: () -> Unit = {},
     val onBrowserMenuPressed: () -> Unit = {},
+    /** The nav bar's chats button, shown while the input stands in for a new Duck.ai chat ([InputNavBarActions.DUCK_AI]). */
+    val onChatsPressed: () -> Unit = {},
     val onVoiceSearchPressed: (isChatTab: Boolean) -> Unit = {},
     val onCameraCaptureRequested: (ValueCallback<Array<Uri>>) -> Unit = {},
     val onFilePickerRequested: (ValueCallback<Array<Uri>>, List<String>) -> Unit = { _, _ -> },
@@ -209,6 +222,13 @@ interface NativeInputManager {
     fun onKeyboardAnimationChanged(isAnimating: Boolean)
     fun onTabVisibilityChanged(isVisible: Boolean)
     fun requestTabInputFocus()
+
+    /**
+     * Gives the open browser input its focus and keyboard back once the fire dialog is gone after the Return-to hatch's
+     * tab was burned. Removing that tab re-lays out the tab pager, which detaches and re-attaches this tab's page and
+     * clears the field's focus while the dialog holds the window, so nothing brings the keyboard back on its own.
+     */
+    fun refocusInputAfterReturnHatchBurn()
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -228,6 +248,7 @@ class RealNativeInputManager @Inject constructor(
     private val duckAiChatStore: DuckAiChatStore,
     private val newChatHintsRenderer: NewChatHintsRenderer,
     private val nativeInputRecalculateContentPaddingOnTabSwitchFeature: NativeInputRecalculateContentPaddingOnTabSwitchFeature,
+    private val duckAiNtpToggleAnimationFeature: DuckAiNtpToggleAnimationFeature,
 ) : NativeInputManager {
     private lateinit var omnibarController: NativeInputOmnibarController
     private lateinit var rootView: ViewGroup
@@ -260,6 +281,21 @@ class RealNativeInputManager @Inject constructor(
     /** True while an enter morph from [attachWidget] still owns [NativeInputLayoutCoordinator]'s animating flag. */
     private var pendingEnterOwnsAnimating = false
 
+    private var isNtpToggleAnimationEnabled = false
+    private var bottomPlacementEnterInsertsNewline = false
+    private var cardPlacement = InputCardPlacement.ADDRESS_BAR
+
+    // Set while an input over a page shows the New Tab Page content behind it, so it is put back when that ends.
+    private var showsNewTabPageContentOverPage = false
+    private val cardPlacementChanges = MutableStateFlow(InputCardPlacementChange(InputCardPlacement.ADDRESS_BAR, animate = false))
+
+    // A placement picked while the enter morph runs waits for it: the morph sizes the card from the omnibar at the top.
+    private var cardPlacementAfterEnter: InputCardPlacement? = null
+
+    // True while the card stays hidden until the stored toggle position says whether it opens at the top or the bottom.
+    private var isEnterHeldForPlacement = false
+    private val openingPlacementJob = ConflatedJob()
+
     // The NTP top stroke is driven by hasFavorites, so we save its visibility on attach and restore it
     // on detach rather than re-showing unconditionally (which would show it with no favorites present).
     private var savedTopNtpStrokeVisibility: Int? = null
@@ -284,6 +320,13 @@ class RealNativeInputManager @Inject constructor(
 
     override fun requestTabInputFocus() {
         inputFocusPending.value = true
+    }
+
+    override fun refocusInputAfterReturnHatchBurn() {
+        if (!isNtpToggleAnimationEnabled || isExiting || omnibarController.isDuckAiMode()) return
+        val widgetView = widgetRoot ?: return
+        if (!widgetView.isAttachedToWindow) return
+        widgetFrom(widgetView)?.focusInput(rootView.context as? Activity)
     }
 
     private fun releaseInputFocus() {
@@ -317,6 +360,7 @@ class RealNativeInputManager @Inject constructor(
     ) {
         this.omnibarController = RealNativeInputOmnibarController(omnibar, rootView, nativeInputStateBugKillSwitch)
         this.rootView = rootView
+        ViewTreeInputCardPlacement.set(rootView, cardPlacementChanges)
         this.layoutCoordinator = NativeInputLayoutCoordinator(
             rootView,
             this.omnibarController,
@@ -441,6 +485,18 @@ class RealNativeInputManager @Inject constructor(
         val widgetView = rootView.findViewById<View?>(R.id.inputModeRoot)
             ?: return false
         if (isExiting && animate) return !omnibarController.isDuckAiMode()
+        if (animate && cardPlacement.isBottom) {
+            // Back at the top first, so the close below is the same morph into the address bar as any other close.
+            if (widgetView.isAttachedToWindow) {
+                isExiting = true
+                applyCardPlacement(widgetView, InputCardPlacement.ADDRESS_BAR, animate = true) {
+                    isExiting = false
+                    hideNativeInput(animate = true, isNavigation = isNavigation)
+                }
+                return !omnibarController.isDuckAiMode()
+            }
+            applyCardPlacement(widgetView, InputCardPlacement.ADDRESS_BAR, animate = false)
+        }
         isExiting = true
 
         // Clear focus before hiding the IME. In SEARCH_ONLY mode the input field still holds focus
@@ -679,6 +735,8 @@ class RealNativeInputManager @Inject constructor(
         // Assign after removeWidget — removeWidget clears lastCallbacks to drop references
         // to the previous widget's closures.
         lastCallbacks = callbacks
+        isNtpToggleAnimationEnabled = duckAiNtpToggleAnimationFeature.self().isEnabled()
+        bottomPlacementEnterInsertsNewline = isNtpToggleAnimationEnabled && duckAiNtpToggleAnimationFeature.enterInsertsNewline().isEnabled()
         if (omnibarController.isDuckAiMode()) {
             omnibarController.show()
             omnibarController.hideBackground()
@@ -727,7 +785,19 @@ class RealNativeInputManager @Inject constructor(
             }
         }
         bindUrlCaching(widgetView)
-        attachWidget(widgetView, navBarView, isBottom, tabId, launch, textSelection, files)
+        bindCardPlacement(widgetView)
+        val isNewTab = query.isEmpty() && omnibarController.getText().isEmpty()
+        attachWidget(
+            widgetView,
+            navBarView,
+            isBottom,
+            tabId,
+            launch,
+            textSelection,
+            files,
+            opensOnDuckAi = opensOnDuckAi(initialInputMode, isNewTab),
+            lifecycleOwner = lifecycleOwner,
+        )
         // Bottom omnibar: slide the nav bar in with open. Top omnibar: snap the bar so the enter
         // morph can run from the omnibar while the buttons appear without animating — a concurrent
         // top slide fights that morph (and was only needed for bottom chrome).
@@ -764,7 +834,6 @@ class RealNativeInputManager @Inject constructor(
                 }
             }
         }
-        val isNewTab = query.isEmpty() && omnibarController.getText().isEmpty()
         applyInitialTabSelection(widgetView, isNewTab, initialInputMode)
         if (omnibarController.isDuckAiMode()) {
             widgetFrom(widgetView)?.setToggleVisible(false)
@@ -1024,6 +1093,197 @@ class RealNativeInputManager @Inject constructor(
         // re-renders the correct empty state (favourites), so no extra handling is needed here.
     }
 
+    /**
+     * Follows the Search/Duck.ai toggle with the card ([inputCardPlacement]). A tap slides the card across; a selection
+     * made in code (the default toggle position, an input mode target) places it without animating.
+     */
+    private fun bindCardPlacement(widgetView: View) {
+        if (omnibarController.isDuckAiMode()) return
+        val widget = widgetFrom(widgetView) ?: return
+        // Placed before the rest of the chain runs, so the chat suggestions it shows already see the new placement.
+        val previousOnSearchSelected = widget.onSearchSelected
+        widget.onSearchSelected = { animate ->
+            placeCard(widgetView, isDuckAiSelected = false, animate = animate)
+            previousOnSearchSelected?.invoke(animate)
+        }
+        val previousOnChatSelected = widget.onChatSelected
+        widget.onChatSelected = { animate ->
+            placeCard(widgetView, isDuckAiSelected = true, animate = animate)
+            previousOnChatSelected?.invoke(animate)
+        }
+    }
+
+    private fun placeCard(widgetView: View, isDuckAiSelected: Boolean, animate: Boolean) {
+        if (widgetRoot !== widgetView || isExiting) return
+        val placement = cardPlacementFor(isDuckAiSelected)
+        if (pendingEnterOwnsAnimating || isEnterHeldForPlacement) {
+            cardPlacementAfterEnter = placement
+            return
+        }
+        cardPlacementAfterEnter = null
+        if (placement != cardPlacement) applyCardPlacement(widgetView, placement, animate)
+    }
+
+    private fun cardPlacementFor(isDuckAiSelected: Boolean): InputCardPlacement = inputCardPlacement(
+        isFeatureEnabled = isNtpToggleAnimationEnabled,
+        isTopAddressBar = !omnibarController.isOmnibarBottom() && !omnibarController.isSplitMode(),
+        // On the New Tab Page, or over a page, where the input shows the New Tab Page too; a Duck.ai chat's input is its
+        // own composer.
+        isOverNewTabPage = omnibarController.isNewTabMode() || omnibarController.isBrowserMode(),
+        inputMode = inputModeCapability,
+        isDuckAiSelected = isDuckAiSelected,
+    )
+
+    private fun pendingCardPlacement(): InputCardPlacement = cardPlacementAfterEnter ?: cardPlacement
+
+    /**
+     * Whether the input opens on Duck.ai, mirroring [applyInitialTabSelection]: null when the widget will apply the
+     * stored default toggle position, which only the stored setting can tell.
+     */
+    private fun opensOnDuckAi(initialInputMode: InputMode?, isNewTab: Boolean): Boolean? = when (initialInputMode) {
+        InputMode.DUCK_AI -> true
+        InputMode.SEARCH -> false
+        null -> if (omnibarController.isDuckAiMode() || !isNewTab) false else null
+    }
+
+    /**
+     * Opens the card where its opening toggle puts it. At the top it morphs out of the address bar; at the composer it
+     * just appears there, since a morph from the top would travel the whole screen.
+     */
+    private fun beginEnter(widgetView: View, isBottom: Boolean, opensOnDuckAi: Boolean?, lifecycleOwner: LifecycleOwner) {
+        val canOpenAtComposer = cardPlacementFor(isDuckAiSelected = true) == InputCardPlacement.DUCK_AI_COMPOSER
+        when {
+            !canOpenAtComposer || opensOnDuckAi == false -> startEnter(widgetView, isBottom)
+            opensOnDuckAi == true -> openAtComposer(widgetView)
+            else -> holdEnterUntilToggleKnown(widgetView, isBottom, lifecycleOwner)
+        }
+    }
+
+    private fun startEnter(widgetView: View, isBottom: Boolean) {
+        val enterStarted = startEnterAnimation(widgetView, isBottom)
+        if (!enterStarted) {
+            animator.applyLayoutTransitions(widgetView, isBottom)
+            onEnterComplete(widgetView)
+        }
+        // Stash so showNativeInput can avoid clearing isWidgetAnimating when the open slide
+        // finishes before the enter morph.
+        pendingEnterOwnsAnimating = enterStarted
+    }
+
+    private fun openAtComposer(widgetView: View) {
+        applyCardPlacement(widgetView, InputCardPlacement.DUCK_AI_COMPOSER, animate = false)
+        animator.applyLayoutTransitions(widgetView, true)
+        onEnterComplete(widgetView)
+    }
+
+    // The widget applies the stored default only after it attaches and its state emits, by which time a morph to the
+    // top would already be on screen. Reading the same setting here first lets the card show up in the right place.
+    private fun holdEnterUntilToggleKnown(widgetView: View, isBottom: Boolean, lifecycleOwner: LifecycleOwner) {
+        val card = widgetView.findViewById<View?>(R.id.inputModeWidgetCard) ?: return startEnter(widgetView, isBottom)
+        card.visibility = View.INVISIBLE
+        isEnterHeldForPlacement = true
+        openingPlacementJob += lifecycleOwner.lifecycleScope.launch {
+            val selection = runCatching { duckChatInputModeState.getInitialToggleSelection() }
+                .getOrDefault(NativeInputState.ToggleSelection.SEARCH)
+            if (widgetRoot !== widgetView || !isEnterHeldForPlacement) return@launch
+            isEnterHeldForPlacement = false
+            card.visibility = View.VISIBLE
+            if (selection == NativeInputState.ToggleSelection.DUCK_AI) openAtComposer(widgetView) else startEnter(widgetView, isBottom)
+        }
+    }
+
+    /** Re-lays the open input for [placement], the way [attachWidget] lays it out for that position. */
+    private fun applyCardPlacement(
+        widgetView: View,
+        placement: InputCardPlacement,
+        animate: Boolean,
+        onSettled: () -> Unit = {},
+    ) {
+        val card = widgetView.findViewById<View?>(R.id.inputModeWidgetCard) ?: return
+        cardPlacement = placement
+        if (placement.anchorsNewTabPageToCard && omnibarController.isBrowserMode() && !showsNewTabPageContentOverPage) {
+            showsNewTabPageContentOverPage = true
+            lastCallbacks?.showNewTabPageContentOverPage?.invoke()
+        } else if (!placement.anchorsNewTabPageToCard) {
+            hideNewTabPageContentOverPage()
+        }
+        cardPlacementChanges.value = InputCardPlacementChange(placement, animate)
+        applyNavBarActions()
+        // Read while the card still has its top surface, whose shadow padding sets the gap the top layout shows.
+        val topCardShadowGap = if (placement.isBottom) card.paddingBottom else 0
+        layoutCoordinator.anchorNewTabPageToCard(placement.anchorsNewTabPageToCard, animate, topCardShadowGap)
+        val startY = card.screenY()
+        val isBottom = placement.isBottom
+        // The nav bar stays at the top: with the card at the bottom it must slide on its own, as with a bottom omnibar.
+        navBarIsBottom = isBottom
+        // Before the card's translation below, which depends on whether the bar is up. The card's own slide carries it to
+        // its new place, so the bar moves on its own. At open and on close the input's enter and exit own the bar.
+        if (navBarShown != null && !isExiting) {
+            applyNavBarVisibility(show = navBarShouldBeVisible(), animate = animate, moveWidgetWithBar = false)
+            syncBackArrowToNavBar()
+        }
+        widgetView.layoutParams = layoutCoordinator.buildWidgetLayoutParams(isBottom, topInsetPx = navBarHeightPx)
+        // Back at the top, the card rides up into the space of a nav bar that already slid away.
+        widgetView.translationY = if (!isBottom && navBarRoot != null && navBarShown != true) -navBarHeightPx.toFloat() else 0f
+        layoutCoordinator.applyForcedBottomTranslation(widgetView, isBottom)
+        applyPositionChrome(widgetView, isBottom)
+        widgetFrom(widgetView)?.apply {
+            setOmnibarPosition(isBottom)
+            // Unless Enter is to insert a newline down there, the card only looks like the chat composer and the field
+            // keeps the address bar's keyboard setup. Left set on the way back up, where it has no effect, so a state
+            // still saying "bottom" can't flip Enter.
+            if (isBottom && !bottomPlacementEnterInsertsNewline) setBottomPlacementIsVisualOnly(true)
+            setWidgetPosition(isBottom)
+            // At the bottom the keyboard would take the first back and drop the card to the screen edge; back closes
+            // the input there, as the input's own back arrow does.
+            setBackBeforeKeyboardHandler(if (isBottom) ::closeOnSystemBackBeforeKeyboard else null)
+        }
+        // The floating new-line button sits at the bottom end, over where the moved card's controls now are.
+        floatingSubmitContainer?.isVisible = !isBottom
+        layoutCoordinator.moveAutocompleteLayout(widgetView, isBottom)
+        layoutCoordinator.moveContentOffset(widgetView, isBottom)
+        if (animate) {
+            widgetView.doOnPreDraw {
+                if (widgetRoot === widgetView) {
+                    animator.animateCardSlide(card, startY - (card.screenY() - card.translationY)) {
+                        if (widgetRoot === widgetView) onSettled()
+                    }
+                }
+            }
+        } else {
+            onSettled()
+        }
+    }
+
+    // Still the system back, so it reports the same back interaction as one the activity hands the tab with the keyboard down.
+    private fun closeOnSystemBackBeforeKeyboard(): Boolean = hideNativeInput().also { closed ->
+        if (closed) lastCallbacks?.onSystemBackClosedInput?.invoke()
+    }
+
+    // Swapped at once, not animated, when the placement changes: the bar is not part of the card's slide.
+    private fun applyNavBarActions() {
+        val navBar = navBarRoot ?: return
+        applyInputNavBarActions(navBar, inputNavBarActions(cardPlacement, isNewTabPage = omnibarController.isNewTabMode()))
+    }
+
+    private fun hideNewTabPageContentOverPage() {
+        if (!showsNewTabPageContentOverPage) return
+        showsNewTabPageContentOverPage = false
+        lastCallbacks?.hideNewTabPageContentOverPage?.invoke()
+    }
+
+    // The widget's ViewModel belongs to the fragment and outlives this widget, so a bottom position left in it would be
+    // the first state the next widget renders, before that widget's configure() lands.
+    private fun resetCardToAddressBar(widgetView: View) {
+        widgetFrom(widgetView)?.apply {
+            setWidgetPosition(false)
+            setBackBeforeKeyboardHandler(null)
+        }
+        layoutCoordinator.applyForcedBottomTranslation(widgetView, false)
+    }
+
+    private fun View.screenY(): Float = IntArray(2).also { getLocationOnScreen(it) }[1].toFloat()
+
     private fun showNtp() {
         rootView.findViewById<View?>(R.id.browserLayout)?.gone()
         rootView.findViewById<View?>(R.id.includeNewBrowserTab)?.show()
@@ -1039,6 +1299,8 @@ class RealNativeInputManager @Inject constructor(
 
     private fun removeWidget(): Boolean {
         inputFocusJob.cancel()
+        openingPlacementJob.cancel()
+        isEnterHeldForPlacement = false
         consumeInputFocusRequest()
         inputFocusUrlType = DuckAiChatUrlType.NotDuckAi
         newChatHintsView?.let(rootView::removeView)
@@ -1046,6 +1308,7 @@ class RealNativeInputManager @Inject constructor(
         animator.cancelAnimation()
         var removed = false
         rootView.findViewById<View?>(R.id.inputModeRoot)?.let {
+            if (cardPlacement.isBottom) resetCardToAddressBar(it)
             rootView.removeView(it)
             layoutCoordinator.onWidgetRemoved()
             removed = true
@@ -1065,6 +1328,14 @@ class RealNativeInputManager @Inject constructor(
             floatingSubmitContainer = null
         }
         if (removed) widgetRoot = null
+        cardPlacement = InputCardPlacement.ADDRESS_BAR
+        // Before the callbacks are dropped below, so the page gets its New Tab Page layer back as it was.
+        hideNewTabPageContentOverPage()
+        if (cardPlacementChanges.value.placement != InputCardPlacement.ADDRESS_BAR) {
+            cardPlacementChanges.value = InputCardPlacementChange(InputCardPlacement.ADDRESS_BAR, animate = false)
+            layoutCoordinator.anchorNewTabPageToCard(anchored = false, animate = false)
+        }
+        cardPlacementAfterEnter = null
         deferredRootBackground = null
         savedTopNtpStrokeVisibility?.let { vis ->
             rootView.findViewById<View?>(R.id.topNtpOutlineStroke)?.visibility = vis
@@ -1101,6 +1372,8 @@ class RealNativeInputManager @Inject constructor(
         val res = view.resources
         val keyline1 = res.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_1)
         val keyline2 = res.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_2)
+        // Each branch sets every value either branch touches, so an input that moved between positions while open ends
+        // up exactly like one opened there; for a freshly inflated wrapper the extra values are the layout's own zeros.
         if (isBottom) {
             row.setPaddingRelative(keyline2, 0, keyline1, 0)
             card.updateLayoutParams<MarginLayoutParams> {
@@ -1110,18 +1383,22 @@ class RealNativeInputManager @Inject constructor(
             buttons.updateLayoutParams<LinearLayout.LayoutParams> {
                 gravity = Gravity.BOTTOM
                 marginStart = (-8f).toPx().toInt()
+                marginEnd = 0
+                topMargin = 0
                 bottomMargin = (-2f).toPx().toInt()
             }
         } else {
             row.setPaddingRelative(0, 0, 0, 0)
             card.updateLayoutParams<MarginLayoutParams> {
                 topMargin = (-9f).toPx().toInt()
+                bottomMargin = 0
             }
             buttons.updateLayoutParams<LinearLayout.LayoutParams> {
                 gravity = Gravity.TOP
                 marginStart = (-12f).toPx().toInt()
                 marginEnd = keyline1
                 topMargin = (-2f).toPx().toInt()
+                bottomMargin = 0
             }
         }
     }
@@ -1146,6 +1423,7 @@ class RealNativeInputManager @Inject constructor(
             onFire = callbacks.onFireButtonPressed,
             onTabs = callbacks.onTabSwitcherPressed,
             onBrowserMenu = callbacks.onBrowserMenuPressed,
+            onChats = callbacks.onChatsPressed,
         )
         navBarView.findViewById<TabSwitcherButton?>(R.id.inputModeWidgetNavTabs)?.let { tabsButton ->
             bindNavBarTabCount(tabsButton, lifecycleOwner, tabs)
@@ -1365,7 +1643,11 @@ class RealNativeInputManager @Inject constructor(
      *  live mode/flag change hides it) and not yet latched off by the user's first keystroke. */
     private fun navBarShouldBeVisible(): Boolean =
         shouldCreateNavBar(isNavBarFeatureEnabled, omnibarController.isDuckAiMode(), inputModeCapability) &&
-            shouldShowNavBar(isBrowserContext = navBarRoot != null, interactionLatched = navBarInteractionLatched)
+            shouldShowNavBar(
+                isBrowserContext = navBarRoot != null,
+                interactionLatched = navBarInteractionLatched,
+                keepsNavBarWhileTyping = cardPlacement.keepsNavBarWhileTyping,
+            )
 
     /** Re-applies the nav bar visibility for the current input state; no-op when no bar is attached. */
     private fun refreshNavBarVisibility() {
@@ -1548,6 +1830,8 @@ class RealNativeInputManager @Inject constructor(
         launch: DuckChatLaunch,
         textSelection: String?,
         files: List<Uri>,
+        opensOnDuckAi: Boolean?,
+        lifecycleOwner: LifecycleOwner,
     ) {
         // Inflated from a ?attr/actionBarSize height, so layoutParams carries the resolved nav bar height.
         val navBarHeightPx = navBarView?.layoutParams?.height?.takeIf { it > 0 } ?: 0
@@ -1573,6 +1857,7 @@ class RealNativeInputManager @Inject constructor(
         rootView.addView(widgetView, layoutCoordinator.buildWidgetLayoutParams(isBottom, topInsetPx = navBarHeightPx))
         widgetRoot = widgetView
         navBarRoot = navBarView
+        applyNavBarActions()
 
         widgetFrom(widgetView)?.apply {
             setWidgetRootView(widgetView)
@@ -1587,14 +1872,7 @@ class RealNativeInputManager @Inject constructor(
 
         applyWindowChrome(widgetView, isBottom)
 
-        val enterStarted = startEnterAnimation(widgetView, isBottom)
-        if (!enterStarted) {
-            animator.applyLayoutTransitions(widgetView, isBottom)
-            onEnterComplete(widgetView)
-        }
-        // Stash so showNativeInput can avoid clearing isWidgetAnimating when the open slide
-        // finishes before the enter morph.
-        pendingEnterOwnsAnimating = enterStarted
+        beginEnter(widgetView, isBottom, opensOnDuckAi, lifecycleOwner)
 
         if (launch is DuckChatLaunch.ImageGeneration || textSelection != null || files.isNotEmpty()) {
             widgetView.doOnAttach {
@@ -1671,7 +1949,10 @@ class RealNativeInputManager @Inject constructor(
         widgetView.background = null
         layoutCoordinator.configureAutocompleteLayout(widgetView, isBottom)
         layoutCoordinator.configureContentOffset(widgetView, isBottom)
-        widgetView.post { layoutCoordinator.applyForcedBottomTranslation(widgetView, isBottom) }
+        // An input that opened at the composer already pinned itself to the bottom; this must not undo that.
+        widgetView.post {
+            layoutCoordinator.applyForcedBottomTranslation(widgetView, isBottom || (widgetRoot === widgetView && cardPlacement.isBottom))
+        }
     }
 
     private fun startEnterAnimation(widgetView: View, isBottom: Boolean): Boolean {
@@ -1731,6 +2012,10 @@ class RealNativeInputManager @Inject constructor(
         applyDeferredRootBackground(widgetView)
         layoutCoordinator.enableContentLayoutTransition()
         if (omnibarController.isDuckAiMode()) return
+        cardPlacementAfterEnter?.let { placement ->
+            cardPlacementAfterEnter = null
+            if (placement != cardPlacement) applyCardPlacement(widgetView, placement, animate = false)
+        }
         if (widgetView.isAttachedToWindow) {
             completeEnter(widgetView)
             return
@@ -1788,7 +2073,13 @@ class RealNativeInputManager @Inject constructor(
             onChatSuggestionDelete = { chatUrl ->
                 callbacks.onChatSuggestionDelete(chatUrl)
             },
-            onShowSuggestions = { chatAdapter ->
+            onShowSuggestions = show@{ chatAdapter ->
+                if (!pendingCardPlacement().showsChatSuggestions) {
+                    adapter?.let { if (autoCompleteList.adapter !== it) autoCompleteList.adapter = it }
+                    autoCompleteList.gone()
+                    focusedView?.gone()
+                    return@show
+                }
                 if (autoCompleteList.adapter === chatAdapter) {
                     // Force a fresh layout pass so the adapter behaviour
                     // doesn't leave the user scrolled to a stale position when
@@ -1892,11 +2183,19 @@ internal fun bindInputModeNavBar(
     onFire: () -> Unit,
     onTabs: () -> Unit,
     onBrowserMenu: () -> Unit,
+    onChats: () -> Unit = {},
 ) {
     navBarView.findViewById<View?>(R.id.inputModeWidgetNavBack)?.setOnClickListener { onBack() }
+    navBarView.findViewById<View?>(R.id.inputModeWidgetNavChats)?.setOnClickListener { onChats() }
     navBarView.findViewById<View?>(R.id.inputModeWidgetNavFire)?.setOnClickListener { onFire() }
     navBarView.findViewById<View?>(R.id.inputModeWidgetNavTabs)?.setOnClickListener { onTabs() }
     navBarView.findViewById<View?>(R.id.inputModeWidgetNavMenu)?.setOnClickListener { onBrowserMenu() }
+}
+
+internal fun applyInputNavBarActions(navBarView: View, actions: InputNavBarActions) {
+    navBarView.findViewById<View?>(R.id.inputModeWidgetNavChats)?.isVisible = actions.showsChats
+    navBarView.findViewById<View?>(R.id.inputModeWidgetNavFire)?.isVisible = actions.showsFire
+    navBarView.findViewById<View?>(R.id.inputModeWidgetNavMenu)?.isVisible = actions.showsMenu
 }
 
 internal data class VoiceButtonAvailability(
@@ -1963,10 +2262,14 @@ internal fun shouldShowInlineNavButtons(
 /**
  * Whether the input-mode nav bar should currently be on screen. It's shown for a browser-input session that
  * opened empty and stays shown until the user's first keystroke latches it off — the keyboard state does not
- * affect it, and once latched clearing the text won't bring it back. Duck.ai and contextual input never show it.
+ * affect it, and once latched clearing the text won't bring it back. [keepsNavBarWhileTyping] keeps it up past that
+ * keystroke for as long as it holds. Duck.ai and contextual input never show it.
  */
-internal fun shouldShowNavBar(isBrowserContext: Boolean, interactionLatched: Boolean): Boolean =
-    isBrowserContext && !interactionLatched
+internal fun shouldShowNavBar(
+    isBrowserContext: Boolean,
+    interactionLatched: Boolean,
+    keepsNavBarWhileTyping: Boolean = false,
+): Boolean = isBrowserContext && (!interactionLatched || keepsNavBarWhileTyping)
 
 /**
  * Whether a visibility change is needed. [currentShown] is null before the first apply, which always

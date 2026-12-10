@@ -41,6 +41,20 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:tint="?attr/daxColorPrimaryIcon" />
 
+    <!-- The Duck.ai chat's chats button, shown while the input stands in for a new chat (InputNavBarActions). -->
+    <ImageView
+        android:id="@+id/inputModeWidgetNavChats"
+        android:layout_width="@dimen/toolbarIcon"
+        android:layout_height="@dimen/toolbarIcon"
+        android:background="@drawable/selectable_item_rounded_corner_background"
+        android:contentDescription="@string/browserMenuChatHistory"
+        android:scaleType="center"
+        android:src="@drawable/ic_chats_24"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toEndOf="@id/inputModeWidgetNavBack"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- Fire/Tabs/Menu trio shared with the search-only inline row; see input_mode_nav_buttons. -->
     <include
         layout="@layout/input_mode_nav_buttons"

@@ -52,6 +52,7 @@ interface OmnibarState {
 }
 
 interface NativeInputOmnibarController : OmnibarState {
+    fun isNewTabMode(): Boolean
     fun show()
     fun hide()
     fun getText(): String
@@ -78,6 +79,8 @@ class RealNativeInputOmnibarController(
     override fun isDuckAiMode(): Boolean = omnibar.viewMode == DuckAI
 
     override fun isBrowserMode(): Boolean = omnibar.viewMode is Omnibar.ViewMode.Browser
+
+    override fun isNewTabMode(): Boolean = omnibar.viewMode == Omnibar.ViewMode.NewTab
 
     override fun isOmnibarBottom(): Boolean =
         omnibar.omnibarType == OmnibarType.SINGLE_BOTTOM

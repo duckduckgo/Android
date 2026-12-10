@@ -564,8 +564,24 @@ open class BrowserActivity : DuckDuckGoActivity() {
         }
     }
 
+    // The input can only take the keyboard back once the fire dialog has handed the window its focus again.
+    private var refocusInputOnWindowFocus = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && refocusInputOnWindowFocus) {
+            refocusInputOnWindowFocus = false
+            currentTab?.refocusNativeInputAfterReturnHatchBurn()
+        }
+    }
+
     private fun setupFireDialogListener() {
         supportFragmentManager.setFragmentResultListener(FireDialog.REQUEST_KEY, this) { _, bundle ->
+            refocusInputOnWindowFocus = refocusesInputAfterFireDialog(
+                event = bundle.getString(FireDialog.RESULT_KEY_EVENT),
+                origin = bundle.getString(FireDialog.RESULT_KEY_ORIGIN),
+                armed = refocusInputOnWindowFocus,
+            )
             when (bundle.getString(FireDialog.RESULT_KEY_EVENT)) {
                 FireDialog.EVENT_ON_SHOW -> {
                     currentTab?.onFireDialogVisibilityChanged(isVisible = true)
@@ -2388,4 +2404,18 @@ private class TabList : ArrayList<String>() {
         }
         return super.add(element)
     }
+}
+
+/**
+ * Whether the open input takes its focus back once the fire dialog is gone. A confirmed burn from the return hatch
+ * removes a tab behind the dialog, which takes the input's focus, whatever the outcome of the clearing. The dialog
+ * showing or being cancelled disarms it, so a later window-focus gain doesn't refocus the input.
+ */
+internal fun refocusesInputAfterFireDialog(event: String?, origin: String?, armed: Boolean): Boolean = when (event) {
+    FireDialog.EVENT_ON_SINGLE_TAB_CLEAR_COMPLETE,
+    FireDialog.EVENT_ON_SINGLE_TAB_CLEAR_FEATURE_NOT_SUPPORTED,
+    FireDialog.EVENT_ON_SINGLE_TAB_CLEAR_ERROR,
+    -> origin == ORIGIN_HATCH
+    FireDialog.EVENT_ON_SHOW, FireDialog.EVENT_ON_CANCEL -> false
+    else -> armed
 }

@@ -26,7 +26,7 @@ import android.provider.Settings
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
-import android.widget.LinearLayout
+import android.view.ViewGroup.MarginLayoutParams
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
@@ -36,6 +36,8 @@ import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.app.browser.HomeBackgroundLogo
 import com.duckduckgo.app.browser.databinding.ViewNewTabBinding
 import com.duckduckgo.app.browser.favicon.FaviconManager
+import com.duckduckgo.app.browser.nativeinput.RealNativeInputAnimator
+import com.duckduckgo.app.browser.nativeinput.ViewTreeInputCardPlacement
 import com.duckduckgo.app.browser.newtab.NewTabPageViewModel.Command
 import com.duckduckgo.app.browser.newtab.NewTabPageViewModel.Command.DismissMessage
 import com.duckduckgo.app.browser.newtab.NewTabPageViewModel.Command.LaunchAddWidget
@@ -95,7 +97,7 @@ class NewTabPageView @JvmOverloads constructor(
     defStyle: Int = 0,
     private val showLogo: Boolean = true,
     private val onHasContent: ((Boolean) -> Unit)? = null,
-) : LinearLayout(context, attrs, defStyle) {
+) : CardAnchoredLinearLayout(context, attrs, defStyle) {
 
     @Inject
     lateinit var globalActivityStarter: GlobalActivityStarter
@@ -157,6 +159,11 @@ class NewTabPageView @JvmOverloads constructor(
     private val conflatedCommandJob = ConflatedJob()
     private val conflatedNativeInputJob = ConflatedJob()
     private val conflatedChatModeJob = ConflatedJob()
+    private val conflatedCardPlacementJob = ConflatedJob()
+
+    // Whether the next change to favouritesYieldToDuckAi comes from a card slide, so it fades in step with it.
+    private var fadeNextFavouritesYield = false
+    private var renderedFavouritesYield: Boolean? = null
 
     private var lastSelectedMode: InputMode? = null
     private var logoAnimator: ValueAnimator? = null
@@ -195,6 +202,16 @@ class NewTabPageView @JvmOverloads constructor(
             .onEach { mode -> updateLogoForMode(mode) }
             .launchIn(findViewTreeLifecycleOwner()?.lifecycleScope!!)
 
+        ViewTreeInputCardPlacement.find(this)?.let { placement ->
+            conflatedCardPlacementJob += placement
+                .onEach { change ->
+                    fadeNextFavouritesYield = change.animate
+                    viewModel.onFavouritesYieldToDuckAi(!change.placement.showsFavorites)
+                    anchorToCard(change.placement.anchorsNewTabPageToCard, animate = change.animate)
+                }
+                .launchIn(findViewTreeLifecycleOwner()?.lifecycleScope!!)
+        }
+
         disableViewStateSaving()
     }
 
@@ -206,6 +223,8 @@ class NewTabPageView @JvmOverloads constructor(
         conflatedCommandJob.cancel()
         conflatedNativeInputJob.cancel()
         conflatedChatModeJob.cancel()
+        conflatedCardPlacementJob.cancel()
+        renderedFavouritesYield = null
         nextStepsSectionJob?.cancel()
         nextStepsSectionJob = null
         logoAnimator?.cancel()
@@ -249,6 +268,25 @@ class NewTabPageView @JvmOverloads constructor(
         private const val LOGO_ANIMATION_DURATION_MS = 350L
         private const val LOGO_MAX_FRAME = 15
     }
+
+    /**
+     * With the card at the bottom the sections next to the input stack upward from it, mirroring their top-down order:
+     * Indonesia message, AppTP, the message, next steps. The logo floats above them unless a message shares its cell.
+     */
+    override fun sectionsBottomUp(): List<View> = listOfNotNull(
+        binding.indonesiaNewTabSectionView,
+        binding.appTrackingProtectionStateView,
+        logoCell().takeIf { binding.messageCta.isVisible },
+        binding.nextStepsContainer,
+    )
+
+    override fun floatingLogo(): FloatingLogo? =
+        if (binding.messageCta.isVisible) null else FloatingLogo(cell = logoCell(), logo = binding.ddgLogo)
+
+    // The favourites cell is only on screen while it fades out, so it stays put rather than claiming space in the stack.
+    override fun pinnedToTop(): List<View> = listOf(binding.fireTabEmptyState.root, binding.focusedFavourites.parent as View)
+
+    private fun logoCell(): View = binding.ddgLogo.parent as View
 
     private fun disableViewStateSaving() {
         findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
@@ -313,9 +351,22 @@ class NewTabPageView @JvmOverloads constructor(
         binding.indonesiaNewTabSectionView.show()
         binding.appTrackingProtectionStateView.show()
 
+        val yieldChanged = renderedFavouritesYield != null && renderedFavouritesYield != viewState.favouritesYieldToDuckAi
+        val fadeForCard = yieldChanged && fadeNextFavouritesYield
+        renderedFavouritesYield = viewState.favouritesYieldToDuckAi
+
         if (viewState.shouldShowLogo) {
-            homeBackgroundLogo.showLogo()
-        } else {
+            if (fadeForCard) {
+                val wasHidden = !binding.ddgLogo.isVisible
+                homeBackgroundLogo.showLogo()
+                if (wasHidden) binding.ddgLogo.alpha = 0f
+                binding.ddgLogo.fadeIn()
+            } else if (ViewFade.target(binding.ddgLogo) != 1f) {
+                homeBackgroundLogo.showLogo()
+            }
+        } else if (fadeForCard && binding.ddgLogo.isVisible) {
+            binding.ddgLogo.fadeOut { if (!viewModel.viewState.value.shouldShowLogo) homeBackgroundLogo.hideLogo() }
+        } else if (ViewFade.target(binding.ddgLogo) != 0f) {
             homeBackgroundLogo.hideLogo()
         }
         if (viewState.showNextSteps) {
@@ -332,11 +383,35 @@ class NewTabPageView @JvmOverloads constructor(
             }
         }
 
-        if (viewState.favourites.isNullOrEmpty()) {
-            binding.focusedFavourites.gone()
-        } else {
-            binding.focusedFavourites.show()
+        when {
+            fadeForCard && viewState.showFavourites -> binding.focusedFavourites.fadeIn()
+            fadeForCard && binding.focusedFavourites.isVisible -> binding.focusedFavourites.fadeOut {
+                if (!viewModel.viewState.value.showFavourites) binding.focusedFavourites.gone()
+            }
+            viewState.showFavourites -> binding.focusedFavourites.settle(visible = true)
+            else -> binding.focusedFavourites.settle(visible = false)
         }
+    }
+
+    // Matched to the card slide, so the favourites and the Duck.ai logo trade places as the card moves.
+    private fun View.fadeIn() {
+        if (!isVisible) ViewFade.snap(this, 0f)
+        show()
+        ViewFade.fadeTo(this, alpha = 1f, durationMs = RealNativeInputAnimator.ANIMATION_DURATION_MS, interpolator = ViewFade.EASED)
+    }
+
+    private fun View.fadeOut(onHidden: () -> Unit) {
+        ViewFade.fadeTo(this, alpha = 0f, durationMs = RealNativeInputAnimator.ANIMATION_DURATION_MS, interpolator = ViewFade.EASED) {
+            onHidden()
+            alpha = 1f
+        }
+    }
+
+    private fun View.settle(visible: Boolean) {
+        // A re-render mid-fade (new favourites, a message) lets a fade already heading there finish.
+        if (ViewFade.target(this) == if (visible) 1f else 0f) return
+        ViewFade.snap(this, 1f)
+        if (visible) show() else gone()
     }
 
     private fun processCommands(command: Command) {

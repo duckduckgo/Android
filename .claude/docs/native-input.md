@@ -149,6 +149,19 @@ routes a tap to the native input. The flags below gate Duck.ai-side integrations
 | `aiChat.nativePromptEditing` | Edit-message screen. |
 | `aiChat.nativeInputNavBar` | Persistent nav bar above the top omnibar input. |
 | `pluginPointNativeInput` + each plugin `featureName` | Individual controls (remote kill switches). |
+| `duckAiNtpToggleAnimation` (`:app`, default off) + sub-flag `enterInsertsNewline` | The browser input moving down to the Duck.ai composer's place under a top address bar; see [Input at the Duck.ai composer](#input-at-the-duckai-composer). |
+
+## Input at the Duck.ai composer
+
+Behind `duckAiNtpToggleAnimation`, picking Duck.ai in the browser input under a top address bar moves the input card down to where the Duck.ai chat composer sits; picking Search moves it back. Bottom and split bars, Duck.ai chats and the configurable New Tab Page are not covered.
+
+- **Placement model.** `inputCardPlacement` in `InputCardPlacement.kt` is the one rule for where the card rests (`ADDRESS_BAR` / `DUCK_AI_COMPOSER`); its properties decide suggestions, favourites, anchoring, the nav bar's actions (`inputNavBarActions`) and whether typing keeps the nav bar. `NativeInputManager.applyCardPlacement` applies it; `ViewTreeInputCardPlacement` tells the New Tab Page.
+- **Anchoring.** At the composer the New Tab Page sections stack bottom-up off the card (`NativeInputLayoutCoordinator.anchorNewTabPageToCard`, `BottomUpLinearLayout`, `CardAnchoredLinearLayout`) with the same gaps as at the top; the Duck.ai logo floats in the free space above. Over a page the tab's New Tab Page content is built once and shown only while the card is down.
+- **Motion.** Only the card slides (`CardSlide.kt`, following its resting place); sections, hatch and logo jump to their new places behind a fade (`PlacementFade`). An input that opens on Duck.ai appears at the composer without the address-bar morph.
+- **Nav bar.** On the New Tab Page with the card down, the top bar shows back, chats and tabs (`onChatsPressed`, pixel `m_aichat_ntp_input_chats_button_tapped`) and stays up while typing.
+- **Keyboard.** By default the field keeps the address bar's setup at the composer (Enter submits, `setBottomPlacementIsVisualOnly`); with `enterInsertsNewline` it takes the bottom bar's (Enter inserts a newline, the card's button sends).
+- **Back and close.** Back from the composer (arrow, or system back, which the field takes before the keyboard through `setBackBeforeKeyboardHandler`) slides the card up, then closes as from the top.
+- **Widget growth, and why.** The placement needs the widget to tell a toggle tap from a selection made in code (`selectingTabInCode`, the `animate` argument), to let the host take back before the keyboard closes (`setBackBeforeKeyboardHandler`), to keep the address bar's Enter at a bottom it only shows (`setBottomPlacementIsVisualOnly`, `appliedBottomEnterBehaviour`), and to keep its padding when the card is restyled for a new position (`setOmnibarPosition`). None of these can live outside the widget: they read or change its own field, toggle or padding.
 
 ## Testing
 
