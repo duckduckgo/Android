@@ -16,6 +16,8 @@
 
 package com.duckduckgo.browser.api
 
+import android.app.Activity
+
 /**
  * Implement this interface and contribute it as a multibinding if you want to get callbacks
  * about the lifecycle of the DDG Browser application.
@@ -26,6 +28,12 @@ interface BrowserLifecycleObserver {
      * [isFreshLaunch] will be `true` if it is a fresh launch, `false` otherwise
      */
     fun onOpen(isFreshLaunch: Boolean) {}
+
+    /**
+     * Called once when the application is opened. [openedBy] is the activity whose start opened it.
+     * The default calls [onOpen] without [openedBy], so observers that don't need it can keep overriding that one.
+     */
+    fun onOpen(isFreshLaunch: Boolean, openedBy: Activity) = onOpen(isFreshLaunch)
 
     /**
      * Called every time the application is foregrounded

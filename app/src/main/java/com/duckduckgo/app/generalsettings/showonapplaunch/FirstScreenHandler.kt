@@ -16,6 +16,7 @@
 
 package com.duckduckgo.app.generalsettings.showonapplaunch
 
+import android.app.Activity
 import androidx.core.net.toUri
 import com.duckduckgo.app.browser.DuckDuckGoUrlDetector
 import com.duckduckgo.app.browser.autofill.SystemAutofillEngagement
@@ -31,6 +32,7 @@ import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.api.BrowserLifecycleObserver
+import com.duckduckgo.browser.api.SkipsLaunchLanding
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browser.ui.newtab.hatch.NewTabReturnHatchFeature
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -86,6 +88,14 @@ class FirstScreenHandlerImpl @Inject constructor(
         get() = tabRepositoryProvider.forMode(browserModeStateHolder.currentMode.value)
 
     override fun onOpen(isFreshLaunch: Boolean) {
+        handleOpen(isFreshLaunch, skipLanding = false)
+    }
+
+    override fun onOpen(isFreshLaunch: Boolean, openedBy: Activity) {
+        handleOpen(isFreshLaunch, skipLanding = openedBy is SkipsLaunchLanding)
+    }
+
+    private fun handleOpen(isFreshLaunch: Boolean, skipLanding: Boolean) {
         // A programmatic mode switch recreates BrowserActivity, which fires onClose+onOpen as if the
         // app reopened. Skip launch handling for that recreate so it doesn't add a spurious NTP that
         // clobbers the action carried across the switch (e.g. the escape hatch's OpenExistingTab).
@@ -101,7 +111,8 @@ class FirstScreenHandlerImpl @Inject constructor(
         // is correct without a fresh trigger. Setting pendingAfterIdle here would leak — no
         // onNtpShown fires (same NTP tab), and the next user action that DOES show an NTP
         // (e.g. opening a new tab manually) would incorrectly consume the stale pending flag.
-        val preAppliedFreshNtpTreatment = if (isFreshLaunch &&
+        val preAppliedFreshNtpTreatment = if (!skipLanding &&
+            isFreshLaunch &&
             androidBrowserConfigFeature.showNTPAfterIdleReturn().isEnabled() &&
             computeWasIdle() &&
             isCurrentSelectedTabNtp()
@@ -114,6 +125,7 @@ class FirstScreenHandlerImpl @Inject constructor(
 
         // BrowserActivity's first frame runs before the async landing below, so the hold must be set here.
         if (
+            !skipLanding &&
             androidBrowserConfigFeature.showNTPAfterIdleReturn().isEnabled() &&
             newTabReturnHatchFeature.idleReturnFirstFrameHold().isEnabled() &&
             computeWasIdle()
@@ -130,7 +142,7 @@ class FirstScreenHandlerImpl @Inject constructor(
                 // (e.g. GeneralSettings) don't fall back to LastOpenedTab before the
                 // after-inactivity flow has had a chance to run.
                 ensureNewUserDefault()
-                handleFirstScreen(isFreshLaunch, preAppliedFreshNtpTreatment)
+                handleFirstScreen(isFreshLaunch, preAppliedFreshNtpTreatment, skipLanding)
             } finally {
                 idleReturnLandingGate.resolve()
             }
@@ -165,13 +177,14 @@ class FirstScreenHandlerImpl @Inject constructor(
     private suspend fun handleFirstScreen(
         isFreshLaunch: Boolean,
         preAppliedFreshNtpTreatment: AfterIdleTreatment?,
+        skipLanding: Boolean,
     ): ReturnSessionLandingResult {
         val currentMode = browserModeStateHolder.currentMode.value
         if (androidBrowserConfigFeature.showNTPAfterIdleReturn().isEnabled()) {
             val lastBackgrounded = settingsDataStore.lastSessionBackgroundTimestamp
             val wasIdle = computeWasIdle()
             if (lastBackgrounded == 0L || wasIdle) {
-                if (isVoiceSessionActiveOnCurrentTab() || isActiveTabCustomTab()) {
+                if (skipLanding || isVoiceSessionActiveOnCurrentTab() || isActiveTabCustomTab()) {
                     return resolveCurrentLanding(currentMode)
                 }
 
@@ -189,7 +202,7 @@ class FirstScreenHandlerImpl @Inject constructor(
                 return resolveReturnLanding(result = result, fallbackTreatment = fallbackTreatment)
             }
         } else if (isFreshLaunch && showOnAppLaunchFeature.self().isEnabled()) {
-            if (isVoiceSessionActiveOnCurrentTab()) {
+            if (skipLanding || isVoiceSessionActiveOnCurrentTab()) {
                 return resolveCurrentLanding(currentMode)
             }
             return resolveReturnLanding(showOnAppLaunchOptionHandler.handleAppLaunchOption(currentMode))

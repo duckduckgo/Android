@@ -16,6 +16,7 @@
 
 package com.duckduckgo.app.generalsettings.showonapplaunch
 
+import android.app.Activity
 import androidx.lifecycle.MutableLiveData
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.browser.DuckDuckGoUrlDetector
@@ -32,6 +33,7 @@ import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
+import com.duckduckgo.browser.api.SkipsLaunchLanding
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browser.ui.newtab.hatch.NewTabReturnHatchFeature
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -721,6 +723,66 @@ class FirstScreenHandlerImplTest {
         verifyNoInteractions(showOnAppLaunchOptionHandler)
         verify(showOnAppLaunchToggle, never()).isEnabled()
     }
+
+    // --- Opened by an activity that skips the launch landing ---
+
+    @Test
+    fun whenIdleReturnOpenedByLandingSkippingActivityThenKeepsCurrentLandingAndReportsIt() = runTest {
+        givenIdleReturn()
+        whenever(duckChat.isDuckChatUrl(any())).thenReturn(true)
+        val chatTab = TabEntity(tabId = "tab-1", url = "https://duck.ai/chat?chatID=chat-a")
+        whenever(tabRepository.getSelectedTab()).thenReturn(chatTab)
+
+        testee.onOpen(isFreshLaunch = false, openedBy = LandingSkippingActivity())
+
+        assertEquals(IdleReturnLandingGate.State.Open, idleReturnLandingGate.state)
+        testScope.testScheduler.advanceUntilIdle()
+        verifyNoInteractions(showOnAppLaunchOptionHandler)
+        verify(returnSessionLandingListener).onReturnLandingResolved(
+            ReturnSessionLandingResult(afterIdle = false, landing = ReturnSessionLanding.DUCK_AI),
+        )
+        verify(duckAiSessionCallback).onLaunchLandingResolved("tab-1", "https://duck.ai/chat?chatID=chat-a")
+        assertEquals(IdleReturnLandingGate.State.Open, idleReturnLandingGate.state)
+    }
+
+    @Test
+    fun whenFreshIdleLaunchOnNtpOpenedByLandingSkippingActivityThenNtpAfterIdleIsNotApplied() = runTest {
+        givenIdleReturn()
+        liveSelectedTab.value = TabEntity(tabId = "ntp", url = null)
+
+        testee.onOpen(isFreshLaunch = true, openedBy = LandingSkippingActivity())
+        testScope.testScheduler.advanceUntilIdle()
+
+        verify(ntpAfterIdleManager, never()).onIdleReturnTriggered()
+        verifyNoInteractions(showOnAppLaunchOptionHandler)
+    }
+
+    @Test
+    fun whenFreshLaunchWithShowOnAppLaunchOpenedByLandingSkippingActivityThenShowOnLaunchIsNotApplied() = runTest {
+        whenever(idleReturnToggle.isEnabled()).thenReturn(false)
+        whenever(showOnAppLaunchToggle.isEnabled()).thenReturn(true)
+
+        testee.onOpen(isFreshLaunch = true, openedBy = LandingSkippingActivity())
+        testScope.testScheduler.advanceUntilIdle()
+
+        verifyNoInteractions(showOnAppLaunchOptionHandler)
+        verify(duckAiSessionCallback).onLaunchLandingResolved(null, null)
+    }
+
+    @Test
+    fun whenIdleReturnOpenedByAnotherActivityThenAppliesLaunchLanding() = runTest {
+        givenIdleReturn()
+        whenever(showOnAppLaunchOptionHandler.handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR))
+            .doSuspendableAnswer { awaitCancellation() }
+
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity())
+
+        assertEquals(IdleReturnLandingGate.State.Pending, idleReturnLandingGate.state)
+        testScope.testScheduler.runCurrent()
+        verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
+    }
+
+    private class LandingSkippingActivity : Activity(), SkipsLaunchLanding
 
     // --- Voice session active (idle return path) ---
 
