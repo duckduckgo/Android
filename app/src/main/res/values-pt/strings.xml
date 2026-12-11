@@ -1044,4 +1044,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[O certificado deste servidor é inválido. Podes estar a ligar a um servidor que finge ser <b>%1$s</b>, o que pode colocar as tuas informações confidenciais em risco.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Queres dizer <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Esta página está a demorar demasiado tempo a carregar.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Adiciona um atalho ao YouTube sem anúncios</string>
+    <string name="youTubeShortcutPromptDescription">O nosso atalho do ecrã inicial leva-te diretamente ao YouTube para veres vídeos sem anúncios no DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Adicionar atalho ao ecrã inicial</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Não, obrigado</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Os anúncios do YouTube já te cansam?</string>
+    <string name="youTubeShortcutNotificationDescription">Adiciona um atalho ao ecrã inicial para veres o YouTube sem anúncios no DuckDuckGo.</string>
 </resources>
