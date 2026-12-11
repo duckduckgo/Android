@@ -48,7 +48,6 @@ dependencies {
     implementation project(':history-api')
     implementation project(':js-messaging-api')
     implementation project(':navigation-api')
-    implementation project(':new-tab-page-api')
     implementation project(':onboarding-api')
     implementation project(':privacy-config-api')
     implementation project(':remote-messaging-api')

@@ -33,7 +33,6 @@ dependencies {
     implementation project(':feature-toggles-api')
     implementation project(':feature-toggles-internal-api')
     implementation project(':privacy-config-api')
-    implementation project(':statistics-api')
     implementation project(':user-agent-api')
     implementation project(':user-agent-store')
     implementation "com.squareup.logcat:logcat:_"
@@ -46,10 +45,7 @@ dependencies {
     implementation Google.android.material
     implementation Square.retrofit2.converter.moshi
 
-    testImplementation project(':app-build-config-api')
     testImplementation project(':common-test')
-    testImplementation project(':feature-toggles-test')
-    testImplementation project(':privacy-config-api')
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.archCore.testing
     testImplementation AndroidX.room.testing

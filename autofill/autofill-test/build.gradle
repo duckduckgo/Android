@@ -22,6 +22,7 @@ apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
 dependencies {
     api project(path: ':autofill-api')
+
     implementation project(':feature-toggles-api')
     implementation project(':feature-toggles-internal-api')
     implementation AndroidX.appCompat

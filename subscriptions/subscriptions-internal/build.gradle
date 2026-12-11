@@ -27,7 +27,6 @@ android {
 }
 
 dependencies {
-    implementation project(':app-build-config-api')
     implementation project(':codegen-annotations')
     implementation project(':common-utils')
     implementation project(':data-store-api')
@@ -49,7 +48,6 @@ dependencies {
     implementation Square.moshi
     implementation Square.okHttp3.okHttp
 
-    testImplementation project(path: ':common-test')
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation Testing.junit4
 

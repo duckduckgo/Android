@@ -16,8 +16,6 @@ kotlin {
 }
 
 dependencies {
-    implementation project(path: ':codegen-annotations')
-    implementation project(':feature-toggles-api')
     implementation "com.google.auto.service:auto-service-annotations:1.1.0"
     implementation "com.google.devtools.ksp:symbol-processing-api:_"
     implementation "com.squareup:kotlinpoet:1.11.0"

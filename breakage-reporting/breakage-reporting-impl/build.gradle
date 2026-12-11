@@ -27,13 +27,10 @@ android {
 }
 
 dependencies {
-    implementation project(path: ':app-build-config-api')
-    implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
     implementation project(path: ':content-scope-scripts-api')
     implementation project(path: ':data-store-api')
     implementation project(path: ':di')
-    implementation project(path: ':feature-toggles-api')
     implementation project(path: ':js-messaging-api')
     implementation project(path: ':privacy-config-api')
     implementation "com.squareup.logcat:logcat:_"

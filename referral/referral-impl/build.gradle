@@ -58,15 +58,15 @@ dependencies {
     implementation project(':privacy-config-api')
     implementation project(':referral-api')
     implementation project(':statistics-api')
-    implementation project(':test-seeder-api')
     implementation project(':verified-installation-api')
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.core.ktx
     implementation KotlinX.coroutines.core
 
+    internalImplementation project(':test-seeder-api')
+
     playImplementation("com.android.installreferrer:installreferrer:_")
 
-    testImplementation project(':common-test')
     testImplementation "androidx.test:runner:_"
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.test.ext.junit
