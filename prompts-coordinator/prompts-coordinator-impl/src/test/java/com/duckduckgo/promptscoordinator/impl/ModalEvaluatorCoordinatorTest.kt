@@ -16,10 +16,18 @@
 
 package com.duckduckgo.promptscoordinator.impl
 
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.LifecycleOwner
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.customtabs.api.CustomTabDetector
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
+import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.promptscoordinator.api.ModalEvaluator
 import com.duckduckgo.promptscoordinator.api.ModalTrigger
 import com.duckduckgo.promptscoordinator.api.PromptExposureReporter
@@ -27,9 +35,11 @@ import com.duckduckgo.promptscoordinator.api.PromptType
 import com.duckduckgo.promptscoordinator.api.PromptsCoordinator
 import com.duckduckgo.promptscoordinator.impl.store.ModalEvaluatorCompletionStore
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -37,7 +47,11 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
+import org.robolectric.Robolectric
+import org.robolectric.android.controller.ActivityController
+import java.util.concurrent.TimeUnit
 
+@RunWith(AndroidJUnit4::class)
 class ModalEvaluatorCoordinatorTest {
 
     @get:Rule
@@ -49,6 +63,11 @@ class ModalEvaluatorCoordinatorTest {
     private val mockPromptsCoordinator: PromptsCoordinator = mock()
     private val mockPromptExposureReporter: PromptExposureReporter = mock()
     private val mockCustomTabDetector: CustomTabDetector = mock()
+    private val application: Application = ApplicationProvider.getApplicationContext()
+    private val clock = FakeCurrentTimeProvider()
+    private val arrivalClassifier = ForegroundArrivalClassifier(clock)
+    private val feature = FakeFeatureToggleFactory.create(PromptsCoordinatorFeature::class.java)
+    private lateinit var activity: ActivityController<ComponentActivity>
 
     private lateinit var testee: ModalEvaluatorCoordinator
 
@@ -64,7 +83,15 @@ class ModalEvaluatorCoordinatorTest {
             dispatchers = coroutinesTestRule.testDispatcherProvider,
             promptExposureReporter = mockPromptExposureReporter,
             customTabDetector = mockCustomTabDetector,
+            foregroundArrivalClassifier = arrivalClassifier,
+            promptsCoordinatorFeature = feature,
         )
+        application.registerActivityLifecycleCallbacks(arrivalClassifier)
+    }
+
+    @After
+    fun tearDown() {
+        application.unregisterActivityLifecycleCallbacks(arrivalClassifier)
     }
 
     @Test
@@ -248,6 +275,7 @@ class ModalEvaluatorCoordinatorTest {
         val appResumeEvaluator = createMockEvaluator("resume", 1, ModalEvaluator.EvaluationResult.Skipped, ModalTrigger.APP_RESUME)
         val ntpEvaluator = createMockEvaluator("ntp", 2, ModalEvaluator.EvaluationResult.Skipped, ModalTrigger.NTP_RENDER)
         whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(appResumeEvaluator, ntpEvaluator))
+        openActivity(launcherIntent())
 
         testee.onNewTabPageShown()
         coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
@@ -261,6 +289,7 @@ class ModalEvaluatorCoordinatorTest {
         whenever(mockCompletionStore.isBlockedBy24HourWindow()).thenReturn(true)
         val ntpEvaluator = createMockEvaluator("ntp", 1, ModalEvaluator.EvaluationResult.ModalShown, ModalTrigger.NTP_RENDER)
         whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(ntpEvaluator))
+        openActivity(launcherIntent())
 
         testee.onNewTabPageShown()
         coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
@@ -368,18 +397,204 @@ class ModalEvaluatorCoordinatorTest {
         whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(mockEvaluator))
         bringAppToForeground()
 
-        testee.onPause(mockLifecycleOwner)
-        testee.onStop(mockLifecycleOwner)
-        bringAppToForeground()
+        leaveApp()
+        returnToApp()
 
         verify(mockEvaluator, times(2)).evaluate()
     }
 
-    private fun bringAppToForeground() {
+    @Test
+    fun whenOpenedWithALinkThenNoEvaluatorIsCalledAndNothingIsClaimed() = runTest {
+        whenever(mockPromptsCoordinator.isEnabled()).thenReturn(true)
+        whenever(mockPromptsCoordinator.tryClaim(PromptType.MODAL)).thenReturn(true)
+        val evaluator = createMockEvaluator("test", 1, ModalEvaluator.EvaluationResult.ModalShown)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(evaluator))
+
+        bringAppToForeground(linkIntent())
+
+        verify(evaluator, never()).evaluate()
+        verify(mockPromptsCoordinator, never()).tryClaim(PromptType.MODAL)
+        verify(mockCompletionStore, never()).recordCompletion()
+    }
+
+    @Test
+    fun whenAppReturnsWithAnIntentDeliveredAfterTheProcessStartedThenNoEvaluatorIsCalled() = runTest {
+        whenever(mockPromptsCoordinator.isEnabled()).thenReturn(true)
+        whenever(mockPromptsCoordinator.tryClaim(PromptType.MODAL)).thenReturn(true)
+        val evaluator = createMockEvaluator("test", 1, ModalEvaluator.EvaluationResult.Skipped)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(evaluator))
+        bringAppToForeground()
+
+        leaveApp()
+        returnToApp(newIntent = linkIntent())
+
+        verify(evaluator, times(1)).evaluate()
+        verify(mockPromptsCoordinator, times(1)).tryClaim(PromptType.MODAL)
+    }
+
+    @Test
+    fun whenAppLeavesTheForegroundBeforeTheArrivalSettlesThenNoEvaluatorIsCalled() = runTest {
+        whenever(mockCompletionStore.isBlockedBy24HourWindow()).thenReturn(false)
+        val evaluator = createMockEvaluator("test", 1, ModalEvaluator.EvaluationResult.Skipped)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(evaluator))
+
+        testee.onStart(mockLifecycleOwner)
+        coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
+        stopProcess()
+        coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(evaluator, never()).evaluate()
+    }
+
+    @Test
+    fun whenSkippingOnIntentLaunchIsDisabledThenEvaluatorsAreCalledForALink() = runTest {
+        feature.skipPromptsOnIntentLaunch().setRawStoredState(Toggle.State(false))
+        whenever(mockCompletionStore.isBlockedBy24HourWindow()).thenReturn(false)
+        val evaluator = createMockEvaluator("test", 1, ModalEvaluator.EvaluationResult.Skipped)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(evaluator))
+
+        bringAppToForeground(linkIntent())
+
+        verify(evaluator).evaluate()
+    }
+
+    @Test
+    fun whenBothArrivalSkipsAreDisabledThenEvaluatorsAreCalledWithoutWaitingForTheArrival() = runTest {
+        feature.skipPromptsOnIntentLaunch().setRawStoredState(Toggle.State(false))
+        feature.skipPromptsOnQuickReturn().setRawStoredState(Toggle.State(false))
+        whenever(mockCompletionStore.isBlockedBy24HourWindow()).thenReturn(false)
+        val evaluator = createMockEvaluator("test", 1, ModalEvaluator.EvaluationResult.Skipped)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(evaluator))
+
+        testee.onStart(mockLifecycleOwner)
+        coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(evaluator).evaluate()
+    }
+
+    @Test
+    fun whenAppReturnsWithinThirtyMinutesThenNoEvaluatorIsCalledAndNothingIsClaimed() = runTest {
+        whenever(mockPromptsCoordinator.isEnabled()).thenReturn(true)
+        whenever(mockPromptsCoordinator.tryClaim(PromptType.MODAL)).thenReturn(true)
+        val evaluator = createMockEvaluator("test", 1, ModalEvaluator.EvaluationResult.Skipped)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(evaluator))
+        bringAppToForeground()
+
+        leaveApp()
+        returnToApp(timeAwayMillis = TimeUnit.MINUTES.toMillis(29))
+
+        verify(evaluator, times(1)).evaluate()
+        verify(mockPromptsCoordinator, times(1)).tryClaim(PromptType.MODAL)
+    }
+
+    @Test
+    fun whenAppReturnsAfterThirtyMinutesThenEvaluatorsAreCalled() = runTest {
+        whenever(mockCompletionStore.isBlockedBy24HourWindow()).thenReturn(false)
+        val evaluator = createMockEvaluator("test", 1, ModalEvaluator.EvaluationResult.Skipped)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(evaluator))
+        bringAppToForeground()
+
+        leaveApp()
+        returnToApp(timeAwayMillis = TimeUnit.MINUTES.toMillis(30))
+
+        verify(evaluator, times(2)).evaluate()
+    }
+
+    @Test
+    fun whenRemoteConfigSetsAShorterMinimumTimeAwayThenItIsUsed() = runTest {
+        feature.skipPromptsOnQuickReturn().setRawStoredState(Toggle.State(enable = true, settings = """{"minTimeAwaySeconds": 30}"""))
+        whenever(mockCompletionStore.isBlockedBy24HourWindow()).thenReturn(false)
+        val evaluator = createMockEvaluator("test", 1, ModalEvaluator.EvaluationResult.Skipped)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(evaluator))
+        bringAppToForeground()
+
+        leaveApp()
+        returnToApp(timeAwayMillis = TimeUnit.MINUTES.toMillis(1))
+
+        verify(evaluator, times(2)).evaluate()
+    }
+
+    @Test
+    fun whenSkippingOnQuickReturnIsDisabledThenEvaluatorsAreCalledOnAQuickReturn() = runTest {
+        feature.skipPromptsOnQuickReturn().setRawStoredState(Toggle.State(false))
+        whenever(mockCompletionStore.isBlockedBy24HourWindow()).thenReturn(false)
+        val evaluator = createMockEvaluator("test", 1, ModalEvaluator.EvaluationResult.Skipped)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(evaluator))
+        bringAppToForeground()
+
+        leaveApp()
+        returnToApp(timeAwayMillis = 0)
+
+        verify(evaluator, times(2)).evaluate()
+    }
+
+    @Test
+    fun whenNewTabPageShownAfterAQuickReturnThenNoEvaluatorIsCalled() = runTest {
+        whenever(mockCompletionStore.isBlockedBy24HourWindow()).thenReturn(false)
+        val ntpEvaluator = createMockEvaluator("ntp", 1, ModalEvaluator.EvaluationResult.Skipped, ModalTrigger.NTP_RENDER)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(ntpEvaluator))
+        bringAppToForeground()
+        leaveApp()
+        returnToApp(timeAwayMillis = TimeUnit.SECONDS.toMillis(30))
+
+        testee.onNewTabPageShown()
+        coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(ntpEvaluator, never()).evaluate()
+    }
+
+    @Test
+    fun whenNewTabPageShownAfterOpeningWithALinkThenNoEvaluatorIsCalled() = runTest {
+        whenever(mockCompletionStore.isBlockedBy24HourWindow()).thenReturn(false)
+        val ntpEvaluator = createMockEvaluator("ntp", 1, ModalEvaluator.EvaluationResult.ModalShown, ModalTrigger.NTP_RENDER)
+        whenever(mockPluginPoint.getPlugins()).thenReturn(listOf(ntpEvaluator))
+        openActivity(linkIntent())
+
+        testee.onNewTabPageShown()
+        coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
+
+        verify(ntpEvaluator, never()).evaluate()
+    }
+
+    private fun openActivity(intent: Intent) {
+        activity = Robolectric.buildActivity(ComponentActivity::class.java, intent).create().start().resume()
+    }
+
+    private fun bringAppToForeground(intent: Intent = launcherIntent()) {
+        openActivity(intent)
         testee.onStart(mockLifecycleOwner)
         testee.onResume(mockLifecycleOwner)
         coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
     }
+
+    private fun returnToApp(
+        newIntent: Intent? = null,
+        timeAwayMillis: Long = TimeUnit.MINUTES.toMillis(60),
+    ) {
+        clock.elapsedRealtimeMillis += timeAwayMillis
+        activity.start()
+        testee.onStart(mockLifecycleOwner)
+        coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
+        newIntent?.let { activity.newIntent(it) }
+        activity.resume()
+        testee.onResume(mockLifecycleOwner)
+        coroutinesTestRule.testScope.testScheduler.advanceUntilIdle()
+    }
+
+    private fun leaveApp() {
+        activity.pause().stop()
+        testee.onPause(mockLifecycleOwner)
+        stopProcess()
+    }
+
+    private fun stopProcess() {
+        arrivalClassifier.onStop(mockLifecycleOwner)
+        testee.onStop(mockLifecycleOwner)
+    }
+
+    private fun launcherIntent() = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+
+    private fun linkIntent() = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
 
     private suspend fun createMockEvaluator(
         id: String,

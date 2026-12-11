@@ -143,6 +143,7 @@ class RealPlayBillingManager @Inject constructor(
     private val subscriptionUndoCancellationWideEvent: SubscriptionUndoCancellationWideEvent,
     private val subscriptionsFeature: Lazy<SubscriptionsFeature>,
     @IsMainProcess private val isMainProcess: Boolean,
+    private val playProductsUnavailableReporter: PlayProductsUnavailableReporter,
 ) : PlayBillingManager, MainProcessLifecycleObserver {
 
     private val connectionMutex = Mutex()
@@ -188,7 +189,7 @@ class RealPlayBillingManager @Inject constructor(
         if (connectionJob?.isActive == true) return
 
         connectionJob = coroutineScope.launch(dispatcherProvider.io()) {
-            connect(
+            val result = connect(
                 retryPolicy = RetryPolicy(
                     retryCount = 5,
                     initialDelay = 1.seconds,
@@ -196,37 +197,49 @@ class RealPlayBillingManager @Inject constructor(
                     delayIncrementFactor = 4.0,
                 ),
             )
+            if (result is Failure) {
+                reportIfNoProducts(PlayProductsUnavailableReason.fromConnectError(result.billingError))
+            }
         }
     }
 
-    private suspend fun connect(retryPolicy: RetryPolicy? = null) = retry(retryPolicy) {
-        connectionMutex.withLock {
-            if (billingClient.ready) return@withLock true
-
-            val result = billingClient.connect(
-                purchasesListener = { result -> onPurchasesUpdated(result) },
-                disconnectionListener = { onBillingClientDisconnected() },
-            )
-
-            when (result) {
-                Success -> {
-                    loadProducts()
-                    loadPurchases()
-                    true // success, don't retry
+    /** Returns the last attempt's result: Success when the client is connected, even if an earlier attempt failed. */
+    private suspend fun connect(retryPolicy: RetryPolicy? = null): BillingInitResult {
+        var lastResult: BillingInitResult = Success
+        retry(retryPolicy) {
+            connectionMutex.withLock {
+                if (billingClient.ready) {
+                    lastResult = Success
+                    return@withLock true
                 }
 
-                is Failure -> {
-                    logcat { "Service error" }
-                    val recoverable = result.billingError in EnumSet.of(
-                        ERROR,
-                        SERVICE_DISCONNECTED,
-                        SERVICE_UNAVAILABLE,
-                        NETWORK_ERROR,
-                    )
-                    !recoverable // complete without retry if error is not recoverable
+                val result = billingClient.connect(
+                    purchasesListener = { result -> onPurchasesUpdated(result) },
+                    disconnectionListener = { onBillingClientDisconnected() },
+                )
+                lastResult = result
+
+                when (result) {
+                    Success -> {
+                        loadProducts()
+                        loadPurchases()
+                        true // success, don't retry
+                    }
+
+                    is Failure -> {
+                        logcat { "Service error" }
+                        val recoverable = result.billingError in EnumSet.of(
+                            ERROR,
+                            SERVICE_DISCONNECTED,
+                            SERVICE_UNAVAILABLE,
+                            NETWORK_ERROR,
+                        )
+                        !recoverable // complete without retry if error is not recoverable
+                    }
                 }
             }
         }
+        return lastResult
     }
 
     override suspend fun launchBillingFlow(
@@ -462,17 +475,23 @@ class RealPlayBillingManager @Inject constructor(
         when (val result = billingClient.getSubscriptions(LIST_OF_PRODUCTS)) {
             is SubscriptionsResult.Success -> {
                 lastLoadProductsOutcome = LastLoadProductsOutcome.Success(result.products.size)
+                _products.value = result.products
                 if (result.products.isEmpty()) {
                     logcat { "No products found" }
+                    reportIfNoProducts(PlayProductsUnavailableReason.NO_PRODUCTS)
                 }
-                _products.value = result.products
             }
 
             is SubscriptionsResult.Failure -> {
                 lastLoadProductsOutcome = LastLoadProductsOutcome.Failure(result.billingError.toString())
                 logcat { "onProductDetailsResponse: ${result.billingError} ${result.debugMessage}" }
+                reportIfNoProducts(PlayProductsUnavailableReason.QUERY_FAILED)
             }
         }
+    }
+
+    private suspend fun reportIfNoProducts(reason: PlayProductsUnavailableReason) {
+        if (products.isEmpty()) playProductsUnavailableReporter.report(reason)
     }
 
     private suspend fun loadPurchases() {

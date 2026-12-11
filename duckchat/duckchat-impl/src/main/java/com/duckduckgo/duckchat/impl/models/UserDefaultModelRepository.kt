@@ -45,14 +45,17 @@ class UserDefaultModelRepository @Inject constructor(
         duckChatFeature.userDefaultModel().isEnabled() &&
         duckChatFeature.duckAiNativeStorage().isEnabled()
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun observe(): Flow<UserDefaultModel?> =
+    fun enabled(): Flow<Boolean> =
         combine(
             duckChatFeature.resetModelForNewChats().enabled(),
             duckChatFeature.userDefaultModel().enabled(),
             duckChatFeature.duckAiNativeStorage().enabled(),
         ) { resetEnabled, userDefaultEnabled, nativeStorageEnabled -> resetEnabled && userDefaultEnabled && nativeStorageEnabled }
             .distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observe(): Flow<UserDefaultModel?> =
+        enabled()
             .flatMapLatest { enabled ->
                 if (enabled) {
                     storageProvider.value.forMode(BrowserMode.REGULAR).settings

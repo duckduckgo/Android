@@ -26,7 +26,6 @@ import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
-import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ModelState
 import com.duckduckgo.duckchat.impl.models.UserTier
@@ -78,7 +77,6 @@ class UsageLimitFooterPlugin @Inject constructor(
     private val nativeInputStateProvider: NativeInputStateProvider,
     @RegularMode private val chatStore: DuckAiChatStore,
     private val storageProvider: BrowserModeDataProvider<DuckAiBridgeStorage>,
-    private val duckChatFeature: DuckChatFeature,
     private val currentTimeProvider: CurrentTimeProvider,
     private val measurements: UsageWarningMeasurements,
     private val dispatchers: DispatcherProvider,
@@ -138,9 +136,9 @@ class UsageLimitFooterPlugin @Inject constructor(
         var currentExposure: UsageWarningExposure? = null
         var isDisplayed = false
 
-        val activeBrowserMode = combine(hostContext, duckChatFeature.duckAiUsageWarnings().enabled()) { footerContext, enabled ->
+        val activeBrowserMode = hostContext.map { footerContext ->
             footerContext.browserMode.takeIf {
-                enabled && footerContext.isDuckAiSelected && !footerContext.isEditing && it != BrowserMode.FIRE
+                footerContext.isDuckAiSelected && !footerContext.isEditing && it != BrowserMode.FIRE
             }
         }.distinctUntilChanged()
 

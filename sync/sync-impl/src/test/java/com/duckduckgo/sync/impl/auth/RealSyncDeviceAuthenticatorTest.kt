@@ -16,8 +16,6 @@
 
 package com.duckduckgo.sync.impl.auth
 
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial.Reason
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Event
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.FailureReason
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Request
@@ -151,20 +149,20 @@ class RealSyncDeviceAuthenticatorTest {
     }
 
     @Test
-    fun `when user is allowed then clear device auth denial`() = runTest {
-        deviceAuthenticator.response = Response.Allowed.UserAuthenticated
+    fun `reports every authentication response to the setup event`() = runTest {
+        val responses = listOf(
+            Response.Allowed.UserAuthenticated,
+            Response.Allowed.WithinGracePeriod,
+            Response.Allowed.NotRequiredForBuild,
+            Response.Cancelled.VerificationDismissed,
+            Response.Cancelled.EnrollmentClosed,
+            Response.Failed(FailureReason.Lockout, "reason"),
+        )
 
-        testee.authenticate(AuthenticationSource.THIS_DEVICE, Request())
-
-        verify(syncSetupWideEvent).onUnifiedDeviceAuthFinished(null)
-    }
-
-    @Test
-    fun `when user is denied then report the denial`() = runTest {
-        deviceAuthenticator.response = Response.Failed(FailureReason.Lockout, "reason")
-
-        testee.authenticate(AuthenticationSource.THIS_DEVICE, Request())
-
-        verify(syncSetupWideEvent).onUnifiedDeviceAuthFinished(Denial(Reason.Unavailable, "lockout"))
+        responses.forEach { response ->
+            deviceAuthenticator.response = response
+            testee.authenticate(AuthenticationSource.THIS_DEVICE, Request())
+            verify(syncSetupWideEvent).onUnifiedDeviceAuthFinished(response)
+        }
     }
 }

@@ -29,6 +29,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import android.webkit.WebViewClient.ERROR_CONNECT
 import android.webkit.WebViewClient.ERROR_FAILED_SSL_HANDSHAKE
 import android.webkit.WebViewClient.ERROR_HOST_LOOKUP
 import android.webkit.WebViewClient.ERROR_UNKNOWN
@@ -51,6 +52,7 @@ import com.duckduckgo.anrs.api.CrashLogger.Crash
 import com.duckduckgo.app.browser.SpecialUrlDetector.UrlType.Web
 import com.duckduckgo.app.browser.WebViewErrorResponse.BAD_URL
 import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION
+import com.duckduckgo.app.browser.WebViewErrorResponse.CONNECTION_REFUSED
 import com.duckduckgo.app.browser.WebViewErrorResponse.OMITTED
 import com.duckduckgo.app.browser.WebViewErrorResponse.SSL_PROTOCOL_ERROR
 import com.duckduckgo.app.browser.applinks.AppLinkFeature
@@ -223,6 +225,7 @@ class BrowserWebViewClientTest {
             whenever(mockAppLinkFeature.gesturedPostNavigation()).thenReturn(gesturedPostToggle)
             pageLoadFeature.pageLoadTimeoutWatchdog().setRawStoredState(State(enable = true))
             pageLoadFeature.pageLoadTimeoutError().setRawStoredState(State(enable = true))
+            pageLoadFeature.connectionRefusedErrorPage().setRawStoredState(State(enable = true))
             whenever(mockPageLoadTimeoutWatchdog.events).thenReturn(pageLoadTimeouts)
             whenever(mockPageLoadTimeoutWatchdogFactory.create(any())).thenReturn(mockPageLoadTimeoutWatchdog)
             testee =
@@ -2022,6 +2025,43 @@ class BrowserWebViewClientTest {
         testee.onReceivedError(mockWebView, webResourceRequest, webResourceError)
 
         verify(testee.webViewClientListener)!!.onReceivedError(eq(CONNECTION), eq(""), anyString())
+    }
+
+    @Test
+    fun whenOnReceivedErrorAndConnectionRefusedAndIsForMainFrameThenShowConnectionRefusedError() {
+        val mockWebView = getImmediatelyInvokedMockWebView()
+        whenever(webResourceError.errorCode).thenReturn(ERROR_CONNECT)
+        whenever(webResourceError.description).thenReturn("net::ERR_CONNECTION_REFUSED")
+        whenever(webResourceRequest.isForMainFrame).thenReturn(true)
+
+        testee.onReceivedError(mockWebView, webResourceRequest, webResourceError)
+
+        verify(testee.webViewClientListener)!!.onReceivedError(eq(CONNECTION_REFUSED), eq(""), anyString())
+    }
+
+    @Test
+    fun whenOnReceivedErrorAndConnectionRefusedAndFlagDisabledThenDoNotShowConnectionRefusedError() {
+        pageLoadFeature.connectionRefusedErrorPage().setRawStoredState(State(enable = false))
+        val mockWebView = getImmediatelyInvokedMockWebView()
+        whenever(webResourceError.errorCode).thenReturn(ERROR_CONNECT)
+        whenever(webResourceError.description).thenReturn("net::ERR_CONNECTION_REFUSED")
+        whenever(webResourceRequest.isForMainFrame).thenReturn(true)
+
+        testee.onReceivedError(mockWebView, webResourceRequest, webResourceError)
+
+        verify(testee.webViewClientListener, times(1))!!.onReceivedError(eq(OMITTED), anyString(), anyString())
+    }
+
+    @Test
+    fun whenOnReceivedErrorAndErrorCodeIsConnectButNotRefusedThenDoNotShowConnectionRefusedError() {
+        val mockWebView = getImmediatelyInvokedMockWebView()
+        whenever(webResourceError.errorCode).thenReturn(ERROR_CONNECT)
+        whenever(webResourceError.description).thenReturn("net::ERR_CONNECTION_RESET")
+        whenever(webResourceRequest.isForMainFrame).thenReturn(true)
+
+        testee.onReceivedError(mockWebView, webResourceRequest, webResourceError)
+
+        verify(testee.webViewClientListener, times(1))!!.onReceivedError(eq(OMITTED), anyString(), anyString())
     }
 
     @Test

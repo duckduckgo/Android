@@ -4,7 +4,7 @@
         "owners": ["YoussefKeyrouz"],
         "meta": {
             "type": "android-return-session",
-            "version": "0.4"
+            "version": "0.5"
         },
         "feature": {
             "name": "return_session",
@@ -131,7 +131,8 @@
                             "recent_chat_contextual",
                             "chat_suggestion_input",
                             "share_sheet",
-                            "swipe_up_new_chat"
+                            "swipe_up_new_chat",
+                            "image_long_press"
                         ]
                     }
                 }

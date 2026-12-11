@@ -9,7 +9,7 @@ import {
 } from '@octokit/webhooks-types'
 
 import {renderMD} from './markdown'
-import {getDueOn} from './helper'
+import {findAsanaTaskId, getDueOn} from './helper'
 
 const CUSTOM_FIELD_NAMES = {
   url: 'Github URL',
@@ -299,10 +299,7 @@ async function createOrFindPRTask(
   customFields: PRFields
 ): Promise<Task | undefined> {
   const body = payload.pull_request.body || ''
-  const asanaTaskMatch = body.match(
-    /Task\/Issue URL:.*https:\/\/app.asana.*\/([0-9]+).*/
-  )
-  let parentTaskId = asanaTaskMatch && asanaTaskMatch[1]
+  let parentTaskId: string | null = findAsanaTaskId(body) ?? null
   const prURL = payload.pull_request.html_url
   let linkedPRTask: Task | undefined
   let openShipReviewTask: Task | undefined
@@ -468,9 +465,9 @@ async function run(): Promise<void> {
 
     let body = payload.pull_request.body || 'Empty description'
     // Update description of automated PR with the created Asana task url
-    if (automatedPR && !body.includes('Issue URL:')) {
+    if (automatedPR && !findAsanaTaskId(body)) {
       const octokit = getOctokit(getInput('GITHUB_TOKEN'))
-      body = `Task/Issue URL: ${task.permalink_url}
+      body = `Asana: ${task.permalink_url}
 Copy for release note: N/A
 CC:
 

@@ -67,6 +67,7 @@ import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.SingleLiveEvent
+import com.duckduckgo.common.utils.baseHost
 import com.duckduckgo.common.utils.extensions.combine
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
@@ -162,6 +163,10 @@ class TabSwitcherViewModel @Inject constructor(
 
     private var tabSwitcherPromoHandled = false
 
+    private var isTabLongPressMenuEnabled = false
+    private var isTabHeld = false
+    private var isLongPressPixelPending = false
+
     init {
         viewModelScope.launch {
             val showPromo = withContext(dispatcherProvider.io()) {
@@ -184,6 +189,11 @@ class TabSwitcherViewModel @Inject constructor(
                 tabManagerFeatureFlags.duckAiChatsMenu().isEnabled()
             }
             _viewState.update { it.copy(isDuckAiChatsMenuEnabled = isDuckAiChatsMenuEnabled) }
+        }
+        viewModelScope.launch {
+            isTabLongPressMenuEnabled = withContext(dispatcherProvider.io()) {
+                tabManagerFeatureFlags.tabLongPressMenu().isEnabled()
+            }
         }
     }
 
@@ -402,14 +412,18 @@ class TabSwitcherViewModel @Inject constructor(
             .filterIsInstance<SelectableTab>()
             .filter { it.isSelected && !it.isNewTabPage }
 
-        if (selectedTabs.size == 1) {
-            val entity = selectedTabs.first().tabEntity
+        shareTabs(selectedTabs)
+    }
+
+    private fun shareTabs(tabs: List<Tab>) {
+        if (tabs.size == 1) {
+            val entity = tabs.first().tabEntity
             command.value = ShareLink(
                 link = entity.url.orEmpty(),
                 title = entity.title.orEmpty(),
             )
         } else {
-            val links = selectedTabs.mapNotNull { it.tabEntity.url }
+            val links = tabs.mapNotNull { it.tabEntity.url }
             command.value = ShareLinks(links)
         }
     }
@@ -492,10 +506,56 @@ class TabSwitcherViewModel @Inject constructor(
         pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS)
         pixel.fire(AppPixelName.TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS_DAILY, type = Daily())
 
-        val selectedTabs = selectionMode.selectedTabs
-        val otherTabsIds = (tabs.map { it.id }) - selectedTabs.toSet()
+        closeOtherTabs(selectionMode.selectedTabs)
+    }
+
+    private fun closeOtherTabs(keptTabIds: List<String>) {
+        val otherTabsIds = (tabs.map { it.id }) - keptTabIds.toSet()
         if (otherTabsIds.isNotEmpty()) {
             command.value = Command.CloseTabsRequest(otherTabsIds, isClosingOtherTabs = true)
+        }
+    }
+
+    fun tabContextMenu(tabId: String): TabContextMenu? {
+        if (!isTabLongPressMenuEnabled || viewState.value.mode is Selection) return null
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return null
+        return TabContextMenu(
+            tabId = tabId,
+            host = tab.tabEntity.url?.toUri()?.baseHost,
+            showShare = !tab.isNewTabPage,
+            showBookmark = !tab.isNewTabPage,
+            showCloseOthers = tabs.size > 1,
+        )
+    }
+
+    fun onTabContextMenuShown() {
+        // The menu opens while the tab is still held, and a drag closes it, so it only counts as used once the tab is let go without one.
+        if (isTabHeld) {
+            isLongPressPixelPending = true
+        } else {
+            fireLongPressPixels()
+        }
+    }
+
+    private fun fireLongPressPixels() {
+        val params = mapOf(Pixel.PixelParameter.BROWSER_MODE to currentMode.value.name.lowercase())
+        pixel.fire(AppPixelName.TAB_MANAGER_LONG_PRESS, params)
+        pixel.fire(AppPixelName.TAB_MANAGER_LONG_PRESS_DAILY, params, type = Daily())
+    }
+
+    fun onTabContextMenuItemClicked(
+        tabId: String,
+        action: TabContextMenuAction,
+    ) {
+        pixel.fire(AppPixelName.TAB_MANAGER_LONG_PRESS_MENU_ITEM_CLICKED, mapOf("action" to action.pixelValue))
+
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return
+        when (action) {
+            TabContextMenuAction.SHARE -> shareTabs(listOf(tab))
+            TabContextMenuAction.BOOKMARK -> command.value = BookmarkTabsRequest(listOf(tabId))
+            TabContextMenuAction.SELECT -> _viewState.update { it.copy(mode = Selection(selectedTabs = listOf(tabId))) }
+            TabContextMenuAction.CLOSE -> onTabCloseInNormalModeRequested(tab, firesClosePixel = false)
+            TabContextMenuAction.CLOSE_OTHERS -> closeOtherTabs(listOf(tabId))
         }
     }
 
@@ -537,15 +597,16 @@ class TabSwitcherViewModel @Inject constructor(
     fun onTabCloseInNormalModeRequested(
         tab: Tab,
         swipeGestureUsed: Boolean = false,
+        firesClosePixel: Boolean = true,
     ) {
         viewModelScope.launch {
             val isLastTab = tabs.size == 1
             if (isLastTab && currentMode.value != BrowserMode.FIRE) {
                 // mark the tab as deletable, the undo snackbar will be shown after tab switcher is closed
-                markTabAsDeletable(tab, swipeGestureUsed)
+                markTabAsDeletable(tab, swipeGestureUsed, firesClosePixel)
                 command.value = Command.CloseAndShowUndoMessage(listOf(tab.id))
             } else {
-                markTabAsDeletable(tab, swipeGestureUsed)
+                markTabAsDeletable(tab, swipeGestureUsed, firesClosePixel)
                 command.value = Command.ShowUndoDeleteTabsMessage(listOf(tab.id))
             }
         }
@@ -554,13 +615,16 @@ class TabSwitcherViewModel @Inject constructor(
     private suspend fun markTabAsDeletable(
         tab: Tab,
         swipeGestureUsed: Boolean,
+        firesClosePixel: Boolean,
     ) {
         tabRepository.markDeletable(tab.tabEntity)
-        val browserModeParams = mapOf(Pixel.PixelParameter.BROWSER_MODE to currentMode.value.name.lowercase())
-        if (swipeGestureUsed) {
-            pixel.fire(AppPixelName.TAB_MANAGER_CLOSE_TAB_SWIPED, browserModeParams)
-        } else {
-            pixel.fire(AppPixelName.TAB_MANAGER_CLOSE_TAB_CLICKED, browserModeParams)
+        if (firesClosePixel) {
+            val browserModeParams = mapOf(Pixel.PixelParameter.BROWSER_MODE to currentMode.value.name.lowercase())
+            if (swipeGestureUsed) {
+                pixel.fire(AppPixelName.TAB_MANAGER_CLOSE_TAB_SWIPED, browserModeParams)
+            } else {
+                pixel.fire(AppPixelName.TAB_MANAGER_CLOSE_TAB_CLICKED, browserModeParams)
+            }
         }
         if (tab is DuckAiTab) {
             pixel.fire(DuckChatPixelName.DUCK_CHAT_TAB_SWITCHER_CLOSE_AI_TAB_COUNT)
@@ -662,6 +726,30 @@ class TabSwitcherViewModel @Inject constructor(
     }
 
     fun onTabDraggingStarted() {
+        isTabHeld = true
+        isLongPressPixelPending = false
+        if (!isTabLongPressMenuEnabled) {
+            fireRearrangeTabsPixel()
+        }
+    }
+
+    fun onTabDragged() {
+        isLongPressPixelPending = false
+        // A long-press that only opens the tab menu is not a rearrange, so the pixel waits for the tab to move.
+        if (isTabLongPressMenuEnabled) {
+            fireRearrangeTabsPixel()
+        }
+    }
+
+    fun onTabDraggingFinished() {
+        isTabHeld = false
+        if (isLongPressPixelPending) {
+            isLongPressPixelPending = false
+            fireLongPressPixels()
+        }
+    }
+
+    private fun fireRearrangeTabsPixel() {
         viewModelScope.launch(dispatcherProvider.io()) {
             val params = mapOf("userState" to tabRepository.tabSwitcherData.first().userState.name)
             pixel.fire(AppPixelName.TAB_MANAGER_REARRANGE_TABS_DAILY, parameters = params, encodedParameters = emptyMap(), Daily())
@@ -834,6 +922,22 @@ class TabSwitcherViewModel @Inject constructor(
     private fun TabEntity.isDuckAi(): Boolean {
         val uri = url?.toUri() ?: return false
         return duckChat.isDuckChatUrl(uri)
+    }
+
+    data class TabContextMenu(
+        val tabId: String,
+        val host: String?,
+        val showShare: Boolean,
+        val showBookmark: Boolean,
+        val showCloseOthers: Boolean,
+    )
+
+    enum class TabContextMenuAction(val pixelValue: String) {
+        SHARE("share"),
+        BOOKMARK("bookmark"),
+        SELECT("select"),
+        CLOSE("close"),
+        CLOSE_OTHERS("close_others"),
     }
 
     sealed class TabItems {

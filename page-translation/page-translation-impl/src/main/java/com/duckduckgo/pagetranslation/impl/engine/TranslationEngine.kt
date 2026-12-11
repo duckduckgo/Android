@@ -43,7 +43,10 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.LogPriority.ERROR
 import logcat.asLog
 import logcat.logcat
@@ -78,6 +81,12 @@ interface TranslationEngine {
 
     /** Translates [units] with [pair]'s installed language pack, replacing another pair's loaded translator. */
     suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation
+
+    /**
+     * Waits until no translator of [pair] is loaded, then runs [replace] while none can be loaded, so a pack is never replaced
+     * under a translator that's using it. Returns what [replace] returns.
+     */
+    suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean): Boolean
 }
 
 @SingleIn(AppScope::class)
@@ -99,21 +108,26 @@ class RealTranslationEngine @Inject constructor(
 
     // only touched on engineDispatcher
     private var loadedTranslator: LoadedTranslator? = null
+        set(value) {
+            if ((field == null) != (value == null)) {
+                if (value == null) context.unregisterComponentCallbacks(memoryCallbacks) else context.registerComponentCallbacks(memoryCallbacks)
+            }
+            field = value
+            loadedPair.value = value?.pair
+        }
+    private val loadedPair = MutableStateFlow<LanguagePair?>(null)
 
     // only touched on engineDispatcher; a pack that failed to load fails again until it's replaced, and each failure checks it again
     private var failedPackVersion: PackVersion? = null
 
-    override fun onCreate(owner: LifecycleOwner) {
-        context.registerComponentCallbacks(
-            object : ComponentCallbacks2 {
-                override fun onTrimMemory(level: Int) = unloadTranslatorSoon()
+    // registered only while a translator is loaded, so no translation code runs on the main thread under memory pressure otherwise
+    private val memoryCallbacks = object : ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) = unloadTranslatorSoon()
 
-                override fun onConfigurationChanged(newConfig: Configuration) = Unit
+        override fun onConfigurationChanged(newConfig: Configuration) = Unit
 
-                @Deprecated("Deprecated in Java")
-                override fun onLowMemory() = unloadTranslatorSoon()
-            },
-        )
+        @Deprecated("Deprecated in Java")
+        override fun onLowMemory() = unloadTranslatorSoon()
     }
 
     override fun onStop(owner: LifecycleOwner) = unloadTranslatorSoon()
@@ -137,6 +151,14 @@ class RealTranslationEngine @Inject constructor(
 
             BatchTranslation.Translated(translateUnits(translator, units))
         }
+
+    override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean): Boolean {
+        while (true) {
+            loadedPair.first { it != pair }
+            // a call can load the pair's translator again before this runs on the engine's thread
+            withContext(engineDispatcher) { if (loadedTranslator?.pair == pair) null else replace() }?.let { return it }
+        }
+    }
 
     private suspend fun <T> runCall(isVisible: () -> Boolean, block: () -> T): T = callQueue.run(isVisible) {
         idleUnloadJob.cancel()
@@ -221,6 +243,8 @@ class RealTranslationEngine @Inject constructor(
     }
 
     private fun unloadTranslatorSoon() {
+        if (loadedPair.value == null) return
+
         appScope.launch(engineDispatcher) {
             idleUnloadJob.cancel()
             unloadTranslator()

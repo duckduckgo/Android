@@ -114,7 +114,7 @@ class AttachmentViewTest {
         assertSame(draft, attachments.value)
         assertSame(chip, files.getChildAt(0))
         assertEquals(draft.files, files.getAttachments())
-        verify(host, never()).attachmentChanged(any(), any(), any())
+        verify(host, never()).attachmentChanged(any(), any(), any(), any())
         verifyNoInteractions(viewModel)
     }
 

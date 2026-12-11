@@ -59,7 +59,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.logcat
 import javax.inject.Inject
-import kotlin.math.abs
 
 @SuppressLint("NoLifecycleObserver") // we don't observe app lifecycle
 @ContributesViewModel(ViewScope::class)
@@ -130,12 +129,6 @@ class FavouritesNewTabSectionViewModel @Inject constructor(
 
     private val command = Channel<Command>(1, BufferOverflow.DROP_OLDEST)
     internal fun commands(): Flow<Command> = command.receiveAsFlow()
-
-    enum class SwipeDecision { HORIZONTAL, VERTICAL, CANCEL_LONG_PRESS }
-
-    private var initialTouchX = 0f
-    private var initialTouchY = 0f
-    private var longPressActivated = false
 
     fun onQuickAccessListChanged(newList: List<Favorite>) {
         viewModelScope.launch(dispatchers.io()) {
@@ -312,32 +305,4 @@ class FavouritesNewTabSectionViewModel @Inject constructor(
     ): String {
         return pixelName.pixelName + "_" + placement.name.lowercase()
     }
-
-    fun onTouchDown(x: Float, y: Float) {
-        initialTouchX = x
-        initialTouchY = y
-        longPressActivated = false
-    }
-
-    fun onTouchUp() {
-        longPressActivated = false
-    }
-
-    fun onTouchMove(x: Float, y: Float, touchSlop: Int): SwipeDecision? {
-        val dx = abs(x - initialTouchX)
-        val dy = abs(y - initialTouchY)
-
-        return when {
-            dx > dy && dx > touchSlop -> SwipeDecision.HORIZONTAL
-            dy > dx && dy > touchSlop -> SwipeDecision.VERTICAL
-            dx > touchSlop || dy > touchSlop -> SwipeDecision.CANCEL_LONG_PRESS
-            else -> null
-        }
-    }
-
-    fun onLongPressTriggered() {
-        longPressActivated = true
-    }
-
-    fun isLongPressActive(): Boolean = longPressActivated
 }

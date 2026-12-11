@@ -31,6 +31,7 @@ import com.duckduckgo.sync.impl.databinding.FragmentReadSyncCodeManualBinding
 import com.duckduckgo.sync.impl.setup.SyncPairingUrl
 import com.duckduckgo.sync.impl.setup.SyncPairingUrlFeature
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
+import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeViewModel.Page
 import javax.inject.Inject
 
 @InjectWith(FragmentScope::class)
@@ -82,10 +83,12 @@ class ReadSyncCodeManualFragment : DuckDuckGoFragment() {
 
     private fun configureInstructions() {
         if (syncPairingUrlFeature.isEnabled) {
-            binding.pairingHeader.setBody(
-                R.string.sync_simplified_scanner_manual_entry_header_body_pairing_url,
-                SyncPairingUrl.INSTRUCTIONS_URL,
-            )
+            val body = if (Page.QR_CODE in viewModel.pages) {
+                R.string.sync_simplified_scanner_manual_entry_header_body_pairing_url_v2
+            } else {
+                R.string.sync_simplified_scanner_manual_entry_header_body_pairing_url
+            }
+            binding.pairingHeader.setBody(body, SyncPairingUrl.INSTRUCTIONS_URL)
         }
     }
 
