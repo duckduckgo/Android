@@ -55,6 +55,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -68,6 +69,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.robolectric.RuntimeEnvironment
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -99,6 +101,7 @@ class DuckChatContextualWebViewViewModelTest {
     private val promoRecordEvents = MutableSharedFlow<SubscriptionEventData>()
     private val promoCampaignJSHelper: PromoCampaignJSHelper = mock()
     private val sheetCloseRequests = ContextualSheetCloseRequests()
+    private val errorStore = FakeNativeInputErrorStore()
 
     private val serializedPageData =
         """
@@ -1015,8 +1018,98 @@ class DuckChatContextualWebViewViewModelTest {
         }
     }
 
+    @Test
+    fun `ask about page without a readable page shows the error after the timeout`() = runTest {
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked()
+        coroutineRule.testScope.testScheduler.advanceTimeBy(4_999)
+        assertNull(errorStore.shownMessage("tab-1"))
+        coroutineRule.testScope.testScheduler.advanceTimeBy(2)
+
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+        assertFalse(testee.viewState.value.showContext)
+    }
+
+    @Test
+    fun `ask about page attaches a page that arrives before the timeout`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(false)
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked()
+        testee.commands.test {
+            assertEquals(DuckChatContextualWebViewViewModel.Command.RequestPageContext, expectMostRecentItem())
+        }
+        testee.onPageContextReceived("tab-1", serializedPageData)
+        coroutineRule.testScope.testScheduler.advanceTimeBy(10_000)
+
+        assertTrue(testee.viewState.value.showContext)
+        assertNull(errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun `ask about page attaches a page that arrives after the timeout and clears the error`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(false)
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked()
+        coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+        testee.onPageContextReceived("tab-1", serializedPageData)
+
+        assertTrue(testee.viewState.value.showContext)
+        assertNull(errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun `ask about page with auto attach attaches the arriving page once`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(true)
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked()
+        testee.onPageContextReceived("tab-1", serializedPageData)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        assertTrue(testee.viewState.value.showContext)
+        verify(duckChatPixels).reportContextualPageContextAutoAttached()
+        verify(duckChatPixels, never()).reportContextualPageContextManuallyAttachedNative()
+    }
+
+    @Test
+    fun `ask about page on a PDF that is too large shows the file size error`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(false)
+        val pdf = """{"title":"document.pdf","url":"https://example.com/document.pdf","mimeType":"application/pdf","attachable":false}"""
+        whenever(pdfPageContextResolver.getMetadata("tab-1")).thenReturn(
+            DuckAiPdfMetadata("document.pdf", "https://example.com/document.pdf", DuckAiPdfMetadata.Availability.TOO_LARGE),
+        )
+        testee.onPageContextReceived("tab-1", pdf)
+
+        testee.onAskAboutPageClicked()
+
+        assertEquals("This file is too large. The maximum file size is 30MB.", errorStore.shownMessage("tab-1"))
+        assertFalse(testee.viewState.value.showContext)
+    }
+
+    @Test
+    fun `attaching a PDF that can't be read shows the error`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(false)
+        val pdf = """{"title":"document.pdf","url":"https://example.com/document.pdf","mimeType":"application/pdf","attachable":true}"""
+        whenever(pdfPageContextResolver.resolve("tab-1", pdf, true, PageContextTrigger.USER_REQUEST)).thenReturn(
+            PdfPageContextResolver.Result.Pdf(
+                DuckAiPdfMetadata("document.pdf", "https://example.com/document.pdf", DuckAiPdfMetadata.Availability.UNAVAILABLE),
+            ),
+        )
+        testee.onPageContextReceived("tab-1", pdf)
+
+        testee.onAskAboutPageClicked()
+
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+        assertFalse(testee.viewState.value.showContext)
+    }
+
     private fun buildViewModel() = DuckChatContextualWebViewViewModel(
         pdfPageContextResolver = pdfPageContextResolver,
+        attachErrors = PageContextAttachErrors(RuntimeEnvironment.getApplication(), errorStore),
         sheetCloseRequests = sheetCloseRequests,
         dispatchers = coroutineRule.testDispatcherProvider,
         duckChat = duckChat,
