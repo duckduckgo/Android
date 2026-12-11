@@ -22,8 +22,9 @@ jobs:
   code_formatting:
     name: Code Formatting
     runs-on: android-large-runner
-    env:
-      DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -40,9 +41,39 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Mint Develocity credential
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        env:
+          DEVELOCITY_URL: https://duckduckgo.develocity.cloud
+          DEVELOCITY_TOKEN_EXPIRY_HOURS: '1'
+        with:
+          script: |
+            const server = process.env.DEVELOCITY_URL
+            const host = new URL(server).host
+            const idToken = await core.getIDToken(server)
+            const url = `${server}/api/auth/token?expiresInHours=${process.env.DEVELOCITY_TOKEN_EXPIRY_HOURS}`
+            let failure
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              try {
+                const response = await fetch(url, {method: 'POST', headers: {Authorization: `Bearer ${idToken}`}})
+                if (response.ok) {
+                  const token = (await response.text()).trim()
+                  core.setSecret(token)
+                  core.exportVariable('DEVELOCITY_ACCESS_KEY', `${host}=${token}`)
+                  core.info(`Exported a short-lived Develocity access token for ${host}`)
+                  return
+                }
+                failure = `HTTP ${response.status}`
+              } catch (e) {
+                failure = e
+              }
+              await new Promise(resolve => setTimeout(resolve, 1000))
+            }
+            core.warning(`Failed to exchange the GitHub OIDC token for a Develocity access token: ${failure}`)
 
       - name: Run Code Formatting Checks
         run: ./gradlew spotlessCheck
@@ -50,8 +81,9 @@ jobs:
   unit_tests:
     name: Unit tests
     runs-on: android-large-runner
-    env:
-      DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -67,9 +99,39 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Mint Develocity credential
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        env:
+          DEVELOCITY_URL: https://duckduckgo.develocity.cloud
+          DEVELOCITY_TOKEN_EXPIRY_HOURS: '1'
+        with:
+          script: |
+            const server = process.env.DEVELOCITY_URL
+            const host = new URL(server).host
+            const idToken = await core.getIDToken(server)
+            const url = `${server}/api/auth/token?expiresInHours=${process.env.DEVELOCITY_TOKEN_EXPIRY_HOURS}`
+            let failure
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              try {
+                const response = await fetch(url, {method: 'POST', headers: {Authorization: `Bearer ${idToken}`}})
+                if (response.ok) {
+                  const token = (await response.text()).trim()
+                  core.setSecret(token)
+                  core.exportVariable('DEVELOCITY_ACCESS_KEY', `${host}=${token}`)
+                  core.info(`Exported a short-lived Develocity access token for ${host}`)
+                  return
+                }
+                failure = `HTTP ${response.status}`
+              } catch (e) {
+                failure = e
+              }
+              await new Promise(resolve => setTimeout(resolve, 1000))
+            }
+            core.warning(`Failed to exchange the GitHub OIDC token for a Develocity access token: ${failure}`)
 
       - name: JVM tests
         run: ./gradlew jvm_tests -Dpts.enabled=false
@@ -88,8 +150,9 @@ jobs:
   lint:
     name: Lint
     runs-on: android-large-runner
-    env:
-      DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -110,9 +173,39 @@ jobs:
           go-version: '1.18.3'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Mint Develocity credential
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        env:
+          DEVELOCITY_URL: https://duckduckgo.develocity.cloud
+          DEVELOCITY_TOKEN_EXPIRY_HOURS: '1'
+        with:
+          script: |
+            const server = process.env.DEVELOCITY_URL
+            const host = new URL(server).host
+            const idToken = await core.getIDToken(server)
+            const url = `${server}/api/auth/token?expiresInHours=${process.env.DEVELOCITY_TOKEN_EXPIRY_HOURS}`
+            let failure
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              try {
+                const response = await fetch(url, {method: 'POST', headers: {Authorization: `Bearer ${idToken}`}})
+                if (response.ok) {
+                  const token = (await response.text()).trim()
+                  core.setSecret(token)
+                  core.exportVariable('DEVELOCITY_ACCESS_KEY', `${host}=${token}`)
+                  core.info(`Exported a short-lived Develocity access token for ${host}`)
+                  return
+                }
+                failure = `HTTP ${response.status}`
+              } catch (e) {
+                failure = e
+              }
+              await new Promise(resolve => setTimeout(resolve, 1000))
+            }
+            core.warning(`Failed to exchange the GitHub OIDC token for a Develocity access token: ${failure}`)
 
       - name: Lint
         run: ./gradlew lint
@@ -131,8 +224,9 @@ jobs:
   android_tests:
     runs-on: android-large-runner
     name: Android CI checks
-    env:
-      DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -163,9 +257,39 @@ jobs:
         run: echo "$FLANK" > flank.json
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Mint Develocity credential
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        env:
+          DEVELOCITY_URL: https://duckduckgo.develocity.cloud
+          DEVELOCITY_TOKEN_EXPIRY_HOURS: '1'
+        with:
+          script: |
+            const server = process.env.DEVELOCITY_URL
+            const host = new URL(server).host
+            const idToken = await core.getIDToken(server)
+            const url = `${server}/api/auth/token?expiresInHours=${process.env.DEVELOCITY_TOKEN_EXPIRY_HOURS}`
+            let failure
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              try {
+                const response = await fetch(url, {method: 'POST', headers: {Authorization: `Bearer ${idToken}`}})
+                if (response.ok) {
+                  const token = (await response.text()).trim()
+                  core.setSecret(token)
+                  core.exportVariable('DEVELOCITY_ACCESS_KEY', `${host}=${token}`)
+                  core.info(`Exported a short-lived Develocity access token for ${host}`)
+                  return
+                }
+                failure = `HTTP ${response.status}`
+              } catch (e) {
+                failure = e
+              }
+              await new Promise(resolve => setTimeout(resolve, 1000))
+            }
+            core.warning(`Failed to exchange the GitHub OIDC token for a Develocity access token: ${failure}`)
 
       - name: Build
         run: ./gradlew androidTestsBuild
@@ -196,6 +320,8 @@ jobs:
   create_task_when_failed:
     name: Create Asana task when workflow failed
     runs-on: ubuntu-24.04 #https://github.com/actions/runner-images/issues/6709
+    permissions:
+      contents: read
     needs: [code_formatting, unit_tests, lint, android_tests]
     if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
     steps:
