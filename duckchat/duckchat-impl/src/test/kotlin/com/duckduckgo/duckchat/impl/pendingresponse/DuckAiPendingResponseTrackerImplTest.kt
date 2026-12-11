@@ -517,14 +517,17 @@ class DuckAiPendingResponseTrackerImplTest {
         val logOnReturn = clear(ClearableData.DuckChats.All)
         promptInChat()
 
-        assertEquals(listOf(
-            "cancel A failed",
-            "keepAlive true",
-            "await t1 A",
-            "cancelAll failed",
-            "wait cancelled t1",
-            "keepAlive false",
-        ), logOnReturn)
+        assertEquals(
+            listOf(
+                "cancel A failed",
+                "keepAlive true",
+                "await t1 A",
+                "cancelAll failed",
+                "wait cancelled t1",
+                "keepAlive false",
+            ),
+            logOnReturn,
+        )
         assertEquals("keepAlive true", log.last())
     }
 
@@ -689,7 +692,7 @@ class DuckAiPendingResponseTrackerImplTest {
         clear(ClearableData.DuckChats.AllForMode(BrowserMode.FIRE))
         finishWait(WaitResult.Ready)
 
-        assertEquals(listOf("notify t1 A", "keepAlive false"), log)
+        assertEquals(listOf("cancelAll FIRE", "notify t1 A", "keepAlive false"), log)
     }
 
     @Test
@@ -806,7 +809,7 @@ class DuckAiPendingResponseTrackerImplTest {
         idle()
         onChat("t1", "A")
 
-        assertEquals(listOf("cancel A", "wait cancelled t2"), log)
+        assertEquals(listOf("cancel A", "cancel A", "wait cancelled t2"), log)
     }
 
     @Test
@@ -817,7 +820,7 @@ class DuckAiPendingResponseTrackerImplTest {
         idle()
         finishWait(WaitResult.Ready)
 
-        assertEquals(listOf("notify t1 A", "keepAlive false"), log)
+        assertEquals(listOf("cancelAll FIRE", "notify t1 A", "keepAlive false"), log)
     }
 
     // --- Notification removal without a tracked response ---
@@ -874,11 +877,11 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     @Test
-    fun `when all chats are deleted then every notification is cancelled`() {
+    fun `when all chats are deleted then that mode's notifications are cancelled`() {
         testee.onAllChatsDeleted(BrowserMode.REGULAR)
         idle()
 
-        assertEquals(listOf("cancelAll"), log)
+        assertEquals(listOf("cancelAll REGULAR"), log)
     }
 
     @Test
@@ -889,16 +892,16 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onAllChatsDeleted(BrowserMode.REGULAR)
         idle()
 
-        assertEquals(listOf("cancel A", "cancelAll"), log)
+        assertEquals(listOf("cancel A", "cancelAll REGULAR"), log)
     }
 
     @Test
-    fun `when fire chats are deleted then nothing is cancelled`() {
+    fun `when fire chats are deleted then fire notifications are cancelled`() {
         testee.onChatDeleted("A", BrowserMode.FIRE)
         testee.onAllChatsDeleted(BrowserMode.FIRE)
         idle()
 
-        assertEquals(emptyList<String>(), log)
+        assertEquals(listOf("cancel A", "cancelAll FIRE"), log)
     }
 
     @Test
@@ -907,8 +910,8 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     @Test
-    fun `when regular Duck ai chats are cleared then every notification is cancelled before onClearData returns`() {
-        assertEquals(listOf("cancelAll"), clear(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR)))
+    fun `when regular Duck ai chats are cleared then regular notifications are cancelled before onClearData returns`() {
+        assertEquals(listOf("cancelAll REGULAR"), clear(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR)))
     }
 
     @Test
@@ -926,13 +929,13 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     @Test
-    fun `when fire chats are cleared then nothing is cancelled`() {
+    fun `when fire chats are cleared then fire notifications are cancelled`() {
         val logOnReturn = clear(
             ClearableData.DuckChats.AllForMode(BrowserMode.FIRE),
             ClearableData.DuckChats.SelectedForMode(setOf(chatUrl("A")), BrowserMode.FIRE),
         )
 
-        assertEquals(emptyList<String>(), logOnReturn)
+        assertEquals(listOf("cancelAll FIRE", "cancel A"), logOnReturn)
     }
 
     // --- Keep-alive ---
@@ -1248,7 +1251,7 @@ class DuckAiPendingResponseTrackerImplTest {
         var notifyFailure: Exception? = null
         var cancelFailure: Exception? = null
 
-        override suspend fun notifyReady(tabId: String, chatId: String) {
+        override suspend fun notifyReady(tabId: String, chatId: String, browserMode: BrowserMode) {
             // Suspends like posting a real notification would, so ordering bugs show.
             delay(1)
             notifyFailure?.let { throw it }
@@ -1265,13 +1268,14 @@ class DuckAiPendingResponseTrackerImplTest {
             log += "cancel $chatId"
         }
 
-        override suspend fun cancelAll() {
+        override suspend fun cancelAll(browserMode: BrowserMode?) {
             yield()
+            val entry = listOfNotNull("cancelAll", browserMode?.name).joinToString(" ")
             cancelFailure?.let {
-                log += "cancelAll failed"
+                log += "$entry failed"
                 throw it
             }
-            log += "cancelAll"
+            log += entry
         }
     }
 

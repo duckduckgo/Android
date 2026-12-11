@@ -26,6 +26,8 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.os.bundleOf
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.utils.sha256
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.impl.R
@@ -39,11 +41,13 @@ import javax.inject.Inject
 interface DuckAiResponseReadyNotifier {
     /**
      * [tabId] is the tab the response was left in. It may be closed already, or close before the user taps, so it is only a hint.
-     * [chatId] identifies the response.
+     * [chatId] identifies the response. [browserMode] is the mode of the chat, so [cancelAll] can withdraw one mode's notifications.
      */
-    suspend fun notifyReady(tabId: String, chatId: String)
+    suspend fun notifyReady(tabId: String, chatId: String, browserMode: BrowserMode)
     suspend fun cancel(chatId: String)
-    suspend fun cancelAll()
+
+    /** A null [browserMode] cancels the notifications of every mode. */
+    suspend fun cancelAll(browserMode: BrowserMode?)
 }
 
 /**
@@ -60,7 +64,7 @@ class DuckAiResponseReadyNotifierImpl @Inject constructor(
     private val notificationManager: NotificationManager
         get() = context.getSystemService(NotificationManager::class.java)
 
-    override suspend fun notifyReady(tabId: String, chatId: String) {
+    override suspend fun notifyReady(tabId: String, chatId: String, browserMode: BrowserMode) {
         val compatManager = NotificationManagerCompat.from(context)
         if (!compatManager.areNotificationsEnabled()) return
         if (ActivityCompat.checkSelfPermission(context, POST_NOTIFICATIONS) != PERMISSION_GRANTED) return
@@ -73,6 +77,7 @@ class DuckAiResponseReadyNotifierImpl @Inject constructor(
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .setContentIntent(launchPendingIntent())
+            .addExtras(bundleOf(EXTRA_BROWSER_MODE to browserMode.name))
             .build()
         compatManager.notify(tagFor(chatId), NOTIFICATION_ID, notification)
         pixels.value.reportResponseReadyNotificationPosted()
@@ -82,9 +87,10 @@ class DuckAiResponseReadyNotifierImpl @Inject constructor(
         notificationManager.cancel(tagFor(chatId), NOTIFICATION_ID)
     }
 
-    override suspend fun cancelAll() {
+    override suspend fun cancelAll(browserMode: BrowserMode?) {
         notificationManager.activeNotifications
             .filter { it.id == NOTIFICATION_ID }
+            .filter { browserMode == null || it.notification.extras.getString(EXTRA_BROWSER_MODE) == browserMode.name }
             .forEach { notificationManager.cancel(it.tag, NOTIFICATION_ID) }
     }
 
@@ -108,6 +114,7 @@ class DuckAiResponseReadyNotifierImpl @Inject constructor(
     internal companion object {
         const val NOTIFICATION_ID = 9201
         const val CHANNEL_ID = "duck_ai_response_ready"
+        const val EXTRA_BROWSER_MODE = "com.duckduckgo.duckchat.responseready.BROWSER_MODE"
 
         // Apps with notification access can read tags, so the tag must not reveal the chat ID. Stable across restarts, so a cancel
         // after a process restart still finds the notification.
