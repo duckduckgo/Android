@@ -65,6 +65,7 @@ import com.duckduckgo.app.browser.logindetection.WebNavigationEvent
 import com.duckduckgo.app.browser.mediaplayback.MediaPlayback
 import com.duckduckgo.app.browser.model.BasicAuthenticationRequest
 import com.duckduckgo.app.browser.navigation.safeCopyBackForwardList
+import com.duckduckgo.app.browser.pageload.NavigationPixel
 import com.duckduckgo.app.browser.pageload.PageLoadFeature
 import com.duckduckgo.app.browser.pageload.PageLoadTimeoutPixels
 import com.duckduckgo.app.browser.pageload.PageLoadTimeoutWatchdog.Event
@@ -202,6 +203,7 @@ class BrowserWebViewClientTest {
     private val forceRecompositeEnabledFlow = MutableStateFlow(true)
     private val mockAppLinkFeature: AppLinkFeature = mock()
     private val renderProcessGoneReporter: RenderProcessGoneReporter = mock()
+    private val navigationPixel: NavigationPixel = mock()
     private val gesturedPostNavigationEnabledFlow = MutableStateFlow(true)
 
     @Before
@@ -274,6 +276,7 @@ class BrowserWebViewClientTest {
                     pageLoadFeature,
                     mockAppLinkFeature,
                     renderProcessGoneReporter,
+                    navigationPixel,
                 )
             testee.webViewClientListener = listener
             whenever(webResourceRequest.url).thenReturn(Uri.EMPTY)
@@ -282,6 +285,18 @@ class BrowserWebViewClientTest {
             whenever(webViewVersionProvider.getMajorVersion()).thenReturn("1")
             whenever(deviceInfo.appVersion).thenReturn("1")
         }
+
+    @Test
+    fun whenOnPageStartedCalledThenNavigationPixelNotified() {
+        testee.onPageStarted(webView, EXAMPLE_URL, null)
+        verify(navigationPixel).onMainFrameNavigationStarted()
+    }
+
+    @Test
+    fun whenOnPageStartedCalledForAboutBlankThenNavigationPixelNotNotified() {
+        testee.onPageStarted(webView, "about:blank", null)
+        verify(navigationPixel, never()).onMainFrameNavigationStarted()
+    }
 
     @Test
     fun whenOnPageStartedCalledThenInterceptorCallOnPageStarted() {

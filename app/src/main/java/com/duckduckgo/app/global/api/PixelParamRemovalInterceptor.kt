@@ -100,6 +100,7 @@ object PixelInterceptorPixelsRequiringDataCleaning : PixelParamRemovalPlugin {
             WebViewPixelName.WEB_VIEW_FORCED_RECOMPOSITE.pixelName to PixelParameter.removeAtb(),
             WebViewPixelName.WEB_PAGE_LOAD_TIMEOUT_SHOWN.pixelName to PixelParameter.removeAtb(),
             WebViewPixelName.WEB_PAGE_LOAD_TIMEOUT_RECOVERED.pixelName to PixelParameter.removeAtb(),
+            WebViewPixelName.WEB_NAVIGATION.pixelName to PixelParameter.removeAtb(),
             AppPixelName.REFERRAL_INSTALL_UTM_CAMPAIGN.pixelName to PixelParameter.removeAtb(),
             HttpErrorPixelName.WEBVIEW_RECEIVED_HTTP_ERROR_400_DAILY.pixelName to PixelParameter.removeAtb(),
             HttpErrorPixelName.WEBVIEW_RECEIVED_HTTP_ERROR_4XX_DAILY.pixelName to PixelParameter.removeAtb(),
