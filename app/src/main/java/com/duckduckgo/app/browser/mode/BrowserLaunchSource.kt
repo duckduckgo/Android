@@ -47,6 +47,8 @@ data object SelectedTextSearch : ExternalLaunchSource
 /** Privacy protection notification tap. */
 data object PrivacyNotification : ExternalLaunchSource
 
+data object YouTubeShortcutNotificationLaunch : ExternalLaunchSource
+
 /** ACTION_ASSIST, NEW_SEARCH, or widget-routed launches through `SystemSearchActivity`. */
 data object SystemSearchExternal : ExternalLaunchSource
 

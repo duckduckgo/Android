@@ -486,6 +486,10 @@ class DuckChatContextualWebViewFragment :
                 viewModel.onContextualClose()
                 startActivity(browserNav.openInNewTab(requireContext(), query))
             },
+            onDefaultModelSettingsRequested = {
+                viewModel.onContextualClose()
+                startActivity(browserNav.openInNewTab(requireContext(), duckChat.getDuckChatSettingsUrl()))
+            },
             onCameraCaptureRequested = { callback ->
                 launchCameraCapture(callback)
             },
@@ -501,6 +505,7 @@ class DuckChatContextualWebViewFragment :
                     imagesJson = submitted.imagesJson,
                     filesJson = submitted.filesJson,
                     selectionsJson = submitted.selectionsJson,
+                    pastedJson = submitted.pastedJson,
                 )
             },
             onAskAboutPage = { viewModel.onAskAboutPageClicked() },

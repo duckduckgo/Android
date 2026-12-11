@@ -163,6 +163,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
             reasoningEffort = sentReasoningEffort,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = (prompt.pastedJson?.length() ?: 0) > 0,
             hasText = true,
             surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
             defaultMode = null,

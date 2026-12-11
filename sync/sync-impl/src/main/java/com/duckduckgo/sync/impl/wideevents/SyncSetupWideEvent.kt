@@ -21,6 +21,8 @@ import com.duckduckgo.app.statistics.wideevents.CleanupPolicy.OnProcessStart
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
 import com.duckduckgo.app.statistics.wideevents.WideEventClient.Companion.DEFAULT_INTERVAL_BUCKETS
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition.Version
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.sync.impl.AccountErrorCodes
@@ -28,6 +30,8 @@ import com.duckduckgo.sync.impl.DispatchOutcome
 import com.duckduckgo.sync.impl.SyncBuildConfig
 import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Denial
+import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
+import com.duckduckgo.sync.impl.auth.denial
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.exchange.v2.AdvertisedExchangeV2Version
 import com.duckduckgo.sync.impl.exchange.v2.PairingRole
@@ -92,7 +96,7 @@ interface SyncSetupWideEvent {
 
     // Device authentication
     fun onUnifiedDeviceAuthShown()
-    fun onUnifiedDeviceAuthFinished(denial: Denial?)
+    fun onUnifiedDeviceAuthFinished(response: Response)
 
     // Code entry and display
     fun onUnifiedCodePreparationStarted()
@@ -242,8 +246,13 @@ class SyncSetupWideEventImpl @Inject constructor(
         }
     }
 
-    override fun onUnifiedDeviceAuthFinished(denial: Denial?) = updateUnifiedFields { current ->
-        current.copy(deviceAuthDenial = denial)
+    override fun onUnifiedDeviceAuthFinished(response: Response) = updateUnifiedFields { current ->
+        when (response) {
+            is Response.Allowed.UserAuthenticated -> current.copy(deviceAuthDenial = null, deviceAuthGracePeriod = false)
+            is Response.Allowed.WithinGracePeriod -> current.copy(deviceAuthDenial = null, deviceAuthGracePeriod = true)
+            is Response.Allowed.NotRequiredForBuild -> current.copy(deviceAuthDenial = null)
+            is Response.Cancelled, is Response.Failed -> current.copy(deviceAuthDenial = response.denial)
+        }
     }
 
     override fun onUnifiedCodePreparationStarted() = recordUnifiedStep(SetupStep.PREPARING_CODE)
@@ -455,6 +464,9 @@ class SyncSetupWideEventImpl @Inject constructor(
             SetupFailureReason.INCOMPATIBLE_CODE,
             -> cancel(SetupCancellationReason.CODE_REJECTED)
             SetupFailureReason.SESSION_TIMEOUT -> timeOut(timeoutStage)
+            SetupFailureReason.NEEDS_UPGRADE,
+            SetupFailureReason.PEER_RECOVERY_CODE_UNAVAILABLE,
+            -> finishUnifiedAttempt(FlowStatus.Cancelled, metadata = mapOf(KEY_STATUS_REASON to reason.value))
             else -> finishUnifiedAttempt(FlowStatus.Failure(reason = reason.value), metadata = mapOf(KEY_STATUS_REASON to reason.value))
         }
     }
@@ -526,6 +538,7 @@ class SyncSetupWideEventImpl @Inject constructor(
         put(SYNC_SETUP_FLOW_VERSION, "v${fields.flowVersion}")
         put(SYNC_SETUP_UI_VERSION, UI_VERSION_V2)
         put(KEY_DEVICE_AUTH_SHOWN, fields.deviceAuthShown.toString())
+        fields.deviceAuthGracePeriod?.let { put(KEY_DEVICE_AUTH_GRACE_PERIOD, it.toString()) }
         put(KEY_SETUP_MODE, fields.setupMode.value)
         put(KEY_INITIAL_SETUP_MODE, initialSetupMode.value)
         fields.connectMethod?.let { put(KEY_CONNECT_METHOD, it.value) }
@@ -562,6 +575,7 @@ class SyncSetupWideEventImpl @Inject constructor(
             SYNC_SETUP_FLOW_VERSION to FLOW_VERSION_V2_1,
         ),
         cleanupPolicy = OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+        definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
     ).getOrNull()
 
     private suspend fun finishOpenEvent() {
@@ -635,6 +649,7 @@ class SyncSetupWideEventImpl @Inject constructor(
         const val KEY_EXISTING_ACCOUNT = "existing_account"
         const val KEY_ACCOUNT_SWITCH = "account_switch"
         const val KEY_DEVICE_AUTH_SHOWN = "device_auth_shown"
+        const val KEY_DEVICE_AUTH_GRACE_PERIOD = "device_auth_grace_period"
         const val KEY_SETUP_MODE = "setup_mode"
         const val KEY_INITIAL_SETUP_MODE = "initial_setup_mode"
         const val KEY_PEER_OUTCOME = "peer_outcome"
@@ -671,6 +686,7 @@ private data class SetupFields(
     val flowVersion: ExchangeProtocolVersion.Supported,
     val deviceAuthShown: Boolean = false,
     val deviceAuthDenial: Denial? = null,
+    val deviceAuthGracePeriod: Boolean? = null,
 )
 
 private enum class HostProgress {

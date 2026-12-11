@@ -58,6 +58,7 @@ private const val TOGGLE_RADIUS = "radius"
 private const val TOGGLE_BADGES = "badges"
 private const val TOGGLE_INFO_PANELS = "infoPanels"
 private const val TOGGLE_DIALOG_SPACING = "dialogSpacing"
+private const val TOGGLE_DIALOG_BUTTONS = "dialogButtons"
 private const val TOGGLE_BOTTOM_SHEETS = "bottomSheets"
 private const val TOGGLE_RMF_CARDS = "rmfCards"
 private const val EXTRA_FIRE_THEME = "fireTheme"
@@ -72,6 +73,7 @@ private fun configuredToggles(enabled: Set<String>): AppBrandDesignUpdateToggles
     val badgesToggle = enabledToggle(TOGGLE_BADGES in enabled)
     val infoPanelsToggle = enabledToggle(TOGGLE_INFO_PANELS in enabled)
     val dialogSpacingToggle = enabledToggle(TOGGLE_DIALOG_SPACING in enabled)
+    val dialogButtonsToggle = enabledToggle(TOGGLE_DIALOG_BUTTONS in enabled)
     val bottomSheetsToggle = enabledToggle(TOGGLE_BOTTOM_SHEETS in enabled)
     val rmfCardsToggle = enabledToggle(TOGGLE_RMF_CARDS in enabled)
     return mock<AppBrandDesignUpdateToggles>().also { toggles ->
@@ -80,6 +82,7 @@ private fun configuredToggles(enabled: Set<String>): AppBrandDesignUpdateToggles
         whenever(toggles.badges()).thenReturn(badgesToggle)
         whenever(toggles.infoPanels()).thenReturn(infoPanelsToggle)
         whenever(toggles.dialogSpacing()).thenReturn(dialogSpacingToggle)
+        whenever(toggles.dialogButtons()).thenReturn(dialogButtonsToggle)
         whenever(toggles.bottomSheets()).thenReturn(bottomSheetsToggle)
         whenever(toggles.rmfCards()).thenReturn(rmfCardsToggle)
     }
@@ -457,6 +460,21 @@ class ThemingRebrandOverlayTest {
         val activity = toggleAwareActivity(null)
 
         assertFalse(activity.isRebrandAreaEnabled(R.attr.daxRebrandDialogSpacing))
+    }
+
+    @Test
+    fun whenDuckDuckGoActivityDialogButtonsToggleIsEnabledThenDialogButtonsOverlayIsApplied() {
+        val activity = toggleAwareActivity(TOGGLE_DIALOG_BUTTONS)
+
+        assertTrue(activity.isRebrandAreaEnabled(R.attr.daxRebrandDialogButtons))
+        assertFalse(activity.isRebrandAreaEnabled(R.attr.daxRebrandDialogSpacing))
+    }
+
+    @Test
+    fun whenDuckDuckGoActivityDialogButtonsToggleIsDisabledThenDialogButtonsOverlayIsNotApplied() {
+        val activity = toggleAwareActivity(null)
+
+        assertFalse(activity.isRebrandAreaEnabled(R.attr.daxRebrandDialogButtons))
     }
 
     @Test

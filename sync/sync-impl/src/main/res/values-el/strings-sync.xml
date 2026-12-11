@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Ξεκλειδώστε τη συσκευή για πρόσβαση στο Sync &amp; Backup.</string>
     <string name="sync_biometric_prompt_title">Η λειτουργία Sync &amp; Backup κλειδώθηκε</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Συγχρονισμός και δημιουργία αντιγράφων ασφαλείας των κωδικών πρόσβασής σας</string>
-    <string name="syncPromoSubtitlePasswords">Δεν απαιτείται λογαριασμός. Η κρυπτογράφηση από άκρο σε άκρο σημαίνει ότι κανείς άλλος εκτός από εσάς δεν θα μπορεί να βλέπει τους κωδικούς πρόσβασής σας, ούτε καν εμείς.</string>
-
-    <string name="syncPromoTitleBookmarks">Συγχρονισμός και δημιουργία αντιγράφων ασφαλείας των σελιδοδεικτών σας</string>
-    <string name="syncPromoSubtitleBookmarks">Δεν απαιτείται λογαριασμός. Η κρυπτογράφηση από άκρο σε άκρο σημαίνει ότι κανείς άλλος εκτός από εσάς δεν θα μπορεί να βλέπει τους σελιδοδείκτες σας, ούτε καν εμείς.</string>
-
-    <string name="syncPromoPrimaryButton">Ρύθμιση συγχρονισμού</string>
-    <string name="syncPromoSecondaryButton">Όχι, ευχαριστώ</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Αποκτήστε το DuckDuckGo σε άλλες συσκευές</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Αποκτήστε το DuckDuckGo σε άλλες συσκευές για συγχρονισμό μεταξύ τους</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Αλλαγή συγχρονισμού</string>
     <string name="sync_dialog_switch_account_secondary_button">Ακύρωση</string>
     <string name="sync_dialog_switch_account_description">Η συσκευή αυτή είναι ήδη συγχρονισμένη. Θέλετε σίγουρα να τη συγχρονίσετε με ένα διαφορετικό αντίγραφο ασφαλείας ή συσκευή; Η αλλαγή δεν θα αφαιρέσει δεδομένα που έχουν ήδη συγχρονιστεί σε αυτήν τη συσκευή.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Συγχρόνισε σελιδοδείκτες σε όλες τις συσκευές</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Αποκρυψη</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Αποκτήστε το πρόγραμμα περιήγησης για υπολογιστές</string>
@@ -210,11 +196,19 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">Εμφάνιση Κωδικού QR</string>
     <string name="sync_simplified_scanner_camera_tab_label">Σάρωση QR</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Εισαγωγή κωδικού</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of the tab that opens the camera to scan the QR code shown on another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Σάρωση</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of the tab where the user pastes a text code copied from another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Εισαγωγή</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of the tab that shows this device&apos;s QR code for another device to scan, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Κωδικός QR</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Σάρωση κωδικού QR για συγχρονισμό</string>
+    <string name="sync_simplified_scanner_camera_header_headline_v2">Σάρωση κωδικού QR</string>
     <string name="sync_simplified_scanner_camera_header_body">Ανοίξτε το <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo για υπολογιστή</annotation></b>\n<annotation type="gap">\n</annotation>και μεταβείτε στο <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Συγχρονισμός με άλλη συσκευή</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ανοίξτε το <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo για υπολογιστή</annotation></b>\n<annotation type="gap">\n</annotation>μεταβείτε στο <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Άνοιξε το <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo για υπολογιστή</annotation></b>\n<annotation type="gap">\n</annotation>πήγαινε στο <b><annotation type="url">%1$s</annotation></b> για να λάβεις τον κωδικό QR.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Ανοίξτε μια άλλη <annotation type="icon">￼</annotation> <b><annotation type="highlight">εφαρμογή DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>μεταβείτε στο <b><annotation type="url">%1$s</annotation></b> για να λάβετε τον κωδικό QR.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Το κατάλαβα</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">Το DuckDuckGo χρειάζεται πρόσβαση στην κάμερά σου.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Απαιτούνται άδειες πρόσβασης στην κάμερα για τη σάρωση του κωδικού QR.</string>
@@ -225,6 +219,7 @@
     <string name="sync_simplified_scanner_manual_entry_header_headline">Εισαγάγετε τον κωδικό συγχρονισμού</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Ανοίξτε την άλλη σας <annotation type="icon">￼</annotation> <b><annotation type="highlight">εφαρμογή DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>Μεταβείτε στο <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Συγχρονισμός με άλλη συσκευή</annotation> › <annotation type="highlight">Αντιγραφή κωδικού κειμένου</annotation></string>
     <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ανοίξτε μια άλλη <annotation type="icon">￼</annotation> <b><annotation type="highlight">εφαρμογή DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>μεταβείτε στο <b><annotation type="url">%1$s</annotation></b> και αντιγράψτε τον κωδικό κειμένου.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Ανοίξτε μια άλλη <annotation type="icon">￼</annotation> <b><annotation type="highlight">εφαρμογή DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>μεταβείτε στο <b><annotation type="url">%1$s</annotation></b> για να αντιγράψετε τον κωδικό κειμένου και να επικολλήσετε τον κωδικό παρακάτω.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Υπόδειγμα κωδικού:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Επικόλληση κωδικού συγχρονισμού</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Δυστυχώς, ο κωδικός που επικολλήθηκε δεν είναι έγκυρος.</string>
@@ -232,10 +227,16 @@
     <!-- QR Code screen -->
     <string name="sync_simplified_qr_code_screen_title">Κωδικός QR</string>
     <string name="sync_simplified_qr_code_header_headline">Σάρωση από άλλη συσκευή</string>
+    <string name="sync_simplified_qr_code_header_headline_v2">Σάρωση QR με άλλη συσκευή</string>
     <string name="sync_simplified_qr_code_header_body">Σε μια άλλη συσκευή, ανοίξτε το <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>και μεταβείτε στο <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Συγχρονισμός με άλλη συσκευή</annotation> και σαρώστε αυτόν τον κωδικό:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ανοίξτε ένα άλλο <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>μεταβείτε στο <b><annotation type="url">%1$s</annotation></b> και σαρώστε αυτόν τον κωδικό:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Ανοίξτε μια άλλη <annotation type="icon">￼</annotation> <b><annotation type="highlight">εφαρμογή DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>μεταβείτε στο <b><annotation type="url">%1$s</annotation></b> και σαρώστε αυτόν τον κωδικό.</string>
     <string name="sync_simplified_qr_code_copy_button">Αντιγραφή κωδικού κειμένου</string>
     <string name="sync_simplified_qr_code_share_button">Κοινή χρήση</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Button that shares this device&apos;s sync code as text with another app. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Κοινοποίηση</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Button that copies this device&apos;s sync code as text to the clipboard. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Αντιγραφή</string>
     <string name="sync_simplified_qr_code_copied_message">Αντιγραφή κωδικού ανάκτησης</string>
 
     <!-- Pairing screen -->
@@ -306,24 +307,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Ξεκλειδώστε τη συσκευή για να ρυθμίσετε τη λειτουργία Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Αποκτήστε πρόσβαση στους κωδικούς πρόσβασής σας από κινητό και υπολογιστή.</string>
     <string name="sync_passwords_import_promo_title_label">Αποκτήστε πρόσβαση στους κωδικούς πρόσβασής σας από κινητό και υπολογιστή.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Έναρξη συγχρονισμού</string>
-    <string name="sync_passwords_import_promo_title_toggle">Κάντε Sync &amp; Backup στους κωδικούς πρόσβασής σας σε κινητό και υπολογιστή.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Απόκτησε πρόσβαση στους σελιδοδείκτες σας από κινητό και υπολογιστή.</string>
     <string name="sync_bookmarks_import_promo_title_label">Αποκτήστε πρόσβαση στους σελιδοδείκτες σας από κινητό και υπολογιστή.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Έναρξη συγχρονισμού</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Κάντε Sync &amp; Backup στους σελιδοδείκτες σας σε κινητό και υπολογιστή.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Κάνε Sync &amp; Back Up στους σελιδοδείκτες σου</string>
     <string name="sync_bookmarks_promo_message">Κρυπτογράφηση από άκρο σε άκρο. Κανείς δεν μπορεί να δει τους σελιδοδείκτες σου, ούτε καν εμείς.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Έναρξη συγχρονισμού</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Να συγχρονιστούν και οι σελιδοδείκτες με την εφαρμογή για υπολογιστή ;</string>
@@ -351,7 +345,6 @@
     <string name="sync_passwords_promo_title">Κάνε Sync &amp; Back Up στους κωδικούς πρόσβασής σου</string>
     <string name="sync_passwords_promo_message">Η κρυπτογράφηση από άκρο σε άκρο σημαίνει ότι κανείς άλλος εκτός από εσένα δεν μπορεί να δει τους κωδικούς πρόσβασής σου, ούτε καν εμείς.</string>
     <string name="sync_passwords_promo_primary_button_label">Έναρξη συγχρονισμού</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Να συγχρονιστούν και οι κωδικοί πρόσβασης με την εφαρμογή για υπολογιστή;</string>

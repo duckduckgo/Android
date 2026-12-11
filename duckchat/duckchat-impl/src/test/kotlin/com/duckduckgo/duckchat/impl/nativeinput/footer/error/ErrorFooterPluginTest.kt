@@ -129,6 +129,17 @@ class ErrorFooterPluginTest {
     }
 
     @Test
+    fun whenEditingAPromptThenNoRowShows() = runTest {
+        hostContext.value = footerContext(isEditing = true)
+        store.show(SCOPE, fileTooLarge)
+
+        testee.createFooter(context, hostContext, FakeNativeInputFooterHost()).state.test {
+            assertFalse(awaitItem().visible)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun whenTheErrorBelongsToTheContextualSheetThenTheAddressBarShowsNoRow() = runTest {
         store.show(SCOPE.copy(contextual = true), fileTooLarge)
 
@@ -152,9 +163,10 @@ class ErrorFooterPluginTest {
     private fun footerContext(
         isDuckAiSelected: Boolean = true,
         inputContext: InputContext = InputContext.DUCK_AI,
+        isEditing: Boolean = false,
     ) = NativeInputFooterContext(
         isDuckAiSelected = isDuckAiSelected,
-        isEditing = false,
+        isEditing = isEditing,
         browserMode = BrowserMode.REGULAR,
         isInputFocused = true,
         inputContext = inputContext,

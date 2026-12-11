@@ -359,6 +359,12 @@ interface SubscriptionsFeature {
     fun userSettingsMessaging(): Toggle
 
     /**
+     * Kill switch for the daily pixel sent when Play returns no subscription products
+     */
+    @Toggle.DefaultValue(defaultValue = DefaultFeatureValue.TRUE)
+    fun sendPlayProductsUnavailablePixel(): Toggle
+
+    /**
      * Kill switch for the `requestNotificationsPermission` JS message
      */
     @Toggle.DefaultValue(defaultValue = DefaultFeatureValue.TRUE)
@@ -455,6 +461,13 @@ interface SubscriptionsFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
     fun connectBillingBeforeQueryingPurchases(): Toggle
+
+    /**
+     * When enabled, eligible Play subscribers see "Cancel Subscription" in Subscription Settings, which opens the
+     * cancellation flow before the Play Store
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun subscriptionCancellationFlow(): Toggle
 
     enum class PerformanceOptimizedPaywallsCohorts(override val cohortName: String) : CohortName {
         CONTROL("control"),

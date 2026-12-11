@@ -184,7 +184,11 @@ class SegmentSkipDatasetScheduler @Inject constructor(
                         return
                     }
                     val claimed = freshness.update(generation) {
-                        if (regular || requested) it.copy(regularAt = freshness.now() + HOUR, requestedAt = null, retryAt = null) else it
+                        if (regular || requested) {
+                            it.copy(regularAt = freshness.now() + HOUR, requestedAt = null, retryAt = null, failures = 0)
+                        } else {
+                            it
+                        }
                     } ?: return
                     active = ActiveCheck(id, generation, job)
                     if (regular || requested) scheduleRegular(claimed)

@@ -25,6 +25,8 @@ import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.app.statistics.wideevents.CleanupPolicy
 import com.duckduckgo.app.statistics.wideevents.FlowStatus
 import com.duckduckgo.app.statistics.wideevents.WideEventClient
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
+import com.duckduckgo.app.statistics.wideevents.WideEventDefinition.Version
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -971,6 +973,7 @@ class SyncActivityViewModelTest {
             flowEntryPoint = "settings_page",
             metadata = mapOf("user_auth_required" to "false", "ui_version" to "v2", "flow_version" to "v2.1"),
             cleanupPolicy = CleanupPolicy.OnProcessStart(ignoreIfIntervalTimeoutPresent = false),
+            definition = WideEventDefinition(version = Version(minor = 1, patch = 0)),
         )
         verify(wideEventClient).flowAppendToPath(
             wideEventId = 1L,

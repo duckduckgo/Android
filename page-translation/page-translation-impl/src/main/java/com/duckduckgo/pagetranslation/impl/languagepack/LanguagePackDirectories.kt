@@ -34,9 +34,14 @@ interface LanguagePackDirectories {
     /** Where [pair]'s pack waits after it was deleted, until it's restored or removed. */
     fun getOldDirectory(pair: LanguagePair): File
 
+    /** Where [pair]'s pack waits while an update replaces it, so an interrupted update can restore it. */
+    fun getReplacedDirectory(pair: LanguagePair): File
+
     fun getInstalledPairs(): Set<LanguagePair>
 
     fun getPairsWithOldDirectory(): Set<LanguagePair>
+
+    fun getPairsWithReplacedDirectory(): Set<LanguagePair>
 }
 
 @ContributesBinding(AppScope::class)
@@ -49,6 +54,8 @@ class RealLanguagePackDirectories @Inject constructor(
 
     override fun getOldDirectory(pair: LanguagePair): File = getPacksDirectory().resolve(pair.key + OLD_SUFFIX)
 
+    override fun getReplacedDirectory(pair: LanguagePair): File = getPacksDirectory().resolve(pair.key + REPLACED_SUFFIX)
+
     override fun getInstalledPairs(): Set<LanguagePair> = getDirectoryNames().filter { '.' !in it }.mapNotNullTo(
         mutableSetOf(),
         LanguagePair::fromKey,
@@ -56,6 +63,13 @@ class RealLanguagePackDirectories @Inject constructor(
 
     override fun getPairsWithOldDirectory(): Set<LanguagePair> =
         getDirectoryNames().filter { it.endsWith(OLD_SUFFIX) }.mapNotNullTo(mutableSetOf()) { LanguagePair.fromKey(it.removeSuffix(OLD_SUFFIX)) }
+
+    override fun getPairsWithReplacedDirectory(): Set<LanguagePair> =
+        getDirectoryNames().filter {
+            it.endsWith(
+                REPLACED_SUFFIX,
+            )
+        }.mapNotNullTo(mutableSetOf()) { LanguagePair.fromKey(it.removeSuffix(REPLACED_SUFFIX)) }
 
     private fun getDirectoryNames(): List<String> = getPacksDirectory().listFiles()?.filter { it.isDirectory }?.map { it.name }.orEmpty()
 
@@ -65,5 +79,6 @@ class RealLanguagePackDirectories @Inject constructor(
         const val PACKS_DIRECTORY = "page-translation/packs"
         const val STAGING_SUFFIX = ".tmp"
         const val OLD_SUFFIX = ".old"
+        const val REPLACED_SUFFIX = ".replaced"
     }
 }

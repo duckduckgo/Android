@@ -18,15 +18,26 @@
 <!-- smartling.instruction_attributes = instruction -->
 <resources>
     <string name="segment_skip_settings_title">Omitir contenido patrocinado</string>
+    <string name="segment_skip_settings_description">Omite las promociones pagadas en los vídeos de YouTube.</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="segment_skip_settings_disclaimer" instruction="Shown in the Skip Sponsored Content settings. Translate the link text and preserve the annotation and its type attribute.">Cuando esté activado, DuckDuckGo detectará de forma anónima las interferencias en el bloqueo de contenido patrocinado para mejorar la experiencia de todos. <annotation type="learn_more_link">Más información</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="segment_skip_mode_always_ask">Preguntar antes de omitir</string>
     <string name="segment_skip_mode_always_skip">Siempre</string>
     <string name="segment_skip_mode_off">Nunca</string>
     <string name="ad_blocking_settings_title">Bloqueo de anuncios en YouTube</string>
     <string name="ad_blocking_settings_toggle_title">Bloquear anuncios en YouTube</string>
+    <string name="ad_blocking_settings_youtube_header">YouTube</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_disclaimer" instruction="Shown below the YouTube Ad Blocking toggle. Translate the link text and preserve the annotation and its type attribute.">Cuando esté activado, DuckDuckGo detectará de forma anónima los errores de YouTube para mejorar la experiencia de todos. <annotation type="learn_more_link">Más información</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="ad_blocking_settings_duck_player_header">Duck Player</string>
     <string name="ad_blocking_settings_duck_player_description">Abre vídeos en modo teatro sin distracciones que impide que lo que ves influya en tu feed de YouTube.</string>
     <string name="ad_blocking_settings_duck_player_link">¿Buscas Duck Player?</string>
     <string name="ad_blocking_settings_title_v2">Bloqueo de anuncios</string>
+    <!-- smartling.entity_escaping = true -->
+    <string name="ad_blocking_settings_header_description_v2" instruction="Shown below the Ad Blocking settings title. Translate the link text and preserve the annotation and its type attribute.">Bloquea los rastreadores antes de que se carguen, eliminando de manera efectiva los anuncios basados en el rastreo. DuckDuckGo nunca ve los vídeos ni los sitios que visitas. <annotation type="learn_more_link">Más información</annotation></string>
+    <!-- smartling.entity_escaping = false -->
     <string name="contingencyMessageTitle">El bloqueo de anuncios en YouTube no está disponible</string>
     <string name="contingencyMessageContent">El bloqueo de anuncios se ha visto afectado por los cambios recientes en YouTube. Estamos trabajando para solucionar estos problemas y agradecemos tu comprensión.</string>
     <string name="contingencyMessagePrimaryButton">Entendido</string>

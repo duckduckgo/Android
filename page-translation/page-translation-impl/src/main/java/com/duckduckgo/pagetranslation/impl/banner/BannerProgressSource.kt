@@ -41,9 +41,9 @@ interface BannerProgressSource {
     val phase: Flow<BannerPhase>
 
     /**
-     * How much of the progress bar is filled, from 0 to 1, for the current run. One value spans the download and the translation that
-     * follows it, so it only grows during a run. It is kept apart from [phase] so that a tick is not a change of what the banner shows.
-     * It is 0 while nothing runs.
+     * How much of the progress bar is filled, from 0 to 1, for the current phase. The download and the translation that follows it
+     * each fill it from 0. It is kept apart from [phase] so that a tick is not a change of what the banner shows. It is 0 while
+     * nothing runs.
      */
     val progress: Flow<Float>
 }
@@ -81,6 +81,7 @@ class RealBannerProgressSource @Inject constructor(
     private suspend fun Inputs.toPhase(): BannerPhase = when {
         pair != null && session is SessionState.Translating -> BannerPhase.Translating(pair)
         pair != null && session is SessionState.Downloading -> BannerPhase.Downloading(pair, sizeBytes(pair))
+        pair != null && session is SessionState.Translated -> BannerPhase.Translated(pair)
         else -> BannerPhase.Idle
     }
 

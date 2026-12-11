@@ -37,7 +37,8 @@ def main():
     parser.add_argument(
         "--trigger-phrase",
         required=True,
-        help="Prefix for Asana task URLs in commit messages",
+        action="append",
+        help="Prefix for Asana task URLs in commit messages; repeat for several",
     )
     parser.add_argument(
         "--start-tag",

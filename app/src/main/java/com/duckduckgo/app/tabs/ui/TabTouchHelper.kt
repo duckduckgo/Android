@@ -35,9 +35,12 @@ import kotlin.math.abs
 
 class TabTouchHelper(
     private val numberGridColumns: Int,
+    touchSlop: Int,
     private val onTabSwiped: (Int) -> Unit,
     private val onTabMoved: (Int, Int) -> Unit,
     private val onTabDraggingStarted: () -> Unit,
+    private val onTabLongPressed: (ViewHolder) -> Boolean,
+    private val onTabDragged: () -> Unit,
     private val onTabDraggingFinished: () -> Unit,
 ) : ItemTouchHelper.SimpleCallback(
     /* dragDirs = */
@@ -46,6 +49,11 @@ class TabTouchHelper(
     ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
 ) {
     var mode: Mode = Mode.Normal
+
+    private val dragDetector = TabDragDetector(touchSlop)
+
+    // A long-press that opens the menu leaves the card as it is, so it only shrinks once it starts moving.
+    private var isShrinkDeferred = false
 
     override fun onSwiped(viewHolder: ViewHolder, direction: Int) {
         onTabSwiped(viewHolder.bindingAdapterPosition)
@@ -64,6 +72,10 @@ class TabTouchHelper(
             val alpha = 1 - (abs(dX) / (recyclerView.width / numberGridColumns))
             viewHolder.itemView.alpha = MathUtils.clamp(alpha, 0f, 1f)
         }
+        if (actionState == ACTION_STATE_DRAG && isCurrentlyActive && dragDetector.onMove(dX, dY)) {
+            if (isShrinkDeferred) shrink(viewHolder)
+            onTabDragged()
+        }
         super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
     }
 
@@ -81,20 +93,25 @@ class TabTouchHelper(
         super.onSelectedChanged(viewHolder, actionState)
         if (actionState == ACTION_STATE_DRAG) {
             onTabDraggingStarted()
+            dragDetector.onLongPress()
+            isShrinkDeferred = viewHolder?.let(onTabLongPressed) == true
+            if (!isShrinkDeferred) shrink(viewHolder)
+        }
+    }
 
-            // Change alpha and scale on drag
-            (viewHolder?.itemView as? CardView)?.also {
-                AnimatorSet().apply {
-                    this.duration = ANIM_DURATION
-                    this.interpolator = AccelerateDecelerateInterpolator()
+    private fun shrink(viewHolder: ViewHolder?) {
+        // Change alpha and scale on drag
+        (viewHolder?.itemView as? CardView)?.also {
+            AnimatorSet().apply {
+                this.duration = ANIM_DURATION
+                this.interpolator = AccelerateDecelerateInterpolator()
 
-                    playTogether(
-                        getAlphaAnimator(it, ALPHA_DRAG_MIN),
-                        getScaleXAnimator(it, SCALE_DRAG),
-                        getScaleYAnimator(it, SCALE_DRAG),
-                    )
-                }.start()
-            }
+                playTogether(
+                    getAlphaAnimator(it, ALPHA_DRAG_MIN),
+                    getScaleXAnimator(it, SCALE_DRAG),
+                    getScaleYAnimator(it, SCALE_DRAG),
+                )
+            }.start()
         }
     }
 

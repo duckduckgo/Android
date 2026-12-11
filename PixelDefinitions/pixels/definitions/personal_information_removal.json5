@@ -2499,6 +2499,11 @@
                 "enum": ["enabled", "disabled"]
             },
             {
+                "key": "feature.data.ext.renderer_gone_recovery_state",
+                "description": "Whether the rendererGoneRecovery remote flag was on at the start of the run. When enabled, a run whose shared WebView renderer dies pauses and resumes on new WebViews instead of failing. Used to compare renderer_gone outcomes between the flag cohorts.",
+                "enum": ["enabled", "disabled"]
+            },
+            {
                 "key": "feature.data.ext.free_scan",
                 "description": "Whether the run was a free (freemium) scan.",
                 "enum": ["true", "false"]
@@ -2520,7 +2525,8 @@
                     "scan_completed",
                     "opt_out_started",
                     "opt_out_completed",
-                    "opt_out_skipped"
+                    "opt_out_skipped",
+                    "renderer_gone"
                 ]
             },
             {
@@ -2559,7 +2565,7 @@
             },
             {
                 "key": "feature.data.ext.did_crash",
-                "description": "Only present on renderer_gone failures. true = the WebView renderer actually crashed; false = the system reclaimed it (e.g. low memory).",
+                "description": "Present on renderer_gone failures and on runs with the renderer_gone step. true = the WebView renderer actually crashed; false = the system reclaimed it (e.g. low memory). When both apply, holds the value from the failure.",
                 "type": "boolean"
             },
             "pirCancellationReason",
@@ -2631,6 +2637,11 @@
             {
                 "key": "feature.data.ext.step.opt_out_skipped",
                 "description": "Parameter present when the opt-out scheduling phase is skipped because there are no eligible form-opt-out brokers",
+                "type": "boolean"
+            },
+            {
+                "key": "feature.data.ext.step.renderer_gone",
+                "description": "Parameter present when the shared WebView renderer died during the run and the run paused and resumed on new WebViews instead of failing. Recorded once per run, on the first recovered death. The run's status tells whether the recovery finished (SUCCESS), recovery gave up because the renderer died again before any step completed or for the fourth time in the scan or opt-out phase (FAILURE renderer_gone), or the process was killed afterwards (UNKNOWN).",
                 "type": "boolean"
             },
             {
@@ -2841,6 +2852,11 @@
                 "enum": ["enabled", "disabled"]
             },
             {
+                "key": "feature.data.ext.renderer_gone_recovery_state",
+                "description": "Whether the rendererGoneRecovery remote flag was on at the start of the run. When enabled, a run whose shared WebView renderer dies pauses and resumes on new WebViews instead of failing. Used to compare renderer_gone outcomes between the flag cohorts.",
+                "enum": ["enabled", "disabled"]
+            },
+            {
                 "key": "feature.data.ext.free_scan",
                 "description": "Whether the run was a free (freemium) scan.",
                 "enum": ["true", "false"]
@@ -2862,7 +2878,8 @@
                     "scan_completed",
                     "opt_out_started",
                     "opt_out_completed",
-                    "opt_out_skipped"
+                    "opt_out_skipped",
+                    "renderer_gone"
                 ]
             },
             {
@@ -2901,7 +2918,7 @@
             },
             {
                 "key": "feature.data.ext.did_crash",
-                "description": "Only present on renderer_gone failures. true = the WebView renderer actually crashed; false = the system reclaimed it (e.g. low memory).",
+                "description": "Present on renderer_gone failures and on runs with the renderer_gone step. true = the WebView renderer actually crashed; false = the system reclaimed it (e.g. low memory). When both apply, holds the value from the failure.",
                 "type": "boolean"
             },
             "pirCancellationReason",
@@ -2973,6 +2990,11 @@
             {
                 "key": "feature.data.ext.step.opt_out_skipped",
                 "description": "Parameter present when the opt-out scheduling phase is skipped because there are no eligible form-opt-out brokers",
+                "type": "boolean"
+            },
+            {
+                "key": "feature.data.ext.step.renderer_gone",
+                "description": "Parameter present when the shared WebView renderer died during the run and the run paused and resumed on new WebViews instead of failing. Recorded once per run, on the first recovered death. The run's status tells whether the recovery finished (SUCCESS), recovery gave up because the renderer died again before any step completed or for the fourth time in the scan or opt-out phase (FAILURE renderer_gone), or the process was killed afterwards (UNKNOWN).",
                 "type": "boolean"
             },
             {
