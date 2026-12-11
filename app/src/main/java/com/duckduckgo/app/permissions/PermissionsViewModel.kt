@@ -66,7 +66,6 @@ class PermissionsViewModel @Inject constructor(
     )
 
     sealed class Command {
-        data object LaunchLocation : Command()
         data object LaunchNotificationsSettings : Command()
         data class LaunchAppLinkSettings(val appLinksSettingType: AppLinkSettingType) : Command()
     }
@@ -91,11 +90,6 @@ class PermissionsViewModel @Inject constructor(
 
     fun commands(): Flow<Command> {
         return command.receiveAsFlow()
-    }
-
-    fun onSitePermissionsClicked() {
-        viewModelScope.launch { command.send(Command.LaunchLocation) }
-        pixel.fire(AppPixelName.SETTINGS_SITE_PERMISSIONS_PRESSED)
     }
 
     fun userRequestedToChangeNotificationsSetting() {

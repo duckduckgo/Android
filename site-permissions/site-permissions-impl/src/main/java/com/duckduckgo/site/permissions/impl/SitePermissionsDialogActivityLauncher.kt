@@ -18,28 +18,22 @@ package com.duckduckgo.site.permissions.impl
 
 import android.Manifest
 import android.app.Activity
-import android.content.Intent
 import android.content.res.Configuration
 import android.view.ViewGroup
 import android.webkit.PermissionRequest
 import androidx.activity.result.ActivityResultCaller
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.core.net.toUri
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
-import com.duckduckgo.common.ui.view.button.ButtonType.GHOST
 import com.duckduckgo.common.ui.view.button.ButtonType.PRIMARY
 import com.duckduckgo.common.ui.view.button.ButtonType.SECONDARY
 import com.duckduckgo.common.ui.view.dialog.StackedAlertDialogBuilder
 import com.duckduckgo.common.ui.view.dialog.StackedButton
-import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
 import com.duckduckgo.common.ui.view.toPx
-import com.duckduckgo.common.utils.DispatcherProvider
-import com.duckduckgo.common.utils.extensions.formatWithSpans
 import com.duckduckgo.common.utils.extensions.launchApplicationInfoSettings
 import com.duckduckgo.common.utils.extensions.toTldPlusOneOrSelf
 import com.duckduckgo.common.utils.extensions.websiteFromGeoLocationsApiOrigin
@@ -51,12 +45,9 @@ import com.duckduckgo.site.permissions.api.SitePermissionsGrantedListener
 import com.duckduckgo.site.permissions.api.SitePermissionsManager.LocationPermissionRequest
 import com.duckduckgo.site.permissions.api.SitePermissionsManager.SitePermissions
 import com.duckduckgo.site.permissions.impl.feature.DrmPolicyFeature
-import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.impl.feature.isCentralPolicyEnabled
-import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType.ALLOW_ALWAYS
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType.DENY_ALWAYS
-import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionsEntity
 import com.google.android.material.snackbar.BaseTransientBottomBar.BaseCallback
 import com.google.android.material.snackbar.Snackbar
 import dev.zacsweers.metro.ContributesBinding
@@ -81,12 +72,10 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
     private val sitePermissionsRepository: SitePermissionsRepository,
     private val faviconManager: FaviconManager,
     private val pixel: Pixel,
-    private val dispatcher: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val duckAiHostProvider: DuckAiHostProvider,
     private val browserMode: BrowserMode,
     private val drmPolicyFeature: DrmPolicyFeature,
-    private val sitePermissionsDialogRedesignFeature: SitePermissionsDialogRedesignFeature,
     private val tabRepository: TabRepository,
 ) : SitePermissionsDialogLauncher {
 
@@ -129,28 +118,17 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
         isDuckAiAudioCapture = false
         isThirdParty = isThirdPartyOrigin(url)
 
-        if (isThirdParty && !sitePermissionsDialogRedesignFeature.self().isEnabled() &&
-            permissionsHandledByUser.contains(LocationPermissionRequest.RESOURCE_LOCATION_PERMISSION)
-        ) {
-            denyPermissions()
-            return
-        }
-
         when {
             permissionsHandledByUser.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) && permissionsHandledByUser.contains(
                 PermissionRequest.RESOURCE_AUDIO_CAPTURE,
             ) -> {
                 showSitePermissionsRationaleDialog(
-                    R.string.sitePermissionsMicAndCameraDialogTitle,
-                    R.string.sitePermissionsMicAndCameraDialogSubtitle,
                     R.string.sitePermissionsTieredMicAndCameraDialogTitle,
                     R.string.sitePermissionsTieredThirdPartyMicAndCameraDialogTitle,
                     CommonR.drawable.ic_video_24,
                     url,
                     SitePermissionsPixelValues.CAMERA_AND_MICROPHONE,
-                    { rememberChoice ->
-                        askForMicAndCameraPermissions(rememberChoice)
-                    },
+                    ::askForMicAndCameraPermissions,
                 )
             }
 
@@ -159,32 +137,24 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
                     handleDuckAiAudioCapture()
                 } else {
                     showSitePermissionsRationaleDialog(
-                        R.string.sitePermissionsMicDialogTitle,
-                        R.string.sitePermissionsMicDialogSubtitle,
                         R.string.sitePermissionsTieredMicDialogTitle,
                         R.string.sitePermissionsTieredThirdPartyMicDialogTitle,
                         CommonR.drawable.ic_microphone_24,
                         url,
                         SitePermissionsPixelValues.MICROPHONE,
-                        { rememberChoice ->
-                            askForMicPermissions(rememberChoice)
-                        },
+                        ::askForMicPermissions,
                     )
                 }
             }
 
             permissionsHandledByUser.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE) -> {
                 showSitePermissionsRationaleDialog(
-                    R.string.sitePermissionsCameraDialogTitle,
-                    R.string.sitePermissionsCameraDialogSubtitle,
                     R.string.sitePermissionsTieredCameraDialogTitle,
                     R.string.sitePermissionsTieredThirdPartyCameraDialogTitle,
                     CommonR.drawable.ic_video_24,
                     url,
                     SitePermissionsPixelValues.CAMERA,
-                    { rememberChoice ->
-                        askForCameraPermissions(rememberChoice)
-                    },
+                    ::askForCameraPermissions,
                 )
             }
 
@@ -193,134 +163,53 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
             }
 
             permissionsHandledByUser.contains(LocationPermissionRequest.RESOURCE_LOCATION_PERMISSION) -> {
-                showSiteLocationPermissionDialog(activity, request as LocationPermissionRequest, tabId)
+                showSiteLocationPermissionDialog(request as LocationPermissionRequest)
             }
         }
     }
 
-    private fun showSiteLocationPermissionDialog(
-        activity: Activity,
-        locationPermissionRequest: LocationPermissionRequest,
-        tabId: String,
-    ) {
+    private fun showSiteLocationPermissionDialog(locationPermissionRequest: LocationPermissionRequest) {
         sendDialogImpressionPixel(SitePermissionsPixelValues.LOCATION)
-        this.tabId = tabId
-        this.activity = activity
 
         val domain = locationPermissionRequest.origin.websiteFromGeoLocationsApiOrigin()
         val isDdgSite = domain == "duckduckgo.com"
 
-        if (sitePermissionsDialogRedesignFeature.self().isEnabled()) {
-            val titleRes = when {
-                isDdgSite -> R.string.sitePermissionsTieredDdgLocationDialogTitle
-                isThirdParty -> R.string.sitePermissionsTieredThirdPartyLocationDialogTitle
-                else -> R.string.sitePermissionsTieredLocationDialogTitle
-            }
-            showTieredSitePermissionsDialog(
-                iconRes = CommonR.drawable.ic_location_24,
-                title = String.format(activity.getString(titleRes), domain),
-                messageRes = R.string.sitePermissionsTieredDdgLocationDialogSubtitle.takeIf { isDdgSite },
-                pixelType = SitePermissionsPixelValues.LOCATION,
-                faviconUrl = locationPermissionRequest.origin,
-                onPermissionAllowed = ::askForLocationPermissions,
-            )
-            return
+        val titleRes = when {
+            isDdgSite -> R.string.sitePermissionsTieredDdgLocationDialogTitle
+            isThirdParty -> R.string.sitePermissionsTieredThirdPartyLocationDialogTitle
+            else -> R.string.sitePermissionsTieredLocationDialogTitle
         }
-
-        val subtitle = if (isDdgSite) {
-            R.string.preciseLocationDDGDialogSubtitle
-        } else {
-            R.string.preciseLocationSiteDialogSubtitle
-        }
-
-        TextAlertDialogBuilder(activity)
-            .setTitle(
-                String.format(activity.getString(R.string.sitePermissionsLocationDialogTitle), domain),
-            )
-            .setMessage(subtitle)
-            .setPositiveButton(R.string.sitePermissionsDialogAllowButton, GHOST)
-            .setNegativeButton(R.string.sitePermissionsDialogDenyButton, GHOST)
-            .setCheckBoxText(R.string.sitePermissionsDialogRememberMeCheckBox)
-            .addEventListener(
-                object : TextAlertDialogBuilder.EventListener() {
-                    var rememberChoice = false
-                    override fun onPositiveButtonClicked() {
-                        if (rememberChoice) {
-                            storeFavicon(locationPermissionRequest.origin)
-                        }
-                        sendPositiveDialogClickPixel(SitePermissionsPixelValues.LOCATION, rememberChoice)
-                        askForLocationPermissions(rememberChoice)
-                    }
-
-                    override fun onNegativeButtonClicked() {
-                        if (rememberChoice) {
-                            storeFavicon(locationPermissionRequest.origin)
-                        }
-                        sendNegativeDialogClickPixel(SitePermissionsPixelValues.LOCATION, rememberChoice)
-                        denyPermissions(rememberChoice)
-                    }
-
-                    override fun onCheckedChanged(checked: Boolean) {
-                        rememberChoice = checked
-                    }
-                },
-            )
-            .show()
+        showTieredSitePermissionsDialog(
+            iconRes = CommonR.drawable.ic_location_24,
+            title = String.format(activity.getString(titleRes), domain),
+            messageRes = R.string.sitePermissionsTieredDdgLocationDialogSubtitle.takeIf { isDdgSite },
+            pixelType = SitePermissionsPixelValues.LOCATION,
+            faviconUrl = locationPermissionRequest.origin,
+            onPermissionAllowed = ::askForLocationPermissions,
+        )
     }
 
     private fun showSitePermissionsRationaleDialog(
         @StringRes titleRes: Int,
-        @StringRes messageRes: Int,
-        @StringRes tieredTitleRes: Int,
-        @StringRes tieredThirdPartyTitleRes: Int,
-        @DrawableRes tieredIconRes: Int,
+        @StringRes thirdPartyTitleRes: Int,
+        @DrawableRes iconRes: Int,
         url: String,
         pixelType: String,
         onPermissionAllowed: (Boolean) -> Unit,
     ) {
         sendDialogImpressionPixel(pixelType)
 
-        if (sitePermissionsDialogRedesignFeature.self().isEnabled()) {
-            showTieredSitePermissionsDialog(
-                iconRes = tieredIconRes,
-                title = String.format(
-                    activity.getString(if (isThirdParty) tieredThirdPartyTitleRes else tieredTitleRes),
-                    url.websiteFromGeoLocationsApiOrigin(),
-                ),
-                messageRes = null,
-                pixelType = pixelType,
-                faviconUrl = null,
-                onPermissionAllowed = onPermissionAllowed,
-            )
-            return
-        }
-
-        TextAlertDialogBuilder(activity)
-            .setTitle(String.format(activity.getString(titleRes), url.websiteFromGeoLocationsApiOrigin()))
-            .setMessage(messageRes)
-            .setPositiveButton(R.string.sitePermissionsDialogAllowButton, GHOST)
-            .setNegativeButton(R.string.sitePermissionsDialogDenyButton, GHOST)
-            .setCheckBoxText(R.string.sitePermissionsDialogRememberMeCheckBox)
-            .addEventListener(
-
-                object : TextAlertDialogBuilder.EventListener() {
-                    var rememberChoice = false
-                    override fun onPositiveButtonClicked() {
-                        onPermissionAllowed(rememberChoice)
-                        sendPositiveDialogClickPixel(rememberChoice = rememberChoice, type = pixelType)
-                    }
-
-                    override fun onNegativeButtonClicked() {
-                        denyPermissions(rememberChoice)
-                        sendNegativeDialogClickPixel(rememberChoice = rememberChoice, type = pixelType)
-                    }
-
-                    override fun onCheckedChanged(checked: Boolean) {
-                        rememberChoice = checked
-                    }
-                },
-            )
-            .show()
+        showTieredSitePermissionsDialog(
+            iconRes = iconRes,
+            title = String.format(
+                activity.getString(if (isThirdParty) thirdPartyTitleRes else titleRes),
+                url.websiteFromGeoLocationsApiOrigin(),
+            ),
+            messageRes = null,
+            pixelType = pixelType,
+            faviconUrl = null,
+            onPermissionAllowed = onPermissionAllowed,
+        )
     }
 
     private fun showTieredSitePermissionsDialog(
@@ -415,86 +304,21 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
         // No session-based setting and no config --> proceed to show dialog
         val title = url.websiteFromGeoLocationsApiOrigin()
 
-        if (sitePermissionsDialogRedesignFeature.self().isEnabled()) {
-            sendDialogImpressionPixel(SitePermissionsPixelValues.DRM)
-            showTieredSitePermissionsDialog(
-                iconRes = CommonR.drawable.ic_video_player_24,
-                title = String.format(
-                    activity.getString(
-                        if (isThirdParty) R.string.sitePermissionsTieredThirdPartyDrmDialogTitle else R.string.drmSitePermissionDialogTitle,
-                    ),
-                    title,
+        sendDialogImpressionPixel(SitePermissionsPixelValues.DRM)
+        showTieredSitePermissionsDialog(
+            iconRes = CommonR.drawable.ic_video_player_24,
+            title = String.format(
+                activity.getString(
+                    if (isThirdParty) R.string.sitePermissionsTieredThirdPartyDrmDialogTitle else R.string.drmSitePermissionDialogTitle,
                 ),
-                messageRes = R.string.sitePermissionsTieredDrmDialogSubtitle,
-                pixelType = SitePermissionsPixelValues.DRM,
-                faviconUrl = url,
-                onPermissionAllowed = { rememberChoice -> allowDrmPermissions(domain, rememberChoice) },
-                onPermissionDenied = { rememberChoice -> denyDrmPermissions(domain, rememberChoice) },
-            )
-            return
-        }
-
-        val dialog = TextAlertDialogBuilder(activity)
-        dialog
-            .setTitle(
-                String.format(
-                    activity.getString(R.string.drmSitePermissionDialogTitle),
-                    title,
-                ),
-            )
-            .setClickableMessage(
-                activity.getText(R.string.drmSitePermissionDialogSubtitle).formatWithSpans(title),
-                DRM_LEARN_MORE_ANNOTATION,
-            ) {
-                // When we are the default browser the link opens in a new tab of this same activity,
-                // so the dialog would otherwise stay on top of it with the request left unanswered.
-                dialog.dismiss()
-                denyPermissions()
-                activity.startActivity(Intent(Intent.ACTION_VIEW, DRM_LEARN_MORE_URL))
-            }
-            .setPositiveButton(R.string.sitePermissionsDialogAllowButton, GHOST)
-            .setNegativeButton(R.string.sitePermissionsDialogDenyButton, GHOST)
-            .setCheckBoxText(R.string.sitePermissionsDialogRememberMeCheckBox)
-            .addEventListener(
-                object : TextAlertDialogBuilder.EventListener() {
-
-                    var rememberChoice = false
-
-                    override fun onDialogShown() {
-                        sendDialogImpressionPixel(SitePermissionsPixelValues.DRM)
-                    }
-
-                    override fun onPositiveButtonClicked() {
-                        if (rememberChoice) {
-                            grantPermissions()
-                            onSiteDrmPermissionSave(domain, SitePermissionAskSettingType.ALLOW_ALWAYS)
-                            storeFavicon(url)
-                        } else {
-                            if (browserMode != BrowserMode.FIRE) {
-                                sitePermissionsRepository.saveDrmForSession(tabId, domain, true)
-                            }
-                            grantPermissions()
-                        }
-                        sendPositiveDialogClickPixel(SitePermissionsPixelValues.DRM, rememberChoice)
-                    }
-
-                    override fun onNegativeButtonClicked() {
-                        denyPermissions(rememberChoice)
-                        if (rememberChoice) {
-                            onSiteDrmPermissionSave(domain, SitePermissionAskSettingType.DENY_ALWAYS)
-                            storeFavicon(url)
-                        } else if (browserMode != BrowserMode.FIRE) {
-                            sitePermissionsRepository.saveDrmForSession(tabId, domain, false)
-                        }
-                        sendNegativeDialogClickPixel(SitePermissionsPixelValues.DRM, rememberChoice)
-                    }
-
-                    override fun onCheckedChanged(checked: Boolean) {
-                        rememberChoice = checked
-                    }
-                },
-            )
-            .show()
+                title,
+            ),
+            messageRes = R.string.sitePermissionsTieredDrmDialogSubtitle,
+            pixelType = SitePermissionsPixelValues.DRM,
+            faviconUrl = url,
+            onPermissionAllowed = { rememberChoice -> allowDrmPermissions(domain, rememberChoice) },
+            onPermissionDenied = { rememberChoice -> denyDrmPermissions(domain, rememberChoice) },
+        )
     }
 
     private fun allowDrmPermissions(
@@ -526,22 +350,6 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
             sitePermissionsRepository.saveDrmForSession(tabId, domain, false)
         }
         denyPermissions(rememberChoice)
-    }
-
-    private fun onSiteDrmPermissionSave(
-        domain: String,
-        drmPermission: SitePermissionAskSettingType,
-    ) {
-        if (browserMode == BrowserMode.FIRE) return
-
-        val sitePermissionsEntity = SitePermissionsEntity(
-            domain = domain,
-            askDrmSetting = drmPermission.name,
-        )
-
-        appCoroutineScope.launch(dispatcher.io()) {
-            sitePermissionsRepository.savePermission(sitePermissionsEntity)
-        }
     }
 
     private fun sendDialogImpressionPixel(type: String) {
@@ -720,7 +528,6 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
     }
 
     private fun showPermissionsDeniedSnackBar(rememberChoice: Boolean = false) {
-        val redesigned = sitePermissionsDialogRedesignFeature.self().isEnabled()
         val onPermissionAllowed: () -> Unit
         val message =
             when (permissionRequested) {
@@ -728,21 +535,17 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
                     onPermissionAllowed = {
                         askForCameraPermissions(rememberChoice)
                     }
-                    if (redesigned) {
-                        R.string.sitePermissionsTieredCameraDeniedSnackBarMessage
-                    } else {
-                        R.string.sitePermissionsCameraDeniedSnackBarMessage
-                    }
+                    R.string.sitePermissionsTieredCameraDeniedSnackBarMessage
                 }
 
                 SitePermissionsRequestedType.AUDIO -> {
                     onPermissionAllowed = {
                         askForMicPermissions(rememberChoice)
                     }
-                    when {
-                        isDuckAiAudioCapture -> R.string.duckAiMicPermissionDeniedSnackBarMessage
-                        redesigned -> R.string.sitePermissionsTieredMicDeniedSnackBarMessage
-                        else -> R.string.sitePermissionsMicDeniedSnackBarMessage
+                    if (isDuckAiAudioCapture) {
+                        R.string.duckAiMicPermissionDeniedSnackBarMessage
+                    } else {
+                        R.string.sitePermissionsTieredMicDeniedSnackBarMessage
                     }
                 }
 
@@ -750,22 +553,14 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
                     onPermissionAllowed = {
                         askForMicAndCameraPermissions(rememberChoice)
                     }
-                    if (redesigned) {
-                        R.string.sitePermissionsTieredCameraAndMicDeniedSnackBarMessage
-                    } else {
-                        R.string.sitePermissionsCameraAndMicDeniedSnackBarMessage
-                    }
+                    R.string.sitePermissionsTieredCameraAndMicDeniedSnackBarMessage
                 }
 
                 SitePermissionsRequestedType.LOCATION -> {
                     onPermissionAllowed = {
                         askForLocationPermissions(rememberChoice)
                     }
-                    if (redesigned) {
-                        R.string.sitePermissionsTieredLocationDeniedSnackBarMessage
-                    } else {
-                        R.string.sitePermissionsLocationDeniedSnackBarMessage
-                    }
+                    R.string.sitePermissionsTieredLocationDeniedSnackBarMessage
                 }
             }
 
@@ -834,7 +629,7 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
                 buttonRes = R.string.sitePermissionsDialogChangePermissionsButton,
                 openAppSettings = openAppSettings,
             )
-        } else if (sitePermissionsDialogRedesignFeature.self().isEnabled()) {
+        } else {
             showChangePermissionsDialog(
                 iconRes = when (permissionRequested) {
                     SitePermissionsRequestedType.CAMERA, SitePermissionsRequestedType.CAMERA_AND_AUDIO -> CommonR.drawable.ic_video_24
@@ -856,32 +651,6 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
                 buttonRes = R.string.sitePermissionsDialogChangePermissionsButton,
                 openAppSettings = openAppSettings,
             )
-        } else {
-            val titleRes = when (permissionRequested) {
-                SitePermissionsRequestedType.CAMERA -> R.string.systemPermissionDialogCameraDeniedTitle
-                SitePermissionsRequestedType.AUDIO -> R.string.systemPermissionDialogAudioDeniedTitle
-                SitePermissionsRequestedType.CAMERA_AND_AUDIO -> R.string.systemPermissionDialogCameraAndAudioDeniedTitle
-                SitePermissionsRequestedType.LOCATION -> R.string.systemPermissionDialogLocationDeniedTitle
-            }
-            val contentRes = when (permissionRequested) {
-                SitePermissionsRequestedType.CAMERA -> R.string.systemPermissionDialogCameraDeniedContent
-                SitePermissionsRequestedType.AUDIO -> R.string.systemPermissionDialogAudioDeniedContent
-                SitePermissionsRequestedType.CAMERA_AND_AUDIO -> R.string.systemPermissionDialogCameraAndAudioDeniedContent
-                SitePermissionsRequestedType.LOCATION -> R.string.systemPermissionDialogLocationDeniedContent
-            }
-            TextAlertDialogBuilder(activity)
-                .setTitle(titleRes)
-                .setMessage(contentRes)
-                .setPositiveButton(R.string.systemPermissionsDeniedDialogPositiveButton)
-                .setNegativeButton(R.string.systemPermissionsDeniedDialogNegativeButton)
-                .addEventListener(
-                    object : TextAlertDialogBuilder.EventListener() {
-                        override fun onPositiveButtonClicked() {
-                            openAppSettings()
-                        }
-                    },
-                )
-                .show()
         }
     }
 
@@ -928,9 +697,7 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
     }
 
     companion object {
-        private const val DRM_LEARN_MORE_ANNOTATION = "drm_learn_more_link"
         private const val CHANGE_PERMISSIONS_BUTTON = 0
-        val DRM_LEARN_MORE_URL = "https://duckduckgo.com/duckduckgo-help-pages/privacy/drm-permission/".toUri()
     }
 }
 

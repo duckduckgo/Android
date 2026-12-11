@@ -17,7 +17,6 @@
 package com.duckduckgo.app.permissions
 
 import android.annotation.SuppressLint
-import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
@@ -25,7 +24,6 @@ import androidx.activity.result.contract.ActivityResultContracts.StartActivityFo
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.text.HtmlCompat
 import androidx.core.text.htmlEncode
-import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -36,9 +34,6 @@ import com.duckduckgo.app.browser.databinding.ActivityPermissionsBinding
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.permissions.PermissionsViewModel.Command
 import com.duckduckgo.app.settings.clear.AppLinkSettingType
-import com.duckduckgo.app.settings.clear.getAppLinkSettingForIndex
-import com.duckduckgo.app.statistics.pixels.Pixel
-import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
@@ -48,10 +43,7 @@ import com.duckduckgo.common.ui.view.dialog.RadioListOption
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
-import com.duckduckgo.navigation.api.GlobalActivityStarter
-import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.impl.ui.SitePermissionListItem.SitePermissionSetting
-import com.duckduckgo.site.permissions.impl.ui.SitePermissionScreenNoParams
 import com.duckduckgo.site.permissions.impl.ui.SitePermissionsAdapter
 import com.duckduckgo.site.permissions.impl.ui.SitePermissionsViewModel
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.PermissionsPerWebsiteActivity
@@ -66,19 +58,7 @@ import javax.inject.Inject
 class PermissionsActivity : DuckDuckGoActivity() {
 
     @Inject
-    lateinit var appBuildConfig: AppBuildConfig
-
-    @Inject
-    lateinit var pixel: Pixel
-
-    @Inject
-    lateinit var globalActivityStarter: GlobalActivityStarter
-
-    @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
-
-    @Inject
-    lateinit var sitePermissionsDialogRedesignFeature: SitePermissionsDialogRedesignFeature
 
     @Inject
     lateinit var faviconManager: FaviconManager
@@ -97,8 +77,6 @@ class PermissionsActivity : DuckDuckGoActivity() {
         PermissionsPerWebsiteActivity.removedUrl(result.data)?.let { sitePermissionsViewModel.removeSiteSelected(it) }
     }
 
-    private val permissionSettingsRedesign by lazy { sitePermissionsDialogRedesignFeature.permissionSettingsRedesign().isEnabled() }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -108,15 +86,11 @@ class PermissionsActivity : DuckDuckGoActivity() {
         setupToolbar(binding.includeToolbar.toolbar)
         configureEdgeToEdgeInsets()
 
-        if (permissionSettingsRedesign) {
-            setupRedesignedList()
-            observeSitePermissionsViewModel()
-        } else {
-            configureUiEventHandlers()
-        }
+        setupPermissionsList()
+        observeSitePermissionsViewModel()
         observeViewModel()
         savedInstanceState?.getString(KEY_PENDING_APP_LINK_SETTING)
-            ?.let { launchRedesignedAppLinksSettingSelector(AppLinkSettingType.valueOf(it)) }
+            ?.let { launchAppLinksSettingSelector(AppLinkSettingType.valueOf(it)) }
         savedInstanceState?.takeIf { it.containsKey(KEY_PENDING_SITE_PERMISSION) }?.let {
             showSitePermissionDialog(SitePermissionSetting(it.getInt(KEY_PENDING_SITE_PERMISSION), it.getBoolean(KEY_PENDING_SITE_ASK_ENABLED)))
         }
@@ -137,9 +111,7 @@ class PermissionsActivity : DuckDuckGoActivity() {
         super.onDestroy()
     }
 
-    private fun setupRedesignedList() {
-        binding.includePermissions.root.isVisible = false
-        binding.redesignRecycler.isVisible = true
+    private fun setupPermissionsList() {
         val general = GeneralPermissionsAdapter(
             onNotificationsClicked = { viewModel.userRequestedToChangeNotificationsSetting() },
             onAppLinksClicked = { viewModel.userRequestedToChangeAppLinkSetting() },
@@ -148,8 +120,6 @@ class PermissionsActivity : DuckDuckGoActivity() {
             viewModel = sitePermissionsViewModel,
             lifecycleOwner = this,
             faviconManager = faviconManager,
-            appBrandDesignUpdateToggles = appBrandDesignUpdateToggles,
-            permissionSettingsRedesign = true,
             onPermissionSettingClicked = { showSitePermissionDialog(it) },
         )
         // Hold the saved scroll position until the sites have loaded, otherwise a position inside Manage Sites is dropped.
@@ -225,7 +195,6 @@ class PermissionsActivity : DuckDuckGoActivity() {
     private fun configureEdgeToEdgeInsets() {
         edgeToEdgeHandler.applyHorizontalSystemBarInsets(binding.root)
         edgeToEdgeHandler.applyStatusBarInsets(binding.includeToolbar.appBarLayout)
-        edgeToEdgeHandler.applyNavigationBarInsets(binding.includePermissions.root, drawBehindGestureNav = true)
         edgeToEdgeHandler.applyScrollableNavigationBarInsets(binding.redesignRecycler)
     }
 
@@ -236,22 +205,13 @@ class PermissionsActivity : DuckDuckGoActivity() {
         viewModel.start(notificationsEnabled)
     }
 
-    private fun configureUiEventHandlers() {
-        binding.includePermissions.sitePermissions.setClickListener { viewModel.onSitePermissionsClicked() }
-        binding.includePermissions.notificationsSetting.setClickListener { viewModel.userRequestedToChangeNotificationsSetting() }
-        binding.includePermissions.appLinksSetting.setClickListener { viewModel.userRequestedToChangeAppLinkSetting() }
-    }
-
     private fun observeViewModel() {
         viewModel.viewState()
             .flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
             .onEach { viewState ->
                 val appLinksSubtitle = getAppLinksSubtitle(viewState.appLinksSettingType)
                 val notificationsSubtitle = getString(viewState.notificationsSettingSubtitleId)
-                generalPermissionsAdapter?.update(notificationsSubtitle, appLinksSubtitle) ?: run {
-                    binding.includePermissions.appLinksSetting.setSecondaryText(appLinksSubtitle)
-                    binding.includePermissions.notificationsSetting.setSecondaryText(notificationsSubtitle)
-                }
+                generalPermissionsAdapter?.update(notificationsSubtitle, appLinksSubtitle)
             }.launchIn(lifecycleScope)
 
         viewModel.commands()
@@ -261,64 +221,21 @@ class PermissionsActivity : DuckDuckGoActivity() {
     }
 
     private fun getAppLinksSubtitle(appLinkSettingType: AppLinkSettingType): String = getString(
-        if (permissionSettingsRedesign) {
-            when (appLinkSettingType) {
-                AppLinkSettingType.ASK_EVERYTIME -> com.duckduckgo.site.permissions.impl.R.string.permissionSettingsAskEachTime
-                AppLinkSettingType.ALWAYS -> com.duckduckgo.site.permissions.impl.R.string.permissionSettingsAlwaysAllow
-                AppLinkSettingType.NEVER -> com.duckduckgo.site.permissions.impl.R.string.sitePermissionsDialogNeverAllowButton
-            }
-        } else {
-            when (appLinkSettingType) {
-                AppLinkSettingType.ASK_EVERYTIME -> R.string.settingsAppLinksAskEveryTime
-                AppLinkSettingType.ALWAYS -> R.string.settingsAppLinksAlways
-                AppLinkSettingType.NEVER -> R.string.settingsAppLinksNever
-            }
+        when (appLinkSettingType) {
+            AppLinkSettingType.ASK_EVERYTIME -> com.duckduckgo.site.permissions.impl.R.string.permissionSettingsAskEachTime
+            AppLinkSettingType.ALWAYS -> com.duckduckgo.site.permissions.impl.R.string.permissionSettingsAlwaysAllow
+            AppLinkSettingType.NEVER -> com.duckduckgo.site.permissions.impl.R.string.sitePermissionsDialogNeverAllowButton
         },
     )
 
     private fun processCommand(it: Command) {
         when (it) {
-            is Command.LaunchLocation -> launchLocation()
             is Command.LaunchAppLinkSettings -> launchAppLinksSettingSelector(it.appLinksSettingType)
             is Command.LaunchNotificationsSettings -> launchNotificationsSettings()
         }
     }
 
-    private fun launchLocation() {
-        val options = ActivityOptions.makeSceneTransitionAnimation(this).toBundle()
-        globalActivityStarter.start(this, SitePermissionScreenNoParams, options)
-    }
-
     private fun launchAppLinksSettingSelector(appLinkSettingType: AppLinkSettingType) {
-        if (permissionSettingsRedesign) {
-            launchRedesignedAppLinksSettingSelector(appLinkSettingType)
-            return
-        }
-        val currentAppLinkSetting = appLinkSettingType.getOptionIndex()
-        RadioListAlertDialogBuilder(this)
-            .setTitle(R.string.settingsTitleAppLinksDialog)
-            .setOptions(
-                listOf(
-                    R.string.settingsAppLinksAskEveryTime,
-                    R.string.settingsAppLinksAlways,
-                    R.string.settingsAppLinksNever,
-                ),
-                currentAppLinkSetting,
-            )
-            .setPositiveButton(com.duckduckgo.mobile.android.R.string.dialogSave)
-            .setNegativeButton(R.string.cancel)
-            .addEventListener(
-                object : RadioListAlertDialogBuilder.EventListener() {
-                    override fun onPositiveButtonClicked(selectedItem: Int) {
-                        val selectedAppLinkSetting = selectedItem.getAppLinkSettingForIndex()
-                        viewModel.onAppLinksSettingChanged(selectedAppLinkSetting)
-                    }
-                },
-            )
-            .show()
-    }
-
-    private fun launchRedesignedAppLinksSettingSelector(appLinkSettingType: AppLinkSettingType) {
         val options = listOf(
             AppLinkSettingType.ALWAYS to com.duckduckgo.site.permissions.impl.R.string.permissionSettingsAlwaysAllow,
             AppLinkSettingType.ASK_EVERYTIME to com.duckduckgo.site.permissions.impl.R.string.permissionSettingsAskEachTime,

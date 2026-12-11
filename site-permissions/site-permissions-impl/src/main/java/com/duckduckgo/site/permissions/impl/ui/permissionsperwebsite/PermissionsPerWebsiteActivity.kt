@@ -22,8 +22,6 @@ import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.os.BundleCompat
@@ -43,18 +41,14 @@ import com.duckduckgo.common.utils.extensions.websiteFromGeoLocationsApiOrigin
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.site.permissions.impl.R
 import com.duckduckgo.site.permissions.impl.databinding.ActivityPermissionPerWebsiteBinding
-import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.PermissionsPerWebsiteViewModel.Command
-import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.PermissionsPerWebsiteViewModel.Command.GoBackToSitePermissions
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.PermissionsPerWebsiteViewModel.Command.ShowPermissionSettingSelectionDialog
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.WebsitePermissionSettingOption.ALLOW
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.WebsitePermissionSettingOption.ASK
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.WebsitePermissionSettingOption.ASK_DISABLED
-import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.WebsitePermissionSettingOption.Companion.getPermissionSettingOptionFromPosition
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.WebsitePermissionSettingOption.DENY
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import logcat.logcat
 import javax.inject.Inject
 import com.duckduckgo.mobile.android.R as CommonR
 
@@ -65,15 +59,11 @@ class PermissionsPerWebsiteActivity : DuckDuckGoActivity() {
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
 
     @Inject
-    lateinit var sitePermissionsDialogRedesignFeature: SitePermissionsDialogRedesignFeature
-
-    @Inject
     lateinit var faviconManager: FaviconManager
 
     private val viewModel: PermissionsPerWebsiteViewModel by bindViewModel()
     private val binding: ActivityPermissionPerWebsiteBinding by viewBinding()
-    private val permissionSettingsRedesign by lazy { sitePermissionsDialogRedesignFeature.permissionSettingsRedesign().isEnabled() }
-    private val permissionSettingsAdapter: PermissionSettingAdapter by lazy { PermissionSettingAdapter(viewModel, permissionSettingsRedesign) }
+    private val permissionSettingsAdapter: PermissionSettingAdapter by lazy { PermissionSettingAdapter(viewModel) }
     private val url: String by lazy { intent.getStringExtra(EXTRA_URL) ?: "" }
     private var permissionSettingDialog: DaxAlertDialog? = null
     private var pendingPermissionSetting: WebsitePermissionSetting? = null
@@ -113,41 +103,20 @@ class PermissionsPerWebsiteActivity : DuckDuckGoActivity() {
         edgeToEdgeHandler.applyNavigationBarInsets(binding.permissionsPerWebsiteRecyclerView, drawBehindGestureNav = true)
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        if (permissionSettingsRedesign) return false
-        menuInflater.inflate(R.menu.menu_permissions_per_website_activity, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            R.id.remove -> {
-                viewModel.removeWebsitePermissionsSettings(url)
-                true
-            }
-            else -> super.onOptionsItemSelected(item)
-        }
-    }
-
     private fun setViews() {
         setupToolbar(toolbar)
         val website = url.websiteFromGeoLocationsApiOrigin()
         supportActionBar?.title = website
-        if (permissionSettingsRedesign) {
-            binding.sitePermissionsSectionHeader.primaryText = getString(R.string.permissionsPerWebsiteRedesignHeader, website)
-            binding.permissionsPerWebsiteRecyclerView.adapter = ConcatAdapter(
-                permissionSettingsAdapter,
-                RemovePermissionsAdapter {
-                    // The caller deletes the site so it can offer an undo once this screen is gone
-                    setResult(RESULT_OK, Intent().putExtra(EXTRA_REMOVED_URL, url))
-                    finish()
-                },
-            )
-            loadToolbarFavicon(website)
-        } else {
-            binding.sitePermissionsSectionHeader.primaryText = String.format(getString(R.string.permissionPerWebsiteText), website)
-            binding.permissionsPerWebsiteRecyclerView.adapter = permissionSettingsAdapter
-        }
+        binding.sitePermissionsSectionHeader.primaryText = getString(R.string.permissionsPerWebsiteRedesignHeader, website)
+        binding.permissionsPerWebsiteRecyclerView.adapter = ConcatAdapter(
+            permissionSettingsAdapter,
+            RemovePermissionsAdapter {
+                // The caller deletes the site so it can offer an undo once this screen is gone
+                setResult(RESULT_OK, Intent().putExtra(EXTRA_REMOVED_URL, url))
+                finish()
+            },
+        )
+        loadToolbarFavicon(website)
     }
 
     private fun loadToolbarFavicon(website: String) {
@@ -195,7 +164,6 @@ class PermissionsPerWebsiteActivity : DuckDuckGoActivity() {
     private fun processCommand(command: Command) {
         when (command) {
             is ShowPermissionSettingSelectionDialog -> showPermissionSettingSelectionDialog(command.setting)
-            is GoBackToSitePermissions -> finish()
         }
     }
 
@@ -204,42 +172,6 @@ class PermissionsPerWebsiteActivity : DuckDuckGoActivity() {
     }
 
     private fun showPermissionSettingSelectionDialog(currentOption: WebsitePermissionSetting) {
-        if (permissionSettingsRedesign) {
-            showRedesignedPermissionSettingSelectionDialog(currentOption)
-            return
-        }
-        val dialogTitle = String.format(
-            getString(R.string.permissionsPerWebsiteSelectorDialogTitle),
-            getString(currentOption.title),
-            url.websiteFromGeoLocationsApiOrigin(),
-        )
-        RadioListAlertDialogBuilder(this)
-            .setTitle(dialogTitle)
-            .setOptions(
-                listOf(
-                    ASK.stringRes,
-                    DENY.stringRes,
-                    ALLOW.stringRes,
-                ),
-                currentOption.setting.order,
-            )
-            .setPositiveButton(com.duckduckgo.mobile.android.R.string.dialogSave)
-            .setNegativeButton(com.duckduckgo.mobile.android.R.string.cancel)
-            .addEventListener(
-                object : RadioListAlertDialogBuilder.EventListener() {
-                    override fun onPositiveButtonClicked(selectedItem: Int) {
-                        val permissionSettingSelected = selectedItem.getPermissionSettingOptionFromPosition()
-                        val newPermissionSetting = WebsitePermissionSetting(currentOption.icon, currentOption.title, permissionSettingSelected)
-                        logcat { "Permissions: permissionSettingSelected $permissionSettingSelected" }
-                        logcat { "Permissions: newPermissionSetting $newPermissionSetting" }
-                        viewModel.onPermissionSettingSelected(newPermissionSetting, url)
-                    }
-                },
-            )
-            .show()
-    }
-
-    private fun showRedesignedPermissionSettingSelectionDialog(currentOption: WebsitePermissionSetting) {
         val options = listOf(
             ALLOW to R.string.permissionSettingsAlwaysAllow,
             ASK to R.string.permissionSettingsAskEachTime,

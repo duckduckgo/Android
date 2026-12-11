@@ -19,60 +19,23 @@
 <resources>
     <!-- DRM Permission -->
     <string name="drmSitePermissionDialogTitle" instruction="Placeholder is the name of a website">«%1$s» ønsker å åpne programvaren din for digital rettighetsadministrasjon (DRA)</string>
-    <string name="drmSitePermissionDialogSubtitle" instruction="Placeholder is the name of a website">Hvis du velger «Avvis», kan det hende at videoer på nettstedet ikke kan spilles av, men %1$s får ikke tilgang til enhetsidentifikatorer oppgitt av DRA-programvaren. Du kan administrere tillatelser når som helst i Innstillinger. <annotation type="drm_learn_more_link">Les mer</annotation></string>
-    <string name="drmSiteDialogAllowAlways">Alltid</string>
-    <string name="drmSiteDialogAllowOnce">Kun for denne økten</string>
-    <string name="drmSiteDialogDenyAlways">Aldri tillat</string>
-    <string name="drmSiteDialogDenyOnce">Ikke tillat for denne økten</string>
 
     <!-- Location Permission -->
-    <string name="sitePermissionsLocationDialogTitle" instruction="Placeholder is a website">«%1$s» ønsker tilgang til posisjonen din</string>
-    <string name="sitePermissionsDialogRememberMeCheckBox">Husk valget mitt</string>
-    <string name="preciseLocationDDGDialogSubtitle">Vi bruker den anonyme posisjonen kun til å levere bedre resultater, i nærheten av deg. I innstillingene kan du administrere posisjonstillatelser du har gitt til enkeltsider.</string>
-    <string name="preciseLocationSiteDialogSubtitle">Du kan administrere posisjonstillatelser du har gitt til enkeltsider under Innstillinger.</string>
-    <string name="systemPermissionDialogLocationDeniedTitle">La DuckDuckGo be om posisjonstilgang på denne enheten</string>
-    <string name="systemPermissionDialogLocationDeniedContent">Nettsteder kan bare bruke posisjonen din hvis du lar DuckDuckGo be om tilgang.</string>
-    <string name="sitePermissionsLocationDeniedSnackBarMessage">La DuckDuckGo be om posisjonstilgang</string>
 
     <!-- Site Permission -->
     <string name="settingsSitePermissions">Nettstedstillatelser</string>
-    <string name="sitePermissionsMicAndCameraDialogSubtitle">Du kan administrere mikrofon- og kameratillatelser du har gitt individuelle nettsteder, i Innstillinger.</string>
-    <string name="sitePermissionsMicDialogSubtitle">Du kan administrere mikrofontillatelser du har gitt individuelle nettsteder, i Innstillinger.</string>
-    <string name="sitePermissionsCameraDialogSubtitle">Du kan administrere kameratillatelser du har gitt individuelle nettsteder, i Innstillinger.</string>
-    <string name="sitePermissionsMicAndCameraDialogTitle" instruction="Placeholder is a website">«%1$s» vil ha tilgang til kameraet og mikrofonen</string>
-    <string name="sitePermissionsMicDialogTitle" instruction="Placeholder is a website">«%1$s» vil ha tilgang til mikrofonen</string>
-    <string name="sitePermissionsCameraDialogTitle" instruction="Placeholder is a website">«%1$s» vil ha tilgang til kameraet</string>
     <string name="sitePermissionsDialogContent">Administrer tillatelser i innstillingene</string>
     <string name="sitePermissionsDialogDenyButton">Avvis</string>
-    <string name="sitePermissionsDialogAllowButton">Tillat</string>
-    <string name="sitePermissionsCameraAndMicDeniedSnackBarMessage">Tillat DuckDuckGo å be om kamera- og mikrofontilgang</string>
-    <string name="sitePermissionsCameraDeniedSnackBarMessage">Tillat DuckDuckGo å be om kameratilgang</string>
-    <string name="sitePermissionsMicDeniedSnackBarMessage">Tillat DuckDuckGo å be om mikrofontilgang</string>
     <string name="sitePermissionsDeniedSnackBarAction">Tillat</string>
-    <string name="systemPermissionDialogCameraDeniedTitle">Tillat DuckDuckGo å be om kameratilgang på denne enheten</string>
-    <string name="systemPermissionDialogCameraDeniedContent">Nettsteder kan bare bruke kameraet ditt hvis du lar DuckDuckGo be om tilgang.</string>
-    <string name="systemPermissionDialogAudioDeniedTitle">Tillat DuckDuckGo å be om mikrofontilgang på denne enheten</string>
-    <string name="systemPermissionDialogAudioDeniedContent">Nettsteder kan bare bruke mikrofonen din hvis du lar DuckDuckGo be om tilgang.</string>
-    <string name="systemPermissionDialogCameraAndAudioDeniedTitle">Tillat DuckDuckGo å be om kamera- og mikrofontilgang på denne enheten</string>
-    <string name="systemPermissionDialogCameraAndAudioDeniedContent">Nettsteder kan bare bruke kameraet og mikrofonen din hvis du lar DuckDuckGo be om tilgang.</string>
-    <string name="systemPermissionsDeniedDialogPositiveButton">Åpne innstillinger</string>
     <string name="systemPermissionsDeniedDialogNegativeButton">Avbryt</string>
     <string name="duckAiMicPermissionDeniedSnackBarMessage">Mikrofontillatelse er nødvendig for talefunksjoner</string>
     <string name="duckAiMicPermissionDeniedDialogTitle">DuckDuckGo trenger tilgang til mikrofonen</string>
     <string name="duckAiMicPermissionDeniedDialogContent">Mikrofontillatelser er nødvendig hvis du vil bruke talefunksjoner i Duck.ai</string>
 
-    <string name="sitePermissionsSettingsDescription">Nettsteder du besøker, kan be om tilgang til enhetens posisjon, kamera, mikrofon eller DRA-programvare (digital rettighetsadministrasjon). De får ikke tilgang til disse med mindre du uttrykkelig gir dem tillatelse.</string>
-    <string name="sitePermissionsSettingsEnablePermissionTitle">Tillat alle nettsteder å be om:</string>
     <string name="sitePermissionsSettingsLocation">Posisjon</string>
     <string name="sitePermissionsSettingsCamera">Kamera</string>
     <string name="sitePermissionsSettingsMicrophone">Mikrofon</string>
     <string name="sitePermissionsSettingsAllowedSitesTitle">Administrer nettsteder</string>
-    <string name="sitePermissionsSettingsEmptyText">Ingen nettsteder ennå</string>
-    <string name="sitePermissionsRemoveAllWebsitesSnackbarText">Tillatelser fjernet for alle nettsteder</string>
-    <string name="permissionPerWebsiteText" instruction="Placeholder is the name of a website">Tillatelser for «%1$s» </string>
-    <string name="permissionsPerWebsiteAskSetting">Spør hver gang</string>
-    <string name="permissionsPerWebsiteDenySetting">Avvis</string>
-    <string name="permissionsPerWebsiteAllowSetting">Tillat</string>
     <string name="permissionsPerWebsiteAskDisabledSetting">Deaktivert for alle nettsteder</string>
     <string name="permissionsPerWebsiteSelectorDialogTitle" instruction="%1$s is the name of a permissions and %2$s is the name of a website, i.e. Camera permission for example.com">%1$stillatelse for %2$s</string>
 
