@@ -950,6 +950,26 @@ class RealNativeInputManagerNtpCardPlacementTest {
         assertNull(root.findViewById<View?>(R.id.inputModeWidgetNavLayout))
     }
 
+    @Test
+    fun whenOnAPageWithTheBottomAddressBarThenThereIsNoNavBar() {
+        whenever(omnibar.omnibarType).thenReturn(OmnibarType.SINGLE_BOTTOM)
+        navBarEnabled.value = true
+        givenPageInput()
+        drawFrame()
+
+        assertNull(root.findViewById<View?>(R.id.inputModeWidgetNavLayout))
+    }
+
+    @Test
+    fun whenOnAPageWithTheSplitAddressBarThenThereIsNoNavBar() {
+        whenever(omnibar.omnibarType).thenReturn(OmnibarType.SPLIT)
+        navBarEnabled.value = true
+        givenPageInput()
+        drawFrame()
+
+        assertNull(root.findViewById<View?>(R.id.inputModeWidgetNavLayout))
+    }
+
     private fun assertNavBarShown(expected: Boolean) {
         val shown = argumentCaptor<Boolean>()
         verify(delegate, atLeastOnce()).setNavBarVisible(shown.capture())

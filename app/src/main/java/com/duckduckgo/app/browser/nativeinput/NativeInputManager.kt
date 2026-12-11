@@ -774,6 +774,7 @@ class RealNativeInputManager @Inject constructor(
             opensWithNavBar(
                 openedEmpty = prefillText.isEmpty(),
                 isOverPage = omnibarController.isBrowserMode(),
+                isTopAddressBar = !omnibarController.isOmnibarBottom() && !omnibarController.isSplitMode(),
                 isNtpToggleAnimationEnabled = isNtpToggleAnimationEnabled,
             )
         val navBarView = if (createNavBar) createNavBarView(layoutInflater) else null
@@ -2455,8 +2456,12 @@ internal fun computeVoiceButtonAvailability(
 internal fun shouldCreateNavBar(featureEnabled: Boolean, isDuckAiMode: Boolean, inputMode: NativeInputState.InputMode): Boolean =
     featureEnabled && !isDuckAiMode && inputMode == NativeInputState.InputMode.SEARCH_AND_DUCK_AI
 
-internal fun opensWithNavBar(openedEmpty: Boolean, isOverPage: Boolean, isNtpToggleAnimationEnabled: Boolean): Boolean =
-    openedEmpty || (isOverPage && isNtpToggleAnimationEnabled)
+internal fun opensWithNavBar(
+    openedEmpty: Boolean,
+    isOverPage: Boolean,
+    isTopAddressBar: Boolean,
+    isNtpToggleAnimationEnabled: Boolean,
+): Boolean = openedEmpty || (isOverPage && isTopAddressBar && isNtpToggleAnimationEnabled)
 
 /**
  * Whether the inline Fire/Tabs/Menu buttons should show for the current search-only browser input
