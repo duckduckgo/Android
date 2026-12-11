@@ -63,6 +63,7 @@ import com.duckduckgo.adclick.api.AdClickManager
 import com.duckduckgo.app.ValueCaptorObserver
 import com.duckduckgo.app.accessibility.data.AccessibilitySettingsDataStore
 import com.duckduckgo.app.accessibility.data.AccessibilitySettingsSharedPreferences
+import com.duckduckgo.app.autocomplete.AskDuckAiSuggestionHighlightFeature
 import com.duckduckgo.app.autocomplete.AutocompleteSpeedFeature
 import com.duckduckgo.app.autocomplete.SuggestQueryTiming
 import com.duckduckgo.app.autocomplete.SuggestQueryTimingProvider
@@ -785,6 +786,7 @@ class BrowserTabViewModelTest {
     private var fakeFaviconFetchingFixFeature = FakeFeatureToggleFactory.create(FaviconFetchingFixFeature::class.java)
     private var fakeProgressBarUpgradeFeature = FakeFeatureToggleFactory.create(ProgressBarUpgradeFeature::class.java)
     private val fakeAutocompleteHistoryDeleteFeature = FakeFeatureToggleFactory.create(AutocompleteHistoryDeleteFeature::class.java)
+    private val fakeAskDuckAiSuggestionHighlightFeature = FakeFeatureToggleFactory.create(AskDuckAiSuggestionHighlightFeature::class.java)
     private val fakeAutocompleteSpeedFeature = FakeFeatureToggleFactory.create(AutocompleteSpeedFeature::class.java)
     private var suggestQueryTiming: SuggestQueryTiming? = null
     private val fakeCurrentTimeProvider = object : CurrentTimeProvider {
@@ -1147,6 +1149,7 @@ class BrowserTabViewModelTest {
                 downloadsRepository = mockDownloadsRepository,
                 onboardingStore = mockOnboardingStore,
                 autocompleteHistoryDeleteFeature = fakeAutocompleteHistoryDeleteFeature,
+                askDuckAiSuggestionHighlightFeature = fakeAskDuckAiSuggestionHighlightFeature,
                 customAiOnboardingStore = mockCustomAiOnboardingStore,
                 onboardingInputScreenLaunchTarget = mockOnboardingInputScreenLaunchTarget,
                 browserMode = browserMode,
@@ -11568,6 +11571,18 @@ class BrowserTabViewModelTest {
         assertCommandNotIssued<Command.ShowRemoveSearchSuggestionDialog>()
         verify(mockPixel, never()).fire(AppPixelName.AUTOCOMPLETE_RESULT_DELETE_BUTTON_CLICKED)
         verify(mockPixel, never()).fire(AppPixelName.AUTOCOMPLETE_RESULT_DELETE_BUTTON_CLICKED_DAILY, type = Daily())
+    }
+
+    @Test
+    fun whenAskDuckAiSuggestionHighlightNotConfiguredThenItIsDisabled() = runTest {
+        assertFalse(testee.isAskDuckAiSuggestionHighlightEnabled())
+    }
+
+    @Test
+    fun whenAskDuckAiSuggestionHighlightEnabledRemotelyThenItIsEnabled() = runTest {
+        fakeAskDuckAiSuggestionHighlightFeature.self().setRawStoredState(State(enable = true))
+
+        assertTrue(testee.isAskDuckAiSuggestionHighlightEnabled())
     }
 
     @Test

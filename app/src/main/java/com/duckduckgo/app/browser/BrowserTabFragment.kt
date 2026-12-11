@@ -4157,6 +4157,7 @@ class BrowserTabFragment :
         binding.autoCompleteSuggestionsList.adapter = autoCompleteSuggestionsAdapter
         viewLifecycleOwner.lifecycleScope.launch {
             autoCompleteSuggestionsAdapter.setDeleteButtonVisible(viewModel.isAutocompleteHistoryDeleteButtonEnabled())
+            autoCompleteSuggestionsAdapter.setAskDuckAiHighlightEnabled(viewModel.isAskDuckAiSuggestionHighlightEnabled())
         }
         binding.autoCompleteSuggestionsList.removeOnScrollListener(autoCompleteKeyboardDismissScrollListener)
         binding.autoCompleteSuggestionsList.addOnScrollListener(
