@@ -1049,6 +1049,7 @@
     <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Añadir un acceso directo a YouTube sin anuncios</string>
     <string name="youTubeShortcutPromptDescription">Nuestro acceso directo a la pantalla de inicio te lleva directamente a YouTube para verlo sin anuncios en DuckDuckGo.</string>
     <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Añadir acceso directo a la pantalla de inicio</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">No, gracias</string>
     <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">¿Te cansan los anuncios de YouTube?</string>
     <string name="youTubeShortcutNotificationDescription">Añade un acceso directo a la pantalla de inicio para ver YouTube sin anuncios en DuckDuckGo.</string>
 </resources>
