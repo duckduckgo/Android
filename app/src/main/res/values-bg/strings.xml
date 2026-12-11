@@ -944,6 +944,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Опитайте нашето приспособление за начален екран.</string>
     <string name="preOnboardingWidgetPromptBody">Добавете нашето приспособление за търсене към началния екран за бърз и лесен достъп.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Добави нашето приспособление за търсене и Duck.ai към началния екран за бърз и лесен достъп.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Добавяне на приспособлението</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Пропускане</string>
 
