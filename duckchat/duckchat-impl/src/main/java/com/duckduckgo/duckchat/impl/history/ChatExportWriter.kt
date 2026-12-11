@@ -108,6 +108,7 @@ class RealChatExportWriter @Inject constructor(
                 contentLength = file.length(),
                 createdAt = DatabaseDateFormatter.timestamp(),
                 filePath = file.absolutePath,
+                fromRegularMode = true,
             ),
         )
         // Surfaces the "new download" dot on the browser menu, same path as a browser download.

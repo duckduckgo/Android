@@ -320,6 +320,7 @@ class SingleTabFireDialogViewModelTest {
                     contentLength = 1000L,
                     createdAt = "2025-12-15",
                     filePath = "/path/file.zip",
+                    fromRegularMode = true,
                 ),
             ),
         )
@@ -348,6 +349,7 @@ class SingleTabFireDialogViewModelTest {
                     contentLength = 1000L,
                     createdAt = "2025-12-15",
                     filePath = "/path/file.zip",
+                    fromRegularMode = true,
                 ),
             ),
         )
@@ -419,6 +421,7 @@ class SingleTabFireDialogViewModelTest {
                     contentLength = 1000L,
                     createdAt = "2025-12-15",
                     filePath = "/path/file.zip",
+                    fromRegularMode = true,
                 ),
             ),
         )
@@ -472,6 +475,7 @@ class SingleTabFireDialogViewModelTest {
                     contentLength = 1000L,
                     createdAt = "2025-12-15",
                     filePath = "/path/file.zip",
+                    fromRegularMode = true,
                 ),
             ),
         )
@@ -1833,6 +1837,7 @@ class SingleTabFireDialogViewModelTest {
                     contentLength = 1000L,
                     createdAt = "2025-12-15",
                     filePath = "/path/file.zip",
+                    fromRegularMode = true,
                 ),
             ),
         )

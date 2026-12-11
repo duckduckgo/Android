@@ -17,6 +17,7 @@
 plugins {
     id 'com.android.library'
     id 'com.google.devtools.ksp'
+    id 'androidx.room'
 }
 
 apply from: "$rootProject.projectDir/gradle/android-library.gradle"
@@ -49,5 +50,16 @@ dependencies {
 }
 
 android {
-  namespace 'com.duckduckgo.downloads.store'
+    namespace 'com.duckduckgo.downloads.store'
+    sourceSets {
+        test.assets.srcDirs += files("$projectDir/schemas")
+    }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+        }
+    }
+    room {
+        schemaDirectory("$projectDir/schemas")
+    }
 }

@@ -82,6 +82,35 @@ class DataUriDownloaderTest {
     }
 
     @Test
+    fun whenDataUriDownloadedInRegularModeThenItemIsMarkedFromRegularMode() {
+        givenValidPngDataUri()
+
+        dataUriDownloader.download(buildPendingDownload(PNG_DATA_URI), mockCallback)
+
+        verify(mockCallback).onStart(argThat { fromRegularMode })
+    }
+
+    @Test
+    fun whenDataUriDownloadedInFireModeThenItemIsNotMarkedFromRegularMode() {
+        givenValidPngDataUri()
+
+        dataUriDownloader.download(buildPendingDownload(PNG_DATA_URI, browserMode = BrowserMode.FIRE), mockCallback)
+
+        verify(mockCallback).onStart(argThat { !fromRegularMode })
+    }
+
+    private fun givenValidPngDataUri() {
+        val parsedDataUri = ParseResult.ParsedDataUri(
+            fileTypeGeneral = "image",
+            fileTypeSpecific = "png",
+            data = "aVZC",
+            mimeType = "image/png",
+            filename = GeneratedFilename(name = "image", fileType = "png"),
+        )
+        whenever(mockDataUriParser.generate(PNG_DATA_URI, null)).thenReturn(parsedDataUri)
+    }
+
+    @Test
     fun whenDataUriIsValidButWriteFailsThenOnErrorCalledWithUrl() {
         val url = "data:image/png;base64,!!invalid_base64!!"
         val pending = buildPendingDownload(url)
@@ -145,12 +174,19 @@ class DataUriDownloaderTest {
 
     private var folderCounter = 0
 
-    private fun buildPendingDownload(url: String): PendingFileDownload {
+    private fun buildPendingDownload(
+        url: String,
+        browserMode: BrowserMode = BrowserMode.REGULAR,
+    ): PendingFileDownload {
         return PendingFileDownload(
             url = url,
             subfolder = "Downloads",
             directory = temporaryFolder.newFolder("downloads_${folderCounter++}"),
-            browserMode = BrowserMode.REGULAR,
+            browserMode = browserMode,
         )
+    }
+
+    private companion object {
+        const val PNG_DATA_URI = "data:image/png;base64,aVZC"
     }
 }
