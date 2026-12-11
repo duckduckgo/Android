@@ -499,18 +499,9 @@ class RealNativeInputManager @Inject constructor(
         keyboardWait?.invoke()
         if (isExiting && animate) return !omnibarController.isDuckAiMode()
         var exitFrom: PointF? = null
-        if (animate && cardPlacement.isBottom && widgetView.isAttachedToWindow && omnibarController.isNewTabMode()) {
+        if (animate && cardPlacement.isBottom && widgetView.isAttachedToWindow) {
             exitFrom = layOutAtTheTopForExit(widgetView)
         } else if (animate && cardPlacement.isBottom) {
-            // Back at the top first, so the close below is the same morph into the address bar as any other close.
-            if (widgetView.isAttachedToWindow) {
-                isExiting = true
-                applyCardPlacement(widgetView, InputCardPlacement.ADDRESS_BAR, animate = true) {
-                    isExiting = false
-                    hideNativeInput(animate = true, isNavigation = isNavigation)
-                }
-                return !omnibarController.isDuckAiMode()
-            }
             applyCardPlacement(widgetView, InputCardPlacement.ADDRESS_BAR, animate = false)
         }
         isExiting = true
@@ -607,7 +598,10 @@ class RealNativeInputManager @Inject constructor(
                 onHide(widgetView)
             }
             if (exitFrom != null) {
-                animator.animateExitFrom(card, widgetView, omnibarCard, exitFrom, onUpdate, onCancel, onComplete)
+                val keepContentClosed = { _: Float -> layoutCoordinator.resetContentOffsetToBase() }
+                keepContentClosed(0f)
+                rootView.post { keepContentClosed(0f) }
+                animator.animateExitFrom(card, widgetView, omnibarCard, exitFrom, keepContentClosed, onCancel, onComplete)
             } else {
                 animator.animateExit(card, widgetView, omnibarCard, isBottom, onUpdate, onCancel, onComplete)
             }

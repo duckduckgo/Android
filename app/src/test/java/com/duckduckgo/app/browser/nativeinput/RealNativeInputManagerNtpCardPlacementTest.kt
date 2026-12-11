@@ -1028,7 +1028,7 @@ class RealNativeInputManagerNtpCardPlacementTest {
     }
 
     @Test
-    fun whenBackArrowAtTheComposerOnAPageThenCardSlidesUpThenClosesBackToThePage() {
+    fun whenBackArrowAtTheComposerOnAPageThenCardShrinksIntoTheAddressBarInOneMotionBackToThePage() {
         givenCardAtComposerOnAPage()
 
         widget.pressBack()
@@ -1039,7 +1039,7 @@ class RealNativeInputManagerNtpCardPlacementTest {
     }
 
     @Test
-    fun whenSystemBackWithTheKeyboardDownAtTheComposerOnAPageThenCardSlidesUpThenClosesBackToThePage() {
+    fun whenSystemBackWithTheKeyboardDownAtTheComposerOnAPageThenCardShrinksIntoTheAddressBarInOneMotionBackToThePage() {
         givenCardAtComposerOnAPage()
 
         assertTrue(testee.hideNativeInput())
@@ -1049,7 +1049,7 @@ class RealNativeInputManagerNtpCardPlacementTest {
     }
 
     @Test
-    fun whenSystemBackWithTheKeyboardUpAtTheComposerOnAPageThenCardSlidesUpThenClosesBackToThePage() {
+    fun whenSystemBackWithTheKeyboardUpAtTheComposerOnAPageThenCardShrinksIntoTheAddressBarInOneMotionBackToThePage() {
         givenCardAtComposerOnAPage()
         val handler = nullableArgumentCaptor<() -> Boolean>()
         verify(delegate).setBackBeforeKeyboardHandler(handler.capture())
@@ -1066,14 +1066,33 @@ class RealNativeInputManagerNtpCardPlacementTest {
         givenCardAtComposerOnAPage()
         testee.hideNativeInput()
         drawFrame()
-        finishCardSlide()
-        val exitEnd = argumentCaptor<() -> Unit>()
-        verify(animator).animateExit(any(), any(), any(), any(), any(), any(), exitEnd.capture())
-        exitEnd.lastValue.invoke()
+        finishExitFromComposer()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
 
         assertFalse(testee.isNativeInputShown())
         assertFalse(testee.hideNativeInput())
+    }
+
+    @Test
+    fun whenTheCloseFromTheComposerLandsOnAPageThenOnlyThePageShowsAndTheNextOpenStartsOnSearchAtTheTop() {
+        givenCardAtComposerOnAPage()
+        testee.hideNativeInput()
+        drawFrame()
+        finishExitFromComposer()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+        assertFalse(testee.isNativeInputShown())
+        assertEquals(listOf("shown", "hidden"), newTabPageContentOverPage)
+        assertFalse(root.findViewById<View>(R.id.includeNewBrowserTab).isVisible)
+        assertTrue(root.findViewById<View>(R.id.browserLayout).isVisible)
+        assertEquals(1f, ViewFade.target(ntpScrollView) ?: ntpScrollView.alpha)
+        assertNtpAnchored(false)
+
+        givenPageInput(previousSessionSelection = NativeInputState.ToggleSelection.DUCK_AI)
+        drawFrame()
+
+        assertCardAtTop()
+        assertFalse(widget.isChatTabSelected())
     }
 
     @Test
@@ -1516,7 +1535,7 @@ class RealNativeInputManagerNtpCardPlacementTest {
     }
 
     private fun assertClosedBackToThePage() {
-        assertSlidUpThenClosedThroughTheAddressBar()
+        assertClosingInOneMotionIntoTheAddressBar()
         assertEquals(listOf("shown", "hidden"), newTabPageContentOverPage)
         assertFalse(root.findViewById<View>(R.id.includeNewBrowserTab).isVisible)
         assertTrue(root.findViewById<View>(R.id.browserLayout).isVisible)
@@ -1566,12 +1585,6 @@ class RealNativeInputManagerNtpCardPlacementTest {
         return Travel(pendingLift.lastValue, keyboard.lastValue, onStart.lastValue, onComplete.lastValue)
     }
 
-    private fun finishCardSlide() {
-        val onEnd = argumentCaptor<() -> Unit>()
-        verify(animator).animateCardSlide(any(), any(), onEnd.capture())
-        onEnd.lastValue.invoke()
-    }
-
     private fun assertClosingInOneMotionIntoTheAddressBar() {
         assertCardAtTop()
         assertTrue(testee.isNativeInputShown())
@@ -1587,18 +1600,6 @@ class RealNativeInputManagerNtpCardPlacementTest {
         val onComplete = argumentCaptor<() -> Unit>()
         verify(animator).animateExitFrom(any(), any(), any(), any(), any(), any(), onComplete.capture())
         onComplete.lastValue.invoke()
-    }
-
-    private fun assertSlidUpThenClosedThroughTheAddressBar() {
-        assertCardAtTop()
-        assertTrue(testee.isNativeInputShown())
-        verify(delegate).setWidgetPosition(false)
-        verify(animator, never()).animateExit(any(), any(), any(), any(), any(), any(), any())
-
-        finishCardSlide()
-
-        verify(delegate).clearInputFocus()
-        verify(animator).animateExit(any(), any(), any(), any(), any(), any(), any())
     }
 
     private fun assertLeftAtTheTop(closed: NativeInputWidget) {
