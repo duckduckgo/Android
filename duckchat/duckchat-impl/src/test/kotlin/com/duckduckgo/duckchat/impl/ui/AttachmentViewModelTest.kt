@@ -23,6 +23,7 @@ import android.net.Uri
 import android.util.Base64
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.cash.turbine.test
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
@@ -46,6 +47,10 @@ import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModel
 import com.duckduckgo.duckchat.impl.nativeinput.EffectiveModelProvider
 import com.duckduckgo.duckchat.impl.nativeinput.RealNativeInputStateStore
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.RealNativeInputErrorStore
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.TEMPORARY_ERROR_DURATION
 import com.duckduckgo.duckchat.impl.nativeinput.footer.imagefailure.ImageAttachmentFailures
 import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
@@ -74,6 +79,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -118,20 +124,28 @@ class AttachmentViewModelTest {
             .thenReturn("Selection limit reached")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatImageAttachmentLimitPerMessage, 3))
             .thenReturn("Per-message limit reached")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversation, 2))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversationError, 2))
             .thenReturn("File conversation limit reached")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversation, 3))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversationError, 3))
             .thenReturn("File conversation limit reached")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooLarge, 5))
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooLargeError, 5))
             .thenReturn("File too large")
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPagesError, 5))
+            .thenReturn("Too many pages")
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPagesError, 10))
+            .thenReturn("Too many pages")
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceededError, 5))
+            .thenReturn("Total file size limit exceeded")
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceededError, 10))
+            .thenReturn("Total file size limit exceeded")
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversation, 2))
+            .thenReturn("Translated file conversation limit")
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooLarge, 5))
+            .thenReturn("Translated file too large")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPages, 5))
-            .thenReturn("Too many pages")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPages, 10))
-            .thenReturn("Too many pages")
+            .thenReturn("Translated too many pages")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceeded, 5))
-            .thenReturn("Total file size limit exceeded")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceeded, 10))
-            .thenReturn("Total file size limit exceeded")
+            .thenReturn("Translated total size exceeded")
     }
 
     private val duckChatPixels: DuckChatPixels = mock()
@@ -157,6 +171,7 @@ class AttachmentViewModelTest {
 
     private val selectionJourney: DuckAiSelectionJourneyWideEvent = mock()
     private val simplifiedPromptBox = MutableStateFlow(false)
+    private val errorFooterEnabled = MutableStateFlow(true)
     private val pastedTextEnabled = MutableStateFlow(false)
     private val resetModelForNewChats = FakeFeatureToggleFactory.create(DuckChatFeature::class.java).resetModelForNewChats().apply {
         setRawStoredState(Toggle.State(enable = true))
@@ -165,9 +180,12 @@ class AttachmentViewModelTest {
         whenever(feature.resetModelForNewChats()).thenReturn(resetModelForNewChats)
         val toggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(simplifiedPromptBox) }
         whenever(feature.unifiedToggleInputSimplifiedPromptBox()).thenReturn(toggle)
+        val errorFooterToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(errorFooterEnabled) }
+        whenever(feature.nativeInputErrorFooter()).thenReturn(errorFooterToggle)
         val pastedTextToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(pastedTextEnabled) }
         whenever(feature.nativeInputPastedText()).thenReturn(pastedTextToggle)
     }
+    private val errorStore = RealNativeInputErrorStore(coroutineRule.testScope)
     private val effectiveModelProvider = object : EffectiveModelProvider {
         override val effectiveModel: Flow<EffectiveModel> = MutableStateFlow(EffectiveModel.Unresolved)
         override fun onRecoveryModelPicked(chatId: String?, modelId: String) = Unit
@@ -201,6 +219,7 @@ class AttachmentViewModelTest {
             selectionJourney = selectionJourney,
             duckChatFeature = duckChatFeature,
             availableTools = AvailableTools(nativeInputStateStore, modelManager, effectiveModelProvider),
+            errorStore = errorStore,
             pendingChatAttachmentsStore = pendingChatAttachmentsStore,
             browserMode = BrowserMode.REGULAR,
             imageAttachmentFailures = imageAttachmentFailures,
@@ -736,6 +755,114 @@ class AttachmentViewModelTest {
         addFiles(aFileAttachment(mimeType = "text/plain", pageCount = null))
 
         assertNull(viewModel.attachmentState.value.filePageCountError)
+    }
+
+    @Test
+    fun whenAFileHasTooManyPagesThenOnlyThatFileIsAtFault() = runTest {
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(files = FileLimits(maxPagesPerFile = 10)))
+        addFiles(aFileAttachment(id = "long", pageCount = 11), aFileAttachment(id = "short", pageCount = 2))
+
+        assertEquals(setOf("long"), viewModel.attachmentState.value.tooManyPagesFileIds)
+    }
+
+    @Test
+    fun whenALimitErrorIsReportedThenTheFooterShowsItAsPersistent() = runTest {
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        errorStore.shown(errorScope).test {
+            val shown = awaitItem()
+            assertEquals("Too many pages", shown?.message)
+            assertEquals(NativeInputError.Lifetime.PERSISTENT, shown?.lifetime)
+        }
+    }
+
+    @Test
+    fun whenATemporaryLimitErrorIsReportedThenTheFooterShowsItAsTemporary() = runTest {
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+
+        errorStore.shown(errorScope).test {
+            assertEquals(NativeInputError.Lifetime.TEMPORARY, awaitItem()?.lifetime)
+        }
+    }
+
+    @Test
+    fun whenTheLimitErrorStopsApplyingThenTheFooterClears() = runTest {
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        viewModel.reportLimitError(errorScope, null)
+
+        errorStore.shown(errorScope).test {
+            assertNull(awaitItem())
+        }
+    }
+
+    @Test
+    fun whenTheSameLimitErrorIsReportedAgainThenANewerErrorStaysOnTop() = runTest {
+        val newer = NativeInputError(key = "page_context", message = "Can't read page", lifetime = NativeInputError.Lifetime.TEMPORARY)
+        viewModel.reportLimitError(errorScope, "Too many pages")
+        errorStore.show(errorScope, newer)
+
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        errorStore.shown(errorScope).test {
+            assertEquals(newer, awaitItem())
+        }
+    }
+
+    @Test
+    fun whenAnExpiredTemporaryLimitErrorIsReportedAgainAfterADetachThenItDoesNotComeBack() = runTest {
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+        advanceTimeBy(TEMPORARY_ERROR_DURATION.inWholeMilliseconds + 1)
+        viewModel.reportLimitError(null, null)
+
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+
+        errorStore.shown(errorScope).test {
+            assertNull(awaitItem())
+        }
+    }
+
+    @Test
+    fun whenATemporaryLimitErrorClearsAndHappensAgainThenItShowsAgain() = runTest {
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+        advanceTimeBy(TEMPORARY_ERROR_DURATION.inWholeMilliseconds + 1)
+        viewModel.reportLimitError(errorScope, null)
+
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+
+        errorStore.shown(errorScope).test {
+            assertEquals("Selection limit reached", awaitItem()?.message)
+        }
+    }
+
+    @Test
+    fun whenErrorFooterIsOffThenFileErrorsUseTheTranslatedCopy() = runTest {
+        errorFooterEnabled.value = false
+        val maxBytes = 5L * 1024 * 1024
+        val limits = FileLimits(maxPerConversation = 2, maxFileSizeBytes = maxBytes, maxTotalFileSizeBytes = maxBytes, maxPagesPerFile = 5)
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(files = limits))
+        selectDuckAiTab()
+        advanceUntilIdle()
+        limitsHandler.addConversationFilesSent(2)
+        addFiles(aFileAttachment(sizeBytes = maxBytes + 1, pageCount = 6))
+
+        val state = viewModel.attachmentState.value
+        assertEquals("Translated file conversation limit", state.fileLimitError)
+        assertEquals("Translated file too large", state.fileSizeError)
+        assertEquals("Translated too many pages", state.filePageCountError)
+        assertEquals("Translated total size exceeded", state.fileTotalSizeError)
+    }
+
+    @Test
+    fun whenTheLimitErrorMovesToAnotherScopeThenTheOldScopeClears() = runTest {
+        val otherScope = NativeInputErrorScope(tabId = "other", contextual = false)
+        viewModel.reportLimitError(errorScope, "Too many pages")
+
+        viewModel.reportLimitError(otherScope, "Too many pages")
+
+        errorStore.shown(errorScope).test {
+            assertNull(awaitItem())
+        }
     }
 
     @Test
@@ -2061,6 +2188,7 @@ class AttachmentViewModelTest {
         return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
     }
 
+    private val errorScope = NativeInputErrorScope(tabId = "tab", contextual = false)
     private companion object {
         const val INPUT_TAB = "input-tab"
     }
