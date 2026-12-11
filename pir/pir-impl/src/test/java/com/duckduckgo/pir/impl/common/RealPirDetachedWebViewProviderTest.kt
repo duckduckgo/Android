@@ -30,6 +30,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.robolectric.annotation.Config
@@ -45,12 +46,14 @@ class RealPirDetachedWebViewProviderTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val mockPirRemoteFeatures: PirRemoteFeatures = mock()
     private val mockScanWebViewSizeToggle: Toggle = mock()
+    private val mockWebViewProfilesToggle: Toggle = mock { on { isEnabled() } doReturn true }
 
     private lateinit var testee: RealPirDetachedWebViewProvider
 
     @Before
     fun setUp() {
         whenever(mockPirRemoteFeatures.scanWebViewSize()).thenReturn(mockScanWebViewSizeToggle)
+        whenever(mockPirRemoteFeatures.webViewProfiles()).thenReturn(mockWebViewProfilesToggle)
         testee = RealPirDetachedWebViewProvider(
             pirRequestInterceptor = mock(),
             dispatcherProvider = coroutineRule.testDispatcherProvider,

@@ -25,21 +25,28 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.webkit.Profile
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.duckduckgo.common.utils.DefaultDispatcherProvider
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
+import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.pir.impl.PirRemoteFeatures
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 @SuppressLint("RequiresFeature")
 @RunWith(AndroidJUnit4::class)
@@ -48,6 +55,7 @@ class RealPirWebViewDataCleanerTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val coroutineScope = CoroutineScope(SupervisorJob())
+    private val pirRemoteFeatures = FakeFeatureToggleFactory.create(PirRemoteFeatures::class.java)
 
     private val webViewProvider = RealPirDetachedWebViewProvider(
         pirRequestInterceptor = object : PirRequestInterceptor {
@@ -57,7 +65,7 @@ class RealPirWebViewDataCleanerTest {
             ): WebResourceResponse? = null
         },
         dispatcherProvider = DefaultDispatcherProvider(),
-        pirRemoteFeatures = FakeFeatureToggleFactory.create(PirRemoteFeatures::class.java),
+        pirRemoteFeatures = pirRemoteFeatures,
     )
     private val testee = RealPirWebViewDataCleaner(coroutineScope, DefaultDispatcherProvider())
 
@@ -72,6 +80,41 @@ class RealPirWebViewDataCleanerTest {
     fun tearDown() {
         onMain { webViews.forEach { it.destroy() } }
         coroutineScope.cancel()
+    }
+
+    @Test
+    fun whenWebViewProfilesEnabledThenRunWebViewIsInItsRunTypeProfile() {
+        PirWebViewProfile.entries.forEach { profile ->
+            assertEquals(profile.profileName, profileNameOf(createRunWebView(profile)))
+        }
+    }
+
+    @Test
+    fun whenWebViewProfilesDisabledThenRunWebViewStaysInDefaultProfile() {
+        pirRemoteFeatures.webViewProfiles().setRawStoredState(State(enable = false))
+
+        PirWebViewProfile.entries.forEach { profile ->
+            assertEquals(Profile.DEFAULT_PROFILE_NAME, profileNameOf(createRunWebView(profile)))
+        }
+    }
+
+    @Test
+    fun whenEmailConfirmationDataIsCleanedThenScanLocalStorageSurvives() {
+        val scanPage = BrokerPage(PirWebViewProfile.SCAN)
+        val emailConfirmationPage = BrokerPage(PirWebViewProfile.EMAIL_CONFIRMATION)
+        scanPage.load()
+        emailConfirmationPage.load()
+        assertEquals("\"scan\"", scanPage.evaluate("localStorage.setItem('k', 'scan'); localStorage.getItem('k')"))
+        assertEquals(
+            "\"email\"",
+            emailConfirmationPage.evaluate("localStorage.setItem('k', 'email'); localStorage.getItem('k')"),
+        )
+
+        testee.cleanWebViewData(PirWebViewProfile.EMAIL_CONFIRMATION)
+
+        awaitNoLocalStorageValue(emailConfirmationPage)
+        scanPage.load()
+        assertEquals("\"scan\"", scanPage.evaluate(READ_LOCAL_STORAGE))
     }
 
     @Test
@@ -106,20 +149,65 @@ class RealPirWebViewDataCleanerTest {
         assertEquals("email=1", emailConfirmationCookies.getCookie(BROKER_URL))
     }
 
-    private fun cookieManagerOfRunWebView(profile: PirWebViewProfile): CookieManager = onMain {
-        val webView = webViewProvider.createInstance(
+    private fun cookieManagerOfRunWebView(profile: PirWebViewProfile): CookieManager {
+        val webView = createRunWebView(profile)
+        return onMain {
+            val webViewProfile = WebViewCompat.getProfile(webView)
+            assertEquals(profile.profileName, webViewProfile.name)
+            webViewProfile.cookieManager
+        }
+    }
+
+    private fun createRunWebView(
+        profile: PirWebViewProfile,
+        onPageLoaded: (String?) -> Unit = {},
+    ): WebView = onMain {
+        webViewProvider.createInstance(
             context = context,
             profile = profile,
             scriptToLoad = "",
             userAgent = PirWebViewUserAgent(userAgent = "test-user-agent"),
-            onPageLoaded = {},
+            onPageLoaded = onPageLoaded,
             onPageLoadFailed = {},
             onRendererGone = {},
-        )
-        webViews += webView
-        val webViewProfile = WebViewCompat.getProfile(webView)
-        assertEquals(profile.profileName, webViewProfile.name)
-        webViewProfile.cookieManager
+        ).also { webViews += it }
+    }
+
+    private fun profileNameOf(webView: WebView): String = onMain { WebViewCompat.getProfile(webView).name }
+
+    private fun awaitNoLocalStorageValue(page: BrokerPage) {
+        val deadline = SystemClock.uptimeMillis() + TIMEOUT_MS
+        var value: String?
+        do {
+            page.load()
+            value = page.evaluate(READ_LOCAL_STORAGE)
+        } while (value != "null" && SystemClock.uptimeMillis() < deadline)
+        assertEquals("null", value)
+    }
+
+    private inner class BrokerPage(profile: PirWebViewProfile) {
+        private val loadedUrls = LinkedBlockingQueue<String>()
+        private val webView = createRunWebView(profile) { url -> loadedUrls.put(url.orEmpty()) }
+
+        fun load() {
+            loadedUrls.clear()
+            onMain { webView.loadDataWithBaseURL(BROKER_URL_WITH_PATH, "<html></html>", "text/html", "utf-8", null) }
+            val loadedUrl = loadedUrls.poll(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            assertNotNull("Broker page did not load", loadedUrl)
+        }
+
+        fun evaluate(script: String): String {
+            val latch = CountDownLatch(1)
+            var result: String? = null
+            onMain {
+                webView.evaluateJavascript(script) {
+                    result = it
+                    latch.countDown()
+                }
+            }
+            assertTrue("Script did not return", latch.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+            return result!!
+        }
     }
 
     private fun setBrokerCookie(cookieManager: CookieManager, cookie: String) {
@@ -145,6 +233,8 @@ class RealPirWebViewDataCleanerTest {
 
     private companion object {
         const val BROKER_URL = "https://broker.example"
+        const val BROKER_URL_WITH_PATH = "https://broker.example/"
+        const val READ_LOCAL_STORAGE = "localStorage.getItem('k')"
         const val TIMEOUT_MS = 5_000L
         const val POLL_INTERVAL_MS = 50L
     }

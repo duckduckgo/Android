@@ -109,7 +109,7 @@ class RealPirDetachedWebViewProvider @Inject constructor(
         onRendererGone: (didCrash: Boolean) -> Unit,
     ): WebView {
         val webView = WebView(context)
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+        if (pirRemoteFeatures.webViewProfiles().isEnabled() && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             WebViewCompat.setProfile(webView, profile.profileName)
         }
         // A detached WebView is never measured, so pages would lay out at 0×0. Nothing triggers another layout pass
