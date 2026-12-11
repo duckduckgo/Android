@@ -108,7 +108,7 @@ class DuckChatContextualEntryViewModelTest {
         assertNull(errorStore.shownMessage("tab-1"))
         coroutineRule.testScope.testScheduler.advanceTimeBy(2)
 
-        assertEquals("This page can't be read. Try attaching it again.", errorStore.shownMessage("tab-1"))
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
     }
 
     @Test
@@ -167,7 +167,7 @@ class DuckChatContextualEntryViewModelTest {
         }
         coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
 
-        assertEquals("This page can't be read. Try attaching it again.", errorStore.shownMessage("tab-1"))
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
     }
 
     @Test

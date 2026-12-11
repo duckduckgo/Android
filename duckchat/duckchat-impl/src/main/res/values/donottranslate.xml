@@ -106,5 +106,5 @@
     <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">One of the files added has more pages than we support. Please add files with %1$d pages or fewer.</string>
     <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">The added files exceed the total size limit of %1$dMB.</string>
     <!-- Temporary footer error when the current page could not be read and attached as context -->
-    <string name="duckChatPageContextUnreadable">This page can\'t be read. Try attaching it again.</string>
+    <string name="duckChatPageContextUnreadable">This page can\'t be read. Try adding it again.</string>
 </resources>
