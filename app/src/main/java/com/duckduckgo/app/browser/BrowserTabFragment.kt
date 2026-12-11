@@ -929,7 +929,7 @@ class BrowserTabFragment :
             if (result.resultCode == RESULT_OK) {
                 // Handle any result data if needed
                 result.data?.let { intent ->
-                    intent.getStringExtra(TabSwitcherActivity.EXTRA_KEY_SELECTED_TAB_ID)?.let { browserActivity?.requestNativeInputFocus(it) }
+                    intent.getStringExtra(TabSwitcherActivity.EXTRA_KEY_SELECTED_TAB_ID)?.let { browserActivity?.onTabPickedInTabManager(it) }
                     intent.extras?.let { extras ->
                         val deletedTabIds = extras.getStringArrayList(TabSwitcherActivity.EXTRA_KEY_DELETED_TAB_IDS)
                         if (!deletedTabIds.isNullOrEmpty()) {
@@ -5516,6 +5516,9 @@ class BrowserTabFragment :
     private fun updateNativeInputTabVisibility() {
         val isVisible = isTabVisible()
         nativeInputManager.onTabVisibilityChanged(isVisible)
+        if (isVisible && browserActivity?.consumeTabPickedInTabManager(tabId) == true) {
+            nativeInputManager.requestChatInputFocus(viewModel.liveSelectedTab.value?.takeIf { it.tabId == tabId }?.url)
+        }
         reportTranslationTabState(isVisible)
     }
 
