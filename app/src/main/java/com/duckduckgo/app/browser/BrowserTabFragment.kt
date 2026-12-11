@@ -6546,7 +6546,7 @@ class BrowserTabFragment :
                 if (browserShowingChanged) {
                     if (browserShowing) {
                         showBrowser()
-                    } else {
+                    } else if (viewModel.isNewTabPageShowing(viewState)) {
                         showHome()
                     }
                 } else if (errorChanged) {
@@ -6555,7 +6555,7 @@ class BrowserTabFragment :
                     } else {
                         if (browserShowing) {
                             showBrowser()
-                        } else {
+                        } else if (viewModel.isNewTabPageShowing(viewState)) {
                             showHome()
                         }
                     }
@@ -6563,7 +6563,7 @@ class BrowserTabFragment :
                     if (viewState.sslError == NONE) {
                         if (browserShowing) {
                             showBrowser()
-                        } else {
+                        } else if (viewModel.isNewTabPageShowing(viewState)) {
                             showHome()
                         }
                     }
