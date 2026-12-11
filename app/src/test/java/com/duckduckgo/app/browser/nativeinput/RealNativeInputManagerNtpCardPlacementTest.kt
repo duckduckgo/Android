@@ -70,6 +70,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -120,7 +121,11 @@ class RealNativeInputManagerNtpCardPlacementTest {
         animator,
         mock<VoiceSearchAvailability>().also { whenever(it.observeVoiceSearchAvailability()).thenReturn(MutableStateFlow(false)) },
         mock<GlobalActivityStarter>(),
-        mock<QueryUrlPredictor>(),
+        mock<QueryUrlPredictor>().also {
+            whenever(
+                it.isUrl(any()),
+            ).thenAnswer { invocation -> (invocation.arguments[0] as String).startsWith("https://") }
+        },
         duckAiFeatureState,
         duckChatInputModeState,
         mock<Pixel>(),
@@ -817,6 +822,109 @@ class RealNativeInputManagerNtpCardPlacementTest {
         widget.typeText()
 
         assertNavBarShown(false)
+    }
+
+    @Test
+    fun whenOnAPageThenTheNavBarShowsWithTheAddressBarActionsInsteadOfTheInCardBack() {
+        navBarEnabled.value = true
+        givenPageInput()
+        drawFrame()
+
+        assertNavBarActions(InputNavBarActions.BROWSER)
+        assertNavBarShown(true)
+    }
+
+    @Test
+    fun whenOnAPageAndUserPicksDuckAiThenTheNavBarSwapsToTheChatActions() {
+        navBarEnabled.value = true
+        givenPageInput()
+        drawFrame()
+
+        widget.tapChatTab()
+
+        assertNavBarActions(InputNavBarActions.DUCK_AI)
+        assertNavBarShown(true)
+    }
+
+    @Test
+    fun whenOnAPageAndOpenedOnDuckAiThenTheNavBarHasTheChatActionsFromTheStart() {
+        navBarEnabled.value = true
+        givenPageInput(initialInputMode = InputMode.DUCK_AI)
+
+        assertNavBarActions(InputNavBarActions.DUCK_AI)
+    }
+
+    @Test
+    fun whenTypingOnAPageUnderTheAddressBarThenTheNavBarGoes() {
+        navBarEnabled.value = true
+        givenPageInput()
+        drawFrame()
+
+        widget.typeText()
+
+        assertNavBarShown(false)
+    }
+
+    @Test
+    fun whenTypingOnAPageWithTheCardAtTheComposerThenTheNavBarStays() {
+        navBarEnabled.value = true
+        givenPageInput()
+        drawFrame()
+        widget.tapChatTab()
+        drawFrame()
+
+        widget.typeText()
+
+        assertNavBarShown(true)
+    }
+
+    @Test
+    fun whenChatsTappedInTheNavBarOnAPageThenTheChatsOpen() {
+        navBarEnabled.value = true
+        givenPageInput()
+        drawFrame()
+        widget.tapChatTab()
+
+        navBar.findViewById<View>(R.id.inputModeWidgetNavChats).performClick()
+
+        assertEquals(1, chatsPressed)
+    }
+
+    @Test
+    fun whenNavBarBackTappedOnAPageThenTheInputClosesThroughTheWidgetBack() {
+        navBarEnabled.value = true
+        givenPageInput()
+        drawFrame()
+
+        navBar.findViewById<View>(R.id.inputModeWidgetNavBack).performClick()
+
+        verify(delegate).onBackPressed()
+    }
+
+    @Test
+    fun whenOnAPageAndUserGoesToDuckAiAndBackToSearchThenTheNavBarStays() {
+        navBarEnabled.value = true
+        givenPageInput()
+        drawFrame()
+        widget.tapChatTab()
+        drawFrame()
+
+        widget.tapSearchTab()
+        drawFrame()
+
+        assertEquals("https://example.com", widget.text)
+        assertNavBarActions(InputNavBarActions.BROWSER)
+        assertNavBarShown(true)
+    }
+
+    @Test
+    fun whenOnAPageWithTheFlagOffThenThereIsNoNavBar() {
+        ntpToggleAnimationFeature.self().setRawStoredState(State(enable = false))
+        navBarEnabled.value = true
+        givenPageInput()
+        drawFrame()
+
+        assertNull(root.findViewById<View?>(R.id.inputModeWidgetNavLayout))
     }
 
     private fun assertNavBarShown(expected: Boolean) {
@@ -1594,6 +1702,10 @@ class RealNativeInputManagerNtpCardPlacementTest {
         override var onChatSelected: ((animate: Boolean) -> Unit)? = null
         override var onVoiceChatClick: (() -> Unit)? = null
         override var text: String = ""
+            set(value) {
+                field = value
+                onInputTextEmptyChanged?.invoke(value.isEmpty())
+            }
         override var nextDuckAiEntryPoint: DuckChatEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT
         override var onBack: (() -> Unit)? = null
         private var chatTabSelected = false

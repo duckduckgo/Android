@@ -277,6 +277,7 @@ class RealNativeInputManager @Inject constructor(
     // The nav bar is shown once when the browser input opens empty, then latched off the first time the
     // user types. Latched stays off for the session — clearing text or toggling the keyboard won't bring it back.
     private var navBarInteractionLatched: Boolean = false
+    private var isSettingTextInCode: Boolean = false
 
     // True when this input session opened with the inline buttons shown (search-only, empty).
     private var inlineNavButtonsShown: Boolean = false
@@ -766,11 +767,15 @@ class RealNativeInputManager @Inject constructor(
         val prefillText = query.ifEmpty { omnibarController.getText() }
         // The nav bar is a first-focus affordance for the empty browser input. It belongs to browser input
         // only (Duck.ai / contextual never show it), is gated behind the nativeInputNavBar flag and the
-        // Search & Duck.ai mode, and is only created when the field opens empty — focusing a site (URL
-        // prefilled) never gets one. Fresh session, so the interaction latch resets.
+        // Search & Duck.ai mode, and is only created when the field opens empty or over a page ([opensWithNavBar]).
+        // Fresh session, so the interaction latch resets.
         navBarInteractionLatched = false
         val createNavBar = shouldCreateNavBar(isNavBarFeatureEnabled, omnibarController.isDuckAiMode(), inputModeCapability) &&
-            prefillText.isEmpty()
+            opensWithNavBar(
+                openedEmpty = prefillText.isEmpty(),
+                isOverPage = omnibarController.isBrowserMode(),
+                isNtpToggleAnimationEnabled = isNtpToggleAnimationEnabled,
+            )
         val navBarView = if (createNavBar) createNavBarView(layoutInflater) else null
         // Inline Fire/Tabs/Menu buttons are the search-only counterpart to the nav-bar strip: shown when
         // the browser input opens empty in search-only mode.
@@ -789,7 +794,7 @@ class RealNativeInputManager @Inject constructor(
             // a previous in-widget query) would otherwise flash the list empty.
             val cacheRestored = callbacks.restoreOmnibarAutocomplete(prefillText)
             widgetFrom(widgetView)?.apply {
-                text = prefillText
+                setTextInCode(this, prefillText)
                 selectAllText()
             }
             // hideNativeInput hid the list directly without touching autoCompleteViewState,
@@ -1451,7 +1456,7 @@ class RealNativeInputManager @Inject constructor(
     // Swapped at once, not animated, when the placement changes: the bar is not part of the card's slide.
     private fun applyNavBarActions() {
         val navBar = navBarRoot ?: return
-        applyInputNavBarActions(navBar, inputNavBarActions(cardPlacement, isNewTabPage = omnibarController.isNewTabMode()))
+        applyInputNavBarActions(navBar, inputNavBarActions(cardPlacement))
     }
 
     private fun hideNewTabPageContentOverPage() {
@@ -1794,9 +1799,18 @@ class RealNativeInputManager @Inject constructor(
         }
     }
 
+    private fun setTextInCode(widget: NativeInputWidget, value: String) {
+        isSettingTextInCode = true
+        try {
+            widget.text = value
+        } finally {
+            isSettingTextInCode = false
+        }
+    }
+
     private fun restoreUrl(widget: NativeInputWidget) {
         cachedUrl?.takeIf { widget.text.isEmpty() }?.let { url ->
-            widget.text = url
+            setTextInCode(widget, url)
             widget.selectAllText()
         }
         cachedUrl = null
@@ -1854,7 +1868,7 @@ class RealNativeInputManager @Inject constructor(
 
     /** On the user's first keystroke (empty to non-empty), latches the nav bar off for the rest of this input session and slide it out. */
     private fun onInputTextEmptyChanged(isEmpty: Boolean) {
-        if (isEmpty || navBarInteractionLatched) return
+        if (isEmpty || navBarInteractionLatched || isSettingTextInCode) return
         navBarInteractionLatched = true
         if (navBarRoot != null) {
             refreshNavBarVisibility()
@@ -2432,11 +2446,14 @@ internal fun computeVoiceButtonAvailability(
  * Whether to create the nav bar for this input session. It's a browser-input affordance gated behind the
  * [nativeInputNavBar][com.duckduckgo.duckchat.impl.feature.DuckChatFeature.nativeInputNavBar] flag and the
  * Search & Duck.ai input mode: search-only users, Duck.ai/contextual input, or a disabled flag never get it.
- * The caller additionally only creates it when the field opens empty (a first-focus affordance), so focusing
- * a site with a prefilled URL never gets one. Once created, on-screen visibility is decided by [shouldShowNavBar].
+ * The caller additionally only creates it per [opensWithNavBar]. Once created, on-screen visibility is decided by
+ * [shouldShowNavBar].
  */
 internal fun shouldCreateNavBar(featureEnabled: Boolean, isDuckAiMode: Boolean, inputMode: NativeInputState.InputMode): Boolean =
     featureEnabled && !isDuckAiMode && inputMode == NativeInputState.InputMode.SEARCH_AND_DUCK_AI
+
+internal fun opensWithNavBar(openedEmpty: Boolean, isOverPage: Boolean, isNtpToggleAnimationEnabled: Boolean): Boolean =
+    openedEmpty || (isOverPage && isNtpToggleAnimationEnabled)
 
 /**
  * Whether the inline Fire/Tabs/Menu buttons should show for the current search-only browser input

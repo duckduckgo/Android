@@ -89,8 +89,7 @@ internal enum class InputNavBarActions(val showsChats: Boolean, val showsFire: B
 }
 
 /**
- * With the card at the composer on the New Tab Page, the screen stands in for a new Duck.ai chat, so its top bar offers
- * what the chat's does. Over a page the bar keeps the address bar's actions.
+ * With the card at the composer, the screen stands in for a new Duck.ai chat, so its top bar offers what the chat's does.
  */
-internal fun inputNavBarActions(placement: InputCardPlacement, isNewTabPage: Boolean): InputNavBarActions =
-    if (placement.isBottom && isNewTabPage) InputNavBarActions.DUCK_AI else InputNavBarActions.BROWSER
+internal fun inputNavBarActions(placement: InputCardPlacement): InputNavBarActions =
+    if (placement.isBottom) InputNavBarActions.DUCK_AI else InputNavBarActions.BROWSER

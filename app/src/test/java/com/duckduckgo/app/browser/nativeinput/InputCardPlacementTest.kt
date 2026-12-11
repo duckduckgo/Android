@@ -33,19 +33,13 @@ class InputCardPlacementTest {
     }
 
     @Test
-    fun whenCardAtTheComposerOnTheNtpThenTheNavBarHasTheChatActions() {
-        assertEquals(InputNavBarActions.DUCK_AI, inputNavBarActions(DUCK_AI_COMPOSER, isNewTabPage = true))
+    fun whenCardAtTheComposerThenTheNavBarHasTheChatActions() {
+        assertEquals(InputNavBarActions.DUCK_AI, inputNavBarActions(DUCK_AI_COMPOSER))
     }
 
     @Test
     fun whenCardUnderTheAddressBarThenTheNavBarHasTheAddressBarActions() {
-        assertEquals(InputNavBarActions.BROWSER, inputNavBarActions(ADDRESS_BAR, isNewTabPage = true))
-        assertEquals(InputNavBarActions.BROWSER, inputNavBarActions(ADDRESS_BAR, isNewTabPage = false))
-    }
-
-    @Test
-    fun whenCardAtTheComposerOverAPageThenTheNavBarKeepsTheAddressBarActions() {
-        assertEquals(InputNavBarActions.BROWSER, inputNavBarActions(DUCK_AI_COMPOSER, isNewTabPage = false))
+        assertEquals(InputNavBarActions.BROWSER, inputNavBarActions(ADDRESS_BAR))
     }
 
     @Test
