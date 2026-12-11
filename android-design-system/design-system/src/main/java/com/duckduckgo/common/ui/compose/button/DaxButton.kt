@@ -29,11 +29,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.ripple.RippleAlpha
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -60,7 +59,9 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.duckduckgo.common.ui.compose.text.DaxText
@@ -98,6 +99,7 @@ internal fun DaxButton(
     border: BorderStroke? = null,
     enabled: Boolean = true,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.Center,
     content: @Composable RowScope.() -> Unit,
 ) {
     val sidePadding = dimensionResource(dimensions.sidePaddingRes)
@@ -128,8 +130,8 @@ internal fun DaxButton(
                 DaxRippleLayer(interactionSource, rippleConfiguration, Modifier.matchParentSize())
                 Row(
                     modifier = Modifier.padding(horizontal = sidePadding, vertical = dimensions.verticalPadding),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = horizontalArrangement,
+                    verticalAlignment = FloorCenterVertically,
                     content = content,
                 )
             }
@@ -187,6 +189,7 @@ internal fun DaxButton(
         border = border,
         enabled = enabled,
         interactionSource = interactionSource,
+        horizontalArrangement = if (leadingIconPainter != null) LeadingIconArrangement else Arrangement.Center,
     ) {
         if (leadingIconPainter != null) {
             DaxButtonIcon(
@@ -200,6 +203,28 @@ internal fun DaxButton(
             color = contentColor,
             includeFontPadding = includeFontPadding,
         )
+    }
+}
+
+/**
+ * Centres like the View system, which drops the half pixel of an odd free space, where `Alignment.CenterVertically` rounds it up. The
+ * label of the XML buttons therefore sits a pixel higher whenever its line does not leave an even number of pixels around it.
+ */
+private val FloorCenterVertically = object : Alignment.Vertical {
+    override fun align(size: Int, space: Int): Int = (space - size) shr 1
+}
+
+/**
+ * Mirrors the XML `iconGravity=start`: the icon stays at the start edge and the text is centred in what is left of the button. The children
+ * are the icon, the spacer after it and the text. A button as wide as its content lays out the same as a centred row. An odd free space
+ * is rounded up, since the View system draws the text at the half pixel and the pixel grid snaps it forward.
+ */
+private val LeadingIconArrangement = object : Arrangement.Horizontal {
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) {
+        val textStart = sizes[0] + sizes[1]
+        outPositions[0] = 0
+        outPositions[1] = sizes[0]
+        outPositions[2] = textStart + ((totalSize - textStart - sizes[2] + 1) shr 1)
     }
 }
 
