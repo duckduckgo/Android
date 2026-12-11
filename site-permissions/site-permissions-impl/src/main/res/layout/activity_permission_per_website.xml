@@ -27,8 +27,7 @@
     <com.duckduckgo.common.ui.view.listitem.SectionHeaderListItem
         android:id="@+id/sitePermissionsSectionHeader"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:primaryText="@string/permissionPerWebsiteText" />
+        android:layout_height="wrap_content" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/permissionsPerWebsiteRecyclerView"

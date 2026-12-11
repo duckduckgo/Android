@@ -19,60 +19,23 @@
 <resources>
     <!-- DRM Permission -->
     <string name="drmSitePermissionDialogTitle" instruction="Placeholder is the name of a website">\"%1$s\" wants to open your Digital Rights Management (DRM) software</string>
-    <string name="drmSitePermissionDialogSubtitle" instruction="Placeholder is the name of a website">If you pick \"Deny\" videos on the site may become unplayable, but %1$s will not have access to device identifiers provided by DRM software. You can manage permissions at any time in Settings. <annotation type="drm_learn_more_link">Learn More</annotation></string>
-    <string name="drmSiteDialogAllowAlways">Always</string>
-    <string name="drmSiteDialogAllowOnce">Only for This Session</string>
-    <string name="drmSiteDialogDenyAlways">Deny Always</string>
-    <string name="drmSiteDialogDenyOnce">Deny for This Session</string>
 
     <!-- Location Permission -->
-    <string name="sitePermissionsLocationDialogTitle" instruction="Placeholder is a website">\"%1$s\" wants to access your location</string>
-    <string name="sitePermissionsDialogRememberMeCheckBox">Remember my choice</string>
-    <string name="preciseLocationDDGDialogSubtitle">We only use your anonymous location to deliver better results, closer to you. You can manage the location access permissions you’ve granted to individual sites in Settings.</string>
-    <string name="preciseLocationSiteDialogSubtitle">You can manage the location access permissions you’ve granted to individual sites in Settings.</string>
-    <string name="systemPermissionDialogLocationDeniedTitle">Allow DuckDuckGo to ask for location access on this device</string>
-    <string name="systemPermissionDialogLocationDeniedContent">Sites can only use your location if you allow DuckDuckGo to ask for access.</string>
-    <string name="sitePermissionsLocationDeniedSnackBarMessage">Allow DuckDuckGo to ask for location access</string>
 
     <!-- Site Permission -->
     <string name="settingsSitePermissions">Site Permissions</string>
-    <string name="sitePermissionsMicAndCameraDialogSubtitle">You can manage the microphone and camera access permissions you’ve granted to individual sites in Settings.</string>
-    <string name="sitePermissionsMicDialogSubtitle">You can manage the microphone access permissions you’ve granted to individual sites in Settings.</string>
-    <string name="sitePermissionsCameraDialogSubtitle">You can manage the camera access permissions you’ve granted to individual sites in Settings.</string>
-    <string name="sitePermissionsMicAndCameraDialogTitle" instruction="Placeholder is a website">\"%1$s\" wants to access the camera and microphone</string>
-    <string name="sitePermissionsMicDialogTitle" instruction="Placeholder is a website">\"%1$s\" wants to access the microphone</string>
-    <string name="sitePermissionsCameraDialogTitle" instruction="Placeholder is a website">\"%1$s\" wants to access the camera</string>
     <string name="sitePermissionsDialogContent">Manage granted permissions in settings</string>
     <string name="sitePermissionsDialogDenyButton">Deny</string>
-    <string name="sitePermissionsDialogAllowButton">Allow</string>
-    <string name="sitePermissionsCameraAndMicDeniedSnackBarMessage">Allow DuckDuckGo to ask for camera and microphone access</string>
-    <string name="sitePermissionsCameraDeniedSnackBarMessage">Allow DuckDuckGo to ask for camera access</string>
-    <string name="sitePermissionsMicDeniedSnackBarMessage">Allow DuckDuckGo to ask for microphone access</string>
     <string name="sitePermissionsDeniedSnackBarAction">Allow</string>
-    <string name="systemPermissionDialogCameraDeniedTitle">Allow DuckDuckGo to ask for camera access on this device</string>
-    <string name="systemPermissionDialogCameraDeniedContent">Sites can only use your camera if you allow DuckDuckGo to ask for access.</string>
-    <string name="systemPermissionDialogAudioDeniedTitle">Allow DuckDuckGo to ask for microphone access on this device</string>
-    <string name="systemPermissionDialogAudioDeniedContent">Sites can only use your microphone if you allow DuckDuckGo to ask for access.</string>
-    <string name="systemPermissionDialogCameraAndAudioDeniedTitle">Allow DuckDuckGo to ask for camera and microphone access on this device</string>
-    <string name="systemPermissionDialogCameraAndAudioDeniedContent">Sites can only use your camera and microphone if you allow DuckDuckGo to ask for access.</string>
-    <string name="systemPermissionsDeniedDialogPositiveButton">Open Settings</string>
     <string name="systemPermissionsDeniedDialogNegativeButton">Cancel</string>
     <string name="duckAiMicPermissionDeniedSnackBarMessage">Microphone permission needed for voice features</string>
     <string name="duckAiMicPermissionDeniedDialogTitle">DuckDuckGo needs to access your microphone</string>
     <string name="duckAiMicPermissionDeniedDialogContent">Microphone permissions are needed if you want to use Voice Chat in Duck.ai</string>
 
-    <string name="sitePermissionsSettingsDescription">Sites you visit may ask for access to your device’s location, camera, microphone, or DRM (Digital Rights Management) software. They won’t be able to access these unless you explicitly give them permission.</string>
-    <string name="sitePermissionsSettingsEnablePermissionTitle">Allow all sites to ask for:</string>
     <string name="sitePermissionsSettingsLocation">Location</string>
     <string name="sitePermissionsSettingsCamera">Camera</string>
     <string name="sitePermissionsSettingsMicrophone">Microphone</string>
     <string name="sitePermissionsSettingsAllowedSitesTitle">Manage Sites</string>
-    <string name="sitePermissionsSettingsEmptyText">No sites yet</string>
-    <string name="sitePermissionsRemoveAllWebsitesSnackbarText">Permissions Removed for All Sites</string>
-    <string name="permissionPerWebsiteText" instruction="Placeholder is the name of a website">Permissions for \"%1$s\" </string>
-    <string name="permissionsPerWebsiteAskSetting">Ask every time</string>
-    <string name="permissionsPerWebsiteDenySetting">Deny</string>
-    <string name="permissionsPerWebsiteAllowSetting">Allow</string>
     <string name="permissionsPerWebsiteAskDisabledSetting">Disabled for all sites</string>
     <string name="permissionsPerWebsiteSelectorDialogTitle" instruction="%1$s is the name of a permissions and %2$s is the name of a website, i.e. Camera permission for example.com">%1$s permission for %2$s</string>
 

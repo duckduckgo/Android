@@ -156,18 +156,6 @@ class PermissionsViewModelTest {
     }
 
     @Test
-    fun whenOnSitePermissionsClickedThenEmitCommandLaunchLocationAndPixelFired() = runTest {
-        testee.commands().test {
-            testee.onSitePermissionsClicked()
-
-            assertEquals(Command.LaunchLocation, awaitItem())
-            verify(mockPixel).fire(AppPixelName.SETTINGS_SITE_PERMISSIONS_PRESSED)
-
-            cancelAndConsumeRemainingEvents()
-        }
-    }
-
-    @Test
     fun whenUserRequestedToChangeNotificationsSettingThenEmitCommandLaunchNotificationsSettingsAndSendPixel() = runTest {
         testee.commands().test {
             testee.userRequestedToChangeNotificationsSetting()

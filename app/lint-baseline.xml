@@ -8447,17 +8447,6 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.menu.menu_permissions_per_website_activity` appears to be unused"
-        errorLine1="&lt;menu xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
-        errorLine2="^">
-        <location
-            file="src/main/res/menu/menu_permissions_per_website_activity.xml"
-            line="17"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.raw.new_tab` appears to be unused">
         <location
             file="src/main/res/raw/new_tab.json"/>

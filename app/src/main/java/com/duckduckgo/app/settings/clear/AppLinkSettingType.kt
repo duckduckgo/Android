@@ -22,14 +22,6 @@ enum class AppLinkSettingType {
     NEVER,
     ;
 
-    fun getOptionIndex(): Int {
-        return when (this) {
-            ASK_EVERYTIME -> 1
-            ALWAYS -> 2
-            NEVER -> 3
-        }
-    }
-
     fun getPixelValue(): String {
         return when (this) {
             ASK_EVERYTIME -> "ask_everytime"
@@ -49,13 +41,5 @@ enum class AppLinkSettingType {
                 NEVER
             }
         }
-    }
-}
-
-fun Int.getAppLinkSettingForIndex(): AppLinkSettingType {
-    return when (this) {
-        2 -> AppLinkSettingType.ALWAYS
-        3 -> AppLinkSettingType.NEVER
-        else -> AppLinkSettingType.ASK_EVERYTIME
     }
 }

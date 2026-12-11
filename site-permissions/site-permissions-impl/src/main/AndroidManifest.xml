@@ -15,19 +15,13 @@
   -->
 
 <manifest package="com.duckduckgo.site.permissions.impl"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+    xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
         <activity
-            android:name="com.duckduckgo.site.permissions.impl.ui.SitePermissionsActivity"
-            android:exported="false"
-            android:label="@string/settingsSitePermissions"
-            android:parentActivityName="com.duckduckgo.app.settings.SettingsActivity" />
-        <activity
             android:name="com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.PermissionsPerWebsiteActivity"
             android:exported="false"
-            android:parentActivityName="com.duckduckgo.site.permissions.impl.ui.SitePermissionsActivity" />
+            android:parentActivityName="com.duckduckgo.app.permissions.PermissionsActivity" />
 
     </application>
 </manifest>

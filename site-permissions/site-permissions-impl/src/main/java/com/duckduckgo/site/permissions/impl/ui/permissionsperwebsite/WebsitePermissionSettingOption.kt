@@ -28,14 +28,12 @@ data class WebsitePermissionSetting(
 ) : Serializable
 
 enum class WebsitePermissionSettingOption(
-    val order: Int,
     @StringRes val stringRes: Int,
-    @StringRes val redesignedStringRes: Int,
 ) {
-    ASK(1, R.string.permissionsPerWebsiteAskSetting, R.string.permissionSettingsAskEachTime),
-    ASK_DISABLED(1, R.string.permissionsPerWebsiteAskDisabledSetting, R.string.permissionsPerWebsiteAskDisabledSetting),
-    DENY(2, R.string.permissionsPerWebsiteDenySetting, R.string.sitePermissionsDialogNeverAllowButton),
-    ALLOW(3, R.string.permissionsPerWebsiteAllowSetting, R.string.permissionSettingsAlwaysAllow),
+    ASK(R.string.permissionSettingsAskEachTime),
+    ASK_DISABLED(R.string.permissionsPerWebsiteAskDisabledSetting),
+    DENY(R.string.sitePermissionsDialogNeverAllowButton),
+    ALLOW(R.string.permissionSettingsAlwaysAllow),
     ;
 
     fun toSitePermissionSettingEntityType(): SitePermissionAskSettingType =
@@ -52,9 +50,5 @@ enum class WebsitePermissionSettingOption(
                 SitePermissionAskSettingType.DENY_ALWAYS.name -> DENY
                 else -> ASK
             }
-
-        fun Int.getPermissionSettingOptionFromPosition(): WebsitePermissionSettingOption {
-            return entries.first { it.order == this }
-        }
     }
 }

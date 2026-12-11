@@ -29,7 +29,6 @@ import com.duckduckgo.site.permissions.impl.drm.DrmPolicyReason
 import com.duckduckgo.site.permissions.impl.drm.DrmSessionStore
 import com.duckduckgo.site.permissions.impl.drmblock.DrmBlock
 import com.duckduckgo.site.permissions.impl.feature.DrmPolicyFeature
-import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.store.SitePermissionsPreferences
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType.ALLOW_ALWAYS
@@ -68,7 +67,6 @@ class SitePermissionsRepositoryTest {
     private val mockDrmBlock: DrmBlock = mock()
     private val mockDrmPolicyManager: DrmPolicyManager = mock()
     private val drmPolicyFeature = FakeFeatureToggleFactory.create(DrmPolicyFeature::class.java)
-    private val sitePermissionsDialogRedesignFeature = FakeFeatureToggleFactory.create(SitePermissionsDialogRedesignFeature::class.java)
 
     private val repository = SitePermissionsRepositoryImpl(
         mockSitePermissionsDao,
@@ -80,7 +78,6 @@ class SitePermissionsRepositoryTest {
         DrmSessionStore(),
         drmPolicyFeature,
         lazy { mockDrmPolicyManager },
-        sitePermissionsDialogRedesignFeature,
     )
 
     private val url = "https://domain.com/whatever"
@@ -91,7 +88,6 @@ class SitePermissionsRepositoryTest {
     fun before() {
         drmPolicyFeature.self().setRawStoredState(Toggle.State(true))
         drmPolicyFeature.centralPolicy().setRawStoredState(Toggle.State(false))
-        sitePermissionsDialogRedesignFeature.explicitPermissionsOnly().setRawStoredState(Toggle.State(false))
     }
 
     @Test
@@ -260,17 +256,7 @@ class SitePermissionsRepositoryTest {
     }
 
     @Test
-    fun whenUserGrantsSitePermissionFirstTimeThenSaveEntity() = runTest {
-        val testEntity = SitePermissionsEntity(domain)
-        setInitialSettings()
-        repository.sitePermissionGranted(url, "tabId", PermissionRequest.RESOURCE_VIDEO_CAPTURE)
-
-        verify(mockSitePermissionsDao).insert(testEntity)
-    }
-
-    @Test
-    fun whenExplicitPermissionsOnlyAndUserGrantsSitePermissionThenSkipSaveEntity() = runTest {
-        sitePermissionsDialogRedesignFeature.explicitPermissionsOnly().setRawStoredState(Toggle.State(true))
+    fun whenUserGrantsSitePermissionForOneTabThenOnlySaveTemporaryGrant() = runTest {
         setInitialSettings()
         repository.sitePermissionGranted(url, "tabId", PermissionRequest.RESOURCE_VIDEO_CAPTURE)
 
@@ -279,25 +265,7 @@ class SitePermissionsRepositoryTest {
     }
 
     @Test
-    fun whenUserGrantsSitePermissionAlreadyInDbThenSkipSaveEntity() = runTest {
-        val testEntity = SitePermissionsEntity(domain)
-        setInitialSettings(sitePermissionEntity = testEntity)
-        repository.sitePermissionGranted(url, "tabId", PermissionRequest.RESOURCE_VIDEO_CAPTURE)
-
-        verify(mockSitePermissionsDao, never()).insert(testEntity)
-    }
-
-    @Test
-    fun whenUserGrantsSitePermissionThenSaveAllowedEntity() = runTest {
-        setInitialSettings()
-        repository.sitePermissionGranted(url, "tabId", PermissionRequest.RESOURCE_VIDEO_CAPTURE)
-
-        verify(mockSitePermissionsAllowedDao).insert(any())
-    }
-
-    @Test
-    fun whenExplicitPermissionsOnlyAndUserGrantsSitePermissionThenDeleteExpiredAllowedEntities() = runTest {
-        sitePermissionsDialogRedesignFeature.explicitPermissionsOnly().setRawStoredState(Toggle.State(true))
+    fun whenUserGrantsSitePermissionThenDeleteExpiredAllowedEntities() = runTest {
         setInitialSettings()
         val before = System.currentTimeMillis()
         repository.sitePermissionGranted(url, "tabId", PermissionRequest.RESOURCE_VIDEO_CAPTURE)
@@ -309,14 +277,6 @@ class SitePermissionsRepositoryTest {
     }
 
     @Test
-    fun whenNotExplicitPermissionsOnlyAndUserGrantsSitePermissionThenKeepExpiredAllowedEntities() = runTest {
-        setInitialSettings()
-        repository.sitePermissionGranted(url, "tabId", PermissionRequest.RESOURCE_VIDEO_CAPTURE)
-
-        verify(mockSitePermissionsAllowedDao, never()).deleteAllowedBefore(any())
-    }
-
-    @Test
     fun whenSitePermissionsWebsitesFlowIsCalledThenGetSitePermissionsWebsitesFlow() = runTest {
         whenever(mockSitePermissionsDao.getAllSitesPermissionsAsFlow()).thenReturn(flowOf(emptyList()))
         repository.sitePermissionsWebsitesFlow()
@@ -325,21 +285,12 @@ class SitePermissionsRepositoryTest {
     }
 
     @Test
-    fun whenExplicitPermissionsOnlyThenSitePermissionsWebsitesFlowSkipsSitesWithNothingSet() = runTest {
-        sitePermissionsDialogRedesignFeature.explicitPermissionsOnly().setRawStoredState(Toggle.State(true))
+    fun whenSiteHasNoExplicitPermissionSettingsThenOmitItFromWebsitesFlow() = runTest {
         val explicitSite = SitePermissionsEntity(domain, askCameraSetting = ALLOW_ALWAYS.name)
         val siteWithNothingSet = SitePermissionsEntity("other.com")
         whenever(mockSitePermissionsDao.getAllSitesPermissionsAsFlow()).thenReturn(flowOf(listOf(explicitSite, siteWithNothingSet)))
 
         assertEquals(listOf(explicitSite), repository.sitePermissionsWebsitesFlow().first())
-    }
-
-    @Test
-    fun whenNotExplicitPermissionsOnlyThenSitePermissionsWebsitesFlowKeepsSitesWithNothingSet() = runTest {
-        val sites = listOf(SitePermissionsEntity(domain))
-        whenever(mockSitePermissionsDao.getAllSitesPermissionsAsFlow()).thenReturn(flowOf(sites))
-
-        assertEquals(sites, repository.sitePermissionsWebsitesFlow().first())
     }
 
     @Test
