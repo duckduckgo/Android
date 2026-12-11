@@ -3067,6 +3067,7 @@ class BrowserTabViewModel @Inject constructor(
         val viewState = currentBrowserViewState()
         if (isNewTabPageShowing(viewState)) return
         if (viewState.maliciousSiteBlocked && !maliciousSiteVisitAccepted) return
+        if (viewState.sslError != NONE) return
 
         this.activeExperiments = activeExperiments
 

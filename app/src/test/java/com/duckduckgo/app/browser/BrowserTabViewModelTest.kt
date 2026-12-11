@@ -10914,6 +10914,35 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenPageStartsLateUnderSslWarningThenWarningStays() {
+        whenever(mockEnabledToggle.isEnabled()).thenReturn(true)
+        val url = exampleUrl
+        givenCurrentSite(url)
+        val sslErrorResponse = SslErrorResponse(SslError(SslError.SSL_EXPIRED, aRSASslCertificate(), url), EXPIRED, url)
+        testee.onReceivedSslError(aHandler(), sslErrorResponse)
+
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertEquals(EXPIRED, browserViewState().sslError)
+    }
+
+    @Test
+    fun whenSslWarningProceededAndPageStartsThenBrowserShows() {
+        whenever(mockEnabledToggle.isEnabled()).thenReturn(true)
+        val url = exampleUrl
+        givenCurrentSite(url)
+        val sslErrorResponse = SslErrorResponse(SslError(SslError.SSL_EXPIRED, aRSASslCertificate(), url), EXPIRED, url)
+        testee.onReceivedSslError(aHandler(), sslErrorResponse)
+
+        testee.onSSLCertificateWarningAction(Action.Proceed, url, false)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertTrue(browserViewState().browserShowing)
+        assertEquals(NONE, browserViewState().sslError)
+    }
+
+    @Test
     fun whenSslCertificateIssueReceivedForAnotherSiteThenShowSslWarningCommandNotSentAndViewStatesNotUpdated() {
         whenever(mockEnabledToggle.isEnabled()).thenReturn(true)
         val url = exampleUrl
