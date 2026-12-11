@@ -37,10 +37,8 @@ import com.duckduckgo.site.permissions.impl.drm.DrmPolicyDecision
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyManager
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyReason
 import com.duckduckgo.site.permissions.impl.drm.DrmSessionStore
-import com.duckduckgo.site.permissions.impl.feature.DrmPolicyFeature
 import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.impl.feature.SitePermissionsSystemRecoveryFeature
-import com.duckduckgo.site.permissions.impl.feature.isCentralPolicyEnabled
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.withContext
 import logcat.logcat
@@ -55,7 +53,6 @@ class SitePermissionsManagerImpl @Inject constructor(
     private val dispatcherProvider: DispatcherProvider,
     private val context: Context,
     private val sitePermissionsSystemRecoveryFeature: SitePermissionsSystemRecoveryFeature,
-    private val drmPolicyFeature: DrmPolicyFeature,
     private val drmPolicyManager: DrmPolicyManager,
     private val drmSessionStore: DrmSessionStore,
     private val pixel: Pixel,
@@ -82,10 +79,8 @@ class SitePermissionsManagerImpl @Inject constructor(
             null
         } else {
             withContext(dispatcherProvider.io()) {
-                drmPolicyManager
-                    .takeIf { drmPolicyFeature.isCentralPolicyEnabled() }
-                    ?.decide(url, tabId)
-                    ?.also { logcat { "Permissions: drm policy decision for $url is $it" } }
+                drmPolicyManager.decide(url, tabId)
+                    .also { logcat { "Permissions: drm policy decision for $url is $it" } }
             }
         }
         drmDecision?.let { fireDrmAutoGrantedPixel(it, tabId, url) }
