@@ -980,6 +980,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Wypróbuj nasz widżet ekranu głównego.</string>
     <string name="preOnboardingWidgetPromptBody">Dodaj widżet naszej wyszukiwarki do ekranu głównego, aby mieć do niej szybki i łatwy dostęp.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Dodaj widżet wyszukiwarki i Duck.ai do ekranu głównego, aby mieć do nich szybki i łatwy dostęp.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Dodaj widżet</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Pomiń</string>
 
