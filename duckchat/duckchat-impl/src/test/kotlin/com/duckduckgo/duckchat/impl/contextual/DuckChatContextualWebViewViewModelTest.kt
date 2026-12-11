@@ -995,7 +995,7 @@ class DuckChatContextualWebViewViewModelTest {
         assertNull(errorStore.shownMessage("tab-1"))
         coroutineRule.testScope.testScheduler.advanceTimeBy(2)
 
-        assertEquals("This page can't be read. Try attaching it again.", errorStore.shownMessage("tab-1"))
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
         assertFalse(testee.viewState.value.showContext)
     }
 
@@ -1043,7 +1043,7 @@ class DuckChatContextualWebViewViewModelTest {
 
         testee.onAskAboutPageClicked()
 
-        assertEquals("This page can't be read. Try attaching it again.", errorStore.shownMessage("tab-1"))
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
         assertFalse(testee.viewState.value.showContext)
     }
 

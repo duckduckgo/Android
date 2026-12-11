@@ -102,6 +102,9 @@
     <string name="attachmentAddFiles">Add Files</string>
     <!-- Footer error when an attached file is over the size limit; the placeholder is the limit in MB -->
     <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">This file is too large. The maximum file size is %1$dMB.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">You can only add %1$d files per conversation.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">One of the files added has more pages than we support. Please add files with %1$d pages or fewer.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">The added files exceed the total size limit of %1$dMB.</string>
     <!-- Temporary footer error when the current page could not be read and attached as context -->
-    <string name="duckChatPageContextUnreadable">This page can\'t be read. Try attaching it again.</string>
+    <string name="duckChatPageContextUnreadable">This page can\'t be read. Try adding it again.</string>
 </resources>
