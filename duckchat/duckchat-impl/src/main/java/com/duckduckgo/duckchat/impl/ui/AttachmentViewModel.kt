@@ -217,13 +217,13 @@ class AttachmentViewModel @Inject constructor(
             inputState?.let(modelState::forTab) ?: modelState
         },
         combine(limitsHandler.conversationImagesSent, limitsHandler.conversationFilesUsed) { imgSent, filesUsed -> Pair(imgSent, filesUsed) },
-        combine(isDuckAiModeFlow, errorFooterEnabled, ::Pair),
+        isDuckAiModeFlow,
         combine(_pastedTexts, typedLength, pastedTextEnabled, ::Triple),
     ) {
             (images, pending, files, pageContext, selections, selectionLimitReached),
             modelState,
             (conversationImagesSent, conversationFilesUsed),
-            (isDuckAiMode, footerErrors),
+            isDuckAiMode,
             (pastes, typed, pasteEnabled),
         ->
         val conversationFilesSent = conversationFilesUsed.count
@@ -256,12 +256,12 @@ class AttachmentViewModel @Inject constructor(
             },
             textSelectionLimitError = computeTextSelectionLimitError(selectionLimitReached),
             imageLimitError = computeImageLimitError(currentImageCount, totalImages, imageLimits),
-            fileLimitError = computeFileLimitError(totalFiles, fileLimits.maxPerConversation, footerErrors),
-            fileSizeError = computeFileSizeError(files, fileLimits.maxFileSizeBytes, footerErrors),
+            fileLimitError = computeFileLimitError(totalFiles, fileLimits.maxPerConversation),
+            fileSizeError = computeFileSizeError(files, fileLimits.maxFileSizeBytes),
             oversizedFileIds = files.filter { it.sizeBytes > fileLimits.maxFileSizeBytes }.mapTo(mutableSetOf()) { it.id },
-            filePageCountError = computeFilePageCountError(files, fileLimits.maxPagesPerFile, footerErrors),
+            filePageCountError = computeFilePageCountError(files, fileLimits.maxPagesPerFile),
             tooManyPagesFileIds = files.filter { (it.pageCount ?: 0) > fileLimits.maxPagesPerFile }.mapTo(mutableSetOf()) { it.id },
-            fileTotalSizeError = computeFileTotalSizeError(totalFileSizeBytes, fileLimits.maxTotalFileSizeBytes, footerErrors),
+            fileTotalSizeError = computeFileTotalSizeError(totalFileSizeBytes, fileLimits.maxTotalFileSizeBytes),
             supportsUpload = supportsImageUpload || supportedFileTypes.isNotEmpty(),
             supportsImageUpload = supportsImageUpload,
             supportedFileTypes = supportedFileTypes,
@@ -757,51 +757,38 @@ class AttachmentViewModel @Inject constructor(
         else -> null
     }
 
-    // The footer copy is not translated yet, so the in-card errors keep the translated strings until the footer ships.
     private fun computeFileLimitError(
         totalFiles: Int,
         maxPerConversation: Int,
-        footerErrors: Boolean,
     ): String? {
         if (totalFiles <= maxPerConversation) return null
-        val res = if (footerErrors) R.string.duckChatFileAttachmentLimitPerConversationError else R.string.duckChatFileAttachmentLimitPerConversation
-        return context.getString(res, maxPerConversation)
+        return context.getString(R.string.duckChatFileAttachmentLimitPerConversationError, maxPerConversation)
     }
 
     private fun computeFileSizeError(
         files: List<FileAttachment>,
         maxFileSizeBytes: Long,
-        footerErrors: Boolean,
     ): String? {
         if (files.none { it.sizeBytes > maxFileSizeBytes }) return null
         val maxFileSizeMb = (maxFileSizeBytes / (1024 * 1024)).toInt()
-        val res = if (footerErrors) R.string.duckChatFileAttachmentTooLargeError else R.string.duckChatFileAttachmentTooLarge
-        return context.getString(res, maxFileSizeMb)
+        return context.getString(R.string.duckChatFileAttachmentTooLargeError, maxFileSizeMb)
     }
 
     private fun computeFilePageCountError(
         files: List<FileAttachment>,
         maxPagesPerFile: Int,
-        footerErrors: Boolean,
     ): String? {
         if (files.none { (it.pageCount ?: 0) > maxPagesPerFile }) return null
-        val res = if (footerErrors) R.string.duckChatFileAttachmentTooManyPagesError else R.string.duckChatFileAttachmentTooManyPages
-        return context.getString(res, maxPagesPerFile)
+        return context.getString(R.string.duckChatFileAttachmentTooManyPagesError, maxPagesPerFile)
     }
 
     private fun computeFileTotalSizeError(
         totalFileSizeBytes: Long,
         maxTotalFileSizeBytes: Long,
-        footerErrors: Boolean,
     ): String? {
         if (totalFileSizeBytes <= maxTotalFileSizeBytes) return null
         val maxTotalFileSizeMb = (maxTotalFileSizeBytes / (1024 * 1024)).toInt()
-        val res = if (footerErrors) {
-            R.string.duckChatFileAttachmentTotalSizeLimitExceededError
-        } else {
-            R.string.duckChatFileAttachmentTotalSizeLimitExceeded
-        }
-        return context.getString(res, maxTotalFileSizeMb)
+        return context.getString(R.string.duckChatFileAttachmentTotalSizeLimitExceededError, maxTotalFileSizeMb)
     }
 
     companion object {
