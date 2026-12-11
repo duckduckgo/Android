@@ -44,14 +44,14 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Downloaden en vertalen</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Pagina vertalen (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Pagina vertalen</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Bezig met vertalen</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Originele pagina weergeven</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Taalpakket verwijderd</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Taalpakket kan niet worden gedownload</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Opnieuw proberen</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Opnieuw proberen</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Niet genoeg opslagruimte. Maak ruimte vrij en probeer het opnieuw.</string>
     <string name="pageTranslationLanguagePackOffline">Ga online om het taalpakket te downloaden</string>
     <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Pagina kan niet worden vertaald</string>
