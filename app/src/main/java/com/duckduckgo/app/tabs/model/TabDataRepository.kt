@@ -226,6 +226,12 @@ class TabDataRepository(
             }
             logcat(INFO) { "About to add a new tab, isDefaultTab: $isDefaultTab. $tabId, position: $position" }
 
+            // The source must be in this mode's table, or the foreign key rejects the insert and no tab opens.
+            val knownSourceTabId = sourceTabId?.takeIf { tabsDao.tab(it) != null }
+            if (sourceTabId != null && knownSourceTabId == null) {
+                logcat(WARN) { "Source tab not found in this browser mode; opening the tab without it" }
+            }
+
             tabsDao.addAndSelectTab(
                 TabEntity(
                     tabId = tabId,
@@ -234,7 +240,7 @@ class TabDataRepository(
                     skipHome = skipHome,
                     viewed = true,
                     position = position,
-                    sourceTabId = sourceTabId,
+                    sourceTabId = knownSourceTabId,
                 ),
                 updateIfBlankParent = updateIfBlankParent,
             )
