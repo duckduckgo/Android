@@ -1996,8 +1996,15 @@ class NewUserOnboardingPlanProviderTest {
     }
 
     @Test
-    fun whenSegmentedAiChatPathChosenThenWidgetPromptKeepsDefaultCopy() = runTest {
+    fun whenSegmentedAiChatPathChosenThenWidgetPromptMentionsDuckAi() = runTest {
         segmentedPlanStepIds(DownloadReasonSelection.AI_CHAT)
+
+        assertEquals(NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = true), currentPlanWidgetPromptDialog())
+    }
+
+    @Test
+    fun whenSegmentedSearchPathChosenThenWidgetPromptKeepsDefaultCopy() = runTest {
+        segmentedPlanStepIds(DownloadReasonSelection.SEARCH)
 
         assertEquals(NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = false), currentPlanWidgetPromptDialog())
     }

@@ -254,16 +254,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         } else {
             {
                 onboardingStore.setDownloadReason(directPath)
-                SwitchTo(
-                    segmentedPathPlan(
-                        ctx = ctx,
-                        path = directPath,
-                        togglePositionChoice = togglePositionChoice,
-                        duckAiStateChoice = duckAiStateChoice,
-                        showPasswordImport = showPasswordImport,
-                        isCustomAiPath = true,
-                    ),
-                )
+                SwitchTo(segmentedPathPlan(ctx, directPath, togglePositionChoice, duckAiStateChoice, showPasswordImport))
             }
         }
 
@@ -570,10 +561,9 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         togglePositionChoice: OnboardingSingleChoiceDataPlugin?,
         duckAiStateChoice: OnboardingSingleChoiceDataPlugin?,
         showPasswordImport: Boolean,
-        isCustomAiPath: Boolean = false,
     ): LinearOnboardingPlan = when (path) {
         DownloadReasonSelection.SEARCH -> segmentedSearchPlan(ctx, showPasswordImport)
-        DownloadReasonSelection.AI_CHAT -> segmentedAiPlan(ctx, togglePositionChoice, showPasswordImport, isCustomAiPath)
+        DownloadReasonSelection.AI_CHAT -> segmentedAiPlan(ctx, togglePositionChoice, showPasswordImport)
         DownloadReasonSelection.NO_AI -> segmentedNoAiPlan(ctx, duckAiStateChoice, showPasswordImport)
         DownloadReasonSelection.BLOCK_ADS -> segmentedBlockAdsPlan(ctx, showPasswordImport)
     }
@@ -604,7 +594,6 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         ctx: NewUserOnboardingPlanContext,
         togglePositionChoice: OnboardingSingleChoiceDataPlugin?,
         showPasswordImport: Boolean,
-        isCustomAiPath: Boolean,
     ): LinearOnboardingPlan {
         applyInputModeSelection(ctx, withAi = true, fireTelemetry = false)
         ctx.onFinish { onboardingInputScreenLaunchTarget.setOpenOnDuckAi() }
@@ -615,7 +604,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                 add(defaultBrowserPromptStep())
                 add(modelProviderStep(ctx))
                 add(togglePositionStep(togglePositionChoice))
-                addAll(widgetSteps(ctx, isCustomAiPath))
+                addAll(widgetSteps(ctx, withDuckAi = true))
                 addAll(passwordImportSteps(ctx, showPasswordImport))
                 add(addressBarPositionStep())
                 add(inputScreenPreviewStep(ctx = ctx, isSearchDefault = false))
@@ -866,21 +855,21 @@ class NewUserOnboardingPlanProvider @Inject constructor(
 
     private suspend fun widgetSteps(
         ctx: NewUserOnboardingPlanContext,
-        isCustomAiPath: Boolean = false,
+        withDuckAi: Boolean = false,
     ): List<LinearOnboardingStep> =
         if (withContext(dispatchers.io()) { widgetCapabilities.hasInstalledWidgets }) {
             emptyList()
         } else {
-            listOf(widgetPromptStep(ctx, isCustomAiPath), addWidgetStep(ctx))
+            listOf(widgetPromptStep(ctx, withDuckAi), addWidgetStep(ctx))
         }
 
-    private fun widgetPromptStep(ctx: NewUserOnboardingPlanContext, isCustomAiPath: Boolean): NewUserOnboardingActivityStep {
+    private fun widgetPromptStep(ctx: NewUserOnboardingPlanContext, withDuckAi: Boolean): NewUserOnboardingActivityStep {
         val pixelName = OnboardingPixelName.ONBOARDING_WIDGET_PROMPT
         return NewUserOnboardingActivityStep(
             id = NewUserOnboardingStepIds.WIDGET_PROMPT,
             pixelName = pixelName,
             indicator = StepIndicatorMode.COUNTED,
-            resolveDialog = { NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = isCustomAiPath) },
+            resolveDialog = { NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = withDuckAi) },
             transition = { event ->
                 when (event) {
                     is NewUserOnboardingEvent.AddWidgetRequested -> {

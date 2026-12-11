@@ -119,7 +119,7 @@
     <!-- Placeholder copy for the Search Box widget, pending product sign-off and translation -->
     <string name="searchBoxWidgetLabel">Search Bar</string>
 
-    <!-- Onboarding widget prompt on the custom AI segmented path -->
+    <!-- Onboarding widget prompt on the segmented AI Chat path -->
     <string name="preOnboardingWidgetPromptBodyCustomAi">Add our Search and Duck.ai widget to your Home Screen for quick and easy access.</string>
 
 </resources>
