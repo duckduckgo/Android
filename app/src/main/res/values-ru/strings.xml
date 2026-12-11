@@ -980,6 +980,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Попробуйте наш виджет для главного экрана.</string>
     <string name="preOnboardingWidgetPromptBody">Добавьте наш поисковый виджет на домашний экран для быстрого и удобного доступа.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Добавьте наш виджет поиска и Duck.ai на домашний экран для быстрого и удобного доступа.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Добавить виджет</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Пропустить</string>
 

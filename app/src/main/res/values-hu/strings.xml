@@ -944,6 +944,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Próbáld ki a kezdőképernyő-minialkalmazásunkat.</string>
     <string name="preOnboardingWidgetPromptBody">A gyors és könnyű hozzáférés érdekében add hozzá kereső minialkalmazásunkat a kezdőképernyődhöz.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">A gyors és könnyű hozzáférés érdekében add hozzá Keresés és Duck.ai minialkalmazásunkat a kezdőképernyődhöz.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Minialkalmazás hozzáadása</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Kihagyás</string>
 

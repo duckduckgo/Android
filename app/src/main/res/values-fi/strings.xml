@@ -944,6 +944,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Kokeile aloitusnäytön widgetiä.</string>
     <string name="preOnboardingWidgetPromptBody">Lisää haku-widgetimme aloitusnäytöllesi, jotta löydät sen nopeasti ja helposti.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Lisää haku- ja Duck.ai-widgettimme aloitusnäyttöösi, josta löydät sen nopeasti ja helposti.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Lisää widget</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Ohita</string>
 

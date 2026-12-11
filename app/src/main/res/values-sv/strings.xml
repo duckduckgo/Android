@@ -944,6 +944,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Prova vår widget för startsidan.</string>
     <string name="preOnboardingWidgetPromptBody">Lägg till vår sök-widget på startsidan för snabb och enkel åtkomst.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Lägg till vår sök- och Duck.ai-widget på din startsida för snabb och enkel åtkomst.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Lägg till widget</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Hoppa över</string>
 

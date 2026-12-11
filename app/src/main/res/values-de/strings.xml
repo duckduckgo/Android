@@ -944,6 +944,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Probiere unser Startbildschirm-Widget aus.</string>
     <string name="preOnboardingWidgetPromptBody">Füge unser Such-Widget für einen schnellen und einfachen Zugriff zu deinem Startbildschirm hinzu.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Füge unser Such- und Duck.ai-Widget für einen schnellen und einfachen Zugriff zu deinem Startbildschirm hinzu.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Widget hinzufügen</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Überspringen</string>
 
