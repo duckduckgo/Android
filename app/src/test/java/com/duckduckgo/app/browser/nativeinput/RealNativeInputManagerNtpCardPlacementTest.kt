@@ -604,6 +604,29 @@ class RealNativeInputManagerNtpCardPlacementTest {
     }
 
     @Test
+    fun whenOnAPageReopenedAfterADuckAiSessionThenTheCardStaysAtTheTopOnSearch() {
+        givenPageInput(previousSessionSelection = NativeInputState.ToggleSelection.DUCK_AI)
+        drawFrame()
+
+        assertCardAtTop()
+        assertFalse(widget.isChatTabSelected())
+        verify(delegate, never()).setBottomPlacementIsVisualOnly(true)
+        verify(animator, never()).animateCardSlide(any(), any(), any())
+    }
+
+    @Test
+    fun whenOnAPageReopenedAfterADuckAiSessionAndUserPicksDuckAiThenCardSlidesDown() {
+        givenPageInput(previousSessionSelection = NativeInputState.ToggleSelection.DUCK_AI)
+        drawFrame()
+
+        widget.tapChatTab()
+        drawFrame()
+
+        assertCardAtBottom()
+        verify(animator).animateCardSlide(any(), any(), any())
+    }
+
+    @Test
     fun whenOnAPageAndOpenedOnDuckAiThenCardIsAtTheBottomWithoutAnimating() {
         givenPageInput(initialInputMode = InputMode.DUCK_AI)
         drawFrame()
@@ -1060,10 +1083,13 @@ class RealNativeInputManagerNtpCardPlacementTest {
     }
 
     // The address bar focused on a site: browser mode, its URL in the field, the New Tab Page shown behind the input.
-    private fun givenPageInput(initialInputMode: InputMode? = null) {
+    private fun givenPageInput(
+        initialInputMode: InputMode? = null,
+        previousSessionSelection: NativeInputState.ToggleSelection = NativeInputState.ToggleSelection.SEARCH,
+    ) {
         whenever(omnibar.viewMode).thenReturn(Omnibar.ViewMode.Browser("https://example.com"))
         whenever(omnibar.getText()).thenReturn("https://example.com")
-        givenNtpInput(initialInputMode = initialInputMode, url = "https://example.com")
+        givenNtpInput(initialInputMode = initialInputMode, url = "https://example.com", previousSessionSelection = previousSessionSelection)
     }
 
     @Test
@@ -1616,9 +1642,10 @@ class RealNativeInputManagerNtpCardPlacementTest {
         url: String? = null,
         withPositionChrome: Boolean = false,
         openedByUserTap: Boolean = false,
+        previousSessionSelection: NativeInputState.ToggleSelection = NativeInputState.ToggleSelection.SEARCH,
     ) {
         delegate = mock()
-        widget = ToggleWidget(activity, delegate).apply { id = com.duckduckgo.duckchat.impl.R.id.inputModeWidget }
+        widget = ToggleWidget(activity, delegate, previousSessionSelection).apply { id = com.duckduckgo.duckchat.impl.R.id.inputModeWidget }
         val card = FrameLayout(activity).apply {
             id = R.id.inputModeWidgetCard
             addView(widget)
@@ -1696,7 +1723,8 @@ class RealNativeInputManagerNtpCardPlacementTest {
     /** Follows the widget's contract: a tap reports animate = true, a selection made in code reports false. */
     private class ToggleWidget(
         context: Context,
-        delegate: NativeInputWidget,
+        private val delegate: NativeInputWidget,
+        private val previousSessionSelection: NativeInputState.ToggleSelection,
     ) : View(context), NativeInputWidget by delegate {
         override var onSearchSelected: ((animate: Boolean) -> Unit)? = null
         override var onChatSelected: ((animate: Boolean) -> Unit)? = null
@@ -1761,9 +1789,22 @@ class RealNativeInputManagerNtpCardPlacementTest {
 
         fun tapSearchTab() = select(chat = false, animate = true)
 
-        override fun selectChatTab() = select(chat = true, animate = false)
+        private var pickedInCode = false
 
-        override fun selectSearchTab() = select(chat = false, animate = false)
+        override fun beginEnterAnimationPreview(isBottom: Boolean, inputMode: NativeInputState.InputMode) {
+            delegate.beginEnterAnimationPreview(isBottom, inputMode)
+            if (!pickedInCode) select(chat = previousSessionSelection == NativeInputState.ToggleSelection.DUCK_AI, animate = false)
+        }
+
+        override fun selectChatTab() {
+            pickedInCode = true
+            select(chat = true, animate = false)
+        }
+
+        override fun selectSearchTab() {
+            pickedInCode = true
+            select(chat = false, animate = false)
+        }
 
         private fun select(chat: Boolean, animate: Boolean) {
             if (chatTabSelected == chat) return

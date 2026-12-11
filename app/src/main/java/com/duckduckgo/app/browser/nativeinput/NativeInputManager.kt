@@ -1186,7 +1186,10 @@ class RealNativeInputManager @Inject constructor(
     ) {
         val canOpenAtComposer = cardPlacementFor(isDuckAiSelected = true) == InputCardPlacement.DUCK_AI_COMPOSER
         when {
-            !canOpenAtComposer || opensOnDuckAi == false -> startEnter(widgetView, isBottom)
+            !canOpenAtComposer || opensOnDuckAi == false -> {
+                if (omnibarController.isBrowserMode() && opensOnDuckAi == false) widgetFrom(widgetView)?.selectSearchTab()
+                startEnter(widgetView, isBottom)
+            }
             opensOnDuckAi == true -> openAtComposer(widgetView)
             else -> holdEnterUntilToggleKnown(widgetView, isBottom, openedByUserTap, lifecycleOwner)
         }

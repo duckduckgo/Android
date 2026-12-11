@@ -1403,7 +1403,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     override fun selectSearchTab() {
         defaultTogglePositionRequest++
-        selectTab(0)
+        if (inputModeSwitch.selectedTabPosition == 0) pushToggleSelectionIfUserDriven() else selectTab(0)
     }
 
     private fun selectTab(position: Int) {
