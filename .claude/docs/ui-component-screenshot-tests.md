@@ -1,4 +1,4 @@
-# Screenshot tests
+# UI component screenshot tests
 
 We use Google's [Compose Preview Screenshot Testing](https://developer.android.com/studio/preview/compose-screenshot-testing).
 A screenshot test is a `@Preview` composable annotated with `@PreviewTest`. The first run records a reference PNG,
