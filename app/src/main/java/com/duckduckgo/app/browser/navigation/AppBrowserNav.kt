@@ -29,6 +29,7 @@ import com.duckduckgo.app.browser.nativeinput.NativeInputLaunch
 import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.DuckChatLaunchOrigin
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -41,6 +42,7 @@ class AppBrowserNav @Inject constructor() : BrowserNav {
         context: Context,
         url: String,
         sourceTabId: String?,
+        mode: BrowserMode?,
     ): Intent {
         return BrowserActivity.intent(
             context = context,
@@ -48,6 +50,7 @@ class AppBrowserNav @Inject constructor() : BrowserNav {
             queryExtra = url,
             interstitialScreen = true,
             sourceTabId = sourceTabId,
+            targetMode = mode,
         )
     }
 

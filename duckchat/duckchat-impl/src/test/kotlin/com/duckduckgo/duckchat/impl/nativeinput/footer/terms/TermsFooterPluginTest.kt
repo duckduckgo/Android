@@ -189,14 +189,14 @@ class TermsFooterPluginTest {
         // The footer is built with the input widget's context, which wraps an Activity.
         val activity = Robolectric.buildActivity(Activity::class.java).create().get()
         activity.setTheme(com.duckduckgo.mobile.android.R.style.Theme_DuckDuckGo_Light)
-        whenever(browserNav.openInNewTab(any(), any(), anyOrNull())).thenReturn(Intent("open-in-new-tab"))
+        whenever(browserNav.openInNewTab(any(), any(), anyOrNull(), anyOrNull())).thenReturn(Intent("open-in-new-tab"))
         val footer = testee.createFooter(activity, hostContext, FakeNativeInputFooterHost())
         val message = footer.view.findViewById<TextView>(R.id.termsFooterMessage).text as Spanned
         val link = message.getSpans(0, message.length, ClickableSpan::class.java).first()
 
         link.onClick(footer.view)
 
-        verify(browserNav).openInNewTab(any(), eq("https://duckduckgo.com/duckai/privacy-terms"), anyOrNull())
+        verify(browserNav).openInNewTab(any(), eq("https://duckduckgo.com/duckai/privacy-terms"), anyOrNull(), anyOrNull())
         assertEquals("open-in-new-tab", shadowOf(activity).nextStartedActivity.action)
     }
 

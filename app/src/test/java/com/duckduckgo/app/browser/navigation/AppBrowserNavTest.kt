@@ -27,6 +27,7 @@ import com.duckduckgo.app.browser.mode.SelectedTextSearch
 import com.duckduckgo.app.pixels.toPixelLaunchSourceValue
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.DuckChatLaunchOrigin
+import com.duckduckgo.browsermode.api.BrowserMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,6 +53,20 @@ class AppBrowserNavTest {
         val intent = testee.openInNewTab(context, "https://example.com")
 
         assertNull(intent.getStringExtra(BrowserActivity.SOURCE_TAB_ID_EXTRA))
+    }
+
+    @Test
+    fun whenOpenInNewTabWithModeThenIntentCarriesTargetMode() {
+        val intent = testee.openInNewTab(context, "https://example.com", mode = BrowserMode.FIRE)
+
+        assertEquals(BrowserMode.FIRE.name, intent.getStringExtra(BrowserActivity.LAUNCH_TARGET_MODE))
+    }
+
+    @Test
+    fun whenOpenInNewTabWithoutModeThenIntentHasNoTargetMode() {
+        val intent = testee.openInNewTab(context, "https://example.com")
+
+        assertNull(intent.getStringExtra(BrowserActivity.LAUNCH_TARGET_MODE))
     }
 
     @Test
