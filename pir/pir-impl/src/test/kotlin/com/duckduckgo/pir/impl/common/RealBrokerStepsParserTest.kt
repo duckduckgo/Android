@@ -21,17 +21,26 @@ import com.duckduckgo.pir.impl.brokers.RealBrokerJsonProcessor
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.EmailConfirmationStep
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.OptOutStep
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.ScanStep
-import com.duckduckgo.pir.impl.common.actions.emailExpiryDuration
+import com.duckduckgo.pir.impl.common.PirJob.RunType
+import com.duckduckgo.pir.impl.common.actions.ExecuteBrokerStepActionEventHandler
+import com.duckduckgo.pir.impl.common.actions.PirActionsRunnerStateEngine.Event.ExecuteBrokerStepAction
+import com.duckduckgo.pir.impl.common.actions.PirActionsRunnerStateEngine.PirStageStatus
+import com.duckduckgo.pir.impl.common.actions.PirActionsRunnerStateEngine.SideEffect.AwaitEmailData
+import com.duckduckgo.pir.impl.common.actions.PirActionsRunnerStateEngine.State
 import com.duckduckgo.pir.impl.di.PirModule
 import com.duckduckgo.pir.impl.models.AddressCityState
 import com.duckduckgo.pir.impl.models.Broker
 import com.duckduckgo.pir.impl.models.ExtractedProfile
+import com.duckduckgo.pir.impl.models.ProfileQuery
 import com.duckduckgo.pir.impl.models.scheduling.JobRecord.EmailConfirmationJobRecord
 import com.duckduckgo.pir.impl.models.scheduling.JobRecord.EmailConfirmationJobRecord.EmailData
 import com.duckduckgo.pir.impl.models.scheduling.JobRecord.EmailConfirmationJobRecord.LinkFetchData
+import com.duckduckgo.pir.impl.pixels.PirStage
 import com.duckduckgo.pir.impl.scripts.models.BrokerAction
 import com.duckduckgo.pir.impl.scripts.models.ElementSelector
+import com.duckduckgo.pir.impl.scripts.models.PirScriptRequestData.UserProfile
 import com.duckduckgo.pir.impl.scripts.models.asActionType
+import com.duckduckgo.pir.impl.scripts.models.toStoredSecondsOrNull
 import com.duckduckgo.pir.impl.store.PirRepository
 import com.squareup.moshi.Moshi
 import kotlinx.coroutines.test.runTest
@@ -81,6 +90,19 @@ class RealBrokerStepsParserTest {
         name = "Jane Smith",
         age = "28",
         addresses = listOf(AddressCityState(city = "Los Angeles", state = "CA")),
+    )
+
+    private val testProfileQuery = ProfileQuery(
+        id = 100L,
+        firstName = "John",
+        lastName = "Doe",
+        city = "New York",
+        state = "NY",
+        addresses = emptyList(),
+        birthYear = 1990,
+        fullName = "John Doe",
+        age = 35,
+        deprecated = false,
     )
 
     @Before
@@ -374,7 +396,48 @@ class RealBrokerStepsParserTest {
         val optOutStep = testee.parseStep(testBroker, storedStep, profileQueryId = 100L).single() as OptOutStep
         val action = optOutStep.step.actions.single() as BrokerAction.EmailConfirmation
 
-        assertEquals(3600.seconds, action.emailExpiryDuration())
+        assertEquals(3600.seconds, action.emailExpiry.toStoredSecondsOrNull())
+    }
+
+    @Test
+    fun whenDownloadedBrokerHasIntegerGetEmailDataPollingTimeThenStoredScanStepPollsAtThatInterval() = runTest {
+        val brokerJson = """
+            {
+                "name": "testBroker",
+                "url": "https://testbroker.com",
+                "version": "1.0",
+                "parent": null,
+                "addedDatetime": 1000,
+                "optOutUrl": "https://testbroker.com/optout",
+                "steps": [
+                    {
+                        "stepType": "scan",
+                        "scanType": "templatedUrl",
+                        "actions": [
+                            { "actionType": "getEmailData", "id": "get-email-data-1", "pollingTime": 3, "extract": ["verificationCode"] }
+                        ]
+                    }
+                ],
+                "schedulingConfig": { "retryError": 24, "confirmOptOutScan": 7, "maintenanceScan": 30, "maxAttempts": 3 },
+                "removedAt": null
+            }
+        """.trimIndent()
+        val storedStep = RealBrokerJsonProcessor(mock(), mock(), mock(), mock())
+            .parseBroker(Buffer().writeUtf8(brokerJson))!!
+            .steps
+            .single()
+        val scanStep = testee.parseStep(testBroker, storedStep, profileQueryId = null).single() as ScanStep
+        val state = State(
+            runType = RunType.MANUAL,
+            brokerStep = scanStep,
+            profileQuery = testProfileQuery,
+            stageStatus = PirStageStatus(currentStage = PirStage.OTHER, stageStartMs = 0L),
+        )
+
+        val result = ExecuteBrokerStepActionEventHandler(mock(), mock(), FakePirGatedActionDelayProvider())
+            .invoke(state, ExecuteBrokerStepAction(UserProfile(userProfile = testProfileQuery)))
+
+        assertEquals(3, (result.sideEffect as AwaitEmailData).pollingIntervalSeconds)
     }
 
     private suspend fun parseEmailConfirmationAction(fields: String): BrokerAction.EmailConfirmation {
