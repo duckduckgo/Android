@@ -104,12 +104,10 @@ internal fun DaxButton(
 ) {
     val sidePadding = dimensionResource(dimensions.sidePaddingRes)
 
-    // A button with its own touch inset already provides the touch target, so Material must not pad the surface up to 48dp as well.
-    val minimumInteractiveSize = if (dimensions.touchInset > 0.dp) Dp.Unspecified else LocalMinimumInteractiveComponentSize.current
-
     CompositionLocalProvider(
         LocalRippleConfiguration provides null,
-        LocalMinimumInteractiveComponentSize provides minimumInteractiveSize,
+        // Material would pad the layout up to 48dp, but the pill must keep its own footprint. Compose still extends the touch area to 48dp.
+        LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
     ) {
         Surface(
             onClick = onClick,
