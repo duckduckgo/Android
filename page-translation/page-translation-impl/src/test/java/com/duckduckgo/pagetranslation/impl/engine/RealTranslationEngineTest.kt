@@ -19,11 +19,14 @@ package com.duckduckgo.pagetranslation.impl.engine
 import android.content.ComponentCallbacks2
 import android.content.Context
 import androidx.lifecycle.LifecycleOwner
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDirectories
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
 import com.duckduckgo.pagetranslation.impl.offer.Detection
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import com.duckduckgo.pagetranslation.impl.translatekit.TranslateKitLibrary
 import com.duckduckgo.pagetranslation.impl.translatekit.Translator
 import com.duckduckgo.translatekit.LanguageResult
@@ -72,12 +75,14 @@ class RealTranslationEngineTest {
         override fun getPairsWithReplacedDirectory() = error("unused")
     }
 
+    private val pixel: Pixel = mock()
     private val engine = RealTranslationEngine(
         context,
         library,
         directories,
         scheduler,
         coroutineRule.testScope,
+        PageTranslationPixels(pixel),
         coroutineRule.testDispatcherProvider,
     )
 
@@ -101,6 +106,7 @@ class RealTranslationEngineTest {
         library.detectionException = IllegalStateException("translate-kit detectLanguage failed")
 
         assertNull(call { engine.detectLanguage("hola", visible) })
+        pixel.verifyCountAndDaily("language_detection_failed", mapOf("error" to "IllegalStateException"))
     }
 
     @Test

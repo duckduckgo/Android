@@ -24,6 +24,7 @@ import androidx.work.Data
 import androidx.work.ListenableWorker.Result
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
@@ -34,11 +35,12 @@ import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWork
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.FAILURE_REASON_KEY
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.PAIR_KEY
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.TOTAL_BYTES_KEY
-import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFetcher.FetchResult
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.ModelFile
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.TranslationModel
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runCurrent
@@ -67,12 +69,28 @@ class LanguagePackDownloadWorkerTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val feature = FakeFeatureToggleFactory.create(PageTranslationFeature::class.java, ioDispatcher = coroutineRule.testDispatcher)
     private val store: ModelsManifestStore = mock()
+    private val pixel: Pixel = mock()
     private val fetcher: LanguagePackFetcher = mock()
     private val installer: LanguagePackInstaller = mock()
 
     @After
     fun tearDown() {
         context.filesDir.resolve("page-translation").deleteRecursively()
+    }
+
+    @Test
+    fun reportDownloadFailureWithReasonAndExceptionClassNames() = runTest {
+        setTranslationEnabled(isEnabled = true)
+        whenever(store.readManifest()).thenReturn(MANIFEST)
+        val exception = java.io.IOException("private", IllegalStateException("private"))
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other, exception))
+
+        assertEquals(DOWNLOAD_ERROR_RESULT, createWorker().doWork())
+
+        pixel.verifyCountAndDaily(
+            "download_failed",
+            mapOf("pair" to PAIR.key, "reason" to "other", "error" to "IOException", "cause" to "IllegalStateException"),
+        )
     }
 
     @Test
@@ -89,7 +107,7 @@ class LanguagePackDownloadWorkerTest {
         setTranslationEnabled(true)
         context.filesDir.resolve(OLD_PATH).mkdirs()
         whenever(store.readManifest()).thenReturn(MANIFEST)
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.FAILURE)
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other))
 
         createWorker().doWork()
 
@@ -153,10 +171,17 @@ class LanguagePackDownloadWorkerTest {
     fun downloadPairIntoItsStagingDirectory() = runTest {
         setTranslationEnabled(true)
         whenever(store.readManifest()).thenReturn(MANIFEST)
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.SUCCESS)
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Success)
         whenever(installer.install(any(), any(), any(), any())).doSuspendableAnswer {
             it.getArgument<File>(2).mkdirs()
-            it.getArgument<suspend () -> Boolean>(3).invoke()
+            if (it.getArgument<suspend () -> Boolean>(
+                    3,
+                ).invoke()
+            ) {
+                PackTransferResult.Success
+            } else {
+                PackTransferResult.Failed(PackTransferResult.Reason.Other)
+            }
         }
 
         assertEquals(Result.success(), createWorker().doWork())
@@ -170,8 +195,8 @@ class LanguagePackDownloadWorkerTest {
     fun reportDownloadErrorReasonWhenInstallFails() = runTest {
         setTranslationEnabled(true)
         whenever(store.readManifest()).thenReturn(MANIFEST)
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.SUCCESS)
-        whenever(installer.install(any(), any(), any(), any())).thenReturn(false)
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Success)
+        whenever(installer.install(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other))
 
         assertEquals(DOWNLOAD_ERROR_RESULT, createWorker().doWork())
     }
@@ -180,7 +205,7 @@ class LanguagePackDownloadWorkerTest {
     fun resetProgressOfAPreviousAttemptBeforeDownloading() = runTest {
         setTranslationEnabled(true)
         whenever(store.readManifest()).thenReturn(MANIFEST)
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.FAILURE)
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other))
 
         createWorker().doWork()
 
@@ -191,7 +216,7 @@ class LanguagePackDownloadWorkerTest {
     fun reportNotEnoughStorageReasonInOutput() = runTest {
         setTranslationEnabled(true)
         whenever(store.readManifest()).thenReturn(MANIFEST)
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.NOT_ENOUGH_STORAGE)
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Storage))
 
         assertEquals(Result.success(workDataOf(FAILURE_REASON_KEY to Reason.NOT_ENOUGH_STORAGE.name)), createWorker().doWork())
     }
@@ -200,7 +225,7 @@ class LanguagePackDownloadWorkerTest {
     fun reportDownloadErrorReasonWhenDownloadFails() = runTest {
         setTranslationEnabled(true)
         whenever(store.readManifest()).thenReturn(MANIFEST)
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.FAILURE)
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other))
 
         assertEquals(DOWNLOAD_ERROR_RESULT, createWorker().doWork())
     }
@@ -224,6 +249,7 @@ class LanguagePackDownloadWorkerTest {
             it.fetcher = lazyOf(fetcher)
             it.installer = lazyOf(installer)
             it.directories = RealLanguagePackDirectories(context)
+            it.pixels = PageTranslationPixels(pixel)
             it.dispatchers = coroutineRule.testDispatcherProvider
         }
 

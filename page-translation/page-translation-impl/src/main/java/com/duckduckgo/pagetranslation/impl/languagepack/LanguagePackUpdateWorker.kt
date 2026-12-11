@@ -27,7 +27,6 @@ import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.PAIR_KEY
-import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFetcher.FetchResult.SUCCESS
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -104,11 +103,11 @@ internal class LanguagePackUpdateWorker(
         if (installer.value.getInstalledVersion(packDirectory) == model.version) return true
 
         val stagingDirectory = directories.getStagingDirectory(pair)
-        if (fetcher.value.fetch(manifest.baseUrl, model, stagingDirectory) {} != SUCCESS) return false
+        if (fetcher.value.fetch(manifest.baseUrl, model, stagingDirectory) {} is PackTransferResult.Failed) return false
 
         return installer.value.install(pair, model, stagingDirectory) {
             engine.value.replacePack(pair) { swap(stagingDirectory, packDirectory, replacedDirectory) }
-        }
+        } == PackTransferResult.Success
     }
 
     private fun isNetworkMetered(): Boolean = applicationContext.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
