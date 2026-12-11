@@ -114,6 +114,13 @@ interface PirRemoteFeatures {
      */
     @DefaultValue(DefaultFeatureValue.TRUE)
     fun emailConfirmationFollowUps(): Toggle
+
+    /**
+     * Kill-switch for per-run WebView profiles. When disabled, PIR WebViews stay in the default profile and every run's
+     * cleanup clears the shared store, as before.
+     */
+    @DefaultValue(DefaultFeatureValue.TRUE)
+    fun webViewProfiles(): Toggle
 }
 
 @SingleIn(AppScope::class)

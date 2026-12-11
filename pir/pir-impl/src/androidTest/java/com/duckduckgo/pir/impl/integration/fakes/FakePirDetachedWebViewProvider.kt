@@ -25,6 +25,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.platform.app.InstrumentationRegistry
 import com.duckduckgo.pir.impl.common.PirDetachedWebViewProvider
+import com.duckduckgo.pir.impl.common.PirWebViewProfile
 import com.duckduckgo.pir.impl.common.PirWebViewUserAgent
 import java.io.ByteArrayInputStream
 import java.util.concurrent.CountDownLatch
@@ -39,6 +40,7 @@ class FakePirDetachedWebViewProvider : PirDetachedWebViewProvider {
     @SuppressLint("SetJavaScriptEnabled")
     override fun createInstance(
         context: Context,
+        profile: PirWebViewProfile,
         scriptToLoad: String,
         userAgent: PirWebViewUserAgent,
         onPageLoaded: (String?) -> Unit,

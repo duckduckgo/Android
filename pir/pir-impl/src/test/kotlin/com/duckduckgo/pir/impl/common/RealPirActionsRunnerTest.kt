@@ -47,6 +47,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -125,23 +126,49 @@ class RealPirActionsRunnerTest {
     fun setUp() {
         whenever(mockEngine.sideEffect).thenReturn(sideEffectFlow)
         whenever(mockEngineFactory.create(any(), any(), any())).thenReturn(mockEngine)
-        whenever(mockPirDetachedWebViewProvider.createInstance(any(), any(), any(), any(), any(), any()))
+        whenever(mockPirDetachedWebViewProvider.createInstance(any(), any(), any(), any(), any(), any(), any()))
             .thenReturn(mockWebView)
         whenever(mockPirDetachedWebViewProvider.setupWebView(any(), any(), any(), any(), any(), any()))
             .thenReturn(mockWebView)
-        testee = RealPirActionsRunner(
-            dispatcherProvider = coroutineRule.testDispatcherProvider,
-            pirDetachedWebViewProvider = mockPirDetachedWebViewProvider,
-            brokerUserAgentResolver = mockBrokerUserAgentResolver,
-            brokerActionProcessor = mockBrokerActionProcessor,
-            nativeBrokerActionHandler = mockNativeBrokerActionHandler,
-            emailDataResolver = mockEmailDataResolver,
-            engineFactory = mockEngineFactory,
-            coroutineScope = coroutineRule.testScope,
-            runType = testRunType,
-            context = mockContext,
-            pirScriptToLoad = testPirScript,
+        testee = createRunner(testRunType)
+    }
+
+    private fun createRunner(runType: RunType) = RealPirActionsRunner(
+        dispatcherProvider = coroutineRule.testDispatcherProvider,
+        pirDetachedWebViewProvider = mockPirDetachedWebViewProvider,
+        brokerUserAgentResolver = mockBrokerUserAgentResolver,
+        brokerActionProcessor = mockBrokerActionProcessor,
+        nativeBrokerActionHandler = mockNativeBrokerActionHandler,
+        emailDataResolver = mockEmailDataResolver,
+        engineFactory = mockEngineFactory,
+        coroutineScope = coroutineRule.testScope,
+        runType = runType,
+        context = mockContext,
+        pirScriptToLoad = testPirScript,
+    )
+
+    @Test
+    fun whenExecuteThenEachRunTypeCreatesItsWebViewInItsOwnProfile() = runTest {
+        val expectedProfiles = mapOf(
+            RunType.MANUAL to PirWebViewProfile.SCAN,
+            RunType.SCHEDULED to PirWebViewProfile.SCAN,
+            RunType.OPTOUT to PirWebViewProfile.OPT_OUT,
+            RunType.EMAIL_CONFIRMATION to PirWebViewProfile.EMAIL_CONFIRMATION,
         )
+        assertEquals(RunType.entries.toSet(), expectedProfiles.keys)
+
+        expectedProfiles.forEach { (runType, expectedProfile) ->
+            val runner = createRunner(runType)
+            val deferred = async { runner.execute(testProfileQuery, testScanStep) }
+            yield()
+            sideEffectFlow.tryEmit(SideEffect.CompleteExecution)
+            deferred.await()
+
+            val profileCaptor = argumentCaptor<PirWebViewProfile>()
+            verify(mockPirDetachedWebViewProvider).createInstance(any(), profileCaptor.capture(), any(), any(), any(), any(), any())
+            assertEquals("profile for $runType", expectedProfile, profileCaptor.firstValue)
+            clearInvocations(mockPirDetachedWebViewProvider)
+        }
     }
 
     @Test
@@ -158,6 +185,7 @@ class RealPirActionsRunnerTest {
 
         verify(mockPirDetachedWebViewProvider).createInstance(
             eq(mockContext),
+            eq(PirWebViewProfile.SCAN),
             eq(testPirScript),
             eq(testUserAgent),
             any(),
@@ -245,7 +273,7 @@ class RealPirActionsRunnerTest {
             deferred.await()
         }
 
-        verify(mockPirDetachedWebViewProvider, times(2)).createInstance(any(), any(), any(), any(), any(), any())
+        verify(mockPirDetachedWebViewProvider, times(2)).createInstance(any(), any(), any(), any(), any(), any(), any())
         verify(mockBrokerActionProcessor, times(2)).register(eq(mockWebView), any())
         verify(mockWebView, times(2)).destroy()
     }
@@ -418,7 +446,7 @@ class RealPirActionsRunnerTest {
         yield()
 
         val callbackCaptor = argumentCaptor<(String?) -> Unit>()
-        verify(mockPirDetachedWebViewProvider).createInstance(any(), any(), any(), callbackCaptor.capture(), any(), any())
+        verify(mockPirDetachedWebViewProvider).createInstance(any(), any(), any(), any(), callbackCaptor.capture(), any(), any())
         callbackCaptor.firstValue.invoke(loadedUrl)
 
         sideEffectFlow.tryEmit(SideEffect.CompleteExecution)
@@ -441,7 +469,7 @@ class RealPirActionsRunnerTest {
         yield()
 
         val callbackCaptor = argumentCaptor<(String?) -> Unit>()
-        verify(mockPirDetachedWebViewProvider).createInstance(any(), any(), any(), callbackCaptor.capture(), any(), any())
+        verify(mockPirDetachedWebViewProvider).createInstance(any(), any(), any(), any(), callbackCaptor.capture(), any(), any())
         callbackCaptor.firstValue.invoke(null)
 
         sideEffectFlow.tryEmit(SideEffect.CompleteExecution)
@@ -465,7 +493,7 @@ class RealPirActionsRunnerTest {
         yield()
 
         val callbackCaptor = argumentCaptor<(String?) -> Unit>()
-        verify(mockPirDetachedWebViewProvider).createInstance(any(), any(), any(), any(), callbackCaptor.capture(), any())
+        verify(mockPirDetachedWebViewProvider).createInstance(any(), any(), any(), any(), any(), callbackCaptor.capture(), any())
         callbackCaptor.firstValue.invoke(failedUrl)
 
         sideEffectFlow.tryEmit(SideEffect.CompleteExecution)
@@ -483,7 +511,7 @@ class RealPirActionsRunnerTest {
     fun whenRenderProcessGoneThenExecuteThrowsPirRendererGoneExceptionWithDidCrash() = runTest {
         val rendererGoneCaptor = argumentCaptor<(Boolean) -> Unit>()
         whenever(
-            mockPirDetachedWebViewProvider.createInstance(any(), any(), any(), any(), any(), rendererGoneCaptor.capture()),
+            mockPirDetachedWebViewProvider.createInstance(any(), any(), any(), any(), any(), any(), rendererGoneCaptor.capture()),
         ).thenReturn(mockWebView)
 
         var thrown: Throwable? = null
@@ -511,7 +539,7 @@ class RealPirActionsRunnerTest {
     fun whenRendererGoneAfterCompleteExecutionThenIsSafeNoOp() = runTest {
         val rendererGoneCaptor = argumentCaptor<(Boolean) -> Unit>()
         whenever(
-            mockPirDetachedWebViewProvider.createInstance(any(), any(), any(), any(), any(), rendererGoneCaptor.capture()),
+            mockPirDetachedWebViewProvider.createInstance(any(), any(), any(), any(), any(), any(), rendererGoneCaptor.capture()),
         ).thenReturn(mockWebView)
 
         val deferred = async {
@@ -541,7 +569,7 @@ class RealPirActionsRunnerTest {
         // abort the rest of the queue and report the whole run as renderer-gone.
         val rendererGoneCaptor = argumentCaptor<(Boolean) -> Unit>()
         whenever(
-            mockPirDetachedWebViewProvider.createInstance(any(), any(), any(), any(), any(), rendererGoneCaptor.capture()),
+            mockPirDetachedWebViewProvider.createInstance(any(), any(), any(), any(), any(), any(), rendererGoneCaptor.capture()),
         ).thenReturn(mockWebView)
 
         val stepA = async {
@@ -573,7 +601,7 @@ class RealPirActionsRunnerTest {
     fun whenStalePageLoadedFromPreviousStepThenIsNotDispatchedToCurrentStep() = runTest {
         val onPageLoadedCaptor = argumentCaptor<(String?) -> Unit>()
         whenever(
-            mockPirDetachedWebViewProvider.createInstance(any(), any(), any(), onPageLoadedCaptor.capture(), any(), any()),
+            mockPirDetachedWebViewProvider.createInstance(any(), any(), any(), any(), onPageLoadedCaptor.capture(), any(), any()),
         ).thenReturn(mockWebView)
 
         val stepA = async {
