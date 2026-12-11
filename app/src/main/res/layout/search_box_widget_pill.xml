@@ -34,7 +34,7 @@
         android:layout_width="30dp"
         android:layout_height="30dp"
         android:layout_gravity="center_vertical"
-        android:src="@drawable/search_box_widget_logo_tonal"
+        android:src="@drawable/search_box_widget_logo_colour"
         tools:ignore="ContentDescription" />
 
     <FrameLayout
