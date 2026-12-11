@@ -113,6 +113,7 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.PRODUCT_TELEMETRY_SU
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.SERP_SETTINGS_OPEN_HIDE_AI_GENERATED_IMAGES
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responding.RespondingServiceStartFailure
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyTapDestination
 import com.duckduckgo.feature.toggles.api.send
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoSet
@@ -246,6 +247,7 @@ interface DuckChatPixels {
     fun reportRespondingServiceTimedOut()
     fun reportResponseReadyWaitTimedOut()
     fun reportResponseReadyNotificationPosted()
+    fun reportResponseReadyNotificationTapped(destination: ResponseReadyTapDestination)
 
     fun fireImageGenerationSelected(surface: DuckChatPixelSurface)
     fun fireImageGenerationDeselected(surface: DuckChatPixelSurface)
@@ -1055,6 +1057,14 @@ class RealDuckChatPixels @Inject constructor(
         )
     }
 
+    override fun reportResponseReadyNotificationTapped(destination: ResponseReadyTapDestination) {
+        fireCountAndDaily(
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_COUNT,
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_DAILY,
+            mapOf(DuckChatPixelParameters.DESTINATION to destination.pixelValue),
+        )
+    }
+
     override fun fireImageGenerationSelected(surface: DuckChatPixelSurface) = fireCountAndDaily(
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_IMAGE_GENERATION_SELECTED_COUNT,
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_IMAGE_GENERATION_SELECTED_DAILY,
@@ -1820,6 +1830,8 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_RESPONSE_READY_WAIT_TIMED_OUT("aichat_response-ready_wait_timed-out"),
     DUCK_CHAT_RESPONSE_READY_NOTIFICATION_POSTED_COUNT("aichat_response-ready_notification_posted_count"),
     DUCK_CHAT_RESPONSE_READY_NOTIFICATION_POSTED_DAILY("aichat_response-ready_notification_posted_daily"),
+    DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_COUNT("aichat_response-ready_notification_tapped_count"),
+    DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_DAILY("aichat_response-ready_notification_tapped_daily"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_FIRST("m_aichat_contextual_fire_button_tapped_first"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_DAILY("m_aichat_contextual_fire_button_tapped_daily"),
     DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_COUNT("m_aichat_contextual_fire_button_tapped_count"),
@@ -2013,6 +2025,7 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
 object DuckChatPixelParameters {
     const val RESTRICTED = "restricted"
     const val REASON = "reason"
+    const val DESTINATION = "destination"
     const val ENTRY_SOURCE = "source"
     const val DUCK_AI_ENABLED = "duck_ai_enabled"
     const val INPUT_SCREEN_ENABLED = "input_screen_enabled"
@@ -2271,6 +2284,8 @@ class DuckChatParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin
             DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_WAIT_TIMED_OUT.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_NOTIFICATION_POSTED_COUNT.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_NOTIFICATION_POSTED_DAILY.pixelName to PixelParameter.removeAtb(),
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_COUNT.pixelName to PixelParameter.removeAtb(),
+            DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_DAILY.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_SETTINGS_DEFAULT_TOGGLE_POSITION_CHANGED_COUNT.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_SETTINGS_DEFAULT_TOGGLE_POSITION_CHANGED_DAILY.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_FIRE_BUTTON_TAPPED_FIRST.pixelName to PixelParameter.removeAtb(),

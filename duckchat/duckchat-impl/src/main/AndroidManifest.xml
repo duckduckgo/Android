@@ -51,6 +51,14 @@
             android:label="@string/duck_ai_edit_prompt_title"
             android:windowSoftInputMode="stateVisible|adjustResize" />
 
+        <activity
+            android:name=".responseready.ResponseReadyTapActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!--
           Adds "Ask Duck.ai" to the text selection menu (in this app and other apps).
         -->

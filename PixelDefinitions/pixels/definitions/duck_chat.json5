@@ -1095,6 +1095,21 @@
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
     },
+    "aichat_response-ready_notification_tapped": {
+        "description": "The user tapped the notification telling them that a Duck.ai response they left is ready.",
+        "owners": ["LukasPaczos"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "destination",
+                "type": "string",
+                "description": "Where the tap took the user: the tab the response was left in, the chat in a new tab, or the app because the chat no longer exists",
+                "enum": ["existing_tab", "new_tab", "chat_missing"]
+            }
+        ]
+    },
     "m_aichat_unified_input_image_generation_selected_count": {
         "description": "User selected the image generation tool in the Unified Input",
         "owners": ["malmstein"],

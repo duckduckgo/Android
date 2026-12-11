@@ -22,8 +22,6 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ComponentName
-import android.content.Intent
-import android.content.IntentFilter
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -53,18 +51,12 @@ class DuckAiResponseReadyNotifierImplTest {
     private val context: Application = ApplicationProvider.getApplicationContext()
     private val notificationManager = context.getSystemService(NotificationManager::class.java)
     private val pixels: DuckChatPixels = mock()
-    private val launcher = ComponentName(context.packageName, "com.example.Launcher")
 
     private val testee = DuckAiResponseReadyNotifierImpl(context, lazy { pixels })
 
     @Before
     fun setup() {
         shadowOf(context).grantPermissions(POST_NOTIFICATIONS)
-        shadowOf(context.packageManager).addActivityIfNotPresent(launcher)
-        shadowOf(context.packageManager).addIntentFilterForActivity(
-            launcher,
-            IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) },
-        )
     }
 
     @Test
@@ -85,13 +77,39 @@ class DuckAiResponseReadyNotifierImplTest {
     }
 
     @Test
-    fun `when notified then the tap opens the app through an immutable intent`() = runTest {
+    fun `when notified then the tap opens the tap activity through an immutable intent carrying the ids`() = runTest {
         testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
 
         val contentIntent = notificationManager.activeNotifications.single().notification.contentIntent
         assertNotNull(contentIntent)
         assertTrue(contentIntent.isImmutable)
-        assertEquals(launcher, shadowOf(contentIntent).savedIntent.component)
+        val tap = shadowOf(contentIntent).savedIntent
+        assertEquals(ComponentName(context, ResponseReadyTapActivity::class.java), tap.component)
+        assertEquals(TAB_ID, tap.getStringExtra("TAB_ID_EXTRA"))
+        assertEquals(CHAT_A, tap.getStringExtra("CHAT_ID_EXTRA"))
+    }
+
+    @Test
+    fun `when two chats are ready then their taps have distinct data that reveals no id`() = runTest {
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
+        testee.notifyReady(TAB_ID, CHAT_B, BrowserMode.REGULAR)
+
+        val data = notificationManager.activeNotifications.map { shadowOf(it.notification.contentIntent).savedIntent.dataString!! }
+        assertEquals(2, data.toSet().size)
+        data.forEach { uri ->
+            assertFalse(uri.contains(CHAT_A))
+            assertFalse(uri.contains(CHAT_B))
+            assertFalse(uri.contains(TAB_ID))
+        }
+    }
+
+    @Test
+    fun `when a newer response in the same chat comes from another tab then the tap opens that tab`() = runTest {
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
+        testee.notifyReady("other-tab", CHAT_A, BrowserMode.REGULAR)
+
+        val tap = shadowOf(notificationManager.activeNotifications.single().notification.contentIntent).savedIntent
+        assertEquals("other-tab", tap.getStringExtra("TAB_ID_EXTRA"))
     }
 
     @Test
