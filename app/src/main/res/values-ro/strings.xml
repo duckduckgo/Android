@@ -962,6 +962,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Încearcă widgetul nostru pentru ecranul de întâmpinare.</string>
     <string name="preOnboardingWidgetPromptBody">Adăugă widgetul de căutare la ecranul de pornire, pentru acces rapid și ușor.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Adaugă widgetul Caută și Duck.ai la ecranul de pornire pentru acces rapid și ușor.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Adaugă widget</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Omite</string>
 
