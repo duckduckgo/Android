@@ -81,7 +81,7 @@ import kotlin.math.roundToInt
  * See [DaxSecondaryButton] and [DaxGhostButton] for example usage.
  *
  * @param onClick Called when the button is clicked.
- * @param dimensions The button's height, insets, and padding.
+ * @param dimensions The button's height, touch inset, and padding.
  * @param colors The button color scheme, including content and container colors.
  * @param rippleConfiguration The ripple effect configuration for the button.
  * @param modifier Modifier for this button.
@@ -104,15 +104,17 @@ internal fun DaxButton(
 ) {
     val sidePadding = dimensionResource(dimensions.sidePaddingRes)
 
+    // A button with its own touch inset already provides the touch target, so Material must not pad the surface up to 48dp as well.
+    val minimumInteractiveSize = if (dimensions.touchInset > 0.dp) Dp.Unspecified else LocalMinimumInteractiveComponentSize.current
+
     CompositionLocalProvider(
         LocalRippleConfiguration provides null,
-        // The vertical insets already provide the touch target, so Material must not pad the surface up to 48dp.
-        LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
+        LocalMinimumInteractiveComponentSize provides minimumInteractiveSize,
     ) {
         Surface(
             onClick = onClick,
             modifier = modifier
-                .padding(vertical = dimensions.verticalInset)
+                .padding(vertical = dimensions.touchInset)
                 .heightIn(min = dimensions.minHeight)
                 .semantics { role = Role.Button },
             enabled = enabled,
@@ -147,7 +149,7 @@ internal fun DaxButton(
  *
  * @param text The button label.
  * @param onClick Called when the button is clicked.
- * @param dimensions The button's height, insets, and padding.
+ * @param dimensions The button's height, touch inset, and padding.
  * @param colors The button color scheme, including content and container colors.
  * @param rippleConfiguration The ripple effect configuration for the button.
  * @param modifier Modifier for this button.
@@ -294,29 +296,26 @@ enum class DaxButtonSize {
 private val MinButtonWidth = 88.dp
 
 /**
- * Sizes of a button. [minHeight] is the drawn height of a button with a one line label and [verticalInset] the transparent space above and
- * below it, which mirrors the `MaterialButton` `insetTop` and `insetBottom` of the XML buttons. The laid out height is
- * `minHeight + 2 * verticalInset`, and the pill grows past [minHeight] when its label wraps. [verticalPadding] is the space between the pill
- * edge and the label.
+ * Sizes of a button. [minHeight] is the drawn height of a button with a one line label, and the pill grows past it when its label wraps.
+ * [touchInset] is the transparent space kept above and below the pill, a fixed amount so it stays the same when the pill grows.
+ * [verticalPadding] is the space between the pill edge and the label.
  */
 @Immutable
 internal data class DaxButtonDimensions(
     val minHeight: Dp,
-    val verticalInset: Dp,
     @param:DimenRes val sidePaddingRes: Int,
     val verticalPadding: Dp = 0.dp,
+    val touchInset: Dp = 0.dp,
 ) {
     companion object {
         fun standard(size: DaxButtonSize): DaxButtonDimensions = when (size) {
             DaxButtonSize.Small -> DaxButtonDimensions(
                 minHeight = 36.dp,
-                verticalInset = 6.dp,
                 sidePaddingRes = R.dimen.buttonSmallSidePadding,
                 verticalPadding = 2.dp,
             )
             DaxButtonSize.Large -> DaxButtonDimensions(
                 minHeight = 48.dp,
-                verticalInset = 6.dp,
                 sidePaddingRes = R.dimen.buttonLargeSidePadding,
                 verticalPadding = 8.dp,
             )
