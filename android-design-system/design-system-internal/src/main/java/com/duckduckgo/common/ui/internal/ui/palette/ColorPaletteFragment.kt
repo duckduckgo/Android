@@ -60,6 +60,10 @@ class ColorPaletteFragment : Fragment() {
         view: View,
         isDarkTheme: Boolean,
     ) {
+        view.setupThemedComposeView(id = R.id.compose_maestro_reference, isDarkTheme = isDarkTheme) {
+            ComposeMaestroReference()
+        }
+
         view.setupThemedComposeView(id = R.id.compose_background, isDarkTheme = isDarkTheme) {
             DaxColorAttributeListItem(
                 text = "Background",

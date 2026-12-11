@@ -1,0 +1,14 @@
+appId: com.duckduckgo.mobile.android
+---
+- assertVisible: "Compose selector proof"
+- assertVisible: "Choose a selector"
+- assertVisible: "Use simple ID"
+- assertVisible: "Use fully qualified ID"
+- assertNotVisible:
+    id: 'com\.duckduckgo\.mobile\.android:id/compose_maestro_simple'
+- tapOn:
+    id: "compose_maestro_simple"
+- assertVisible: "Simple ID selected"
+- tapOn:
+    id: 'com\.duckduckgo\.mobile\.android:id/compose_maestro_qualified'
+- assertVisible: "Fully qualified ID selected"

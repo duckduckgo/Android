@@ -22,6 +22,7 @@ tags:
         - assertVisible: "Set of components designed following our Design System"
         - tapOn: "Android Design System Preview"
         - assertVisible: "COLOR PALETTE"
+        - runFlow: ../shared/compose_maestro_resource_ids.yaml
         - tapOn: "TYPOGRAPHY"
         - scrollUntilVisible:
             timeout: 50000

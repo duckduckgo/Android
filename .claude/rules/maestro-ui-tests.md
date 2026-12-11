@@ -77,6 +77,56 @@ Maestro tests can be run individually by supplying the filename or folder (to ru
 - Longer test executions can lead to timeouts if the test is trying to do too much.
 - The more a test is doing, the harder it can be debug if it fails.
 
+### Jetpack Compose selectors
+
+Set `Modifier.semantics { testTagsAsResourceId = true }` on the parent of the Compose subtree that
+Maestro exercises. Put a stable, screen-scoped `Modifier.testTag(...)` on the interactive node.
+Compose exports the tag verbatim as the node's Android resource ID.
+
+| Compose tag | Maestro selector |
+|---|---|
+| `compose_maestro_simple` | `id: "compose_maestro_simple"` |
+| `com.duckduckgo.mobile.android:id/compose_maestro_qualified` | `id: 'com\.duckduckgo\.mobile\.android:id/compose_maestro_qualified'` |
+
+Use the simple form for new flows. To preserve an existing package-qualified selector during a View
+migration, put the full ID in the Compose tag. Compose leaves a bare tag unqualified. Maestro's ID
+selectors are regular expressions, so escape the package dots when you need an exact package match.
+If the test spans build variants, use the app ID for the running variant in both the tag and the
+qualified selector.
+
+Use text when the visible copy is what the scenario verifies. Use a tag for a control whose copy
+changes, is translated, or matches another control. Keep the existing accessible label, role, state,
+and actions. Use `contentDescription` for names a screen reader should announce and `testTag` for
+automation. If a parent merges descendants, inspect the Android accessibility hierarchy and put the
+tag on the node that owns the action.
+
+**Review checklist for Compose changes that affect Maestro**
+
+- [ ] Run the affected flow and check that its tagged targets expose their accessible names, roles,
+  and actions in the Android hierarchy.
+
+Use the review item for now and defer lint. Lint could check for the modifier in source. The
+runtime hierarchy shows whether the tag reaches the node Maestro can tap.
+
+The internal design-system preview contains the reference fixture. The
+[`androidDesignSystemTest` scenario](../../.maestro/ads_preview_flows/1-_design-system-components.yaml)
+calls the [selector flow](../../.maestro/shared/compose_maestro_resource_ids.yaml). The local proof
+used Maestro 2.12.1 and the internal release build on Android API 30. Run these commands on a
+dedicated Android API 30 test device.
+
+```sh
+./gradlew :app:assembleInternalRelease -Pforce-default-variant -Pskip-onboarding
+adb -s "$ANDROID_SERIAL" install -r -d app/build/outputs/apk/internal/release/*-internal-release.apk
+maestro test --device "$ANDROID_SERIAL" --include-tags androidDesignSystemTest .maestro
+```
+
+For a focused run, open the existing internal preview directly before starting the selector flow:
+
+```sh
+adb -s "$ANDROID_SERIAL" shell am start -S -n com.duckduckgo.mobile.android/com.duckduckgo.common.ui.internal.ui.AppComponentsActivity
+maestro test --device "$ANDROID_SERIAL" .maestro/shared/compose_maestro_resource_ids.yaml
+```
+
 ## Remote Config Patches
 
 Maestro tests might require specific remote config feature flag states to test different code branches. Use the config patch mechanism to override flags at build time. See [`privacy-config/privacy-config-internal/README.md`](../../privacy-config/privacy-config-internal/README.md) for full details on how patches work, how to write them, and how to verify they were applied.
