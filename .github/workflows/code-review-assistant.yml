@@ -1,9 +1,12 @@
 name: Code review assistant
 
 # Runs android:code-review-assistant without a reviewer: on a sample of
-# new PRs, on the code-review label or a /code-review comment, on demand, and once a day to
+# new PRs, on the code-review label, on demand, and once a day to
 # reconcile earlier reviews with the comments on merged PRs. PRs from dstack's
 # auto skill carry the `auto` label and are reviewed even when a bot opened them.
+# The code-review label is the request for a posted review. A /code-review comment
+# adds it, every push while it is on the PR reviews the new head, and only a
+# finished review of the current head removes it.
 # This repo is public, so the review's output goes to the internal records branch
 # of duckduckgo/claude-skills-factory-android. Only comment text filtered for
 # internal content leaves the review job, for the post job's log and the PR.
@@ -107,9 +110,10 @@ jobs:
                 trigger=label
                 post=true
               elif [ "$ACTION" = synchronize ]; then
-                # GitHub skips pull_request events while a PR has conflicts, so a label added then
-                # never fires. The label stays until a review removes it, so the push that resolves
-                # the conflicts picks it up. The job's if: only lets a push through with the label.
+                # The job's if: only lets a push through with the label, and the label stays until
+                # a review of the current head finishes. So the push reviews the new head, whether
+                # it lands during a review or resolves the conflicts that made GitHub skip the
+                # label's own event.
                 trigger=label
                 post=true
               else
@@ -161,13 +165,27 @@ jobs:
           COMMENT_ID: ${{ github.event.comment.id }}
         run: gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=eyes --silent
 
+      # This run reviews the PR itself, because a label added with this token starts no run
+      # and a comment must also work where GitHub skips the label's event: on a PR with
+      # conflicts or with only ignored paths. The label is what later pushes are reviewed on.
+      - name: Put the code-review label on the pull request
+        if: steps.pick.outputs.run == 'true' && steps.pick.outputs.trigger == 'comment'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pick.outputs.pr }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=code-review" --silent
+
   review:
     needs: select
     if: needs.select.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # A requested review replaces the one running on the PR, which is of an older head or
+    # of the same one. The label carries the request over to the run that replaces it.
     concurrency:
       group: code-review-assistant-${{ needs.select.outputs.pr || 'reconcile' }}
+      cancel-in-progress: ${{ needs.select.outputs.run == 'true' && needs.select.outputs.trigger != '' }}
     outputs:
       findings: ${{ steps.handoff.outputs.findings }}
       reviewed_sha: ${{ steps.handoff.outputs.reviewed_sha }}
@@ -276,11 +294,17 @@ jobs:
         id: handoff
         if: always() && env.MODE == 'review' && needs.select.outputs.post == 'true'
         run: |
-          if [ ! -s "$WORK/findings.json" ] || [ ! -s "$WORK/review.md" ]; then
+          if [ ! -s "$WORK/review.md" ]; then
+            echo "The review did not finish"
+            exit 0
+          fi
+          # A finished review always names its commit, so the post job can tell a review of
+          # the current head with nothing to post from one that never finished.
+          echo "reviewed_sha=$(cat "$RUNNER_TEMP/reviewed-sha")" >> "$GITHUB_OUTPUT"
+          if [ ! -s "$WORK/findings.json" ]; then
             echo "No findings to post"
             exit 0
           fi
-          echo "reviewed_sha=$(cat "$RUNNER_TEMP/reviewed-sha")" >> "$GITHUB_OUTPUT"
           python3 - "$WORK/findings.json" >> "$GITHUB_OUTPUT" <<'PY'
           import hashlib, json, re, sys
           RANK = {"blocker": 0, "q": 1, "suggestion": 2, "fast-follow": 3, "nit": 4}
@@ -406,7 +430,11 @@ jobs:
 
   post:
     needs: [select, review]
-    if: always() && needs.select.outputs.post == 'true'
+    # Only a finished review has anything to post or a label to remove. One that failed, or
+    # that a newer request cancelled, leaves the label for the next review.
+    if: >-
+      always() && needs.select.outputs.post == 'true'
+      && needs.review.result != 'cancelled' && needs.review.outputs.reviewed_sha != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {}
@@ -423,10 +451,10 @@ jobs:
           permission-issues: write
 
       - name: Post the findings as one review
-        if: needs.review.outputs.findings != '' && needs.review.outputs.reviewed_sha != ''
+        id: publish
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
         env:
-          FINDINGS: ${{ needs.review.outputs.findings }}
+          FINDINGS: ${{ needs.review.outputs.findings || '[]' }}
           REVIEWED_SHA: ${{ needs.review.outputs.reviewed_sha }}
           MAX_COMMENTS: "5"
         with:
@@ -443,9 +471,10 @@ jobs:
 
             const { data: pull } = await github.rest.pulls.get({ owner, repo, pull_number });
             if (pull.head.sha !== process.env.REVIEWED_SHA) {
-              core.notice('The PR changed during the review, so nothing was posted.');
+              core.notice('The PR changed during the review, so nothing was posted. A code-review label stays for the review of the new head.');
               return;
             }
+            core.setOutput('current', 'true');
 
             const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number, per_page: 100 });
             const commentable = new Map();
@@ -487,25 +516,44 @@ jobs:
             }
 
             core.info(`Posting ${comments.length} of ${findings.length} findings, skipped ${JSON.stringify(skipped)}`);
-            if (comments.length === 0) return;
+            // A clean review still answers the request, so the requester sees it finished.
+            const commit = process.env.REVIEWED_SHA.slice(0, 7);
+            let body = `Code review assistant: ${comments.length} comment${comments.length === 1 ? '' : 's'}. React 👍 or 👎 on each one to say whether it helped.`;
+            if (findings.length === 0) {
+              body = `Code review assistant: no findings in ${commit}.`;
+            } else if (comments.length === 0) {
+              body = `Code review assistant: nothing new to comment on in ${commit}. Earlier comments already cover the findings, or they fall outside the diff.`;
+            }
             await github.rest.pulls.createReview({
               owner,
               repo,
               pull_number,
               commit_id: process.env.REVIEWED_SHA,
               event: 'COMMENT',
-              body: `Code review assistant: ${comments.length} comment${comments.length === 1 ? '' : 's'}. React 👍 or 👎 on each one to say whether it helped.`,
+              body,
               comments,
             });
 
+      # The request is met once a review of the current head is posted, findings or not.
+      # A push that lands after the head check above finds the label still on and starts its own run.
       - name: Remove the code-review label
-        if: always() && needs.select.outputs.trigger == 'label' && steps.app.outcome == 'success'
+        if: needs.select.outputs.trigger != '' && steps.publish.outputs.current == 'true'
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
+        env:
+          REVIEWED_SHA: ${{ needs.review.outputs.reviewed_sha }}
         with:
           github-token: ${{ steps.app.outputs.token }}
           script: |
+            const issue = { ...context.repo, issue_number: Number(process.env.PR) };
             try {
-              await github.rest.issues.removeLabel({ ...context.repo, issue_number: Number(process.env.PR), name: 'code-review' });
+              await github.rest.issues.removeLabel({ ...issue, name: 'code-review' });
             } catch (error) {
               if (error.status !== 404) throw error;
+              return;
+            }
+            // A push that lands after the removal is skipped for want of the label, so its head
+            // would go unreviewed. Putting the label back with the App token starts a run for it.
+            const { data: pull } = await github.rest.pulls.get({ ...context.repo, pull_number: issue.issue_number });
+            if (pull.head.sha !== process.env.REVIEWED_SHA) {
+              await github.rest.issues.addLabels({ ...issue, labels: ['code-review'] });
             }
