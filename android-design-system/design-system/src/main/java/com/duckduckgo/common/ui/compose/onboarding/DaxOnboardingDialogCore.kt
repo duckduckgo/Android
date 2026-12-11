@@ -97,7 +97,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
@@ -128,6 +127,7 @@ import com.duckduckgo.common.ui.compose.text.DaxText
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
 import com.duckduckgo.common.ui.compose.theme.LocalOnboardingColors
 import com.duckduckgo.common.ui.compose.theme.asTextStyle
+import com.duckduckgo.common.ui.compose.theme.rememberOnboardingContext
 import com.duckduckgo.mobile.android.R
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
@@ -368,8 +368,12 @@ internal fun DaxOnboardingDialogCore(
         }
     }
     val scrollState = remember(contentKey) { ScrollState(0) }
-    val context = LocalContext.current
-    val scrollbar = remember(context, showScrollbar) { if (showScrollbar) PlatformScrollbar.from(context) else null }
+    val scrollbar = if (showScrollbar) {
+        val context = rememberOnboardingContext()
+        remember(context) { PlatformScrollbar.from(context) }
+    } else {
+        null
+    }
     val focusedContentRequester = remember(contentKey) { BringIntoViewRequester() }
     fun reportContentSize(size: IntSize) {
         state.updateContentHeight(requestSkip, size.height)

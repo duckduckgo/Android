@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,6 +63,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
 import com.duckduckgo.common.ui.compose.theme.LocalOnboardingColors
 import com.duckduckgo.common.ui.compose.theme.OnboardingTheme
+import com.duckduckgo.common.ui.compose.theme.ProvideDuckDuckGoTheme
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -292,6 +294,43 @@ class DaxOnboardingDialogRenderingTest {
     }
 
     @Test
+    fun nestedDialogUsesTheDarkComposePaletteWithInheritedTypography() {
+        var slotTextColor = Color.Unspecified
+        compose.setContent {
+            drawingView = LocalView.current
+            DuckDuckGoTheme(isDarkTheme = true) {
+                val darkColors = DuckDuckGoTheme.colors
+                DuckDuckGoTheme(isDarkTheme = false) {
+                    OnboardingTheme {
+                        ProvideDuckDuckGoTheme(colors = darkColors, typography = DuckDuckGoTheme.typography) {
+                            OnboardingTheme {
+                                DaxOnboardingDialog(
+                                    contentKey = "nested",
+                                    title = "",
+                                    modifier = Modifier.width(280.dp).testTag("dialog"),
+                                    primaryCta = DaxOnboardingDialogCta("Continue") {},
+                                    animate = false,
+                                ) {
+                                    slotTextColor = DuckDuckGoTheme.textColors.primary
+                                    Box(Modifier.height(48.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        frames()
+
+        val card = cardBounds()
+        val cta = compose.onNodeWithText("Continue").fetchSemanticsNode().boundsInRoot
+        val pixels = capturePixels()
+        assertEquals("Card", Color(0xFF011D34), pixels[card.center.x.toInt(), card.top.toInt() + 12])
+        assertEquals("Primary button", Color(0xFFFFC95C), pixels[cta.left.toInt() + 8, cta.center.y.toInt()])
+        assertEquals("Slot text", Color(0xE6FFFFFF), slotTextColor)
+    }
+
+    @Test
     fun nestedOnboardingThemeRendersAtNonDefaultFontScale() {
         compose.setContent {
             DuckDuckGoTheme(isDarkTheme = false) {
@@ -306,6 +345,56 @@ class DaxOnboardingDialogRenderingTest {
         }
         frames()
         compose.onNodeWithText("Body").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "notnight-mdpi")
+    fun scrollbarChangesPaletteWithTheComposeTheme() {
+        val darkTheme = mutableStateOf(false)
+        val neutralSurface = Color.Gray
+        compose.setContent {
+            drawingView = LocalView.current
+            DuckDuckGoTheme(isDarkTheme = darkTheme.value) {
+                OnboardingTheme {
+                    val colors = LocalOnboardingColors.current
+                    CompositionLocalProvider(LocalOnboardingColors provides colors.copy(surfaceTertiary = neutralSurface)) {
+                        Box(Modifier.height(150.dp)) {
+                            DaxOnboardingDialog(
+                                contentKey = darkTheme.value.toString(),
+                                title = "",
+                                modifier = Modifier.width(280.dp).testTag("dialog"),
+                                animate = false,
+                            ) {
+                                Box(Modifier.height(300.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        frames()
+
+        fun scrollbarColor(): Color {
+            val card = cardBounds()
+            val before = capturePixels()
+            compose.onNodeWithTag("dialog").performTouchInput { swipeUp() }
+            frames()
+            val after = capturePixels()
+            val right = card.right.toInt() - DaxOnboardingDialogDefaults.DismissOffset.value.toInt()
+            for (x in right - 6 until right) {
+                for (y in card.top.toInt() + 16 until card.bottom.toInt() - 16) {
+                    val thumb = before[x, y]
+                    if (thumb.alpha == 1f && thumb != neutralSurface && after[x, y] == neutralSurface) return thumb
+                }
+            }
+            error("Expected to find the moving scrollbar")
+        }
+
+        val lightMode = scrollbarColor()
+        compose.runOnIdle { darkTheme.value = true }
+        frames()
+        val darkMode = scrollbarColor()
+        assertTrue("Dark scrollbar ($darkMode) should be lighter than light scrollbar ($lightMode)", darkMode.luminance() > lightMode.luminance())
     }
 
     @Test
