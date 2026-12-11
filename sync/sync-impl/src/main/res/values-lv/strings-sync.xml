@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Atbloķē ierīci, lai piekļūtu sinhronizēšanai un dublēšanai.</string>
     <string name="sync_biometric_prompt_title">Sinhronizēšana un dublēšana ir bloķēta</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Sinhronizē un dublē savas paroles</string>
-    <string name="syncPromoSubtitlePasswords">Nav nepieciešams konts. Pilnīga šifrēšana nozīmē, ka tavas paroles vari redzēt tikai tu, un pat mēs tās neredzam.</string>
-
-    <string name="syncPromoTitleBookmarks">Sinhronizē un dublē savas grāmatzīmes</string>
-    <string name="syncPromoSubtitleBookmarks">Nav nepieciešams konts. Pilnīga šifrēšana nozīmē, ka tavas grāmatzīmes vari redzēt tikai tu, un pat mēs tās neredzam.</string>
-
-    <string name="syncPromoPrimaryButton">Iestatīt sinhronizāciju</string>
-    <string name="syncPromoSecondaryButton">Nē, paldies</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Iegūt DuckDuckGo citās ierīcēs</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Iegūsti DuckDuckGo citās ierīcēs, lai sinhronizētu ar šo ierīci</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Pārslēgt sinhronizāciju</string>
     <string name="sync_dialog_switch_account_secondary_button">Atcelt</string>
     <string name="sync_dialog_switch_account_description">Šī ierīce jau ir sinhronizēta, vai tiešām vēlies to sinhronizēt ar citu dublējumu vai ierīci? Pārslēdzot netiks dzēsti dati, kas jau ir sinhronizēti ar šo ierīci.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Sinhronizēt grāmatzīmes visās ierīcēs</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Paslēpt</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Iegūsti galddatora pārlūku</string>
@@ -210,11 +196,19 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">Rādīt kvadrātkodu</string>
     <string name="sync_simplified_scanner_camera_tab_label">Skenēt kvadrātkodu</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Ievadi kodu</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of the tab that opens the camera to scan the QR code shown on another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Skenēt</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of the tab where the user pastes a text code copied from another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Ievadīt</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of the tab that shows this device&apos;s QR code for another device to scan, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Kvadrātkods</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Skenē kvadrātkodu, lai sinhronizētu</string>
+    <string name="sync_simplified_scanner_camera_header_headline_v2">Skenēt kvadrātkodu</string>
     <string name="sync_simplified_scanner_camera_header_body">Atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b>\n<annotation type="gap">\n</annotation>un dodies uz <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinhronizēt ar citu ierīci</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo datoriem</annotation></b>\n<annotation type="gap">\n</annotation>Dodies uz <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo datoriem</annotation></b>\n<annotation type="gap">\n</annotation>Dodies uz <b><annotation type="url">%1$s</annotation></b>, lai iegūtu kvadrātkodu.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Citā ierīcē atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo lietotni</annotation></b>\n<annotation type="gap">\n</annotation>Dodies uz <b><annotation type="url">%1$s</annotation></b>, lai iegūtu kvadrātkodu.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Sapratu</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo ir nepieciešama piekļuve tavai kamerai.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Lai skenētu kvadrātkodu, nepieciešama atļauja piekļūt kamerai.</string>
@@ -225,6 +219,7 @@
     <string name="sync_simplified_scanner_manual_entry_header_headline">Ievadi sinhronizācijas kodu</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Atver savu citu <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo lietotni</annotation></b>\n<annotation type="gap">\n</annotation>Dodies uz <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinhronizēt ar citu ierīci</annotation> › <annotation type="highlight">Kopēt teksta kodu</annotation></string>
     <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Citā ierīcē atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo lietotni</annotation></b>\n<annotation type="gap">\n</annotation>Dodies uz <b><annotation type="url">%1$s</annotation></b> un izvēlies „Kopēt teksta kodu”.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Citā ierīcē atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo lietotni</annotation></b>\n<annotation type="gap">\n</annotation>Dodies uz <b><annotation type="url">%1$s</annotation></b>, lai nokopētu teksta kodu un ielīmētu zemāk redzamo kodu.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Koda piemērs:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Ielīmēt sinhronizācijas kodu</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Atvaino, ielīmētais kods nav derīgs.</string>
@@ -232,10 +227,16 @@
     <!-- QR Code screen -->
     <string name="sync_simplified_qr_code_screen_title">Kvadrātkods</string>
     <string name="sync_simplified_qr_code_header_headline">Skenē no citas ierīces</string>
+    <string name="sync_simplified_qr_code_header_headline_v2">Skenē kvadrātkodu ar citu ierīci</string>
     <string name="sync_simplified_qr_code_header_body">Citā ierīcē atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>un dodies uz <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinhronizēt ar citu ierīci</annotation> un skenē šo kodu:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Citā ierīcē atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>Dodies uz <b><annotation type="url">%1$s</annotation></b> un skenē šo kodu:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Citā ierīcē atver <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo lietotni</annotation></b>\n<annotation type="gap">\n</annotation>Dodies uz <b><annotation type="url">%1$s</annotation></b> un skenē šo kodu.</string>
     <string name="sync_simplified_qr_code_copy_button">Kopēt teksta kodu</string>
     <string name="sync_simplified_qr_code_share_button">Kopīgot</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Button that shares this device&apos;s sync code as text with another app. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopīgot</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Button that copies this device&apos;s sync code as text to the clipboard. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopēt</string>
     <string name="sync_simplified_qr_code_copied_message">Atgūšanas kods nokopēts</string>
 
     <!-- Pairing screen -->
@@ -306,24 +307,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Atbloķē ierīci, lai iestatītu Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Piekļūsti savām parolēm mobilajās ierīcēs un datorā.</string>
     <string name="sync_passwords_import_promo_title_label">Piekļūsti savām parolēm mobilajās ierīcēs un datorā.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Sākt sinhronizāciju</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sinhronizē un dublē savas paroles mobilajās ierīcēs un datorā.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Piekļūsti savām grāmatzīmēm mobilajās ierīcēs un datorā.</string>
     <string name="sync_bookmarks_import_promo_title_label">Piekļūsti savām grāmatzīmēm mobilajās ierīcēs un datorā.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Sākt sinhronizāciju</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sinhronizē un dublē savas grāmatzīmes mobilajās ierīcēs un datorā.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sinhronizē un dublē savas grāmatzīmes</string>
     <string name="sync_bookmarks_promo_message">Šifrēšana no gala līdz galam. Neviens nevar redzēt tavas grāmatzīmes, pat ne mēs.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Sākt sinhronizāciju</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Vai sinhronizēt grāmatzīmes arī ar datora lietotni?</string>
@@ -351,7 +345,6 @@
     <string name="sync_passwords_promo_title">Sinhronizē un dublē savas paroles</string>
     <string name="sync_passwords_promo_message">Pilnīga šifrēšana nozīmē, ka tavas paroles vari redzēt tikai tu, un pat mēs tās neredzam.</string>
     <string name="sync_passwords_promo_primary_button_label">Sākt sinhronizāciju</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Vai sinhronizēt paroles arī ar datora lietotni?</string>

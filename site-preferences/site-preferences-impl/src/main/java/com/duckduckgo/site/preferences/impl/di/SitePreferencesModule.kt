@@ -16,8 +16,7 @@
 
 package com.duckduckgo.site.preferences.impl.di
 
-import android.content.Context
-import androidx.room.Room
+import com.duckduckgo.data.store.api.DatabaseProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.site.preferences.impl.store.SitePreferencesDao
 import com.duckduckgo.site.preferences.impl.store.SitePreferencesDatabase
@@ -32,8 +31,8 @@ class SitePreferencesModule {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideSitePreferencesDatabase(context: Context): SitePreferencesDatabase =
-        Room.databaseBuilder(context, SitePreferencesDatabase::class.java, "site_preferences.db").build()
+    fun provideSitePreferencesDatabase(databaseProvider: DatabaseProvider): SitePreferencesDatabase =
+        databaseProvider.buildRoomDatabase(SitePreferencesDatabase::class.java, "site_preferences.db")
 
     @Provides
     fun provideSitePreferencesDao(database: SitePreferencesDatabase): SitePreferencesDao =

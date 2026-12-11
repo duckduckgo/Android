@@ -160,6 +160,58 @@ class RealDuckChatPixelsAttachmentsTest {
     }
 
     @Test
+    fun whenPastedTextAttachedThenCountAndDaily() = runTest {
+        testee.firePastedTextAttached(DuckChatPixelSurface.DUCK_AI)
+
+        val params = mapOf(DuckChatPixelParameters.SURFACE to "duck_ai")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_ATTACHED_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_ATTACHED_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenPastedTextRemovedThenCountAndDaily() = runTest {
+        testee.firePastedTextRemoved(DuckChatPixelSurface.DUCK_AI)
+
+        val params = mapOf(DuckChatPixelParameters.SURFACE to "duck_ai")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_REMOVED_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_REMOVED_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenPastedTextEditedThenCountAndDaily() = runTest {
+        testee.firePastedTextEdited(DuckChatPixelSurface.DUCK_AI)
+
+        val params = mapOf(DuckChatPixelParameters.SURFACE to "duck_ai")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_EDITED_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_EDITED_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenPastedTextSheetOpenedThenCountAndDaily() = runTest {
+        testee.firePastedTextSheetOpened(DuckChatPixelSurface.DUCK_AI)
+
+        val params = mapOf(DuckChatPixelParameters.SURFACE to "duck_ai")
+        verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_SHEET_OPENED_COUNT, parameters = params)
+        verify(pixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_SHEET_OPENED_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
     fun whenFileRemovedThenCountAndDaily() = runTest {
         testee.fireFileRemoved(DuckChatPixelSurface.DUCK_AI)
 

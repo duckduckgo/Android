@@ -21,7 +21,6 @@ import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.codegen.annotations.ContributesActivePlugin
 import com.duckduckgo.di.scopes.AppScope
-import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterCategory
 import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterType
@@ -37,7 +36,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -49,7 +47,6 @@ import javax.inject.Inject
 )
 class AttachmentPrivacyFooterPlugin @Inject constructor(
     private val duckChatFeature: DuckChatFeature,
-    private val stateProvider: NativeInputStateProvider,
     private val store: AttachmentPrivacyDisclaimerStore,
     private val pixels: DuckChatPixels,
     private val browserNav: BrowserNav,
@@ -76,19 +73,20 @@ class AttachmentPrivacyFooterPlugin @Inject constructor(
             context.startActivity(browserNav.openInNewTab(context, LEARN_MORE_URL))
         }
 
-        val hasUploadAttachments = stateProvider.state.map { it.hasAttachments }.distinctUntilChanged()
-
         val state = combine(
             hostContext,
             duckChatFeature.attachmentPrivacyDisclaimer().enabled(),
-            hasUploadAttachments,
             store.shown,
-        ) { footerContext, enabled, hasAttachments, shownBefore ->
+        ) { footerContext, enabled, shownBefore ->
             if (footerContext.promptSubmissions != promptSubmissions) {
                 promptSubmissions = footerContext.promptSubmissions
                 shownThisPrompt = false
             }
-            val active = enabled && footerContext.isDuckAiSelected && !footerContext.isEditing && footerContext.isInputFocused && hasAttachments
+            val active = enabled &&
+                footerContext.isDuckAiSelected &&
+                !footerContext.isEditing &&
+                footerContext.isInputFocused &&
+                footerContext.hasUploadAttachments
             NativeInputFooterState(visible = active && (shownThisPrompt || !shownBefore), type = FooterType.REQUIRED)
         }.distinctUntilChanged()
 

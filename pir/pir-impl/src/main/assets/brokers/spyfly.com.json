@@ -1,7 +1,7 @@
 {
   "name": "SpyFly",
   "url": "spyfly.com",
-  "version": "0.9.0",
+  "version": "0.11.0",
   "parent": "kidslivesafe.com",
   "addedDatetime": 1775214750818,
   "optOutUrl": "https://www.spyfly.com/help-center/privacy-requests",
@@ -48,15 +48,23 @@
               "selector": "#states"
             },
             {
-              "type": "$generated_zip_code$",
-              "selector": "#zip"
-            },
-            {
               "type": "age",
               "selector": "#age"
             }
           ],
           "id": "97679943-0b17-41e7-9916-6774a8163bc3"
+        },
+        {
+          "actionType": "getCaptchaInfo",
+          "captchaType": "llm-prompt",
+          "selector": "What is a ZIP code for ${city}, ${state|upcase}?",
+          "id": "d00c3ab4-609f-42d0-88c0-4aa4cd7b5dfa"
+        },
+        {
+          "actionType": "solveCaptcha",
+          "captchaType": "llm-prompt",
+          "selector": "#zip",
+          "id": "5faccc5b-f26d-4cb4-8926-f80b9b82ee16"
         },
         {
           "actionType": "expectation",
@@ -271,15 +279,23 @@
               "selector": "#states"
             },
             {
-              "type": "$generated_zip_code$",
-              "selector": "#zip"
-            },
-            {
               "type": "age",
               "selector": "#age"
             }
           ],
           "id": "098032c0-d8c0-40b3-b9f1-d9a4883fc338"
+        },
+        {
+          "actionType": "getCaptchaInfo",
+          "captchaType": "llm-prompt",
+          "selector": "What is a ZIP code for ${city}, ${state|upcase}?",
+          "id": "05b6303d-c1bd-453c-ba93-d192c1af79c3"
+        },
+        {
+          "actionType": "solveCaptcha",
+          "captchaType": "llm-prompt",
+          "selector": "#zip",
+          "id": "6648fa6a-bd66-414f-bbd5-c44cacc80d55"
         },
         {
           "actionType": "expectation",

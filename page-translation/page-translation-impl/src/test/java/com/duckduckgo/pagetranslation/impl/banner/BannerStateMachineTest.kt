@@ -196,6 +196,38 @@ class BannerStateMachineTest {
     }
 
     @Test
+    fun whenRunFinishesTranslatingThenTranslatedShowsUntilDismissedThenTheRunEnds() {
+        val translated = reduce(noOffer, OfferChanged(first), PhaseChanged(translating), PhaseChanged(BannerPhase.Translated(pair)))
+
+        assertEquals(BannerState.Showing(BannerContent.Translated(pair, offerDocument = 1, latestOffer = first)), translated)
+        assertEquals(translated, reduce(translated, PhaseChanged(BannerPhase.Translated(pair))))
+        assertEquals(BannerState.Hidden(HiddenReason.NoOffer(lastShown = 1)), reduce(translated, Dismiss(Dismissal.Timeout)))
+    }
+
+    @Test
+    fun whenPageIsNoLongerTranslatedThenTranslatedEndsAtOnce() {
+        val translated = reduce(noOffer, OfferChanged(first), PhaseChanged(translating), PhaseChanged(BannerPhase.Translated(pair)))
+
+        assertEquals(BannerState.Hidden(HiddenReason.NoOffer(lastShown = 1)), reduce(translated, PhaseChanged(BannerPhase.Idle)))
+        assertEquals(showing(second), reduce(translated, OfferChanged(second), PhaseChanged(BannerPhase.Idle)))
+    }
+
+    @Test
+    fun whenOfferForANewDocumentArrivesWhileTranslatedThenItShowsOnceDismissed() {
+        val translated = reduce(noOffer, OfferChanged(first), PhaseChanged(translating), PhaseChanged(BannerPhase.Translated(pair)))
+
+        assertEquals(showing(second), reduce(translated, OfferChanged(second), Dismiss(Dismissal.Timeout)))
+    }
+
+    @Test
+    fun whenTranslatedWithoutRunningProgressThenNothingShows() {
+        val dismissed = reduce(noOffer, PhaseChanged(translating), Dismiss(Dismissal.Swipe))
+
+        assertEquals(noOffer, reduce(noOffer, PhaseChanged(BannerPhase.Translated(pair))))
+        assertEquals(noOffer, reduce(dismissed, PhaseChanged(BannerPhase.Translated(pair))))
+    }
+
+    @Test
     fun whenIdleWithoutProgressThenUnchanged() {
         val offered = reduce(noOffer, OfferChanged(first))
 

@@ -364,6 +364,10 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
                 activity?.hideKeyboard()
                 voiceSearchLauncher.launch(requireActivity(), VoiceSearchMode.DUCK_AI)
             },
+            onDefaultModelSettingsRequested = {
+                startActivity(browserNav.openInNewTab(requireContext(), duckChat.getDuckChatSettingsUrl()))
+                dismiss()
+            },
         )
         contextualNativeInputManager.onInputMode()
         contextualNativeInputManager.onContextualReopened(tabId)

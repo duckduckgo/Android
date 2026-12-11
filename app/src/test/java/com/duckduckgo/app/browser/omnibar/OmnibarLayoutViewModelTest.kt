@@ -115,6 +115,9 @@ class OmnibarLayoutViewModelTest {
     }
     private val fakeProgressBarUpgradeFeature = FakeFeatureToggleFactory.create(ProgressBarUpgradeFeature::class.java)
     private val fakeAppBrandDesignUpdateToggles = FakeFeatureToggleFactory.create(AppBrandDesignUpdateToggles::class.java)
+    private val fakeDuckAiBackButtonFeature = FakeFeatureToggleFactory.create(DuckAiBackButtonFeature::class.java).apply {
+        self().setRawStoredState(State(enable = false))
+    }
 
     private lateinit var fakeStandardizedLeadingIconToggle: StandardizedLeadingIconFeatureToggle
     private lateinit var fakeOmnibarPreFillKillSwitch: OmnibarPreFillKillSwitch
@@ -197,6 +200,7 @@ class OmnibarLayoutViewModelTest {
             standardizedLeadingIconToggle = fakeStandardizedLeadingIconToggle,
             omnibarPreFillKillSwitch = fakeOmnibarPreFillKillSwitch,
             progressBarUpgradeFeature = fakeProgressBarUpgradeFeature,
+            duckAiBackButtonFeature = fakeDuckAiBackButtonFeature,
             appBrandDesignUpdateToggles = fakeAppBrandDesignUpdateToggles,
         )
     }
@@ -1749,6 +1753,56 @@ class OmnibarLayoutViewModelTest {
             val viewState = expectMostRecentItem()
             assertTrue(viewState.showDuckAISidebar)
             assertTrue(viewState.showDuckAIHeader)
+        }
+    }
+
+    @Test
+    fun whenDuckAILoadedAndBackButtonEnabledThenBackShown() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = true))
+        initializeViewModel()
+
+        givenDuckAILoaded()
+
+        testee.viewState.test {
+            assertTrue(expectMostRecentItem().showDuckAiBack)
+        }
+    }
+
+    @Test
+    fun whenDuckAILoadedAndBackButtonDisabledThenBackHidden() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = false))
+        initializeViewModel()
+
+        givenDuckAILoaded()
+
+        testee.viewState.test {
+            assertFalse(expectMostRecentItem().showDuckAiBack)
+        }
+    }
+
+    @Test
+    fun whenSiteLoadedAndBackButtonEnabledThenBackHidden() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = true))
+        initializeViewModel()
+
+        givenSiteLoaded(RANDOM_URL)
+
+        testee.viewState.test {
+            assertFalse(expectMostRecentItem().showDuckAiBack)
+        }
+    }
+
+    @Test
+    fun whenDuckAILoadedAndVoiceSessionActiveOnSelectedTabThenBackHidden() = runTest {
+        fakeDuckAiBackButtonFeature.self().setRawStoredState(State(enable = true))
+        selectedTabFlow.value = TabEntity(tabId = "tab1", position = 0)
+        activeVoiceSessionsFlow.value = setOf("tab1")
+        initializeViewModel()
+
+        givenDuckAILoaded()
+
+        testee.viewState.test {
+            assertFalse(expectMostRecentItem().showDuckAiBack)
         }
     }
 

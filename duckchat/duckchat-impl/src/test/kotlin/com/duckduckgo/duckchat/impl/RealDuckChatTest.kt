@@ -1625,9 +1625,8 @@ class RealDuckChatTest {
     }
 
     @Test
-    fun `when contextual mode and text selection action enabled, then showTextSelectionAction emits true`() = runTest {
+    fun `when contextual mode and contextual native input enabled, then showTextSelectionAction emits true`() = runTest {
         duckChatFeature.contextualMode().setRawStoredState(State(enable = true))
-        duckChatFeature.duckAiTextSelectionAction().setRawStoredState(State(enable = true))
         duckChatFeature.nativeChatInput().setRawStoredState(State(enable = true))
         duckChatFeature.contextualNativeInput().setRawStoredState(State(enable = true))
         testee.onPrivacyConfigDownloaded()
@@ -1636,18 +1635,8 @@ class RealDuckChatTest {
     }
 
     @Test
-    fun `when text selection action disabled, then showTextSelectionAction emits false`() = runTest {
-        duckChatFeature.contextualMode().setRawStoredState(State(enable = true))
-        duckChatFeature.duckAiTextSelectionAction().setRawStoredState(State(enable = false))
-        testee.onPrivacyConfigDownloaded()
-
-        assertFalse(testee.showTextSelectionAction.value)
-    }
-
-    @Test
     fun `when contextual native input disabled, then showTextSelectionAction emits false`() = runTest {
         duckChatFeature.contextualMode().setRawStoredState(State(enable = true))
-        duckChatFeature.duckAiTextSelectionAction().setRawStoredState(State(enable = true))
         duckChatFeature.contextualNativeInput().setRawStoredState(State(enable = false))
         testee.onPrivacyConfigDownloaded()
 
@@ -1657,7 +1646,6 @@ class RealDuckChatTest {
     @Test
     fun `when contextual mode disabled, then showTextSelectionAction emits false`() = runTest {
         duckChatFeature.contextualMode().setRawStoredState(State(enable = false))
-        duckChatFeature.duckAiTextSelectionAction().setRawStoredState(State(enable = true))
         testee.onPrivacyConfigDownloaded()
 
         assertFalse(testee.showTextSelectionAction.value)

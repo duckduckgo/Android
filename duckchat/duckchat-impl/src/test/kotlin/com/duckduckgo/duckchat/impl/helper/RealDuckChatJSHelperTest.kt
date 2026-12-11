@@ -44,7 +44,6 @@ import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SELECT_FIRST_HISTORY_I
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SUBMIT_FIRST_PROMPT
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SUBMIT_PROMPT
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_TAP_KEYBOARD_RETURN_KEY
-import com.duckduckgo.duckchat.impl.attention.DuckAiResponseAttentionTracker
 import com.duckduckgo.duckchat.impl.clienttools.AiChatBrowserToolsFeature
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionDecision
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolPermissionGate
@@ -62,6 +61,7 @@ import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.METHOD
 import com.duckduckgo.duckchat.impl.models.UserDefaultModelRepository
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
+import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiPendingResponseTracker
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
@@ -154,7 +154,7 @@ class RealDuckChatJSHelperTest {
     private val mockTermsConsent: DuckAiTermsConsent = mock()
     private val chatStateStore = ChatStateStore()
     private val mockResponseWaitWideEvent: DuckAiResponseWaitWideEvent = mock()
-    private val mockAttentionTracker: DuckAiResponseAttentionTracker = mock()
+    private val mockPendingResponseTracker: DuckAiPendingResponseTracker = mock()
 
     private val mockDuckDuckGoUrlDetector: DuckDuckGoUrlDetector = mock {
         on { isDuckDuckGoQueryUrl(SERP_URL) } doReturn true
@@ -206,7 +206,7 @@ class RealDuckChatJSHelperTest {
         termsConsent = mockTermsConsent,
         chatStateStore = chatStateStore,
         responseWaitWideEvent = mockResponseWaitWideEvent,
-        attentionTracker = mockAttentionTracker,
+        pendingResponseTracker = mockPendingResponseTracker,
         duckDuckGoUrlDetector = mockDuckDuckGoUrlDetector,
         tabSessions = tabSessions,
         newChatHintsUsage = newChatHintsUsage,
@@ -645,7 +645,6 @@ class RealDuckChatJSHelperTest {
 
     @Test
     fun whenGetAIChatNativeConfigValuesAndAllUsageWarningGatesPassThenSupportsNativeUsageWarningsIsTrue() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
         whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(true)
 
@@ -661,25 +660,7 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun whenGetAIChatNativeConfigValuesAndUsageWarningsFlagDisabledThenSupportsNativeUsageWarningsIsFalse() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = false))
-        whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
-        whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(true)
-
-        val result = testee.processJsCallbackMessage(
-            "aiChat",
-            "getAIChatNativeConfigValues",
-            "123",
-            null,
-            pageContext = viewModel.updatedPageContext,
-        )
-
-        assertFalse(result!!.params.getBoolean("supportsNativeUsageWarnings"))
-    }
-
-    @Test
     fun whenGetAIChatNativeConfigValuesAndNativeStorageDisabledThenSupportsNativeUsageWarningsIsFalse() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
         whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(false)
 
@@ -696,7 +677,6 @@ class RealDuckChatJSHelperTest {
 
     @Test
     fun whenGetAIChatNativeConfigValuesInFireModeThenSupportsNativeUsageWarningsIsFalse() = runTest {
-        mockDuckChatFeature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
         whenever(mockDuckChat.isNativeStorageEnabled()).thenReturn(true)
 
@@ -2949,6 +2929,17 @@ class RealDuckChatJSHelperTest {
 
         assertEquals("submitOpenSettingsAction", result.subscriptionName)
         assertEquals(DUCK_CHAT_FEATURE_NAME, result.featureName)
+        assertEquals("{}", result.params.toString())
+    }
+
+    @Test
+    fun whenNativeActionModelSelectionSettingsRequestedThenSubscriptionDataSent() = runTest {
+        val result = testee.onNativeAction(NativeAction.DUCK_AI_MODEL_SELECTION_SETTINGS)
+
+        assertEquals("submitOpenSettingsAction", result.subscriptionName)
+        assertEquals(DUCK_CHAT_FEATURE_NAME, result.featureName)
+        assertEquals("chats", result.params.getString("section"))
+        assertEquals("openDefaultModelPicker", result.params.getString("action"))
     }
 
     @Test
@@ -3181,7 +3172,22 @@ class RealDuckChatJSHelperTest {
         )
 
         verify(mockResponseWaitWideEvent).onResponseState("tab-1", "start_stream:restart_stream")
-        verify(mockAttentionTracker).onResponseState("tab-1", "start_stream:restart_stream")
+        verify(mockPendingResponseTracker).onResponseState("tab-1", "start_stream:restart_stream", BrowserMode.REGULAR)
+    }
+
+    @Test
+    fun `responseState in full mode passes browser mode to the tracker`() = runTest {
+        testee.processJsCallbackMessage(
+            "aiChat",
+            "responseState",
+            "123",
+            JSONObject(mapOf("status" to "streaming")),
+            pageContext = viewModel.updatedPageContext,
+            tabId = "tab",
+            browserMode = BrowserMode.FIRE,
+        )
+
+        verify(mockPendingResponseTracker).onResponseState("tab", "streaming", BrowserMode.FIRE)
     }
 
     @Test
@@ -3197,7 +3203,7 @@ class RealDuckChatJSHelperTest {
         )
 
         verifyNoInteractions(mockResponseWaitWideEvent)
-        verifyNoInteractions(mockAttentionTracker)
+        verifyNoInteractions(mockPendingResponseTracker)
     }
 
     @Test
@@ -3216,7 +3222,7 @@ class RealDuckChatJSHelperTest {
         )
 
         verify(mockResponseWaitWideEvent).onNativePromptSubmitted("tab-1", BrowserMode.FIRE, "high", "WebSearch")
-        verify(mockAttentionTracker).onNativePromptSubmitted("tab-1", BrowserMode.FIRE)
+        verify(mockPendingResponseTracker).onNativePromptSubmitted("tab-1", BrowserMode.FIRE)
     }
 
     @Test
@@ -3226,7 +3232,7 @@ class RealDuckChatJSHelperTest {
         testee.processJsCallbackMessage("aiChat", "getAIChatNativePrompt", "123", null, pageContext = viewModel.updatedPageContext, tabId = "tab-1")
 
         verifyNoInteractions(mockResponseWaitWideEvent)
-        verifyNoInteractions(mockAttentionTracker)
+        verifyNoInteractions(mockPendingResponseTracker)
     }
 
     @Test
@@ -3541,6 +3547,104 @@ class RealDuckChatJSHelperTest {
         assertNotNull(result)
         val query = result!!.params.getJSONObject("query")
         assertFalse(query.has("images"))
+    }
+
+    @Test
+    fun whenGetAIChatNativePromptWithPastedTextsThenQueryCarriesTextPastedInOrder() = runTest {
+        val pending = PendingNativePrompt(
+            prompt = "test prompt",
+            modelId = null,
+            reasoningEffort = null,
+            pastedTexts = listOf("line one\n\"quoted\"", "second"),
+        )
+        whenever(mockPendingNativePromptStore.consume()).thenReturn(pending)
+
+        val result = testee.processJsCallbackMessage("aiChat", "getAIChatNativePrompt", "123", null, pageContext = viewModel.updatedPageContext)
+
+        val pasted = result!!.params.getJSONObject("query").getJSONArray("textPasted")
+        assertEquals(2, pasted.length())
+        assertEquals("line one\n\"quoted\"", pasted.getJSONObject(0).getString("content"))
+        assertEquals("second", pasted.getJSONObject(1).getString("content"))
+    }
+
+    @Test
+    fun whenGetAIChatNativePromptWithNoPastedTextsThenTextPastedKeyAbsent() = runTest {
+        whenever(mockPendingNativePromptStore.consume()).thenReturn(PendingNativePrompt("test prompt", null, null))
+
+        val result = testee.processJsCallbackMessage("aiChat", "getAIChatNativePrompt", "123", null, pageContext = viewModel.updatedPageContext)
+
+        assertFalse(result!!.params.getJSONObject("query").has("textPasted"))
+    }
+
+    @Test
+    fun whenEditPromptHasTextPastedThenParsedPayloadCarriesThePastes() = runTest {
+        whenever(mockEditPromptSessionStore.open(any())).thenReturn("session-1")
+        whenever(mockEditPromptSessionStore.await("session-1")).thenReturn(EditPromptResult.Cancelled)
+        val data = JSONObject("""{"prompt": "p", "textPasted": [{"content": "one"}, {"content": "two"}], "hasResponsesToLose": false}""")
+
+        testee.processJsCallbackMessage("aiChat", "editPrompt", "123", data, tabId = "tab-1")
+
+        val captor = argumentCaptor<EditPromptPayload>()
+        verify(mockEditPromptSessionStore).open(captor.capture())
+        assertEquals(listOf("one", "two"), captor.firstValue.pastedTexts)
+    }
+
+    @Test
+    fun whenEditPromptHasMalformedTextPastedThenOnlyThePastesAreDropped() = runTest {
+        whenever(mockEditPromptSessionStore.open(any())).thenReturn("session-1")
+        whenever(mockEditPromptSessionStore.await("session-1")).thenReturn(EditPromptResult.Cancelled)
+        val data = JSONObject(
+            """{"prompt": "p", "images": [{"data": "img", "format": "png"}], "textPasted": "not-an-array", "hasResponsesToLose": false}""",
+        )
+
+        testee.processJsCallbackMessage("aiChat", "editPrompt", "123", data, tabId = "tab-1")
+
+        val captor = argumentCaptor<EditPromptPayload>()
+        verify(mockEditPromptSessionStore).open(captor.capture())
+        assertEquals("p", captor.firstValue.prompt)
+        assertEquals(listOf(SubmittedImage(data = "img", format = "png")), captor.firstValue.images)
+        assertEquals(emptyList<String>(), captor.firstValue.pastedTexts)
+    }
+
+    @Test
+    fun whenEditPromptHasMalformedTextPastedEntriesThenOnlyValidEntriesAreKept() = runTest {
+        whenever(mockEditPromptSessionStore.open(any())).thenReturn("session-1")
+        whenever(mockEditPromptSessionStore.await("session-1")).thenReturn(EditPromptResult.Cancelled)
+        val data = JSONObject("""{"prompt": "p", "textPasted": [{"content": 5}, "x", {}, {"content": "ok"}], "hasResponsesToLose": false}""")
+
+        testee.processJsCallbackMessage("aiChat", "editPrompt", "123", data, tabId = "tab-1")
+
+        val captor = argumentCaptor<EditPromptPayload>()
+        verify(mockEditPromptSessionStore).open(captor.capture())
+        assertEquals(listOf("ok"), captor.firstValue.pastedTexts)
+    }
+
+    @Test
+    fun whenEditPromptSubmittedWithPastedTextsThenReplyCarriesTextPasted() = runTest {
+        whenever(mockEditPromptSessionStore.open(any())).thenReturn("session-1")
+        whenever(mockEditPromptSessionStore.await("session-1")).thenReturn(
+            EditPromptResult.Submitted(prompt = "edited", images = emptyList(), files = emptyList(), pastedTexts = listOf("kept")),
+        )
+        val data = JSONObject("""{"prompt": "p", "textPasted": [{"content": "kept"}, {"content": "removed"}], "hasResponsesToLose": false}""")
+
+        val result = testee.processJsCallbackMessage("aiChat", "editPrompt", "123", data, tabId = "tab-1")
+
+        val pasted = result!!.params.getJSONArray("textPasted")
+        assertEquals(1, pasted.length())
+        assertEquals("kept", pasted.getJSONObject(0).getString("content"))
+    }
+
+    @Test
+    fun whenEditPromptSubmittedWithoutPastedTextsThenReplyTextPastedIsEmpty() = runTest {
+        whenever(mockEditPromptSessionStore.open(any())).thenReturn("session-1")
+        whenever(mockEditPromptSessionStore.await("session-1")).thenReturn(
+            EditPromptResult.Submitted(prompt = "edited", images = emptyList(), files = emptyList()),
+        )
+        val data = JSONObject("""{"prompt": "p", "textPasted": [{"content": "removed"}], "hasResponsesToLose": false}""")
+
+        val result = testee.processJsCallbackMessage("aiChat", "editPrompt", "123", data, tabId = "tab-1")
+
+        assertEquals(0, result!!.params.getJSONArray("textPasted").length())
     }
 
     @Test

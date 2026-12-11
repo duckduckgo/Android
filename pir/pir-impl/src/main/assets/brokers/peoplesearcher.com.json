@@ -1,7 +1,7 @@
 {
   "name": "PeopleSearcher",
   "url": "peoplesearcher.com",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "parent": "privatereports.com",
   "optOutUrl": "https://www.peoplesearcher.com/api/helper/optOutLight/search",
   "mirrorSites": [
@@ -9,7 +9,7 @@
       "name": "TruthViewer",
       "url": "truthviewer.com",
       "addedAt": 1790956865000,
-      "removedAt": null,
+      "removedAt": 1796212838034,
       "optOutUrl": "https://www.peoplesearcher.com/api/helper/optOutLight/search"
     }
   ],
@@ -188,5 +188,5 @@
     "maxAttempts": -1
   },
   "addedDatetime": 1738341001174,
-  "removedAt": null
+  "removedAt": 1796212838034
 }

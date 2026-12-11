@@ -37,6 +37,11 @@ dependencies {
     implementation AndroidX.room.runtime
     implementation AndroidX.webkit
     implementation Google.android.material
+    implementation Square.okHttp3.okHttp
+
+    testImplementation project(':common-test')
+    testImplementation "org.mockito.kotlin:mockito-kotlin:_"
+    testImplementation Testing.junit4
 
     ksp project(':codegen-ksp')
 }

@@ -244,6 +244,22 @@ class AdBlockingSettingsViewModelTest {
     }
 
     @Test
+    fun whenSegmentSkipLearnMoreClickedThenOpensSponsoredContentSection() = runTest {
+        whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
+        val viewModel = createViewModel()
+
+        viewModel.commands.test {
+            viewModel.onSegmentSkipLearnMoreClicked()
+            assertEquals(
+                AdBlockingSettingsViewModel.Command.OpenLearnMore(
+                    "https://duckduckgo.com/duckduckgo-help-pages/privacy/detecting-ad-blocking-interference-anonymously#sponsored-content",
+                ),
+                awaitItem(),
+            )
+        }
+    }
+
+    @Test
     fun whenDuckPlayerClickedThenOpensDuckPlayerSettings() = runTest {
         whenever(statusChecker.observeState()).thenReturn(flowOf(AdBlockingState.Enabled.Default))
         val viewModel = createViewModel(duckPlayerSettingsPlacement = DuckPlayerSettingsPlacement.Standalone)

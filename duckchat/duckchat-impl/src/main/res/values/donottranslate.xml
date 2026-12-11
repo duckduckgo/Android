@@ -97,9 +97,6 @@
 
     <!-- Content description for the circled-plus button that opens the merged attach and tools menu -->
     <string name="duckChatAddButtonContentDescription">Add</string>
-    <!-- Merged attach menu rows; the button takes several images or files at once -->
-    <string name="attachmentAddImages">Add Images</string>
-    <string name="attachmentAddFiles">Add Files</string>
     <!-- Footer error when an attached file is over the size limit; the placeholder is the limit in MB -->
     <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">This file is too large. The maximum file size is %1$dMB.</string>
     <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">You can only add %1$d files per conversation.</string>
@@ -107,4 +104,9 @@
     <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">The added files exceed the total size limit of %1$dMB.</string>
     <!-- Temporary footer error when the current page could not be read and attached as context -->
     <string name="duckChatPageContextUnreadable">This page can\'t be read. Try adding it again.</string>
+    <string name="duckChatImageAttachmentLoadingContentDescription" instruction="Describes a placeholder for an image still downloading into the Duck.ai input">Loading image</string>
+    <string name="duckChatImageAttachmentFailedFooterMessage" instruction="Shown under the Duck.ai input when the image a new chat was opened with could not be downloaded">Couldn’t attach image</string>
+
+    <!-- Default model nudge footer -->
+    <string name="duckChatDefaultModelNudgeFooterMessage">You can change your default model for all new chats in <annotation type="settings_link">Settings</annotation>.</string>
 </resources>

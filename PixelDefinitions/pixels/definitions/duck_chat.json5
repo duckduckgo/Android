@@ -1095,8 +1095,15 @@
             }
         ]
     },
-    "aichat_responding-service_timed_out": {
-        "description": "Android's shortService time limit ended the Duck.ai responding foreground service before the app stopped it.",
+    "aichat_responding-service_timed-out": {
+        "description": "The 3-minute limit (Android's onTimeout or the app's own timer) ended the Duck.ai responding foreground service before the app stopped it.",
+        "owners": ["LukasPaczos"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "aichat_response-ready_wait_timed-out": {
+        "description": "The app stopped awaiting a Duck.ai response the user left because the time limit passed before the response was ready.",
         "owners": ["LukasPaczos"],
         "triggers": ["feature_lifecycle"],
         "suffixes": ["form_factor"],
@@ -1249,7 +1256,7 @@
                 "key": "entry_point",
                 "type": "string",
                 "description": "Where the user started attaching the file",
-                "enum": ["attachment_menu", "new_chat_hint", "share"]
+                "enum": ["attachment_menu", "new_chat_hint", "share", "paste"]
             }
         ]
     },
@@ -1265,7 +1272,7 @@
                 "key": "entry_point",
                 "type": "string",
                 "description": "Where the user started attaching the file",
-                "enum": ["attachment_menu", "new_chat_hint", "share"]
+                "enum": ["attachment_menu", "new_chat_hint", "share", "paste"]
             }
         ]
     },
@@ -1281,6 +1288,34 @@
         "owners": ["malmstein"],
         "triggers": ["other"],
         "suffixes": ["form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
+    "m_aichat_unified_input_pasted_text_attached": {
+        "description": "A long paste into the Unified Input became a pasted-text chip",
+        "owners": ["joshliebe"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
+    "m_aichat_unified_input_pasted_text_removed": {
+        "description": "User removed a pasted-text chip from the Unified Input with its remove button. Not fired when submitting or clearing the input empties it",
+        "owners": ["joshliebe"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
+    "m_aichat_unified_input_pasted_text_edited": {
+        "description": "User saved the text in the Pasted Text sheet opened from a pasted-text chip in the Unified Input",
+        "owners": ["joshliebe"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion", "unifiedInputSurface"]
+    },
+    "m_aichat_unified_input_pasted_text_sheet_opened": {
+        "description": "User opened the Pasted Text sheet by tapping a pasted-text chip in the Unified Input",
+        "owners": ["joshliebe"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion", "unifiedInputSurface"]
     },
     "m_aichat_unified_input_voice_tapped_count": {
@@ -1323,7 +1358,7 @@
                 "key": "source",
                 "type": "string",
                 "description": "Where the attached image came from",
-                "enum": ["camera", "photo_library"]
+                "enum": ["camera", "photo_library", "paste"]
             }
         ]
     },
@@ -1339,7 +1374,7 @@
                 "key": "source",
                 "type": "string",
                 "description": "Where the attached image came from",
-                "enum": ["camera", "photo_library"]
+                "enum": ["camera", "photo_library", "paste"]
             }
         ]
     },
@@ -1429,7 +1464,7 @@
                 "key": "entry_point",
                 "type": "string",
                 "description": "Where the user started attaching the file",
-                "enum": ["attachment_menu", "new_chat_hint", "share"]
+                "enum": ["attachment_menu", "new_chat_hint", "share", "paste"]
             }
         ]
     },
@@ -1451,7 +1486,7 @@
                 "key": "entry_point",
                 "type": "string",
                 "description": "Where the user started attaching the file",
-                "enum": ["attachment_menu", "new_chat_hint", "share"]
+                "enum": ["attachment_menu", "new_chat_hint", "share", "paste"]
             }
         ]
     },
@@ -1511,6 +1546,7 @@
             },
             { "key": "has_image_attachment", "type": "boolean", "description": "Whether the prompt included an image attachment" },
             { "key": "has_file_attachment", "type": "boolean", "description": "Whether the prompt included a file attachment" },
+            { "key": "has_pasted_text", "type": "boolean", "description": "Whether the prompt included a pasted-text chip" },
             { "key": "has_text", "type": "boolean", "description": "Whether the prompt included text" },
             "duckAiPromptPageType",
             "duckAiEntrySource",
@@ -1548,6 +1584,7 @@
             },
             { "key": "has_image_attachment", "type": "boolean", "description": "Whether the prompt included an image attachment" },
             { "key": "has_file_attachment", "type": "boolean", "description": "Whether the prompt included a file attachment" },
+            { "key": "has_pasted_text", "type": "boolean", "description": "Whether the prompt included a pasted-text chip" },
             { "key": "has_text", "type": "boolean", "description": "Whether the prompt included text" },
             "duckAiPromptPageType",
             "duckAiEntrySource",

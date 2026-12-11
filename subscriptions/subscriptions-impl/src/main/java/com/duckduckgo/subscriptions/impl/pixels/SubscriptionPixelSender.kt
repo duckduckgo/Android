@@ -24,6 +24,8 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.FUNNEL_ORIGIN_ALLOWLIST
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.ORIGIN_APP_SETTINGS
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.ORIGIN_QUERY_PARAM_KEY
+import com.duckduckgo.subscriptions.impl.billing.PlayProductsUnavailableReason
+import com.duckduckgo.subscriptions.impl.billing.PlayStoreInstaller
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.ACTIVATE_SUBSCRIPTION_ENTER_EMAIL_CLICK
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.ACTIVATE_SUBSCRIPTION_RESTORE_PURCHASE_CLICK
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.APP_SETTINGS_GET_SUBSCRIPTION_CLICK
@@ -56,6 +58,7 @@ import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SE
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SEEN_D30
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_NOT_SEEN_D7
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PAYWALL_SHOWN_FIRST_TIME
+import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PLAY_PRODUCTS_UNAVAILABLE
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PURCHASE_FAILURE_ACCOUNT_CREATION
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PURCHASE_FAILURE_BACKEND
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.PURCHASE_FAILURE_OTHER
@@ -71,6 +74,10 @@ import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.RESTORE_USING_
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_ACTIVATED
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_ACTIVE
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_ADD_EMAIL_SUCCESS
+import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_CANCELLATION_CANCEL_CLICK
+import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_CANCELLATION_FEATURE_INFO_FAILURE
+import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_CANCELLATION_FLOW_LOAD_FAILURE
+import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_CANCELLATION_PLAY_STORE_CANCELLED
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_EXPIRATION_REMINDER_NOT_FIRED_INACTIVE_SUBSCRIPTION
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_EXPIRATION_REMINDER_NOT_FIRED_PERMISSIONS_REJECTED
 import com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixel.SUBSCRIPTION_EXPIRATION_REMINDER_SCHEDULED
@@ -139,6 +146,14 @@ interface SubscriptionPixelSender {
     fun reportSubscriptionSettingsWithdrawalDialogDismissed()
     fun reportSubscriptionSettingsUndoCancellationShown(isFreeTrial: Boolean)
     fun reportSubscriptionSettingsUndoCancellationClick(isFreeTrial: Boolean)
+    fun reportCancellationFlowCancelClick()
+    fun reportCancellationFlowPlayStoreCancelled(
+        entry: CancellationEntry,
+        isFreeTrial: Boolean,
+        daysSincePurchase: DaysSincePurchaseBucket,
+    )
+    fun reportCancellationFlowLoadFailure(reason: CancellationFlowLoadFailureReason, errorCode: Int)
+    fun reportCancellationFlowFeatureInfoFailure()
     fun reportMonthlyPriceClick()
     fun reportYearlyPriceClick()
     fun reportOnboardingFaqClick()
@@ -165,6 +180,7 @@ interface SubscriptionPixelSender {
     fun reportExpirationReminderSchedulingError()
     fun reportExpirationReminderNotFiredInactiveSubscription()
     fun reportExpirationReminderNotFiredPermissionsRejected()
+    fun reportPlayProductsUnavailable(installer: PlayStoreInstaller, reason: PlayProductsUnavailableReason)
 }
 
 @ContributesBinding(AppScope::class)
@@ -321,6 +337,34 @@ class SubscriptionPixelSenderImpl @Inject constructor(
     override fun reportSubscriptionSettingsUndoCancellationClick(isFreeTrial: Boolean) =
         fire(SUBSCRIPTION_SETTINGS_UNDO_CANCELLATION_CLICK, mapOf(SubscriptionPixelParameter.FREE_TRIAL to isFreeTrial.toString()))
 
+    override fun reportCancellationFlowCancelClick() =
+        fire(SUBSCRIPTION_CANCELLATION_CANCEL_CLICK)
+
+    override fun reportCancellationFlowPlayStoreCancelled(
+        entry: CancellationEntry,
+        isFreeTrial: Boolean,
+        daysSincePurchase: DaysSincePurchaseBucket,
+    ) = fire(
+        SUBSCRIPTION_CANCELLATION_PLAY_STORE_CANCELLED,
+        mapOf(
+            SubscriptionPixelParameter.ENTRY to entry.pixelValue,
+            SubscriptionPixelParameter.FREE_TRIAL to isFreeTrial.toString(),
+            SubscriptionPixelParameter.DAYS_SINCE_PURCHASE to daysSincePurchase.pixelValue,
+        ),
+    )
+
+    override fun reportCancellationFlowLoadFailure(reason: CancellationFlowLoadFailureReason, errorCode: Int) =
+        fire(
+            SUBSCRIPTION_CANCELLATION_FLOW_LOAD_FAILURE,
+            mapOf(
+                SubscriptionPixelParameter.REASON to reason.pixelValue,
+                SubscriptionPixelParameter.ERROR_CODE to errorCode.toString(),
+            ),
+        )
+
+    override fun reportCancellationFlowFeatureInfoFailure() =
+        fire(SUBSCRIPTION_CANCELLATION_FEATURE_INFO_FAILURE)
+
     override fun reportSubscriptionSettingsWithdrawalDialogShown() =
         fire(SUBSCRIPTION_SETTINGS_WITHDRAWAL_DIALOG_SHOWN)
 
@@ -432,6 +476,15 @@ class SubscriptionPixelSenderImpl @Inject constructor(
 
     override fun reportExpirationReminderNotFiredPermissionsRejected() =
         fire(SUBSCRIPTION_EXPIRATION_REMINDER_NOT_FIRED_PERMISSIONS_REJECTED)
+
+    override fun reportPlayProductsUnavailable(installer: PlayStoreInstaller, reason: PlayProductsUnavailableReason) =
+        fire(
+            PLAY_PRODUCTS_UNAVAILABLE,
+            mapOf(
+                SubscriptionPixelParameter.INSTALLER to installer.pixelValue,
+                SubscriptionPixelParameter.REASON to reason.pixelValue,
+            ),
+        )
 
     override fun reportOnboardingStepShown(step: SubscriptionOnboardingStepPixels.Step, isFreeTrial: Boolean) =
         fireOnboardingStep(SubscriptionOnboardingStepPixels.Action.SHOWN, step, isFreeTrial)

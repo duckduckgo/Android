@@ -30,8 +30,7 @@ import javax.inject.Inject
 
 /**
  * Brings the app enjoyment / rating prompt under the prompts coordinator so it stops competing with
- * the other modals. Gated by [AppRatingPromptModalFeature]: while that flag is off this evaluator
- * always skips and [AppEnjoymentAppCreationObserver] retains the old app-start behaviour.
+ * the other modals.
  *
  * Uses [ModalTrigger.NTP_RENDER] so the prompt is only offered while the browser is on a clean New
  * Tab Page. The dialog is hosted by BrowserActivity, and an [ModalTrigger.APP_RESUME] pass can land
@@ -46,7 +45,6 @@ import javax.inject.Inject
 class AppRatingPromptEvaluator @Inject constructor(
     private val promptTypeDecider: PromptTypeDecider,
     private val appEnjoymentPromptEmitter: AppEnjoymentPromptEmitter,
-    private val appRatingPromptModalFeature: AppRatingPromptModalFeature,
     private val dispatchers: DispatcherProvider,
 ) : ModalEvaluator {
 
@@ -55,11 +53,6 @@ class AppRatingPromptEvaluator @Inject constructor(
     override val trigger: ModalTrigger = ModalTrigger.NTP_RENDER
 
     override suspend fun evaluate(): ModalEvaluator.EvaluationResult = withContext(dispatchers.io()) {
-        if (!appRatingPromptModalFeature.self().isEnabled()) {
-            logcat { "AppRatingPromptEvaluator: skipped, feature disabled so the app-start observer owns the prompt" }
-            return@withContext ModalEvaluator.EvaluationResult.Skipped
-        }
-
         val promptType = promptTypeDecider.determineInitialPromptType()
         if (promptType == AppEnjoymentPromptOptions.ShowNothing) {
             logcat { "AppRatingPromptEvaluator: skipped, decider selected no prompt" }

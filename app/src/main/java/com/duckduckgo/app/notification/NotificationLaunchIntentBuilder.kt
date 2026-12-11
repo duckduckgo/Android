@@ -23,8 +23,6 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import javax.inject.Inject
 
-const val EXTRA_LAUNCHED_FROM_NOTIFICATION = "com.duckduckgo.notification.launched_from_notification"
-
 interface NotificationLaunchIntentBuilder {
     fun createLaunchPendingIntent(launchIntent: Intent?, requestCode: Int): PendingIntent?
 }
@@ -37,12 +35,8 @@ class RealNotificationLaunchIntentBuilder @Inject constructor(
 
     override fun createLaunchPendingIntent(launchIntent: Intent?, requestCode: Int): PendingIntent? {
         if (launchIntent == null) return null
-        launchIntent.putExtra(EXTRA_LAUNCHED_FROM_NOTIFICATION, true)
         return taskStackBuilderFactory.createTaskBuilder().run {
             addNextIntentWithParentStack(launchIntent)
-            for (i in 0 until intentCount) {
-                editIntentAt(i)?.putExtra(EXTRA_LAUNCHED_FROM_NOTIFICATION, true)
-            }
             getPendingIntent(requestCode, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
     }

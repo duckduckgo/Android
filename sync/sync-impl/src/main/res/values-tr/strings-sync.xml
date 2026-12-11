@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Sync &amp; Backup\'a erişmek için cihazın kilidini açın.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup Kilitli</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Şifrelerinizi Senkronize Edin ve Yedekleyin</string>
-    <string name="syncPromoSubtitlePasswords">Hesaba gerek yoktur. Uçtan uca şifreleme, şifrelerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.</string>
-
-    <string name="syncPromoTitleBookmarks">Yer İşaretlerinizi Senkronize Edin ve Yedekleyin</string>
-    <string name="syncPromoSubtitleBookmarks">Hesaba gerek yok. Uçtan uca şifreleme, yer işaretlerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.</string>
-
-    <string name="syncPromoPrimaryButton">Senkronizasyonu Ayarla</string>
-    <string name="syncPromoSecondaryButton">Hayır Teşekkürler</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">DuckDuckGo\'yu Diğer Cihazlarda Edinin</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Bu cihazla senkronize etmek için DuckDuckGo\'yu diğer cihazlara yükleyin</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Senkronizasyonu Değiştir</string>
     <string name="sync_dialog_switch_account_secondary_button">Vazgeç</string>
     <string name="sync_dialog_switch_account_description">Bu cihaz zaten senkronize edilmiş. Farklı bir yedekleme veya cihazla senkronize etmek istediğinden emin misin? Senkronizasyonu değiştirmek, bu cihazla önceden senkronize edilmiş verileri kaldırmayacaktır.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Yer İşaretlerini Cihazlar Arasında Senkronize Et</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Gizle</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Masaüstü Tarayıcısını Edinin</string>
@@ -210,11 +196,19 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">QR Kodunu Göster</string>
     <string name="sync_simplified_scanner_camera_tab_label">QR tara</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Kodu gir</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of the tab that opens the camera to scan the QR code shown on another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Tara</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of the tab where the user pastes a text code copied from another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Gir</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of the tab that shows this device&apos;s QR code for another device to scan, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">QR Kodu</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Senkronize etmek için QR kodunu tara</string>
+    <string name="sync_simplified_scanner_camera_header_headline_v2">QR kodunu tara</string>
     <string name="sync_simplified_scanner_camera_header_body"><annotation type="icon">￼</annotation> <b><annotation type="highlight">Masaüstü için DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>uygulamasını açın ve <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Başka Bir Cihazla Senkronize Et</annotation>bölümüne gidin</string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair"><annotation type="icon">￼</annotation> <b><annotation type="highlight">Masaüstü için DuckDuckGo</annotation></b> uygulamasını aç ve<annotation type="gap">\n</annotation><b><annotation type="url">%1$s</annotation></b> adresine git</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair"><annotation type="icon">￼</annotation> <b><annotation type="highlight">Masaüstü için DuckDuckGo</annotation></b> uygulamasını aç,\n<annotation type="gap">\n</annotation> <b><annotation type="url">%1$s</annotation></b> adresine git ve QR kodunu al.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Başka bir <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo Uygulamasını</annotation></b> aç,\n<annotation type="gap">\n</annotation> <b><annotation type="url">%1$s</annotation></b> adresine git ve QR kodunu al.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Anladım</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo\'nun kamerana erişmesi gerekiyor.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">QR kodunu taramak için kamera izinleri gerekiyor.</string>
@@ -225,6 +219,7 @@
     <string name="sync_simplified_scanner_manual_entry_header_headline">Senkronizasyon kodunu girin</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Diğer <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo Uygulamanızı</annotation></b> açın <annotation type="gap">\n</annotation>Şu sırayı takip edin: <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Başka Bir Cihazla Senkronize Et</annotation> › <annotation type="highlight">Metin Kodunu Kopyala</annotation></string>
     <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Başka bir <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo Uygulamasını</annotation></b> aç,\n<annotation type="gap">\n</annotation><b><annotation type="url">%1$s</annotation></b> adresine git ve Metin Kodunu Kopyala.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Başka bir <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo Uygulamasını</annotation></b> aç,\n<annotation type="gap">\n</annotation> <b><annotation type="url">%1$s</annotation></b> adresine git, Metin Kodunu kopyala ve kodu aşağıya yapıştır.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Örnek Kod:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Senkronizasyon Kodunu Yapıştır</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Üzgünüz, yapıştırılan kod geçersiz.</string>
@@ -232,10 +227,16 @@
     <!-- QR Code screen -->
     <string name="sync_simplified_qr_code_screen_title">QR Kodu</string>
     <string name="sync_simplified_qr_code_header_headline">Başka bir cihazdan tarayın</string>
+    <string name="sync_simplified_qr_code_header_headline_v2">Başka bir cihazla QR kodunu tara</string>
     <string name="sync_simplified_qr_code_header_body">Başka bir cihazda <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>uygulamasını açın ve <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sync With Another Device</annotation> bölümüne gidip bu kodu tarayın:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Başka bir <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b> uygulamasını aç,\n<annotation type="gap">\n</annotation><b><annotation type="url">%1$s</annotation></b> adresine git ve bu kodu tara:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Başka bir <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo Uygulamasını</annotation></b> aç,\n<annotation type="gap">\n</annotation> <b><annotation type="url">%1$s</annotation></b> adresine git ve bu kodu tara.</string>
     <string name="sync_simplified_qr_code_copy_button">Metin Kodunu Kopyala</string>
     <string name="sync_simplified_qr_code_share_button">Paylaş</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Button that shares this device&apos;s sync code as text with another app. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Paylaş</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Button that copies this device&apos;s sync code as text to the clipboard. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopyala</string>
     <string name="sync_simplified_qr_code_copied_message">Kurtarma Kodu Kopyalandı</string>
 
     <!-- Pairing screen -->
@@ -306,24 +307,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Sync &amp; Backup kurulumu için cihazın kilidini açın</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Parolalarına mobilde ve Masaüstünde eriş.</string>
     <string name="sync_passwords_import_promo_title_label">Şifrelerinize mobil ve masaüstü cihazlarda erişin.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_passwords_import_promo_title_toggle">Şifrelerinizi mobil ve masaüstü cihazlarda senkronize edin ve yedekleyin.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Yer işaretlerine Mobilde ve Masaüstünde eriş.</string>
     <string name="sync_bookmarks_import_promo_title_label">Yer işaretlerinize mobil ve masaüstü cihazlarda erişin.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Yer işaretlerinizi mobil ve masaüstü cihazlarda senkronize edin ve yedekleyin.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Yer İşaretlerinizi Senkronize Edin ve Yedekleyin</string>
     <string name="sync_bookmarks_promo_message">Uçtan uca şifrelenmiş. Yer işaretlerinizi kimse göremez. Biz bile.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Yer işaretleriniz masaüstü uygulamanızla da senkronize edilsin mi?</string>
@@ -351,7 +345,6 @@
     <string name="sync_passwords_promo_title">Şifreleri Senkronize Et ve Yedekle</string>
     <string name="sync_passwords_promo_message">Uçtan uca şifreleme, şifrelerinizi sizden başka hiç kimsenin, hatta bizim bile göremeyeceğimiz anlamına gelir.</string>
     <string name="sync_passwords_promo_primary_button_label">Senkronizasyona Başla</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Şifreler masaüstü uygulamanızla da senkronize edilsin mi?</string>
