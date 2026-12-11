@@ -1080,4 +1080,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Certyfikat tego serwera jest nieprawidłowy. Być może łączysz się z serwerem podszywającym się pod <b>%1$s</b>, co może narazić poufne informacje na niebezpieczeństwo.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Czy chodziło Ci o <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Ta strona ładuje się zbyt długo.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Dodaj skrót do YouTube bez reklam</string>
+    <string name="youTubeShortcutPromptDescription">Nasz skrót na ekranie głównym przenosi Cię bezpośrednio do serwisu YouTube, gdzie możesz oglądać filmy bez reklam w DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Dodaj skrót do ekranu głównego</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Nie, dziękuję</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Masz dość reklam na YouTube?</string>
+    <string name="youTubeShortcutNotificationDescription">Dodaj skrót do ekranu głównego, aby oglądać filmy na YouTube bez reklam w DuckDuckGo.</string>
 </resources>
