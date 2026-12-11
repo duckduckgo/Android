@@ -1048,6 +1048,34 @@ class DuckChatContextualWebViewViewModelTest {
     }
 
     @Test
+    fun `ask about page attaches a page that arrives after the timeout and clears the error`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(false)
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked()
+        coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+        testee.onPageContextReceived("tab-1", serializedPageData)
+
+        assertTrue(testee.viewState.value.showContext)
+        assertNull(errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun `ask about page with auto attach attaches the arriving page once`() = runTest {
+        whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(true)
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked()
+        testee.onPageContextReceived("tab-1", serializedPageData)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        assertTrue(testee.viewState.value.showContext)
+        verify(duckChatPixels).reportContextualPageContextAutoAttached()
+        verify(duckChatPixels, never()).reportContextualPageContextManuallyAttachedNative()
+    }
+
+    @Test
     fun `ask about page on a PDF that is too large shows the file size error`() = runTest {
         whenever(duckChatInternal.isAutomaticContextAttachmentEnabled()).thenReturn(false)
         val pdf = """{"title":"document.pdf","url":"https://example.com/document.pdf","mimeType":"application/pdf","attachable":false}"""

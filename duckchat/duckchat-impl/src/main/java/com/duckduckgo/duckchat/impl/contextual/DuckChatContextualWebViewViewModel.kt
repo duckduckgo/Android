@@ -162,7 +162,8 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
 
     private var hidingSheetForNewChat = false
     private var fullModeRequested = false
-    private var requestedAttach: Job? = null
+    private var pageRequested = false
+    private var pageRequestTimeout: Job? = null
 
     sealed class Command {
         data class LoadUrl(val url: String) : Command()
@@ -686,8 +687,9 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     }
 
     fun onSheetClosed() {
-        requestedAttach?.cancel()
-        requestedAttach = null
+        pageRequested = false
+        pageRequestTimeout?.cancel()
+        pageRequestTimeout = null
         conversationGeneration.incrementAndGet()
         pageContextGeneration.incrementAndGet()
         if (hidingSheetForNewChat) {
@@ -805,11 +807,12 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             attachRequestedPage()
             return
         }
-        requestedAttach?.cancel()
-        requestedAttach = viewModelScope.launch {
+        pageRequested = true
+        pageRequestTimeout?.cancel()
+        pageRequestTimeout = viewModelScope.launch {
             commandChannel.trySend(Command.RequestPageContext)
             delay(PageContextAttachErrors.REQUEST_TIMEOUT)
-            requestedAttach = null
+            // The request stays open, so a page that loads late still attaches and clears this error.
             attachErrors.showUnreadable(_viewState.value.tabId)
         }
     }
@@ -891,10 +894,12 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                     }
                 }
             }
-            requestedAttach?.let {
-                it.cancel()
-                requestedAttach = null
-                attachRequestedPage()
+            if (pageRequested) {
+                pageRequested = false
+                pageRequestTimeout?.cancel()
+                pageRequestTimeout = null
+                // Auto-attach already added the page; adding it again would repeat the attach pixels and the PDF submit.
+                if (newlyAutoAttached) commandChannel.trySend(Command.FocusInput) else attachRequestedPage()
             }
         }
     }
