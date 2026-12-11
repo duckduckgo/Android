@@ -50,6 +50,7 @@ import com.duckduckgo.duckchat.impl.nativeinput.RealNativeInputStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.RealNativeInputErrorStore
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.TEMPORARY_ERROR_DURATION
 import com.duckduckgo.duckchat.impl.nativeinput.footer.imagefailure.ImageAttachmentFailures
 import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
@@ -78,6 +79,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -136,6 +138,14 @@ class AttachmentViewModelTest {
             .thenReturn("Total file size limit exceeded")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceededError, 10))
             .thenReturn("Total file size limit exceeded")
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversation, 2))
+            .thenReturn("Translated file conversation limit")
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooLarge, 5))
+            .thenReturn("Translated file too large")
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPages, 5))
+            .thenReturn("Translated too many pages")
+        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceeded, 5))
+            .thenReturn("Translated total size exceeded")
     }
 
     private val duckChatPixels: DuckChatPixels = mock()
@@ -161,6 +171,7 @@ class AttachmentViewModelTest {
 
     private val selectionJourney: DuckAiSelectionJourneyWideEvent = mock()
     private val simplifiedPromptBox = MutableStateFlow(false)
+    private val errorFooterEnabled = MutableStateFlow(true)
     private val pastedTextEnabled = MutableStateFlow(false)
     private val resetModelForNewChats = FakeFeatureToggleFactory.create(DuckChatFeature::class.java).resetModelForNewChats().apply {
         setRawStoredState(Toggle.State(enable = true))
@@ -169,7 +180,7 @@ class AttachmentViewModelTest {
         whenever(feature.resetModelForNewChats()).thenReturn(resetModelForNewChats)
         val toggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(simplifiedPromptBox) }
         whenever(feature.unifiedToggleInputSimplifiedPromptBox()).thenReturn(toggle)
-        val errorFooterToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(MutableStateFlow(true)) }
+        val errorFooterToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(errorFooterEnabled) }
         whenever(feature.nativeInputErrorFooter()).thenReturn(errorFooterToggle)
         val pastedTextToggle: Toggle = mock<Toggle>().also { whenever(it.enabled()).thenReturn(pastedTextEnabled) }
         whenever(feature.nativeInputPastedText()).thenReturn(pastedTextToggle)
@@ -796,6 +807,50 @@ class AttachmentViewModelTest {
         errorStore.shown(errorScope).test {
             assertEquals(newer, awaitItem())
         }
+    }
+
+    @Test
+    fun whenAnExpiredTemporaryLimitErrorIsReportedAgainAfterADetachThenItDoesNotComeBack() = runTest {
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+        advanceTimeBy(TEMPORARY_ERROR_DURATION.inWholeMilliseconds + 1)
+        viewModel.reportLimitError(null, null)
+
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+
+        errorStore.shown(errorScope).test {
+            assertNull(awaitItem())
+        }
+    }
+
+    @Test
+    fun whenATemporaryLimitErrorClearsAndHappensAgainThenItShowsAgain() = runTest {
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+        advanceTimeBy(TEMPORARY_ERROR_DURATION.inWholeMilliseconds + 1)
+        viewModel.reportLimitError(errorScope, null)
+
+        viewModel.reportLimitError(errorScope, "Selection limit reached", NativeInputError.Lifetime.TEMPORARY)
+
+        errorStore.shown(errorScope).test {
+            assertEquals("Selection limit reached", awaitItem()?.message)
+        }
+    }
+
+    @Test
+    fun whenErrorFooterIsOffThenFileErrorsUseTheTranslatedCopy() = runTest {
+        errorFooterEnabled.value = false
+        val maxBytes = 5L * 1024 * 1024
+        val limits = FileLimits(maxPerConversation = 2, maxFileSizeBytes = maxBytes, maxTotalFileSizeBytes = maxBytes, maxPagesPerFile = 5)
+        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(files = limits))
+        selectDuckAiTab()
+        advanceUntilIdle()
+        limitsHandler.addConversationFilesSent(2)
+        addFiles(aFileAttachment(sizeBytes = maxBytes + 1, pageCount = 6))
+
+        val state = viewModel.attachmentState.value
+        assertEquals("Translated file conversation limit", state.fileLimitError)
+        assertEquals("Translated file too large", state.fileSizeError)
+        assertEquals("Translated too many pages", state.filePageCountError)
+        assertEquals("Translated total size exceeded", state.fileTotalSizeError)
     }
 
     @Test
