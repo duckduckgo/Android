@@ -23,14 +23,11 @@ import com.duckduckgo.app.onboarding.orchestrator.NewUserOnboardingEvent
 import com.duckduckgo.app.onboarding.store.OnboardingStore
 import com.duckduckgo.app.onboarding.ui.page.ComparisonChartConfig
 import com.duckduckgo.app.onboarding.ui.page.OnboardingBackground
-import com.duckduckgo.appbuildconfig.api.AppBuildConfig
-import java.util.Locale
 import javax.inject.Inject
 import com.duckduckgo.mobile.android.R as CommonR
 
 class DialogConfigResolver @Inject constructor(
     private val onboardingStore: OnboardingStore,
-    private val appBuildConfig: AppBuildConfig,
 ) {
 
     fun resolve(
@@ -118,7 +115,7 @@ class DialogConfigResolver @Inject constructor(
             content = ContentConfig.WidgetPrompt(
                 title = TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogTitle),
                 body = TextConfig.Resource(
-                    if (dialog.withDuckAi && isEnglish()) {
+                    if (dialog.withDuckAi) {
                         R.string.preOnboardingWidgetPromptBodyCustomAi
                     } else {
                         R.string.experimentHomeScreenWidgetBottomSheetDialogSubTitle
@@ -353,6 +350,4 @@ class DialogConfigResolver @Inject constructor(
         ),
         body2 = if (isCustomAiFlow) null else TextConfig.Resource(R.string.preOnboardingWelcomeDialogBody2),
     )
-
-    private fun isEnglish(): Boolean = appBuildConfig.deviceLocale.language == Locale.ENGLISH.language
 }

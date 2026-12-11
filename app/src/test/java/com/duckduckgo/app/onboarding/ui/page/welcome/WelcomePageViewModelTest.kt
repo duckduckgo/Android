@@ -164,7 +164,7 @@ class WelcomePageViewModelTest {
     ): WelcomePageViewModel = WelcomePageViewModel(
         orchestrator = orchestrator,
         pendingOnboardingStarter = pendingOnboardingStarter,
-        dialogConfigResolver = DialogConfigResolver(mockOnboardingStore, mockAppBuildConfig),
+        dialogConfigResolver = DialogConfigResolver(mockOnboardingStore),
         shownPixels = mockShownPixels,
         dispatchers = coroutineRule.testDispatcherProvider,
         widgetCapabilities = mockWidgetCapabilities,
