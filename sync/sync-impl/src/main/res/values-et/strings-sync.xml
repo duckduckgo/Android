@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Sync &amp; Backup funktsiooni juurde pääsemiseks avage seade.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup on lukustatud</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Oma paroolide sünkroonimine ja varundamine</string>
-    <string name="syncPromoSubtitlePasswords">Kontot pole vaja. Otsast lõpuni krüptimine tähendab, et keegi peale sinu ei näe sinu paroole, isegi mitte meie.</string>
-
-    <string name="syncPromoTitleBookmarks">Oma järjehoidjate sünkroonimine ja varundamine</string>
-    <string name="syncPromoSubtitleBookmarks">Kontot pole vaja. Otsast lõpuni krüptimine tähendab, et keegi peale sinu ei näe sinu järjehoidjaid, isegi mitte meie.</string>
-
-    <string name="syncPromoPrimaryButton">Sünkroonimise seadistamine</string>
-    <string name="syncPromoSecondaryButton">Ei, aitäh</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Hangi DuckDuckGo teistele seadmetele</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Hangi DuckDuckGo teistesse seadmetesse, et selle seadmega sünkroonida</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Synci lülitamine</string>
     <string name="sync_dialog_switch_account_secondary_button">Loobu</string>
     <string name="sync_dialog_switch_account_description">See seade on juba sünkroonitud, kas soovid kindlasti seda sünkroonida teise varukoopia või seadmega? Vahetamine ei eemalda selle seadmega juba sünkroonitud andmeid.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Järjehoidjate sünkroonimine seadmete vahel</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Peida</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Hangi töölaua brauser</string>
@@ -210,11 +196,19 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">Kuva QR-kood</string>
     <string name="sync_simplified_scanner_camera_tab_label">Skanni QR-kood</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Sisesta kood</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of the tab that opens the camera to scan the QR code shown on another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Skanni</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of the tab where the user pastes a text code copied from another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Sisesta</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of the tab that shows this device&apos;s QR code for another device to scan, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">QR-kood</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Sünkroonimiseks skanni QR-kood</string>
+    <string name="sync_simplified_scanner_camera_header_headline_v2">Skanni QR-kood</string>
     <string name="sync_simplified_scanner_camera_header_body">Ava <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for Desktop</annotation></b>\n<annotation type="gap">\n</annotation>ja mine <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sünkrooni teise seadmega</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ava <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo töölauarakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Ava <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo töölauarakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b> QR-koodi saamiseks.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Ava teine <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo rakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b> QR-koodi saamiseks.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Sain aru</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo vajab juurdepääsu sinu kaamerale.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">QR-koodi skannimiseks on vaja kaamera luba.</string>
@@ -225,6 +219,7 @@
     <string name="sync_simplified_scanner_manual_entry_header_headline">Sisesta sünkroonimiskood</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Ava oma teine <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo rakendus</annotation></b>\n<annotation type="gap">\n</annotation>Vali <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sünkrooni teise seadmega</annotation> › <annotation type="highlight">Kopeeri tekstikood</annotation></string>
     <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ava teine <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo rakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b> ja kopeeri tekstikood.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Ava teine <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo rakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b>, et tekstikood kopeerida, ja kleebi kood allpool.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Näidiskood:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Kleebi sünkroonimiskood</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Kahjuks on kleebitud kood kehtetu.</string>
@@ -232,10 +227,16 @@
     <!-- QR Code screen -->
     <string name="sync_simplified_qr_code_screen_title">QR-kood</string>
     <string name="sync_simplified_qr_code_header_headline">Skanni teisest seadmest</string>
+    <string name="sync_simplified_qr_code_header_headline_v2">Skanni QR-kood teise seadmega</string>
     <string name="sync_simplified_qr_code_header_body">Ava teises seadmes <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>ja mine menüüsse <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sünkrooni teise seadmega</annotation> ja skanni see kood:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Ava teises seadmes <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b> ja skanni see kood:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Ava teine <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo rakendus</annotation></b>\n<annotation type="gap">\n</annotation>mine aadressile <b><annotation type="url">%1$s</annotation></b> ja skanni see kood.</string>
     <string name="sync_simplified_qr_code_copy_button">Kopeeri tekstikood</string>
     <string name="sync_simplified_qr_code_share_button">Jaga</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Button that shares this device&apos;s sync code as text with another app. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Jaga</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Button that copies this device&apos;s sync code as text to the clipboard. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopeeri</string>
     <string name="sync_simplified_qr_code_copied_message">Taastamiskood kopeeritud</string>
 
     <!-- Pairing screen -->
@@ -306,24 +307,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Ava seade, et seadistada Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Pääse ligi oma paroolidele mobiilis ja arvutis.</string>
     <string name="sync_passwords_import_promo_title_label">Pääse ligi oma paroolidele mobiilis ja arvutis.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sünkrooni ja varunda oma paroole mobiilis ja arvutis.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Pääse oma järjehoidjatele ligi nii mobiilis kui ka arvutis.</string>
     <string name="sync_bookmarks_import_promo_title_label">Pääse oma järjehoidjatele ligi nii mobiilis kui ka arvutis.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sünkrooni ja varunda oma järjehoidjad nii mobiilis kui ka arvutis.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sünkrooni ja varunda oma järjehoidjad</string>
     <string name="sync_bookmarks_promo_message">Otspunktkrüpteeritud. Keegi ei näe sinu järjehoidjaid, isegi mitte meie.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Kas sünkroonida järjehoidjad ka sinu töölauarakendusega?</string>
@@ -351,7 +345,6 @@
     <string name="sync_passwords_promo_title">Oma paroolide sünkroonimine ja varundamine</string>
     <string name="sync_passwords_promo_message">Otspunktkrüpteerimine tähendab, et keegi peale sinu ei näe sinu paroole, isegi mitte meie.</string>
     <string name="sync_passwords_promo_primary_button_label">Alusta sünkroonimist</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Kas sünkroonida paroolid ka sinu töölauarakendusega?</string>

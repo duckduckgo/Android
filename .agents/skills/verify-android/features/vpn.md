@@ -34,7 +34,7 @@ Use a dedicated emulator already signed in to a test subscription that includes 
 in Settings. Build and install with `$V build` and `$V install`, then run `$V doctor`. The install preserves app
 data. Avoid `$V reset` after signing in. Provision the subscription before recording. The scenario starts with VPN,
 App Tracking Protection and other VPNs off, and uses the same emulator and network throughout. Web Content
-Debugging is optional for this scenario.
+Debugging is not needed for this scenario.
 
 1. In Settings, confirm VPN reads Off. Run `$V probe one.one.one.one ip 8000` and keep the returned address in
    memory for comparison. This is the VPN-off baseline from a separate Android app.
@@ -116,22 +116,13 @@ notification removed. Completing App Tracking Protection onboarding can leave th
   VPN on after each change.
 - The earlier [App Tracking Protection run inside NetP](app-tracking-protection.md#driving-it-with-verifysh)
   exercised connection and tracker blocking on a signed-in API 34 emulator.
-- On 2026-11-30, the Settings path passed all seven connect, route and disconnect checks on a signed-in
-  Pixel 4 API 30 emulator using build `a2d818ac0e9641c5` from `ce4660dff1`. The run handled Android VPN
-  consent, the incompatible-apps prompt and the disconnect confirmation.
-- On the same date and build, the country-switch proof passed all eight checks on the Pixel 4. Switching from
-  Austria to Belgium updated Connected Location and changed the separate app's egress from `AT` to `BE`.
-  Belgium remained selected when the picker reopened. The proof restored VPN off and **Nearest Available**.
-- On the same date and build, the app-exclusion proof passed all eight checks on the Pixel 4. Verify Probe
-  matched its direct egress with the VPN connected and its protection off, then used VPN egress after being
-  re-enabled and reconnecting. The proof left Verify Probe protected and the VPN off.
-- On the same date and build, the coexistence proof passed all 15 checks on the Pixel 4. Both App Tracking
-  Protection toggles restarted the shared tunnel and Verify Probe still used VPN egress afterward. The ongoing
-  notification changed from VPN-only to combined and back, and the combined notification opened the tracker
-  screen. The proof finished with both protections off and no ongoing VPN notification.
-- On the same date and build, the browser-menu, VPN-only notification and Quick Settings paths passed all six
-  checks on the Pixel 4. The browser menu and notification each opened VPN management. The tile toggled the
-  VPN both ways, confirmed by Android's VPN network and the Settings row. The temporary tile was removed.
+- Driven on a signed-in Pixel 4 API 30 emulator: the Settings path (connect, route, disconnect, including Android
+  VPN consent, the incompatible-apps prompt and the disconnect confirmation); country switch (Connected Location
+  and the separate app's egress follow the pick, which stays selected when the picker reopens); app exclusion;
+  coexistence (both App Tracking Protection toggles restart the shared tunnel, the ongoing notification changes
+  between VPN-only and combined, and the combined one opens the tracker screen); the browser menu, VPN-only
+  notification and Quick Settings tile paths. Restore VPN off and **Nearest Available** after a country switch, and
+  remove a temporary tile.
 - The subscription setup entry was not driven because the test account was already set up. The scheduled reminder
   was not driven because no reminder was posted. The lockdown alert was not driven because the emulator was
   outside Android's always-on lockdown configuration. City selection was not attempted in the country-switch

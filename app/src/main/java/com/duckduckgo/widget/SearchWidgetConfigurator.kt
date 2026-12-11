@@ -21,6 +21,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
+import com.duckduckgo.app.accessibility.AccessibilityScreens
 import com.duckduckgo.app.browser.BrowserActivity
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.mode.SearchWidgetDuckAi
@@ -28,6 +29,7 @@ import com.duckduckgo.app.systemsearch.SystemSearchActivity
 import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.duckchat.api.DuckChat
+import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.voice.api.VoiceSearchAvailability
 import kotlinx.coroutines.withContext
 import logcat.logcat
@@ -59,38 +61,50 @@ class SearchWidgetConfigurator @Inject constructor(
     private val duckChat: DuckChat,
     private val dispatcherProvider: DispatcherProvider,
     private val appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles,
+    private val globalActivityStarter: GlobalActivityStarter,
 ) {
 
     suspend fun populateRemoteViews(
         context: Context,
         remoteViews: RemoteViews,
-        fromFavWidget: Boolean,
-        fromSearchOnlyWidget: Boolean = false,
+        variant: SearchWidgetVariant,
         widgetTheme: WidgetTheme,
     ) {
-        val (voiceSearchEnabled, duckAiEnabled) = withContext(dispatcherProvider.io()) {
-            voiceSearchAvailability.isVoiceSearchAvailable to (duckChat.isEnabled() && duckChat.wasOpenedBefore())
+        val (voiceSearchEnabled, voiceSearchSupported, duckAiEnabled) = withContext(dispatcherProvider.io()) {
+            Triple(
+                voiceSearchAvailability.isVoiceSearchAvailable,
+                voiceSearchAvailability.isVoiceSearchSupported,
+                duckChat.isEnabled() && duckChat.wasOpenedBefore(),
+            )
         }
 
-        logcat { "SearchWidgetConfigurator voiceSearchEnabled=$voiceSearchEnabled, duckAiEnabled=$duckAiEnabled, searchOnly=$fromSearchOnlyWidget" }
+        logcat { "SearchWidgetConfigurator voiceSearchEnabled=$voiceSearchEnabled, duckAiEnabled=$duckAiEnabled, variant=$variant" }
 
-        val showDuckAi = !fromSearchOnlyWidget && duckAiEnabled
+        val showDuckAi = variant.allowsDuckAi && duckAiEnabled
+        val voiceSearchSetupIntent = if (!voiceSearchEnabled && variant.offersVoiceSearchSetup && voiceSearchSupported) {
+            buildVoiceSearchSetupPendingIntent(context)
+        } else {
+            null
+        }
+        val showVoiceSearch = voiceSearchEnabled || voiceSearchSetupIntent != null
         withContext(dispatcherProvider.main()) {
-            remoteViews.setInt(
-                if (fromFavWidget) R.id.widgetSearchBarContainer else R.id.widgetContainer,
-                "setBackgroundResource",
-                resolveSearchBarBackground(
-                    widgetTheme = widgetTheme,
-                    isAddressBarRebrandEnabled = appBrandDesignUpdateToggles.addressBar().isEnabled(),
-                ),
-            )
-            remoteViews.setViewVisibility(R.id.voiceSearch, if (voiceSearchEnabled) View.VISIBLE else View.GONE)
+            variant.backgroundViewId?.let { backgroundViewId ->
+                remoteViews.setInt(
+                    backgroundViewId,
+                    "setBackgroundResource",
+                    resolveSearchBarBackground(
+                        widgetTheme = widgetTheme,
+                        isAddressBarRebrandEnabled = appBrandDesignUpdateToggles.addressBar().isEnabled(),
+                    ),
+                )
+            }
+            remoteViews.setViewVisibility(R.id.voiceSearch, if (showVoiceSearch) View.VISIBLE else View.GONE)
             remoteViews.setViewVisibility(R.id.duckAi, if (showDuckAi) View.VISIBLE else View.GONE)
-            remoteViews.setViewVisibility(R.id.separator, if (voiceSearchEnabled && showDuckAi) View.VISIBLE else View.GONE)
-            remoteViews.setViewVisibility(R.id.search, if (!voiceSearchEnabled && !showDuckAi) View.VISIBLE else View.GONE)
+            remoteViews.setViewVisibility(R.id.separator, if (showVoiceSearch && showDuckAi) View.VISIBLE else View.GONE)
+            remoteViews.setViewVisibility(R.id.search, if (!showVoiceSearch && !showDuckAi) View.VISIBLE else View.GONE)
 
-            if (voiceSearchEnabled) {
-                val pendingIntent = buildVoiceSearchPendingIntent(context, fromFavWidget, fromSearchOnlyWidget)
+            if (showVoiceSearch) {
+                val pendingIntent = voiceSearchSetupIntent ?: buildVoiceSearchPendingIntent(context, variant)
                 remoteViews.setOnClickPendingIntent(R.id.voiceSearch, pendingIntent)
             }
 
@@ -103,21 +117,33 @@ class SearchWidgetConfigurator @Inject constructor(
 
     private fun buildVoiceSearchPendingIntent(
         context: Context,
-        fromFavWidget: Boolean,
-        fromSearchOnlyWidget: Boolean,
+        variant: SearchWidgetVariant,
     ): PendingIntent {
-        val (intent, requestCode) = when {
-            fromFavWidget -> {
+        val (intent, requestCode) = when (variant) {
+            SearchWidgetVariant.SEARCH_AND_FAVORITES -> {
                 SystemSearchActivity.fromFavWidget(context, launchVoice = true) to REQUEST_CODE_SEARCH_WITH_FAV_WIDGET_VOICE_INTENT
             }
-            fromSearchOnlyWidget -> {
+            SearchWidgetVariant.SEARCH_ONLY -> {
                 SystemSearchActivity.fromSearchOnlyWidget(context, launchVoice = true) to REQUEST_CODE_SEARCH_ONLY_WIDGET_VOICE_INTENT
             }
-            else -> {
+            SearchWidgetVariant.SEARCH -> {
                 SystemSearchActivity.fromWidget(context, launchVoice = true) to REQUEST_CODE_SEARCH_WIDGET_VOICE_INTENT
+            }
+            SearchWidgetVariant.SEARCH_BOX -> {
+                SystemSearchActivity.fromWidget(context, launchVoice = true) to REQUEST_CODE_SEARCH_BOX_WIDGET_VOICE_INTENT
             }
         }
         return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun buildVoiceSearchSetupPendingIntent(context: Context): PendingIntent? {
+        val intent = globalActivityStarter.startIntent(context, AccessibilityScreens.HighlightedItem(VOICE_SEARCH_SETTING_ITEM)) ?: return null
+        return PendingIntent.getActivity(
+            context,
+            REQUEST_CODE_SEARCH_BOX_WIDGET_VOICE_SETUP_INTENT,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private fun buildDuckAiPendingIntent(
@@ -138,5 +164,8 @@ class SearchWidgetConfigurator @Inject constructor(
         private const val REQUEST_CODE_SEARCH_WITH_FAV_WIDGET_VOICE_INTENT = 1541
         private const val REQUEST_CODE_SEARCH_ONLY_WIDGET_VOICE_INTENT = 1551
         private const val REQUEST_CODE_WIDGET_DUCK_AI_INTENT = 1561
+        private const val REQUEST_CODE_SEARCH_BOX_WIDGET_VOICE_INTENT = 1571
+        private const val REQUEST_CODE_SEARCH_BOX_WIDGET_VOICE_SETUP_INTENT = 1581
+        private const val VOICE_SEARCH_SETTING_ITEM = "voiceSearch"
     }
 }

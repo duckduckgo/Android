@@ -61,7 +61,7 @@ class RealSyncDeviceAuthenticator @Inject constructor(
         response.toPixelResult()?.let { result ->
             syncPixels.fireSetupAuthenticationResult(result, source)
         }
-        syncSetupWideEvent.onUnifiedDeviceAuthFinished(response.denial)
+        syncSetupWideEvent.onUnifiedDeviceAuthFinished(response)
         return response
     }
 

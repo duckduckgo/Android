@@ -1,7 +1,7 @@
 {
   "name": "Clustal",
   "url": "clustal.org",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "addedDatetime": 1790913600000,
   "optOutUrl": "https://www.clustal.org/privacy-control/",
   "steps": [
@@ -211,5 +211,5 @@
     "maintenanceScan": 120,
     "maxAttempts": -1
   },
-  "removedAt": null
+  "removedAt": 1796300438000
 }

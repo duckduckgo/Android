@@ -416,6 +416,28 @@ class RealContextualNativeInputManagerTest {
     }
 
     @Test
+    fun `when a footer asks for the default model setting then the host callback runs`() {
+        whenever(duckChatInternal.observeNativeChatInputEnabled()).thenReturn(MutableStateFlow(true))
+        val widget = mock<NativeInputModeWidget>()
+        var requests = 0
+        testee.init(
+            tabId = "tab",
+            inputLayout = mockCard().withWidget(widget),
+            jsMessaging = mock(),
+            lifecycleOwner = lifecycleOwner(),
+            chatIdFlow = emptyFlow(),
+            onSearchSubmitted = {},
+            onDefaultModelSettingsRequested = { requests++ },
+        )
+
+        val captor = argumentCaptor<() -> Unit>()
+        verify(widget).onDefaultModelSettingsRequested = captor.capture()
+        captor.firstValue.invoke()
+
+        assertEquals(1, requests)
+    }
+
+    @Test
     fun `when init then widget voice chat click is wired to requested callback`() {
         val enabled = MutableStateFlow(true)
         whenever(duckChatInternal.observeNativeChatInputEnabled()).thenReturn(enabled)

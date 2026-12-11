@@ -1,0 +1,248 @@
+{
+  "name": "Nictusa",
+  "url": "nictusa.com",
+  "version": "0.1.0",
+  "addedDatetime": 1796300522000,
+  "optOutUrl": "https://nictusa.com/privacy-control/",
+  "steps": [
+    {
+      "stepType": "scan",
+      "scanType": "templatedUrl",
+      "actions": [
+        {
+          "_comment": "robots.txt, not a site page: the site's pages send a CSP without 'unsafe-eval', which stops executeScript on Windows. robots.txt sends none and is same-origin, so the script's relative link still works.",
+          "actionType": "navigate",
+          "url": "https://nictusa.com/robots.txt",
+          "id": "f235f5f4-4bbe-4f22-a501-cbc616d7644e"
+        },
+        {
+          "_comment": "Waits out a Cloudflare managed challenge. Keyed on the inline _cf_chl_opt bootstrap and the interstitial title, not on a challenge-platform script src, because healthy nictusa pages carry /cdn-cgi/challenge-platform/scripts/precursor/main.js.",
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//body[not(.//script[contains(., '_cf_chl_opt')]) and not(//title[contains(., 'Just a moment') or contains(., 'Attention Required')])]"
+            }
+          ],
+          "id": "cfc-4e9df9d9-11a2-4b68-821b-5b9a358e6248"
+        },
+        {
+          "actionType": "executeScript",
+          "script": "// Adds a link to nictusa.com's results page for the profile, for the next\n// click action to follow. The site's own search builds\n// /directory/<surname initial>/<first>-<last>/<state>/, and no URL\n// template transform can take the surname's first letter.\n//\n// Called as function (userProfile, root) with the default dataSource,\n// userProfile, and root as robots.txt.\n\n// Slugs a name the way the site's name suggestions do: lowercase, accents\n// stripped, a-z only. \"O'Brien\" becomes \"obrien\", \"García\" becomes \"garcia\".\nfunction slug(name) {\n  return (name || \"\")\n    .normalize(\"NFD\")\n    .replace(/[̀-ͯ]/g, \"\")\n    .toLowerCase()\n    .replace(/[^a-z]/g, \"\");\n}\n\nconst first = slug(userProfile.firstName);\nconst last = slug(userProfile.lastName);\nconst state = (userProfile.state || \"\").toLowerCase();\n\n// Without all three there is no valid URL. Adding no link makes the click\n// fail and name this script's link, rather than searching the wrong page.\nif (first && last && state) {\n  const link = root.createElement(\"a\");\n  link.id = \"ddg-pir-results\";\n  link.textContent = \"results\";\n  link.href = `/directory/${last[0]}/${first}-${last}/${state}/`;\n  (root.body || root.documentElement).appendChild(link);\n}\n",
+          "id": "ca7cfbd1-cef8-4293-878b-17e2cfcaa021"
+        },
+        {
+          "actionType": "click",
+          "elements": [
+            {
+              "type": "button",
+              "selector": "#ddg-pir-results"
+            }
+          ],
+          "id": "03ec2aeb-5675-4e04-a276-7a134bb9db93"
+        },
+        {
+          "_comment": "Waits out a Cloudflare managed challenge. Keyed on the inline _cf_chl_opt bootstrap and the interstitial title, not on a challenge-platform script src, because healthy nictusa pages carry /cdn-cgi/challenge-platform/scripts/precursor/main.js.",
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//body[not(.//script[contains(., '_cf_chl_opt')]) and not(//title[contains(., 'Just a moment') or contains(., 'Attention Required')])]"
+            }
+          ],
+          "id": "cfc-c6ac6b29-859e-4eac-887f-f19dc47aa5cf"
+        },
+        {
+          "_comment": "A state with no listings for the name returns the site's 404 page, which extract reads as no results.",
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//*[@id='search-results-list'] | //h1[contains(text(), 'Page Not Found')]"
+            }
+          ],
+          "id": "9390b7e9-23e8-4820-820e-5365d302dca8"
+        },
+        {
+          "actionType": "extract",
+          "selector": "#search-results-list .name-card",
+          "noResultsSelector": "//h1[contains(text(), 'Page Not Found')]",
+          "profile": {
+            "name": {
+              "selector": ".//h2/a[contains(@class, 'like-h2')]",
+              "beforeText": ","
+            },
+            "age": {
+              "selector": ".//h2/a[contains(@class, 'like-h2')]",
+              "afterText": ","
+            },
+            "addressCityState": {
+              "selector": ".//span[contains(@class, 'person-location')]"
+            },
+            "addressFull": {
+              "selector": ".//div[contains(@class, 'section-title') and contains(@class, 'home-icon')]/following-sibling::div[contains(@class, 'section-flex')]//p"
+            },
+            "phoneList": {
+              "selector": ".//div[contains(@class, 'section-title') and contains(@class, 'phone-icon')]/following-sibling::div[contains(@class, 'section-flex')]//p",
+              "separator": ","
+            },
+            "email": {
+              "selector": ".//div[contains(@class, 'section-title') and contains(@class, 'email-icon')]/following-sibling::div[contains(@class, 'section-flex')]//p"
+            },
+            "relativesList": {
+              "selector": ".//div[contains(@class, 'section-title') and contains(@class, 'relative-icon')]/following-sibling::div[contains(@class, 'section-flex')]//a",
+              "findElements": true
+            },
+            "profileUrl": {
+              "selector": ".//h2/a[contains(@class, 'like-h2')]"
+            }
+          },
+          "id": "835c3c43-a03b-49a1-8454-b51132f7817a"
+        }
+      ]
+    },
+    {
+      "stepType": "optOut",
+      "optOutType": "formOptOut",
+      "actions": [
+        {
+          "actionType": "navigate",
+          "url": "https://nictusa.com/privacy-control/",
+          "id": "8ad8ff5c-b56f-4a0d-b405-feb4a1459972"
+        },
+        {
+          "_comment": "Waits out a Cloudflare managed challenge. Keyed on the inline _cf_chl_opt bootstrap and the interstitial title, not on a challenge-platform script src, because healthy nictusa pages carry /cdn-cgi/challenge-platform/scripts/precursor/main.js.",
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//body[not(.//script[contains(., '_cf_chl_opt')]) and not(//title[contains(., 'Just a moment') or contains(., 'Attention Required')])]"
+            }
+          ],
+          "id": "cfc-a456ff09-9a32-49b4-9b69-846e6c990ab1"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "#removebylink-link"
+            }
+          ],
+          "id": "99923f08-cde8-42a5-9d91-59d9f1ddc42f"
+        },
+        {
+          "actionType": "fillForm",
+          "selector": ".opt-out-form form",
+          "dataSource": "extractedProfile",
+          "elements": [
+            {
+              "type": "profileUrl",
+              "selector": "#removebylink-link"
+            }
+          ],
+          "id": "84371d92-529c-4ba4-b208-9b61ad153ead"
+        },
+        {
+          "actionType": "click",
+          "elements": [
+            {
+              "type": "button",
+              "selector": ".opt-out-form button[type='submit']"
+            }
+          ],
+          "id": "d5fb04e6-c240-4dcc-95ec-9ff8f144f51e"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "#email-address"
+            }
+          ],
+          "id": "f00d74aa-78cb-49d6-9146-c58aa72664b2"
+        },
+        {
+          "actionType": "generateEmail",
+          "id": "39010d6c-406e-4c3b-ad3a-a359ce2e0047"
+        },
+        {
+          "actionType": "fillForm",
+          "selector": ".opt-out-form form",
+          "dataSource": "fetchedEmail",
+          "elements": [
+            {
+              "type": "email",
+              "selector": "#email-address"
+            }
+          ],
+          "id": "5a615e8f-b1a2-4a08-8aeb-999cdad96d47"
+        },
+        {
+          "actionType": "click",
+          "elements": [
+            {
+              "type": "button",
+              "selector": ".opt-out-form button[type='submit']"
+            }
+          ],
+          "id": "2c64dd80-db78-4fe7-ac15-0859d3ffab7f"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": ".opt-out-text"
+            },
+            {
+              "type": "text",
+              "selector": ".opt-out-text",
+              "expect": "has been sent"
+            }
+          ],
+          "id": "073a08c6-c7f7-4454-aa61-a432e931b653"
+        },
+        {
+          "actionType": "emailConfirmation",
+          "pollingTime": 30,
+          "id": "ac479bb7-a31c-47aa-b540-bbb21854723d"
+        },
+        {
+          "_comment": "Waits out a Cloudflare managed challenge. Keyed on the inline _cf_chl_opt bootstrap and the interstitial title, not on a challenge-platform script src, because healthy nictusa pages carry /cdn-cgi/challenge-platform/scripts/precursor/main.js.",
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//body[not(.//script[contains(., '_cf_chl_opt')]) and not(//title[contains(., 'Just a moment') or contains(., 'Attention Required')])]"
+            }
+          ],
+          "id": "cfc-0d7353b1-5d81-4f16-8de3-c239fe55bd39"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": ".opt-out-text"
+            },
+            {
+              "type": "text",
+              "selector": ".opt-out-text",
+              "expect": "has been received"
+            }
+          ],
+          "id": "38e46138-2065-4bf7-af7a-89bbfe77e59b"
+        }
+      ]
+    }
+  ],
+  "schedulingConfig": {
+    "retryError": 48,
+    "confirmOptOutScan": 72,
+    "maintenanceScan": 120,
+    "maxAttempts": -1
+  },
+  "removedAt": null
+}

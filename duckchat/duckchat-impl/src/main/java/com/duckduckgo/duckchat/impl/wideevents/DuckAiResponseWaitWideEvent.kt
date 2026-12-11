@@ -29,14 +29,14 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckAiSessionCallback
 import com.duckduckgo.duckchat.api.DuckAiSessionExitTrigger
 import com.duckduckgo.duckchat.api.DuckChat
-import com.duckduckgo.duckchat.impl.attention.ChatVisibilityEvent
-import com.duckduckgo.duckchat.impl.attention.DuckAiChatVisibility
-import com.duckduckgo.duckchat.impl.attention.PendingResponse
-import com.duckduckgo.duckchat.impl.attention.PendingResponse.ScreenChange
-import com.duckduckgo.duckchat.impl.attention.PendingResponseStatus
-import com.duckduckgo.duckchat.impl.attention.clearedBy
-import com.duckduckgo.duckchat.impl.attention.describedByStatusFrom
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.pendingresponse.ChatVisibilityEvent
+import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiChatVisibility
+import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponse
+import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponse.ScreenChange
+import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponseStatus
+import com.duckduckgo.duckchat.impl.pendingresponse.clearedBy
+import com.duckduckgo.duckchat.impl.pendingresponse.describedByStatusFrom
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoSet
@@ -386,8 +386,7 @@ class DuckAiResponseWaitWideEventImpl @Inject constructor(
     // Native chat history is checked directly, not via DuckChat.isChatHistoryAvailable() to avoid a race condition with its internal cache
     private suspend fun isFeatureDisabled(): Boolean {
         val feature = duckChatFeature.value
-        return !feature.sendDuckAiResponseWaitWideEvent().isEnabled() ||
-            !feature.nativeChatInput().isEnabled() ||
+        return !feature.nativeChatInput().isEnabled() ||
             !feature.nativeDuckAiSidebar().isEnabled() ||
             !feature.self().isEnabled() ||
             !feature.useNativeStorageChatData().isEnabled() ||

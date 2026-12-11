@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Avaa laitteen lukitus käyttääksesi Sync &amp; Backupia.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup lukittu</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Synkronoi ja varmuuskopioi salasanasi</string>
-    <string name="syncPromoSubtitlePasswords">Tiliä ei tarvita. Päästä päähän -salaus tarkoittaa, että sinun lisäksesi kukaan muu ei näe salasanojasi, emme edes me.</string>
-
-    <string name="syncPromoTitleBookmarks">Synkronoi ja varmuuskopioi kirjanmerkkisi</string>
-    <string name="syncPromoSubtitleBookmarks">Tiliä ei tarvita. Päästä päähän -salaus tarkoittaa, että sinun lisäksesi kukaan muu ei näe kirjanmerkkejäsi, emme edes me.</string>
-
-    <string name="syncPromoPrimaryButton">Määritä synkronointi</string>
-    <string name="syncPromoSecondaryButton">Ei kiitos</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Hanki DuckDuckGo toiselle laitteelle</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Hanki DuckDuckGo toiseen laitteeseen synkronoitavaksi tämän laitteen kanssa</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Vaihda synkronointi</string>
     <string name="sync_dialog_switch_account_secondary_button">Peruuta</string>
     <string name="sync_dialog_switch_account_description">Tämä laite on jo synkronoitu. Haluatko varmasti synkronoida sen toisen varmuuskopion tai laitteen kanssa? Vaihtaminen ei poista tähän laitteeseen jo synkronoituja tietoja.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Synkronoi kirjanmerkit laitteidesi välillä</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Piilota</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Hanki pöytäkoneselain</string>
@@ -210,11 +196,19 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">Näytä QR-koodi</string>
     <string name="sync_simplified_scanner_camera_tab_label">Skannaa QR-koodi</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Lisää koodi</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of the tab that opens the camera to scan the QR code shown on another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Skannaa</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of the tab where the user pastes a text code copied from another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Liitä</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of the tab that shows this device&apos;s QR code for another device to scan, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">QR-koodi</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Skannaa QR-koodi synkronointia varten</string>
+    <string name="sync_simplified_scanner_camera_header_headline_v2">Skannaa QR-koodi</string>
     <string name="sync_simplified_scanner_camera_header_body">Avaa <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-työpöytäsovellus</annotation></b>\n<annotation type="gap">\n</annotation>ja siirry kohtaan <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synkronoi toisen laitteen kanssa</annotation></string>
-    <string name="sync_simplified_scanner_camera_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Avaa <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-työpöytäsovellus</annotation></b>\n<annotation type="gap">\n</annotation>siirry osoitteeseen <b><annotation type="url">%1$s</annotation></b></string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Avaa <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-työpöytäsovellus</annotation></b>\n<annotation type="gap">\n</annotation>siirry osoitteeseen <b><annotation type="url">%1$s</annotation></b> saadaksesi QR-koodin.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Avaa toinen <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-sovellus</annotation></b>\n<annotation type="gap">\n</annotation>siirry osoitteeseen <b><annotation type="url">%1$s</annotation></b> saadaksesi QR-koodin.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Selvä</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo tarvitsee kamerasi käyttöoikeuden.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">QR-koodin skannaamiseen tarvitaan kameran käyttöoikeudet.</string>
@@ -225,6 +219,7 @@
     <string name="sync_simplified_scanner_manual_entry_header_headline">Lisää synkronointikoodi</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Avaa toinen <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-sovelluksesi</annotation></b>\n<annotation type="gap">\n</annotation>Siirry kohtaan <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synkronoi toisen laitteen kanssa</annotation> › <annotation type="highlight">Kopioi tekstikoodi</annotation></string>
     <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Avaa toinen <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-sovellus</annotation></b>\n<annotation type="gap">\n</annotation>siirry osoitteeseen <b><annotation type="url">%1$s</annotation></b> ja kopioi tekstikoodi.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Avaa toinen <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-sovellus</annotation></b>\n<annotation type="gap">\n</annotation>siirry osoitteeseen <b><annotation type="url">%1$s</annotation></b> kopioidaksesi tekstikoodin ja liittääksesi sen alla olevaan kenttään.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Esimerkkikoodi:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Liitä synkronointikoodi</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Liittämäsi koodi ei kelpaa.</string>
@@ -232,10 +227,16 @@
     <!-- QR Code screen -->
     <string name="sync_simplified_qr_code_screen_title">QR-koodi</string>
     <string name="sync_simplified_qr_code_header_headline">Skannaa toiselta laitteelta</string>
+    <string name="sync_simplified_qr_code_header_headline_v2">Skannaa QR-koodi toisella laitteella</string>
     <string name="sync_simplified_qr_code_header_body">Avaa toisella laitteella <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>ja siirry kohtaan <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synkronoi toisen laitteen kanssa</annotation> ja skannaa tämä koodi:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Avaa toisella laitteella <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>siirry osoitteeseen <b><annotation type="url">%1$s</annotation></b> ja skannaa tämä koodi:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Avaa toinen <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-sovellus</annotation></b>\n<annotation type="gap">\n</annotation>siirry osoitteeseen <b><annotation type="url">%1$s</annotation></b> ja skannaa tämä koodi.</string>
     <string name="sync_simplified_qr_code_copy_button">Kopioi tekstikoodi</string>
     <string name="sync_simplified_qr_code_share_button">Jaa</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Button that shares this device&apos;s sync code as text with another app. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Jaa</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Button that copies this device&apos;s sync code as text to the clipboard. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopioi</string>
     <string name="sync_simplified_qr_code_copied_message">Palautuskoodi kopioitu</string>
 
     <!-- Pairing screen -->
@@ -306,24 +307,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Avaa laitteen lukitus ja määritä Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Käytä salasanojasi mobiililaitteella ja tietokoneella.</string>
     <string name="sync_passwords_import_promo_title_label">Käytä salasanojasi mobiililaitteella ja tietokoneella.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Aloita synkronointi</string>
-    <string name="sync_passwords_import_promo_title_toggle">Synkronoi ja varmuuskopioi salasanasi mobiililaitteella ja tietokoneella.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Käytä kirjanmerkkejäsi mobiililaitteella ja tietokoneella.</string>
     <string name="sync_bookmarks_import_promo_title_label">Käytä kirjanmerkkejäsi mobiililaitteella ja tietokoneella.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Aloita synkronointi</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Synkronoi ja varmuuskopioi kirjanmerkkisi mobiililaitteella ja tietokoneella.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Synkronoi ja varmuuskopioi kirjanmerkkisi</string>
     <string name="sync_bookmarks_promo_message">Päästä päähän salattu. Kukaan ei voi nähdä kirjanmerkkejäsi, emme edes me.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Aloita synkronointi</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Synkronoidaanko kirjanmerkit myös työpöytäsovelluksesi kanssa?</string>
@@ -351,7 +345,6 @@
     <string name="sync_passwords_promo_title">Synkronoi ja varmuuskopioi salasanasi</string>
     <string name="sync_passwords_promo_message">Päästä päähän -salaus tarkoittaa, että sinun lisäksesi kukaan muu ei näe salasanojasi, emme edes me.</string>
     <string name="sync_passwords_promo_primary_button_label">Aloita synkronointi</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Synkronoitko salasanat myös työpöytäsovelluksesi kanssa?</string>

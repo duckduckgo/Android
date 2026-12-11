@@ -20,7 +20,6 @@ import android.annotation.SuppressLint
 import android.text.Editable
 import android.view.View
 import android.widget.ImageView
-import androidx.annotation.DrawableRes
 import androidx.appcompat.widget.Toolbar
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.postDelayed
@@ -86,6 +85,8 @@ class Omnibar(
         fun onDuckChatButtonPressed(anchor: View)
 
         fun onDuckAISidebarButtonPressed()
+
+        fun onDuckAiBackButtonPressed()
     }
 
     interface FindInPageListener {
@@ -441,9 +442,5 @@ class Omnibar(
 
     fun setMenuHighlighted(highlighted: Boolean) {
         omnibarView.setMenuHighlighted(highlighted)
-    }
-
-    fun configureBrowserMenuIcon(@DrawableRes resId: Int) {
-        omnibarView.setMenuIcon(resId)
     }
 }

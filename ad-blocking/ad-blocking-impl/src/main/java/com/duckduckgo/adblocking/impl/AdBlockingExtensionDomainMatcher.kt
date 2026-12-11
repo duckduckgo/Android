@@ -26,8 +26,9 @@ import dev.zacsweers.metro.SingleIn
 import javax.inject.Inject
 
 /**
- * Single source of truth for the domains the ad-blocking extension operates on. A subdomain
- * match means `youtube.com` also covers `m.youtube.com`, `www.youtube.com`, etc.
+ * Matches the YouTube domains that the ad-blocking menu, contingency message, CTA suppressor and
+ * omnibar animation operate on. A subdomain match means `youtube.com` also covers `m.youtube.com`,
+ * `www.youtube.com`, etc. Injection on the video sites goes through [AdBlockingVideoSites].
  */
 
 interface AdBlockingExtensionDomainMatcher {

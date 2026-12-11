@@ -18,7 +18,7 @@ package com.duckduckgo.pagetranslation.impl.error
 
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadState
 
-enum class TranslationError { OFFLINE, DOWNLOAD_FAILED, NOT_ENOUGH_STORAGE }
+enum class TranslationError { OFFLINE, DOWNLOAD_FAILED, NOT_ENOUGH_STORAGE, TRANSLATION_FAILED, PARTLY_TRANSLATED }
 
 fun LanguagePackDownloadState.Failed.toTranslationError(): TranslationError = when (reason) {
     LanguagePackDownloadState.Failed.Reason.DOWNLOAD_ERROR -> TranslationError.DOWNLOAD_FAILED

@@ -71,4 +71,13 @@ interface TabManagerFeatureFlags {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun newTabTransitions(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun tabSwitcherOpenTransition(): Toggle
+
+    /**
+     * Long-pressing a tab in the tab switcher opens a menu of actions for that tab.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun tabLongPressMenu(): Toggle
 }

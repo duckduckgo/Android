@@ -34,12 +34,8 @@ sealed class ComparisonChartConfig(
         @StringRes val textRes: Int,
     )
 
-    data class Browser(private val isCustomAiCopy: Boolean) : ComparisonChartConfig(
-        titleRes = if (isCustomAiCopy) {
-            R.string.preOnboardingDaxDialog2TitleCustomAi
-        } else {
-            R.string.preOnboardingDaxDialog2Title
-        },
+    data object Browser : ComparisonChartConfig(
+        titleRes = R.string.preOnboardingDaxDialog2TitleCustomAi,
         primaryCtaTextRes = R.string.preOnboardingDaxDialog2Button,
         headerLeftIconRes = CommonR.drawable.ic_chrome,
         headerLeftIconSizeDp = 32f, // the target size is 31.5dp but the icon already has some padding
