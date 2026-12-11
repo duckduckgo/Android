@@ -25,10 +25,10 @@ import org.json.JSONObject
 
 @ContributesRemoteFeature(scope = AppScope::class, featureName = "pageTranslation")
 interface PageTranslationFeature {
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun self(): Toggle
 
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun translation(): Toggle
 }
 
