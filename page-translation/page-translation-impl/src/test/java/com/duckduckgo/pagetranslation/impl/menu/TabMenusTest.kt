@@ -19,6 +19,7 @@ package com.duckduckgo.pagetranslation.impl.menu
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import com.duckduckgo.pagetranslation.impl.session.SessionState
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -152,7 +153,7 @@ class TabMenusTest {
 
         tabMenus.onRowTapped()
 
-        verify(tabTranslation).translate(pair)
+        verify(tabTranslation).translate(pair, TranslationEntry.Menu)
     }
 
     @Test
@@ -161,7 +162,7 @@ class TabMenusTest {
 
         tabMenus.onRowTapped()
 
-        verify(tabTranslation, never()).translate(pair)
+        verify(tabTranslation, never()).translate(pair, TranslationEntry.Menu)
     }
 
     @Test

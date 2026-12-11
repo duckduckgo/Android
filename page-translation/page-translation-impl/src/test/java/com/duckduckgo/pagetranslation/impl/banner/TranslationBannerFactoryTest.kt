@@ -34,7 +34,7 @@ class TranslationBannerFactoryTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val feature = FakeFeatureToggleFactory.create(PageTranslationFeature::class.java)
     private val deviceSupport: PageTranslationDeviceSupport = mock { on { isSupported() } doReturn true }
-    private val factory = TranslationBannerFactory(mock(), mock(), mock(), mock(), feature, deviceSupport)
+    private val factory = TranslationBannerFactory(mock(), mock(), mock(), mock(), feature, deviceSupport, mock())
 
     @Test
     fun whenPageTranslationIsOffThenTheTabGetsAnEmptyViewInsteadOfTheBanner() {

@@ -16,6 +16,8 @@
 
 package com.duckduckgo.pagetranslation.impl.banner
 
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -37,6 +39,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class BannerController(
     private val progressSource: BannerProgressSource,
     private val tabTranslation: TabTranslation,
+    private val pixels: PageTranslationPixels,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
     private val translatedMillis: Long = DEFAULT_TRANSLATED_MILLIS,
     private val fillMillis: Long = DEFAULT_FILL_MILLIS,
@@ -51,12 +54,22 @@ class BannerController(
 
     private val interacting = MutableStateFlow(false)
 
+    private var lastShownDocument: Long? = null
+
     private var filling = false
 
     private var sourceProgress = 0f
 
     fun setOnScreen(value: Boolean) {
         onScreen.value = value
+        recordOfferImpression()
+    }
+
+    private fun recordOfferImpression() {
+        val offer = ((state.value as? BannerState.Showing)?.content as? BannerContent.Offer)?.offer ?: return
+        if (!onScreen.value || offer.document == lastShownDocument) return
+        lastShownDocument = offer.document
+        pixels.offerBannerShown()
     }
 
     /**
@@ -112,7 +125,7 @@ class BannerController(
     fun onTranslate() {
         val content = (state.value as? BannerState.Showing)?.content as? BannerContent.Offer ?: return
         reduce(BannerEvent.Dismiss(Dismissal.Translate))
-        tabTranslation.translate(content.pair)
+        tabTranslation.translate(content.pair, TranslationEntry.Banner)
     }
 
     fun onDismiss(by: Dismissal) {
@@ -127,6 +140,7 @@ class BannerController(
 
     private fun reduce(event: BannerEvent) {
         _state.update { BannerStateMachine.reduce(it, event) }
+        recordOfferImpression()
     }
 
     private companion object {

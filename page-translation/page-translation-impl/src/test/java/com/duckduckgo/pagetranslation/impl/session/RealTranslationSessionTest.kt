@@ -17,6 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.session
 
 import android.webkit.WebView
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.pagetranslation.api.TabContent
@@ -37,6 +38,9 @@ import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.offer.Detection
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferRules
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Downloading
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
 import com.duckduckgo.pagetranslation.impl.session.SessionState.PartlyTranslated
@@ -93,6 +97,7 @@ class RealTranslationSessionTest {
     private val errors = mutableListOf<Pair<TranslationError, LanguagePair>>()
     private val offerRules: TranslationOfferRules = mock()
     private val offers = mutableListOf<TranslationOffer>()
+    private val pixel: Pixel = mock()
     private val session = RealTranslationSession(
         timeOrigin = TIME_ORIGIN,
         messaging = messaging,
@@ -103,6 +108,7 @@ class RealTranslationSessionTest {
         downloadPrompt = downloadPrompt,
         offerRules = offerRules,
         connectivity = connectivity,
+        pixels = PageTranslationPixels(pixel),
         isVisible = isVisible,
         onOffer = { offers += it },
         onStateChanged = { state.value = it },
@@ -113,8 +119,26 @@ class RealTranslationSessionTest {
     )
 
     @Test
+    fun reportTheStartWithAnInstalledPack() = runSessionTest {
+        session.translate(PAIR, TranslationEntry.Banner)
+        runCurrent()
+
+        pixel.verifyCountAndDaily("translate_started", mapOf("entry" to "banner", "downloaded" to "false", "pair" to PAIR.key))
+    }
+
+    @Test
+    fun reportTheStartWhenAPackDownloadIsConfirmed() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+
+        session.translate(PAIR, TranslationEntry.Retry)
+        runCurrent()
+
+        pixel.verifyCountAndDaily("translate_started", mapOf("entry" to "retry", "downloaded" to "true", "pair" to PAIR.key))
+    }
+
+    @Test
     fun reportTheOfferForTheDetectedLanguage() = runSessionTest {
-        val detection = Detection("es", isReliable = true)
+        val detection = Detection.Reliable("es")
         val offer = TranslationOffer.Translate(PAIR, withBanner = false)
         whenever(offerRules.decide(TabContent.WebPage, detection, bannerSuppressed = true)).thenReturn(offer)
 
@@ -132,7 +156,7 @@ class RealTranslationSessionTest {
         runCurrent()
 
         session.end()
-        engine.detection.complete(Detection("es", isReliable = true))
+        engine.detection.complete(Detection.Reliable("es"))
         runCurrent()
 
         assertTrue(offers.isEmpty())
@@ -656,6 +680,7 @@ class RealTranslationSessionTest {
                 downloadPrompt = downloadPrompt,
                 offerRules = offerRules,
                 connectivity = mock { on { isOnline() } doReturn false },
+                pixels = PageTranslationPixels(pixel),
                 appScope = CoroutineScope(io),
                 dispatchers = dispatchers,
             ).create(

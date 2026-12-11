@@ -24,6 +24,7 @@ import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.translate.LanguagePackDownloadPrompt
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -39,6 +40,7 @@ import javax.inject.Inject
 class LanguagePackSheetPresenter @Inject constructor(
     private val attachedWebView: AttachedWebView,
     private val manifestStore: ModelsManifestStore,
+    private val pixels: PageTranslationPixels,
 ) : LanguagePackDownloadPrompt {
     private var pending: PendingAnswer? = null
 
@@ -64,6 +66,7 @@ class LanguagePackSheetPresenter @Inject constructor(
 
         val answer = PendingAnswer(pair).also { pending = it }
         LanguagePackSheetFragment.newInstance(pair, sizeBytes).show(fragmentManager, LanguagePackSheetFragment.TAG)
+        pixels.downloadSheetShown()
         return try {
             answer.confirmed.await()
         } finally {

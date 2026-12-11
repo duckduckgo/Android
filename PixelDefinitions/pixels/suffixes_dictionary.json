@@ -12,6 +12,11 @@
         "description": "Pixel schedule type - d=daily, c=count.",
         "enum": ["d", "c"]
     },
+    "daily_short": {
+        "type": "string",
+        "description": "Pixel schedule type - d=daily.",
+        "enum": ["d"]
+    },
     "count_short": {
         "type": "string",
         "description": "Pixel schedule type - c=count.",
