@@ -38,6 +38,7 @@ dependencies {
     implementation "com.duckduckgo.crashkit:android-crashkit:_"
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.core.ktx
+    implementation Square.okHttp3.okHttp
     implementation AndroidX.room.runtime
     implementation AndroidX.room.rxJava2
     implementation AndroidX.webkit
@@ -52,6 +53,7 @@ dependencies {
     testImplementation AndroidX.test.ext.junit
     testImplementation Testing.junit4
     testImplementation Testing.robolectric
+    testImplementation Square.okHttp3.mockWebServer
 
     ksp project(':codegen-ksp')
 }
