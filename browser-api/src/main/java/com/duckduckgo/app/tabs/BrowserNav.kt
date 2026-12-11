@@ -18,6 +18,7 @@ package com.duckduckgo.app.tabs
 
 import android.content.Context
 import android.content.Intent
+import com.duckduckgo.browsermode.api.BrowserMode
 
 /**
  * Public interface to provide navigation Intents related to browser screen
@@ -29,8 +30,10 @@ interface BrowserNav {
      * @param context used to build the Intent.
      * @param url the URL to open in the new tab.
      * @param sourceTabId When provided, the new tab is anchored to `sourceTabId`, so closing the new tab returns to that tab instead of leaving an orphan tab.
+     * If it isn't in the mode the new tab opens in, the new tab opens without it.
+     * @param mode the mode to open the new tab in. The app switches to it first. Null keeps the current mode. If [mode] is unavailable, no tab opens.
      */
-    fun openInNewTab(context: Context, url: String, sourceTabId: String? = null): Intent
+    fun openInNewTab(context: Context, url: String, sourceTabId: String? = null, mode: BrowserMode? = null): Intent
     fun openInCurrentTab(context: Context, url: String): Intent
 
     /**

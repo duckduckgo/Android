@@ -1,0 +1,260 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.duckduckgo.app.browser
+
+import android.content.Intent
+import android.view.View
+import android.view.Window
+import androidx.fragment.app.FragmentActivity
+import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.Lifecycle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.viewpager2.widget.ViewPager2
+import com.duckduckgo.app.browser.mode.ExternalUrl
+import com.duckduckgo.app.browser.mode.TabBrowserModeLocator
+import com.duckduckgo.app.browser.navigation.AppBrowserNav
+import com.duckduckgo.app.browser.tabs.TabManager
+import com.duckduckgo.app.browser.tabs.adapter.TabPagerAdapter
+import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionCoordinator
+import com.duckduckgo.app.pixels.BrowserModeSwitchSource
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.browsermode.api.BrowserMode.FIRE
+import com.duckduckgo.browsermode.api.BrowserMode.REGULAR
+import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.duckchat.api.DuckAiEntryCallback
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.Mockito.CALLS_REAL_METHODS
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
+import org.mockito.kotlin.whenever
+import org.robolectric.Robolectric
+import org.robolectric.annotation.Config
+
+/**
+ * Runs BrowserActivity's real launch intent handling on a partial mock, as BrowserActivityNewTabTransitionTest does, to check which
+ * browser mode an intent's tab opens in.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [28])
+class BrowserActivityLaunchIntentModeTest {
+    @get:Rule val coroutineRule = CoroutineTestRule()
+
+    private val controller = Robolectric.buildActivity(FragmentActivity::class.java).setup()
+    private val host = controller.get()
+    private val browser: BrowserActivity = mock(defaultAnswer = CALLS_REAL_METHODS)
+    private val viewModel: BrowserViewModel = mock()
+    private val tabManager: TabManager = mock {
+        onBlocking { openNewTab(anyOrNull(), anyOrNull(), any()) } doReturn ADDED
+    }
+    private val tabBrowserModeLocator: TabBrowserModeLocator = mock()
+    private val duckAiEntryCallback: DuckAiEntryCallback = mock()
+    private val coordinator: NewTabTransitionCoordinator = mock()
+    private val adapter: TabPagerAdapter = mock {
+        on { getTabIdAtPosition(any()) } doReturn SHOWN
+    }
+
+    init {
+        doReturn(host.lifecycle).whenever(browser).lifecycle
+        doReturn(mock<Window> { on { decorView } doReturn View(host) }).whenever(browser).window
+        doReturn(mock<FragmentManager>()).whenever(browser).supportFragmentManager
+        browser.swipingTabsFeature = mock { on { isEnabled } doReturn true }
+        browser.tabManager = tabManager
+        browser.tabBrowserModeLocator = tabBrowserModeLocator
+        browser.duckAiEntryCallback = lazyOf(duckAiEntryCallback)
+        browser.emailProtectionLinkVerifier = mock()
+        browser.syncUrlIdentifier = mock()
+        browser.duckChat = mock()
+        browser.currentBrowserMode = REGULAR
+        setField("viewModel\$delegate", lazyOf(viewModel))
+        setField("newTabTransitionCoordinator\$delegate", lazyOf(coordinator))
+        setField("externalLaunchTabIds", mutableSetOf<String>())
+        setField("tabPager\$delegate", lazyOf(ViewPager2(host)))
+        setField("tabPagerAdapter\$delegate", lazyOf(adapter))
+    }
+
+    @After
+    fun tearDown() {
+        if (host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) controller.pause()
+        if (host.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) controller.stop()
+        controller.destroy()
+    }
+
+    @Test
+    fun whenExistingTabIsInCurrentModeThenItIsSelectedWithoutModeSwitch() {
+        givenTabIn(REGULAR)
+
+        launch(openExistingTab())
+
+        verifyBlocking(tabManager) { switchToTab(TAB) }
+        verify(viewModel, never()).switchToMode(any(), any())
+        verify(duckAiEntryCallback).onLaunchIntentHandled()
+    }
+
+    @Test
+    fun whenExistingTabIsInOtherModeThenModeSwitchesAndIntentWaitsForTheRecreatedBrowser() {
+        givenTabIn(FIRE)
+        whenever(viewModel.switchToMode(FIRE, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(true)
+
+        val intent = openExistingTab()
+
+        launch(intent)
+
+        verify(viewModel).switchToMode(FIRE, BrowserModeSwitchSource.OPEN_TAB)
+        assertEquals(PendingModeSwitch(FIRE, PendingAction.ProcessIntent(intent), BrowserModeSwitchSource.OPEN_TAB), getField("pendingModeSwitch"))
+        verifyBlocking(tabManager, never()) { switchToTab(any()) }
+        verify(duckAiEntryCallback, never()).onLaunchIntentHandled()
+    }
+
+    @Test
+    fun whenNoModeHasTheExistingTabThenNothingOpensAndIntentIsHandled() {
+        givenTabIn(null)
+        givenFirstFrameHeldForIntent()
+
+        launch(openExistingTab())
+
+        assertFirstFrameReleasedOnShownTab()
+
+        verifyBlocking(tabManager, never()) { switchToTab(any()) }
+        verify(viewModel, never()).switchToMode(any(), any())
+        verify(duckAiEntryCallback).onLaunchIntentHandled()
+    }
+
+    @Test
+    fun whenExistingTabIsInAnUnavailableModeThenNothingOpensAndIntentIsHandled() {
+        givenTabIn(FIRE)
+        whenever(viewModel.switchToMode(FIRE, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(false)
+
+        launch(openExistingTab())
+
+        verifyBlocking(tabManager, never()) { switchToTab(any()) }
+        verify(duckAiEntryCallback).onLaunchIntentHandled()
+    }
+
+    @Test
+    fun whenNewerIntentArrivesDuringLookupThenLookupResultIsDropped() {
+        val lookup = CompletableDeferred<BrowserMode?>()
+        tabBrowserModeLocator.stub { onBlocking { modeHolding(any(), any()) } doSuspendableAnswer { lookup.await() } }
+        val intent = openExistingTab()
+
+        launch(intent)
+        doReturn(Intent()).whenever(browser).intent
+        lookup.complete(REGULAR)
+
+        verifyBlocking(tabManager, never()) { switchToTab(any()) }
+        verify(duckAiEntryCallback, never()).onLaunchIntentHandled()
+    }
+
+    @Test
+    fun whenNewTabTargetsOtherModeThenModeSwitchesBeforeTheTabOpens() {
+        browser.currentBrowserMode = FIRE
+        whenever(viewModel.switchToMode(REGULAR, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(true)
+
+        launch(AppBrowserNav().openInNewTab(host, URL, mode = REGULAR))
+
+        verify(viewModel).switchToMode(REGULAR, BrowserModeSwitchSource.OPEN_TAB)
+        verifyBlocking(tabManager, never()) { openNewTab(anyOrNull(), anyOrNull(), any()) }
+    }
+
+    @Test
+    fun whenNewTabTargetsCurrentModeThenTabOpensWithoutModeSwitch() {
+        launch(AppBrowserNav().openInNewTab(host, URL, mode = REGULAR))
+
+        verify(viewModel, never()).switchToMode(any(), any())
+        verifyBlocking(tabManager) { openNewTab(anyOrNull(), anyOrNull(), any()) }
+    }
+
+    @Test
+    fun whenNewTabTargetsAnUnavailableModeThenNoTabOpensAndIntentIsHandled() {
+        whenever(viewModel.switchToMode(FIRE, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(false)
+        givenFirstFrameHeldForIntent()
+
+        launch(AppBrowserNav().openInNewTab(host, URL, mode = FIRE))
+
+        assertFirstFrameReleasedOnShownTab()
+
+        verifyBlocking(tabManager, never()) { openNewTab(anyOrNull(), anyOrNull(), any()) }
+        verify(duckAiEntryCallback).onLaunchIntentHandled()
+    }
+
+    @Test
+    fun whenNewTabHasNoTargetModeThenTabOpensInCurrentMode() {
+        browser.currentBrowserMode = FIRE
+
+        launch(AppBrowserNav().openInNewTab(host, URL))
+
+        verify(viewModel, never()).switchToMode(any(), any())
+        verifyBlocking(tabManager) { openNewTab(anyOrNull(), anyOrNull(), any()) }
+    }
+
+    @Test
+    fun whenRegularModeIsRequiredAndSwitchIsRejectedThenIntentStillRunsInCurrentMode() {
+        browser.currentBrowserMode = FIRE
+        whenever(viewModel.switchToMode(REGULAR, BrowserModeSwitchSource.EXTERNAL_LAUNCH)).thenReturn(false)
+
+        launch(BrowserActivity.intent(host, ExternalUrl, queryExtra = URL, interstitialScreen = true))
+
+        verifyBlocking(tabManager) { openNewTab(anyOrNull(), anyOrNull(), any()) }
+    }
+
+    private fun givenTabIn(mode: BrowserMode?) {
+        tabBrowserModeLocator.stub { onBlocking { modeHolding(any(), any()) } doReturn mode }
+    }
+
+    // onNewIntent sets this while the first frame waits for the intent's tab.
+    private fun givenFirstFrameHeldForIntent() {
+        val processing = Class.forName("com.duckduckgo.app.browser.BrowserActivity\$IntentLanding\$Processing")
+        setField("intentLanding", processing.getField("INSTANCE").get(null))
+    }
+
+    private fun assertFirstFrameReleasedOnShownTab() {
+        assertEquals("Landed(tabId=$SHOWN)", getField("intentLanding").toString())
+    }
+
+    private fun openExistingTab(): Intent = AppBrowserNav().openExistingTab(host, TAB)
+
+    private fun launch(intent: Intent) {
+        doReturn(intent).whenever(browser).intent
+        BrowserActivity::class.java.getDeclaredMethod("launchNewSearchOrQuery", Intent::class.java).apply { isAccessible = true }
+            .invoke(browser, intent)
+    }
+
+    private fun setField(name: String, value: Any?) {
+        BrowserActivity::class.java.getDeclaredField(name).apply { isAccessible = true }.set(browser, value)
+    }
+
+    private fun getField(name: String): Any? =
+        BrowserActivity::class.java.getDeclaredField(name).apply { isAccessible = true }.get(browser)
+
+    private companion object {
+        const val SHOWN = "shown"
+        const val TAB = "tab"
+        const val ADDED = "added"
+        const val URL = "https://example.com"
+    }
+}
