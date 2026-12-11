@@ -123,7 +123,7 @@ class RealTranslationEngineTest {
 
         val result = call { engine.translate(ES_EN, listOf(plain("hola"), plain("adiós")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf("hola [es-en]", "adiós [es-en]")), result)
+        assertEquals(BatchTranslation.Translated(listOf("hola [es-en]", "adiós [es-en]"), EngineTemperature.Cold), result)
         val spec = library.loadedSpecs.single()
         val packDirectory = directories.getPackDirectory(ES_EN)
         assertEquals("es", spec.sourceLang)
@@ -161,7 +161,11 @@ class RealTranslationEngineTest {
     fun keepTheLoadedModelForTheSamePair() = runEngineTest {
         install(ES_EN)
 
-        repeat(3) { call { engine.translate(ES_EN, listOf(plain("hola")), visible) } }
+        val first = call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        val again = call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+
+        assertEquals(BatchTranslation.Translated(listOf("hola [es-en]"), EngineTemperature.Cold), first)
+        assertEquals(BatchTranslation.Translated(listOf("hola [es-en]"), EngineTemperature.Warm), again)
 
         assertEquals(1, library.loadedSpecs.size)
         assertEquals(listOf(false), library.translators.map { it.isClosed })
@@ -175,7 +179,7 @@ class RealTranslationEngineTest {
         call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
         val result = call { engine.translate(DE_EN, listOf(plain("hallo")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf("hallo [de-en]")), result)
+        assertEquals(BatchTranslation.Translated(listOf("hallo [de-en]"), EngineTemperature.Cold), result)
         assertEquals(listOf(true, false), library.translators.map { it.isClosed })
     }
 
@@ -253,7 +257,12 @@ class RealTranslationEngineTest {
         val packDirectory = directories.getPackDirectory(ES_EN)
         packDirectory.setLastModified(packDirectory.lastModified() + 1000)
 
-        assertEquals(BatchTranslation.Translated(listOf("hola [es-en]")), call { engine.translate(ES_EN, listOf(plain("hola")), visible) })
+        assertEquals(
+            BatchTranslation.Translated(listOf("hola [es-en]"), EngineTemperature.Cold),
+            call {
+                engine.translate(ES_EN, listOf(plain("hola")), visible)
+            },
+        )
     }
 
     @Test
@@ -262,7 +271,7 @@ class RealTranslationEngineTest {
 
         val result = call { engine.translate(ES_EN, listOf(html("<b>uno</b>"), plain("dos"), html("<i>tres</i>")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf("tree(<b>uno</b>)", "dos [es-en]", "tree(<i>tres</i>)")), result)
+        assertEquals(BatchTranslation.Translated(listOf("tree(<b>uno</b>)", "dos [es-en]", "tree(<i>tres</i>)"), EngineTemperature.Cold), result)
     }
 
     @Test
@@ -271,7 +280,7 @@ class RealTranslationEngineTest {
 
         val result = call { engine.translate(ES_EN, listOf(html(MALFORMED_OUTPUT), html("<b>uno</b>")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf(null, "tree(<b>uno</b>)")), result)
+        assertEquals(BatchTranslation.Translated(listOf(null, "tree(<b>uno</b>)"), EngineTemperature.Cold), result)
     }
 
     @Test
@@ -280,7 +289,7 @@ class RealTranslationEngineTest {
 
         val result = call { engine.translate(ES_EN, listOf(html("<b>uno</b>"), html(FAILING_INPUT), html("<i>dos</i>")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf("tree(<b>uno</b>)", null, "tree(<i>dos</i>)")), result)
+        assertEquals(BatchTranslation.Translated(listOf("tree(<b>uno</b>)", null, "tree(<i>dos</i>)"), EngineTemperature.Cold), result)
     }
 
     @Test
@@ -363,7 +372,7 @@ class RealTranslationEngineTest {
 
         val result = call { engine.translate(ES_EN, listOf(plain("adiós")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf("adiós [es-en]")), result)
+        assertEquals(BatchTranslation.Translated(listOf("adiós [es-en]"), EngineTemperature.Cold), result)
         assertEquals(listOf(true, false), library.translators.map { it.isClosed })
     }
 

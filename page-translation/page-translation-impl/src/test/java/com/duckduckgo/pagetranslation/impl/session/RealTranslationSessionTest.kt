@@ -22,6 +22,7 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
+import com.duckduckgo.pagetranslation.impl.engine.EngineTemperature
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.error.Connectivity
@@ -38,6 +39,7 @@ import com.duckduckgo.pagetranslation.impl.messaging.UnitTranslation
 import com.duckduckgo.pagetranslation.impl.offer.Detection
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOfferRules
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
@@ -63,6 +65,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
@@ -74,6 +77,8 @@ import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 class RealTranslationSessionTest {
     @get:Rule
@@ -81,6 +86,7 @@ class RealTranslationSessionTest {
 
     private val messaging = FakePageTranslationMessaging()
     private val engine = FakeTranslationEngine()
+    private val clock = TestTimeSource()
     private val isVisible = MutableStateFlow(true)
     private val state = MutableStateFlow<SessionState>(Idle)
     private val failures = mutableListOf<TranslationFailure>()
@@ -116,6 +122,7 @@ class RealTranslationSessionTest {
         onError = { error, pair -> errors += error to pair },
         scope = CoroutineScope(coroutineRule.testDispatcher),
         io = coroutineRule.testDispatcher,
+        timeSource = clock,
     )
 
     @Test
@@ -219,6 +226,45 @@ class RealTranslationSessionTest {
     }
 
     @Test
+    fun timeTheViewportAndTheWholePageFromWhenThePackIsReady() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, "b"))
+        messaging.applyReply = {
+            clock += if (it.single().id == 0) 2.seconds else 8.seconds
+            PageReply.Replied(1)
+        }
+
+        translate()
+        clock += 35.seconds
+        downloadStates.value = LanguagePackDownloadState.Downloaded
+        runCurrent()
+
+        verify(pixel).enqueueFire(
+            PageTranslationPixelNames.VIEWPORT_TRANSLATED,
+            mapOf("pair" to PAIR.key, "duration" to "2-3", "engine" to "cold", "units" to "0-100"),
+        )
+        verify(pixel).enqueueFire(
+            PageTranslationPixelNames.PAGE_TRANSLATED,
+            mapOf("pair" to PAIR.key, "duration" to "10-20", "engine" to "cold", "units" to "0-100", "coverage" to "100"),
+        )
+    }
+
+    @Test
+    fun reportTheWholePageUnitsWithTheViewport() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true)) + List(150) { createPlainUnit(it + 1, "b") }
+        messaging.applyReply = { PageReply.Replied(it.size) }
+
+        translate()
+
+        verify(pixel).enqueueFire(
+            org.mockito.kotlin.eq(PageTranslationPixelNames.VIEWPORT_TRANSLATED),
+            org.mockito.kotlin.argThat { get("units") == "100-500" },
+            any(),
+            any(),
+        )
+    }
+
+    @Test
     fun reportTranslatedWhenThePageWritesFewerUnitsThanTheBatch() = runSessionTest {
         messaging.units = listOf(createPlainUnit(0, "a", vp = true), createPlainUnit(1, "b", vp = true))
         messaging.applyReply = { PageReply.Replied(1) }
@@ -226,6 +272,23 @@ class RealTranslationSessionTest {
         translate()
 
         assertEquals(Translated, state.value)
+        verify(pixel).enqueueFire(
+            PageTranslationPixelNames.PAGE_TRANSLATED,
+            mapOf("pair" to PAIR.key, "duration" to "0-5", "engine" to "cold", "units" to "0-100", "coverage" to "0-90"),
+        )
+    }
+
+    @Test
+    fun reportPartialCoverageWhenThePageWritesExactlyNinetyPercent() = runSessionTest {
+        messaging.units = List(10) { createPlainUnit(it, "word", vp = true) }
+        messaging.applyReply = { PageReply.Replied(9) }
+
+        translate()
+
+        verify(pixel).enqueueFire(
+            PageTranslationPixelNames.PAGE_TRANSLATED,
+            mapOf("pair" to PAIR.key, "duration" to "0-5", "engine" to "cold", "units" to "0-100", "coverage" to "90-100"),
+        )
     }
 
     @Test
@@ -307,6 +370,8 @@ class RealTranslationSessionTest {
         translate()
 
         assertTrue(failures.isEmpty())
+        verify(pixel, never()).enqueueFire(org.mockito.kotlin.eq(PageTranslationPixelNames.VIEWPORT_TRANSLATED), any(), any(), any())
+        verify(pixel, never()).enqueueFire(org.mockito.kotlin.eq(PageTranslationPixelNames.PAGE_TRANSLATED), any(), any(), any())
         assertTrue(states.filterIsInstance<Translating>().none { it.progress.isNaN() })
         assertEquals(Idle, state.value)
     }
@@ -790,7 +855,7 @@ class RealTranslationSessionTest {
             translatedTexts += units.map { it.text }
             if (units.any { it.text == FAILING || it.text in failingTexts }) return BatchTranslation.Failed
 
-            return BatchTranslation.Translated(units.map { if (it.text == UNTRANSLATABLE) null else it.text.uppercase() })
+            return BatchTranslation.Translated(units.map { if (it.text == UNTRANSLATABLE) null else it.text.uppercase() }, EngineTemperature.Cold)
         }
 
         override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean) = error("unused")
