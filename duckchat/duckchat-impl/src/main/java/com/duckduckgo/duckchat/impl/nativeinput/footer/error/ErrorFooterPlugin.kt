@@ -66,9 +66,9 @@ class ErrorFooterPlugin @Inject constructor(
 
         val state = combine(
             duckChatFeature.nativeInputErrorFooter().enabled(),
-            hostContext.map { it.isDuckAiSelected }.distinctUntilChanged(),
+            hostContext.map { it.isDuckAiSelected && !it.isEditing }.distinctUntilChanged(),
             error,
-        ) { enabled, isDuckAiSelected, shown -> shown.takeIf { enabled && isDuckAiSelected } }
+        ) { enabled, showsFooters, shown -> shown.takeIf { enabled && showsFooters } }
             .distinctUntilChanged()
             .onEach { shown -> shown?.let { footerView.render(it.message) } }
             .map { shown ->
