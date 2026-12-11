@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1074,6 +1075,63 @@ class DuckChatContextualWebViewViewModelTest {
         assertTrue(testee.viewState.value.showContext)
         verify(duckChatPixels).reportContextualPageContextAutoAttached()
         verify(duckChatPixels, never()).reportContextualPageContextManuallyAttachedNative()
+    }
+
+    @Test
+    fun `web composer page request waits for a page still loading`() = runTest {
+        testee.onSheetOpened("tab-1")
+        val request = coroutineRule.testScope.launch {
+            testee.awaitPageForJsCall(RealDuckChatJSHelper.METHOD_GET_PAGE_CONTEXT, JSONObject().put("reason", "userAction"))
+        }
+
+        coroutineRule.testScope.testScheduler.advanceTimeBy(1_000)
+        assertFalse(request.isCompleted)
+        testee.onPageContextReceived("tab-1", serializedPageData)
+        coroutineRule.testScope.testScheduler.runCurrent()
+
+        assertTrue(request.isCompleted)
+        assertEquals(serializedPageData, testee.currentPageContext)
+    }
+
+    @Test
+    fun `web composer page request stops waiting after the timeout`() = runTest {
+        testee.onSheetOpened("tab-1")
+        val request = coroutineRule.testScope.launch {
+            testee.awaitPageForJsCall(RealDuckChatJSHelper.METHOD_GET_PAGE_CONTEXT, JSONObject().put("reason", "userAction"))
+        }
+
+        coroutineRule.testScope.testScheduler.advanceTimeBy(4_999)
+        assertFalse(request.isCompleted)
+        coroutineRule.testScope.testScheduler.advanceTimeBy(2)
+
+        assertTrue(request.isCompleted)
+    }
+
+    @Test
+    fun `web composer init request does not wait for a page`() = runTest {
+        testee.onSheetOpened("tab-1")
+        val request = coroutineRule.testScope.launch {
+            testee.awaitPageForJsCall(RealDuckChatJSHelper.METHOD_GET_PAGE_CONTEXT, JSONObject().put("reason", "init"))
+        }
+
+        coroutineRule.testScope.testScheduler.runCurrent()
+
+        assertTrue(request.isCompleted)
+    }
+
+    @Test
+    fun `web composer page request on a PDF does not wait`() = runTest {
+        whenever(pdfPageContextResolver.getMetadata("tab-1")).thenReturn(
+            DuckAiPdfMetadata("document.pdf", "https://example.com/document.pdf", DuckAiPdfMetadata.Availability.AVAILABLE),
+        )
+        testee.onSheetOpened("tab-1")
+        val request = coroutineRule.testScope.launch {
+            testee.awaitPageForJsCall(RealDuckChatJSHelper.METHOD_GET_PAGE_CONTEXT, JSONObject().put("reason", "userAction"))
+        }
+
+        coroutineRule.testScope.testScheduler.runCurrent()
+
+        assertTrue(request.isCompleted)
     }
 
     @Test

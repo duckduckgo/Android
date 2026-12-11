@@ -55,6 +55,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -63,6 +64,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.logcat
 import org.json.JSONArray
 import org.json.JSONException
@@ -135,11 +137,14 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     private fun isConversationCurrent(request: PageContextRequest): Boolean =
         request.tabId == _viewState.value.tabId && request.conversation == conversationGeneration.get()
 
+    private val currentPage = MutableStateFlow("")
+
     var currentPageContext: String
         get() = pageContextState.currentPage
         set(value) {
             if (pageContextState.currentPage != value) pageContextGeneration.incrementAndGet()
             pageContextState = pageContextState.copy(currentPage = value)
+            currentPage.value = value
         }
 
     // Chat id currently shown in the contextual webview, derived from the URL query param.
@@ -902,6 +907,18 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                 if (newlyAutoAttached) commandChannel.trySend(Command.FocusInput) else attachRequestedPage()
             }
         }
+    }
+
+    // Like the native sheet, a user's request waits for a page still loading instead of failing at once.
+    suspend fun awaitPageForJsCall(
+        method: String,
+        data: JSONObject?,
+    ) {
+        val reason = data?.optString(RealDuckChatJSHelper.REASON) ?: RealDuckChatJSHelper.REASON_USER_ACTION
+        if (method != RealDuckChatJSHelper.METHOD_GET_PAGE_CONTEXT || reason != RealDuckChatJSHelper.REASON_USER_ACTION) return
+        if (currentPage.value.isNotEmpty()) return
+        if (pdfPageContextResolver.getMetadata(_viewState.value.tabId) != null) return
+        withTimeoutOrNull(PageContextAttachErrors.REQUEST_TIMEOUT) { currentPage.first { it.isNotEmpty() } }
     }
 
     fun handleJSCall(method: String): Boolean {
