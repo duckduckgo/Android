@@ -96,20 +96,18 @@ internal fun DaxButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val sidePadding = dimensionResource(dimensions.sidePaddingRes)
-    val heightModifier = if (dimensions.hasFlexibleHeight) {
-        Modifier.padding(vertical = dimensions.touchInset)
-    } else {
-        Modifier.height(dimensions.minHeight)
-    }
-    val minimumInteractiveSize = if (dimensions.hasFlexibleHeight) Dp.Unspecified else LocalMinimumInteractiveComponentSize.current
 
     CompositionLocalProvider(
         LocalRippleConfiguration provides null,
-        LocalMinimumInteractiveComponentSize provides minimumInteractiveSize,
+        // The vertical insets already provide the touch target, so Material must not pad the surface up to 48dp.
+        LocalMinimumInteractiveComponentSize provides Dp.Unspecified,
     ) {
         Surface(
             onClick = onClick,
-            modifier = modifier.then(heightModifier).semantics { role = Role.Button },
+            modifier = modifier
+                .padding(vertical = dimensions.verticalInset)
+                .heightIn(min = dimensions.minHeight)
+                .semantics { role = Role.Button },
             enabled = enabled,
             shape = DuckDuckGoTheme.shapes.medium,
             color = if (enabled) colors.containerColor else colors.disabledContainerColor,
@@ -118,8 +116,9 @@ internal fun DaxButton(
             interactionSource = interactionSource,
         ) {
             Box(
-                modifier = Modifier.defaultMinSize(minWidth = ButtonDefaults.MinWidth, minHeight = dimensions.minHeight),
+                modifier = Modifier.defaultMinSize(minWidth = MinButtonWidth),
                 contentAlignment = Alignment.Center,
+                propagateMinConstraints = true,
             ) {
                 DaxRippleLayer(interactionSource, rippleConfiguration, Modifier.matchParentSize())
                 Row(
@@ -241,30 +240,37 @@ enum class DaxButtonSize {
     Large,
 }
 
+/**
+ * The XML buttons are 88dp wide at minimum, a size the AppCompat `Button` imposes.
+ */
+private val MinButtonWidth = 88.dp
+
+/**
+ * Sizes of a button. [minHeight] is the drawn height of a button with a one line label and [verticalInset] the transparent space above and
+ * below it, which mirrors the `MaterialButton` `insetTop` and `insetBottom` of the XML buttons. The laid out height is
+ * `minHeight + 2 * verticalInset`, and the pill grows past [minHeight] when its label wraps. [verticalPadding] is the space between the pill
+ * edge and the label.
+ */
 @Immutable
 internal data class DaxButtonDimensions(
     val minHeight: Dp,
+    val verticalInset: Dp,
     @param:DimenRes val sidePaddingRes: Int,
-    val iconSize: Dp,
     val verticalPadding: Dp = 0.dp,
-    val hasFlexibleHeight: Boolean = false,
 ) {
-    // A fixed inset rather than a minimum size, so the space around the button stays the same when a wrapped label grows it past 48dp.
-    val touchInset: Dp get() = ((MinTouchTarget - minHeight) / 2).coerceAtLeast(0.dp)
-
     companion object {
-        private val MinTouchTarget = 48.dp
-
         fun standard(size: DaxButtonSize): DaxButtonDimensions = when (size) {
             DaxButtonSize.Small -> DaxButtonDimensions(
                 minHeight = 36.dp,
+                verticalInset = 6.dp,
                 sidePaddingRes = R.dimen.buttonSmallSidePadding,
-                iconSize = 16.dp,
+                verticalPadding = 2.dp,
             )
             DaxButtonSize.Large -> DaxButtonDimensions(
                 minHeight = 48.dp,
+                verticalInset = 6.dp,
                 sidePaddingRes = R.dimen.buttonLargeSidePadding,
-                iconSize = 24.dp,
+                verticalPadding = 8.dp,
             )
         }
     }

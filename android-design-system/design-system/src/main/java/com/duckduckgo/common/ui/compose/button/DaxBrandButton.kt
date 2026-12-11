@@ -148,8 +148,8 @@ private object DaxBrandButtonDefaults {
     fun dimensions(size: DaxButtonSize): DaxButtonDimensions {
         val standard = DaxButtonDimensions.standard(size)
         return when (size) {
-            DaxButtonSize.Small -> standard.copy(hasFlexibleHeight = true, minHeight = 40.dp, verticalPadding = 6.dp)
-            DaxButtonSize.Large -> standard.copy(hasFlexibleHeight = true, minHeight = 56.dp, verticalPadding = 12.dp)
+            DaxButtonSize.Small -> standard.copy(minHeight = 40.dp, verticalInset = 4.dp, verticalPadding = 6.dp)
+            DaxButtonSize.Large -> standard.copy(minHeight = 56.dp, verticalInset = 6.dp, verticalPadding = 12.dp)
         }
     }
 
