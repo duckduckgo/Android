@@ -15,10 +15,13 @@
   ~ limitations under the License.
   -->
 
-<resources>
-    <color name="searchBoxWidgetLogoTone1">@color/pondwater100</color>
-    <color name="searchBoxWidgetLogoTone2">@color/pondwater80</color>
-    <color name="searchBoxWidgetLogoTone3">@color/pondwater60</color>
-    <color name="searchBoxWidgetLogoTone4">@color/pondwater30</color>
-    <color name="searchBoxWidgetLogoTone5">@color/pondwater0</color>
-</resources>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@color/searchWidgetSearchBarTrailingIconColor"
+        android:fillType="evenOdd"
+        android:pathData="M10.5,2a8.5,8.5 0,1 0,5.457 15.017l4.764,4.764a0.75,0.75 0,0 0,1.06 -1.06l-4.763,-4.764A8.5,8.5 0,0 0,10.5 2ZM3.5,10.5a7,7 0,1 1,14 0,7 7,0 0,1 -14,0Z" />
+</vector>

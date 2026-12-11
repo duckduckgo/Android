@@ -15,10 +15,16 @@
   ~ limitations under the License.
   -->
 
-<resources>
-    <color name="searchBoxWidgetLogoTone1">@color/pondwater100</color>
-    <color name="searchBoxWidgetLogoTone2">@color/pondwater80</color>
-    <color name="searchBoxWidgetLogoTone3">@color/pondwater50</color>
-    <color name="searchBoxWidgetLogoTone4">@color/pondwater30</color>
-    <color name="searchBoxWidgetLogoTone5">@color/pondwater0</color>
-</resources>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:ignore="DeprecatedWidgetInXml, UselessParent">
+
+    <include
+        layout="@layout/search_box_widget_pill"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center_vertical" />
+
+</FrameLayout>
