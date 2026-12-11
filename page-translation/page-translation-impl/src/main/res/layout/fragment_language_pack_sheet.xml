@@ -28,6 +28,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/keyline_4"
                 android:gravity="center"
+                android:text="@string/pageTranslationDownloadSheetTitleLanguagePack"
                 app:typography="h2" />
 
             <com.duckduckgo.common.ui.view.text.DaxTextView
@@ -36,6 +37,16 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/keyline_1"
                 android:gravity="center"
+                android:text="@string/pageTranslationDownloadSheetDescriptionThisLanguage"
+                app:textType="secondary"
+                app:typography="body1" />
+
+            <com.duckduckgo.common.ui.view.text.DaxTextView
+                android:id="@+id/languagePackSheetLanguage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/keyline_2"
+                android:gravity="center"
                 app:textType="secondary"
                 app:typography="body1" />
 
@@ -43,7 +54,6 @@
                 android:id="@+id/languagePackSheetSize"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/keyline_2"
                 android:gravity="center"
                 app:textType="secondary"
                 app:typography="body1" />

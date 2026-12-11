@@ -32,7 +32,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/keyline_1"
             android:gravity="center"
-            android:text="@string/pageTranslationSettingsDescription"
+            android:text="@string/pageTranslationSettingsDescriptionAccuracy"
             app:textType="secondary"
             app:typography="body2" />
     </LinearLayout>

@@ -23,21 +23,29 @@
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Pyydä sivujen kääntämistä</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Kielipaketit</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Yhtään kielipakettia ei ole vielä ladattu</string>
-    <string name="pageTranslationDeleteLanguagePackDialogTitle" instruction="Confirmation dialog title. Placeholder is a language name, e.g. Spanish">Poistetaanko %1$s-kielipaketti?</string>
+    <string name="pageTranslationSettingsPackOptions" instruction="Accessibility label of the button that opens the options for a downloaded language pack">Kielipaketin asetukset</string>
 
     <!-- Translate prompt -->
     <string name="pageTranslationPromptTitle">Käännetäänkö tämä sivu?</string>
-    <string name="pageTranslationPromptLanguages" instruction="Subtitle of the translate prompt. First placeholder is the page language, second is the target language, e.g. Spanish to English">Kielestä %1$s kielelle %2$s</string>
     <string name="pageTranslationPromptTranslateButton" instruction="Button that translates the current web page">Käännä</string>
+    <string name="pageTranslationBannerDismissAction" instruction="Accessibility action that closes the translation banner">Hylkää</string>
+
+    <!-- Translation progress banner -->
+    <string name="pageTranslationProgressDownloadingTitle" instruction="Title of the translation banner while the language pack needed to translate the page downloads">Ladataan kielipakettia…</string>
+    <string name="pageTranslationProgressDownloadingSubtitle" instruction="Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. First placeholder is the languages, second is the size of the download">%1$s, %2$s</string>
+    <string name="pageTranslationProgressTranslatingTitle">Käännetään sivua…</string>
+    <string name="pageTranslationProgressTranslatedTitle">Sivu käännetty</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitle" instruction="Placeholder is a language name, e.g. Spanish">Ladataanko %1$s-kielipaketti?</string>
-    <string name="pageTranslationDownloadSheetDescription" instruction="Placeholder is a language name, e.g. Spanish">Tämän kertaluonteisen latauksen avulla voit kääntää sivuja kielestä %1$s yksityisesti laitteellasi.</string>
+    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Ladataanko kielipaketti?</string>
+    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Tämän kertaluonteisen latauksen avulla voit kääntää tällä kielellä olevia sivuja yksityisesti laitteellasi.</string>
+    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Kieli: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Latauskoko: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Lataa ja käännä</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item. Placeholder is the target language name, e.g. English">Käännä sivu kielelle %1$s</string>
+    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Käännä sivu (%1$s)</string>
+    <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Käännetään</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Näytä alkuperäinen sivu</string>
 
     <!-- Snackbars -->
@@ -46,4 +54,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Yritä uudelleen</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Ei riittävästi tallennustilaa. Vapauta tilaa ja yritä uudelleen.</string>
     <string name="pageTranslationLanguagePackOffline">Siirry verkkoon lataamaan kielipaketti</string>
+
+    <!-- Download notification -->
+    <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Kielipakettien lataukset</string>
+    <string name="pageTranslationDownloadNotificationTitle" instruction="Title of the notification shown while a language pack downloads in the background">Ladataan kielipakettia</string>
 </resources>
