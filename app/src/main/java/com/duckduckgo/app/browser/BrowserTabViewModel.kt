@@ -652,6 +652,7 @@ class BrowserTabViewModel @Inject constructor(
     private val suggestQueryTimingProvider: SuggestQueryTimingProvider,
     private val youTubeShortcutPrompt: YouTubeShortcutPrompt,
     private val duckAiAskActions: DuckAiAskActions,
+    private val warningPageCallbackGuardFeature: WarningPageCallbackGuardFeature,
 ) : ViewModel(),
     WebViewClientListener,
     EditSavedSiteListener,
@@ -3054,6 +3055,9 @@ class BrowserTabViewModel @Inject constructor(
         }
     }
 
+    fun isNewTabPageShowing(viewState: BrowserViewState): Boolean =
+        if (warningPageCallbackGuardFeature.self().isEnabled()) viewState.isNewTabPageShowing else !viewState.browserShowing
+
     override fun pageStarted(
         webViewNavigationState: WebViewNavigationState,
         activeExperiments: List<Toggle>,
@@ -3061,7 +3065,7 @@ class BrowserTabViewModel @Inject constructor(
         // A reload or a new page ends a Duck.ai chat in this tab, so its waiting tool calls must not run.
         duckChatJSHelper.cancelPendingClientToolCalls(tabId, contextual = false)
         val viewState = currentBrowserViewState()
-        if (viewState.isNewTabPageShowing) return
+        if (isNewTabPageShowing(viewState)) return
         if (viewState.maliciousSiteBlocked && !maliciousSiteVisitAccepted) return
 
         this.activeExperiments = activeExperiments

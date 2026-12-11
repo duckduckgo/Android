@@ -795,6 +795,7 @@ class BrowserTabViewModelTest {
     private val fakeNewTabReturnHatchFeature = FakeFeatureToggleFactory.create(NewTabReturnHatchFeature::class.java)
     private val mockDesktopModeSettings: DesktopModeSettings = mock()
     private val fakeRememberDesktopModeFeature = FakeFeatureToggleFactory.create(RememberDesktopModeFeature::class.java)
+    private val fakeWarningPageCallbackGuardFeature = FakeFeatureToggleFactory.create(WarningPageCallbackGuardFeature::class.java)
     private val mockSuggestRedirectEvaluator: SuggestRedirectEvaluator = mock()
     private val mockBadUrlErrorPageWideEvent: BadUrlErrorPageWideEvent = mock()
     private val mockDuckAiEntryCallback: DuckAiEntryCallback = mock()
@@ -1172,6 +1173,7 @@ class BrowserTabViewModelTest {
                 },
                 youTubeShortcutPrompt = mockYouTubeShortcutPrompt,
                 duckAiAskActions = mockDuckAiAskActions,
+                warningPageCallbackGuardFeature = fakeWarningPageCallbackGuardFeature,
             )
 
         if (loadData) {
@@ -3405,6 +3407,20 @@ class BrowserTabViewModelTest {
 
         assertTrue(browserViewState().browserShowing)
         assertFalse(browserViewState().maliciousSiteBlocked)
+    }
+
+    @Test
+    fun whenWarningPageCallbackGuardDisabledThenWarningCountsAsNewTabPage() {
+        fakeWarningPageCallbackGuardFeature.self().setRawStoredState(State(enable = false))
+        val maliciousUri = "https://www.malicious.com".toUri()
+        testee.onReceivedMaliciousSiteWarning(maliciousUri, Feed.PHISHING, exempted = false, clientSideHit = false, isMainframe = true)
+        assertTrue(testee.isNewTabPageShowing(browserViewState()))
+
+        testee.onMaliciousSiteUserAction(VisitSite, maliciousUri, Feed.PHISHING, activeCustomTab = false)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertTrue(browserViewState().maliciousSiteBlocked)
     }
 
     @Test
