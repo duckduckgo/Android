@@ -18,6 +18,8 @@ package com.duckduckgo.duckchat.impl.responseready
 
 import androidx.core.net.toUri
 import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.browsermode.api.FireMode
 import com.duckduckgo.browsermode.api.RegularMode
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -41,19 +43,29 @@ enum class ResponseReadyTapDestination(val pixelValue: String) {
 }
 
 interface ResponseReadyTapRouter {
-    /** [tabId] is the tab the response for [chatId] was left in. */
-    suspend fun destination(tabId: String, chatId: String): ResponseReadyTapDestination
+    /** [tabId] is the tab the response for [chatId] was left in, in [browserMode]. */
+    suspend fun destination(tabId: String, chatId: String, browserMode: BrowserMode): ResponseReadyTapDestination
 }
 
 @ContributesBinding(AppScope::class)
 class ResponseReadyTapRouterImpl @Inject constructor(
-    @RegularMode private val tabRepository: TabRepository,
-    @RegularMode private val chatStore: DuckAiChatStore,
+    @RegularMode private val regularTabRepository: TabRepository,
+    @FireMode private val fireTabRepository: TabRepository,
+    @RegularMode private val regularChatStore: DuckAiChatStore,
+    @FireMode private val fireChatStore: DuckAiChatStore,
     private val duckChat: DuckChat,
     private val dispatchers: DispatcherProvider,
 ) : ResponseReadyTapRouter {
 
-    override suspend fun destination(tabId: String, chatId: String): ResponseReadyTapDestination = withContext(dispatchers.io()) {
+    override suspend fun destination(
+        tabId: String,
+        chatId: String,
+        browserMode: BrowserMode,
+    ): ResponseReadyTapDestination = withContext(dispatchers.io()) {
+        val (tabRepository, chatStore) = when (browserMode) {
+            BrowserMode.REGULAR -> regularTabRepository to regularChatStore
+            BrowserMode.FIRE -> fireTabRepository to fireChatStore
+        }
         // Other tabs that show the chat aren't searched: returning to the chat in any tab already removes the notification.
         val tab = tabRepository.getTab(tabId)?.takeUnless { it.deletable }
         when {

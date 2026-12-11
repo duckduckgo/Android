@@ -67,9 +67,10 @@ class ResponseReadyTapActivity : DuckDuckGoActivity(), SkipsLaunchLanding {
     private suspend fun destinationIntent(): Intent? {
         val tabId = intent.getStringExtra(TAB_ID_EXTRA)
         val chatId = intent.getStringExtra(CHAT_ID_EXTRA)
-        if (tabId == null || chatId == null) return launcherIntent()
+        val browserMode = BrowserMode.entries.firstOrNull { it.name == intent.getStringExtra(BROWSER_MODE_EXTRA) }
+        if (tabId == null || chatId == null || browserMode == null) return launcherIntent()
 
-        val destination = router.destination(tabId, chatId)
+        val destination = router.destination(tabId, chatId, browserMode)
         pixels.reportResponseReadyNotificationTapped(destination)
         return when (destination) {
             ResponseReadyTapDestination.EXISTING_TAB -> browserNav.openExistingTab(this, tabId)
@@ -77,7 +78,7 @@ class ResponseReadyTapActivity : DuckDuckGoActivity(), SkipsLaunchLanding {
                 this,
                 // The variant without attribution, so a notification tap doesn't use up the address bar picker's pending attribution.
                 duckChat.buildChatUrlWithoutAttribution(chatId),
-                mode = BrowserMode.REGULAR,
+                mode = browserMode,
             )
             ResponseReadyTapDestination.CHAT_MISSING -> launcherIntent()
         }
@@ -89,16 +90,18 @@ class ResponseReadyTapActivity : DuckDuckGoActivity(), SkipsLaunchLanding {
     companion object {
         private const val TAB_ID_EXTRA = "TAB_ID_EXTRA"
         private const val CHAT_ID_EXTRA = "CHAT_ID_EXTRA"
+        private const val BROWSER_MODE_EXTRA = "BROWSER_MODE_EXTRA"
         private const val DATA_SCHEME = "duckai-response-ready"
 
         /**
          * [tag] identifies the chat without revealing its ID. It goes into the intent's data, so each chat gets its own PendingIntent
          * instead of sharing one and its extras.
          */
-        fun intent(context: Context, tabId: String, chatId: String, tag: String): Intent =
+        fun intent(context: Context, tabId: String, chatId: String, browserMode: BrowserMode, tag: String): Intent =
             Intent(context, ResponseReadyTapActivity::class.java)
                 .setData(Uri.Builder().scheme(DATA_SCHEME).authority(tag).build())
                 .putExtra(TAB_ID_EXTRA, tabId)
                 .putExtra(CHAT_ID_EXTRA, chatId)
+                .putExtra(BROWSER_MODE_EXTRA, browserMode.name)
     }
 }

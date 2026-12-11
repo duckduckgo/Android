@@ -76,7 +76,7 @@ class DuckAiResponseReadyNotifierImpl @Inject constructor(
             .setSmallIcon(com.duckduckgo.mobile.android.R.drawable.notification_logo)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
-            .setContentIntent(tapPendingIntent(tabId, chatId))
+            .setContentIntent(tapPendingIntent(tabId, chatId, browserMode))
             .addExtras(bundleOf(EXTRA_BROWSER_MODE to browserMode.name))
             .build()
         compatManager.notify(tagFor(chatId), NOTIFICATION_ID, notification)
@@ -105,10 +105,10 @@ class DuckAiResponseReadyNotifierImpl @Inject constructor(
     }
 
     // FLAG_UPDATE_CURRENT: a newer response in the same chat may come from another tab, so its tab ID replaces the older one.
-    private fun tapPendingIntent(tabId: String, chatId: String): PendingIntent = PendingIntent.getActivity(
+    private fun tapPendingIntent(tabId: String, chatId: String, browserMode: BrowserMode): PendingIntent = PendingIntent.getActivity(
         context,
         0,
-        ResponseReadyTapActivity.intent(context, tabId, chatId, tagFor(chatId)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        ResponseReadyTapActivity.intent(context, tabId, chatId, browserMode, tagFor(chatId)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
