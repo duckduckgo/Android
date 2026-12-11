@@ -604,7 +604,7 @@ class NewUserOnboardingPlanProvider @Inject constructor(
                 add(defaultBrowserPromptStep())
                 add(modelProviderStep(ctx))
                 add(togglePositionStep(togglePositionChoice))
-                addAll(widgetSteps(ctx))
+                addAll(widgetSteps(ctx, withDuckAi = true))
                 addAll(passwordImportSteps(ctx, showPasswordImport))
                 add(addressBarPositionStep())
                 add(inputScreenPreviewStep(ctx = ctx, isSearchDefault = false))
@@ -853,20 +853,23 @@ class NewUserOnboardingPlanProvider @Inject constructor(
         },
     )
 
-    private suspend fun widgetSteps(ctx: NewUserOnboardingPlanContext): List<LinearOnboardingStep> =
+    private suspend fun widgetSteps(
+        ctx: NewUserOnboardingPlanContext,
+        withDuckAi: Boolean = false,
+    ): List<LinearOnboardingStep> =
         if (withContext(dispatchers.io()) { widgetCapabilities.hasInstalledWidgets }) {
             emptyList()
         } else {
-            listOf(widgetPromptStep(ctx), addWidgetStep(ctx))
+            listOf(widgetPromptStep(ctx, withDuckAi), addWidgetStep(ctx))
         }
 
-    private fun widgetPromptStep(ctx: NewUserOnboardingPlanContext): NewUserOnboardingActivityStep {
+    private fun widgetPromptStep(ctx: NewUserOnboardingPlanContext, withDuckAi: Boolean): NewUserOnboardingActivityStep {
         val pixelName = OnboardingPixelName.ONBOARDING_WIDGET_PROMPT
         return NewUserOnboardingActivityStep(
             id = NewUserOnboardingStepIds.WIDGET_PROMPT,
             pixelName = pixelName,
             indicator = StepIndicatorMode.COUNTED,
-            resolveDialog = { NewUserOnboardingActivityDialog.WidgetPrompt },
+            resolveDialog = { NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = withDuckAi) },
             transition = { event ->
                 when (event) {
                     is NewUserOnboardingEvent.AddWidgetRequested -> {

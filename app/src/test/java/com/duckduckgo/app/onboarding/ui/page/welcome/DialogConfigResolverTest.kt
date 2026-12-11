@@ -27,12 +27,15 @@ import com.duckduckgo.app.onboarding.orchestrator.PasswordImportResult
 import com.duckduckgo.app.onboarding.store.OnboardingStore
 import com.duckduckgo.app.onboarding.ui.page.ComparisonChartConfig
 import com.duckduckgo.app.onboarding.ui.page.OnboardingBackground
+import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
+import java.util.Locale
 import com.duckduckgo.mobile.android.R as CommonR
 
 class DialogConfigResolverTest {
@@ -44,7 +47,11 @@ class DialogConfigResolverTest {
         on { getChatSuggestions() } doReturn chatSuggestions
     }
 
-    private val testee = DialogConfigResolver(onboardingStore)
+    private val appBuildConfig: AppBuildConfig = mock {
+        on { deviceLocale } doReturn Locale.US
+    }
+
+    private val testee = DialogConfigResolver(onboardingStore, appBuildConfig)
 
     @Test
     fun `resolves the comparison chart with the browser chart config`() {
@@ -366,7 +373,7 @@ class DialogConfigResolverTest {
 
     @Test
     fun `resolves the widget prompt dialog with add and skip ctas`() {
-        val config = testee.resolve(NewUserOnboardingActivityDialog.WidgetPrompt, isCustomAiFlow = false)!!
+        val config = testee.resolve(NewUserOnboardingActivityDialog.WidgetPrompt(), isCustomAiFlow = false)!!
 
         assertEquals(OnboardingBackground.Horizon, config.background)
         assertEquals(Embellishment.LeftWing, config.embellishment)
@@ -391,6 +398,41 @@ class DialogConfigResolverTest {
                 CtaAction.Emit(NewUserOnboardingEvent.WidgetPromptSkipped),
             ),
             config.secondaryCta,
+        )
+    }
+
+    @Test
+    fun `resolves the widget prompt body that mentions duck ai when the dialog asks for it`() {
+        val config = testee.resolve(NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = true), isCustomAiFlow = true)!!
+
+        assertEquals(
+            ContentConfig.WidgetPrompt(
+                title = TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogTitle),
+                body = TextConfig.Resource(R.string.preOnboardingWidgetPromptBodyCustomAi),
+            ),
+            config.content,
+        )
+    }
+
+    @Test
+    fun `resolves the default widget prompt body when the dialog asks for duck ai but the language is not english`() {
+        whenever(appBuildConfig.deviceLocale).thenReturn(Locale.GERMANY)
+
+        val config = testee.resolve(NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = true), isCustomAiFlow = true)!!
+
+        assertEquals(
+            TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogSubTitle),
+            (config.content as ContentConfig.WidgetPrompt).body,
+        )
+    }
+
+    @Test
+    fun `resolves the default widget prompt body on the legacy custom ai flow`() {
+        val config = testee.resolve(NewUserOnboardingActivityDialog.WidgetPrompt(withDuckAi = false), isCustomAiFlow = true)!!
+
+        assertEquals(
+            TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogSubTitle),
+            (config.content as ContentConfig.WidgetPrompt).body,
         )
     }
 
