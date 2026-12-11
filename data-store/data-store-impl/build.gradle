@@ -24,11 +24,15 @@ apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
 dependencies {
 	implementation project(":anrs-api")
+	implementation project(':app-build-config-api')
 	implementation project(':codegen-annotations')
 	implementation project(':common-utils')
 	implementation project(":data-store-api")
 	implementation project(':di')
+	implementation project(':experiments-api')
 	implementation project(':feature-toggles-api')
+	implementation project(':feature-toggles-internal-api')
+	implementation project(':privacy-config-api')
 	implementation project(':statistics-api')
 	implementation("com.frybits.harmony:harmony:_") {
 		because 'multi-process shared preferences'

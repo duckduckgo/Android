@@ -38,6 +38,7 @@ dependencies {
     implementation project(':di')
     implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation project(':privacy-config-api')
     implementation project(':privacy-dashboard-api')
     implementation project(':statistics-api')

@@ -31,6 +31,6 @@ kotlin {
 }
 
 dependencies {
-    implementation project(path: ':feature-toggles-api')
+    api project(path: ':feature-toggles-api')
 }
 

@@ -23,14 +23,19 @@ plugins {
 apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
 dependencies {
+    implementation project(':app-build-config-api')
     implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
     implementation project(":data-clearing-api")
     implementation project(path: ':di')
+    implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
+    implementation project(':privacy-config-api')
     implementation "com.squareup.logcat:logcat:_"
     implementation KotlinX.coroutines.core
 
+    testImplementation project(':browser-mode-api')
     testImplementation project(path: ':common-test')
     testImplementation(KotlinX.coroutines.test) {
         exclude group: "org.jetbrains.kotlinx", module: "kotlinx-coroutines-debug"

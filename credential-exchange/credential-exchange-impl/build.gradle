@@ -33,11 +33,15 @@ android {
 }
 
 dependencies {
+    implementation project(':app-build-config-api')
     implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
     implementation project(path: ':credential-exchange-api')
     implementation project(path: ':di')
+    implementation project(':experiments-api')
     implementation project(path: ':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
+    implementation project(':privacy-config-api')
     implementation "androidx.appcompat:appcompat:_"
     implementation "androidx.credentials.providerevents:providerevents:_"
     implementation "androidx.credentials.providerevents:providerevents-play-services:_"

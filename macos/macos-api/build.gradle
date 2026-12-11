@@ -25,5 +25,5 @@ android {
 }
 
 dependencies {
-    implementation project(':navigation-api')
+    api project(':navigation-api')
 }
