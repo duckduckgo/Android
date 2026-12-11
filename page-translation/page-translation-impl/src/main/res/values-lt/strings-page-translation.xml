@@ -19,7 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Vertimai</string>
-    <string name="pageTranslationSettingsDescription">„DuckDuckGo“ privačiai verčia puslapius į kelias kalbas tiesiog jūsų įrenginyje.</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">„DuckDuckGo“ privačiai verčia puslapius jūsų įrenginyje keliomis kalbomis. Vertimai gali būti ne visada tikslūs.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Siūlyti versti puslapius</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Kalbų paketai</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Nėra atsisiųstų kalbų paketų</string>
@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Atsisiųsti ir versti</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Išversti puslapį (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Išversti puslapį</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Verčiama</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Rodyti puslapį originalo kalba</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Kalbos paketas ištrintas</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Nepavyko atsisiųsti kalbos paketo</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Kartoti</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Kartoti</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Nepakanka vietos. Atlaisvinkite vietos ir bandykite dar kartą.</string>
     <string name="pageTranslationLanguagePackOffline">Prisijunkite prie interneto, kad galėtumėte atsisiųsti kalbos paketą</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Nepavyko išversti puslapio</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Nepavyko išversti viso puslapio</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Kalbų paketų atsisiuntimai</string>
