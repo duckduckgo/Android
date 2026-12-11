@@ -49,7 +49,7 @@ class RealPirWebViewDataCleaner @Inject constructor(
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
             coroutineScope.launch(dispatcherProvider.main()) {
-                val webViewProfile = ProfileStore.getInstance().getOrCreateProfile(profile.profileName)
+                val webViewProfile = ProfileStore.getInstance().getProfile(profile.profileName) ?: return@launch
                 webViewProfile.cookieManager.removeAllCookies(null)
                 webViewProfile.cookieManager.flush()
                 webViewProfile.webStorage.deleteAllData()

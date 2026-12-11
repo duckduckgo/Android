@@ -26,6 +26,7 @@ import android.webkit.WebView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.Profile
+import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.duckduckgo.common.utils.DefaultDispatcherProvider
@@ -35,8 +36,12 @@ import com.duckduckgo.pir.impl.PirRemoteFeatures
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -84,9 +89,25 @@ class RealPirWebViewDataCleanerTest {
 
     @Test
     fun whenWebViewProfilesEnabledThenRunWebViewIsInItsRunTypeProfile() {
-        PirWebViewProfile.entries.forEach { profile ->
+        // OPT_OUT is checked by the profile creation test, which needs it not to exist yet.
+        listOf(PirWebViewProfile.SCAN, PirWebViewProfile.EMAIL_CONFIRMATION).forEach { profile ->
             assertEquals(profile.profileName, profileNameOf(createRunWebView(profile)))
         }
+    }
+
+    @Test
+    fun whenNoRunHasUsedTheProfileThenCleaningDoesNotCreateIt() {
+        val profile = PirWebViewProfile.OPT_OUT
+        // A profile left on disk by an earlier run of this test can only be deleted before this process loads it.
+        onMain { ProfileStore.getInstance().deleteProfile(profile.profileName) }
+        assertFalse(profile.profileName in allProfileNames())
+
+        testee.cleanWebViewData(profile)
+        awaitProfileCleanup()
+
+        assertFalse(profile.profileName in allProfileNames())
+        assertEquals(profile.profileName, profileNameOf(createRunWebView(profile)))
+        assertTrue(profile.profileName in allProfileNames())
     }
 
     @Test
@@ -174,6 +195,12 @@ class RealPirWebViewDataCleanerTest {
     }
 
     private fun profileNameOf(webView: WebView): String = onMain { WebViewCompat.getProfile(webView).name }
+
+    private fun allProfileNames(): List<String> = onMain { ProfileStore.getInstance().allProfileNames }
+
+    private fun awaitProfileCleanup() {
+        runBlocking { coroutineScope.coroutineContext.job.children.toList().joinAll() }
+    }
 
     private fun awaitNoLocalStorageValue(page: BrokerPage) {
         val deadline = SystemClock.uptimeMillis() + TIMEOUT_MS
