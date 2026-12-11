@@ -51,7 +51,7 @@ interface BrowserNav {
 
     /**
      * Returns an Intent that brings the browser to the foreground and switches to the tab
-     * identified by [tabId].
+     * identified by [tabId]. Opens [tabId] in the browser mode that holds it, and switches mode if needed.
      */
     fun openExistingTab(context: Context, tabId: String): Intent
 }

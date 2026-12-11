@@ -69,6 +69,7 @@ import com.duckduckgo.app.browser.mode.DuckAiPinShortcut
 import com.duckduckgo.app.browser.mode.DuckAiWidget
 import com.duckduckgo.app.browser.mode.InAppNavigation
 import com.duckduckgo.app.browser.mode.SearchWidgetDuckAi
+import com.duckduckgo.app.browser.mode.TabBrowserModeLocator
 import com.duckduckgo.app.browser.nativeinput.NativeInputLaunch
 import com.duckduckgo.app.browser.omnibar.OmnibarEntryConverter
 import com.duckduckgo.app.browser.omnibar.OmnibarType
@@ -234,6 +235,8 @@ open class BrowserActivity : DuckDuckGoActivity() {
     @Inject lateinit var modeSwitchRecreateSignal: ModeSwitchRecreateSignal
 
     @Inject lateinit var idleReturnLandingGate: IdleReturnLandingGate
+
+    @Inject lateinit var tabBrowserModeLocator: TabBrowserModeLocator
 
     @Inject
     lateinit var swipingTabsFeature: SwipingTabsFeatureProvider
@@ -1044,7 +1047,28 @@ open class BrowserActivity : DuckDuckGoActivity() {
             return
         }
 
+        // Finding the tab's mode reads the database, so it happens here and processIntent stays synchronous.
+        val existingTabId = intent.getStringExtra(OPEN_EXISTING_TAB_ID_EXTRA)
+        if (existingTabId != null) {
+            lifecycleScope.launch {
+                val mode = tabBrowserModeLocator.modeHolding(existingTabId, currentBrowserMode)
+                // onNewIntent sets every new intent, so a different one means a newer intent replaced this one.
+                if (intent !== this@BrowserActivity.intent) return@launch
+                if (mode == null) {
+                    skipIntent()
+                } else {
+                    switchModeThen(mode, PendingAction.ProcessIntent(intent), BrowserModeSwitchSource.OPEN_TAB, onRejected = ::skipIntent)
+                }
+            }
+            return
+        }
+
         processIntent(intent)
+    }
+
+    private fun skipIntent() {
+        if (intentLanding == IntentLanding.Processing) onIntentLanded(displayedTabId)
+        duckAiEntryCallback.value.onLaunchIntentHandled()
     }
 
     private fun processIntent(intent: Intent) {
@@ -2106,12 +2130,14 @@ open class BrowserActivity : DuckDuckGoActivity() {
      *
      * @param source The UI origin of the switch, reported on the mode-switched pixel.
      * @param animated Whether a new tab opened by [action] grows in. Only when no switch is needed: a switch recreates the activity.
+     * @param onRejected Runs when the switch is rejected (e.g. Fire mode unavailable). Runs [action] in the current mode by default.
      */
     private fun switchModeThen(
         targetMode: BrowserMode,
         action: PendingAction,
         source: BrowserModeSwitchSource,
         animated: Boolean = false,
+        onRejected: () -> Unit = { runAction(action) },
     ) {
         if (targetMode == currentBrowserMode) {
             runAction(action, animated)
@@ -2120,8 +2146,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
         if (viewModel.switchToMode(targetMode, source)) {
             pendingModeSwitch = PendingModeSwitch(targetMode, action, source)
         } else {
-            // Switch rejected (e.g. Fire mode unavailable); run the action in the current mode.
-            runAction(action)
+            onRejected()
         }
     }
 
