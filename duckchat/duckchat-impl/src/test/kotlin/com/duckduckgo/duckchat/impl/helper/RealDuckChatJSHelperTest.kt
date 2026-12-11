@@ -963,6 +963,76 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
+    fun `manual PDF that cannot be read returns unavailable error`() = runTest {
+        whenever(pdfPageContextResolver.isEnabled()).thenReturn(true)
+        whenever(pdfPageContextResolver.resolve(eq("tab-1"), anyOrNull(), eq(true), any()))
+            .thenReturn(pdfContextResult(availability = DuckAiPdfMetadata.Availability.UNAVAILABLE))
+
+        val response = testee.processJsCallbackMessage(
+            DUCK_CHAT_FEATURE_NAME,
+            METHOD_GET_PAGE_CONTEXT,
+            "id",
+            JSONObject().put("reason", "userAction"),
+            tabId = "tab-1",
+        )!!
+
+        assertTrue(response.params.isNull("pageContext"))
+        assertEquals("unavailable", response.params.getString("pageContextError"))
+    }
+
+    @Test
+    fun `manual PDF that does not resolve returns unavailable error`() = runTest {
+        whenever(pdfPageContextResolver.isEnabled()).thenReturn(true)
+        whenever(pdfPageContextResolver.resolve(eq("tab-1"), anyOrNull(), eq(true), any())).thenReturn(null)
+
+        val response = testee.processJsCallbackMessage(
+            DUCK_CHAT_FEATURE_NAME,
+            METHOD_GET_PAGE_CONTEXT,
+            "id",
+            JSONObject().put("reason", "userAction"),
+            tabId = "tab-1",
+        )!!
+
+        assertTrue(response.params.isNull("pageContext"))
+        assertEquals("unavailable", response.params.getString("pageContextError"))
+    }
+
+    @Test
+    fun `manual PDF too large still returns metadata without error`() = runTest {
+        whenever(pdfPageContextResolver.isEnabled()).thenReturn(true)
+        whenever(pdfPageContextResolver.resolve(eq("tab-1"), anyOrNull(), eq(true), any()))
+            .thenReturn(pdfContextResult(availability = DuckAiPdfMetadata.Availability.TOO_LARGE))
+
+        val response = testee.processJsCallbackMessage(
+            DUCK_CHAT_FEATURE_NAME,
+            METHOD_GET_PAGE_CONTEXT,
+            "id",
+            JSONObject().put("reason", "userAction"),
+            tabId = "tab-1",
+        )!!
+
+        assertFalse(response.params.getJSONObject("pageContext").getBoolean("attachable"))
+        assertFalse(response.params.has("pageContextError"))
+    }
+
+    @Test
+    fun `PDF initialization that does not resolve returns empty page context without error`() = runTest {
+        whenever(pdfPageContextResolver.isEnabled()).thenReturn(true)
+        whenever(pdfPageContextResolver.resolve(eq("tab-1"), anyOrNull(), any(), any())).thenReturn(null)
+
+        val response = testee.processJsCallbackMessage(
+            DUCK_CHAT_FEATURE_NAME,
+            METHOD_GET_PAGE_CONTEXT,
+            "id",
+            JSONObject().put("reason", "init"),
+            tabId = "tab-1",
+        )!!
+
+        assertTrue(response.params.isNull("pageContext"))
+        assertFalse(response.params.has("pageContextError"))
+    }
+
+    @Test
     fun `PDF initialization with auto attachment off sends unattached metadata`() = runTest {
         whenever(pdfPageContextResolver.isEnabled()).thenReturn(true)
         whenever(mockDuckChat.isAutomaticContextAttachmentEnabled()).thenReturn(false)
@@ -1003,11 +1073,14 @@ class RealDuckChatJSHelperTest {
         verify(pdfPageContextResolver, never()).resolve(eq("tab-1"), anyOrNull(), eq(true), any())
     }
 
-    private fun pdfContextResult(data: String? = null) = PdfPageContextResolver.Result.Pdf(
+    private fun pdfContextResult(
+        data: String? = null,
+        availability: DuckAiPdfMetadata.Availability = DuckAiPdfMetadata.Availability.AVAILABLE,
+    ) = PdfPageContextResolver.Result.Pdf(
         DuckAiPdfMetadata(
             "document.pdf",
             "https://example.com/document.pdf",
-            DuckAiPdfMetadata.Availability.AVAILABLE,
+            availability,
         ),
         data,
     )
@@ -1037,7 +1110,7 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun whenGetPageContextWithoutDataThenReturnsEmptyPageContext() = runTest {
+    fun whenGetPageContextUserActionWithoutDataThenReturnsUnavailableError() = runTest {
         whenever(mockDuckChat.isAutomaticContextAttachmentEnabled()).thenReturn(true)
 
         val result =
@@ -1051,8 +1124,43 @@ class RealDuckChatJSHelperTest {
             )
 
         assertNotNull(result)
-        assertTrue(result!!.params.has("pageContext"))
-        assertTrue(result.params.isNull("pageContext"))
+        assertTrue(result!!.params.isNull("pageContext"))
+        assertEquals("unavailable", result.params.getString("pageContextError"))
+    }
+
+    @Test
+    fun whenGetPageContextUserActionWithInvalidContextThenReturnsUnavailableError() = runTest {
+        val result =
+            testee.processJsCallbackMessage(
+                featureName = DUCK_CHAT_FEATURE_NAME,
+                method = METHOD_GET_PAGE_CONTEXT,
+                id = "123",
+                data = JSONObject().apply { put("reason", "userAction") },
+                mode = Mode.CONTEXTUAL,
+                pageContext = "not json",
+            )
+
+        assertTrue(result!!.params.isNull("pageContext"))
+        assertEquals("unavailable", result.params.getString("pageContextError"))
+        verify(mockDuckChatPixels, never()).reportContextualPageContextManuallyAttachedFrontend()
+    }
+
+    @Test
+    fun whenGetPageContextInitWithoutDataThenReturnsEmptyPageContextWithoutError() = runTest {
+        whenever(mockDuckChat.isAutomaticContextAttachmentEnabled()).thenReturn(true)
+
+        val result =
+            testee.processJsCallbackMessage(
+                featureName = DUCK_CHAT_FEATURE_NAME,
+                method = METHOD_GET_PAGE_CONTEXT,
+                id = "123",
+                data = JSONObject().apply { put("reason", "init") },
+                mode = Mode.CONTEXTUAL,
+                pageContext = "",
+            )
+
+        assertTrue(result!!.params.isNull("pageContext"))
+        assertFalse(result.params.has("pageContextError"))
     }
 
     @Test
@@ -1438,7 +1546,7 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun `when get AI chat page context without context then return empty page context`() = runTest {
+    fun `when get AI chat page context for user action without context then return unavailable error`() = runTest {
         val featureName = "aiChat"
         val method = "getAIChatPageContext"
         val id = "123"
@@ -1455,8 +1563,8 @@ class RealDuckChatJSHelperTest {
         )
 
         assertNotNull(result)
-        assertTrue(result!!.params.has("pageContext"))
-        assertTrue(result.params.isNull("pageContext"))
+        assertTrue(result!!.params.isNull("pageContext"))
+        assertEquals("unavailable", result.params.getString("pageContextError"))
     }
 
     @Test
