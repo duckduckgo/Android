@@ -27,9 +27,9 @@ android {
 dependencies {
     api project(':browser-mode-api')
 
-    implementation project(':common-utils')
-    implementation project(':js-messaging-api')
-    implementation project(':navigation-api')
+    api project(':common-utils')
+    api project(':js-messaging-api')
+    api project(':navigation-api')
     implementation AndroidX.appCompat
     implementation AndroidX.lifecycle.viewModelKtx
     implementation AndroidX.recyclerView

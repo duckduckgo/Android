@@ -35,15 +35,19 @@ android {
 }
 
 dependencies {
+    api project(':prompts-coordinator-api')
     api AndroidX.dataStore.preferences
 
+    implementation project(':app-build-config-api')
     implementation project(':browser-api')
     implementation project(':codegen-annotations')
     implementation project(':common-utils')
     implementation project(':custom-tabs-api')
     implementation project(':di')
+    implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
-    implementation project(':prompts-coordinator-api')
+    implementation project(':feature-toggles-internal-api')
+    implementation project(':privacy-config-api')
     implementation project(':statistics-api')
     implementation AndroidX.activity
     implementation AndroidX.lifecycle.common
