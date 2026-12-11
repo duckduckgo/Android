@@ -192,6 +192,29 @@
         app:showSwitch="true" />
 
     <com.duckduckgo.common.ui.view.divider.HorizontalDivider
+        android:id="@+id/duckAiOnDeviceAiDivider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone" />
+
+    <com.duckduckgo.common.ui.view.listitem.SectionHeaderListItem
+        android:id="@+id/duckAiOnDeviceAiSectionHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:primaryText="@string/duckAiOnDeviceAiSectionHeader" />
+
+    <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+        android:id="@+id/duckAiOnDeviceAiToggle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:leadingIcon="@drawable/ic_downloads_24"
+        app:primaryText="@string/duckAiOnDeviceAiInstallTitle"
+        app:secondaryText="@string/duckAiOnDeviceAiInstallDescription"
+        app:showSwitch="true" />
+
+    <com.duckduckgo.common.ui.view.divider.HorizontalDivider
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:id="@+id/divider2"/>

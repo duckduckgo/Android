@@ -17,6 +17,7 @@
 package com.duckduckgo.duckchat.impl.contextual
 
 import androidx.lifecycle.ViewModel
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.di.scopes.FragmentScope
@@ -28,10 +29,12 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.InputOutcomeTracker
+import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +42,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import javax.inject.Inject
 
@@ -59,6 +63,8 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     private val entryWideEvent: DuckAiEntryWideEvent,
     private val duckChatFeature: DuckChatFeature,
     private val browserMode: BrowserMode,
+    private val duckChatDataStore: DuckChatDataStore,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ViewModel() {
 
     data class ViewState(
@@ -138,6 +144,14 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
         submit(prompt, carriesTermsConsent = false)
+    }
+
+    suspend fun shouldOfferOnDeviceInstall(): Boolean =
+        duckChatFeature.localModels().isEnabled() && !duckChatDataStore.isOnDeviceAiEnabled()
+
+    // The entry closes as soon as the summary is handed off, which would cancel a viewModelScope write.
+    fun onOnDeviceInstallAccepted() {
+        appCoroutineScope.launch { duckChatDataStore.setOnDeviceAiEnabled(true) }
     }
 
     fun onPromptSubmitted(prompt: NativeInputPrompt, voice: Boolean = false) {

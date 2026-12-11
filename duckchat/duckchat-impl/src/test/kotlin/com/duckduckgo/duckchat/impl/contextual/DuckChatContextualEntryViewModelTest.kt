@@ -32,6 +32,7 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.InputOutcomeTracker
+import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
@@ -40,7 +41,9 @@ import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
 import org.json.JSONObject
@@ -71,6 +74,7 @@ class DuckChatContextualEntryViewModelTest {
     private val inputOutcomeTracker: InputOutcomeTracker = mock()
     private val entryWideEvent: DuckAiEntryWideEvent = mock()
     private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
+    private val dataStore: DuckChatDataStore = mock()
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
     private val viewModel = createViewModel(BrowserMode.REGULAR)
 
@@ -85,6 +89,8 @@ class DuckChatContextualEntryViewModelTest {
         entryWideEvent,
         duckChatFeature,
         browserMode,
+        dataStore,
+        CoroutineScope(UnconfinedTestDispatcher()),
     )
 
     private val validContext = """{"title":"Example","url":"https://example.com","content":"some page content"}"""
@@ -753,5 +759,36 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.onSummarizeSubmitted(samplePrompt)
 
         verify(inputOutcomeTracker).suggestedPrompt()
+    }
+
+    @Test
+    fun whenLocalModelsFlagDisabledThenOnDeviceInstallNotOffered() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = false))
+        whenever(dataStore.isOnDeviceAiEnabled()).thenReturn(false)
+
+        assertFalse(viewModel.shouldOfferOnDeviceInstall())
+    }
+
+    @Test
+    fun whenLocalModelsFlagEnabledAndOnDeviceAiOffThenOnDeviceInstallOffered() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(dataStore.isOnDeviceAiEnabled()).thenReturn(false)
+
+        assertTrue(viewModel.shouldOfferOnDeviceInstall())
+    }
+
+    @Test
+    fun whenLocalModelsFlagEnabledAndOnDeviceAiOnThenOnDeviceInstallNotOffered() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(dataStore.isOnDeviceAiEnabled()).thenReturn(true)
+
+        assertFalse(viewModel.shouldOfferOnDeviceInstall())
+    }
+
+    @Test
+    fun whenOnDeviceInstallAcceptedThenOnDeviceAiSavedOn() = runTest {
+        viewModel.onOnDeviceInstallAccepted()
+
+        verify(dataStore).setOnDeviceAiEnabled(true)
     }
 }
