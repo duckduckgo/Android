@@ -594,7 +594,7 @@ class AttachmentViewModel @Inject constructor(
 
     private fun computeFileLimitError(totalFiles: Int, maxPerConversation: Int): String? =
         if (totalFiles > maxPerConversation) {
-            context.getString(R.string.duckChatFileAttachmentLimitPerConversation, maxPerConversation)
+            context.getString(R.string.duckChatFileAttachmentLimitPerConversationError, maxPerConversation)
         } else {
             null
         }
@@ -607,13 +607,13 @@ class AttachmentViewModel @Inject constructor(
 
     private fun computeFilePageCountError(files: List<FileAttachment>, maxPagesPerFile: Int): String? {
         if (files.none { (it.pageCount ?: 0) > maxPagesPerFile }) return null
-        return context.getString(R.string.duckChatFileAttachmentTooManyPages, maxPagesPerFile)
+        return context.getString(R.string.duckChatFileAttachmentTooManyPagesError, maxPagesPerFile)
     }
 
     private fun computeFileTotalSizeError(totalFileSizeBytes: Long, maxTotalFileSizeBytes: Long): String? {
         if (totalFileSizeBytes <= maxTotalFileSizeBytes) return null
         val maxTotalFileSizeMb = (maxTotalFileSizeBytes / (1024 * 1024)).toInt()
-        return context.getString(R.string.duckChatFileAttachmentTotalSizeLimitExceeded, maxTotalFileSizeMb)
+        return context.getString(R.string.duckChatFileAttachmentTotalSizeLimitExceededError, maxTotalFileSizeMb)
     }
 
     private fun processImage(uri: Uri): ImageAttachment? {
