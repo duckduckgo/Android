@@ -858,6 +858,7 @@ class BrowserTabViewModel @Inject constructor(
     private var allowlistRefreshTriggerJob: Job? = null
     private var refreshTriggerJob: Job? = null
     private var challengeHoldCutoffJob: Job? = null
+    private var ampLinkExtractionTimeoutJob: Job? = null
     private var brokenSiteReportTriggerJob: Job? = null
 
     /** Non-null while this tab is displayed inside a Custom Tab. [clientPackage] is the verified
@@ -5040,6 +5041,20 @@ class BrowserTabViewModel @Inject constructor(
     override fun handleCloakedAmpLink(initialUrl: String) {
         isProcessingTrackingLink = true
         command.value = ExtractUrlFromCloakedAmpLink(initialUrl)
+        ampLinkExtractionTimeoutJob?.cancel()
+        ampLinkExtractionTimeoutJob = viewModelScope.launch {
+            delay(AMP_LINK_EXTRACTION_TIMEOUT_MS)
+            ampLinkExtractionTimeoutJob = null
+            command.value = LoadExtractedUrl(extractedUrl = initialUrl)
+        }
+    }
+
+    // Returns false when no extraction is waiting, e.g., because its timeout already loaded the initial URL.
+    private fun endAmpLinkExtraction(): Boolean {
+        val timeoutJob = ampLinkExtractionTimeoutJob ?: return false
+        timeoutJob.cancel()
+        ampLinkExtractionTimeoutJob = null
+        return true
     }
 
     override fun startProcessingTrackingLink() {
@@ -5052,6 +5067,7 @@ class BrowserTabViewModel @Inject constructor(
 
     override fun onUrlExtractionError(initialUrl: String) {
         viewModelScope.launch(dispatchers.main()) {
+            if (!endAmpLinkExtraction()) return@launch
             command.value = LoadExtractedUrl(extractedUrl = initialUrl)
         }
     }
@@ -5062,6 +5078,7 @@ class BrowserTabViewModel @Inject constructor(
     ) {
         val destinationUrl = ampLinks.processDestinationUrl(initialUrl, extractedUrl)
         viewModelScope.launch(dispatchers.main()) {
+            if (!endAmpLinkExtraction()) return@launch
             command.value = LoadExtractedUrl(extractedUrl = destinationUrl)
         }
     }
@@ -6527,6 +6544,11 @@ class BrowserTabViewModel @Inject constructor(
         // Safety release for a held challenge page that never navigates again, which nothing else would end.
         // Normal pages are never delayed.
         private const val CHALLENGE_HOLD_CUTOFF_MS = 3000L
+
+        // The hidden extraction page doesn't always report back (seen on sign-in redirects whose URLs only look like
+        // AMP links), so after this long we load the initial URL in the tab instead. This matches the ampLinks
+        // deepExtractionTimeout in privacy-config.
+        private const val AMP_LINK_EXTRACTION_TIMEOUT_MS = 1500L
 
         private const val REFRESH_TRIGGER_DEBOUNCE_MILLIS = 200L
         private const val AUTOCOMPLETE_DEBOUNCE_MILLIS = 300L

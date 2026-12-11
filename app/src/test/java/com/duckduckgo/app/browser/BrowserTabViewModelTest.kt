@@ -9257,6 +9257,7 @@ class BrowserTabViewModelTest {
 
     @Test
     fun whenUrlExtractionErrorThenIssueLoadExtractedUrlCommandWithInitialUrl() {
+        testee.handleCloakedAmpLink("http://foo.com")
         testee.onUrlExtractionError("http://foo.com")
         verify(mockCommandObserver, atLeastOnce()).onChanged(commandCaptor.capture())
         val issuedCommand = commandCaptor.allValues.find { it is LoadExtractedUrl }
@@ -9266,10 +9267,72 @@ class BrowserTabViewModelTest {
     @Test
     fun whenUrlExtractedThenIssueLoadExtractedUrlCommand() {
         whenever(mockAmpLinks.processDestinationUrl(anyString(), anyOrNull())).thenReturn(exampleUrl)
+        testee.handleCloakedAmpLink("http://foo.com")
         testee.onUrlExtracted("http://foo.com", exampleUrl)
         verify(mockCommandObserver, atLeastOnce()).onChanged(commandCaptor.capture())
         val issuedCommand = commandCaptor.allValues.find { it is LoadExtractedUrl }
         assertEquals(exampleUrl, (issuedCommand as LoadExtractedUrl).extractedUrl)
+    }
+
+    @Test
+    fun whenUrlExtractionDoesNotReportBackThenLoadInitialUrlAfterTimeout() = runTest {
+        testee.handleCloakedAmpLink("http://foo.com")
+
+        advanceTimeBy(1400)
+        assertEquals(emptyList<String>(), loadExtractedUrls())
+        advanceTimeBy(200)
+
+        assertEquals(listOf("http://foo.com"), loadExtractedUrls())
+    }
+
+    @Test
+    fun whenUrlExtractedBeforeTimeoutThenOnlyLoadExtractedUrl() = runTest {
+        whenever(mockAmpLinks.processDestinationUrl(anyString(), anyOrNull())).thenReturn(exampleUrl)
+        testee.handleCloakedAmpLink("http://foo.com")
+
+        testee.onUrlExtracted("http://foo.com", exampleUrl)
+        advanceTimeBy(2000)
+
+        assertEquals(listOf(exampleUrl), loadExtractedUrls())
+    }
+
+    @Test
+    fun whenUrlExtractionErrorBeforeTimeoutThenOnlyLoadInitialUrlOnce() = runTest {
+        testee.handleCloakedAmpLink("http://foo.com")
+
+        testee.onUrlExtractionError("http://foo.com")
+        advanceTimeBy(2000)
+
+        assertEquals(listOf("http://foo.com"), loadExtractedUrls())
+    }
+
+    @Test
+    fun whenUrlExtractedAfterTimeoutThenIgnoreIt() = runTest {
+        whenever(mockAmpLinks.processDestinationUrl(anyString(), anyOrNull())).thenReturn(exampleUrl)
+        testee.handleCloakedAmpLink("http://foo.com")
+        advanceTimeBy(2000)
+
+        testee.onUrlExtracted("http://foo.com", exampleUrl)
+        advanceUntilIdle()
+
+        assertEquals(listOf("http://foo.com"), loadExtractedUrls())
+    }
+
+    @Test
+    fun whenUrlExtractionReportsBackTwiceThenOnlyLoadOnce() = runTest {
+        whenever(mockAmpLinks.processDestinationUrl(anyString(), anyOrNull())).thenReturn(exampleUrl)
+        testee.handleCloakedAmpLink("http://foo.com")
+
+        testee.onUrlExtracted("http://foo.com", exampleUrl)
+        testee.onUrlExtractionError("http://foo.com")
+        advanceUntilIdle()
+
+        assertEquals(listOf(exampleUrl), loadExtractedUrls())
+    }
+
+    private fun loadExtractedUrls(): List<String> {
+        verify(mockCommandObserver, atLeastOnce()).onChanged(commandCaptor.capture())
+        return commandCaptor.allValues.filterIsInstance<LoadExtractedUrl>().map { it.extractedUrl }
     }
 
     @Test
