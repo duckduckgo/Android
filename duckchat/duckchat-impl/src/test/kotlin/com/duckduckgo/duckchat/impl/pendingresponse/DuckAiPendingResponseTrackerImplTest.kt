@@ -175,13 +175,14 @@ class DuckAiPendingResponseTrackerImplTest {
         return checkNotNull(logOnReturn)
     }
 
-    private fun assertNothingHappensWhen(setup: () -> Unit) {
+    // Only the notification of the chat coming on screen is cancelled, which happens whether or not the response is tracked.
+    private fun assertNotTrackedWhen(setup: () -> Unit) {
         setup()
         promptInChat()
         status("loading")
         switchToOtherSite()
 
-        assertEquals(emptyList<String>(), log)
+        assertEquals(listOf("cancel A"), log)
     }
 
     // --- On screen and away ---
@@ -194,7 +195,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onClose()
         idle()
 
-        assertEquals(listOf("await t1 A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     @Test
@@ -205,7 +206,7 @@ class DuckAiPendingResponseTrackerImplTest {
         onChat("t1", "A")
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A", "wait cancelled t1", "cancel A", "await t1 A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A", "cancel A", "wait cancelled t1", "await t1 A"), effects)
     }
 
     @Test
@@ -216,7 +217,7 @@ class DuckAiPendingResponseTrackerImplTest {
         onChat("t1", "A")
         status("streaming")
 
-        assertEquals(listOf("await t1 A", "wait cancelled t1", "cancel A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A", "cancel A", "wait cancelled t1"), effects)
     }
 
     @Test
@@ -225,7 +226,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("ready")
         switchToOtherSite()
 
-        assertEquals(emptyList<String>(), effects)
+        assertEquals(listOf("cancel A"), effects)
     }
 
     @Test
@@ -234,7 +235,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("ready")
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     @Test
@@ -243,7 +244,7 @@ class DuckAiPendingResponseTrackerImplTest {
         switchToOtherSite()
         status("ready")
 
-        assertEquals(listOf("await t1 A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     @Test
@@ -257,6 +258,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
         assertEquals(
             listOf(
+                "cancel A",
                 "await t1 A",
                 "signal NONE",
                 "signal CANCEL_ERROR_SETTLE",
@@ -274,7 +276,7 @@ class DuckAiPendingResponseTrackerImplTest {
         switchToOtherSite()
         status("ready")
 
-        assertEquals(listOf("await t1 A", "signal NONE"), effects)
+        assertEquals(listOf("cancel A", "await t1 A", "signal NONE"), effects)
     }
 
     @Test
@@ -284,7 +286,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("start_stream:auto_retry_last_prompt")
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     @Test
@@ -296,7 +298,7 @@ class DuckAiPendingResponseTrackerImplTest {
         onChat("t1", "A")
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A", "signal READY", "wait cancelled t1", "cancel A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A", "signal READY", "cancel A", "wait cancelled t1"), effects)
     }
 
     @Test
@@ -306,7 +308,7 @@ class DuckAiPendingResponseTrackerImplTest {
         onChat("t1", "B")
         status("ready")
 
-        assertEquals(listOf("await t1 A"), effects)
+        assertEquals(listOf("cancel A", "cancel B", "await t1 A"), effects)
     }
 
     @Test
@@ -326,7 +328,7 @@ class DuckAiPendingResponseTrackerImplTest {
         onChat("t1", "A")
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     @Test
@@ -337,7 +339,7 @@ class DuckAiPendingResponseTrackerImplTest {
         idle()
         switchToOtherSite()
 
-        assertEquals(emptyList<String>(), effects)
+        assertEquals(listOf("cancel A"), effects)
     }
 
     @Test
@@ -346,7 +348,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("blocked")
         switchToOtherSite()
 
-        assertEquals(emptyList<String>(), effects)
+        assertEquals(listOf("cancel A"), effects)
     }
 
     @Test
@@ -356,7 +358,7 @@ class DuckAiPendingResponseTrackerImplTest {
         promptInChat()
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     @Test
@@ -366,7 +368,7 @@ class DuckAiPendingResponseTrackerImplTest {
         promptInChat()
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     @Test
@@ -374,33 +376,33 @@ class DuckAiPendingResponseTrackerImplTest {
         promptInChat(browserMode = BrowserMode.FIRE)
         switchToOtherSite()
 
-        assertEquals(emptyList<String>(), log)
+        assertEquals(listOf("cancel A"), log)
     }
 
     // --- Feature gate ---
 
     @Test
-    fun `when native input is disabled then nothing is tracked`() = assertNothingHappensWhen {
+    fun `when native input is disabled then nothing is tracked`() = assertNotTrackedWhen {
         duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = false))
     }
 
     @Test
-    fun `when native sidebar is disabled then nothing is tracked`() = assertNothingHappensWhen {
+    fun `when native sidebar is disabled then nothing is tracked`() = assertNotTrackedWhen {
         duckChatFeature.nativeDuckAiSidebar().setRawStoredState(Toggle.State(enable = false))
     }
 
     @Test
-    fun `when native storage is disabled then nothing is tracked`() = assertNothingHappensWhen {
+    fun `when native storage is disabled then nothing is tracked`() = assertNotTrackedWhen {
         duckChatFeature.useNativeStorageChatData().setRawStoredState(Toggle.State(enable = false))
     }
 
     @Test
-    fun `when Duck ai feature is disabled then nothing is tracked`() = assertNothingHappensWhen {
+    fun `when Duck ai feature is disabled then nothing is tracked`() = assertNotTrackedWhen {
         duckChatFeature.self().setRawStoredState(Toggle.State(enable = false))
     }
 
     @Test
-    fun `when user disabled Duck ai then nothing is tracked`() = assertNothingHappensWhen {
+    fun `when user disabled Duck ai then nothing is tracked`() = assertNotTrackedWhen {
         runTest { whenever(duckChatFeatureRepository.isDuckChatUserEnabled()).thenReturn(false) }
     }
 
@@ -413,7 +415,7 @@ class DuckAiPendingResponseTrackerImplTest {
         duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = true))
         onChat("t1", "A")
 
-        assertEquals(emptyList<String>(), effects)
+        assertEquals(listOf("cancel A", "cancel A"), effects)
     }
 
     @Test
@@ -428,7 +430,7 @@ class DuckAiPendingResponseTrackerImplTest {
         duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = true))
         onChat("t1", "A")
 
-        assertEquals(listOf("wait cancelled t1", "cancel A", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "wait cancelled t1", "keepAlive false", "cancel A"), log)
     }
 
     @Test
@@ -440,28 +442,28 @@ class DuckAiPendingResponseTrackerImplTest {
         status("start_stream:new_prompt")
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     // --- Eligibility ---
 
     @Test
-    fun `when flag off then left response is not awaited and keep alive stays off`() = assertNothingHappensWhen {
+    fun `when flag off then left response is not awaited and keep alive stays off`() = assertNotTrackedWhen {
         duckChatFeature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
     }
 
     @Test
-    fun `when native storage off then left response is not awaited`() = assertNothingHappensWhen {
+    fun `when native storage off then left response is not awaited`() = assertNotTrackedWhen {
         duckChatFeature.duckAiNativeStorage().setRawStoredState(Toggle.State(enable = false))
     }
 
     @Test
-    fun `when history off then left response is not awaited`() = assertNothingHappensWhen {
+    fun `when history off then left response is not awaited`() = assertNotTrackedWhen {
         runTest { whenever(duckChatFeatureRepository.isAIChatHistoryEnabled()).thenReturn(false) }
     }
 
     @Test
-    fun `when voice session active then left response is not awaited`() = assertNothingHappensWhen {
+    fun `when voice session active then left response is not awaited`() = assertNotTrackedWhen {
         whenever(voiceSessionStateManager.isVoiceSessionActive("t1")).thenReturn(true)
     }
 
@@ -472,7 +474,7 @@ class DuckAiPendingResponseTrackerImplTest {
         switchToOtherSite()
         status("streaming")
 
-        assertEquals(emptyList<String>(), log)
+        assertEquals(listOf("cancel A"), log)
     }
 
     // --- Notifier failures ---
@@ -491,14 +493,15 @@ class DuckAiPendingResponseTrackerImplTest {
 
         assertEquals(
             listOf(
+                "cancel A failed",
                 "keepAlive true",
                 "await t1 A",
-                "wait cancelled t1",
                 "cancel A failed",
+                "wait cancelled t1",
                 "await t1 A",
                 "signal READY",
-                "wait cancelled t1",
                 "cancel A failed",
+                "wait cancelled t1",
                 "keepAlive false",
             ),
             log,
@@ -514,7 +517,17 @@ class DuckAiPendingResponseTrackerImplTest {
         val logOnReturn = clear(ClearableData.DuckChats.All)
         promptInChat()
 
-        assertEquals(listOf("keepAlive true", "await t1 A", "wait cancelled t1", "cancel A failed", "keepAlive false"), logOnReturn)
+        assertEquals(
+            listOf(
+                "cancel A failed",
+                "keepAlive true",
+                "await t1 A",
+                "cancelAll failed",
+                "wait cancelled t1",
+                "keepAlive false",
+            ),
+            logOnReturn,
+        )
         assertEquals("keepAlive true", log.last())
     }
 
@@ -529,7 +542,7 @@ class DuckAiPendingResponseTrackerImplTest {
         val logOnReturn = clear(ClearableData.DuckChats.All)
 
         assertEquals(
-            listOf("wait cancelled t1", "cancel A failed", "wait cancelled t2", "cancel B failed", "keepAlive false"),
+            listOf("cancelAll failed", "wait cancelled t1", "wait cancelled t2", "keepAlive false"),
             logOnReturn,
         )
     }
@@ -542,7 +555,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
         finishWait(WaitResult.Ready)
 
-        assertEquals(listOf("keepAlive true", "await t1 A", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "await t1 A", "keepAlive false"), log)
     }
 
     // --- Away and back ---
@@ -557,7 +570,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onLaunchLandingResolved(tabId = "t1", url = chatUrl("A"))
         idle()
 
-        assertEquals(listOf("await t1 null", "signal CANCEL_ERROR_SETTLE", "wait cancelled t1", "cancel A"), effects)
+        assertEquals(listOf("await t1 null", "signal CANCEL_ERROR_SETTLE", "cancel A", "wait cancelled t1"), effects)
     }
 
     @Test
@@ -568,7 +581,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("start_stream:new_prompt")
         onChat(tabId = "t1", chatId = "A")
 
-        assertEquals(listOf("await t1 null", "signal CANCEL_ERROR_SETTLE", "wait cancelled t1", "cancel A"), effects)
+        assertEquals(listOf("await t1 null", "signal CANCEL_ERROR_SETTLE", "cancel A", "wait cancelled t1"), effects)
     }
 
     @Test
@@ -611,7 +624,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onLaunchLandingResolved(tabId = "t1", url = chatUrl("A"))
         idle()
 
-        assertEquals(listOf("cancel A"), effects)
+        assertEquals(listOf("cancel A", "cancel A"), effects)
     }
 
     @Test
@@ -621,7 +634,7 @@ class DuckAiPendingResponseTrackerImplTest {
         switchToOtherSite()
         onChat("t1", "A")
 
-        assertEquals(listOf("keepAlive true", "await t1 A", "wait cancelled t1", "cancel A"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "await t1 A", "cancel A", "wait cancelled t1"), log)
     }
 
     @Test
@@ -633,7 +646,15 @@ class DuckAiPendingResponseTrackerImplTest {
         onChat("t1", "A")
 
         assertEquals(
-            listOf("keepAlive true", "await t1 A", "signal READY", "wait cancelled t1", "cancel A", "keepAlive false"),
+            listOf(
+                "cancel A",
+                "keepAlive true",
+                "await t1 A",
+                "signal READY",
+                "cancel A",
+                "wait cancelled t1",
+                "keepAlive false",
+            ),
             log,
         )
     }
@@ -646,7 +667,7 @@ class DuckAiPendingResponseTrackerImplTest {
         onChat("t1", "A")
         status("ready")
 
-        assertEquals(listOf("keepAlive true", "await t1 A", "wait cancelled t1", "cancel A", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "await t1 A", "cancel A", "wait cancelled t1", "keepAlive false"), log)
     }
 
     @Test
@@ -671,7 +692,7 @@ class DuckAiPendingResponseTrackerImplTest {
         clear(ClearableData.DuckChats.AllForMode(BrowserMode.FIRE))
         finishWait(WaitResult.Ready)
 
-        assertEquals(listOf("notify t1 A", "keepAlive false"), log)
+        assertEquals(listOf("cancelAll FIRE", "notify t1 A", "keepAlive false"), log)
     }
 
     @Test
@@ -680,7 +701,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
         clear(ClearableData.DuckChats.SelectedForMode(setOf(chatUrl("A"), chatUrl("B")), BrowserMode.REGULAR))
 
-        assertEquals(listOf("wait cancelled t1", "cancel A", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "cancel B", "wait cancelled t1", "keepAlive false"), log)
     }
 
     @Test
@@ -689,7 +710,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
         clear(ClearableData.DuckChats.All)
 
-        assertEquals(listOf("wait cancelled t1", "cancel A", "keepAlive false"), log)
+        assertEquals(listOf("cancelAll", "wait cancelled t1", "keepAlive false"), log)
     }
 
     @Test
@@ -709,7 +730,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
         val logOnReturn = clear(ClearableData.DuckChats.All)
 
-        assertEquals(listOf("wait cancelled t1", "cancel A", "keepAlive false"), logOnReturn)
+        assertEquals(listOf("cancelAll", "wait cancelled t1", "keepAlive false"), logOnReturn)
     }
 
     @Test
@@ -720,7 +741,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
         clear(ClearableData.DuckChats.All)
 
-        assertEquals(listOf("wait cancelled t1", "keepAlive false"), log)
+        assertEquals(listOf("cancelAll", "wait cancelled t1", "keepAlive false"), log)
     }
 
     @Test
@@ -732,7 +753,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
         clear(ClearableData.DuckChats.SelectedForMode(setOf(chatUrl("A")), BrowserMode.REGULAR))
 
-        assertEquals(listOf("wait cancelled t1", "cancel A", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "wait cancelled t1", "keepAlive false"), log)
     }
 
     @Test
@@ -745,7 +766,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onChatDeleted("A", BrowserMode.REGULAR)
         idle()
 
-        assertEquals(listOf("wait cancelled t1", "cancel A", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "wait cancelled t1", "keepAlive false"), log)
     }
 
     @Test
@@ -756,7 +777,7 @@ class DuckAiPendingResponseTrackerImplTest {
         idle()
         switchToOtherSite()
 
-        assertEquals(emptyList<String>(), effects)
+        assertEquals(listOf("cancel A", "cancel A"), effects)
     }
 
     @Test
@@ -770,7 +791,7 @@ class DuckAiPendingResponseTrackerImplTest {
         idle()
         onChat("t1", "A")
 
-        assertEquals(listOf("wait cancelled t1", "cancel A", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "wait cancelled t1", "keepAlive false", "cancel A"), log)
     }
 
     @Test
@@ -788,7 +809,7 @@ class DuckAiPendingResponseTrackerImplTest {
         idle()
         onChat("t1", "A")
 
-        assertEquals(listOf("wait cancelled t2", "cancel A"), log)
+        assertEquals(listOf("cancel A", "cancel A", "wait cancelled t2"), log)
     }
 
     @Test
@@ -799,7 +820,122 @@ class DuckAiPendingResponseTrackerImplTest {
         idle()
         finishWait(WaitResult.Ready)
 
-        assertEquals(listOf("notify t1 A", "keepAlive false"), log)
+        assertEquals(listOf("cancelAll FIRE", "notify t1 A", "keepAlive false"), log)
+    }
+
+    // --- Notification removal without a tracked response ---
+
+    @Test
+    fun `when an untracked chat comes on screen then its notification is cancelled`() {
+        onChat("t1", "A")
+
+        assertEquals(listOf("cancel A"), log)
+    }
+
+    @Test
+    fun `when an untracked chat comes on screen while tracking is off then its notification is cancelled`() {
+        duckChatFeature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
+
+        onChat("t1", "A")
+
+        assertEquals(listOf("cancel A"), log)
+    }
+
+    @Test
+    fun `when the same chat stays on screen then its notification is cancelled once`() {
+        onChat("t1", "A")
+        testee.onDuckAiPageVisible(tabId = "t1", url = chatUrl("A"))
+        onChat("t1", "A")
+
+        assertEquals(listOf("cancel A"), log)
+    }
+
+    @Test
+    fun `when the app reopens on an untracked chat then its notification is cancelled again`() {
+        onChat("t1", "A")
+        testee.onClose()
+        testee.onOpen(isFreshLaunch = false)
+        testee.onLaunchLandingResolved(tabId = "t1", url = chatUrl("A"))
+        idle()
+
+        assertEquals(listOf("cancel A", "cancel A"), log)
+    }
+
+    @Test
+    fun `when a new chat without an id comes on screen then nothing is cancelled`() {
+        onChat("t1", chatId = null)
+
+        assertEquals(emptyList<String>(), log)
+    }
+
+    @Test
+    fun `when an untracked chat is deleted then its notification is cancelled`() {
+        testee.onChatDeleted("A", BrowserMode.REGULAR)
+        idle()
+
+        assertEquals(listOf("cancel A"), log)
+    }
+
+    @Test
+    fun `when all chats are deleted then that mode's notifications are cancelled`() {
+        testee.onAllChatsDeleted(BrowserMode.REGULAR)
+        idle()
+
+        assertEquals(listOf("cancelAll REGULAR"), log)
+    }
+
+    @Test
+    fun `when chats are deleted while tracking is off then notifications are still cancelled`() {
+        duckChatFeature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
+
+        testee.onChatDeleted("A", BrowserMode.REGULAR)
+        testee.onAllChatsDeleted(BrowserMode.REGULAR)
+        idle()
+
+        assertEquals(listOf("cancel A", "cancelAll REGULAR"), log)
+    }
+
+    @Test
+    fun `when fire chats are deleted then fire notifications are cancelled`() {
+        testee.onChatDeleted("A", BrowserMode.FIRE)
+        testee.onAllChatsDeleted(BrowserMode.FIRE)
+        idle()
+
+        assertEquals(listOf("cancel A", "cancelAll FIRE"), log)
+    }
+
+    @Test
+    fun `when all Duck ai chats are cleared then every notification is cancelled before onClearData returns`() {
+        assertEquals(listOf("cancelAll"), clear(ClearableData.DuckChats.All))
+    }
+
+    @Test
+    fun `when regular Duck ai chats are cleared then regular notifications are cancelled before onClearData returns`() {
+        assertEquals(listOf("cancelAll REGULAR"), clear(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR)))
+    }
+
+    @Test
+    fun `when selected regular chats are cleared then each one's notification is cancelled before onClearData returns`() {
+        val logOnReturn = clear(ClearableData.DuckChats.SelectedForMode(setOf(chatUrl("A"), chatUrl("B"), OTHER_URL), BrowserMode.REGULAR))
+
+        assertEquals(listOf("cancel A", "cancel B"), logOnReturn)
+    }
+
+    @Test
+    fun `when chats are cleared while tracking is off then notifications are still cancelled`() {
+        duckChatFeature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
+
+        assertEquals(listOf("cancelAll"), clear(ClearableData.DuckChats.All))
+    }
+
+    @Test
+    fun `when fire chats are cleared then fire notifications are cancelled`() {
+        val logOnReturn = clear(
+            ClearableData.DuckChats.AllForMode(BrowserMode.FIRE),
+            ClearableData.DuckChats.SelectedForMode(setOf(chatUrl("A")), BrowserMode.FIRE),
+        )
+
+        assertEquals(listOf("cancelAll FIRE", "cancel A"), logOnReturn)
     }
 
     // --- Keep-alive ---
@@ -808,7 +944,7 @@ class DuckAiPendingResponseTrackerImplTest {
     fun `when prompt starts on screen then keep alive on`() {
         promptInChat()
 
-        assertEquals(listOf("keepAlive true"), log)
+        assertEquals(listOf("cancel A", "keepAlive true"), log)
     }
 
     @Test
@@ -816,7 +952,7 @@ class DuckAiPendingResponseTrackerImplTest {
         promptInChat()
         status("ready")
 
-        assertEquals(listOf("keepAlive true", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "keepAlive false"), log)
     }
 
     @Test
@@ -828,7 +964,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onStopTapped("t1")
         idle()
 
-        assertEquals(listOf("keepAlive true", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "keepAlive false"), log)
     }
 
     @Test
@@ -837,7 +973,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("loading")
         switchToOtherSite()
 
-        assertEquals(listOf("keepAlive true", "await t1 A"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "await t1 A"), log)
     }
 
     @Test
@@ -847,7 +983,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
         finishWait(WaitResult.Stopped)
 
-        assertEquals(listOf("keepAlive true", "await t1 A", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "await t1 A", "keepAlive false"), log)
     }
 
     @Test
@@ -856,7 +992,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("ready")
         status("start_stream:retry_last_prompt")
 
-        assertEquals(listOf("keepAlive true", "keepAlive false", "keepAlive true"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "keepAlive false", "keepAlive true"), log)
     }
 
     @Test
@@ -866,7 +1002,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onChatDeleted("A", BrowserMode.REGULAR)
         idle()
 
-        assertEquals(listOf("keepAlive true", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "cancel A", "keepAlive false"), log)
     }
 
     @Test
@@ -876,7 +1012,7 @@ class DuckAiPendingResponseTrackerImplTest {
         duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = false))
         status("streaming")
 
-        assertEquals(listOf("keepAlive true", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "keepAlive false"), log)
     }
 
     @Test
@@ -886,7 +1022,7 @@ class DuckAiPendingResponseTrackerImplTest {
         promptInChat()
         status("ready")
 
-        assertEquals(listOf("keepAlive true", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "keepAlive false"), log)
     }
 
     @Test
@@ -906,11 +1042,11 @@ class DuckAiPendingResponseTrackerImplTest {
         onChat("t1", "A")
         status("start_stream:edit_last_prompt")
 
-        assertEquals(listOf("keepAlive true"), log)
+        assertEquals(listOf("cancel A", "keepAlive true"), log)
 
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     @Test
@@ -920,7 +1056,7 @@ class DuckAiPendingResponseTrackerImplTest {
         idle()
         switchToOtherSite()
 
-        assertEquals(emptyList<String>(), log)
+        assertEquals(listOf("cancel A"), log)
     }
 
     @Test
@@ -931,7 +1067,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("start_stream:new_prompt")
         switchToOtherSite()
 
-        assertEquals(listOf("keepAlive true", "await t1 A", "await t1 B"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "cancel B", "await t1 A", "await t1 B"), log)
     }
 
     @Test
@@ -940,7 +1076,7 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onClose()
         status("start_stream:auto_retry_last_prompt")
 
-        assertEquals(listOf("keepAlive true", "await t1 null", "signal CANCEL_ERROR_SETTLE"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "await t1 null", "signal CANCEL_ERROR_SETTLE"), log)
     }
 
     @Test
@@ -949,12 +1085,13 @@ class DuckAiPendingResponseTrackerImplTest {
         switchToOtherSite()
         status("start_stream:auto_retry_last_prompt")
 
-        assertEquals(listOf("keepAlive true", "await t1 null", "signal CANCEL_ERROR_SETTLE"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "await t1 null", "signal CANCEL_ERROR_SETTLE"), log)
     }
 
     @Test
     fun `when the page starts a reconnection with no tracked response then nothing is tracked`() {
         onChat("t1", "A")
+        log.clear()
         status("start_stream:restart_stream_reconnection")
 
         assertEquals(emptyList<String>(), log)
@@ -971,7 +1108,7 @@ class DuckAiPendingResponseTrackerImplTest {
         status("start_stream:restart_stream_reconnection")
         switchToOtherSite()
 
-        assertEquals(listOf("await t1 A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A"), effects)
     }
 
     // --- Wait results ---
@@ -983,7 +1120,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
         finishWait(WaitResult.Ready)
 
-        assertEquals(listOf("keepAlive true", "await t1 A", "notify t1 A", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "await t1 A", "notify t1 A", "keepAlive false"), log)
         verifyNoInteractions(pixels)
     }
 
@@ -1005,7 +1142,7 @@ class DuckAiPendingResponseTrackerImplTest {
         finishWait(WaitResult.TimedOut)
 
         verify(pixels).reportResponseReadyWaitTimedOut()
-        assertEquals(listOf("keepAlive true", "await t1 A", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "await t1 A", "keepAlive false"), log)
     }
 
     @Test
@@ -1015,7 +1152,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
         finishWait(WaitResult.Stopped)
 
-        assertEquals(listOf("keepAlive true", "await t1 A", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "await t1 A", "keepAlive false"), log)
         verifyNoInteractions(pixels)
     }
 
@@ -1054,11 +1191,11 @@ class DuckAiPendingResponseTrackerImplTest {
         testee.onSelectedTabChanged(tabId = "t2", url = OTHER_URL)
         idle()
 
-        assertEquals(listOf("keepAlive true", "await t1 A", "cancel A", "await t1 A"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "await t1 A", "cancel A", "await t1 A"), log)
 
         finishWait(WaitResult.Ready, index = 1)
 
-        assertEquals(listOf("notify t1 A", "keepAlive false"), log.drop(4))
+        assertEquals(listOf("notify t1 A", "keepAlive false"), log.drop(5))
     }
 
     @Test
@@ -1071,7 +1208,7 @@ class DuckAiPendingResponseTrackerImplTest {
         onChat("t1", "A")
         idle()
 
-        assertEquals(listOf("await t1 A", "notify t1 A", "cancel A"), effects)
+        assertEquals(listOf("cancel A", "await t1 A", "notify t1 A", "cancel A"), effects)
     }
 
     private class FakeReadyMonitor(private val log: MutableList<String>) : DuckAiResponseReadyMonitor {
@@ -1114,7 +1251,7 @@ class DuckAiPendingResponseTrackerImplTest {
         var notifyFailure: Exception? = null
         var cancelFailure: Exception? = null
 
-        override suspend fun notifyReady(tabId: String, chatId: String) {
+        override suspend fun notifyReady(tabId: String, chatId: String, browserMode: BrowserMode) {
             // Suspends like posting a real notification would, so ordering bugs show.
             delay(1)
             notifyFailure?.let { throw it }
@@ -1129,6 +1266,16 @@ class DuckAiPendingResponseTrackerImplTest {
                 throw it
             }
             log += "cancel $chatId"
+        }
+
+        override suspend fun cancelAll(browserMode: BrowserMode?) {
+            yield()
+            val entry = listOfNotNull("cancelAll", browserMode?.name).joinToString(" ")
+            cancelFailure?.let {
+                log += "$entry failed"
+                throw it
+            }
+            log += entry
         }
     }
 

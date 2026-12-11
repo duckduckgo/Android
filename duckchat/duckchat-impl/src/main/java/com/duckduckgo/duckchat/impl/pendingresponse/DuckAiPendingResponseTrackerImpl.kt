@@ -28,6 +28,7 @@ import com.duckduckgo.dataclearing.api.plugin.ClearableData
 import com.duckduckgo.dataclearing.api.plugin.DataClearingPlugin
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckChat
+import com.duckduckgo.duckchat.api.toChatIdOrNull
 import com.duckduckgo.duckchat.impl.RealDuckChat
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponse.ScreenChange
@@ -88,6 +89,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
 
     private val responses = mutableListOf<TrackedPendingResponse>()
     private val chatVisibility = DuckAiChatVisibility(duckChat)
+    private var chatIdOnScreen: String? = null
     private var keepAlive = false
 
     init {
@@ -156,17 +158,26 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     }
 
     override fun onChatDeleted(chatId: String, browserMode: BrowserMode) {
-        channel.trySend(Action.PageDeletedChats(chatId, browserMode))
+        channel.trySend(Action.DeletedChats(chatId, browserMode))
     }
 
     override fun onAllChatsDeleted(browserMode: BrowserMode) {
-        channel.trySend(Action.PageDeletedChats(chatId = null, browserMode = browserMode))
+        channel.trySend(Action.DeletedChats(chatId = null, browserMode = browserMode))
     }
 
     private suspend fun processAction(action: Action) {
+        // Notifications are cancelled even while tracking is off or the response is no longer tracked, such as after a process restart.
         // Chat visibility is tracked even while the feature is off, so turning it on starts from the real screen state.
-        if (action is Action.ChatVisibility) chatVisibility.update(action.event)
-        if (!isTrackingEnabled()) return abort(responses.toList())
+        when (action) {
+            is Action.ChatVisibility -> {
+                chatVisibility.update(action.event)
+                cancelNotificationForChatOnScreen()
+            }
+            is Action.ClearChats -> action.types.forEach { cancelNotificationsClearedBy(it) }
+            is Action.DeletedChats -> action.chatId?.let { cancelNotification(it) } ?: cancelAllNotifications(action.browserMode)
+            else -> Unit
+        }
+        if (!isTrackingEnabled()) return dropAllResponses()
         when (action) {
             is Action.ChatVisibility -> reconcileOnScreen()
             is Action.NativePromptSubmitted -> startResponse(action.tabId, action.browserMode)
@@ -174,16 +185,51 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
             is Action.ResponseState -> applyResponseState(action.tabId, action.status, action.browserMode)
             is Action.StopTapped -> responses.firstOrNull { it.isOnScreenIn(action.tabId) }?.done = true
             is Action.ClearChats -> action.types.forEach { abort(responses.clearedBy(it, duckChat)) }
-            is Action.PageDeletedChats -> abort(responses.deletedBy(action.chatId, action.browserMode))
+            is Action.DeletedChats -> abort(responses.deletedBy(action.chatId, action.browserMode))
             is Action.ChatIdFound -> if (action.response.wait === action.wait) action.response.onChatIdFound(action.chatId)
             is Action.WaitFinished -> onWaitFinished(action)
         }
     }
 
-    private suspend fun abort(aborted: List<TrackedPendingResponse>) {
+    private fun abort(aborted: List<TrackedPendingResponse>) {
         aborted.forEach { response ->
             responses.remove(response)
-            if (response.away) stopWaitAndNotification(response)
+            if (response.away) stopWait(response)
+        }
+    }
+
+    private suspend fun dropAllResponses() {
+        responses.filter { it.away }.forEach { cancelNotification(it) }
+        abort(responses.toList())
+    }
+
+    private suspend fun cancelNotificationForChatOnScreen() {
+        val chatId = chatVisibility.onScreen()?.chatId
+        if (chatId != null && chatId != chatIdOnScreen) cancelNotification(chatId)
+        chatIdOnScreen = chatId
+    }
+
+    private suspend fun cancelNotificationsClearedBy(type: ClearableData) {
+        when (type) {
+            is ClearableData.DuckChats.All -> cancelAllNotifications(browserMode = null)
+            is ClearableData.DuckChats.AllForMode -> cancelAllNotifications(type.mode)
+            is ClearableData.DuckChats.SelectedForMode -> {
+                type.chatUrls.mapNotNull { it.toUri().toChatIdOrNull(duckChat) }.toSet().forEach { cancelNotification(it) }
+            }
+            else -> Unit
+        }
+    }
+
+    private suspend fun cancelNotification(chatId: String) {
+        logOnFailure(source = { "Duck.ai response ready cancellation" }) {
+            notifier.cancel(chatId)
+        }
+    }
+
+    /** A null [browserMode] cancels the notifications of every mode. */
+    private suspend fun cancelAllNotifications(browserMode: BrowserMode?) {
+        logOnFailure(source = { "Duck.ai response ready cancellation" }) {
+            notifier.cancelAll(browserMode)
         }
     }
 
@@ -214,9 +260,10 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         val screen = chatVisibility.onScreen()
         for (response in responses.toList()) {
             when (response.updateOnScreen(screen)) {
+                // The notification was already cancelled when its chat came on screen.
                 ScreenChange.ENTERED -> if (response.away) {
                     response.away = false
-                    stopWaitAndNotification(response)
+                    stopWait(response)
                     if (response.done) responses.remove(response)
                 }
                 ScreenChange.EXITED -> if (response.done) {
@@ -303,19 +350,18 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
             return
         }
         logOnFailure(source = { "Duck.ai response ready notification" }) {
-            notifier.notifyReady(response.tabId, chatId)
+            notifier.notifyReady(response.tabId, chatId, response.browserMode)
         }
     }
 
-    private suspend fun stopWaitAndNotification(response: TrackedPendingResponse) {
+    private fun stopWait(response: TrackedPendingResponse) {
         response.wait?.job?.cancel()
         response.wait = null
+    }
+
+    private suspend fun cancelNotification(response: TrackedPendingResponse) {
         val chatId = response.chatId
-        if (response.canNotify && chatId != null) {
-            logOnFailure(source = { "Duck.ai response ready cancellation" }) {
-                notifier.cancel(chatId)
-            }
-        }
+        if (response.canNotify && chatId != null) cancelNotification(chatId)
     }
 
     private fun updateKeepAlive() {
@@ -361,7 +407,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         data class ClearChats(val types: Set<ClearableData>, val cleared: CompletableDeferred<Unit>) : Action()
 
         /** A null [chatId] means every chat in that mode. */
-        data class PageDeletedChats(val chatId: String?, val browserMode: BrowserMode) : Action()
+        data class DeletedChats(val chatId: String?, val browserMode: BrowserMode) : Action()
 
         class ChatIdFound(val response: TrackedPendingResponse, val wait: Wait, val chatId: String) : Action()
         class WaitFinished(val response: TrackedPendingResponse, val wait: Wait, val result: WaitResult) : Action()

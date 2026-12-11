@@ -36,6 +36,10 @@
     <string name="duckAiRespondingNotificationTitle">Duck.ai is responding…</string>
     <string name="duckAiRespondingNotificationChannelName">Duck.ai responses in progress</string>
 
+    <!-- Notification shown when a response the user left is ready -->
+    <string name="duckAiResponseReadyNotificationTitle">Duck.ai responded</string>
+    <string name="duckAiResponseReadyNotificationChannelName">Duck.ai responses</string>
+
     <!-- Duck.ai client tool permission prompt -->
     <string name="duckAiClientToolPromptAllowInChat">Allow in This Chat</string>
     <string name="duckAiClientToolPromptDontAllow">Don’t Allow</string>

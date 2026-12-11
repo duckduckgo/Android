@@ -26,6 +26,7 @@ import com.duckduckgo.duckchat.impl.models.toChatType
 import com.duckduckgo.duckchat.impl.sync.DuckChatSyncRepository
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
+import com.duckduckgo.duckchat.store.impl.DuckAiNativeStorageDeletionListener
 import com.duckduckgo.sync.api.engine.SyncEngine
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -61,6 +62,7 @@ class RealChatHistoryRepository @Inject constructor(
     private val chatExportWriter: ChatExportWriter,
     private val browserMode: BrowserMode,
     private val entryWideEvent: Lazy<DuckAiEntryWideEvent>,
+    private val deletionListener: DuckAiNativeStorageDeletionListener,
 ) : ChatHistoryRepository {
 
     private val chatExporter = ChatExporter()
@@ -73,7 +75,10 @@ class RealChatHistoryRepository @Inject constructor(
 
     override suspend fun deleteChat(chatId: String) {
         withContext(dispatchers.io()) {
-            if (chatStore.deleteChat(chatId)) entryWideEvent.value.onChatsDeleted(setOf(chatId))
+            if (chatStore.deleteChat(chatId)) {
+                entryWideEvent.value.onChatsDeleted(setOf(chatId))
+                deletionListener.onChatDeleted(chatId, browserMode)
+            }
         }
     }
 
@@ -82,6 +87,7 @@ class RealChatHistoryRepository @Inject constructor(
             val chatIds = chatStore.getChats().map { it.chatId }.toSet()
             chatStore.deleteAllChats()
             entryWideEvent.value.onChatsDeleted(chatIds)
+            deletionListener.onAllChatsDeleted(browserMode)
         }
     }
 

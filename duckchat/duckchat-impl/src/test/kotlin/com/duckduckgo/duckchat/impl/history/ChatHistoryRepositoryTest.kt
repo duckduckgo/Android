@@ -26,6 +26,7 @@ import com.duckduckgo.duckchat.impl.sync.DuckChatSyncRepository
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.store.impl.DuckAiChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
+import com.duckduckgo.duckchat.store.impl.DuckAiNativeStorageDeletionListener
 import com.duckduckgo.sync.api.engine.SyncEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -55,6 +56,7 @@ class ChatHistoryRepositoryTest {
     private val duckChatSyncRepository: DuckChatSyncRepository = mock()
     private val syncEngine: SyncEngine = mock()
     private val chatExportWriter: ChatExportWriter = mock()
+    private val deletionListener: DuckAiNativeStorageDeletionListener = mock()
     private val source = MutableStateFlow<List<DuckAiChat>>(emptyList())
     private lateinit var repository: RealChatHistoryRepository
 
@@ -71,6 +73,7 @@ class ChatHistoryRepositoryTest {
             chatExportWriter = chatExportWriter,
             browserMode = BrowserMode.REGULAR,
             entryWideEvent = lazy { entryWideEvent },
+            deletionListener = deletionListener,
         )
     }
 
@@ -207,6 +210,35 @@ class ChatHistoryRepositoryTest {
         whenever(chatStore.deleteChat("missing")).thenReturn(false)
         repository.deleteChat("missing")
         verify(entryWideEvent, never()).onChatsDeleted(any())
+    }
+
+    @Test
+    fun `deleteChat tells the deletion listener with the repository's mode`() = runTest {
+        whenever(chatStore.deleteChat("abc")).thenReturn(true)
+        repository.deleteChat("abc")
+        verify(deletionListener).onChatDeleted("abc", BrowserMode.REGULAR)
+    }
+
+    @Test
+    fun `deleteChat of a missing chat does not tell the deletion listener`() = runTest {
+        whenever(chatStore.deleteChat("missing")).thenReturn(false)
+        repository.deleteChat("missing")
+        verify(deletionListener, never()).onChatDeleted(any(), any())
+    }
+
+    @Test
+    fun `deleteAllChats tells the deletion listener with the repository's mode`() = runTest {
+        whenever(chatStore.getChats()).thenReturn(emptyList())
+        repository.deleteAllChats()
+        verify(deletionListener).onAllChatsDeleted(BrowserMode.REGULAR)
+    }
+
+    @Test
+    fun `deleteAllChats that fails does not tell the deletion listener`() = runTest {
+        whenever(chatStore.getChats()).thenReturn(emptyList())
+        whenever(chatStore.deleteAllChats()).thenThrow(RuntimeException())
+        runCatching { repository.deleteAllChats() }
+        verify(deletionListener, never()).onAllChatsDeleted(any())
     }
 
     @Test

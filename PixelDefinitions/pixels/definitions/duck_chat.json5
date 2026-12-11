@@ -1088,6 +1088,13 @@
         "suffixes": ["form_factor"],
         "parameters": ["appVersion"]
     },
+    "aichat_response-ready_notification_posted": {
+        "description": "The app posted a notification telling the user that a Duck.ai response they left is ready.",
+        "owners": ["LukasPaczos"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": ["appVersion"]
+    },
     "m_aichat_unified_input_image_generation_selected_count": {
         "description": "User selected the image generation tool in the Unified Input",
         "owners": ["malmstein"],

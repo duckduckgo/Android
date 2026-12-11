@@ -18,7 +18,7 @@ package com.duckduckgo.duckchat.store.impl
 
 import com.duckduckgo.browsermode.api.BrowserMode
 
-/** Called on the JavaBridge thread after the page deleted chats from native storage. */
+/** Called after the page or native chat history deleted chats from native storage, on the JavaBridge thread or a background thread. */
 interface DuckAiNativeStorageDeletionListener {
     fun onChatDeleted(chatId: String, browserMode: BrowserMode)
     fun onAllChatsDeleted(browserMode: BrowserMode)
