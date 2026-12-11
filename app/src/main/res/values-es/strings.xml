@@ -1044,4 +1044,11 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[El certificado de este servidor no es válido. Puede que te estés conectando a un servidor que se hace pasar por <b>%1$s</b>, lo que podría poner en riesgo tu información confidencial.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">¿Quieres decir <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Esta página está tardando demasiado en cargarse.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Añadir un acceso directo a YouTube sin anuncios</string>
+    <string name="youTubeShortcutPromptDescription">Nuestro acceso directo a la pantalla de inicio te lleva directamente a YouTube para verlo sin anuncios en DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Añadir acceso directo a la pantalla de inicio</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">¿Te cansan los anuncios de YouTube?</string>
+    <string name="youTubeShortcutNotificationDescription">Añade un acceso directo a la pantalla de inicio para ver YouTube sin anuncios en DuckDuckGo.</string>
 </resources>
