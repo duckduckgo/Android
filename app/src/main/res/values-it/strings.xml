@@ -944,6 +944,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Prova il nostro widget per la schermata iniziale.</string>
     <string name="preOnboardingWidgetPromptBody">Aggiungi il nostro widget di ricerca alla schermata iniziale per accedere all\'app in modo facile e veloce.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Aggiungi il nostro widget di ricerca e Duck.ai alla schermata iniziale per accedervi in modo facile e veloce.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Aggiungi widget</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Salta</string>
 
