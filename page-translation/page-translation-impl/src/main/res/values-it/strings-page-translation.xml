@@ -19,7 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Traduzioni</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo traduce le pagine in modo privato sul tuo dispositivo in alcune lingue.</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo traduce le pagine in modo privato sul tuo dispositivo in alcune lingue. Le traduzioni potrebbero non essere sempre precise.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Chiedi di tradurre le pagine</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Pacchetti linguistici</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Non è ancora stato scaricato nessun pacchetto linguistico</string>
@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Scarica e traduci</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Traduci la pagina (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Traduci la pagina</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Traduzione in corso</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Mostra la pagina originale</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Pacchetto linguistico eliminato</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Impossibile scaricare il pacchetto linguistico</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Riprova</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Riprova</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Spazio di archiviazione insufficiente. Libera spazio e riprova.</string>
     <string name="pageTranslationLanguagePackOffline">Connettiti a Internet per scaricare il pacchetto linguistico</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Impossibile tradurre la pagina</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Impossibile tradurre completamente la pagina</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Download dei pacchetti linguistici</string>
