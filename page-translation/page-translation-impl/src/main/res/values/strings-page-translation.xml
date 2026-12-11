@@ -19,7 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Translations</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo privately translates pages on your device in a few languages.</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo privately translates pages on your device in a few languages. Translations may not always be accurate.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Ask to Translate Pages</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Language Packs</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">No language packs downloaded yet</string>
