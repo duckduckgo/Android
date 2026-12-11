@@ -107,6 +107,13 @@ interface PirRemoteFeatures {
      */
     @DefaultValue(DefaultFeatureValue.FALSE)
     fun scanWebViewSize(): Toggle
+
+    /**
+     * Kill-switch for email confirmation follow-ups. When disabled, an opt-out whose broker sets `emailExpiry` schedules
+     * no early checks, and its confirmation link is opened only by the periodic email confirmation worker.
+     */
+    @DefaultValue(DefaultFeatureValue.TRUE)
+    fun emailConfirmationFollowUps(): Toggle
 }
 
 @SingleIn(AppScope::class)

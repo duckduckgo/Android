@@ -313,6 +313,7 @@ class PirEndToEndTest {
             currentTimeProvider = fakeTimeProvider,
             moshi = moshi,
             pirScanScheduler = NoOpPirScanScheduler,
+            pirRemoteFeatures = FakeFeatureToggleFactory.create(PirRemoteFeatures::class.java),
         )
 
         brokerActionProcessor = RealBrokerActionProcessor(fakePirMessagingInterface, moshi)

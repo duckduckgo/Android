@@ -19,6 +19,7 @@ package com.duckduckgo.pir.impl.common
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.pir.impl.PirRemoteFeatures
 import com.duckduckgo.pir.impl.common.PirJob.RunType
 import com.duckduckgo.pir.impl.common.PirRunStateHandler.PirRunState
 import com.duckduckgo.pir.impl.common.PirRunStateHandler.PirRunState.BrokerOptOutActionSucceeded
@@ -301,6 +302,7 @@ class RealPirRunStateHandler @Inject constructor(
     private val currentTimeProvider: CurrentTimeProvider,
     @Named("pir") private val moshi: Moshi,
     private val pirScanScheduler: PirScanScheduler,
+    private val pirRemoteFeatures: PirRemoteFeatures,
 ) : PirRunStateHandler {
     private val pirSuccessAdapter by lazy { moshi.adapter(PirSuccessResponse::class.java) }
 
@@ -652,8 +654,8 @@ class RealPirRunStateHandler @Inject constructor(
             email = email,
             attemptId = pirRunState.attemptId,
         )
-        pirRunState.emailExpiry?.let { emailExpiry ->
-            pirScanScheduler.scheduleEmailConfirmationFollowUps(pirRunState.extractedProfile.dbId, emailExpiry)
+        if (pirRunState.emailExpiry != null && pirRemoteFeatures.emailConfirmationFollowUps().isEnabled()) {
+            pirScanScheduler.scheduleEmailConfirmationFollowUps(pirRunState.extractedProfile.dbId, pirRunState.emailExpiry)
         }
         pixelSender.reportStagePendingEmailConfirmation(
             brokerUrl = pirRunState.broker.url,

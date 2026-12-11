@@ -18,6 +18,9 @@ package com.duckduckgo.pir.impl.common
 
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
+import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.pir.impl.PirRemoteFeatures
 import com.duckduckgo.pir.impl.common.PirJob.RunType
 import com.duckduckgo.pir.impl.common.PirRunStateHandler.PirRunState.BrokerRecordEmailConfirmationCompleted
 import com.duckduckgo.pir.impl.common.PirRunStateHandler.PirRunState.BrokerRecordEmailConfirmationNeeded
@@ -92,6 +95,7 @@ class RealPirRunStateHandlerTest {
     private val mockSchedulingRepository: PirSchedulingRepository = mock()
     private val mockCurrentTimeProvider: CurrentTimeProvider = mock()
     private val mockPirScanScheduler: PirScanScheduler = mock()
+    private val pirRemoteFeatures = FakeFeatureToggleFactory.create(PirRemoteFeatures::class.java)
     private val moshi: Moshi = Moshi.Builder().build()
 
     @Before
@@ -107,6 +111,7 @@ class RealPirRunStateHandlerTest {
                 currentTimeProvider = mockCurrentTimeProvider,
                 moshi = moshi,
                 pirScanScheduler = mockPirScanScheduler,
+                pirRemoteFeatures = pirRemoteFeatures,
             )
 
         whenever(mockCurrentTimeProvider.currentTimeMillis()).thenReturn(testEventTimeInMillis)
@@ -872,6 +877,27 @@ class RealPirRunStateHandlerTest {
             testee.handleState(state)
 
             verify(mockPirScanScheduler).scheduleEmailConfirmationFollowUps(testExtractedProfileId, 3600.seconds)
+        }
+
+    @Test
+    fun whenEmailConfirmationFollowUpsDisabledThenDoesNotScheduleFollowUpChecks() =
+        runTest {
+            pirRemoteFeatures.emailConfirmationFollowUps().setRawStoredState(State(enable = false))
+            val state =
+                BrokerRecordEmailConfirmationNeeded(
+                    broker = testBroker,
+                    extractedProfile = testExtractedProfile,
+                    attemptId = "c9982ded-021a-4251-9e03-2c58b130410f",
+                    lastActionId = "hello82ded-021a-4251-9e03-2c58b130410f",
+                    durationMs = testTotalTimeMillis,
+                    currentActionAttemptCount = 1,
+                    emailExpiry = 3600.seconds,
+                )
+
+            testee.handleState(state)
+
+            verifyNoInteractions(mockPirScanScheduler)
+            verify(mockJobRecordUpdater).markOptOutAsWaitingForEmailConfirmation(any(), any(), any(), any(), any())
         }
 
     @Test
