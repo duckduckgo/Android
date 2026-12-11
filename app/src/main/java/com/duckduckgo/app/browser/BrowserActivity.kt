@@ -1047,6 +1047,12 @@ open class BrowserActivity : DuckDuckGoActivity() {
             return
         }
 
+        val targetMode = intent.getStringExtra(LAUNCH_TARGET_MODE)?.let { name -> BrowserMode.entries.firstOrNull { it.name == name } }
+        if (targetMode != null) {
+            switchModeThen(targetMode, PendingAction.ProcessIntent(intent), BrowserModeSwitchSource.OPEN_TAB, onRejected = ::skipIntent)
+            return
+        }
+
         // Finding the tab's mode reads the database, so it happens here and processIntent stays synchronous.
         val existingTabId = intent.getStringExtra(OPEN_EXISTING_TAB_ID_EXTRA)
         if (existingTabId != null) {
@@ -1740,6 +1746,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             deletedTabCount: Int = 0,
             launchingAppPackage: String? = null,
             nativeInputLaunch: NativeInputLaunch? = null,
+            targetMode: BrowserMode? = null,
         ): Intent {
             val intent = Intent(context, BrowserActivity::class.java)
             intent.putExtra(EXTRA_TEXT, queryExtra)
@@ -1767,6 +1774,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             intent.putExtra(DELETED_TAB_COUNT_EXTRA, deletedTabCount)
             intent.putExtra(NATIVE_INPUT_LAUNCH_ACTION_EXTRA, nativeInputLaunch?.name)
             intent.putExtra(LAUNCH_REQUIRES_REGULAR_MODE, launchSource.requiresRegularMode)
+            intent.putExtra(LAUNCH_TARGET_MODE, targetMode?.name)
             intent.putExtra(IN_APP_NAVIGATION_EXTRA, launchSource == InAppNavigation)
             intent.putExtra(LAUNCH_SOURCE_PIXEL_VALUE, launchSource.toPixelLaunchSourceValue())
             return intent
@@ -1791,6 +1799,12 @@ open class BrowserActivity : DuckDuckGoActivity() {
          * Stamped by entry points that must reach BrowserActivity in [BrowserMode.REGULAR].
          */
         const val LAUNCH_REQUIRES_REGULAR_MODE = "LAUNCH_REQUIRES_REGULAR_MODE"
+
+        /**
+         * The [BrowserMode] name an intent's tab must open in. Unlike [LAUNCH_REQUIRES_REGULAR_MODE], the intent is dropped when that mode is
+         * unavailable, so a tab meant for one mode never opens in the other.
+         */
+        const val LAUNCH_TARGET_MODE = "LAUNCH_TARGET_MODE"
         private const val IN_APP_NAVIGATION_EXTRA = "IN_APP_NAVIGATION_EXTRA"
 
         /**
