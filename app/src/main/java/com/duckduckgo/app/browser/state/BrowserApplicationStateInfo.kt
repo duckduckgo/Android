@@ -57,7 +57,7 @@ class BrowserApplicationStateInfo @Inject constructor(
                 // The recreated instance came back; this is not a real foreground.
                 stoppedForRecreate = false
             } else {
-                observers.forEach { it.onOpen(isFreshLaunch) }
+                observers.forEach { it.onOpen(isFreshLaunch, activity) }
                 isFreshLaunch = false
             }
         }

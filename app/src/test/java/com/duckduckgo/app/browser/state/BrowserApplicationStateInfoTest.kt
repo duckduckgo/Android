@@ -16,6 +16,7 @@
 
 package com.duckduckgo.app.browser.state
 
+import android.app.Activity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.browser.BrowserActivity
 import com.duckduckgo.browser.api.BrowserLifecycleObserver
@@ -64,7 +65,20 @@ class BrowserApplicationStateInfoTest {
 
         browserApplicationStateInfo.onActivityStarted(activity)
 
-        verify(observer).onOpen(true)
+        verify(observer).onOpen(true, activity)
+    }
+
+    @Test
+    fun whenAnotherActivityStartOpensTheAppThenItIsPassedAsOpenedBy() {
+        val trampoline: Activity = mock()
+        browserApplicationStateInfo.onActivityCreated(trampoline, null)
+
+        browserApplicationStateInfo.onActivityStarted(trampoline)
+        browserApplicationStateInfo.onActivityCreated(activity, null)
+        browserApplicationStateInfo.onActivityStarted(activity)
+
+        verify(observer).onOpen(true, trampoline)
+        verify(observer, never()).onOpen(any(), eq(activity))
     }
 
     @Test
@@ -75,7 +89,7 @@ class BrowserApplicationStateInfoTest {
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
 
-        verify(observer).onOpen(true)
+        verify(observer).onOpen(true, activity)
 
         browserApplicationStateInfo.onActivityStopped(activity)
         browserApplicationStateInfo.onActivityStopped(activity)
@@ -84,7 +98,7 @@ class BrowserApplicationStateInfoTest {
 
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(false)
+        verify(observer).onOpen(false, activity)
     }
 
     @Test
@@ -95,7 +109,7 @@ class BrowserApplicationStateInfoTest {
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
 
-        verify(observer).onOpen(true)
+        verify(observer).onOpen(true, activity)
 
         browserApplicationStateInfo.onActivityStopped(activity)
         browserApplicationStateInfo.onActivityStopped(activity)
@@ -108,7 +122,7 @@ class BrowserApplicationStateInfoTest {
 
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(true)
+        verify(observer).onOpen(true, activity)
     }
 
     @Test
@@ -121,7 +135,7 @@ class BrowserApplicationStateInfoTest {
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
 
-        verify(observer).onOpen(true)
+        verify(observer).onOpen(true, activity)
 
         browserApplicationStateInfo.onActivityStopped(activity)
         browserApplicationStateInfo.onActivityStopped(activity)
@@ -134,7 +148,7 @@ class BrowserApplicationStateInfoTest {
 
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(false)
+        verify(observer).onOpen(false, activity)
     }
 
     @Test
@@ -147,7 +161,7 @@ class BrowserApplicationStateInfoTest {
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
 
-        verify(observer).onOpen(true)
+        verify(observer).onOpen(true, activity)
 
         // A config-change recreate stops then restarts the activities, but it is not a real
         // background->foreground, so neither onClose() nor onOpen() should fire again.
@@ -162,21 +176,21 @@ class BrowserApplicationStateInfoTest {
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
         // only the initial onOpen(true); the recreate restart must not fire a second onOpen
-        verify(observer, times(1)).onOpen(any())
+        verify(observer, times(1)).onOpen(any(), any())
     }
 
     @Test
     fun whenConfigChangeRecreateThenSubsequentRealBackgroundThenNotifyClose() {
         browserApplicationStateInfo.onActivityCreated(activity, null)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(true)
+        verify(observer).onOpen(true, activity)
 
         // Config-change recreate: stop + restart must not fire onClose()/onOpen().
         activity.isConfigChange = true
         browserApplicationStateInfo.onActivityStopped(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
         verify(observer, never()).onClose()
-        verify(observer, times(1)).onOpen(any())
+        verify(observer, times(1)).onOpen(any(), any())
 
         // The recreate flag must be consumed, not stuck, so a genuine background still fires onClose().
         activity.isConfigChange = false
@@ -188,7 +202,7 @@ class BrowserApplicationStateInfoTest {
     fun whenConfigChangeRecreateThenRealBackgroundAndForegroundThenNotifyOpen() {
         browserApplicationStateInfo.onActivityCreated(activity, null)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(true)
+        verify(observer).onOpen(true, activity)
 
         // Config-change recreate (no onClose()/onOpen()), then a genuine background.
         activity.isConfigChange = true
@@ -200,7 +214,7 @@ class BrowserApplicationStateInfoTest {
 
         // A genuine foreground afterwards must fire onOpen() again (recreate flag not stuck).
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(false)
+        verify(observer).onOpen(false, activity)
     }
 
     @Test
@@ -210,13 +224,13 @@ class BrowserApplicationStateInfoTest {
 
         browserApplicationStateInfo.onActivityCreated(activity, null)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(true)
+        verify(observer).onOpen(true, activity)
 
         activity.isConfigChange = true
         browserApplicationStateInfo.onActivityStopped(activity)
         verify(observer).onClose()
 
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(false)
+        verify(observer).onOpen(false, activity)
     }
 }
