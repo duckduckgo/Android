@@ -24,6 +24,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ListenableWorker.Result
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
@@ -35,6 +36,8 @@ import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWork
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.TranslationModel
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -60,6 +63,7 @@ class LanguagePackUpdateWorkerTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val feature = FakeFeatureToggleFactory.create(PageTranslationFeature::class.java)
     private val store: ModelsManifestStore = mock()
+    private val pixel: Pixel = mock()
     private val fetcher: LanguagePackFetcher = mock()
     private val installer: LanguagePackInstaller = mock()
     private val directories = RealLanguagePackDirectories(context)
@@ -250,9 +254,18 @@ class LanguagePackUpdateWorkerTest {
 
     @Test
     fun giveUpWithoutFailingTheChainAfterTheLastAttempt() = runTest {
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other))
+        val exception = IllegalStateException("private", IllegalArgumentException("private"))
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other, exception))
+
+        assertEquals(Result.retry(), createWorker(runAttemptCount = 1).doWork())
+        verifyNoInteractions(pixel)
 
         assertEquals(Result.success(), createWorker(runAttemptCount = 2).doWork())
+        assertEquals("2.0", packDirectory.resolve(VERSION_FILE).readText())
+        pixel.verifyCountAndDaily(
+            "model_update_failed",
+            mapOf("pair" to PAIR.key, "error" to "IllegalStateException", "cause" to "IllegalArgumentException"),
+        )
     }
 
     private fun useNetwork(type: Int) {
@@ -272,6 +285,7 @@ class LanguagePackUpdateWorkerTest {
             it.installer = lazyOf(installer)
             it.engine = lazyOf(engine)
             it.directories = directories
+            it.pixels = PageTranslationPixels(pixel)
             it.dispatchers = coroutineRule.testDispatcherProvider
         }
 

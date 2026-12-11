@@ -247,6 +247,7 @@ class RealTranslationSessionTest {
             PageTranslationPixelNames.PAGE_TRANSLATED,
             mapOf("pair" to PAIR.key, "duration" to "10-20", "engine" to "cold", "units" to "0-100", "coverage" to "100"),
         )
+        verify(pixel).enqueueFire(PageTranslationPixelNames.TRANSLATED, type = Pixel.PixelType.Unique())
     }
 
     @Test
@@ -310,6 +311,7 @@ class RealTranslationSessionTest {
         assertEquals(listOf(listOf(0)), messaging.appliedIds)
         assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = true, stage = TranslationFailureStage.Translate)), failures)
         pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "true", "stage" to "translate"))
+        verify(pixel).enqueueFire(PageTranslationPixelNames.TRANSLATED, type = Pixel.PixelType.Unique())
     }
 
     @Test
@@ -322,6 +324,7 @@ class RealTranslationSessionTest {
         assertEquals(emptyList<List<Int>>(), messaging.appliedIds)
         assertEquals(listOf(TranslationFailure(PAIR, hasAppliedUnits = false, stage = TranslationFailureStage.Translate)), failures)
         pixel.verifyCountAndDaily("translation_failed", mapOf("pair" to PAIR.key, "partial" to "false", "stage" to "translate"))
+        verify(pixel, never()).enqueueFire(PageTranslationPixelNames.TRANSLATED, type = Pixel.PixelType.Unique())
     }
 
     @Test
@@ -370,6 +373,7 @@ class RealTranslationSessionTest {
         translate()
 
         assertTrue(failures.isEmpty())
+        verify(pixel, never()).enqueueFire(PageTranslationPixelNames.TRANSLATED, type = Pixel.PixelType.Unique())
         verify(pixel, never()).enqueueFire(org.mockito.kotlin.eq(PageTranslationPixelNames.VIEWPORT_TRANSLATED), any(), any(), any())
         verify(pixel, never()).enqueueFire(org.mockito.kotlin.eq(PageTranslationPixelNames.PAGE_TRANSLATED), any(), any(), any())
         assertTrue(states.filterIsInstance<Translating>().none { it.progress.isNaN() })
