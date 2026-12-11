@@ -41,6 +41,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRe
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.SelectionTerminalReason
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -1109,7 +1110,14 @@ class DuckChatContextualWebViewViewModelTest {
 
     private fun buildViewModel() = DuckChatContextualWebViewViewModel(
         pdfPageContextResolver = pdfPageContextResolver,
-        attachErrors = PageContextAttachErrors(RuntimeEnvironment.getApplication(), errorStore),
+        attachErrors = PageContextAttachErrors(
+            RuntimeEnvironment.getApplication(),
+            errorStore,
+            duckChatPixels,
+            FakeFeatureToggleFactory.create(DuckChatFeature::class.java).apply {
+                nativeInputErrorFooter().setRawStoredState(Toggle.State(enable = true))
+            },
+        ),
         sheetCloseRequests = sheetCloseRequests,
         dispatchers = coroutineRule.testDispatcherProvider,
         duckChat = duckChat,

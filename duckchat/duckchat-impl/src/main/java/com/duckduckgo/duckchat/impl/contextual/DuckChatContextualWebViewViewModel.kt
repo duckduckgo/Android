@@ -813,7 +813,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             commandChannel.trySend(Command.RequestPageContext)
             delay(PageContextAttachErrors.REQUEST_TIMEOUT)
             // The request stays open, so a page that loads late still attaches and clears this error.
-            attachErrors.showUnreadable(_viewState.value.tabId)
+            attachErrors.showTimedOut(_viewState.value.tabId)
         }
     }
 

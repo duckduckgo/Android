@@ -159,6 +159,12 @@ enum class AttachmentEntryPoint(val pixelValue: String) {
     PASTE("paste"),
 }
 
+enum class PageContextErrorShown(val error: String, val outcome: String?) {
+    CANT_READ_PAGE_TIMEOUT("cantReadPage", "timeout"),
+    CANT_READ_PAGE_ERROR("cantReadPage", "error"),
+    PDF_TOO_LARGE("pdfTooLarge", null),
+}
+
 enum class DuckChatPixelPageType(val value: String) {
     NTP("ntp"),
     SERP("serp"),
@@ -197,6 +203,7 @@ interface DuckChatPixels {
     fun reportContextualPromptSubmittedWithContextNative()
     fun reportContextualPromptSubmittedWithoutContextNative()
     fun reportContextualPageContextCollectionEmpty()
+    fun reportContextualPageContextErrorShown(error: PageContextErrorShown)
     fun reportContextualSettingAutomaticPageContentToggled(enabled: Boolean)
     fun reportContextualSummarizePromptSelected()
     fun reportContextualAskAboutPageSelected()
@@ -747,6 +754,16 @@ class RealDuckChatPixels @Inject constructor(
     override fun reportContextualPageContextCollectionEmpty() {
         appCoroutineScope.launch(dispatcherProvider.io()) {
             pixel.fire(DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_COLLECTION_EMPTY)
+        }
+    }
+
+    override fun reportContextualPageContextErrorShown(error: PageContextErrorShown) {
+        appCoroutineScope.launch(dispatcherProvider.io()) {
+            val params = buildMap {
+                put("error", error.error)
+                error.outcome?.let { put("outcome", it) }
+            }
+            pixel.fire(DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN, params)
         }
     }
 
@@ -1779,6 +1796,7 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_CONTEXTUAL_PROMPT_SUBMITTED_WITHOUT_CONTEXT_NATIVE_COUNT("m_aichat_contextual_prompt_submitted_without_context_native_count"),
     DUCK_CHAT_CONTEXTUAL_PROMPT_SUBMITTED_WITHOUT_CONTEXT_NATIVE_DAILY("m_aichat_contextual_prompt_submitted_without_context_native_daily"),
     DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_COLLECTION_EMPTY("m_aichat_contextual_page_context_collection_empty"),
+    DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN("m_aichat_contextual_page_context_error_shown"),
     DUCK_CHAT_CONTEXTUAL_SETTING_AUTOMATIC_PAGE_CONTENT_ENABLED_COUNT("m_aichat_settings_auto_context_enabled_count"),
     DUCK_CHAT_CONTEXTUAL_SETTING_AUTOMATIC_PAGE_CONTENT_ENABLED_DAILY("m_aichat_settings_auto_context_enabled_daily"),
     DUCK_CHAT_CONTEXTUAL_SETTING_AUTOMATIC_PAGE_CONTENT_DISABLED_COUNT("m_aichat_settings_auto_context_disabled_count"),
@@ -2221,6 +2239,7 @@ class DuckChatParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PROMPT_SUBMITTED_WITHOUT_CONTEXT_NATIVE_COUNT.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PROMPT_SUBMITTED_WITHOUT_CONTEXT_NATIVE_DAILY.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_COLLECTION_EMPTY.pixelName to PixelParameter.removeAtb(),
+            DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_SUGGESTION_SELECTED_COUNT.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_SUGGESTION_SELECTED_DAILY.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_SUGGESTIONS_VIEWED_COUNT.pixelName to PixelParameter.removeAtb(),
