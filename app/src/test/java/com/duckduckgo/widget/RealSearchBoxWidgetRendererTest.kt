@@ -36,6 +36,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,6 +66,11 @@ class RealSearchBoxWidgetRendererTest {
         on { getSharedPreferences(any(), any(), any()) } doReturn InMemorySharedPreferences()
     }
     private val testee = RealSearchBoxWidgetRenderer(mock(), feature, coroutineTestRule.testDispatcherProvider, pixel, sharedPreferencesProvider)
+
+    @Before
+    fun setUp() {
+        whenever(toggle.isEnabled()).thenReturn(true)
+    }
 
     @Test
     fun whenSearchBoxHostAndFlagOnThenViewsAreRendered() = runTest {
@@ -117,6 +123,18 @@ class RealSearchBoxWidgetRendererTest {
         testee.render(context, APP_WIDGET_ID)
 
         verify(pixel, times(1)).fire(SEARCH_BOX_WIDGET_ADDED)
+    }
+
+    @Test
+    fun whenFlagIsOffThenRenderDoesNotTrackOrFireAddedPixel() = runTest {
+        whenever(toggle.isEnabled()).thenReturn(false)
+        testee.render(context, APP_WIDGET_ID)
+
+        whenever(toggle.isEnabled()).thenReturn(true)
+        testee.onWidgetsDeleted(intArrayOf(APP_WIDGET_ID))
+
+        verify(pixel, never()).fire(SEARCH_BOX_WIDGET_ADDED)
+        verify(pixel, never()).fire(SEARCH_BOX_WIDGET_DELETED)
     }
 
     @Test

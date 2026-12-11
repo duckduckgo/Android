@@ -88,6 +88,8 @@ class RealSearchBoxWidgetRenderer @Inject constructor(
     private suspend fun trackAdded(appWidgetId: Int) {
         withContext(dispatcherProvider.io()) {
             trackingLock.withLock {
+                // A render queued before the flag turned off must not re-track ids that sync() already untracked.
+                if (!searchBoxWidgetFeature.self().isEnabled()) return@withLock
                 val tracked = trackedIds()
                 if (appWidgetId.toString() in tracked) return@withLock
                 preferences.edit().putStringSet(KEY_TRACKED_IDS, tracked + appWidgetId.toString()).commit()
