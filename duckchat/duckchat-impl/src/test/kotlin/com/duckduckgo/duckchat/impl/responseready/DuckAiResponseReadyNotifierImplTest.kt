@@ -87,6 +87,7 @@ class DuckAiResponseReadyNotifierImplTest {
         assertEquals(ComponentName(context, ResponseReadyTapActivity::class.java), tap.component)
         assertEquals(TAB_ID, tap.getStringExtra("TAB_ID_EXTRA"))
         assertEquals(CHAT_A, tap.getStringExtra("CHAT_ID_EXTRA"))
+        assertEquals("REGULAR", tap.getStringExtra("BROWSER_MODE_EXTRA"))
     }
 
     @Test
