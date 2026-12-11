@@ -19,60 +19,23 @@
 <resources>
     <!-- DRM Permission -->
     <string name="drmSitePermissionDialogTitle" instruction="Placeholder is the name of a website">Ο ιστότοπος «%1$s» επιθυμεί να ανοίξει το λογισμικό διαχείρισης ψηφιακών δικαιωμάτων (DRM)</string>
-    <string name="drmSitePermissionDialogSubtitle" instruction="Placeholder is the name of a website">Αν επιλέξετε «Απόρριψη», η αναπαραγωγή των βίντεο στον ιστότοπο ενδέχεται να μην είναι δυνατή, ωστόσο ο ιστότοπος %1$s δεν θα έχει πρόσβαση στα αναγνωριστικά συσκευών που παρέχονται από το λογισμικό DRM. Μπορείτε να διαχειριστείτε τα δικαιώματα οποιαδήποτε στιγμή από τις Ρυθμίσεις. <annotation type="drm_learn_more_link">Μάθετε περισσότερα</annotation></string>
-    <string name="drmSiteDialogAllowAlways">Πάντα</string>
-    <string name="drmSiteDialogAllowOnce">Μόνο γι\' αυτή τη σύνδεση</string>
-    <string name="drmSiteDialogDenyAlways">Άρνηση για πάντα</string>
-    <string name="drmSiteDialogDenyOnce">Άρνηση γι\' αυτή τη σύνδεση</string>
 
     <!-- Location Permission -->
-    <string name="sitePermissionsLocationDialogTitle" instruction="Placeholder is a website">Η εφαρμογή «%1$s» θέλει να αποκτήσει πρόσβαση στην τοποθεσία σας</string>
-    <string name="sitePermissionsDialogRememberMeCheckBox">Θυμηθείτε την επιλογή μου</string>
-    <string name="preciseLocationDDGDialogSubtitle">Χρησιμοποιούμε την ανώνυμη τοποθεσία σας αποκλειστικά και μόνο για να προσφέρουμε καλύτερα αποτελέσματα, πιο κοντά σε εσάς. Μπορείτε να διαχειριστείτε τα δικαιώματα πρόσβασης τοποθεσίας που έχετε εκχωρήσει σε μεμονωμένους ιστότοπους από τις Ρυθμίσεις.</string>
-    <string name="preciseLocationSiteDialogSubtitle">Μπορείτε να διαχειριστείτε τα δικαιώματα πρόσβασης τοποθεσίας που έχετε εκχωρήσει σε μεμονωμένους ιστότοπους από τις Ρυθμίσεις.</string>
-    <string name="systemPermissionDialogLocationDeniedTitle">Επιτρέψτε στο DuckDuckGo να αιτηθεί πρόσβαση στην τοποθεσία της συσκευής αυτής</string>
-    <string name="systemPermissionDialogLocationDeniedContent">Οι ιστότοποι μπορούν να χρησιμοποιούν την τοποθεσία σας μόνο εάν επιτρέψετε στο DuckDuckGo να αιτηθεί πρόσβαση.</string>
-    <string name="sitePermissionsLocationDeniedSnackBarMessage">Επιτρέψτε στο DuckDuckGo να αιτηθεί πρόσβαση στην τοποθεσία</string>
 
     <!-- Site Permission -->
     <string name="settingsSitePermissions">Δικαιώματα ιστότοπου</string>
-    <string name="sitePermissionsMicAndCameraDialogSubtitle">Μπορείτε να διαχειριστείτε τα δικαιώματα πρόσβασης του μικροφώνου και της κάμερας που έχετε εκχωρήσει σε μεμονωμένους ιστότοπους από τις Ρυθμίσεις.</string>
-    <string name="sitePermissionsMicDialogSubtitle">Μπορείτε να διαχειριστείτε τα δικαιώματα πρόσβασης του μικροφώνου που έχετε εκχωρήσει σε μεμονωμένους ιστότοπους από τις Ρυθμίσεις.</string>
-    <string name="sitePermissionsCameraDialogSubtitle">Μπορείτε να διαχειριστείτε τα δικαιώματα πρόσβασης κάμερας που έχετε εκχωρήσει σε μεμονωμένους ιστότοπους από τις Ρυθμίσεις.</string>
-    <string name="sitePermissionsMicAndCameraDialogTitle" instruction="Placeholder is a website">Η εφαρμογή «%1$s» επιθυμεί να αποκτήσει πρόσβαση στην κάμερα και στο μικρόφωνο</string>
-    <string name="sitePermissionsMicDialogTitle" instruction="Placeholder is a website">Η εφαρμογή «%1$s» επιθυμεί να αποκτήσει πρόσβαση στο μικρόφωνο</string>
-    <string name="sitePermissionsCameraDialogTitle" instruction="Placeholder is a website">Η εφαρμογή «%1$s» επιθυμεί να αποκτήσει πρόσβαση στην κάμερα</string>
     <string name="sitePermissionsDialogContent">Διαχειριστείτε εκχωρημένα δικαιώματα στις ρυθμίσεις</string>
     <string name="sitePermissionsDialogDenyButton">Απόρριψη</string>
-    <string name="sitePermissionsDialogAllowButton">Αποδοχή</string>
-    <string name="sitePermissionsCameraAndMicDeniedSnackBarMessage">Επιτρέψτε στο DuckDuckGo να αιτηθεί πρόσβαση στην κάμερα και στο μικρόφωνο</string>
-    <string name="sitePermissionsCameraDeniedSnackBarMessage">Επιτρέψτε στο DuckDuckGo να αιτηθεί πρόσβαση στην κάμερα</string>
-    <string name="sitePermissionsMicDeniedSnackBarMessage">Επιτρέψτε στο DuckDuckGo να αιτηθεί πρόσβαση στο μικρόφωνο</string>
     <string name="sitePermissionsDeniedSnackBarAction">Αποδοχή</string>
-    <string name="systemPermissionDialogCameraDeniedTitle">Επιτρέψτε στο DuckDuckGo να αιτηθεί πρόσβαση στην κάμερα της συσκευής αυτής</string>
-    <string name="systemPermissionDialogCameraDeniedContent">Οι ιστότοποι μπορούν να χρησιμοποιούν την κάμερά σας μόνο εάν επιτρέψετε στο DuckDuckGo να αιτηθεί πρόσβαση.</string>
-    <string name="systemPermissionDialogAudioDeniedTitle">Επιτρέψτε στο DuckDuckGo να αιτηθεί πρόσβαση στο μικρόφωνο της συσκευής αυτής</string>
-    <string name="systemPermissionDialogAudioDeniedContent">Οι ιστότοποι μπορούν να χρησιμοποιούν το μικρόφωνό σας μόνο εάν επιτρέψετε στο DuckDuckGo να αιτηθεί πρόσβαση.</string>
-    <string name="systemPermissionDialogCameraAndAudioDeniedTitle">Επιτρέψτε στο DuckDuckGo να αιτηθεί πρόσβαση στην κάμερα και στο μικρόφωνο της συσκευής αυτής</string>
-    <string name="systemPermissionDialogCameraAndAudioDeniedContent">Οι ιστότοποι μπορούν να χρησιμοποιούν την κάμερα και το μικρόφωνό σας μόνο εάν επιτρέψετε στο DuckDuckGo να αιτηθεί πρόσβαση.</string>
-    <string name="systemPermissionsDeniedDialogPositiveButton">Άνοιγμα ρυθμίσεων</string>
     <string name="systemPermissionsDeniedDialogNegativeButton">Ακύρωση</string>
     <string name="duckAiMicPermissionDeniedSnackBarMessage">Απαιτείται δικαίωμα πρόσβασης στο μικρόφωνο για τις φωνητικές λειτουργίες</string>
     <string name="duckAiMicPermissionDeniedDialogTitle">Το DuckDuckGo χρειάζεται πρόσβαση στο μικρόφωνό σου</string>
     <string name="duckAiMicPermissionDeniedDialogContent">Απαιτούνται δικαιώματα πρόσβασης στο μικρόφωνο αν θέλεις να χρησιμοποιήσεις τη φωνητική συνομιλία στο Duck.ai</string>
 
-    <string name="sitePermissionsSettingsDescription">Οι ιστότοποι που επισκέπτεστε ενδέχεται να ζητήσουν πρόσβαση στην τοποθεσία, την κάμερα, το μικρόφωνο ή το λογισμικό DRM (Διαχείριση ψηφιακών δικαιωμάτων) της συσκευής σας. Δεν θα μπορούν να έχουν πρόσβαση σε αυτά εάν δεν τους παρέχετε ρητά την άδειά σας.</string>
-    <string name="sitePermissionsSettingsEnablePermissionTitle">Να επιτρέπεται σε όλους τους ιστότοπους να αιτούνται:</string>
     <string name="sitePermissionsSettingsLocation">Τοποθεσία</string>
     <string name="sitePermissionsSettingsCamera">Κάμερα</string>
     <string name="sitePermissionsSettingsMicrophone">Μικρόφωνο</string>
     <string name="sitePermissionsSettingsAllowedSitesTitle">Διαχείριση ιστότοπων</string>
-    <string name="sitePermissionsSettingsEmptyText">Δεν υπάρχουν ακόμη ιστότοποι</string>
-    <string name="sitePermissionsRemoveAllWebsitesSnackbarText">Τα δικαιώματα καταργήθηκαν για όλους τους ιστότοπους</string>
-    <string name="permissionPerWebsiteText" instruction="Placeholder is the name of a website">Δικαιώματα για «%1$s» </string>
-    <string name="permissionsPerWebsiteAskSetting">Να γίνεται ερώτηση κάθε φορά</string>
-    <string name="permissionsPerWebsiteDenySetting">Απόρριψη</string>
-    <string name="permissionsPerWebsiteAllowSetting">Αποδοχή</string>
     <string name="permissionsPerWebsiteAskDisabledSetting">Απενεργοποιήθηκε για όλους τους ιστότοπους</string>
     <string name="permissionsPerWebsiteSelectorDialogTitle" instruction="%1$s is the name of a permissions and %2$s is the name of a website, i.e. Camera permission for example.com">%1$s άδεια για %2$s</string>
 
