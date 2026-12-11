@@ -23,6 +23,7 @@ import com.duckduckgo.app.cta.db.DismissedCtaDao
 import com.duckduckgo.app.global.DefaultRoleBrowserDialog
 import com.duckduckgo.app.onboarding.CustomAiOnboardingPixelName
 import com.duckduckgo.app.onboarding.CustomAiOnboardingResolver
+import com.duckduckgo.app.onboarding.CustomAiOnboardingStore
 import com.duckduckgo.app.onboarding.DuckAiOnboardingAvailability
 import com.duckduckgo.app.onboarding.DuckAiOnboardingDemo
 import com.duckduckgo.app.onboarding.FakeOnboardingDuckAiModelChoice
@@ -134,6 +135,7 @@ class NewUserOnboardingPlanProviderTest {
     private val dismissedCtaDao: DismissedCtaDao = mock()
     private val onboardingInputScreenLaunchTarget: OnboardingInputScreenLaunchTarget = mock()
     private val customAiOnboardingResolver: CustomAiOnboardingResolver = mock()
+    private val customAiOnboardingStore: CustomAiOnboardingStore = mock()
     private val duckAiOnboardingDemo: DuckAiOnboardingDemo = mock()
     private val onboardingExperimentMetrics: OnboardingExperimentMetrics = mock()
     private val nextSteps: NextSteps = mock()
@@ -184,6 +186,7 @@ class NewUserOnboardingPlanProviderTest {
             whenever(appBuildConfig.isAppReinstall()).thenReturn(false)
             whenever(duckAiAvailability.isDuckAiOnboardingEnabled()).thenReturn(false)
             whenever(customAiOnboardingResolver.resolve()).thenReturn(false)
+            whenever(customAiOnboardingStore.isSegmentedAiPath()).thenReturn(false)
             whenever(passwordImportExperiment.enroll()).thenReturn(null)
             whenever(privacyConfigPersistedGate.awaitPersisted()).thenReturn(true)
         }
@@ -205,6 +208,7 @@ class NewUserOnboardingPlanProviderTest {
             dismissedCtaDao = dismissedCtaDao,
             onboardingInputScreenLaunchTarget = onboardingInputScreenLaunchTarget,
             customAiOnboardingResolver = customAiOnboardingResolver,
+            customAiOnboardingStore = customAiOnboardingStore,
             duckAiOnboardingDemo = duckAiOnboardingDemo,
             onboardingExperimentMetrics = onboardingExperimentMetrics,
             nextSteps = nextSteps,
@@ -1252,7 +1256,7 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.QuickSetupConfirmed(OmnibarType.SINGLE_TOP, withAi = true))
 
         assertEquals(Skipped(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID), orchestrator.state.value)
-        verify(onboardingInputScreenLaunchTarget).setOpenOnDuckAi()
+        verify(onboardingInputScreenLaunchTarget, atLeastOnce()).setOpenOnDuckAi()
     }
 
     @Test
@@ -1300,6 +1304,163 @@ class NewUserOnboardingPlanProviderTest {
         orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
         assertStep(NewUserOnboardingStepIds.AI_COMPARISON_CHART)
     }
+
+    // region Custom AI install on the segmented AI Chat path
+
+    private suspend fun startCustomAiOnSegmentedAiPath() {
+        whenever(customAiOnboardingResolver.resolve()).thenReturn(true)
+        whenever(customAiOnboardingStore.isSegmentedAiPath()).thenReturn(true)
+        start()
+    }
+
+    private fun assertOnSegmentedAiPlan() {
+        assertEquals(NewUserOnboardingPlanProvider.SEGMENTED_AI_PLAN_ID, (orchestrator.state.value as InProgress).currentPlan.id)
+        assertStep(NewUserOnboardingStepIds.COMPARISON_CHART)
+    }
+
+    @Test
+    fun `when custom ai install on the segmented ai path then the welcome screen leads straight to the ai chat path`() = runTest {
+        startCustomAiOnSegmentedAiPath()
+
+        assertStep(NewUserOnboardingStepIds.INTRO_ANIMATION)
+        assertEquals(NewUserOnboardingActivityDialog.IntroAnimation(withDuckAi = false), currentDialog())
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        assertStep(NewUserOnboardingStepIds.NOTIFICATION_PERMISSION)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.INITIAL)
+        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+
+        assertOnSegmentedAiPlan()
+        verify(onboardingStore).setDownloadReason(DownloadReasonSelection.AI_CHAT)
+    }
+
+    @Test
+    fun `when custom ai install on the segmented ai path then the run keeps its custom ai attribution`() = runTest {
+        startCustomAiOnSegmentedAiPath()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+
+        verify(pixel).fire(CustomAiOnboardingPixelName.PLAN_STARTED, type = Unique())
+        verify(onboardingPixelSender, never()).segmentedFlowStarted()
+        verify(onboardingPixelSender, never()).fire(eq(ONBOARDING_DOWNLOAD_CHOICE), any())
+        verify(onboardingExperimentMetrics, never()).fireDownloadReasonSelectedMetric(any())
+    }
+
+    @Test
+    fun `when custom ai install on the segmented ai path then the welcome click is attributed to the ai chat reason`() = runTest {
+        startCustomAiOnSegmentedAiPath()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+
+        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+
+        inOrder(onboardingStore, onboardingPixelSender) {
+            verify(onboardingStore).setDownloadReason(DownloadReasonSelection.AI_CHAT)
+            verify(onboardingPixelSender).fire(ONBOARDING_WELCOME, OnboardingPixelAction.Clicked(engaged = true))
+        }
+    }
+
+    @Test
+    fun `when custom ai install on the segmented ai path then the legacy duck ai demo is not armed`() = runTest {
+        startCustomAiOnSegmentedAiPath()
+
+        verify(duckAiOnboardingDemo, never()).arm()
+    }
+
+    @Test
+    fun `when custom ai install on the segmented ai path in password import treatment then import steps follow widget steps`() = runTest {
+        assertPasswordImportStepsRightAfterWidgetSteps(customAiSegmentedAiPathStepIds(OnboardingPasswordImportVariant.TREATMENT))
+    }
+
+    @Test
+    fun `when custom ai install on the segmented ai path in password import control then no import steps`() = runTest {
+        assertNoPasswordImportSteps(customAiSegmentedAiPathStepIds(OnboardingPasswordImportVariant.CONTROL))
+    }
+
+    private suspend fun customAiSegmentedAiPathStepIds(variant: OnboardingPasswordImportVariant): List<String> {
+        whenever(widgetCapabilities.hasInstalledWidgets).thenReturn(false)
+        whenever(passwordImportExperiment.enroll()).thenReturn(variant)
+        startCustomAiOnSegmentedAiPath()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+        return (orchestrator.state.value as InProgress).currentPlan.steps.map { it.id }
+    }
+
+    @Test
+    fun `when custom ai reinstall on the segmented ai path then the reinstall welcome leads to the ai chat path`() = runTest {
+        whenever(appBuildConfig.isAppReinstall()).thenReturn(true)
+        startCustomAiOnSegmentedAiPath()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.INITIAL_REINSTALL_USER)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+
+        assertOnSegmentedAiPlan()
+    }
+
+    @Test
+    fun `when custom ai install on the segmented ai path can restore then restoring leads to the ai chat path`() = runTest {
+        whenever(syncAutoRestore.canRestore()).thenReturn(true)
+        startCustomAiOnSegmentedAiPath()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.SYNC_RESTORE)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.RestoreRequested)
+
+        verify(syncAutoRestore).restoreSyncAccount()
+        verify(pixel, never()).fire(CustomAiOnboardingPixelName.RETURNING_SYNC_USER_IGNORED, type = Unique())
+        assertOnSegmentedAiPlan()
+    }
+
+    @Test
+    fun `when custom ai install on the segmented ai path ends then the input opens on the duck ai tab`() = runTest {
+        startCustomAiOnSegmentedAiPath()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        orchestrator.onEvent(NewUserOnboardingEvent.ContinueClicked)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.SkipNewUserOnboardingDevOptionClicked)
+
+        verify(onboardingInputScreenLaunchTarget).setOpenOnDuckAi()
+    }
+
+    @Test
+    fun `when custom ai reinstall on the segmented ai path skips to quick setup then the input opens on the duck ai tab`() = runTest {
+        whenever(appBuildConfig.isAppReinstall()).thenReturn(true)
+        startCustomAiOnSegmentedAiPath()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.INITIAL_REINSTALL_USER)
+        orchestrator.onEvent(NewUserOnboardingEvent.SkipRequested)
+        assertStep(NewUserOnboardingStepIds.QUICK_SETUP)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.QuickSetupConfirmed(OmnibarType.SINGLE_TOP, withAi = true))
+
+        assertEquals(Skipped(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID), orchestrator.state.value)
+        verify(onboardingInputScreenLaunchTarget).setOpenOnDuckAi()
+    }
+
+    @Test
+    fun `when custom ai install on the segmented ai path skips restore to quick setup then the input opens on the duck ai tab`() = runTest {
+        whenever(syncAutoRestore.canRestore()).thenReturn(true)
+        startCustomAiOnSegmentedAiPath()
+        orchestrator.onEvent(NewUserOnboardingEvent.IntroAnimationFinished)
+        orchestrator.onEvent(NewUserOnboardingEvent.NotificationPermissionFinished(granted = null))
+        assertStep(NewUserOnboardingStepIds.SYNC_RESTORE)
+        orchestrator.onEvent(NewUserOnboardingEvent.SkipRequested)
+        assertStep(NewUserOnboardingStepIds.QUICK_SETUP)
+
+        orchestrator.onEvent(NewUserOnboardingEvent.QuickSetupConfirmed(OmnibarType.SINGLE_TOP, withAi = true))
+
+        assertEquals(Skipped(rootPlanId = NewUserOnboardingPlanProvider.ROOT_PLAN_ID), orchestrator.state.value)
+        verify(onboardingInputScreenLaunchTarget).setOpenOnDuckAi()
+    }
+
+    // endregion
 
     @Test
     fun `when custom ai path and initial user then does not fire returning sync user ignored pixel`() = runTest {
