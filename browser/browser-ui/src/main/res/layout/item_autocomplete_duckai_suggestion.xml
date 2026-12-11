@@ -71,6 +71,7 @@
         android:layout_marginStart="?attr/autocompleteListItemIconMargin"
         android:text="@string/autocompleteDuckAiPrompt"
         android:gravity="center_vertical|start"
+        android:ellipsize="end"
         android:maxLines="1"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toEndOf="@id/duckAIIndicator"
