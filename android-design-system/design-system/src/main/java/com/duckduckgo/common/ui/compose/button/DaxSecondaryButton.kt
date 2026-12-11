@@ -31,13 +31,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
-import com.duckduckgo.common.ui.compose.theme.Black12
+import com.duckduckgo.common.ui.compose.theme.Black6
 import com.duckduckgo.common.ui.compose.theme.Blue20
 import com.duckduckgo.common.ui.compose.theme.Blue30
 import com.duckduckgo.common.ui.compose.theme.Blue50
 import com.duckduckgo.common.ui.compose.theme.Blue70
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
-import com.duckduckgo.common.ui.compose.theme.White24
+import com.duckduckgo.common.ui.compose.theme.White18
 import com.duckduckgo.common.ui.compose.tools.PreviewBox
 import com.duckduckgo.mobile.android.R
 
@@ -53,8 +53,8 @@ import com.duckduckgo.mobile.android.R
  * @param size The button size — [DaxButtonSize.Small] or [DaxButtonSize.Large].
  * @param enabled Whether the button is enabled for interaction.
  * @param leadingIconPainter Optional icon [Painter] displayed before the button text.
- *   When non-null, renders a 16dp ([DaxButtonSize.Small]) or 24dp ([DaxButtonSize.Large])
- *   icon tinted with the button's content color.
+ *   When non-null, renders the icon at the painter's intrinsic size, whatever the button size,
+ *   tinted with the button's content color.
  *   Pass `null` (default) for a text-only button.
  */
 @Composable
@@ -113,9 +113,9 @@ private object DaxSecondaryButtonDefaults {
 
     val adsColorButtonSecondaryContainerBorderDisabled: Color
         @Composable @ReadOnlyComposable get() = if (DuckDuckGoTheme.colors.isDark) {
-            White24
+            White18
         } else {
-            Black12
+            Black6
         }
 
     @Composable @ReadOnlyComposable

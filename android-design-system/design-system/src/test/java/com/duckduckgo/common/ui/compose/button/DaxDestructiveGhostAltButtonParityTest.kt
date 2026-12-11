@@ -1,0 +1,121 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.duckduckgo.common.ui.compose.button
+
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.duckduckgo.common.ui.parity.ComposeXmlParityTest
+import com.duckduckgo.common.ui.view.button.DaxButtonGhostAlt
+import com.duckduckgo.mobile.android.R
+import org.junit.Test
+
+class DaxDestructiveGhostAltButtonParityTest(isDark: Boolean) : ComposeXmlParityTest(isDark) {
+
+    private val checker = DaxButtonParityChecker(
+        variantName = "destructive_ghost_alt",
+        assertMatchesXml = ::assertMatchesXml,
+        xmlButton = { context, attrs -> DaxButtonGhostAlt(context, attrs) },
+        composeButton = { text, size, modifier, icon, enabled ->
+            DaxDestructiveGhostAltButton(
+                text = text,
+                onClick = {},
+                modifier = modifier,
+                size = size,
+                enabled = enabled,
+                leadingIconPainter = icon?.let { painterResource(it) },
+            )
+        },
+    )
+
+    @Test
+    fun small() = checker.check("small")
+
+    @Test
+    fun large() = checker.check("large", size = DaxButtonSize.Large)
+
+    @Test
+    fun disabled() = checker.check("disabled", enabled = false, maxDistance = DISABLED_MAX_DISTANCE)
+
+    @Test
+    fun longTextSmall() = checker.check("edge_long_small", text = LONG_TEXT, width = BOUNDED_WIDTH)
+
+    @Test
+    fun longTextLarge() = checker.check("edge_long_large", text = LONG_TEXT, size = DaxButtonSize.Large, width = BOUNDED_WIDTH)
+
+    @Test
+    fun longTextWithIcon() = checker.check("edge_long_icon", text = LONG_TEXT, icon = R.drawable.ic_add_16, width = BOUNDED_WIDTH)
+
+    // Very short text hits the minimum width
+    @Test
+    fun shortTextSmall() = checker.check("edge_short_small", text = "OK")
+
+    @Test
+    fun shortTextLarge() = checker.check("edge_short_large", text = "OK", size = DaxButtonSize.Large)
+
+    @Test
+    fun iconSmall() = checker.check("edge_icon_small", icon = R.drawable.ic_add_16)
+
+    @Test
+    fun iconLarge() = checker.check("edge_icon_large", size = DaxButtonSize.Large, icon = R.drawable.ic_add_24)
+
+    // XML draws the drawable at its intrinsic size whatever the button size
+    @Test
+    fun iconLarge16() = checker.check(
+        "edge_icon_large_16",
+        size = DaxButtonSize.Large,
+        icon = R.drawable.ic_device_desktop_16,
+        maxDifferingPixelsRatio = ICON_ARCS_MAX_DIFFERING_PIXELS_RATIO,
+    )
+
+    @Test
+    fun iconSmall24() = checker.check("edge_icon_small_24", icon = R.drawable.ic_add_24)
+
+    @Test
+    fun fullWidthSmall() = checker.check("edge_fill_small", width = BOUNDED_WIDTH, fillWidth = true)
+
+    @Test
+    fun fullWidthLarge() = checker.check("edge_fill_large", size = DaxButtonSize.Large, width = BOUNDED_WIDTH, fillWidth = true)
+
+    @Test
+    fun fullWidthIconSmall() = checker.check(
+        "edge_fill_icon_small",
+        icon = R.drawable.ic_add_16,
+        width = FULL_WIDTH_ICON_SMALL_WIDTH,
+        fillWidth = true,
+    )
+
+    @Test
+    fun fullWidthIconLarge() = checker.check(
+        "edge_fill_icon_large",
+        size = DaxButtonSize.Large,
+        icon = R.drawable.ic_add_24,
+        width = 132.dp,
+        fillWidth = true,
+    )
+
+    @Test
+    fun fontScale13Small() = checker.check("edge_font13_small", fontScale = 1.3f)
+
+    @Test
+    fun fontScale20Small() = checker.check("edge_font20_small", fontScale = 2.0f)
+
+    @Test
+    fun fontScale20Large() = checker.check("edge_font20_large", size = DaxButtonSize.Large, fontScale = 2.0f)
+
+    @Test
+    fun fontScale20LongText() = checker.check("edge_font20_long", text = LONG_TEXT, width = BOUNDED_WIDTH, fontScale = 2.0f)
+}
