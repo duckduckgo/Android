@@ -28,11 +28,13 @@ import com.duckduckgo.app.browser.cookies.ThirdPartyCookieManager
 import com.duckduckgo.app.browser.customtabs.CustomTabActivity
 import com.duckduckgo.app.fire.AppCacheClearer
 import com.duckduckgo.app.fire.FireActivity
+import com.duckduckgo.app.fire.RestartTarget
 import com.duckduckgo.app.fire.SiteDataCleaner
 import com.duckduckgo.app.fire.UnsentForgetAllPixelStore
 import com.duckduckgo.app.fire.fireproofwebsite.data.FireproofWebsiteRepository
 import com.duckduckgo.app.fire.store.TabVisitedSitesRepository
 import com.duckduckgo.app.settings.db.SettingsDataStore
+import com.duckduckgo.app.systemsearch.SystemSearchActivity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.app.trackerdetection.WebTrackersBlockedHistory
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -113,6 +115,7 @@ interface ClearDataAction {
         enableTransitionAnimation: Boolean = true,
         deletedTabCount: Int = 0,
         query: String? = null,
+        restartTarget: RestartTarget = RestartTarget.BROWSER,
     )
 }
 
@@ -139,9 +142,20 @@ class ClearPersonalDataAction(
     private val sitePreferencesDataClearer: SitePreferencesDataClearer,
 ) : ClearDataAction {
 
-    override fun killAndRestartProcess(notifyDataCleared: Boolean, enableTransitionAnimation: Boolean, deletedTabCount: Int, query: String?) {
-        logcat(INFO) { "Restarting process" }
-        FireActivity.triggerRestart(context, notifyDataCleared, enableTransitionAnimation, deletedTabCount, query)
+    override fun killAndRestartProcess(
+        notifyDataCleared: Boolean,
+        enableTransitionAnimation: Boolean,
+        deletedTabCount: Int,
+        query: String?,
+        restartTarget: RestartTarget,
+    ) {
+        logcat(INFO) { "Restarting process into $restartTarget" }
+        if (restartTarget == RestartTarget.SYSTEM_SEARCH) {
+            context.getSystemService<ActivityManager>()?.appTasks
+                ?.filter { it.taskInfo.baseIntent.component?.className != SystemSearchActivity::class.java.name }
+                ?.forEach { it.finishAndRemoveTask() }
+        }
+        FireActivity.triggerRestart(context, notifyDataCleared, enableTransitionAnimation, deletedTabCount, query, restartTarget)
     }
 
     override fun killProcess() {

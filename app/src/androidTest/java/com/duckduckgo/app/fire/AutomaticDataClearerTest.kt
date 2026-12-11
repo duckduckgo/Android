@@ -34,6 +34,7 @@ import com.duckduckgo.app.settings.clear.ClearWhenOption
 import com.duckduckgo.app.settings.clear.FireClearOption
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.systemsearch.SystemSearchActivity
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.test.InstantSchedulersRule
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -377,7 +378,7 @@ class AutomaticDataClearerTest {
         testee.onBrowserOpenedAsync()
 
         verify(dataClearing).clearDataUsingAutomaticFireOptions(false)
-        verify(clearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull())
+        verify(clearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
     }
 
     @Test
@@ -393,6 +394,39 @@ class AutomaticDataClearerTest {
 
         verify(clearDataAction).setAppUsedSinceLastClearFlag(false)
         verify(clearDataAction).killAndRestartProcess(notifyDataCleared = true)
+    }
+
+    @Test
+    fun whenQuickSearchIsInFrontAndAutomaticClearNeedsRestartThenProcessRestartsIntoQuickSearch() = runTest {
+        whenever(settingsDataStore.appUsedSinceLastClear).thenReturn(true)
+        whenever(dataClearing.shouldClearDataAutomatically(false, true, false)).thenReturn(true)
+        whenever(dataClearing.clearDataUsingAutomaticFireOptions(false)).thenReturn(true)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { testee.onActivityStarted(SystemSearchActivity()) }
+
+        testee.isFreshAppLaunch = false
+        testee.onBrowserOpenedAsync()
+        Thread.sleep(200)
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+        verify(clearDataAction).killAndRestartProcess(notifyDataCleared = true, restartTarget = RestartTarget.SYSTEM_SEARCH)
+    }
+
+    @Test
+    fun whenBrowserIsInFrontOfQuickSearchAndAutomaticClearNeedsRestartThenProcessRestartsIntoBrowser() = runTest {
+        whenever(settingsDataStore.appUsedSinceLastClear).thenReturn(true)
+        whenever(dataClearing.shouldClearDataAutomatically(false, true, false)).thenReturn(true)
+        whenever(dataClearing.clearDataUsingAutomaticFireOptions(false)).thenReturn(true)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            testee.onActivityStarted(SystemSearchActivity())
+            testee.onActivityStarted(BrowserActivity())
+        }
+
+        testee.isFreshAppLaunch = false
+        testee.onBrowserOpenedAsync()
+        Thread.sleep(200)
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+
+        verify(clearDataAction).killAndRestartProcess(notifyDataCleared = true, restartTarget = RestartTarget.BROWSER)
     }
 
     @UiThreadTest

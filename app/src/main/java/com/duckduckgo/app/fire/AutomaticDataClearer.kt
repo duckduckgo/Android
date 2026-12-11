@@ -39,6 +39,7 @@ import com.duckduckgo.app.global.ApplicationClearDataState.INITIALIZING
 import com.duckduckgo.app.global.view.ClearDataAction
 import com.duckduckgo.app.settings.clear.ClearWhenOption
 import com.duckduckgo.app.settings.db.SettingsDataStore
+import com.duckduckgo.app.systemsearch.SystemSearchActivity
 import com.duckduckgo.browser.api.ActivityLifecycleCallbacks
 import com.duckduckgo.browser.api.BrowserLifecycleObserver
 import com.duckduckgo.browsermode.api.BrowserMode
@@ -105,9 +106,10 @@ class AutomaticDataClearer @Inject constructor(
 
     // Opening a custom tab from another app must not run the automatic clear, because the clear would close that tab.
     // The clear waits until the user opens the browser itself. To tell the two apart, these count what is open:
-    // custom tabs, the activity that routes links into a custom tab, and the browser.
+    // custom tabs, the activity that routes links into a custom tab, the browser, and the quick-search screen.
     private var startedCustomTabActivities = 0
     private var startedBrowserActivities = 0
+    private var startedSystemSearchActivities = 0
     private var liveIntentDispatchers = 0
     private var isAppOpenPending = false
 
@@ -131,6 +133,7 @@ class AutomaticDataClearer @Inject constructor(
                 startedBrowserActivities++
                 handleAppOpenIfBrowserStarted()
             }
+            is SystemSearchActivity -> startedSystemSearchActivities++
         }
     }
 
@@ -141,6 +144,7 @@ class AutomaticDataClearer @Inject constructor(
                 if (!activity.isChangingConfigurations) handleAppOpenIfBrowserStarted()
             }
             is BrowserActivity -> startedBrowserActivities--
+            is SystemSearchActivity -> startedSystemSearchActivities--
         }
     }
 
@@ -168,6 +172,9 @@ class AutomaticDataClearer @Inject constructor(
             }
         }
     }
+
+    private fun restartTarget(): RestartTarget =
+        if (startedBrowserActivities == 0 && startedSystemSearchActivities > 0) RestartTarget.SYSTEM_SEARCH else RestartTarget.BROWSER
 
     private fun isCustomTabInFront() = customTabsFeature.keepCustomTabOnAppSwitch().isEnabled() &&
         (startedCustomTabActivities > 0 || liveIntentDispatchers > 0)
@@ -295,9 +302,10 @@ class AutomaticDataClearer @Inject constructor(
                 }
 
                 val query = deferredQuery
+                val restartTarget = restartTarget()
                 // need a moment to draw background color (reduces flickering UX)
                 Handler(Looper.getMainLooper()).postDelayed(100) {
-                    clearDataAction.killAndRestartProcess(notifyDataCleared = true, query = query)
+                    clearDataAction.killAndRestartProcess(notifyDataCleared = true, query = query, restartTarget = restartTarget)
                 }
             } else {
                 postDataClearerState(FINISHED)
