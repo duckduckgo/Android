@@ -12,5 +12,19 @@
         "triggers": ["other"],
         "suffixes": ["form_factor"],
         "parameters": ["appVersion", "browserMode"]
+    },
+    "m_long_press_ask_duck_ai_shown": {
+        "description": "Fires when the long-press menu on a web page opens with the 'Ask Duck.ai' row. The row is only offered on images, and only while Duck.ai can take an image.",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["impression"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion", "longPressAskDuckAiTarget"]
+    },
+    "m_long_press_ask_duck_ai_clicked": {
+        "description": "Fires when the user selects 'Ask Duck.ai' from the long-press menu on an image",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion", "longPressAskDuckAiTarget"]
     }
 }

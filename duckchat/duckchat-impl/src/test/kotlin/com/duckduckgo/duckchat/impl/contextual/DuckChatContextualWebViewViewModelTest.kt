@@ -297,7 +297,7 @@ class DuckChatContextualWebViewViewModelTest {
         testee.onSheetOpened("tab-1")
         coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
 
-        contextualDataStore.persistTabClosedTimestamp("tab-1", 1L)
+        contextualDataStore.persistTabClosedTimestamp("tab-1", 1L, BrowserMode.REGULAR)
 
         testee.commands.test {
             testee.onSheetReopened()
@@ -313,7 +313,7 @@ class DuckChatContextualWebViewViewModelTest {
         (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
         testee.onSheetOpened("tab-1")
         coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
-        contextualDataStore.persistTabClosedTimestamp("tab-1", 0L)
+        contextualDataStore.persistTabClosedTimestamp("tab-1", 0L, BrowserMode.REGULAR)
         sessionTimeoutProvider.timeoutMs = 1_000L
         timeProvider.nowMs = 5_000L
 
@@ -328,8 +328,8 @@ class DuckChatContextualWebViewViewModelTest {
         (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
         testee.onSheetOpened("tab-1")
         coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
-        contextualDataStore.persistTabChatUrl("tab-1", "https://duckduckgo.com/?ia=chat&chatID=gone")
-        contextualDataStore.persistTabClosedTimestamp("tab-1", 0L)
+        contextualDataStore.persistTabChatUrl("tab-1", "https://duckduckgo.com/?ia=chat&chatID=gone", BrowserMode.REGULAR)
+        contextualDataStore.persistTabClosedTimestamp("tab-1", 0L, BrowserMode.REGULAR)
         sessionTimeoutProvider.timeoutMs = 10_000L
         timeProvider.nowMs = 1_000L
         recentChatsFlow.value = emptyList()
@@ -346,7 +346,7 @@ class DuckChatContextualWebViewViewModelTest {
         testee.onSheetOpened("tab-1")
         coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
 
-        contextualDataStore.persistTabClosedTimestamp("tab-1", 1L)
+        contextualDataStore.persistTabClosedTimestamp("tab-1", 1L, BrowserMode.REGULAR)
 
         testee.onSheetReopened()
         coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
@@ -403,7 +403,7 @@ class DuckChatContextualWebViewViewModelTest {
     @Test
     fun `onSheetOpened reusing an existing chat reports session restored and the sheet opened`() = runTest {
         val chatUrl = "https://duckduckgo.com/?ia=chat&chatID=abc"
-        contextualDataStore.persistTabChatUrl("tab-1", chatUrl)
+        contextualDataStore.persistTabChatUrl("tab-1", chatUrl, BrowserMode.REGULAR)
         recentChatsFlow.value = listOf(
             ChatHistoryItem(
                 chatId = "abc",
@@ -426,8 +426,8 @@ class DuckChatContextualWebViewViewModelTest {
 
     @Test
     fun `onSheetOpened after the session timed out ends the selection journey as expired`() = runTest {
-        contextualDataStore.persistTabChatUrl("tab-1", "https://duckduckgo.com/?ia=chat&chatID=abc")
-        contextualDataStore.persistTabClosedTimestamp("tab-1", 0L)
+        contextualDataStore.persistTabChatUrl("tab-1", "https://duckduckgo.com/?ia=chat&chatID=abc", BrowserMode.REGULAR)
+        contextualDataStore.persistTabClosedTimestamp("tab-1", 0L, BrowserMode.REGULAR)
         sessionTimeoutProvider.timeoutMs = 1_000L
         timeProvider.nowMs = 5_000L
 
@@ -486,6 +486,39 @@ class DuckChatContextualWebViewViewModelTest {
             assertEquals("submitAIChatNativePrompt", event.subscriptionName)
             val pageContext = event.params.getJSONObject("pageContext")
             assertEquals("Page Title", pageContext.getString("title"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onPromptSent with pasted texts includes textPasted in the query`() = runTest {
+        testee.onSheetOpened("tab-1")
+        val pasted = JSONArray().apply { put(JSONObject().apply { put("content", "long paste") }) }
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onPromptSent("Explain", pastedJson = pasted)
+
+            val event = expectMostRecentItem()
+            assertEquals(pasted, event.params.getJSONObject("query").getJSONArray("textPasted"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `entry prompt with pasted texts carries textPasted once web app is ready`() = runTest {
+        val pasted = JSONArray().apply { put(JSONObject().apply { put("content", "long paste") }) }
+        val prompt = NativeInputPrompt("hello", "model-1", "high", null, null, null, pastedJson = pasted)
+        whenever(contextualEntryPromptStore.consume("tab-1")).thenReturn(ContextualEntryPrompt("tab-1", prompt, null))
+        (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
+
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onWebAppReady()
+
+            val event = awaitItem()
+            assertEquals(pasted, event.params.getJSONObject("query").getJSONArray("textPasted"))
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -1061,6 +1094,7 @@ class DuckChatContextualWebViewViewModelTest {
         override suspend fun persistTabChatUrl(
             tabId: String,
             url: String,
+            mode: BrowserMode,
         ) {
             urls[tabId] = url
         }
@@ -1070,27 +1104,20 @@ class DuckChatContextualWebViewViewModelTest {
         override suspend fun persistTabClosedTimestamp(
             tabId: String,
             timestampMs: Long,
+            mode: BrowserMode,
         ) {
             closeTimestamps[tabId] = timestampMs
         }
 
         override suspend fun getTabClosedTimestamp(tabId: String): Long? = closeTimestamps[tabId]
 
-        override fun clearTabChatUrl(tabId: String) {
+        override suspend fun resetTabChat(tabId: String) {
             urls.remove(tabId)
         }
 
-        override fun clearTabClosedTimestamp(tabId: String) {
-            closeTimestamps.remove(tabId)
-        }
-
-        override fun clearTab(tabId: String) {
-            urls.remove(tabId)
-            closeTimestamps.remove(tabId)
-        }
-
-        override suspend fun clearTabs(tabIds: Collection<String>) {
-            tabIds.forEach(::clearTab)
+        override suspend fun clearTabState(tabIds: Collection<String>) {
+            urls.keys.removeAll(tabIds)
+            closeTimestamps.keys.removeAll(tabIds)
         }
 
         override suspend fun clearAll() {

@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Odklenite napravo za dostop do sinhronizacije in varnostnega kopiranja.</string>
     <string name="sync_biometric_prompt_title">Sinhronizacija in varnostno kopiranje je zaklenjeno</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Sinhronizirajte in varnostno kopirajte svoja gesla</string>
-    <string name="syncPromoSubtitlePasswords">Račun ni potreben. Celovito šifriranje pomeni, da nihče (niti mi) razen vas ne more videti vaših gesel.</string>
-
-    <string name="syncPromoTitleBookmarks">Sinhronizirajte in varnostno kopirajte svoje zaznamke</string>
-    <string name="syncPromoSubtitleBookmarks">Račun ni potreben. Celovito šifriranje pomeni, da nihče (niti mi) razen vas ne more videti vaših zaznamkov.</string>
-
-    <string name="syncPromoPrimaryButton">Nastavitev sinhronizacije</string>
-    <string name="syncPromoSecondaryButton">Ne, hvala</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Prenesite DuckDuckGo v drugih napravah</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Prenesite DuckDuckGo v drugih napravah in ga sinhronizirajte s tem brskalnikom</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Preklop sinhronizacije</string>
     <string name="sync_dialog_switch_account_secondary_button">Prekliči</string>
     <string name="sync_dialog_switch_account_description">Ta naprava je že sinhronizirana, ste prepričani, da jo želite sinhronizirati z drugo varnostno kopijo ali napravo? Preklop ne bo odstranil nobenih podatkov, ki so že sinhronizirani s to napravo.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Sinhronizirajte zaznamke med napravami</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Skrij se</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Namesti namizni brskalnik</string>
@@ -210,11 +196,19 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">Prikaži kodo QR</string>
     <string name="sync_simplified_scanner_camera_tab_label">Skeniraj kodo QR</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Vnesi kodo</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of the tab that opens the camera to scan the QR code shown on another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Skeniraj</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of the tab where the user pastes a text code copied from another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Vnesi</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of the tab that shows this device&apos;s QR code for another device to scan, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Koda QR</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Skenirajte kodo QR za sinhronizacijo</string>
+    <string name="sync_simplified_scanner_camera_header_headline_v2">Skeniranje kode QR</string>
     <string name="sync_simplified_scanner_camera_header_body">Odprite <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo za namizje</annotation></b>\n<annotation type="gap">\n</annotation>in pojdite v <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinhroniziraj z drugo napravo</annotation></string>
     <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Odprite <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo za namizje</annotation></b>\n<annotation type="gap">\n</annotation>pojdite na <b><annotation type="url">%1$s</annotation></b> za pridobitev kode QR.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Odprite drugo <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikacijo DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>pojdite na <b><annotation type="url">%1$s</annotation></b> za pridobitev kode QR.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Razumem</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo potrebuje dostop do vašega fotoaparata.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Za skeniranje kode QR je potrebno dovoljenje za fotoaparat.</string>
@@ -225,6 +219,7 @@
     <string name="sync_simplified_scanner_manual_entry_header_headline">Vnesite kodo za sinhronizacijo</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Odprite svojo drugo <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikacijo DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>Pojdite v <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinhronizacija z drugo napravo</annotation> › <annotation type="highlight">Kopiraj besedilno kodo</annotation></string>
     <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Odprite drugo <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikacijo DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>pojdite na <b><annotation type="url">%1$s</annotation></b> in kopirajte besedilno kodo.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Odprite drugo <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikacijo DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>pojdite na <b><annotation type="url">%1$s</annotation></b> za kopiranje besedilne kode in prilepite kodo spodaj.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Primer kode:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Prilepite kodo za sinhronizacijo</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Oprostite, prilepljena koda je neveljavna.</string>
@@ -232,10 +227,16 @@
     <!-- QR Code screen -->
     <string name="sync_simplified_qr_code_screen_title">Koda QR</string>
     <string name="sync_simplified_qr_code_header_headline">Skeniraj iz druge naprave</string>
+    <string name="sync_simplified_qr_code_header_headline_v2">Skenirajte kodo QR z drugo napravo</string>
     <string name="sync_simplified_qr_code_header_body">V drugi napravi odprite <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>in pojdite v <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sinhroniziraj z drugo napravo</annotation> in skenirajte to kodo:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Odprite drug <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>pojdite na <b><annotation type="url">%1$s</annotation></b> in skenirajte to kodo:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Odprite drugo <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikacijo DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>pojdite na <b><annotation type="url">%1$s</annotation></b> in skenirajte to kodo.</string>
     <string name="sync_simplified_qr_code_copy_button">Kopiraj besedilno kodo</string>
     <string name="sync_simplified_qr_code_share_button">Deli</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Button that shares this device&apos;s sync code as text with another app. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Deli</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Button that copies this device&apos;s sync code as text to the clipboard. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopiraj</string>
     <string name="sync_simplified_qr_code_copied_message">Obnovitvena koda je kopirana</string>
 
     <!-- Pairing screen -->
@@ -306,24 +307,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Odklenite napravo, da nastavite funkcijo Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Do svojih gesel lahko dostopate v mobilni in namizni napravi.</string>
     <string name="sync_passwords_import_promo_title_label">Dostopajte do gesel v mobilnih in namiznih napravah.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Začni sinhronizacijo</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sinhronizirajte in varnostno kopirajte gesla v mobilnih in namiznih napravah s funkcijo Sync &amp; Backup.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Dostopajte do zaznamkov v mobilnih in namiznih napravah.</string>
     <string name="sync_bookmarks_import_promo_title_label">Dostopajte do zaznamkov v mobilnih in namiznih napravah.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Začni sinhronizacijo</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sinhronizirajte in varnostno kopirajte zaznamke v mobilnih in namiznih napravah.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sinhronizirajte in varnostno kopirajte svoje zaznamke</string>
     <string name="sync_bookmarks_promo_message">Celovito šifriranje. Nihče ne more videti vaših zaznamkov, niti mi.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Začni sinhronizacijo</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Želite sinhronizirati zaznamke tudi z namizno aplikacijo?</string>
@@ -351,7 +345,6 @@
     <string name="sync_passwords_promo_title">Sinhronizirajte in varnostno kopirajte svoja gesla</string>
     <string name="sync_passwords_promo_message">Celovito šifriranje pomeni, da nihče (niti mi) razen vas ne more videti vaših gesel.</string>
     <string name="sync_passwords_promo_primary_button_label">Začni sinhronizacijo</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Želite sinhronizirati gesla tudi z namizno aplikacijo?</string>

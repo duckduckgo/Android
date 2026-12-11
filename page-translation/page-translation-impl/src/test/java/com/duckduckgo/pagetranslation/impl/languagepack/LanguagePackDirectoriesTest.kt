@@ -61,6 +61,15 @@ class LanguagePackDirectoriesTest {
     }
 
     @Test
+    fun listPairsWithReplacedDirectory() {
+        directories.getPackDirectory(LanguagePair("fr", "en")).mkdirs()
+        directories.getOldDirectory(LanguagePair("de", "en")).mkdirs()
+        directories.getReplacedDirectory(LanguagePair("es", "en")).mkdirs()
+
+        assertEquals(setOf(LanguagePair("es", "en")), directories.getPairsWithReplacedDirectory())
+    }
+
+    @Test
     fun skipDirectoriesThatDoNotNameAPair() {
         directories.getPackDirectory(LanguagePair("fr", "en")).mkdirs()
         context.filesDir.resolve("page-translation/packs/unknown").mkdirs()

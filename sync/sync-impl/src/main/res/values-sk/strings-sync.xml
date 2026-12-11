@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Ak chcete získať prístup k službe Sync &amp; Backup, odomknite zariadenie.</string>
     <string name="sync_biometric_prompt_title">Služba Sync &amp; Backup je uzamknutá</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Synchronizujte a zálohujte svoje heslá</string>
-    <string name="syncPromoSubtitlePasswords">Účet nie je potrebný. End-to-end šifrovanie znamená, že nikto okrem vás nevidí vaše heslá, dokonca ani my.</string>
-
-    <string name="syncPromoTitleBookmarks">Synchronizujte a zálohujte svoje záložky</string>
-    <string name="syncPromoSubtitleBookmarks">Účet nie je potrebný. Šifrovanie end-to-end znamená, že vaše záložky nevidí nikto okrem vás, dokonca ani my.</string>
-
-    <string name="syncPromoPrimaryButton">Nastavenie synchronizácie</string>
-    <string name="syncPromoSecondaryButton">Nie, ďakujem</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Získajte DuckDuckGo v iných zariadeniach</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Získajte DuckDuckGo na iných zariadeniach na synchronizáciu s týmto</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Prepnutie synchronizácie</string>
     <string name="sync_dialog_switch_account_secondary_button">Zrušiť</string>
     <string name="sync_dialog_switch_account_description">Toto zariadenie je už synchronizované. Naozaj ho že chceš synchronizovať s inou zálohou alebo zariadením? Prepínanie neodstráni žiadne údaje, ktoré už boli synchronizované s týmto zariadením.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Synchronizuj záložky medzi zariadeniami</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Skryť</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Získajte prehliadač pre desktop PC</string>
@@ -210,11 +196,19 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">Zobraziť kód QR</string>
     <string name="sync_simplified_scanner_camera_tab_label">Skenovanie QR kódu</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Zadaj kód</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of the tab that opens the camera to scan the QR code shown on another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Skenovať</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of the tab where the user pastes a text code copied from another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Zadať</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of the tab that shows this device&apos;s QR code for another device to scan, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Kód QR</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Na synchronizovanie naskenuj QR kód</string>
+    <string name="sync_simplified_scanner_camera_header_headline_v2">Skenovať QR kód</string>
     <string name="sync_simplified_scanner_camera_header_body">Otvor <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pre počítač</annotation></b>\n<annotation type="gap">\n</annotation>a prejdi do <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchronizovať s iným zariadením</annotation></string>
     <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Otvor <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo pre počítač</annotation></b>\n<annotation type="gap">\n</annotation>prejdi na <b><annotation type="url">%1$s</annotation></b> a získaj QR kód.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Otvor ďalšiu <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikáciu DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>prejdi do <b><annotation type="url">%1$s</annotation></b> a získaj QR kód.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Rozumiem</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo potrebuje prístup k tvojmu fotoaparátu.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Na skenovanie QR kódu je potrebné povolenie na prístup k fotoaparátu.</string>
@@ -225,6 +219,7 @@
     <string name="sync_simplified_scanner_manual_entry_header_headline">Zadaj kód pre Sync</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Otvor svoju druhú <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikáciu DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>Prejdi do časti <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchronizácia s iným zariadením</annotation> › <annotation type="highlight">Skopírovať textový kód</annotation></string>
     <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Otvor ďalšiu <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikáciu DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>prejdi do <b><annotation type="url">%1$s</annotation></b> a skopíruj textový kód.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Otvor ďalšiu <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikáciu DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>prejdi do <b><annotation type="url">%1$s</annotation></b>, skopíruj textový kód a vlož kód nižšie.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Vzorový kód:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Vložiť kód synchronizácie</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Žiaľ, vložený kód je neplatný.</string>
@@ -232,10 +227,16 @@
     <!-- QR Code screen -->
     <string name="sync_simplified_qr_code_screen_title">Kód QR</string>
     <string name="sync_simplified_qr_code_header_headline">Naskenuj z iného zariadenia</string>
+    <string name="sync_simplified_qr_code_header_headline_v2">Naskenuj QR kód iným zariadením</string>
     <string name="sync_simplified_qr_code_header_body">Na inom zariadení otvor <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>a prejdi do <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synchronizácia s iným zariadením</annotation> a naskenuj tento kód:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Otvor ďalší <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>prejdi do <b><annotation type="url">%1$s</annotation></b> a naskenuj tento kód:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Otvor ďalšiu <annotation type="icon">￼</annotation> <b><annotation type="highlight">aplikáciu DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>prejdi do <b><annotation type="url">%1$s</annotation></b> a naskenuj tento kód.</string>
     <string name="sync_simplified_qr_code_copy_button">Kopírovať textový kód</string>
     <string name="sync_simplified_qr_code_share_button">Zdieľať</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Button that shares this device&apos;s sync code as text with another app. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Zdieľať</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Button that copies this device&apos;s sync code as text to the clipboard. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopírovať</string>
     <string name="sync_simplified_qr_code_copied_message">Kód obnovy bol skopírovaný</string>
 
     <!-- Pairing screen -->
@@ -306,24 +307,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Ak chceš nastaviť službu Sync &amp; Backup, odomkni zariadenie.</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Pristupuj k svojim heslám na mobile aj počítači.</string>
     <string name="sync_passwords_import_promo_title_label">Pristupuj k svojim heslám na mobile aj počítači.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_passwords_import_promo_title_toggle">Synchronizuj a zálohuj svoje heslá na mobile a počítači pomocou Sync &amp; Backup</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Maj prístup k svojim záložkám na mobile aj v počítači.</string>
     <string name="sync_bookmarks_import_promo_title_label">Maj prístup k svojim záložkám na mobile aj v počítači.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Synchronizuj a zálohuj svoje záložky na mobile a počítači pomocou Sync &amp; Backup</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Synchronizuj a zálohuj svoje záložky pomocou Sync &amp; Backup</string>
     <string name="sync_bookmarks_promo_message">Šifrované end-to-end. Nikto nevidí tvoje záložky, dokonca ani my.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Chceš synchronizovať záložky aj s aplikáciou pre počítač?</string>
@@ -351,7 +345,6 @@
     <string name="sync_passwords_promo_title">Synchronizuj a zálohuj svoje heslá pomocou Sync &amp; Backup</string>
     <string name="sync_passwords_promo_message">End-to-end šifrovanie znamená, že tvoje heslá nevidí nikto okrem teba, dokonca ani my.</string>
     <string name="sync_passwords_promo_primary_button_label">Spustiť synchronizáciu</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Chceš synchronizovať heslá aj s aplikáciou pre počítač?</string>

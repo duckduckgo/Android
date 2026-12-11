@@ -109,7 +109,12 @@ internal class LanguagePackDownloadWorker(
                 }
                 if (fetchResult != SUCCESS) return@async fetchResult
 
-                if (installer.value.install(pair, model, stagingDirectory, directories.getPackDirectory(pair))) SUCCESS else FAILURE
+                val isInstalled = installer.value.install(
+                    pair,
+                    model,
+                    stagingDirectory,
+                ) { stagingDirectory.renameTo(directories.getPackDirectory(pair)) }
+                if (isInstalled) SUCCESS else FAILURE
             }
             val stopWhenDisabled = launch {
                 feature.translation().enabled().firstOrNull { isEnabled -> !isEnabled } ?: return@launch

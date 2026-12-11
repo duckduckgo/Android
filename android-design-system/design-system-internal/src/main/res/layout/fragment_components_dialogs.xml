@@ -250,6 +250,14 @@
             android:layout_marginTop="16dp"
             android:text="Stacked Text Alert Dialog With Image and 3 buttons" />
 
+        <com.duckduckgo.common.ui.view.button.DaxButtonSecondary
+            app:daxButtonSize="large"
+            android:id="@+id/stackedAlertDialogWithEqualWeightButtons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Stacked Text Alert Dialog With 3 equal-weight buttons" />
+
         <com.duckduckgo.common.ui.internal.ui.PlatformLabelView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -321,6 +329,21 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/keyline_1"
             android:layout_marginBottom="@dimen/keyline_2" />
+
+        <com.duckduckgo.common.ui.internal.ui.PlatformLabelView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/keyline_1"
+            android:layout_marginBottom="@dimen/keyline_1"
+            app:platformType="view"/>
+
+        <com.duckduckgo.common.ui.view.button.DaxButtonSecondary
+            android:id="@+id/customAlertDialogButton"
+            app:daxButtonSize="large"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Custom Alert Dialog" />
 
         <com.duckduckgo.common.ui.internal.ui.PlatformLabelView
             android:layout_width="match_parent"

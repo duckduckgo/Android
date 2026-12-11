@@ -32,7 +32,6 @@ import com.duckduckgo.common.ui.view.text.DaxTextView
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.R
-import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ModelState
@@ -45,8 +44,6 @@ import com.duckduckgo.duckchat.impl.nativeinput.footer.usagewarnings.UsageWarnin
 import com.duckduckgo.duckchat.impl.nativeinput.footer.usagewarnings.UsageWarningExposure
 import com.duckduckgo.duckchat.impl.nativeinput.footer.usagewarnings.UsageWarningMeasurements
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
-import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -80,7 +77,6 @@ class HighUsageModelFooterPluginTest {
     private val modelManager: DuckAiModelManager = mock()
     private val inputState = MutableStateFlow(NativeInputState.zero())
     private val nativeInputStateProvider: NativeInputStateProvider = mock { on { state } doReturn inputState }
-    private val feature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java, ioDispatcher = coroutineRule.testDispatcher)
     private val hostContext = MutableStateFlow(duckAiContext())
     private val host = FakeNativeInputFooterHost()
     private val pixelSender = FakeUsageWarningPixelSender()
@@ -90,7 +86,6 @@ class HighUsageModelFooterPluginTest {
     @Before
     fun setUp() {
         whenever(modelManager.modelState).thenReturn(modelState)
-        feature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
         dataStore = PreferenceDataStoreFactory.create(
             scope = coroutineRule.testScope,
             produceFile = { context.preferencesDataStoreFile("high_usage_footer_${UUID.randomUUID()}") },
@@ -154,37 +149,6 @@ class HighUsageModelFooterPluginTest {
             hostContext.value = duckAiContext(isInputFocused = false)
 
             assertFalse(awaitItem().visible)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun whenUsageWarningsFeatureIsDisabledThenVisibleFooterHidesWithoutOtherStateChanging() = runTest {
-        modelState.value = highUsageModel()
-        val footer = testee.createFooter(context, hostContext, host)
-
-        footer.state.test {
-            assertTrue(awaitItem().visible)
-
-            feature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = false))
-
-            assertFalse(awaitItem().visible)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun whenUsageWarningsFeatureIsEnabledThenHiddenFooterShowsWithoutOtherStateChanging() = runTest {
-        feature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = false))
-        modelState.value = highUsageModel()
-        val footer = testee.createFooter(context, hostContext, host)
-
-        footer.state.test {
-            assertFalse(awaitItem().visible)
-
-            feature.duckAiUsageWarnings().setRawStoredState(Toggle.State(enable = true))
-
-            assertTrue(awaitItem().visible)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -413,7 +377,6 @@ class HighUsageModelFooterPluginTest {
     private fun plugin(dismissalStore: HighUsageModelNoticeDismissalStore) = HighUsageModelFooterPlugin(
         modelManager = modelManager,
         nativeInputStateProvider = nativeInputStateProvider,
-        duckChatFeature = feature,
         resolver = HighUsageModelNoticeResolver(),
         dismissalStore = dismissalStore,
         measurements = UsageWarningMeasurements(pixelSender),

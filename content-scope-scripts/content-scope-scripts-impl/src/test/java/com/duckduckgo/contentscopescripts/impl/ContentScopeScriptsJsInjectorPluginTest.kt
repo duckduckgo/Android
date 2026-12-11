@@ -1,11 +1,14 @@
 package com.duckduckgo.contentscopescripts.impl
 
 import android.webkit.WebView
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -29,6 +32,20 @@ class ContentScopeScriptsJsInjectorPluginTest {
 
         verify(mockCoreContentScopeScripts).getScript(null, listOf())
         verify(mockWebView).evaluateJavascript(any(), anyOrNull())
+    }
+
+    @Test
+    fun whenPagesLoadWithUnchangedScriptThenEvaluateJavascriptReceivesTheCachedInstanceEachTime() {
+        val cachedScript = StringBuilder("javascript:").append("script").toString()
+        whenever(mockCoreContentScopeScripts.isEnabled()).thenReturn(true)
+        whenever(mockCoreContentScopeScripts.getScript(null, listOf())).thenReturn(cachedScript)
+
+        contentScopeScriptsJsInjectorPlugin.onPageStarted(mockWebView, null, null, listOf())
+        contentScopeScriptsJsInjectorPlugin.onPageStarted(mockWebView, null, null, listOf())
+
+        val captor = argumentCaptor<String>()
+        verify(mockWebView, times(2)).evaluateJavascript(captor.capture(), anyOrNull())
+        captor.allValues.forEach { assertSame(cachedScript, it) }
     }
 
     @Test

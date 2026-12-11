@@ -97,7 +97,9 @@
 
     <!-- Content description for the circled-plus button that opens the merged attach and tools menu -->
     <string name="duckChatAddButtonContentDescription">Add</string>
-    <!-- Merged attach menu rows; the button takes several images or files at once -->
-    <string name="attachmentAddImages">Add Images</string>
-    <string name="attachmentAddFiles">Add Files</string>
+    <string name="duckChatImageAttachmentLoadingContentDescription" instruction="Describes a placeholder for an image still downloading into the Duck.ai input">Loading image</string>
+    <string name="duckChatImageAttachmentFailedFooterMessage" instruction="Shown under the Duck.ai input when the image a new chat was opened with could not be downloaded">Couldn’t attach image</string>
+
+    <!-- Default model nudge footer -->
+    <string name="duckChatDefaultModelNudgeFooterMessage">You can change your default model for all new chats in <annotation type="settings_link">Settings</annotation>.</string>
 </resources>

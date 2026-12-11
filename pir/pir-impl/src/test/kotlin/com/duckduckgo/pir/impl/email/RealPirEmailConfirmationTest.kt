@@ -67,6 +67,7 @@ class RealPirEmailConfirmationTest {
     private val mockCallbacks: PluginPoint<PirCallbacks> = mock()
     private val mockPirRemoteFeatures: PirRemoteFeatures = mock()
     private val mockWorkQueueToggle: Toggle = mock()
+    private val mockRendererGoneRecoveryToggle: Toggle = mock()
     private val mockContext: Context = mock()
     private val mockPirActionsRunner: RealPirActionsRunner = mock()
     private val mockWebViewDataCleaner: PirWebViewDataCleaner = mock()
@@ -81,6 +82,8 @@ class RealPirEmailConfirmationTest {
 
         whenever(mockPirRemoteFeatures.workQueueScheduling()).thenReturn(mockWorkQueueToggle)
         whenever(mockWorkQueueToggle.isEnabled()).thenReturn(true)
+        whenever(mockPirRemoteFeatures.rendererGoneRecovery()).thenReturn(mockRendererGoneRecoveryToggle)
+        whenever(mockRendererGoneRecoveryToggle.isEnabled()).thenReturn(false)
 
         testee = RealPirEmailConfirmation(
             repository = mockRepository,

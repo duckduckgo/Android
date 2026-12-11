@@ -639,7 +639,7 @@ class WelcomePageViewModel @Inject constructor(
             NewUserOnboardingActivityDialog.ImportPasswords,
             is NewUserOnboardingActivityDialog.ImportComplete,
             is NewUserOnboardingActivityDialog.AddressBarPosition,
-            is NewUserOnboardingActivityDialog.InputScreen,
+            NewUserOnboardingActivityDialog.InputScreen,
             is NewUserOnboardingActivityDialog.InputScreenPreview,
             is NewUserOnboardingActivityDialog.QuickSetup,
             is NewUserOnboardingActivityDialog.PreferenceSelector,

@@ -26,6 +26,8 @@ import javax.inject.Inject
 interface NewTabTransitionConfigProvider {
     /** Null when transitions are off. */
     suspend fun enabledConfig(): NewTabTransitionConfig?
+
+    suspend fun switcherOpenMotion(): SwitcherOpenMotion?
 }
 
 @ContributesBinding(AppScope::class)
@@ -37,5 +39,10 @@ class RealNewTabTransitionConfigProvider @Inject constructor(
     override suspend fun enabledConfig(): NewTabTransitionConfig? {
         val enabled = withContext(dispatchers.io()) { tabManagerFeatureFlags.newTabTransitions().isEnabled() }
         return if (enabled) NewTabTransitionConfig.DEFAULT else null
+    }
+
+    override suspend fun switcherOpenMotion(): SwitcherOpenMotion? {
+        val enabled = withContext(dispatchers.io()) { tabManagerFeatureFlags.tabSwitcherOpenTransition().isEnabled() }
+        return if (enabled) NewTabTransitionConfig.DEFAULT.switcherOpenMotion() else null
     }
 }

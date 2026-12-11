@@ -37,4 +37,11 @@ interface AdBlockingExtensionFeature {
      */
     @Toggle.DefaultValue(Toggle.DefaultFeatureValue.FALSE)
     fun enableContingencyMode(): Toggle
+
+    /**
+     * Ad blocking on the sites in this sub-feature's `domains` setting. Unlike YouTube, these
+     * sites follow the Protections toggle.
+     */
+    @Toggle.DefaultValue(Toggle.DefaultFeatureValue.FALSE)
+    fun videoSites(): Toggle
 }
