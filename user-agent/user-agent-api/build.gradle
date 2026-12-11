@@ -30,7 +30,6 @@ kotlin {
 }
 
 dependencies {
-    implementation project(':common-utils')
 
     implementation AndroidX.webkit
 }

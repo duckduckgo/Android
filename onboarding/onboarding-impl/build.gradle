@@ -27,7 +27,6 @@ android {
 }
 
 dependencies {
-    implementation project(':codegen-annotations')
     implementation project(':di')
     implementation project(':onboarding-api')
     implementation "com.squareup.logcat:logcat:_"

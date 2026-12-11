@@ -42,7 +42,6 @@ dependencies {
     implementation project(':feature-toggles-api')
     implementation project(':internal-features-api')
     implementation project(path: ':navigation-api')
-    implementation project(':saved-sites-api')
     implementation "androidx.appcompat:appcompat:_"
     implementation "androidx.constraintlayout:constraintlayout:_"
     implementation "com.google.android.material:material:_"

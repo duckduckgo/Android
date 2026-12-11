@@ -32,9 +32,7 @@ android {
 }
 
 dependencies {
-    implementation project(path: ':browser-api')
     implementation project(path: ':browser-mode-api')
-    implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
     implementation project(path: ':di')
     implementation "com.squareup.logcat:logcat:_"

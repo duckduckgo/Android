@@ -26,8 +26,6 @@ android {
 
 dependencies {
     api AndroidX.room.runtime
-
-    implementation project(':navigation-api')
     implementation AndroidX.appCompat
     implementation KotlinX.coroutines.core
 }

@@ -32,7 +32,6 @@ android {
 
 dependencies {
     implementation project(path: ':app-build-config-api')
-    implementation project(path: ':app-store')
     implementation project(path: ':autoconsent-api')
     implementation project(path: ':browser-api')
     implementation project(path: ':codegen-annotations')
@@ -48,9 +47,6 @@ dependencies {
     implementation project(path: ':onboarding-api')
     implementation project(path: ':privacy-config-api')
     implementation project(path: ':prompts-coordinator-api')
-    implementation(project(path: ':settings-api')) {
-        because 'temporary until we release new settings'
-    }
     implementation project(path: ':statistics-api')
     implementation "com.squareup.logcat:logcat:_"
     implementation "com.squareup.moshi:moshi-adapters:_"

@@ -67,7 +67,6 @@ dependencies {
     implementation Square.retrofit2.converter.moshi
 
     testImplementation project(path: ':common-test')
-    testImplementation project(':data-store-test')
     testImplementation project(':feature-toggles-test')
     testImplementation 'app.cash.turbine:turbine:_'
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"

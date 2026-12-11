@@ -302,9 +302,7 @@ dependencies {
     implementation project(':anrs-store')
     implementation project(':app-build-config-api')
     implementation project(':app-database')
-    implementation project(':app-store')
     implementation project(':app-tracking-api')
-    implementation project(':attributed-metrics-api')
     implementation project(':attributed-metrics-impl')
     implementation project(':autoconsent-api')
     implementation project(':autoconsent-impl')
@@ -334,7 +332,6 @@ dependencies {
     implementation project(":data-clearing-impl")
     implementation project(":data-store-api")
     implementation project(":data-store-impl")
-    implementation project(':dax-prompts-api')
     implementation project(':dax-prompts-impl')
     implementation project(':design-system')
     implementation project(':desktop-app-promotion-api')
@@ -358,7 +355,6 @@ dependencies {
     implementation project(':feature-toggles-internal-api')
     implementation project(':feedback-api')
     implementation project(':feedback-impl')
-    implementation project(':fingerprint-protection-api')
     implementation project(':fingerprint-protection-impl')
     implementation project(':fingerprint-protection-store')
     implementation project(":history-api")
@@ -370,8 +366,6 @@ dependencies {
     implementation project(':internal-features-api')
     implementation project(':js-messaging-api')
     implementation project(':js-messaging-impl')
-    implementation project(':library-loader-api')
-    implementation project(':macos-api')
     implementation project(':macos-impl')
     implementation project(":malicious-site-protection-api")
     implementation project(":malicious-site-protection-impl")
@@ -391,7 +385,6 @@ dependencies {
     implementation(project(':persistent-storage-api')) {
         because 'temporary inclusion to ensure blockstore integration'
     }
-    implementation project(":pir-api")
     implementation project(":pir-impl")
     implementation project(':privacy-config-api')
     implementation project(':privacy-config-impl')
@@ -424,7 +417,6 @@ dependencies {
     implementation project(':site-permissions-store')
     implementation project(':site-preferences-api')
     implementation project(':site-preferences-impl')
-    implementation project(':sqlcipher-loader-api')
     implementation project(':sqlcipher-loader-impl')
     implementation project(":statistics-api")
     implementation project(':statistics-impl')
@@ -450,7 +442,6 @@ dependencies {
     implementation project(':voice-search-store')
     implementation project(':vpn-api')
     implementation project(':vpn-impl')
-    implementation project(path: ':vpn-network-api')
     implementation project(path: ':vpn-network-impl')
     implementation project(':vpn-store')
     implementation project(':web-compat-impl')
@@ -458,7 +449,6 @@ dependencies {
     implementation project(':web-detection-impl')
     implementation project(':web-interference-detection-impl')
     implementation project(":widget-api")
-    implementation project(':windows-api')
     implementation project(':windows-impl')
     implementation "androidx.browser:browser:_"
     implementation "androidx.core:core-remoteviews:_"
@@ -530,6 +520,7 @@ dependencies {
     internalImplementation project(":feature-toggles-internal")
     internalImplementation project(':network-protection-internal')
     internalImplementation project(':persistent-storage-impl')
+    internalImplementation project(":pir-api")
     internalImplementation project(':pir-internal')
     internalImplementation project(':privacy-config-internal')
     internalImplementation project(":prompts-coordinator-internal")
@@ -548,12 +539,12 @@ dependencies {
 
     playImplementation project(':credential-exchange-impl')
     playImplementation project(':persistent-storage-impl')
+    playImplementation project(":pir-api")
     playImplementation project(':subscriptions-impl')
 
     testImplementation project(':autofill-test')
     testImplementation project(':common-test')
     testImplementation project(':feature-toggles-test')
-    testImplementation project(':vpn-api-test')
     testImplementation "androidx.test:runner:_"
     testImplementation 'org.junit.vintage:junit-vintage-engine:_'
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"

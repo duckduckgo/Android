@@ -43,13 +43,10 @@ android {
 }
 
 dependencies {
-    implementation project(path: ':common-utils')
-    implementation project(path: ':feature-toggles-api')
     implementation AndroidX.room.runtime
 
     compileOnly "javax.inject:javax.inject:_"
 
-    testImplementation project(path: ':common-test')
     testImplementation AndroidX.room.testing
     testImplementation AndroidX.test.ext.junit
     testImplementation Testing.junit4

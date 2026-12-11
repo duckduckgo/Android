@@ -53,8 +53,6 @@ dependencies {
     implementation Square.okHttp3.okHttp
     implementation Square.retrofit2.retrofit
 
-    testImplementation project(path: ':common-test')
-    testImplementation project(path: ':feature-toggles-test')
     testImplementation "androidx.test:runner:_"
     testImplementation AndroidX.test.ext.junit
     testImplementation Testing.junit4
