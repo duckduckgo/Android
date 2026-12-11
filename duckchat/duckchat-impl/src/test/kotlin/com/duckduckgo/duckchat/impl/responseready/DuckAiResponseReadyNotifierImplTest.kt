@@ -26,6 +26,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifierImpl.Companion.CHANNEL_ID
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifierImpl.Companion.NOTIFICATION_ID
@@ -68,7 +69,7 @@ class DuckAiResponseReadyNotifierImplTest {
 
     @Test
     fun `when notified then a title-only notification is posted on the high importance channel`() = runTest {
-        testee.notifyReady(TAB_ID, CHAT_A)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
 
         val posted = notificationManager.activeNotifications.single()
         assertEquals(NOTIFICATION_ID, posted.id)
@@ -85,7 +86,7 @@ class DuckAiResponseReadyNotifierImplTest {
 
     @Test
     fun `when notified then the tap opens the app through an immutable intent`() = runTest {
-        testee.notifyReady(TAB_ID, CHAT_A)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
 
         val contentIntent = notificationManager.activeNotifications.single().notification.contentIntent
         assertNotNull(contentIntent)
@@ -95,7 +96,7 @@ class DuckAiResponseReadyNotifierImplTest {
 
     @Test
     fun `when notified then the tag is the SHA-256 of the chat id and reveals no id`() = runTest {
-        testee.notifyReady(TAB_ID, CHAT_A)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
 
         val tag = notificationManager.activeNotifications.single().tag
         assertEquals(CHAT_A_SHA256, tag)
@@ -105,15 +106,15 @@ class DuckAiResponseReadyNotifierImplTest {
 
     @Test
     fun `when notified then the posted pixel fires`() = runTest {
-        testee.notifyReady(TAB_ID, CHAT_A)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
 
         verify(pixels).reportResponseReadyNotificationPosted()
     }
 
     @Test
     fun `when a second response in the same chat is ready then it replaces the notification`() = runTest {
-        testee.notifyReady(TAB_ID, CHAT_A)
-        testee.notifyReady("other-tab", CHAT_A)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
+        testee.notifyReady("other-tab", CHAT_A, BrowserMode.REGULAR)
 
         assertEquals(1, notificationManager.activeNotifications.size)
         verify(pixels, times(2)).reportResponseReadyNotificationPosted()
@@ -121,8 +122,8 @@ class DuckAiResponseReadyNotifierImplTest {
 
     @Test
     fun `when two chats are ready then each has its own notification`() = runTest {
-        testee.notifyReady(TAB_ID, CHAT_A)
-        testee.notifyReady(TAB_ID, CHAT_B)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
+        testee.notifyReady(TAB_ID, CHAT_B, BrowserMode.REGULAR)
 
         assertEquals(2, notificationManager.activeNotifications.size)
     }
@@ -131,7 +132,7 @@ class DuckAiResponseReadyNotifierImplTest {
     fun `when notifications are disabled then nothing is posted and no pixel fires`() = runTest {
         shadowOf(notificationManager).setNotificationsEnabled(false)
 
-        testee.notifyReady(TAB_ID, CHAT_A)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
 
         assertNothingPosted()
     }
@@ -140,7 +141,7 @@ class DuckAiResponseReadyNotifierImplTest {
     fun `when the permission is missing then nothing is posted and no pixel fires`() = runTest {
         shadowOf(context).denyPermissions(POST_NOTIFICATIONS)
 
-        testee.notifyReady(TAB_ID, CHAT_A)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
 
         assertNothingPosted()
     }
@@ -149,7 +150,7 @@ class DuckAiResponseReadyNotifierImplTest {
     fun `when the channel is blocked then nothing is posted and no pixel fires`() = runTest {
         notificationManager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Duck.ai responses", NotificationManager.IMPORTANCE_NONE))
 
-        testee.notifyReady(TAB_ID, CHAT_A)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
 
         assertNothingPosted()
         assertEquals(NotificationManager.IMPORTANCE_NONE, notificationManager.getNotificationChannel(CHANNEL_ID).importance)
@@ -157,8 +158,8 @@ class DuckAiResponseReadyNotifierImplTest {
 
     @Test
     fun `when cancelled then only that chat's notification is removed`() = runTest {
-        testee.notifyReady(TAB_ID, CHAT_A)
-        testee.notifyReady(TAB_ID, CHAT_B)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
+        testee.notifyReady(TAB_ID, CHAT_B, BrowserMode.REGULAR)
 
         testee.cancel(CHAT_A)
 
@@ -167,7 +168,7 @@ class DuckAiResponseReadyNotifierImplTest {
 
     @Test
     fun `when a chat without a notification is cancelled then nothing changes`() = runTest {
-        testee.notifyReady(TAB_ID, CHAT_A)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
 
         testee.cancel(CHAT_B)
 
@@ -176,15 +177,35 @@ class DuckAiResponseReadyNotifierImplTest {
 
     @Test
     fun `when all are cancelled then only response ready notifications are removed`() = runTest {
-        testee.notifyReady(TAB_ID, CHAT_A)
-        testee.notifyReady(TAB_ID, CHAT_B)
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
+        testee.notifyReady(TAB_ID, CHAT_B, BrowserMode.REGULAR)
         val other = Notification.Builder(context, CHANNEL_ID).setSmallIcon(android.R.drawable.ic_dialog_info).build()
         notificationManager.notify(DuckAiResponseReadyNotifierImpl.tagFor(CHAT_A), NOTIFICATION_ID + 1, other)
         notificationManager.notify(9200, other)
 
-        testee.cancelAll()
+        testee.cancelAll(browserMode = null)
 
         assertEquals(setOf(NOTIFICATION_ID + 1, 9200), notificationManager.activeNotifications.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `when one mode's notifications are cancelled then other modes' notifications stay`() = runTest {
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
+        testee.notifyReady(TAB_ID, CHAT_B, BrowserMode.FIRE)
+
+        testee.cancelAll(BrowserMode.REGULAR)
+
+        assertEquals(listOf(DuckAiResponseReadyNotifierImpl.tagFor(CHAT_B)), notificationManager.activeNotifications.map { it.tag })
+    }
+
+    @Test
+    fun `when all modes are cancelled then every mode's notifications are removed`() = runTest {
+        testee.notifyReady(TAB_ID, CHAT_A, BrowserMode.REGULAR)
+        testee.notifyReady(TAB_ID, CHAT_B, BrowserMode.FIRE)
+
+        testee.cancelAll(browserMode = null)
+
+        assertTrue(notificationManager.activeNotifications.isEmpty())
     }
 
     private fun assertNothingPosted() {
