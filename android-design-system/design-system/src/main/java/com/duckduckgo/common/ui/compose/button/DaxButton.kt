@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ButtonDefaults
@@ -81,7 +80,7 @@ import kotlin.math.roundToInt
  * See [DaxSecondaryButton] and [DaxGhostButton] for example usage.
  *
  * @param onClick Called when the button is clicked.
- * @param dimensions The button's height, padding, and icon size.
+ * @param dimensions The button's height, insets, and padding.
  * @param colors The button color scheme, including content and container colors.
  * @param rippleConfiguration The ripple effect configuration for the button.
  * @param modifier Modifier for this button.
@@ -146,13 +145,13 @@ internal fun DaxButton(
  *
  * @param text The button label.
  * @param onClick Called when the button is clicked.
- * @param dimensions The button's height, padding, and icon size.
+ * @param dimensions The button's height, insets, and padding.
  * @param colors The button color scheme, including content and container colors.
  * @param rippleConfiguration The ripple effect configuration for the button.
  * @param modifier Modifier for this button.
  * @param leadingIconPainter Optional icon [Painter] displayed before the button text.
- *   When non-null, renders a 16dp ([DaxButtonSize.Small]) or 24dp ([DaxButtonSize.Large])
- *   icon tinted with the button's content color.
+ *   When non-null, renders the icon at the painter's intrinsic size, whatever the button size,
+ *   tinted with the button's content color.
  *   Pass `null` (default) for a text-only button.
  * @param border Optional border stroke drawn around the button.
  * @param enabled Whether the button is enabled for interaction.
@@ -193,7 +192,6 @@ internal fun DaxButton(
             DaxButtonIcon(
                 painter = leadingIconPainter,
                 tint = contentColor,
-                modifier = Modifier.size(dimensions.iconSize),
             )
             Spacer(modifier = Modifier.width(dimensionResource(R.dimen.keyline_2)))
         }
