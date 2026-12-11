@@ -230,7 +230,10 @@ class RealTranslationEngine @Inject constructor(
                 listOf(path(SOURCE_VOCAB_FILE), path(TARGET_VOCAB_FILE))
             },
             shortlistPath = path(LEXICAL_SHORTLIST_FILE),
-            numWorkers = 1,
+            numWorkers = runCatching {
+                Class.forName("android.os.SystemProperties").getMethod("getInt", String::class.java, Int::class.javaPrimitiveType)
+                    .invoke(null, "debug.pt.workers", 1) as Int
+            }.getOrDefault(1).also { android.util.Log.i("PT_BENCH", "workers=$it") },
         )
     }
 

@@ -109,10 +109,12 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
     }
 
     fun downloadCompleted(pair: LanguagePair, duration: Duration) {
+        android.util.Log.i("PT_BENCH", "download pair=$pair ms=${duration.inWholeMilliseconds}")
         fire(PageTranslationPixelNames.DOWNLOAD_COMPLETED, pair, mapOf("duration" to bucket(duration.inWholeSeconds, 0, 2, 5, 10, 30, 60)))
     }
 
     fun viewportTranslated(pair: LanguagePair, duration: Duration, engine: EngineTemperature, units: Int) {
+        android.util.Log.i("PT_BENCH", "viewport pair=$pair ms=${duration.inWholeMilliseconds} engine=${engine.pixelValue} units=$units")
         fire(
             PageTranslationPixelNames.VIEWPORT_TRANSLATED,
             pair,
@@ -121,6 +123,7 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
     }
 
     fun pageTranslated(pair: LanguagePair, duration: Duration, engine: EngineTemperature, units: Int, written: Int) {
+        android.util.Log.i("PT_BENCH", "page pair=$pair ms=${duration.inWholeMilliseconds} engine=${engine.pixelValue} units=$units written=$written")
         val coverage = when {
             written == units -> "100"
             written.toLong() * 100 >= units.toLong() * 90 -> "90-100"
@@ -139,6 +142,7 @@ class PageTranslationPixels @Inject constructor(private val pixel: Pixel) {
     }
 
     fun modelLoaded(pair: LanguagePair, duration: Duration) {
+        android.util.Log.i("PT_BENCH", "model pair=$pair ms=${duration.inWholeMilliseconds}")
         fire(PageTranslationPixelNames.MODEL_LOADED, pair, mapOf("duration_ms" to bucket(duration.inWholeMilliseconds, 0, 250, 500, 1000, 2000)))
     }
 
