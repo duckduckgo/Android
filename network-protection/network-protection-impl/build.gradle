@@ -42,7 +42,6 @@ dependencies {
     implementation project(':navigation-api')
     implementation project(':network-protection-api')
     implementation project(':network-protection-store')
-    implementation project(':new-tab-page-api')
     implementation project(':privacy-config-api')
     implementation project(':remote-messaging-api')
     implementation project(':settings-api')

@@ -81,7 +81,6 @@ dependencies {
     testImplementation Testing.robolectric
 
     // We don't use Mockito in instrumentation tests; we use real implementations or fakes instead.
-    androidTestImplementation project(path: ':common-test')
     androidTestImplementation project(path: ':feature-toggles-test')
     androidTestImplementation AndroidX.test.ext.junit
     androidTestImplementation AndroidX.test.runner

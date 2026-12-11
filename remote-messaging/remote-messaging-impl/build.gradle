@@ -35,7 +35,6 @@ dependencies {
     implementation project(path: ':app-build-config-api')
     implementation project(path: ':app-tracking-api')
     implementation project(path: ':browser-api')
-    implementation project(path: ':browser-mode-api')
     implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
     implementation project(path: ':data-store-api')

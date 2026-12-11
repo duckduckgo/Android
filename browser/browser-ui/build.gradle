@@ -55,7 +55,6 @@ dependencies {
     implementation project(path: ':di')
     implementation project(':experiments-api')
     implementation project(':feature-toggles-internal-api')
-    implementation project(':internal-features-api')
     implementation project(':privacy-config-api')
     implementation "androidx.core:core-ktx:_"
     implementation "androidx.datastore:datastore-preferences:_"

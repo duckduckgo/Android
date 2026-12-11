@@ -38,10 +38,7 @@ dependencies {
     implementation AndroidX.core.ktx
     implementation Google.android.material
     implementation Square.okHttp3.okHttp
-
-    testImplementation project(':app-build-config-api')
     testImplementation project(':common-test')
-    testImplementation project(':data-store-api')
     testImplementation project(':data-store-test')
     testImplementation project(':experiments-api')
     testImplementation project(':feature-toggles-test')

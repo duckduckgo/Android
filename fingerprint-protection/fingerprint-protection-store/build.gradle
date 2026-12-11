@@ -27,7 +27,6 @@ android {
 
 dependencies {
     api project(path: ':common-utils')
-    implementation project(path: ':fingerprint-protection-api')
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.core.ktx
     implementation AndroidX.room.runtime

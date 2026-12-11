@@ -57,7 +57,6 @@ dependencies {
     implementation Square.okHttp3.okHttp
 
     testImplementation project(':common-test')
-    testImplementation project(':feature-toggles-test')
     testImplementation "androidx.test:runner:_"
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.test.ext.junit
@@ -71,7 +70,6 @@ dependencies {
     testImplementation Testing.mockito.kotlin
     testImplementation Testing.robolectric
 
-    androidTestImplementation project(':common-test')
     androidTestImplementation "org.mockito:mockito-android:_"
     androidTestImplementation "org.mockito.kotlin:mockito-kotlin:_"
     androidTestImplementation AndroidX.archCore.testing
