@@ -35,4 +35,7 @@ enum class BrowserModeSwitchSource(val value: String) {
 
     /** Up/back from the empty Fire tab switcher, exiting to Regular mode. */
     TAB_SWITCHER_EXIT("tab_switcher_exit"),
+
+    /** Another feature opening a tab in the mode it belongs to, such as a notification opening its tab. */
+    OPEN_TAB("open_tab"),
 }
