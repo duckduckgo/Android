@@ -23,7 +23,9 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -93,8 +95,21 @@ internal class DaxButtonParityChecker(
                 layoutParams = FrameLayout.LayoutParams(if (fillWidth) MATCH_PARENT else WRAP_CONTENT, WRAP_CONTENT)
             }
         },
-        { composeButton(text, size, if (fillWidth) Modifier.fillMaxWidth() else Modifier, icon, enabled) },
+        {
+            Box(Modifier.padding(vertical = missingXmlInset(size))) {
+                composeButton(text, size, if (fillWidth) Modifier.fillMaxWidth() else Modifier, icon, enabled)
+            }
+        },
         maxDistance,
         maxDifferingPixelsRatio,
     )
+
+    // The XML MaterialButton keeps a transparent touch-target margin around its pill that is not part of the Compose contract, so the
+    // capture adds whatever the Compose button does not already have to compare the two images 1:1.
+    private fun missingXmlInset(size: DaxButtonSize): Dp {
+        val isBrand = variantName == "brand"
+        val xmlInset = if (isBrand && size == DaxButtonSize.Small) 4.dp else 6.dp
+        val composeInset = if (isBrand && size == DaxButtonSize.Small) 4.dp else 0.dp
+        return xmlInset - composeInset
+    }
 }
