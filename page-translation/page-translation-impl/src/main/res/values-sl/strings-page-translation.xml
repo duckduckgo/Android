@@ -19,7 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Prevodi</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo zasebno prevaja strani v nekaj jezikih v vaši napravi.</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo zasebno prevaja strani v nekaj jezikih v vaši napravi. Prevodi morda niso vedno točni.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Vprašaj za prevajanje strani</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Jezikovni paketi</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Noben jezikovni paket še ni bil prenesen</string>
@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Prenesi in prevedi</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Prevedi stran (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Prevedi stran</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Prevajanje</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Prikaži izvirno stran</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Jezikovni paket je izbrisan</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Jezikovnega paketa ni bilo mogoče prenesti</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Ponovi</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Ponovi</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Premalo prostora za shranjevanje. Sprosti nekaj prostora in poskusi znova.</string>
     <string name="pageTranslationLanguagePackOffline">Vzpostavi povezavo z internetom za prenos jezikovnega paketa</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Strani ni bilo mogoče prevesti</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Strani ni bilo mogoče v celoti prevesti</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Prenosi jezikovnih paketov</string>
