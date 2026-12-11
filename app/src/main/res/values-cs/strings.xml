@@ -980,6 +980,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Vyzkoušej náš widget na domovskou obrazovku.</string>
     <string name="preOnboardingWidgetPromptBody">Přidejte náš vyhledávací widget na domovskou obrazovku a získejte rychlý a snadný přístup.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Přidej si na plochu náš widget Vyhledávání a Duck.ai, ať máš naše funkce rychle a snadno po ruce.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Přidat widget</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Přeskočit</string>
 
