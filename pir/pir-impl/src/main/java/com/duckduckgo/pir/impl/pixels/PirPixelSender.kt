@@ -115,6 +115,7 @@ import com.duckduckgo.pir.impl.scheduling.PirExecutionType
 import dev.zacsweers.metro.ContributesBinding
 import logcat.logcat
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Refer to personal_information_removal.json5 for definition of pixels in this class.
@@ -268,7 +269,8 @@ interface PirPixelSender {
      *
      * @param brokerUrl The URL of the data broker that this action was operating on
      * @param brokerVersion The version of the broker JSON file
-     * @param linkAgeMs Time from when the link was received by the BE (returned in the response) to when it was fetched by the client
+     * @param linkAgeMs Time from when the link was received by the BE (returned in the response) to when it was fetched by the client.
+     * Sent as an [EmailConfirmationLinkAgeBucket], never as the exact value.
      */
     fun reportEmailConfirmationLinkFetched(
         brokerUrl: String,
@@ -967,7 +969,7 @@ class RealPirPixelSender @Inject constructor(
         val params = mapOf(
             PARAM_KEY_BROKER to brokerUrl,
             PARAM_BROKER_VERSION to brokerVersion,
-            PARAM_LINK_AGE to linkAgeMs.toString(),
+            PARAM_LINK_AGE_BUCKET to EmailConfirmationLinkAgeBucket.fromLinkAge(linkAgeMs.milliseconds).pixelValue,
         )
         fire(PIR_EMAIL_CONFIRMATION_LINK_RECEIVED, params)
     }
@@ -1998,7 +2000,7 @@ class RealPirPixelSender @Inject constructor(
         private const val PARAM_KEY_TOTAL_TIME = "totalTimeInMillis"
         private const val PARAM_KEY_CPU_USAGE = "cpuUsage"
         private const val PARAM_BROKER_VERSION = "broker_version"
-        private const val PARAM_LINK_AGE = "link_age_ms"
+        private const val PARAM_LINK_AGE_BUCKET = "link_age_bucket"
         private const val PARAM_STATUS = "status"
         private const val PARAM_ERROR_CODE = "error_code"
         private const val PARAM_ACTION_ID = "action_id"
