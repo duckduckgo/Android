@@ -25,7 +25,6 @@ import com.duckduckgo.site.permissions.api.SitePermissionsManager.LocationPermis
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyAction
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyManager
 import com.duckduckgo.site.permissions.impl.drm.DrmSessionStore
-import com.duckduckgo.site.permissions.impl.drmblock.DrmBlock
 import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.store.SitePermissionsPreferences
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType
@@ -56,9 +55,7 @@ interface SitePermissionsRepository {
     fun sitePermissionsWebsitesFlow(): Flow<List<SitePermissionsEntity>>
     fun domainsWithPermissions(): Set<String>
     fun sitePermissionsAllowedFlow(): Flow<List<SitePermissionAllowedEntity>>
-    fun getDrmForSession(tabId: String, domain: String): Boolean?
     fun saveDrmForSession(tabId: String, domain: String, allowed: Boolean)
-    fun isDrmBlockedForUrlByConfig(url: String): Boolean
     suspend fun undoDeleteAll(sitePermissions: List<SitePermissionsEntity>, allowedSites: List<SitePermissionAllowedEntity>)
     suspend fun deleteAll()
     suspend fun getSitePermissionsForWebsite(url: String): SitePermissionsEntity?
@@ -74,7 +71,6 @@ class SitePermissionsRepositoryImpl @Inject constructor(
     private val sitePermissionsPreferences: SitePermissionsPreferences,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatcherProvider: DispatcherProvider,
-    private val drmBlock: DrmBlock,
     private val drmSessionStore: DrmSessionStore,
     private val drmPolicyManager: Lazy<DrmPolicyManager>,
     private val sitePermissionsDialogRedesignFeature: SitePermissionsDialogRedesignFeature,
@@ -104,6 +100,7 @@ class SitePermissionsRepositoryImpl @Inject constructor(
         }
 
     override suspend fun isDrmEnabledForSite(url: String): Boolean {
+        // A prompt means DRM remains available for the user to allow.
         return drmPolicyManager.value.decide(url).action != DrmPolicyAction.DENY
     }
 
@@ -206,16 +203,8 @@ class SitePermissionsRepositoryImpl @Inject constructor(
         return sitePermissionsAllowedDao.getAllSitesPermissionsAllowedAsFlow()
     }
 
-    override fun getDrmForSession(tabId: String, domain: String): Boolean? {
-        return drmSessionStore.get(tabId, domain)
-    }
-
     override fun saveDrmForSession(tabId: String, domain: String, allowed: Boolean) {
         drmSessionStore.save(tabId, domain, allowed)
-    }
-
-    override fun isDrmBlockedForUrlByConfig(url: String): Boolean {
-        return drmBlock.isDrmBlockedForUrl(url)
     }
 
     override suspend fun undoDeleteAll(sitePermissions: List<SitePermissionsEntity>, allowedSites: List<SitePermissionAllowedEntity>) {

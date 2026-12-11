@@ -27,7 +27,6 @@ import com.duckduckgo.site.permissions.impl.drm.DrmPolicyDecision
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyManager
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyReason
 import com.duckduckgo.site.permissions.impl.drm.DrmSessionStore
-import com.duckduckgo.site.permissions.impl.drmblock.DrmBlock
 import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.store.SitePermissionsPreferences
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType
@@ -64,7 +63,7 @@ class SitePermissionsRepositoryTest {
     private val mockSitePermissionsDao: SitePermissionsDao = mock()
     private val mockSitePermissionsAllowedDao: SitePermissionsAllowedDao = mock()
     private val mockSitePermissionsPreferences: SitePermissionsPreferences = mock()
-    private val mockDrmBlock: DrmBlock = mock()
+    private val drmSessionStore = DrmSessionStore()
     private val mockDrmPolicyManager: DrmPolicyManager = mock()
     private val sitePermissionsDialogRedesignFeature = FakeFeatureToggleFactory.create(SitePermissionsDialogRedesignFeature::class.java)
 
@@ -74,8 +73,7 @@ class SitePermissionsRepositoryTest {
         mockSitePermissionsPreferences,
         coroutineRule.testScope,
         coroutineRule.testDispatcherProvider,
-        mockDrmBlock,
-        DrmSessionStore(),
+        drmSessionStore,
         lazy { mockDrmPolicyManager },
         sitePermissionsDialogRedesignFeature,
     )
@@ -132,37 +130,34 @@ class SitePermissionsRepositoryTest {
     }
 
     @Test
-    fun whenNoSitePermissionSettingAndDrmBlockedThenDomainIsNotAllowedToAsk() = runTest {
+    fun whenNoSitePermissionSettingAndDrmDisabledThenDomainIsNotAllowedToAsk() = runTest {
+        setInitialSettings(drmEnabled = false)
         val permission = PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID
-
-        whenever(mockDrmBlock.isDrmBlockedForUrl(url)).thenReturn(true)
 
         assertFalse(repository.isDomainAllowedToAsk(url, permission))
     }
 
     @Test
-    fun whenSitePermissionSettingIsAskAndDrmBlockedThenDomainIsAllowedToAsk() = runTest {
+    fun whenSitePermissionSettingIsAskThenDomainIsAllowedToAsk() = runTest {
         val testEntity = SitePermissionsEntity(domain, askDrmSetting = SitePermissionAskSettingType.ASK_EVERY_TIME.name)
         setInitialSettings(sitePermissionEntity = testEntity)
         val permission = PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID
-
-        whenever(mockDrmBlock.isDrmBlockedForUrl(url)).thenReturn(true)
 
         assertTrue(repository.isDomainAllowedToAsk(url, permission))
     }
 
     @Test
-    fun whenDrmSessionSavedThenGetDrmForSessionReturnsIt() {
+    fun whenDrmSessionSavedThenSharedStoreReturnsIt() {
         repository.saveDrmForSession(tabId, domain, true)
 
-        assertTrue(repository.getDrmForSession(tabId, domain) == true)
+        assertTrue(drmSessionStore.get(tabId, domain) == true)
     }
 
     @Test
     fun whenDrmSessionSavedForOneTabThenAnotherTabOnSameDomainHasNoSessionChoice() {
         repository.saveDrmForSession(tabId, domain, true)
 
-        assertNull(repository.getDrmForSession("anotherTabId", domain))
+        assertNull(drmSessionStore.get("anotherTabId", domain))
     }
 
     @Test
