@@ -34,7 +34,6 @@ import com.duckduckgo.site.permissions.impl.drm.DrmPolicyDecision
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyManager
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyReason
 import com.duckduckgo.site.permissions.impl.drm.DrmSessionStore
-import com.duckduckgo.site.permissions.impl.feature.DrmPolicyFeature
 import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.impl.feature.SitePermissionsSystemRecoveryFeature
 import com.nhaarman.mockitokotlin2.any
@@ -67,7 +66,6 @@ class SitePermissionsManagerTest {
     private val fakeSitePermissionsSystemRecoveryFeature = FakeFeatureToggleFactory.create(
         SitePermissionsSystemRecoveryFeature::class.java,
     )
-    private val drmPolicyFeature = FakeFeatureToggleFactory.create(DrmPolicyFeature::class.java)
     private val mockDrmPolicyManager: DrmPolicyManager = mock()
     private val drmSessionStore = DrmSessionStore()
     private val mockPixel: Pixel = mock()
@@ -81,7 +79,6 @@ class SitePermissionsManagerTest {
             coroutineRule.testDispatcherProvider,
             mockContext,
             fakeSitePermissionsSystemRecoveryFeature,
-            drmPolicyFeature,
             mockDrmPolicyManager,
             drmSessionStore,
             mockPixel,
@@ -97,8 +94,6 @@ class SitePermissionsManagerTest {
         whenever(mockPackageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)).thenReturn(true)
         fakeSitePermissionsSystemRecoveryFeature.self().setRawStoredState(Toggle.State(true))
         whenever(mockContext.checkPermission(any(), any(), any())).thenReturn(PackageManager.PERMISSION_GRANTED)
-        drmPolicyFeature.self().setRawStoredState(Toggle.State(true))
-        drmPolicyFeature.centralPolicy().setRawStoredState(Toggle.State(false))
     }
 
     @Test
@@ -140,7 +135,6 @@ class SitePermissionsManagerTest {
 
     @Test
     fun whenCentralPolicyEnabledAndPolicyGrantsThenDrmAutoAccepted() = runTest {
-        drmPolicyFeature.centralPolicy().setRawStoredState(Toggle.State(true))
         val resources = arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)
         whenever(mockDrmPolicyManager.decide(url, tabId))
             .thenReturn(DrmPolicyDecision(DrmPolicyAction.GRANT, DrmPolicyReason.ALLOW_LIST))
@@ -168,7 +162,6 @@ class SitePermissionsManagerTest {
 
     @Test
     fun whenCentralPolicyGrantsBecauseProtectionsOffThenAutoGrantedPixelFiredWithProtectionsOffReason() = runTest {
-        drmPolicyFeature.centralPolicy().setRawStoredState(Toggle.State(true))
         val resources = arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)
         whenever(mockDrmPolicyManager.decide(url, tabId))
             .thenReturn(DrmPolicyDecision(DrmPolicyAction.GRANT, DrmPolicyReason.PROTECTIONS_OFF))
@@ -191,7 +184,6 @@ class SitePermissionsManagerTest {
 
     @Test
     fun whenTheSamePageRequestsDrmTwiceThenAutoGrantedPixelIsFiredOnce() = runTest {
-        drmPolicyFeature.centralPolicy().setRawStoredState(Toggle.State(true))
         whenever(mockDrmPolicyManager.decide(url, tabId))
             .thenReturn(DrmPolicyDecision(DrmPolicyAction.GRANT, DrmPolicyReason.ALLOW_LIST))
         val permissionRequest = givenDrmPermissionRequest()
@@ -204,7 +196,6 @@ class SitePermissionsManagerTest {
 
     @Test
     fun whenAnotherTabAutoGrantsTheSameDomainThenAutoGrantedPixelIsFiredAgain() = runTest {
-        drmPolicyFeature.centralPolicy().setRawStoredState(Toggle.State(true))
         val otherTabId = "otherTabId"
         whenever(mockDrmPolicyManager.decide(eq(url), any()))
             .thenReturn(DrmPolicyDecision(DrmPolicyAction.GRANT, DrmPolicyReason.ALLOW_LIST))
@@ -223,7 +214,6 @@ class SitePermissionsManagerTest {
 
     @Test
     fun whenCentralPolicyGrantsBecauseOfUserChoiceThenAutoGrantedPixelNotFired() = runTest {
-        drmPolicyFeature.centralPolicy().setRawStoredState(Toggle.State(true))
         val resources = arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)
         whenever(mockDrmPolicyManager.decide(url, tabId))
             .thenReturn(DrmPolicyDecision(DrmPolicyAction.GRANT, DrmPolicyReason.USER_ALLOW_ALWAYS))
@@ -239,7 +229,6 @@ class SitePermissionsManagerTest {
 
     @Test
     fun whenCentralPolicyEnabledAndPolicyDeniesThenRequestDenied() = runTest {
-        drmPolicyFeature.centralPolicy().setRawStoredState(Toggle.State(true))
         val resources = arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)
         whenever(mockDrmPolicyManager.decide(url, tabId))
             .thenReturn(DrmPolicyDecision(DrmPolicyAction.DENY, DrmPolicyReason.BLOCK_LIST))
@@ -258,7 +247,6 @@ class SitePermissionsManagerTest {
 
     @Test
     fun whenCentralPolicyEnabledAndPolicyPromptsThenDrmUserHandled() = runTest {
-        drmPolicyFeature.centralPolicy().setRawStoredState(Toggle.State(true))
         val resources = arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)
         whenever(mockDrmPolicyManager.decide(url, tabId))
             .thenReturn(DrmPolicyDecision(DrmPolicyAction.PROMPT, DrmPolicyReason.NO_RULE))
@@ -274,23 +262,6 @@ class SitePermissionsManagerTest {
         verify(permissionRequest, never()).grant(any())
         verify(permissionRequest, never()).deny()
         verifyZeroInteractions(mockPixel)
-    }
-
-    @Test
-    fun whenCentralPolicyDisabledThenDrmFollowsExistingPath() = runTest {
-        val resources = arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)
-        whenever(mockSitePermissionsRepository.isDomainAllowedToAsk(url, PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)).thenReturn(true)
-        whenever(mockSitePermissionsRepository.isDomainGranted(url, tabId, PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)).thenReturn(false)
-
-        val permissionRequest: PermissionRequest = mock()
-        whenever(permissionRequest.origin).thenReturn(url.toUri())
-        whenever(permissionRequest.resources).thenReturn(resources)
-
-        val permissions = testee.getSitePermissions(tabId, permissionRequest)
-
-        assertEquals(0, permissions.autoAccept.size)
-        assertEquals(listOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID), permissions.userHandled)
-        verifyZeroInteractions(mockDrmPolicyManager)
     }
 
     @Test
@@ -481,8 +452,8 @@ class SitePermissionsManagerTest {
     fun whenDrmSiteGrantedThenAutoAcceptedRegardlessOfSystemPermissions() = runTest {
         whenever(mockContext.checkPermission(any(), any(), any())).thenReturn(PackageManager.PERMISSION_DENIED)
         val resources = arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)
-        whenever(mockSitePermissionsRepository.isDomainAllowedToAsk(url, PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)).thenReturn(true)
-        whenever(mockSitePermissionsRepository.isDomainGranted(url, tabId, PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)).thenReturn(true)
+        whenever(mockDrmPolicyManager.decide(url, tabId))
+            .thenReturn(DrmPolicyDecision(DrmPolicyAction.GRANT, DrmPolicyReason.USER_ALLOW_ALWAYS))
 
         val permissionRequest: PermissionRequest = mock()
         whenever(permissionRequest.origin).thenReturn(url.toUri())

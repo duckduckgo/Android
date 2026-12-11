@@ -119,85 +119,6 @@ class SitePermissionsDialogActivityLauncherTest {
     }
 
     @Test
-    fun whenCentralPolicyEnabledThenLauncherDoesNotRecheckSessionOrBlockList() {
-        drmPolicyFeature.self().setRawStoredState(Toggle.State(true))
-        drmPolicyFeature.centralPolicy().setRawStoredState(Toggle.State(true))
-        val activity: Activity = mock()
-        val request: PermissionRequest = mock()
-        whenever(request.resources).thenReturn(arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID))
-        whenever(sitePermissionsRepository.getDrmForSession(any(), any())).thenReturn(false)
-        whenever(sitePermissionsRepository.isDrmBlockedForUrlByConfig(any())).thenReturn(true)
-
-        // Showing the dialog needs a themed Activity, which a mock cannot provide. Only the skipped
-        // pre-checks are under test here: with the flag on neither early return may fire.
-        runCatching {
-            testee.askForSitePermission(
-                activity = activity,
-                url = "https://example.com",
-                tabId = "tabId",
-                permissionsRequested = SitePermissions(
-                    autoAccept = emptyList(),
-                    userHandled = listOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID),
-                ),
-                request = request,
-                permissionsGrantedListener = permissionsGrantedListener,
-            )
-        }
-
-        verify(request, never()).grant(any())
-        verify(request, never()).deny()
-        verify(sitePermissionsRepository, never()).getDrmForSession(any(), any())
-        verify(sitePermissionsRepository, never()).isDrmBlockedForUrlByConfig(any())
-    }
-
-    @Test
-    fun whenDrmAlreadyAllowedForSessionThenDialogNotShownAndNoImpressionPixelFired() {
-        whenever(sitePermissionsRepository.getDrmForSession("tabId", "example.com")).thenReturn(true)
-
-        val activity: Activity = mock()
-        val request: PermissionRequest = mock()
-        whenever(request.resources).thenReturn(arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID))
-
-        testee.askForSitePermission(
-            activity = activity,
-            url = "https://example.com",
-            tabId = "tabId",
-            permissionsRequested = SitePermissions(
-                autoAccept = emptyList(),
-                userHandled = listOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID),
-            ),
-            request = request,
-            permissionsGrantedListener = permissionsGrantedListener,
-        )
-
-        verifyNoMoreInteractions(pixel)
-    }
-
-    @Test
-    fun whenDrmBlockedByConfigThenDialogNotShownAndNoImpressionPixelFired() {
-        whenever(sitePermissionsRepository.getDrmForSession("tabId", "example.com")).thenReturn(null)
-        whenever(sitePermissionsRepository.isDrmBlockedForUrlByConfig("https://example.com")).thenReturn(true)
-
-        val activity: Activity = mock()
-        val request: PermissionRequest = mock()
-        whenever(request.resources).thenReturn(arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID))
-
-        testee.askForSitePermission(
-            activity = activity,
-            url = "https://example.com",
-            tabId = "tabId",
-            permissionsRequested = SitePermissions(
-                autoAccept = emptyList(),
-                userHandled = listOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID),
-            ),
-            request = request,
-            permissionsGrantedListener = permissionsGrantedListener,
-        )
-
-        verifyNoMoreInteractions(pixel)
-    }
-
-    @Test
     fun whenDuckAiRequestsAudioCaptureAndMicNotGrantedThenRequestsMicPermissionWithoutPersisting() {
         whenever(systemPermissionsHelper.hasMicPermissionsGranted()).thenReturn(false)
 
@@ -311,8 +232,6 @@ class SitePermissionsDialogActivityLauncherTest {
 
     @Test
     fun whenDrmLearnMoreClickedThenDialogDismissedAndPermissionDenied() {
-        whenever(sitePermissionsRepository.getDrmForSession("tabId", "example.com")).thenReturn(null)
-        whenever(sitePermissionsRepository.isDrmBlockedForUrlByConfig(any())).thenReturn(false)
 
         val activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
         val request: PermissionRequest = mock()
@@ -704,8 +623,6 @@ class SitePermissionsDialogActivityLauncherTest {
         redesignEnabled: Boolean = true,
     ): AlertDialog {
         sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(redesignEnabled))
-        whenever(sitePermissionsRepository.getDrmForSession("tabId", "example.com")).thenReturn(null)
-        whenever(sitePermissionsRepository.isDrmBlockedForUrlByConfig(any())).thenReturn(false)
 
         val activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
         val request: PermissionRequest = mock()

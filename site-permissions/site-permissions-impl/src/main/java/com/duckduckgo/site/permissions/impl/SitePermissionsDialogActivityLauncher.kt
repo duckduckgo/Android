@@ -52,7 +52,6 @@ import com.duckduckgo.site.permissions.api.SitePermissionsManager.LocationPermis
 import com.duckduckgo.site.permissions.api.SitePermissionsManager.SitePermissions
 import com.duckduckgo.site.permissions.impl.feature.DrmPolicyFeature
 import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
-import com.duckduckgo.site.permissions.impl.feature.isCentralPolicyEnabled
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType.ALLOW_ALWAYS
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType.DENY_ALWAYS
@@ -390,29 +389,6 @@ class SitePermissionsDialogActivityLauncher @Inject constructor(
     ) {
         val domain = url.extractDomain() ?: url
 
-        // Session state and the block list are rules in the central policy, which has already decided PROMPT
-        // by the time we get here. Re-checking them would be a second evaluator, and its outcome would not
-        // appear in the policy decision or the auto-grant pixel.
-        if (!drmPolicyFeature.isCentralPolicyEnabled()) {
-            // Check if user allowed or denied per session
-            val sessionSetting = sitePermissionsRepository.getDrmForSession(tabId, domain)
-            if (sessionSetting != null) {
-                if (sessionSetting) {
-                    grantPermissions()
-                } else {
-                    denyPermissions()
-                }
-                return
-            }
-
-            // No session-based setting --> check if DRM blocked by config
-            if (sitePermissionsRepository.isDrmBlockedForUrlByConfig(url)) {
-                denyPermissions()
-                return
-            }
-        }
-
-        // No session-based setting and no config --> proceed to show dialog
         val title = url.websiteFromGeoLocationsApiOrigin()
 
         if (sitePermissionsDialogRedesignFeature.self().isEnabled()) {
