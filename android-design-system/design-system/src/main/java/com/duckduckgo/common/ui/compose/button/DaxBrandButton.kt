@@ -94,6 +94,7 @@ fun DaxBrandButton(
             leadingIconPainter = leadingIconPainter,
             modifier = modifier,
             enabled = enabled,
+            includeFontPadding = false,
         )
     }
 }

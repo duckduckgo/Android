@@ -51,20 +51,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.duckduckgo.common.ui.compose.text.DaxText
+import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTextStyle
 import com.duckduckgo.common.ui.compose.theme.DuckDuckGoTheme
+import com.duckduckgo.common.ui.compose.theme.asTextStyle
 import com.duckduckgo.common.ui.compose.tools.PreviewBox
 import com.duckduckgo.mobile.android.R
+import kotlin.math.roundToInt
 
 /**
  * DuckDuckGo base button with custom content.
@@ -162,6 +168,7 @@ internal fun DaxButton(
     leadingIconPainter: Painter? = null,
     border: BorderStroke? = null,
     enabled: Boolean = true,
+    includeFontPadding: Boolean = true,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -193,6 +200,7 @@ internal fun DaxButton(
         DaxButtonText(
             text = text,
             color = contentColor,
+            includeFontPadding = includeFontPadding,
         )
     }
 }
@@ -201,16 +209,33 @@ internal fun DaxButton(
 private fun DaxButtonText(
     text: String,
     color: Color,
+    includeFontPadding: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val style = DuckDuckGoTheme.typography.button.asXmlButtonTextStyle(includeFontPadding)
+    // The XML textSize is read as a whole number of pixels, which Compose does not do for sp values.
+    val fontSize = with(LocalDensity.current) { style.asTextStyle.fontSize.toPx().roundToInt().toSp() }
     DaxText(
         text = text,
-        style = DuckDuckGoTheme.typography.button,
+        style = DuckDuckGoTextStyle(style.asTextStyle.copy(fontSize = fontSize)),
         color = color,
         textAlign = TextAlign.Center,
         modifier = modifier,
     )
 }
+
+/**
+ * The XML buttons ignore the `lineHeight` and `lineSpacingExtra` of their text appearance and keep the font padding, so their lines use the
+ * font's natural height. The shared button token keeps its 20sp line height for other consumers. The rebrand XML buttons turn the font padding
+ * off, so the brand button does the same.
+ */
+@Suppress("DEPRECATION")
+private fun DuckDuckGoTextStyle.asXmlButtonTextStyle(includeFontPadding: Boolean) = DuckDuckGoTextStyle(
+    asTextStyle.copy(
+        lineHeight = TextUnit.Unspecified,
+        platformStyle = PlatformTextStyle(includeFontPadding = includeFontPadding),
+    ),
+)
 
 @Composable
 private fun DaxButtonIcon(
