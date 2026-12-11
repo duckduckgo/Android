@@ -1029,7 +1029,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Wybierz model AI, który chcesz wypróbować jako pierwszy</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">W Duck.ai możesz w każdej chwili zmienić model.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Chcesz, aby w nowych kartach otwierał się czat AI?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Możesz przełączyć się na funkcję Wyszukiwanie za jednym dotknięciem</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Możesz przełączyć się na funkcję Wyszukiwanie za jednym dotknięciem.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Rozpocznij prywatny czat AI z Duck.ai lub przełącz się na wyszukiwanie w trybie chronionego przeglądania.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Jesteś we właściwym miejscu!<br/>Funkcje AI wyłączone.]]></string>

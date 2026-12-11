@@ -222,7 +222,7 @@ class DialogConfigResolver @Inject constructor(
                 title = TextConfig.Resource(R.string.aiPathTogglePositionTitle),
                 pictogramLightRes = CommonR.drawable.toggle_ai_chat_default_lighttheme,
                 pictogramDarkRes = CommonR.drawable.toggle_ai_chat_default_darktheme,
-                pictogramCaption = TextConfig.Resource(R.string.aiPathTogglePositionPictogramCaption),
+                pictogramCaption = TextConfig.Resource(R.string.aiPathTogglePositionPictogramCaptionV2),
                 options = dialog.options,
             ),
         )

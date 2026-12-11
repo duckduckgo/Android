@@ -993,7 +993,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Wähle eine KI aus, die du zuerst ausprobieren möchtest</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">Mit Duck.ai kannst du jederzeit wechseln.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Möchtest du, dass neue Tabs mit einem KI-Chat geöffnet werden?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Du kannst mit einem Klick zur Suche wechseln</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Du kannst mit einem Klick zur Suche wechseln.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Starte einen privaten KI-Chat mit Duck.ai oder wechsle zur Suche, um sicher zu browsen.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Du bist hier genau richtig!<br/>KI-Funktionen deaktiviert.]]></string>
