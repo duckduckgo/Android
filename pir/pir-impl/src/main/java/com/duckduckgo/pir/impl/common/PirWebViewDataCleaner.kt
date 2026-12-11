@@ -18,24 +18,42 @@ package com.duckduckgo.pir.impl.common
 
 import android.webkit.CookieManager
 import android.webkit.WebStorage
+import androidx.webkit.ProfileStore
+import androidx.webkit.WebViewFeature
+import com.duckduckgo.app.di.AppCoroutineScope
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 interface PirWebViewDataCleaner {
-    fun cleanWebViewData()
+    fun cleanWebViewData(profile: PirWebViewProfile)
 }
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class RealPirWebViewDataCleaner @Inject constructor() : PirWebViewDataCleaner {
+class RealPirWebViewDataCleaner @Inject constructor(
+    @AppCoroutineScope private val coroutineScope: CoroutineScope,
+    private val dispatcherProvider: DispatcherProvider,
+) : PirWebViewDataCleaner {
     private val cookieManager by lazy { CookieManager.getInstance() }
     private val webStorage by lazy { WebStorage.getInstance() }
 
-    override fun cleanWebViewData() {
+    override fun cleanWebViewData(profile: PirWebViewProfile) {
         cookieManager.removeAllCookies(null)
         cookieManager.flush()
         webStorage.deleteAllData()
+
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            coroutineScope.launch(dispatcherProvider.main()) {
+                val webViewProfile = ProfileStore.getInstance().getOrCreateProfile(profile.profileName)
+                webViewProfile.cookieManager.removeAllCookies(null)
+                webViewProfile.cookieManager.flush()
+                webViewProfile.webStorage.deleteAllData()
+            }
+        }
     }
 }

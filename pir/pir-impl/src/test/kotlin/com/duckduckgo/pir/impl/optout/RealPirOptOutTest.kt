@@ -31,6 +31,7 @@ import com.duckduckgo.pir.impl.common.FakePirGatedActionDelayProvider
 import com.duckduckgo.pir.impl.common.PirJob.RunType.OPTOUT
 import com.duckduckgo.pir.impl.common.PirWebViewCountProvider
 import com.duckduckgo.pir.impl.common.PirWebViewDataCleaner
+import com.duckduckgo.pir.impl.common.PirWebViewProfile
 import com.duckduckgo.pir.impl.common.RealPirActionsRunner
 import com.duckduckgo.pir.impl.common.RealPirWorkDistributor
 import com.duckduckgo.pir.impl.models.Broker
@@ -197,7 +198,7 @@ class RealPirOptOutTest {
         verify(mockEventsRepository, atLeast(1)).saveEventLog(any())
         verifyNoInteractions(mockBrokerStepsParser)
         verifyNoInteractions(mockPirActionsRunnerFactory)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -215,7 +216,7 @@ class RealPirOptOutTest {
         verifyNoInteractions(mockBrokerStepsParser)
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -250,7 +251,7 @@ class RealPirOptOutTest {
             testStepsJson,
             DEFAULT_PROFILE_QUERIES[0].id,
         )
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -269,7 +270,7 @@ class RealPirOptOutTest {
         verifyNoInteractions(mockBrokerStepsParser)
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -289,7 +290,7 @@ class RealPirOptOutTest {
         verify(mockBrokerStepsParser, never()).parseStep(any(), any(), any())
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -314,7 +315,7 @@ class RealPirOptOutTest {
         verify(mockEventsRepository, times(2)).saveEventLog(any())
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -341,7 +342,7 @@ class RealPirOptOutTest {
         verify(mockEventsRepository, times(2)).saveEventLog(any())
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -375,7 +376,7 @@ class RealPirOptOutTest {
         verify(mockPirActionsRunner).execute(testProfileQuery, testOptOutStep)
         verify(mockPirActionsRunner).stop()
         verify(mockEventsRepository, times(2)).saveEventLog(any())
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -412,7 +413,7 @@ class RealPirOptOutTest {
         verify(mockBrokerStepsParser).parseStep(testBroker1, testStepsJson, testProfileQuery.id)
         verify(mockPirCssScriptLoader).getScript()
         verify(mockEventsRepository, times(2)).saveEventLog(any())
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -446,7 +447,7 @@ class RealPirOptOutTest {
         verify(mockPirActionsRunner).execute(deprecatedProfile, testOptOutStep)
         verify(mockPirActionsRunner).stop()
         verify(mockEventsRepository, times(2)).saveEventLog(any())
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -510,7 +511,7 @@ class RealPirOptOutTest {
         verify(mockPirActionsRunner, times(2)).execute(any(), any())
         verify(mockPirActionsRunner, times(2)).stop()
         verify(mockEventsRepository, times(2)).saveEventLog(any())
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -568,7 +569,7 @@ class RealPirOptOutTest {
         verify(mockPirActionsRunner, times(2)).execute(any(), any())
         verify(mockPirActionsRunner, times(2)).stop()
         verify(mockEventsRepository, times(2)).saveEventLog(any())
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -615,7 +616,7 @@ class RealPirOptOutTest {
         verify(mockPirActionsRunner, times(2)).execute(any(), any())
         verify(mockPirActionsRunner, times(2)).stop()
         verify(mockEventsRepository, times(2)).saveEventLog(any())
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -646,7 +647,7 @@ class RealPirOptOutTest {
 
         // Then - stop should be called twice: once during execution, once during stop()
         verify(mockPirActionsRunner, times(2)).stop()
-        verify(mockWebViewDataCleaner, times(2)).cleanWebViewData()
+        verify(mockWebViewDataCleaner, times(2)).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -687,7 +688,7 @@ class RealPirOptOutTest {
         verify(mockPirActionsRunner).execute(any(), any())
         verify(mockPirActionsRunner).stop()
         verify(mockEventsRepository, times(2)).saveEventLog(any())
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -707,7 +708,7 @@ class RealPirOptOutTest {
         verify(mockPirCssScriptLoader).getScript()
         verifyNoInteractions(mockBrokerStepsParser)
         verifyNoInteractions(mockPirActionsRunnerFactory)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -729,7 +730,7 @@ class RealPirOptOutTest {
         verify(mockRepository).getBrokersForOptOut(formOptOutOnly = true)
         verify(mockRepository).getAllUserProfileQueries()
         verify(mockEventsRepository, times(2)).saveEventLog(any())
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -755,7 +756,7 @@ class RealPirOptOutTest {
         verify(mockEventsRepository, times(2)).saveEventLog(any())
         verifyNoInteractions(mockPirCssScriptLoader)
         verifyNoInteractions(mockPirActionsRunnerFactory)
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 
     @Test
@@ -812,6 +813,6 @@ class RealPirOptOutTest {
         verify(mockPirActionsRunner, times(2)).execute(any(), any())
         verify(mockPirActionsRunner, times(2)).stop()
         verify(mockEventsRepository, times(2)).saveEventLog(any())
-        verify(mockWebViewDataCleaner).cleanWebViewData()
+        verify(mockWebViewDataCleaner).cleanWebViewData(PirWebViewProfile.OPT_OUT)
     }
 }

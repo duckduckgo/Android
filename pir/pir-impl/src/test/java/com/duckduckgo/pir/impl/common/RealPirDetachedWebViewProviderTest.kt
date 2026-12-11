@@ -87,6 +87,7 @@ class RealPirDetachedWebViewProviderTest {
 
     private fun createWebView(): WebView = testee.createInstance(
         context = context,
+        profile = PirWebViewProfile.SCAN,
         scriptToLoad = "",
         userAgent = PirWebViewUserAgent(userAgent = "test-user-agent"),
         onPageLoaded = {},
