@@ -103,8 +103,6 @@ class DuckChatContextualEntryViewModelTest {
             errorStore,
             duckChatPixels,
             duckChatFeature,
-            coroutineRule.testScope,
-            coroutineRule.testDispatcherProvider,
         ),
     )
 

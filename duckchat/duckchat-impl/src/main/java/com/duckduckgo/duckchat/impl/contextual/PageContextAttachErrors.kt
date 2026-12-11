@@ -17,8 +17,6 @@
 package com.duckduckgo.duckchat.impl.contextual
 
 import android.content.Context
-import com.duckduckgo.app.di.AppCoroutineScope
-import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.duckchat.api.DuckAiPdfMetadata
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
@@ -27,8 +25,6 @@ import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorSco
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorStore
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
@@ -37,8 +33,6 @@ class PageContextAttachErrors @Inject constructor(
     private val store: NativeInputErrorStore,
     private val duckChatPixels: DuckChatPixels,
     private val duckChatFeature: DuckChatFeature,
-    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
-    private val dispatchers: DispatcherProvider,
 ) {
     fun showTimedOut(tabId: String) = showUnreadable(tabId, PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
 
@@ -59,9 +53,7 @@ class PageContextAttachErrors @Inject constructor(
         if (tabId.isBlank()) return
         store.show(scope(tabId), NativeInputError(KEY, message, NativeInputError.Lifetime.TEMPORARY))
         // With the footer off the store still holds the error, but nobody sees it.
-        appCoroutineScope.launch(dispatchers.io()) {
-            if (duckChatFeature.nativeInputErrorFooter().isEnabled()) duckChatPixels.reportContextualPageContextErrorShown(pixel)
-        }
+        if (duckChatFeature.nativeInputErrorFooter().isEnabled()) duckChatPixels.reportContextualPageContextErrorShown(pixel)
     }
 
     private fun scope(tabId: String) = NativeInputErrorScope(tabId, contextual = true)

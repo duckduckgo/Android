@@ -1117,8 +1117,6 @@ class DuckChatContextualWebViewViewModelTest {
             FakeFeatureToggleFactory.create(DuckChatFeature::class.java).apply {
                 nativeInputErrorFooter().setRawStoredState(Toggle.State(enable = true))
             },
-            coroutineRule.testScope,
-            coroutineRule.testDispatcherProvider,
         ),
         sheetCloseRequests = sheetCloseRequests,
         dispatchers = coroutineRule.testDispatcherProvider,

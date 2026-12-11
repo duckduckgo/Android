@@ -17,14 +17,12 @@
 package com.duckduckgo.duckchat.impl.contextual
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.DuckAiPdfMetadata
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
@@ -37,9 +35,6 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(AndroidJUnit4::class)
 class PageContextAttachErrorsTest {
 
-    @get:Rule
-    val coroutineRule = CoroutineTestRule()
-
     private val duckChatPixels: DuckChatPixels = mock()
     private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java).apply {
         nativeInputErrorFooter().setRawStoredState(Toggle.State(enable = true))
@@ -49,8 +44,6 @@ class PageContextAttachErrorsTest {
         FakeNativeInputErrorStore(),
         duckChatPixels,
         duckChatFeature,
-        coroutineRule.testScope,
-        coroutineRule.testDispatcherProvider,
     )
 
     @Test
