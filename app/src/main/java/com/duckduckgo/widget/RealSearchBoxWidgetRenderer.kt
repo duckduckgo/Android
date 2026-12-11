@@ -133,9 +133,9 @@ class RealSearchBoxWidgetRenderer @Inject constructor(
         private const val MIN_WIDTH_DP = 110f
         private const val MIN_HEIGHT_DP = 40f
 
-        // Below this the host slot is a single search bar row (Pixel Launcher, 63dp), so the pill fills it. Above it
-        // the cell is a regular grid cell (One UI, 91dp) and a 56dp pill is centred: One UI scales grid widgets by
-        // 0.83, so it lands on the 48dp of Google's dock bar.
+        // Below this the host slot is a single search bar row (Pixel Launcher, 63dp), so a 52dp pill is centred in it
+        // to match Google's docked bar. Above it the cell is a regular grid cell (One UI, 91dp) and a 56dp pill is
+        // centred: One UI scales grid widgets by 0.83, so it lands on the 48dp of Google's dock bar.
         private const val CENTERED_PILL_MIN_HEIGHT_DP = 72f
 
         internal val SIZE_VARIANTS = mapOf(
