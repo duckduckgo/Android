@@ -19,7 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Překlad</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo na tvém zařízení soukromě překládá stránky v několika jazycích.</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo na tvém zařízení soukromě překládá stránky v několika jazycích. Překlady nemusí být vždy přesné.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Ptát se na překlad stránek</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Jazykové balíčky</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Zatím nebyly staženy žádné jazykové balíčky</string>
@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Stáhnout a přeložit</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Přeložit stránku (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Přeložit stránku</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Překládání</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Zobrazit původní stránku</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Jazykový balíček smazán</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Jazykový balíček se nepodařilo stáhnout</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Zkusit znovu</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Zkusit znovu</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Nedostatek místa v úložišti. Uvolni místo a zkus to znovu.</string>
     <string name="pageTranslationLanguagePackOffline">Připoj se k internetu a stáhni jazykový balíček</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Stránku se nepodařilo přeložit</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Stránku se nepodařilo přeložit celou</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Stahování jazykových balíčků</string>
