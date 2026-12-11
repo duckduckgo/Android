@@ -20,7 +20,6 @@ import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.forNewChat
-import com.duckduckgo.duckchat.store.impl.DuckAiChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -89,18 +88,18 @@ class RealEffectiveModelProvider @Inject constructor(
     private val recoveryPicks = MutableStateFlow<Map<String?, String>>(emptyMap())
 
     // Observed rather than read once per chatId, so a model the FE writes back later still lands.
-    private val chats: Flow<List<DuckAiChat>?> = duckAiChatStore.getChatsFlow()
-        .map<List<DuckAiChat>, List<DuckAiChat>?> { it }
+    private val chatModels: Flow<Map<String, String>?> = duckAiChatStore.getChatModelsFlow()
+        .map<Map<String, String>, Map<String, String>?> { it }
         .onStart { emit(null) }
 
     private val activeChat: Flow<ActiveChat> = combine(
         nativeInputStateProvider.state.map { Triple(it.chatId, it.modelChangeMode, it.newChatModelId) }.distinctUntilChanged(),
-        chats,
-    ) { (chatId, modelChangeMode, newChatModelId), chats ->
+        chatModels,
+    ) { (chatId, modelChangeMode, newChatModelId), chatModels ->
         when {
             chatId == null -> ActiveChat(null, modelChangeMode, null, resolved = true, newChatModelId = newChatModelId)
-            chats == null -> ActiveChat(chatId, modelChangeMode, null, resolved = false)
-            else -> ActiveChat(chatId, modelChangeMode, chats.firstOrNull { it.chatId == chatId }?.model, resolved = true)
+            chatModels == null -> ActiveChat(chatId, modelChangeMode, null, resolved = false)
+            else -> ActiveChat(chatId, modelChangeMode, chatModels[chatId], resolved = true)
         }
     }
 

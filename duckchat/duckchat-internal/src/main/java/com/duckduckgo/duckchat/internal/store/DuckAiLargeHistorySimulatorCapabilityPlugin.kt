@@ -83,7 +83,7 @@ class DuckAiLargeHistorySimulatorCapabilityPlugin @Inject constructor(
         chatsDao.upsertAll(
             List(count) { index ->
                 val chatId = SEEDED_CHAT_ID_PREFIX + UUID.randomUUID().toString().drop(SEEDED_CHAT_ID_PREFIX.length)
-                DuckAiBridgeChatEntity(chatId = chatId, data = seededChat(chatId, index, now).toString())
+                DuckAiBridgeChatEntity.fromJson(chatId = chatId, data = seededChat(chatId, index, now).toString())
             },
         )
     }
