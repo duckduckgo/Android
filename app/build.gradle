@@ -421,6 +421,7 @@ dependencies {
     implementation project(':settings-impl')
     implementation project(':site-permissions-api')
     implementation project(':site-permissions-impl')
+    implementation project(':site-permissions-store')
     implementation project(':site-preferences-api')
     implementation project(':site-preferences-impl')
     implementation project(':sqlcipher-loader-api')

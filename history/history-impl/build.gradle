@@ -29,7 +29,9 @@ dependencies {
 	implementation project(path: ':codegen-annotations')
 	implementation project(path: ':common-utils')
 	implementation project(path: ':di')
+	implementation project(':experiments-api')
 	implementation project(path: ':feature-toggles-api')
+	implementation project(':feature-toggles-internal-api')
 	implementation project(":history-api")
 	implementation project(path: ':privacy-config-api')
 	implementation "com.squareup.logcat:logcat:_"

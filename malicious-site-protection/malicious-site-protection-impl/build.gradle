@@ -39,8 +39,12 @@ dependencies {
     implementation project(':data-store-api')
     implementation project(':design-system')
     implementation project(path: ':di')
+    implementation project(':experiments-api')
+    implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation project(":malicious-site-protection-api")
     implementation project(':navigation-api')
+    implementation project(':privacy-config-api')
     implementation project(':settings-api')
     implementation project(path: ':statistics-api')
     implementation "com.squareup.logcat:logcat:_"

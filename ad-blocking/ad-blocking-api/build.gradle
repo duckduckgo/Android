@@ -30,8 +30,9 @@ kotlin {
 }
 
 dependencies {
+    api project(':navigation-api')
+
     implementation project(path: ':common-utils')
-    implementation project(':navigation-api')
     implementation AndroidX.core.ktx
     implementation AndroidX.fragment.ktx
     implementation Kotlin.stdlib.jdk7
