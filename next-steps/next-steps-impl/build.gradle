@@ -30,9 +30,12 @@ dependencies {
     implementation project(':data-store-api')
     implementation project(':design-system')
     implementation project(':di')
+    implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation project(':navigation-api')
     implementation project(':next-steps-api')
+    implementation project(':privacy-config-api')
     implementation project(':remote-messaging-api')
     implementation project(':statistics-api')
     implementation "com.github.bumptech.glide:glide:_"

@@ -27,7 +27,9 @@ dependencies {
     implementation project(':codegen-annotations')
     implementation project(':common-utils')
     implementation project(':di')
+    implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation project(':js-messaging-api')
     implementation(project(':privacy-config-api')) {
         because 'remote feature flag'

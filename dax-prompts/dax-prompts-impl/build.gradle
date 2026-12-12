@@ -32,7 +32,11 @@ dependencies {
     implementation project(':dax-prompts-api')
     implementation project(':design-system')
     implementation project(':di')
+    implementation project(':experiments-api')
+    implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation project(':navigation-api')
+    implementation project(':privacy-config-api')
     implementation project(':prompts-coordinator-api')
     implementation project(':statistics-api')
     implementation "com.squareup.logcat:logcat:_"

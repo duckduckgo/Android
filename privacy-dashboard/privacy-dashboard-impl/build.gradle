@@ -37,12 +37,15 @@ dependencies {
     implementation project(':common-utils')
     implementation project(':design-system')
     implementation project(':di')
+    implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation project(':feedback-api')
     implementation project(':navigation-api')
     implementation project(':privacy-config-api')
     implementation project(':privacy-dashboard-api')
     implementation project(':statistics-api')
+    implementation project(':tracker-detection-api')
     implementation "com.airbnb.android:lottie:_"
     implementation "com.squareup.logcat:logcat:_"
     implementation "com.squareup.moshi:moshi-adapters:_"

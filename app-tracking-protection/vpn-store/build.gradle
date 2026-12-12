@@ -39,8 +39,9 @@ android {
 }
 
 dependencies {
+    api project(path: ':common-utils')
+
     implementation project(path: ':app-build-config-api')
-    implementation project(path: ':common-utils')
     implementation project(path: ':feature-toggles-api')
     implementation project(path: ':vpn-api')
     implementation("com.frybits.harmony:harmony:_") {
