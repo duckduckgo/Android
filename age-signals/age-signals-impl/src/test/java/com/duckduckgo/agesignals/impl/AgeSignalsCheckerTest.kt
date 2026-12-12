@@ -32,6 +32,7 @@ import com.duckduckgo.agesignals.impl.Step.REQUEST_ACCESS
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import com.google.android.play.agesignals.AgeSignalsAccessRequest
 import com.google.android.play.agesignals.AgeSignalsAccessResult
@@ -44,17 +45,24 @@ import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
 import com.google.android.play.agesignals.model.AgeSignalsStatus
 import com.google.android.play.agesignals.model.ApplicableAgeFeature
 import com.google.android.play.agesignals.testing.FakeAgeSignalsManager
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import java.io.File
 import java.time.LocalDateTime
+import kotlin.time.Duration.Companion.minutes
 
 class AgeSignalsCheckerTest {
 
@@ -83,7 +91,7 @@ class AgeSignalsCheckerTest {
     fun whenSharingIsNotMandatoryThenNotApplicableIsRecordedWithoutRequestingAccess() = runTest {
         val recording = use(RecordingManager(playManager(mandatorySharing = false)))
 
-        checker.check(activity)
+        checker.check { activity }
 
         assertEquals(FEATURES_ONLY, recording.calls)
         assertEquals(NotApplicable, store.lastOutcome()?.outcome)
@@ -99,7 +107,7 @@ class AgeSignalsCheckerTest {
         ).forEach { (status, outcome) ->
             val recording = use(RecordingManager(playManager(accessStatus = status)))
 
-            checker.check(activity)
+            checker.check { activity }
 
             assertEquals("$status", UP_TO_ACCESS, recording.calls)
             assertEquals("$status", outcome, store.lastOutcome()?.outcome)
@@ -110,7 +118,7 @@ class AgeSignalsCheckerTest {
     fun whenAccessIsSharedThenSignalsAreCheckedAndSharedIsRecorded() = runTest {
         val recording = use(RecordingManager(playManager()))
 
-        checker.check(activity)
+        checker.check { activity }
 
         assertEquals(ALL_CALLS, recording.calls)
         assertEquals(Shared, store.lastOutcome()?.outcome)
@@ -121,7 +129,7 @@ class AgeSignalsCheckerTest {
     fun whenAccessIsRequestedThenTheRequestCarriesTheActivity() = runTest {
         val recording = use(RecordingManager(playManager()))
 
-        checker.check(activity)
+        checker.check { activity }
 
         assertSame(activity, recording.accessRequestActivity)
     }
@@ -135,11 +143,113 @@ class AgeSignalsCheckerTest {
         ).forEach { (step, error) ->
             manager = playManager(failure = step to error)
 
-            checker.check(activity)
+            checker.check { activity }
 
             assertEquals("$step", step to error, store.lastFailure()?.let { it.step to it.error })
             assertNull("$step", store.lastOutcome())
         }
+    }
+
+    @Test
+    fun whenNoActivityIsAvailableToRequestAccessThenNothingIsRecordedAndAccessIsNotRequested() = runTest {
+        val recording = use(RecordingManager(playManager()))
+
+        checker.check { null }
+
+        assertEquals(FEATURES_ONLY, recording.calls)
+        assertNull(store.lastOutcome())
+        assertNull(store.lastFailure())
+    }
+
+    @Test
+    fun whenTheActivityIsFinishingOrDestroyedThenNothingIsRecordedAndAccessIsNotRequested() = runTest {
+        val finishing: Activity = mock { on { isFinishing } doReturn true }
+        val destroyed: Activity = mock { on { isDestroyed } doReturn true }
+
+        listOf(finishing, destroyed).forEach { activity ->
+            val recording = use(RecordingManager(playManager()))
+
+            checker.check { activity }
+
+            assertEquals(FEATURES_ONLY, recording.calls)
+            assertNull(store.lastOutcome())
+            assertNull(store.lastFailure())
+        }
+    }
+
+    @Test
+    fun whenTheActivityIsReadThenItIsReadOnlyOnceSharingIsKnownToBeMandatory() = runTest {
+        var reads = 0
+        use(playManager(mandatorySharing = false))
+        checker.check { activity.also { reads++ } }
+        assertEquals(0, reads)
+
+        use(playManager())
+        checker.check { activity.also { reads++ } }
+        assertEquals(1, reads)
+    }
+
+    @Test
+    fun whenAPlayCallOtherThanTheAccessRequestNeverAnswersThenTheRunRecordsATimeoutAtThatStep() = runTest {
+        listOf(APPLICABLE_FEATURES, CHECK_SIGNALS).forEach { step ->
+            use(HangingManager(step, playManager()))
+
+            checker.check { activity }
+
+            assertEquals("$step", LastFailure(step, AgeSignalsError.TIMEOUT, 1_000), store.lastFailure())
+            assertNull("$step", store.lastOutcome())
+        }
+    }
+
+    @Test
+    fun whenTheUserTakesLongToAnswerTheConsentScreenThenTheAccessRequestKeepsWaitingAndRecordsTheAnswer() = runTest {
+        val pendingAccess = TaskCompletionSource<AgeSignalsAccessResult>()
+        use(
+            object : AgeSignalsManager by playManager() {
+                override fun requestAgeSignalsAccess(request: AgeSignalsAccessRequest): Task<AgeSignalsAccessResult> = pendingAccess.task
+            },
+        )
+
+        val check = launch { checker.check { activity } }
+        advanceTimeBy(10.minutes)
+        assertFalse(check.isCompleted)
+        assertNull(store.lastFailure())
+
+        pendingAccess.setResult(AgeSignalsAccessResult.builder().setAgeSignalsStatus(AgeSignalsStatus.NOT_SHARED).build())
+        runCurrent()
+        assertTrue(check.isCompleted)
+        assertEquals(NotShared, store.lastOutcome()?.outcome)
+    }
+
+    @Test
+    fun whenAPlayCallTimesOutThenALaterCheckStillRuns() = runTest {
+        use(HangingManager(APPLICABLE_FEATURES, playManager()))
+        checker.check { activity }
+
+        use(playManager(mandatorySharing = false))
+        checker.check { activity }
+
+        assertEquals(NotApplicable, store.lastOutcome()?.outcome)
+    }
+
+    @Test
+    fun whenTwoChecksRunConcurrentlyThenTheSecondStartsAfterTheFirstEnds() = runTest {
+        val pendingManager = use(PendingFeaturesManager(playManager()))
+
+        val first = launch { checker.check { activity } }
+        val second = launch { checker.check { activity } }
+        runCurrent()
+        assertEquals(1, pendingManager.pending.size)
+
+        pendingManager.pending[0].setResult(NOT_MANDATORY)
+        runCurrent()
+        assertTrue(first.isCompleted)
+        assertEquals(2, pendingManager.pending.size)
+
+        pendingManager.pending[1].setResult(NOT_MANDATORY)
+        runCurrent()
+        assertTrue(second.isCompleted)
+        assertEquals(NotApplicable, store.lastOutcome()?.outcome)
     }
 
     @Test(expected = IllegalStateException::class)
@@ -152,7 +262,7 @@ class AgeSignalsCheckerTest {
         )
 
         try {
-            checker.check(activity)
+            checker.check { activity }
         } finally {
             assertNull(store.lastOutcome())
             assertNull(store.lastFailure())
@@ -200,6 +310,30 @@ class AgeSignalsCheckerTest {
         }
     }
 
+    private class HangingManager(private val hangAt: Step, private val delegate: AgeSignalsManager) : AgeSignalsManager {
+        override fun getApplicableAgeFeatures(request: ApplicableAgeFeaturesRequest): Task<ApplicableAgeFeaturesResult> =
+            if (hangAt == APPLICABLE_FEATURES) {
+                TaskCompletionSource<ApplicableAgeFeaturesResult>().task
+            } else {
+                delegate.getApplicableAgeFeatures(
+                    request,
+                )
+            }
+
+        override fun requestAgeSignalsAccess(request: AgeSignalsAccessRequest): Task<AgeSignalsAccessResult> =
+            if (hangAt == REQUEST_ACCESS) TaskCompletionSource<AgeSignalsAccessResult>().task else delegate.requestAgeSignalsAccess(request)
+
+        override fun checkAgeSignals(request: AgeSignalsRequest): Task<AgeSignalsResult> =
+            if (hangAt == CHECK_SIGNALS) TaskCompletionSource<AgeSignalsResult>().task else delegate.checkAgeSignals(request)
+    }
+
+    private class PendingFeaturesManager(delegate: AgeSignalsManager) : AgeSignalsManager by delegate {
+        val pending = mutableListOf<TaskCompletionSource<ApplicableAgeFeaturesResult>>()
+
+        override fun getApplicableAgeFeatures(request: ApplicableAgeFeaturesRequest): Task<ApplicableAgeFeaturesResult> =
+            TaskCompletionSource<ApplicableAgeFeaturesResult>().also { pending += it }.task
+    }
+
     private class FakeTimeProvider : CurrentTimeProvider {
         override fun currentTimeMillis(): Long = 1_000
         override fun elapsedRealtime(): Long = 1_000
@@ -210,5 +344,6 @@ class AgeSignalsCheckerTest {
         val FEATURES_ONLY = listOf(Call.GET_APPLICABLE_FEATURES)
         val UP_TO_ACCESS = listOf(Call.GET_APPLICABLE_FEATURES, Call.REQUEST_ACCESS)
         val ALL_CALLS = listOf(Call.GET_APPLICABLE_FEATURES, Call.REQUEST_ACCESS, Call.CHECK_SIGNALS)
+        val NOT_MANDATORY: ApplicableAgeFeaturesResult = ApplicableAgeFeaturesResult.builder().setFeatures(emptySet()).build()
     }
 }

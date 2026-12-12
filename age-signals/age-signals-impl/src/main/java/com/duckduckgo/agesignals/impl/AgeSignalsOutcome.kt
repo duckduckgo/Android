@@ -19,12 +19,21 @@ package com.duckduckgo.agesignals.impl
 import com.google.android.play.agesignals.model.AgeSignalsErrorCode
 
 sealed interface AgeSignalsOutcome {
+    /** True when the launch check stops running for good once this is recorded. */
+    val isFinal: Boolean get() = false
+
     data object NotApplicable : AgeSignalsOutcome
-    data object NotShared : AgeSignalsOutcome
+    data object NotShared : AgeSignalsOutcome {
+        override val isFinal = true
+    }
     data object VerificationRequired : AgeSignalsOutcome
-    data object Shared : AgeSignalsOutcome
+    data object Shared : AgeSignalsOutcome {
+        override val isFinal = true
+    }
     data object UnknownStatus : AgeSignalsOutcome
-    data class Failed(val step: Step, val error: AgeSignalsError) : AgeSignalsOutcome
+    data class Failed(val step: Step, val error: AgeSignalsError) : AgeSignalsOutcome {
+        override val isFinal: Boolean get() = error == AgeSignalsError.APP_NOT_OWNED || error == AgeSignalsError.DEVICE_NOT_SUPPORTED
+    }
 }
 
 enum class Step { APPLICABLE_FEATURES, REQUEST_ACCESS, CHECK_SIGNALS }
@@ -43,4 +52,5 @@ enum class AgeSignalsError(val code: Int) {
     DEVICE_NOT_SUPPORTED(AgeSignalsErrorCode.DEVICE_NOT_SUPPORTED),
     INTERNAL_ERROR(AgeSignalsErrorCode.INTERNAL_ERROR),
     UNKNOWN(Int.MIN_VALUE),
+    TIMEOUT(Int.MIN_VALUE + 1),
 }
