@@ -62,6 +62,7 @@ class TranslationMenuRowView @JvmOverloads constructor(
 
     private var onHostClick: (() -> Unit)? = null
     private var scope: CoroutineScope? = null
+    private var shown: TranslationMenuViewState = TranslationMenuViewState.Hidden
 
     init {
         orientation = VERTICAL
@@ -76,7 +77,6 @@ class TranslationMenuRowView @JvmOverloads constructor(
     override fun onAttachedToWindow() {
         AndroidSupportInjection.inject(this)
         super.onAttachedToWindow()
-
         menuItem.setOnClickListener {
             tabMenus.onRowTapped()
             onHostClick?.invoke()
@@ -89,30 +89,34 @@ class TranslationMenuRowView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        (shown as? TranslationMenuViewState.ShowOriginal)?.unseenTranslation?.let(tabMenus::acknowledgeTranslation)
+        shown = TranslationMenuViewState.Hidden
         scope?.cancel()
         scope = null
         super.onDetachedFromWindow()
     }
 
-    private fun render(viewState: TranslationMenuViewState) {
+    internal fun render(viewState: TranslationMenuViewState) {
+        shown = viewState
         isGone = viewState == TranslationMenuViewState.Hidden
         when (viewState) {
             TranslationMenuViewState.Hidden -> Unit
             is TranslationMenuViewState.Translate -> {
                 val language = deviceLanguages.displayName(viewState.target)
-                show(context.getString(R.string.pageTranslationMenuTranslatePageLanguage, language), viewState.enabled)
+                show(context.getString(R.string.pageTranslationMenuTranslatePage), viewState.enabled, language = language)
             }
             TranslationMenuViewState.InProgress -> show(context.getString(R.string.pageTranslationMenuTranslating), enabled = false)
-            TranslationMenuViewState.ShowOriginal -> show(
+            is TranslationMenuViewState.ShowOriginal -> show(
                 context.getString(R.string.pageTranslationMenuShowOriginalPage),
                 enabled = true,
-                showDot = true,
+                showDot = viewState.showDot,
             )
         }
     }
 
-    private fun show(label: String, enabled: Boolean, showDot: Boolean = false) {
+    private fun show(label: String, enabled: Boolean, language: String? = null, showDot: Boolean = false) {
         menuItem.label(label)
+        menuItem.trailingText(language)
         menuItem.isEnabled = enabled
         menuItem.showDotIndicator = showDot
     }

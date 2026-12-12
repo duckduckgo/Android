@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Λήψη και μετάφραση</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Μετάφραση σελίδας (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Μετάφραση σελίδας</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Γίνεται μετάφραση</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Εμφάνιση πρωτότυπης σελίδας</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Το πακέτο γλώσσας διαγράφηκε</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Δεν ήταν δυνατή η λήψη του πακέτου γλώσσας</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Επανάληψη</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Επανάληψη</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Δεν υπάρχει αρκετός χώρος αποθήκευσης. Ελευθερώστε χώρο και προσπαθήστε ξανά.</string>
     <string name="pageTranslationLanguagePackOffline">Συνδεθείτε στο διαδίκτυο για να κάνετε λήψη του πακέτου γλώσσας</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Δεν ήταν δυνατή η μετάφραση της σελίδας</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Δεν ήταν δυνατή η πλήρης μετάφραση της σελίδας</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Λήψεις πακέτων γλωσσών</string>

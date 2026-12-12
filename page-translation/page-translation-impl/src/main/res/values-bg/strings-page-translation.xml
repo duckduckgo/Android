@@ -19,7 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Преводи</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo превежда страниците поверително на устройството на няколко езика.</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo превежда страниците поверително на устройството на няколко езика. Преводите може не винаги да са точни.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Питане за превод на страници</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Езикови пакети</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Все още няма изтеглени езикови пакети</string>
@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Изтегляне и превод</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Превод на страницата (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Превод на страницата</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Превежда се</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Показване на оригиналната страница</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Езиковият пакет е изтрит</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Езиковият пакет не можа да бъде изтеглен</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Повторен опит</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Повторен опит</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Няма достатъчно място за съхранение. Освободете място и опитайте отново.</string>
     <string name="pageTranslationLanguagePackOffline">Свържете с интернет, за да изтеглите езиковия пакет</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Страницата не може да бъде преведена</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Страницата не може да бъде преведена изцяло</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Изтегляне на езикови пакети</string>

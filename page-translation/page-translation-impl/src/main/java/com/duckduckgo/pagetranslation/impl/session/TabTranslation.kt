@@ -31,12 +31,30 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** The translation of the document a tab shows. */
 interface TabTranslation {
     /** The current document's translation, [SessionState.Idle] without one. */
     val state: StateFlow<SessionState>
+
+    val unseenTranslation: StateFlow<Long?>
+
+    @MainThread
+    fun acknowledgeTranslation(id: Long)
+
+    @MainThread
+    fun isCurrentBannerOffer(offer: BannerOffer): Boolean
+
+    /** The user let the banner of [offer] go by without translating, so the rest of its site gets no banner in this tab. */
+    @MainThread
+    fun onBannerDeclined(offer: BannerOffer)
+
+    @MainThread
+    fun onSameDocumentNavigation(url: String)
 
     /** What the current document is offered, [TranslationOffer.Undecided] until its language is detected. */
     val offer: StateFlow<TranslationOffer>
@@ -55,7 +73,7 @@ interface TabTranslation {
      * ignored, even after its session ended, so a page that may be translated is never extracted again.
      */
     @MainThread
-    fun onDocumentLoaded(timeOrigin: Double, text: String)
+    fun onDocumentLoaded(timeOrigin: Double, text: String, loadedAt: TimeMark = TimeSource.Monotonic.markNow())
 
     /**
      * The tab started a navigation. Each navigation reports exactly one, but it can arrive after its document was loaded, so one
@@ -64,9 +82,9 @@ interface TabTranslation {
     @MainThread
     fun onNavigationStarted()
 
-    /** The tab attached a new WebView, whose navigations owe nothing to the previous one's. Ends the current session. */
+    /** The tab [tabId] attached a new WebView, whose navigations owe nothing to the previous one's. Ends the current session. */
     @MainThread
-    fun onWebViewAttached()
+    fun onWebViewAttached(tabId: String)
 
     /** Ends the current session, if any, and drops its results. */
     @MainThread
@@ -108,11 +126,15 @@ class RealTabTranslation @Inject constructor(
     private val attachedWebView: AttachedWebView,
     private val errors: TranslationErrorPresenter,
     private val pixels: PageTranslationPixels,
+    private val declinedSites: DeclinedBannerSites,
 ) : TabTranslation {
     private val isVisible = MutableStateFlow(false)
     private var content = TabContent.WebPage
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
     override val state: StateFlow<SessionState> = _state
+    private val _unseenTranslation = MutableStateFlow<Long?>(null)
+    override val unseenTranslation: StateFlow<Long?> = _unseenTranslation
+    private var translationCount = 0L
     private val _offer = MutableStateFlow<TranslationOffer>(TranslationOffer.Undecided)
     override val offer: StateFlow<TranslationOffer> = _offer
     private val _bannerOffer = MutableStateFlow<BannerOffer?>(null)
@@ -129,8 +151,39 @@ class RealTabTranslation @Inject constructor(
     private val reportedTimeOrigins = mutableSetOf<Double>()
 
     private var documentCount = 0L
+    private var tabId: String? = null
 
-    override fun onDocumentLoaded(timeOrigin: Double, text: String) {
+    override fun acknowledgeTranslation(id: Long) {
+        _unseenTranslation.compareAndSet(id, null)
+    }
+
+    override fun isCurrentBannerOffer(offer: BannerOffer): Boolean =
+        bannerOffer.value == offer && (tabState as? TabState.Active)?.url.withoutFragment() == attachedWebView.webView?.url.withoutFragment()
+
+    override fun onBannerDeclined(offer: BannerOffer) {
+        val active = tabState as? TabState.Active ?: return
+        val tabId = tabId ?: return
+        if (active.document == offer.document) declinedSites[tabId] = active.site
+    }
+
+    override fun onSameDocumentNavigation(url: String) {
+        val active = tabState as? TabState.Active ?: return
+        if (active.url == url) return
+        val isFragmentOnly = active.url.withoutFragment() == url.withoutFragment()
+        active.url = url
+        if (isFragmentOnly) return
+        if (!active.isTranslationRequested || active.isStopped) {
+            publishOffer()
+            return
+        }
+
+        val replacement = createSession(active.timeOrigin, url, active.loadedAt)
+        replacement.offer = active.offer
+        replacement.isBannerSuppressed = true
+        moveTo(replacement)
+    }
+
+    override fun onDocumentLoaded(timeOrigin: Double, text: String, loadedAt: TimeMark) {
         if (!reportedTimeOrigins.add(timeOrigin)) return
 
         if (startsAwaitingDocument > 0) startsAwaitingDocument = 0 else expectedLateStarts++
@@ -139,8 +192,10 @@ class RealTabTranslation @Inject constructor(
             is TabState.Reloading -> current.reload
             TabState.NoDocument -> null
         }
-        val isReloaded = reload?.url != null && reload.url == attachedWebView.webView?.url
-        val active = createSession(timeOrigin)
+        val url = attachedWebView.webView?.url
+        val isReloaded = reload?.url != null && reload.url == url
+        val active = createSession(timeOrigin, url, loadedAt)
+        tabId?.let { if (declinedSites[it] != active.site) declinedSites[it] = null }
         moveTo(active)
         active.session.detect(text, content, isBannerSuppressed = isReloaded)
     }
@@ -156,7 +211,8 @@ class RealTabTranslation @Inject constructor(
         moveTo(if (reload != null) TabState.Reloading(reload) else TabState.NoDocument)
     }
 
-    override fun onWebViewAttached() {
+    override fun onWebViewAttached(tabId: String) {
+        this.tabId = tabId
         moveTo(TabState.NoDocument)
         expectedLateStarts = 0
         startsAwaitingDocument = 0
@@ -178,6 +234,7 @@ class RealTabTranslation @Inject constructor(
         val active = tabState as? TabState.Active ?: return
         active.failure = null
         active.isTranslationRequested = true
+        tabId?.let { declinedSites[it] = null }
         publishOffer()
         active.session.translate(pair, entry)
     }
@@ -201,7 +258,7 @@ class RealTabTranslation @Inject constructor(
         translate(failure.pair, TranslationEntry.Retry)
     }
 
-    private fun createSession(timeOrigin: Double): TabState.Active {
+    private fun createSession(timeOrigin: Double, url: String?, loadedAt: TimeMark): TabState.Active {
         lateinit var active: TabState.Active
         val session = sessionFactory.create(
             timeOrigin = timeOrigin,
@@ -212,11 +269,21 @@ class RealTabTranslation @Inject constructor(
                     publishOffer()
                 }
             },
-            onStateChanged = { if (tabState === active && !active.isStopped) _state.value = it },
+            onStateChanged = {
+                if (tabState === active && !active.isStopped) {
+                    if (_state.value != it) {
+                        _unseenTranslation.value = when (it) {
+                            SessionState.Translated, SessionState.PartlyTranslated -> ++translationCount
+                            else -> null
+                        }
+                    }
+                    _state.value = it
+                }
+            },
             onFailed = { if (tabState === active && !active.isStopped) showFailure(it, active) },
             onError = { error, pair -> if (tabState === active && !active.isStopped) showError(error, pair, active) },
         )
-        active = TabState.Active(session, document = ++documentCount)
+        active = TabState.Active(session, document = ++documentCount, timeOrigin, url, loadedAt)
         return active
     }
 
@@ -239,14 +306,22 @@ class RealTabTranslation @Inject constructor(
         errors.dismiss()
         tabState = next
         _state.value = SessionState.Idle
+        _unseenTranslation.value = null
         publishOffer()
     }
 
     private fun publishOffer() {
         val active = tabState as? TabState.Active
         _offer.value = active?.offer ?: TranslationOffer.Undecided
-        _bannerOffer.value = active?.bannerOffer()
+        _bannerOffer.value = active?.takeUnless { isDeclined(it.site) }?.bannerOffer()
     }
+
+    private fun isDeclined(site: String?): Boolean {
+        val tabId = tabId ?: return false
+        return site != null && declinedSites[tabId] == site
+    }
+
+    private fun String?.withoutFragment(): String? = this?.substringBefore('#')
 
     private sealed interface TabState {
         data object NoDocument : TabState
@@ -255,15 +330,23 @@ class RealTabTranslation @Inject constructor(
          * [document] identifies the page load to the banner. [pendingReload] is set once [showOriginal] reloaded the
          * page, until the reload's navigation starts.
          */
-        class Active(val session: TranslationSession, val document: Long) : TabState {
+        class Active(
+            val session: TranslationSession,
+            val document: Long,
+            val timeOrigin: Double,
+            var url: String?,
+            val loadedAt: TimeMark,
+        ) : TabState {
+            val site = url?.toHttpUrlOrNull()?.let { it.topPrivateDomain() ?: it.host }
+            var isBannerSuppressed = false
             var offer: TranslationOffer = TranslationOffer.Undecided
             var isTranslationRequested = false
             var failure: TranslationFailure? = null
             var pendingReload: PendingReload? = null
 
             fun bannerOffer(): BannerOffer? = (offer as? TranslationOffer.Translate)
-                ?.takeIf { it.withBanner && !isTranslationRequested }
-                ?.let { BannerOffer(it.pair, document) }
+                ?.takeIf { it.withBanner && !isTranslationRequested && !isBannerSuppressed }
+                ?.let { BannerOffer(it.pair, document, loadedAt) }
 
             /** The session stopped translating for a reload but stays the tab's until the reload's navigation starts. */
             var isStopped = false

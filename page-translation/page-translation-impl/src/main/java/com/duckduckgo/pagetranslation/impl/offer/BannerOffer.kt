@@ -17,6 +17,8 @@
 package com.duckduckgo.pagetranslation.impl.offer
 
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * A banner offer for one page load.
@@ -26,4 +28,5 @@ import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 data class BannerOffer(
     val pair: LanguagePair,
     val document: Long,
+    val loadedAt: TimeMark = TimeSource.Monotonic.markNow(),
 )

@@ -23,7 +23,9 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.pagetranslation.impl.session.DocumentSampler
 import dev.zacsweers.metro.ContributesIntoSet
+import java.util.WeakHashMap
 import javax.inject.Inject
+import kotlin.time.TimeSource
 
 /** Passes a tab's page starts and loaded documents to its translation. */
 @ContributesIntoSet(AppScope::class)
@@ -31,19 +33,29 @@ class PageTranslationJsInjectorPlugin @Inject constructor(
     private val tabTranslations: WebViewTabTranslations,
     private val sampler: DocumentSampler,
 ) : JsInjectorPlugin {
+    // a page's URL can change while it is sampled (replaceState), so a sample belongs to the page only if no navigation started since
+    private val navigationStarts = WeakHashMap<WebView, Int>()
+
     override fun onPageStarted(
         webView: WebView,
         url: String?,
         isDesktopMode: Boolean?,
         activeExperiments: List<Toggle>,
     ) {
+        navigationStarts[webView] = (navigationStarts[webView] ?: 0) + 1
         tabTranslations.get(webView)?.onNavigationStarted()
     }
 
     override fun onPageFinished(webView: WebView, url: String?, site: Site?) {
-        if (tabTranslations.get(webView) == null) return
+        val tab = tabTranslations.get(webView) ?: return
+        val loadedAt = TimeSource.Monotonic.markNow()
+        if (url != webView.url) return
 
-        // the WebView can be detached while the page computes the sample
-        sampler.sample(webView) { tabTranslations.get(webView)?.onDocumentLoaded(it.timeOrigin, it.text) }
+        val starts = navigationStarts[webView]
+        sampler.sample(webView) {
+            if (tabTranslations.get(webView) === tab && navigationStarts[webView] == starts) {
+                tab.onDocumentLoaded(it.timeOrigin, it.text, loadedAt)
+            }
+        }
     }
 }

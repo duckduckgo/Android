@@ -39,9 +39,10 @@ class BannerController(
     private val progressSource: BannerProgressSource,
     private val tabTranslation: TabTranslation,
     private val pixels: PageTranslationPixels,
-    private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+    private val timeoutMillis: Long,
     private val translatedMillis: Long = DEFAULT_TRANSLATED_MILLIS,
     private val fillMillis: Long = DEFAULT_FILL_MILLIS,
+    private val offerDelayMillis: Long,
 ) {
     private val _state = MutableStateFlow<BannerState>(BannerState.Hidden(HiddenReason.NoOffer()))
     val state: StateFlow<BannerState> = _state
@@ -80,7 +81,14 @@ class BannerController(
 
     suspend fun run() = coroutineScope {
         launch {
-            tabTranslation.bannerOffer.collect { offer -> reduce(BannerEvent.OfferChanged(offer)) }
+            tabTranslation.bannerOffer.collectLatest { offer ->
+                if (offer != null) {
+                    reduce(BannerEvent.OfferChanged(null))
+                    delay(offerDelayMillis.milliseconds - offer.loadedAt.elapsedNow())
+                    if (!tabTranslation.isCurrentBannerOffer(offer)) return@collectLatest
+                }
+                reduce(BannerEvent.OfferChanged(offer))
+            }
         }
         launch {
             progressSource.phase.collect { phase ->
@@ -143,11 +151,14 @@ class BannerController(
         _state.value = next
         recordOfferImpression()
         val dismissed = (next as? BannerState.Hidden)?.reason as? HiddenReason.Dismissed
-        if (previous != next && dismissed != null) pixels.offerBannerDismissed(dismissed.by)
+        if (previous != next && dismissed != null) {
+            pixels.offerBannerDismissed(dismissed.by)
+            val declined = (previous as? BannerState.Showing)?.content as? BannerContent.Offer
+            if (declined != null && dismissed.by != Dismissal.Translate) tabTranslation.onBannerDeclined(declined.offer)
+        }
     }
 
     private companion object {
-        const val DEFAULT_TIMEOUT_MILLIS = 5_000L
         const val DEFAULT_TRANSLATED_MILLIS = 2_000L
         const val DEFAULT_FILL_MILLIS = 600L
     }

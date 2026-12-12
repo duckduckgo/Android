@@ -45,6 +45,7 @@ dependencies {
     implementation AndroidX.dataStore.preferences
     implementation AndroidX.fragment.ktx
     implementation AndroidX.recyclerView
+    implementation AndroidX.webkit
     implementation AndroidX.work.runtimeKtx
     implementation Google.android.material
     implementation KotlinX.coroutines.core
