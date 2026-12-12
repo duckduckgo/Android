@@ -377,6 +377,13 @@ interface DuckChatFeature {
     fun unifiedToggleInputSimplifiedPromptBox(): Toggle
 
     /**
+     * @return `true` when native input errors show as a row in the input footer.
+     * If the remote feature is not present defaults to `internal`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun nativeInputErrorFooter(): Toggle
+
+    /**
      * @return `true` when "Ask Duck.ai" is offered in the image long-press menu.
      * If the remote feature is not present defaults to `internal`.
      */

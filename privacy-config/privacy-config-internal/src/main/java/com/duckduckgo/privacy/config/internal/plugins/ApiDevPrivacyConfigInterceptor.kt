@@ -23,6 +23,7 @@ import com.duckduckgo.privacy.config.api.PRIVACY_REMOTE_CONFIG_URL
 import com.duckduckgo.privacy.config.internal.store.DevPrivacyConfigSettingsDataStore
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
+import okhttp3.CacheControl
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.net.URI
@@ -44,7 +45,7 @@ class ApiDevPrivacyConfigInterceptor @Inject constructor(
         val canUrlBeChanged = isCustomSettingEnabled && !storedUrl.isNullOrEmpty() && URLUtil.isValidUrl(storedUrl) && validHost
 
         if (originalRequest.url.toString().contains(PRIVACY_REMOTE_CONFIG_URL) && canUrlBeChanged) {
-            val newRequest = originalRequest.newBuilder().url(storedUrl!!).build()
+            val newRequest = originalRequest.newBuilder().url(storedUrl!!).cacheControl(CacheControl.FORCE_NETWORK).build()
             return chain.proceed(newRequest)
         }
 

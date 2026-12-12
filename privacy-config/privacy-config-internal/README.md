@@ -249,7 +249,7 @@ Build and run:
 maestro test .maestro/my-feature/my_test.yaml
 ```
 
-In GitHub Actions, pass the flag via `gradle_flags` on `checkout-and-assemble`:
+In GitHub Actions, pass the flag via `gradle_flags` on `checkout-and-assemble`. The job must grant `id-token: write`, which the action needs to authenticate to Develocity:
 
 ```yaml
 - name: Assemble APKs
@@ -260,7 +260,6 @@ In GitHub Actions, pass the flag via `gradle_flags` on `checkout-and-assemble`:
     release_properties: ${{ secrets.FAKE_RELEASE_PROPERTIES }}
     release_key: ${{ secrets.FAKE_RELEASE_KEY }}
     gradle_encryption_key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-    develocity_access_key: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
     gradle_flags: '-Pconfig_patches=.maestro/my-feature/remote_config_patches/disable_something.json'
 
 - name: Run Maestro Tests

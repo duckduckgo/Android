@@ -250,6 +250,111 @@ class NativeInputFooterCoordinatorTest {
         }
     }
 
+    @Test
+    fun whenATemporaryErrorShowsThenItStacksUnderTheRequiredFooters() = runTest {
+        val terms: View = mock()
+        val error: View = mock()
+        val testee = coordinator(
+            plugin(priority = 10, footer = footer(view = terms, visible = true, type = FooterType.REQUIRED)),
+            plugin(priority = 80, footer = footer(view = error, visible = true, type = FooterType.TEMPORARY_ERROR)),
+        )
+
+        testee.state(context, hostContext, FakeNativeInputFooterHost()).test {
+            assertEquals(listOf(terms, error), awaitItem().rows)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenATemporaryErrorShowsThenItReplacesInformationalFooters() = runTest {
+        val error: View = mock()
+        val testee = coordinator(
+            plugin(priority = 80, footer = footer(view = error, visible = true, type = FooterType.TEMPORARY_ERROR)),
+            plugin(priority = 100, footer = footer(view = mock(), visible = true), category = FooterCategory.USAGE_NOTICE),
+        )
+
+        testee.state(context, hostContext, FakeNativeInputFooterHost()).test {
+            assertEquals(listOf(error), awaitItem().rows)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenATemporaryErrorReplacesTheTopFooterOfACategoryThenTheRequiredOneBelowItShows() = runTest {
+        val privacy: View = mock()
+        val error: View = mock()
+        val testee = coordinator(
+            plugin(priority = 50, footer = footer(view = mock(), visible = true), category = FooterCategory.USAGE_NOTICE),
+            plugin(
+                priority = 60,
+                footer = footer(view = privacy, visible = true, type = FooterType.REQUIRED),
+                category = FooterCategory.USAGE_NOTICE,
+            ),
+            plugin(priority = 80, footer = footer(view = error, visible = true, type = FooterType.TEMPORARY_ERROR)),
+        )
+
+        testee.state(context, hostContext, FakeNativeInputFooterHost()).test {
+            assertEquals(listOf(privacy, error), awaitItem().rows)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenAPersistentErrorShowsThenItReplacesEveryOtherFooter() = runTest {
+        val error: View = mock()
+        val testee = coordinator(
+            plugin(priority = 10, footer = footer(view = mock(), visible = true, type = FooterType.REQUIRED)),
+            plugin(priority = 60, footer = footer(view = mock(), visible = true, type = FooterType.REQUIRED), category = FooterCategory.USAGE_NOTICE),
+            plugin(priority = 80, footer = footer(view = error, visible = true, type = FooterType.PERSISTENT_ERROR)),
+        )
+
+        testee.state(context, hostContext, FakeNativeInputFooterHost()).test {
+            assertEquals(listOf(error), awaitItem().rows)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenARequiredFooterBlocksTheComposerThenAPersistentErrorWaitsBehindIt() = runTest {
+        val outOfUsage: View = mock()
+        val testee = coordinator(
+            plugin(
+                priority = 50,
+                footer = footer(view = outOfUsage, visible = true, blocksComposer = true, type = FooterType.REQUIRED),
+                category = FooterCategory.USAGE_NOTICE,
+            ),
+            plugin(priority = 80, footer = footer(view = mock(), visible = true, type = FooterType.PERSISTENT_ERROR)),
+        )
+
+        testee.state(context, hostContext, FakeNativeInputFooterHost()).test {
+            val state = awaitItem()
+
+            assertEquals(listOf(outOfUsage), state.rows)
+            assertTrue(state.blocksComposer)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenAPersistentErrorClearsThenTheRequiredFootersReturn() = runTest {
+        val terms: View = mock()
+        val errorState = MutableStateFlow(NativeInputFooterState(visible = true, type = FooterType.PERSISTENT_ERROR))
+        val error: View = mock()
+        val testee = coordinator(
+            plugin(priority = 10, footer = footer(view = terms, visible = true, type = FooterType.REQUIRED)),
+            plugin(priority = 80, footer = footer(view = error, state = errorState)),
+        )
+
+        testee.state(context, hostContext, FakeNativeInputFooterHost()).test {
+            assertEquals(listOf(error), awaitItem().rows)
+
+            errorState.value = NativeInputFooterState(visible = false, type = FooterType.PERSISTENT_ERROR)
+
+            assertEquals(listOf(terms), awaitItem().rows)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun coordinator(vararg plugins: NativeInputFooterPlugin): NativeInputFooterCoordinator {
         return NativeInputFooterCoordinator(FakeActivePluginPoint(plugins.toList()))
     }
@@ -273,6 +378,7 @@ class NativeInputFooterCoordinatorTest {
         view: View,
         visible: Boolean,
         blocksComposer: Boolean = false,
+        type: FooterType = FooterType.INFORMATIONAL,
     ): NativeInputFooter {
         return footer(
             view = view,
@@ -280,6 +386,7 @@ class NativeInputFooterCoordinatorTest {
                 NativeInputFooterState(
                     visible = visible,
                     blocksComposer = blocksComposer,
+                    type = type,
                 ),
             ),
         )

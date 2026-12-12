@@ -19,7 +19,9 @@ package com.duckduckgo.duckchat.impl.contextual
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
 import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
+import com.duckduckgo.duckchat.api.DuckAiPdfMetadata
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.AvailableReasoningMode
@@ -32,6 +34,7 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.InputOutcomeTracker
+import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
@@ -48,6 +51,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
@@ -56,12 +60,16 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RuntimeEnvironment
 
 @RunWith(AndroidJUnit4::class)
 class DuckChatContextualEntryViewModelTest {
+
+    @get:Rule
+    val coroutineRule = CoroutineTestRule()
 
     private val store: ContextualEntryPromptStore = mock()
     private val duckChatPixels: DuckChatPixels = mock()
@@ -72,7 +80,11 @@ class DuckChatContextualEntryViewModelTest {
     private val entryWideEvent: DuckAiEntryWideEvent = mock()
     private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
     private val textSelectionRepository = RealTextSelectionRepository(lazy { duckChatPixels }, selectionJourney)
-    private val viewModel = createViewModel(BrowserMode.REGULAR)
+    private val pdfPageContextResolver: PdfPageContextResolver = mock()
+    private val errorStore = FakeNativeInputErrorStore()
+    private val viewModel = createViewModel(BrowserMode.REGULAR).also {
+        duckChatFeature.nativeInputErrorFooter().setRawStoredState(Toggle.State(enable = true))
+    }
 
     private fun createViewModel(browserMode: BrowserMode) = DuckChatContextualEntryViewModel(
         store,
@@ -85,10 +97,93 @@ class DuckChatContextualEntryViewModelTest {
         entryWideEvent,
         duckChatFeature,
         browserMode,
+        pdfPageContextResolver,
+        PageContextAttachErrors(
+            RuntimeEnvironment.getApplication(),
+            errorStore,
+            duckChatPixels,
+            duckChatFeature,
+        ),
     )
 
     private val validContext = """{"title":"Example","url":"https://example.com","content":"some page content"}"""
     private val samplePrompt = NativeInputPrompt("hi", "model-1", "high", "tool-1", null, null)
+
+    @Test
+    fun whenOpenedToAskAboutPageAndNoPageArrivesThenCantReadErrorAfterTimeout() {
+        viewModel.start("tab-1", askedAboutPage = true)
+
+        coroutineRule.testScope.testScheduler.advanceTimeBy(4_999)
+        assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
+        coroutineRule.testScope.testScheduler.advanceTimeBy(2)
+
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+        coroutineRule.testScope.testScheduler.advanceTimeBy(10_000)
+        verify(duckChatPixels, times(1)).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
+    }
+
+    @Test
+    fun whenPageArrivesAfterTheTimeoutThenAttachedAndErrorCleared() {
+        viewModel.start("tab-1", askedAboutPage = true)
+        coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
+
+        viewModel.onPageContextReceived(validContext)
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
+        assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels, times(1)).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
+    }
+
+    @Test
+    fun whenOpenedForNewChatAndNoPageArrivesThenNoError() {
+        viewModel.start("tab-1")
+
+        coroutineRule.testScope.testScheduler.advanceTimeBy(10_000)
+
+        assertNull(errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels, never()).reportContextualPageContextErrorShown(any())
+    }
+
+    @Test
+    fun whenOpenedToAskAboutPageAndPageArrivesInTimeThenAttachedWithoutError() {
+        viewModel.start("tab-1", askedAboutPage = true)
+
+        viewModel.onPageContextReceived(validContext)
+        coroutineRule.testScope.testScheduler.advanceTimeBy(10_000)
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
+        assertNull(errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun whenOpenedToAskAboutPageOnTooLargePdfThenFileSizeError() = runTest {
+        whenever(pdfPageContextResolver.getMetadata("tab-1")).thenReturn(
+            DuckAiPdfMetadata("document.pdf", "https://example.com/document.pdf", DuckAiPdfMetadata.Availability.TOO_LARGE),
+        )
+        viewModel.start("tab-1", askedAboutPage = true)
+
+        viewModel.onPageContextReceived(
+            """{"title":"document.pdf","url":"https://example.com/document.pdf","mimeType":"application/pdf","attachable":false}""",
+        )
+
+        assertEquals("This file is too large. The maximum file size is 30MB.", errorStore.shownMessage("tab-1"))
+        assertNull(viewModel.viewState.value.attachedContext)
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.PDF_TOO_LARGE)
+    }
+
+    @Test
+    fun whenAttachRequestedWithoutPageThenPageRequestedAndCantReadErrorAfterTimeout() = runTest {
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onAttachContextRequested()
+            assertEquals(DuckChatContextualEntryViewModel.Command.RequestPageContext, awaitItem())
+        }
+        coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
+
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+    }
 
     @Test
     fun whenValidPageContextReceivedThenAttached() {
@@ -220,6 +315,7 @@ class DuckChatContextualEntryViewModelTest {
             reasoningEffort = "high",
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
             defaultMode = null,
@@ -247,6 +343,7 @@ class DuckChatContextualEntryViewModelTest {
             reasoningEffort = "high",
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
             defaultMode = null,
@@ -275,6 +372,7 @@ class DuckChatContextualEntryViewModelTest {
             reasoningEffort = "low",
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
             defaultMode = null,
@@ -304,6 +402,7 @@ class DuckChatContextualEntryViewModelTest {
             reasoningEffort = "high",
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
             defaultMode = null,
@@ -372,6 +471,7 @@ class DuckChatContextualEntryViewModelTest {
             reasoningEffort = reasoningEffort,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
             defaultMode = null,
@@ -398,6 +498,7 @@ class DuckChatContextualEntryViewModelTest {
             reasoningEffort = any(),
             hasImageAttachment = any(),
             hasFileAttachment = any(),
+            hasPastedText = any(),
             hasText = any(),
             surface = any(),
             defaultMode = anyOrNull(),

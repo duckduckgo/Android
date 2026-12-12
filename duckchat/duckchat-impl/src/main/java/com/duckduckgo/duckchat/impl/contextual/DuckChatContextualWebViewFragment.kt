@@ -380,6 +380,7 @@ class DuckChatContextualWebViewFragment :
                             RealDuckChatJSHelper.DUCK_CHAT_FEATURE_NAME -> {
                                 appCoroutineScope.launch(dispatcherProvider.io()) {
                                     if (!viewModel.handleJSCall(method)) {
+                                        viewModel.awaitPageForJsCall(method, data)
                                         val (contextRequest, pageContext, allowAutomaticAttachment, sheetUrl) =
                                             withContext(dispatcherProvider.main()) {
                                                 SheetJsCallState(

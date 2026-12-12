@@ -29,4 +29,11 @@ interface CustomAiOnboardingFeature {
 
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun self(): Toggle
+
+    /**
+     * When on, custom AI onboarding users go straight to the segmented onboarding's AI Chat path; when off, they get the
+     * legacy AI-tailored plan. Defaults to on because the onboarding plan is chosen before remote config loads.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun useSegmentedAiPath(): Toggle
 }

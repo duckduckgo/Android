@@ -159,6 +159,12 @@ enum class AttachmentEntryPoint(val pixelValue: String) {
     PASTE("paste"),
 }
 
+enum class PageContextErrorShown(val error: String, val outcome: String?) {
+    CANT_READ_PAGE_TIMEOUT("cantReadPage", "timeout"),
+    CANT_READ_PAGE_ERROR("cantReadPage", "error"),
+    PDF_TOO_LARGE("pdfTooLarge", null),
+}
+
 enum class DuckChatPixelPageType(val value: String) {
     NTP("ntp"),
     SERP("serp"),
@@ -197,6 +203,7 @@ interface DuckChatPixels {
     fun reportContextualPromptSubmittedWithContextNative()
     fun reportContextualPromptSubmittedWithoutContextNative()
     fun reportContextualPageContextCollectionEmpty()
+    fun reportContextualPageContextErrorShown(error: PageContextErrorShown)
     fun reportContextualSettingAutomaticPageContentToggled(enabled: Boolean)
     fun reportContextualSummarizePromptSelected()
     fun reportContextualAskAboutPageSelected()
@@ -260,6 +267,7 @@ interface DuckChatPixels {
         reasoningEffort: String?,
         hasImageAttachment: Boolean,
         hasFileAttachment: Boolean,
+        hasPastedText: Boolean,
         hasText: Boolean,
         surface: DuckChatPixelSurface,
         defaultMode: ToggleSelection?,
@@ -314,6 +322,10 @@ interface DuckChatPixels {
     fun fireImageRemoved(surface: DuckChatPixelSurface)
     fun fireFileAttached(surface: DuckChatPixelSurface, entryPoint: AttachmentEntryPoint)
     fun fireFileRemoved(surface: DuckChatPixelSurface)
+    fun firePastedTextAttached(surface: DuckChatPixelSurface)
+    fun firePastedTextRemoved(surface: DuckChatPixelSurface)
+    fun firePastedTextEdited(surface: DuckChatPixelSurface)
+    fun firePastedTextSheetOpened(surface: DuckChatPixelSurface)
     fun fireFileValidationFailed(reason: String, surface: DuckChatPixelSurface, entryPoint: AttachmentEntryPoint)
     fun fireVoiceTapped(surface: DuckChatPixelSurface)
     fun fireVoiceSearchTapped(surface: DuckChatPixelSurface)
@@ -745,6 +757,16 @@ class RealDuckChatPixels @Inject constructor(
         }
     }
 
+    override fun reportContextualPageContextErrorShown(error: PageContextErrorShown) {
+        appCoroutineScope.launch(dispatcherProvider.io()) {
+            val params = buildMap {
+                put("error", error.error)
+                error.outcome?.let { put("outcome", it) }
+            }
+            pixel.fire(DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN, params)
+        }
+    }
+
     override fun reportContextualSettingAutomaticPageContentToggled(checked: Boolean) {
         appCoroutineScope.launch(dispatcherProvider.io()) {
             if (checked) {
@@ -1112,6 +1134,7 @@ class RealDuckChatPixels @Inject constructor(
         reasoningEffort: String?,
         hasImageAttachment: Boolean,
         hasFileAttachment: Boolean,
+        hasPastedText: Boolean,
         hasText: Boolean,
         surface: DuckChatPixelSurface,
         defaultMode: ToggleSelection?,
@@ -1138,6 +1161,7 @@ class RealDuckChatPixels @Inject constructor(
                 modelSource?.let { put(DuckChatPixelParameters.MODEL_SOURCE, it.pixelValue) }
                 put(DuckChatPixelParameters.HAS_IMAGE_ATTACHMENT, hasImageAttachment.toString())
                 put(DuckChatPixelParameters.HAS_FILE_ATTACHMENT, hasFileAttachment.toString())
+                put(DuckChatPixelParameters.HAS_PASTED_TEXT, hasPastedText.toString())
                 put(DuckChatPixelParameters.HAS_TEXT, hasText.toString())
                 put(DuckChatPixelParameters.SURFACE, surface.value)
                 defaultMode
@@ -1331,6 +1355,30 @@ class RealDuckChatPixels @Inject constructor(
     override fun fireFileRemoved(surface: DuckChatPixelSurface) = fireCountAndDaily(
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_FILE_REMOVED_COUNT,
         DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_FILE_REMOVED_DAILY,
+        surfaceParams(surface),
+    )
+
+    override fun firePastedTextAttached(surface: DuckChatPixelSurface) = fireCountAndDaily(
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_ATTACHED_COUNT,
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_ATTACHED_DAILY,
+        surfaceParams(surface),
+    )
+
+    override fun firePastedTextRemoved(surface: DuckChatPixelSurface) = fireCountAndDaily(
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_REMOVED_COUNT,
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_REMOVED_DAILY,
+        surfaceParams(surface),
+    )
+
+    override fun firePastedTextEdited(surface: DuckChatPixelSurface) = fireCountAndDaily(
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_EDITED_COUNT,
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_EDITED_DAILY,
+        surfaceParams(surface),
+    )
+
+    override fun firePastedTextSheetOpened(surface: DuckChatPixelSurface) = fireCountAndDaily(
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_SHEET_OPENED_COUNT,
+        DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_SHEET_OPENED_DAILY,
         surfaceParams(surface),
     )
 
@@ -1748,6 +1796,7 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_CONTEXTUAL_PROMPT_SUBMITTED_WITHOUT_CONTEXT_NATIVE_COUNT("m_aichat_contextual_prompt_submitted_without_context_native_count"),
     DUCK_CHAT_CONTEXTUAL_PROMPT_SUBMITTED_WITHOUT_CONTEXT_NATIVE_DAILY("m_aichat_contextual_prompt_submitted_without_context_native_daily"),
     DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_COLLECTION_EMPTY("m_aichat_contextual_page_context_collection_empty"),
+    DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN("m_aichat_contextual_page_context_error_shown"),
     DUCK_CHAT_CONTEXTUAL_SETTING_AUTOMATIC_PAGE_CONTENT_ENABLED_COUNT("m_aichat_settings_auto_context_enabled_count"),
     DUCK_CHAT_CONTEXTUAL_SETTING_AUTOMATIC_PAGE_CONTENT_ENABLED_DAILY("m_aichat_settings_auto_context_enabled_daily"),
     DUCK_CHAT_CONTEXTUAL_SETTING_AUTOMATIC_PAGE_CONTENT_DISABLED_COUNT("m_aichat_settings_auto_context_disabled_count"),
@@ -1905,6 +1954,14 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_UNIFIED_INPUT_FILE_ATTACHED_DAILY("m_aichat_unified_input_file_attached_daily"),
     DUCK_CHAT_UNIFIED_INPUT_FILE_REMOVED_COUNT("m_aichat_unified_input_file_removed_count"),
     DUCK_CHAT_UNIFIED_INPUT_FILE_REMOVED_DAILY("m_aichat_unified_input_file_removed_daily"),
+    DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_ATTACHED_COUNT("m_aichat_unified_input_pasted_text_attached_count"),
+    DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_ATTACHED_DAILY("m_aichat_unified_input_pasted_text_attached_daily"),
+    DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_REMOVED_COUNT("m_aichat_unified_input_pasted_text_removed_count"),
+    DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_REMOVED_DAILY("m_aichat_unified_input_pasted_text_removed_daily"),
+    DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_EDITED_COUNT("m_aichat_unified_input_pasted_text_edited_count"),
+    DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_EDITED_DAILY("m_aichat_unified_input_pasted_text_edited_daily"),
+    DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_SHEET_OPENED_COUNT("m_aichat_unified_input_pasted_text_sheet_opened_count"),
+    DUCK_CHAT_UNIFIED_INPUT_PASTED_TEXT_SHEET_OPENED_DAILY("m_aichat_unified_input_pasted_text_sheet_opened_daily"),
     DUCK_CHAT_UNIFIED_INPUT_FILE_VALIDATION_FAILED_COUNT("m_aichat_unified_input_file_validation_failed_count"),
     DUCK_CHAT_UNIFIED_INPUT_FILE_VALIDATION_FAILED_DAILY("m_aichat_unified_input_file_validation_failed_daily"),
     DUCK_CHAT_UNIFIED_INPUT_VOICE_TAPPED_COUNT("m_aichat_unified_input_voice_tapped_count"),
@@ -1997,6 +2054,7 @@ object DuckChatPixelParameters {
     const val EFFORT_LEVEL = "effort_level"
     const val HAS_IMAGE_ATTACHMENT = "has_image_attachment"
     const val HAS_FILE_ATTACHMENT = "has_file_attachment"
+    const val HAS_PASTED_TEXT = "has_pasted_text"
     const val HAS_TEXT = "has_text"
     const val DEFAULT_MODE = "default_mode"
     const val TOGGLE_VISIBLE = "toggle_visible"
@@ -2181,6 +2239,7 @@ class DuckChatParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PROMPT_SUBMITTED_WITHOUT_CONTEXT_NATIVE_COUNT.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PROMPT_SUBMITTED_WITHOUT_CONTEXT_NATIVE_DAILY.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_COLLECTION_EMPTY.pixelName to PixelParameter.removeAtb(),
+            DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_SUGGESTION_SELECTED_COUNT.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_SUGGESTION_SELECTED_DAILY.pixelName to PixelParameter.removeAtb(),
             DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_SUGGESTIONS_VIEWED_COUNT.pixelName to PixelParameter.removeAtb(),

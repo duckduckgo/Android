@@ -38,6 +38,8 @@ import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintCommands
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
+import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
 import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel
 import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel.AttachmentState
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachment
@@ -53,7 +55,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.clearInvocations
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.isNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -76,9 +81,11 @@ class AttachmentViewTest {
     private val host: NativeInputHost = mock()
     private val isMergedMenu = MutableStateFlow(false)
     private val visibleTools = MutableStateFlow(Tool.entries.toSet())
+    private val errorFooterEnabled = MutableStateFlow(false)
     private val viewModel: AttachmentViewModel = mock<AttachmentViewModel>().also {
         whenever(it.isMergedMenu).thenReturn(isMergedMenu)
         whenever(it.visibleTools).thenReturn(visibleTools)
+        whenever(it.errorFooterEnabled).thenReturn(errorFooterEnabled)
     }
     private val container = FrameLayout(activity).apply { id = R.id.attachmentsContainer }
     private lateinit var view: AttachmentView
@@ -136,6 +143,45 @@ class AttachmentViewTest {
 
         inputState.value = inputState.value.copy(toggleSelection = ToggleSelection.SEARCH)
         assertFalse(container.isVisible)
+    }
+
+    @Test
+    fun whenErrorsShowInTheFooterThenTheLimitErrorGoesToTheFooterInsteadOfTheCard() {
+        errorFooterEnabled.value = true
+        whenever(host.tabId()).thenReturn("tab")
+        attach()
+
+        attachments.value = AttachmentState(fileSizeError = "File too large")
+
+        assertFalse(container.isVisible)
+        verify(viewModel).reportLimitError(NativeInputErrorScope("tab", contextual = false), "File too large", NativeInputError.Lifetime.PERSISTENT)
+    }
+
+    @Test
+    fun whenErrorsShowInTheFooterThenTheTextSelectionLimitGoesToTheFooterAsTemporary() {
+        errorFooterEnabled.value = true
+        whenever(host.tabId()).thenReturn("tab")
+        attach()
+
+        attachments.value = AttachmentState(textSelectionLimitError = "Selection limit reached")
+
+        verify(viewModel).reportLimitError(
+            NativeInputErrorScope("tab", contextual = false),
+            "Selection limit reached",
+            NativeInputError.Lifetime.TEMPORARY,
+        )
+    }
+
+    @Test
+    fun whenErrorsShowInTheFooterAndTheErrorClearsThenTheFooterErrorClears() {
+        errorFooterEnabled.value = true
+        whenever(host.tabId()).thenReturn("tab")
+        attach()
+        attachments.value = AttachmentState(fileSizeError = "File too large")
+
+        attachments.value = AttachmentState()
+
+        verify(viewModel, atLeastOnce()).reportLimitError(eq(NativeInputErrorScope("tab", contextual = false)), isNull(), any())
     }
 
     @Test

@@ -48,7 +48,6 @@ import com.duckduckgo.duckchat.api.nativeinput.NativeInputStatePublisher
 import com.duckduckgo.duckchat.impl.ChatState
 import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.EditPromptRequest
-import com.duckduckgo.duckchat.impl.attention.DuckAiResponseAttentionTracker
 import com.duckduckgo.duckchat.impl.feature.DuckAiChatHistoryFeature
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.PendingNativePromptStore
@@ -68,6 +67,7 @@ import com.duckduckgo.duckchat.impl.nativeinput.NewChatDetector
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsPixels
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
 import com.duckduckgo.duckchat.impl.nativeinput.RealNativeInputStateStore
+import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiPendingResponseTracker
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
@@ -168,7 +168,7 @@ class NativeInputModeWidgetViewModelTest {
     }
     private val chatStateStore = ChatStateStore()
     private val responseWaitWideEvent: DuckAiResponseWaitWideEvent = mock()
-    private val attentionTracker: DuckAiResponseAttentionTracker = mock()
+    private val pendingResponseTracker: DuckAiPendingResponseTracker = mock()
     private val newChatHintsUsage: NewChatHintsUsage = mock()
     private val newChatHintsPixels: NewChatHintsPixels = mock()
     private val newChatDetector: NewChatDetector = mock { on { observe(any()) } doReturn emptyFlow() }
@@ -285,7 +285,7 @@ class NativeInputModeWidgetViewModelTest {
             appCoroutineScope = TestScope(coroutineRule.testDispatcher),
             chatStateStore = chatStateStore,
             responseWaitWideEvent = responseWaitWideEvent,
-            attentionTracker = attentionTracker,
+            pendingResponseTracker = pendingResponseTracker,
             newChatHintsUsage = newChatHintsUsage,
             newChatHintsPixels = newChatHintsPixels,
             newChatDetector = newChatDetector,
@@ -1433,6 +1433,7 @@ class NativeInputModeWidgetViewModelTest {
             hasText = true,
             hasImageAttachment = true,
             hasFileAttachment = false,
+            hasPastedText = false,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             submitMethod = InputSubmitMethod.BUTTON,
             isContextualEntry = false,
@@ -1445,6 +1446,40 @@ class NativeInputModeWidgetViewModelTest {
             hasFileAttachment = false,
             selectedTool = "image_generation",
             modelSource = null,
+        )
+    }
+
+    @Test
+    fun whenSubmissionPixelsFireWithPastedTextThenPromptSubmittedCarriesIt() = runTest {
+        val viewModel = createViewModel()
+        viewModel.configure(tabId = "tab-A", isDuckAiMode = true, isBottom = false)
+        advanceUntilIdle()
+
+        viewModel.fireSubmissionPixels(
+            hasText = false,
+            hasImageAttachment = false,
+            hasFileAttachment = false,
+            hasPastedText = true,
+            addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
+            submitMethod = InputSubmitMethod.BUTTON,
+            isContextualEntry = false,
+        )
+
+        verify(duckChatPixels).firePromptSubmitted(
+            selectedTool = any(),
+            modelId = anyOrNull(),
+            reasoningEffort = anyOrNull(),
+            hasImageAttachment = any(),
+            hasFileAttachment = any(),
+            hasPastedText = eq(true),
+            hasText = any(),
+            surface = any(),
+            defaultMode = anyOrNull(),
+            tabId = anyOrNull(),
+            pageType = any(),
+            addressBarEntryPoint = anyOrNull(),
+            modelSource = anyOrNull(),
+            browserMode = any(),
         )
     }
 
@@ -1478,6 +1513,7 @@ class NativeInputModeWidgetViewModelTest {
             hasText = true,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             submitMethod = InputSubmitMethod.BUTTON,
             isContextualEntry = false,
@@ -2366,6 +2402,7 @@ class NativeInputModeWidgetViewModelTest {
             hasText = true,
             hasImageAttachment = true,
             hasFileAttachment = false,
+            hasPastedText = false,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             submitMethod = InputSubmitMethod.BUTTON,
             isContextualEntry = false,
@@ -2377,6 +2414,7 @@ class NativeInputModeWidgetViewModelTest {
             reasoningEffort = "fast",
             hasImageAttachment = true,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.DUCK_AI,
             defaultMode = null,
@@ -2401,6 +2439,7 @@ class NativeInputModeWidgetViewModelTest {
             hasText = true,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             submitMethod = InputSubmitMethod.BUTTON,
             isContextualEntry = false,
@@ -2412,6 +2451,7 @@ class NativeInputModeWidgetViewModelTest {
             reasoningEffort = anyOrNull(),
             hasImageAttachment = any(),
             hasFileAttachment = any(),
+            hasPastedText = any(),
             hasText = any(),
             surface = any(),
             defaultMode = anyOrNull(),
@@ -2436,13 +2476,14 @@ class NativeInputModeWidgetViewModelTest {
             hasText = true,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             submitMethod = InputSubmitMethod.BUTTON,
             isContextualEntry = false,
         )
 
         verify(responseWaitWideEvent).onNativePromptSubmitted("tab-A", BrowserMode.FIRE, "medium", Tool.IMAGE_GENERATION.rawValue)
-        verify(attentionTracker).onNativePromptSubmitted("tab-A", BrowserMode.FIRE)
+        verify(pendingResponseTracker).onNativePromptSubmitted("tab-A", BrowserMode.FIRE)
     }
 
     @Test
@@ -2455,13 +2496,14 @@ class NativeInputModeWidgetViewModelTest {
             hasText = true,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             submitMethod = InputSubmitMethod.BUTTON,
             isContextualEntry = false,
         )
 
         verifyNoInteractions(responseWaitWideEvent)
-        verifyNoInteractions(attentionTracker)
+        verifyNoInteractions(pendingResponseTracker)
     }
 
     @Test
@@ -2474,6 +2516,7 @@ class NativeInputModeWidgetViewModelTest {
             hasText = true,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             submitMethod = InputSubmitMethod.BUTTON,
             isContextualEntry = false,
@@ -2481,7 +2524,7 @@ class NativeInputModeWidgetViewModelTest {
         viewModel.fireStopGenerationTapped()
 
         verifyNoInteractions(responseWaitWideEvent)
-        verifyNoInteractions(attentionTracker)
+        verifyNoInteractions(pendingResponseTracker)
     }
 
     @Test
@@ -2493,7 +2536,7 @@ class NativeInputModeWidgetViewModelTest {
         viewModel.fireStopGenerationTapped()
 
         verify(responseWaitWideEvent).onStopTapped("tab-A")
-        verify(attentionTracker).onStopTapped("tab-A")
+        verify(pendingResponseTracker).onStopTapped("tab-A")
     }
 
     @Test
@@ -2509,6 +2552,7 @@ class NativeInputModeWidgetViewModelTest {
             hasText = true,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             submitMethod = InputSubmitMethod.BUTTON,
             isContextualEntry = false,
@@ -2520,6 +2564,7 @@ class NativeInputModeWidgetViewModelTest {
             reasoningEffort = "fast",
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.DUCK_AI,
             defaultMode = null,
@@ -2546,6 +2591,7 @@ class NativeInputModeWidgetViewModelTest {
             hasText = true,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             submitMethod = InputSubmitMethod.BUTTON,
             isContextualEntry = false,
@@ -2557,6 +2603,7 @@ class NativeInputModeWidgetViewModelTest {
             reasoningEffort = null,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.ADDRESS_BAR,
             defaultMode = NativeInputState.ToggleSelection.SEARCH,
@@ -2577,6 +2624,7 @@ class NativeInputModeWidgetViewModelTest {
             hasText = true,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             submitMethod = InputSubmitMethod.BUTTON,
             isContextualEntry = false,
@@ -2588,6 +2636,7 @@ class NativeInputModeWidgetViewModelTest {
             reasoningEffort = null,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.ADDRESS_BAR,
             defaultMode = null,
@@ -2613,6 +2662,7 @@ class NativeInputModeWidgetViewModelTest {
             hasText = true,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
             submitMethod = InputSubmitMethod.BUTTON,
             isContextualEntry = false,
@@ -2624,6 +2674,7 @@ class NativeInputModeWidgetViewModelTest {
             reasoningEffort = "fast",
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.DUCK_AI,
             defaultMode = null,
@@ -2847,6 +2898,7 @@ class NativeInputModeWidgetViewModelTest {
             reasoningEffort = "none",
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = false,
             hasText = true,
             surface = DuckChatPixelSurface.DUCK_AI,
             defaultMode = null,
@@ -3028,6 +3080,7 @@ class NativeInputModeWidgetViewModelTest {
         hasText = true,
         hasImageAttachment = false,
         hasFileAttachment = false,
+        hasPastedText = false,
         addressBarEntryPoint = DuckChatEntryPoint.ADDRESS_BAR_PROMPT,
         submitMethod = InputSubmitMethod.BUTTON,
         isContextualEntry = isContextualEntry,
@@ -3040,6 +3093,7 @@ class NativeInputModeWidgetViewModelTest {
             reasoningEffort = anyOrNull(),
             hasImageAttachment = any(),
             hasFileAttachment = any(),
+            hasPastedText = any(),
             hasText = any(),
             surface = any(),
             defaultMode = anyOrNull(),

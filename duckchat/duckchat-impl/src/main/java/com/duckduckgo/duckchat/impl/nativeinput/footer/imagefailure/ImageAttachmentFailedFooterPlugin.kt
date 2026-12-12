@@ -19,6 +19,7 @@ package com.duckduckgo.duckchat.impl.nativeinput.footer.imagefailure
 import android.content.Context
 import com.duckduckgo.codegen.annotations.ContributesActivePlugin
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterType
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooter
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterContext
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterHost
@@ -57,10 +58,11 @@ class ImageAttachmentFailedFooterPlugin @Inject constructor(
             if (footerContext.promptSubmissions != promptSubmissions) {
                 promptSubmissions = footerContext.promptSubmissions
                 tabId?.let(failures::clear)
-                return@combine NativeInputFooterState(visible = false)
+                return@combine NativeInputFooterState(visible = false, type = FooterType.TEMPORARY_ERROR)
             }
             NativeInputFooterState(
                 visible = tabId in failedTabIds && footerContext.isDuckAiSelected && !footerContext.isEditing,
+                type = FooterType.TEMPORARY_ERROR,
             )
         }.distinctUntilChanged()
 

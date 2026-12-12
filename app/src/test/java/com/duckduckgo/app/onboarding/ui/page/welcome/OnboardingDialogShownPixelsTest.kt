@@ -85,7 +85,7 @@ class OnboardingDialogShownPixelsTest {
 
     @Test
     fun `fires nothing for the dialogs legacy had no shown pixel for`() {
-        testee.fireFor(NewUserOnboardingActivityDialog.WidgetPrompt)
+        testee.fireFor(NewUserOnboardingActivityDialog.WidgetPrompt())
         testee.fireFor(
             NewUserOnboardingActivityDialog.InputScreenPreview(
                 isSearchDefault = true,
