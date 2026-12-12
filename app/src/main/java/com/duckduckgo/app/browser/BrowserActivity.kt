@@ -120,10 +120,12 @@ import com.duckduckgo.app.tabs.ui.DefaultSnackbar
 import com.duckduckgo.app.tabs.ui.TabSwitcherActivity
 import com.duckduckgo.autofill.api.emailprotection.EmailProtectionLinkVerifier
 import com.duckduckgo.browser.api.ui.BrowserScreens.BookmarksScreenNoParams
+import com.duckduckgo.browser.api.ui.BrowserScreens.BrowserScreenNoParams
 import com.duckduckgo.browser.api.ui.BrowserScreens.SettingsScreenNoParams
 import com.duckduckgo.browser.api.ui.BrowserScreens.TabSwitcherScreenWithParams
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
@@ -154,6 +156,7 @@ import com.duckduckgo.duckchat.api.InputMode
 import com.duckduckgo.duckchat.api.viewmodel.DuckChatSharedViewModel
 import com.duckduckgo.feedback.api.FeedbackScreenNoParams
 import com.duckduckgo.navigation.api.GlobalActivityStarter
+import com.duckduckgo.navigation.api.getActivityParams
 import com.duckduckgo.savedsites.impl.bookmarks.BookmarksActivity.Companion.SAVED_SITE_URL_EXTRA
 import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.impl.ui.SitePermissionScreenNoParams
@@ -188,6 +191,7 @@ private fun BrowserLaunchSource.toDuckChatEntryPoint(): DuckChatEntryPoint? = wh
 // open class so that we can test BrowserApplicationStateInfo
 @HasMemberInjections
 @InjectWith(ActivityScope::class)
+@ContributeToActivityStarter(BrowserScreenNoParams::class)
 open class BrowserActivity : DuckDuckGoActivity() {
 
     @Inject
@@ -464,7 +468,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
         }
         logcat(INFO) { "onCreate called. freshAppLaunch: ${dataClearer.isFreshAppLaunch}, savedInstanceState: $savedInstanceState" }
         if (savedInstanceState == null) {
-            pendingLaunchSource = intent?.getStringExtra(LAUNCH_SOURCE_PIXEL_VALUE)
+            pendingLaunchSource = intent?.launchSourcePixelValue()
         }
         dataClearerForegroundAppRestartPixel.registerIntent(intent)
         renderer = BrowserStateRenderer()
@@ -723,6 +727,10 @@ open class BrowserActivity : DuckDuckGoActivity() {
             getBooleanExtra(OPEN_DUCK_CHAT, false) ||
             getStringExtra(OPEN_EXISTING_TAB_ID_EXTRA) != null
 
+    private fun Intent.launchSourcePixelValue(): String? =
+        getStringExtra(LAUNCH_SOURCE_PIXEL_VALUE)
+            ?: getActivityParams(BrowserScreenNoParams::class.java)?.let { InAppNavigation.toPixelLaunchSourceValue() }
+
     private fun holdFirstFrameUntilRequiredTabLanded() {
         val decorView = window.decorView
         val releaseFrame = object : ViewTreeObserver.OnPreDrawListener, Runnable {
@@ -834,7 +842,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             intentLanding = IntentLanding.Processing
             intentLandingId++
         }
-        pendingLaunchSource = intent.getStringExtra(LAUNCH_SOURCE_PIXEL_VALUE)
+        pendingLaunchSource = intent.launchSourcePixelValue()
 
         intent.getStringExtra(LAUNCH_FROM_NOTIFICATION_PIXEL_NAME)?.let {
             viewModel.onLaunchedFromNotification(it)

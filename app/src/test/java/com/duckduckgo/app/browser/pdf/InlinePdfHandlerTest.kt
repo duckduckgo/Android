@@ -25,6 +25,7 @@ import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.cookies.api.CookieManagerProvider
+import com.duckduckgo.pdfviewer.api.PdfViewer
 import com.duckduckgo.user.agent.api.UserAgentProvider
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -49,6 +50,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
@@ -77,6 +79,8 @@ class InlinePdfHandlerTest {
         override fun forMode(mode: BrowserMode): CookieManager? = null
     }
 
+    private val pdfViewer: PdfViewer = mock { on { isAvailable() } doReturn true }
+
     @Before
     fun setup() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -86,6 +90,7 @@ class InlinePdfHandlerTest {
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
             userAgentProvider = userAgentProvider,
+            pdfViewer = pdfViewer,
         )
         server = MockWebServer()
         server.start()
@@ -284,6 +289,46 @@ class InlinePdfHandlerTest {
         )
     }
 
+    @Test
+    fun whenPdfViewerUnavailableAndPdfMimeTypeThenDecisionIsFallback() {
+        whenever(pdfViewer.isAvailable()).thenReturn(false)
+
+        assertEquals(
+            PdfRenderDecision.Fallback,
+            inlinePdfHandler.classifyPdfRequest("https://example.com/doc.pdf", null, "application/pdf"),
+        )
+    }
+
+    @Test
+    fun whenPdfViewerUnavailableAndContentDispositionInlineThenDecisionIsFallback() {
+        whenever(pdfViewer.isAvailable()).thenReturn(false)
+
+        assertEquals(
+            PdfRenderDecision.Fallback,
+            inlinePdfHandler.classifyPdfRequest("https://example.com/doc.pdf", "inline", "application/pdf"),
+        )
+    }
+
+    @Test
+    fun whenPdfViewerUnavailableAndUrlEndsInPdfWithOctetMimeThenDecisionIsFallback() {
+        whenever(pdfViewer.isAvailable()).thenReturn(false)
+
+        assertEquals(
+            PdfRenderDecision.Fallback,
+            inlinePdfHandler.classifyPdfRequest("https://example.com/doc.pdf", null, "application/octet-stream"),
+        )
+    }
+
+    @Test
+    fun whenPdfViewerUnavailableAndContentDispositionAttachmentThenDecisionIsNotApplicable() {
+        whenever(pdfViewer.isAvailable()).thenReturn(false)
+
+        assertEquals(
+            PdfRenderDecision.NotApplicable,
+            inlinePdfHandler.classifyPdfRequest("https://example.com/doc.pdf", "attachment; filename=doc.pdf", "application/pdf"),
+        )
+    }
+
     // endregion
 
     @Test
@@ -421,6 +466,7 @@ class InlinePdfHandlerTest {
             cookieManagerProvider = cookieAwareProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
             userAgentProvider = userAgentProvider,
+            pdfViewer = pdfViewer,
         )
 
         val pdfBytes = "%PDF-1.4 test content".toByteArray()
@@ -463,6 +509,7 @@ class InlinePdfHandlerTest {
             cookieManagerProvider = mainThreadOnlyProvider,
             dispatcherProvider = dispatchers,
             userAgentProvider = userAgentProvider,
+            pdfViewer = pdfViewer,
         )
 
         val pdfBytes = "%PDF-1.4 test content".toByteArray()
@@ -533,6 +580,7 @@ class InlinePdfHandlerTest {
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
             userAgentProvider = userAgentProvider,
+            pdfViewer = pdfViewer,
         )
 
         val result = handlerWithFailingDns.downloadToCache("https://example.com/test.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false)
@@ -732,6 +780,7 @@ class InlinePdfHandlerTest {
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
             userAgentProvider = userAgentProvider,
+            pdfViewer = pdfViewer,
         )
 
         val result = handler.cacheLocalPdf(source)
@@ -759,6 +808,7 @@ class InlinePdfHandlerTest {
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
             userAgentProvider = userAgentProvider,
+            pdfViewer = pdfViewer,
         )
 
         val result = handler.cacheLocalPdf(source)
@@ -784,6 +834,7 @@ class InlinePdfHandlerTest {
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
             userAgentProvider = userAgentProvider,
+            pdfViewer = pdfViewer,
         )
 
         val result = handler.cacheLocalPdf(source)
@@ -809,6 +860,7 @@ class InlinePdfHandlerTest {
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
             userAgentProvider = userAgentProvider,
+            pdfViewer = pdfViewer,
         )
 
         val result = handler.cacheLocalPdf(sourceUri)
@@ -838,6 +890,7 @@ class InlinePdfHandlerTest {
             cookieManagerProvider = cookieManagerProvider,
             dispatcherProvider = coroutineTestRule.testDispatcherProvider,
             userAgentProvider = userAgentProvider,
+            pdfViewer = pdfViewer,
         )
 
         val result = handler.cacheLocalPdf(source)
@@ -875,7 +928,14 @@ class InlinePdfHandlerTest {
         whenever(mockContext.cacheDir).thenReturn(realContext.cacheDir)
         whenever(resolver.openInputStream(source)).thenReturn("%PDF-original".byteInputStream(), "%PDF-replacement".byteInputStream())
         val handler =
-            RealInlinePdfHandler(mockContext, OkHttpClient(), cookieManagerProvider, coroutineTestRule.testDispatcherProvider, userAgentProvider)
+            RealInlinePdfHandler(
+                mockContext,
+                OkHttpClient(),
+                cookieManagerProvider,
+                coroutineTestRule.testDispatcherProvider,
+                userAgentProvider,
+                pdfViewer,
+            )
         val first = handler.cacheLocalPdf(source) as LocalPdfResult.Success
         val second = handler.cacheLocalPdf(source) as LocalPdfResult.Success
         assertNotEquals(first.uri, second.uri)

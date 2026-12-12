@@ -388,6 +388,8 @@ dependencies {
     implementation project(":onboarding-impl")
     implementation project(':page-translation-api')
     implementation project(':page-translation-impl')
+    implementation project(':pdf-viewer-api')
+    implementation project(':pdf-viewer-impl')
     implementation(project(':persistent-storage-api')) {
         because 'temporary inclusion to ensure blockstore integration'
     }
@@ -463,7 +465,6 @@ dependencies {
     implementation "androidx.core:core-remoteviews:_"
     // Deprecated. TODO: Stop using this artifact.
     implementation "androidx.legacy:legacy-support-v4:_"
-    implementation "androidx.pdf:pdf-viewer-fragment:_"
     implementation "androidx.work:work-multiprocess:_"
     implementation "com.airbnb.android:lottie:_"
     implementation "com.duckduckgo.urlpredictor:url-predictor-android:_"

@@ -230,7 +230,6 @@ import com.duckduckgo.app.browser.pdf.CachedFileDownloader
 import com.duckduckgo.app.browser.pdf.InlinePdfHandler
 import com.duckduckgo.app.browser.pdf.PdfDownloadResult
 import com.duckduckgo.app.browser.pdf.PdfDownloadTooltipDataStore
-import com.duckduckgo.app.browser.pdf.PdfErrorType
 import com.duckduckgo.app.browser.pdf.PdfPageContextRegistry
 import com.duckduckgo.app.browser.pdf.PdfPixelName
 import com.duckduckgo.app.browser.pdf.PdfRenderDecision
@@ -4742,7 +4741,7 @@ class BrowserTabViewModel @Inject constructor(
                 }
                 is PdfDownloadResult.Failure -> {
                     pixel.fire(
-                        PdfPixelName.PDF_RENDER_FAILURE,
+                        PdfPixelName.PDF_DOWNLOAD_FAILURE,
                         parameters = mapOf("error_type" to result.errorType.paramValue),
                     )
                     sendRequestFileDownloadCommand(url, contentDisposition, mimeType, requestUserConfirmation)
@@ -4752,13 +4751,6 @@ class BrowserTabViewModel @Inject constructor(
     }
 
     fun pdfDownloadCommands(): Flow<DownloadCommand> = pdfDownloadCommandFlow.asSharedFlow()
-
-    fun onPdfRenderFailure(@Suppress("UNUSED_PARAMETER") throwable: Throwable) {
-        pixel.fire(
-            PdfPixelName.PDF_RENDER_FAILURE,
-            parameters = mapOf("error_type" to PdfErrorType.UNKNOWN.paramValue),
-        )
-    }
 
     /**
      * Re-publishes the current site's privacy state when the user toggles protections
