@@ -17,6 +17,7 @@
 package com.duckduckgo.agesignals.impl
 
 import android.app.Activity
+import android.os.Bundle
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.browser.api.ActivityLifecycleCallbacks
 import com.duckduckgo.common.utils.CurrentTimeProvider
@@ -39,6 +40,7 @@ class AgeSignalsLaunchTrigger @Inject constructor(
     private val feature: AgeSignalsFeature,
     private val checker: AgeSignalsChecker,
     private val store: AgeSignalsStore,
+    private val pixels: AgeSignalsPixels,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
     private val customTabDetector: CustomTabDetector,
@@ -50,19 +52,25 @@ class AgeSignalsLaunchTrigger @Inject constructor(
     @Volatile
     private var resumedActivity = WeakReference<Activity>(null)
 
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+        if (savedInstanceState == null && activity.javaClass.name == CONSENT_ACTIVITY) {
+            appCoroutineScope.launch {
+                store.recordPromptShown()
+                pixels.firePromptShown()
+            }
+        }
+    }
+
     override fun onActivityResumed(activity: Activity) {
         resumedActivity = WeakReference(activity)
-
-        if (activity.javaClass.name == CONSENT_ACTIVITY) {
-            appCoroutineScope.launch { store.recordPromptShown() }
-        }
 
         if (launched.compareAndSet(false, true)) {
             appCoroutineScope.launch(dispatchers.io()) {
                 if (customTabDetector.isCustomTab()) return@launch
                 if (!feature.self().isEnabled()) return@launch
                 if (!AgeSignalsRecheckPolicy.shouldCheck(store.lastOutcome(), store.lastFailure(), timeProvider.currentTimeMillis())) return@launch
-                checker.check { resumedActivity.get() }
+                val outcome = checker.check { resumedActivity.get() }
+                pixels.fireCheck(outcome)
             }
         }
     }

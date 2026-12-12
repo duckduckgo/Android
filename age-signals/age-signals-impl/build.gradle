@@ -32,6 +32,7 @@ dependencies {
     implementation project(path: ':common-utils')
     implementation project(path: ':custom-tabs-api')
     implementation project(path: ':di')
+    implementation project(path: ':statistics-api')
     implementation "androidx.datastore:datastore-preferences:_"
     implementation "com.google.android.play:age-signals:_"
     implementation "com.squareup.logcat:logcat:_"

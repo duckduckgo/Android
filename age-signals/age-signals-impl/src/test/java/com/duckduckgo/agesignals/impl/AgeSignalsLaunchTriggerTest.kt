@@ -18,6 +18,7 @@ package com.duckduckgo.agesignals.impl
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.os.Bundle
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotApplicable
@@ -25,12 +26,25 @@ import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotShared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.UnknownStatus
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.VerificationRequired
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN
+import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.PETAL
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelValues.PETAL_RANDOMIZE
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.google.android.play.agesignals.AgeSharingConsentWrapperActivity
+import com.google.android.play.agesignals.AgeSignalsAccessResult
+import com.google.android.play.agesignals.AgeSignalsManager
+import com.google.android.play.agesignals.AgeSignalsResult
+import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
+import com.google.android.play.agesignals.model.AgeSignalsStatus
+import com.google.android.play.agesignals.model.ApplicableAgeFeature
+import com.google.android.play.agesignals.testing.FakeAgeSignalsManager
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -39,7 +53,13 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.verifyNoMoreInteractions
 import java.time.LocalDateTime
 import kotlin.time.Duration.Companion.days
 
@@ -54,6 +74,7 @@ class AgeSignalsLaunchTriggerTest {
 
     private val feature = FakeFeatureToggleFactory.create(AgeSignalsFeature::class.java)
     private val checker = FakeChecker()
+    private val pixel: Pixel = mock()
     private val customTabDetector = FakeCustomTabDetector()
     private val timeProvider = FixedTimeProvider()
     private lateinit var store: AgeSignalsStore
@@ -74,6 +95,7 @@ class AgeSignalsLaunchTriggerTest {
         feature,
         checker,
         store,
+        AgeSignalsPixels(pixel),
         coroutineRule.testScope,
         coroutineRule.testDispatcherProvider,
         customTabDetector,
@@ -231,38 +253,129 @@ class AgeSignalsLaunchTriggerTest {
     }
 
     @Test
-    fun whenTheConsentActivityResumesThenThePromptIsRecorded() = runTest {
+    fun whenTheConsentActivityOpensThenThePromptIsRecorded() = runTest {
         trigger.onActivityResumed(mock<Activity>())
 
-        trigger.onActivityResumed(mock<AgeSharingConsentWrapperActivity>())
+        trigger.onActivityCreated(mock<AgeSharingConsentWrapperActivity>(), null)
 
         assertEquals(NOW, store.lastPromptShownAt())
     }
 
     @Test
-    fun whenTheConsentActivityResumesWithTheToggleOffThenThePromptIsStillRecorded() = runTest {
+    fun whenTheConsentActivityOpensWithTheToggleOffThenThePromptIsStillRecorded() = runTest {
         feature.self().setRawStoredState(Toggle.State(enable = false))
 
-        trigger.onActivityResumed(mock<AgeSharingConsentWrapperActivity>())
+        trigger.onActivityCreated(mock<AgeSharingConsentWrapperActivity>(), null)
 
         assertEquals(NOW, store.lastPromptShownAt())
     }
 
     @Test
-    fun whenOtherActivitiesResumeThenNoPromptIsRecorded() = runTest {
-        trigger.onActivityResumed(mock<Activity>())
+    fun whenTheConsentActivityIsRecreatedOrResumedThenNoPromptIsRecorded() = runTest {
+        val consent = mock<AgeSharingConsentWrapperActivity>()
+
+        trigger.onActivityCreated(consent, Bundle())
+        trigger.onActivityResumed(consent)
+
+        assertNull(store.lastPromptShownAt())
+        verify(pixel, never()).fire(eq(PROMPT_SHOWN), any(), any(), any())
+    }
+
+    @Test
+    fun whenOtherActivitiesOpenThenNoPromptIsRecorded() = runTest {
+        trigger.onActivityCreated(mock<Activity>(), null)
         trigger.onActivityResumed(mock<Activity>())
 
         assertNull(store.lastPromptShownAt())
     }
 
+    @Test
+    fun whenTheLaunchRunRecordsASuccessThenTheCheckPixelReportsSuccess() {
+        checker.outcome = Shared
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        verifyCheckPixel(mapOf("result" to "success", PETAL to PETAL_RANDOMIZE))
+    }
+
+    @Test
+    fun whenTheLaunchRunRecordsAFailureThenTheCheckPixelReportsTheErrorCode() {
+        checker.outcome = Failed(Step.REQUEST_ACCESS, AgeSignalsError.TIMEOUT)
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        verifyCheckPixel(mapOf("result" to "failure", "error_code" to "timeout", PETAL to PETAL_RANDOMIZE))
+    }
+
+    @Test
+    fun whenTheLaunchRunHasNoActivityThenTheCheckPixelReportsActivityGone() {
+        checker.outcome = Failed(Step.REQUEST_ACCESS, AgeSignalsError.ACTIVITY_GONE)
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        verifyCheckPixel(mapOf("result" to "failure", "error_code" to "activity_gone", PETAL to PETAL_RANDOMIZE))
+    }
+
+    @Test
+    fun whenTheAppStartsInACustomTabThenNoPixelFires() {
+        customTabDetector.setCustomTab(true)
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        verifyNoInteractions(pixel)
+    }
+
+    @Test
+    fun whenTheToggleIsOffThenNoPixelFires() {
+        feature.self().setRawStoredState(Toggle.State(enable = false))
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        verifyNoInteractions(pixel)
+    }
+
+    @Test
+    fun whenTheCheckerRunsOutsideTheLaunchTriggerThenNoPixelFires() = runTest {
+        val realChecker = RealAgeSignalsChecker({ sharedManager() }, store)
+
+        val outcome = realChecker.check { mock<Activity>() }
+
+        assertEquals(Shared, outcome)
+        verifyNoInteractions(pixel)
+    }
+
+    private fun sharedManager(): AgeSignalsManager = FakeAgeSignalsManager().apply {
+        setNextApplicableAgeFeaturesResult(
+            ApplicableAgeFeaturesResult.builder().setFeatures(setOf(ApplicableAgeFeature.MANDATORY_SHARING)).build(),
+        )
+        setNextAgeSignalsAccessResult(AgeSignalsAccessResult.builder().setAgeSignalsStatus(AgeSignalsStatus.SHARED).build())
+        setNextAgeSignalsResult(AgeSignalsResult.builder().build())
+    }
+
+    @Test
+    fun whenTheConsentActivityOpensThenThePromptPixelFiresOnce() {
+        feature.self().setRawStoredState(Toggle.State(enable = false))
+
+        trigger.onActivityCreated(mock<AgeSharingConsentWrapperActivity>(), null)
+
+        verify(pixel).fire(eq(PROMPT_SHOWN), eq(mapOf(PETAL to PETAL_RANDOMIZE)), any(), eq(Count))
+        verifyNoMoreInteractions(pixel)
+    }
+
+    private fun verifyCheckPixel(parameters: Map<String, String>) {
+        verify(pixel).fire(eq(CHECK), eq(parameters), any(), eq(Count))
+        verifyNoMoreInteractions(pixel)
+    }
+
     private class FakeChecker : AgeSignalsChecker {
         var runs = 0
         var currentActivity: (() -> Activity?)? = null
+        var outcome: AgeSignalsOutcome = Shared
 
-        override suspend fun check(currentActivity: () -> Activity?) {
+        override suspend fun check(currentActivity: () -> Activity?): AgeSignalsOutcome {
             runs++
             this.currentActivity = currentActivity
+            return outcome
         }
     }
 

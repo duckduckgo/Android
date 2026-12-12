@@ -1,0 +1,49 @@
+// Play Age Signals API pixels: health of the automatic check that runs on app launch until Play gives a final answer
+{
+    "m_age_signals_check": {
+        "description": "Fires once for every automatic Play Age Signals check that runs on app launch. The check runs at most once per app launch, stops running once Play has given a final answer or a permanent error, and waits 30 days after Play says age signals don't apply in the user's region. It doesn't run, and this pixel doesn't fire, when the app opens in a custom tab. Reports only whether Play gave a usable answer (success) or not (failure), and on failure a fixed error code. It never says which answer Play gave or which step failed. Not sent when the check is run from the internal dev screen.",
+        "owners": ["cmonfortep"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            "petal",
+            {
+                "key": "result",
+                "type": "string",
+                "description": "success when Play gave a usable answer, failure when the check ended with an error or an answer the app could not read",
+                "enum": ["success", "failure"]
+            },
+            {
+                "key": "error_code",
+                "type": "string",
+                "description": "Sent only when result is failure. The Play Age Signals error code; 'timeout' when a Play call other than the consent request took longer than 60 seconds; 'activity_gone' when no screen was in front to show Play's consent request; 'unknown_status' when Play returned a status the app does not recognize; 'unknown' for an error code the app does not recognize or an unexpected error",
+                "enum": [
+                    "-1",
+                    "-2",
+                    "-3",
+                    "-4",
+                    "-5",
+                    "-6",
+                    "-7",
+                    "-8",
+                    "-9",
+                    "-10",
+                    "-11",
+                    "-100",
+                    "timeout",
+                    "activity_gone",
+                    "unknown_status",
+                    "unknown"
+                ]
+            }
+        ]
+    },
+    "m_age_signals_prompt_shown": {
+        "description": "Fires each time Google Play's age-sharing consent screen opens inside the app. Rotating the screen or returning to it doesn't fire it again. The app only calls the step that can open this screen after Play reports that age sharing is mandatory for the user, so this pixel implies the user is in a region where Play requires it. Carries no other data.",
+        "owners": ["cmonfortep"],
+        "triggers": ["impression"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion", "petal"]
+    }
+}
