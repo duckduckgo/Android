@@ -729,6 +729,8 @@ class BrowserTabViewModel @Inject constructor(
     val url: String?
         get() = site?.url
 
+    fun isOnSearchResultsPage(): Boolean = url?.let { duckDuckGoUrlDetector.isDuckDuckGoQueryUrl(it) } == true
+
     val title: String?
         get() = site?.title
 
@@ -6497,10 +6499,10 @@ class BrowserTabViewModel @Inject constructor(
 
     fun dismissDuckAiFireOnboardingCta() {
         viewModelScope.launch {
-            // Custom AI onboarding defers dismissal to the end of the linear orchestrator
+            // Legacy custom AI onboarding defers dismissal to the end of the linear orchestrator
             // run, so the CTA survives if the app is killed mid-onboarding and the flow
             // has to re-run on next launch.
-            if (customAiOnboardingStore.isEnabled()) return@launch
+            if (customAiOnboardingStore.isEnabled() && !customAiOnboardingStore.isSegmentedAiPath()) return@launch
 
             val cta = ctaViewState.value?.cta ?: return@launch
             if (cta is DaxDuckAiFireButtonContextualCta) {

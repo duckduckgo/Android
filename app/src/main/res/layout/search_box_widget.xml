@@ -24,6 +24,7 @@
     <include
         layout="@layout/search_box_widget_pill"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="52dp"
+        android:layout_gravity="center_vertical" />
 
 </FrameLayout>

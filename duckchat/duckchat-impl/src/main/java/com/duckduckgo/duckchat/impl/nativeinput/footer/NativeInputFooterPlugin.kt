@@ -39,9 +39,28 @@ data class NativeInputFooterContext(
     val tabId: String? = null,
 )
 
+/** The Duck.ai messaging framework's message types, which decide when footers replace each other. */
+enum class FooterType {
+    /** Must be seen before a prompt is sent. */
+    REQUIRED,
+
+    /** Something staged can't be sent. Replaces every other footer unless a Required one blocks the composer. */
+    PERSISTENT_ERROR,
+
+    /** Something the user just tried didn't work. Shows under the Required footers and replaces the rest. */
+    TEMPORARY_ERROR,
+
+    /** About an ongoing condition. */
+    INFORMATIONAL,
+    ;
+
+    val isError: Boolean get() = this == PERSISTENT_ERROR || this == TEMPORARY_ERROR
+}
+
 data class NativeInputFooterState(
     val visible: Boolean,
     val blocksComposer: Boolean = false,
+    val type: FooterType = FooterType.INFORMATIONAL,
 )
 
 interface NativeInputFooter {

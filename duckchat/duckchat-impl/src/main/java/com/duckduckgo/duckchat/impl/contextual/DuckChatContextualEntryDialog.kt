@@ -185,7 +185,7 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
         tabId = requireNotNull(requireArguments().getString(ARG_TAB_ID)) {
             "DuckChatContextualEntryDialog requires $ARG_TAB_ID argument"
         }
-        viewModel.start(tabId)
+        viewModel.start(tabId, askedAboutPage = requireArguments().getBoolean(ARG_ASK_ABOUT_PAGE))
         registerFileChooserResult()
         configureBehavior()
         configureWindowInsets()
@@ -232,6 +232,8 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
                 sharedContextualViewModel.requestShowSheet(tabId)
                 dismiss()
             }
+
+            DuckChatContextualEntryViewModel.Command.RequestPageContext -> sharedContextualViewModel.requestPageContext()
         }
     }
 
@@ -451,11 +453,12 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     companion object {
         const val TAG = "DuckChatContextualEntryDialog"
         private const val ARG_TAB_ID = "tabId"
+        private const val ARG_ASK_ABOUT_PAGE = "askAboutPage"
         private const val REQUEST_CODE_CHOOSE_FILE = 100
 
-        fun newInstance(tabId: String): DuckChatContextualEntryDialog =
+        fun newInstance(tabId: String, askAboutPage: Boolean = false): DuckChatContextualEntryDialog =
             DuckChatContextualEntryDialog().apply {
-                arguments = bundleOf(ARG_TAB_ID to tabId)
+                arguments = bundleOf(ARG_TAB_ID to tabId, ARG_ASK_ABOUT_PAGE to askAboutPage)
             }
     }
 }
