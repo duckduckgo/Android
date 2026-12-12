@@ -31,6 +31,7 @@ sealed interface AgeSignalsOutcome {
         override val isFinal = true
     }
     data object UnknownStatus : AgeSignalsOutcome
+    data object NoSignal : AgeSignalsOutcome
     data class Failed(val step: Step, val error: AgeSignalsError) : AgeSignalsOutcome {
         override val isFinal: Boolean get() = error == AgeSignalsError.APP_NOT_OWNED || error == AgeSignalsError.DEVICE_NOT_SUPPORTED
     }

@@ -22,6 +22,7 @@ import com.duckduckgo.agesignals.impl.AgeSignalsError.APP_NOT_OWNED
 import com.duckduckgo.agesignals.impl.AgeSignalsError.INTERNAL_ERROR
 import com.duckduckgo.agesignals.impl.AgeSignalsError.NETWORK_ERROR
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NoSignal
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotApplicable
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotShared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
@@ -271,15 +272,15 @@ class AgeSignalsCheckerTest {
     }
 
     @Test
-    fun whenTheSignalsResultIsEmptyThenNotSharedIsRecordedWithOrWithoutTheAccessRequest() = runTest {
+    fun whenTheSignalsResultIsEmptyThenNoSignalIsRecordedWithOrWithoutTheAccessRequest() = runTest {
         listOf(true, false).forEach { requestAccess ->
             accessRequestEnabled = requestAccess
             use(playManager(signals = EMPTY_SIGNALS))
 
             val returned = checker.check { activity }
 
-            assertEquals("requestAccess=$requestAccess", NotShared, returned)
-            assertEquals("requestAccess=$requestAccess", NotShared, store.lastOutcome()?.outcome)
+            assertEquals("requestAccess=$requestAccess", NoSignal, returned)
+            assertEquals("requestAccess=$requestAccess", NoSignal, store.lastOutcome()?.outcome)
         }
     }
 
