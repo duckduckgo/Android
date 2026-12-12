@@ -691,8 +691,8 @@ class MessageCtaRebrandTest {
         }
     }
 
-    private fun newActionRow(context: Context = rebrandContext()): RmfMessageActions =
-        MessageCta(context).findViewById<View>(R.id.primaryActionButton).parent as RmfMessageActions
+    private fun newActionRow(context: Context = rebrandContext()): AdaptiveButtonRow =
+        MessageCta(context).findViewById<View>(R.id.primaryActionButton).parent as AdaptiveButtonRow
 
     private fun rebrandContext(fontScale: Float = 1f): ContextThemeWrapper {
         val application = RuntimeEnvironment.getApplication()

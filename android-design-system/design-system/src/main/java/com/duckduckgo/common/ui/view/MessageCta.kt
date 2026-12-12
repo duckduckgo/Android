@@ -54,7 +54,7 @@ class MessageCta : FrameLayout {
     private val promoMessageBinding = binding.promoRemoteMessage
 
     private val rebrandEnabled = context.isRebrandAreaEnabled(R.attr.daxRebrandRmfCards)
-    private val rebrandActions: RmfMessageActions?
+    private val rebrandActions: AdaptiveButtonRow?
     private val primaryActionButton = remoteMessageBinding.primaryActionButton
     private val secondaryActionButton = remoteMessageBinding.secondaryActionButton
     private val promoActionButton = promoMessageBinding.actionButton
@@ -94,7 +94,7 @@ class MessageCta : FrameLayout {
         binding.promoRemoteMessage.promoMessage.addBottomShadow()
     }
 
-    private fun configureRebrand(): RmfMessageActions {
+    private fun configureRebrand(): AdaptiveButtonRow {
         val padding = resources.getDimensionPixelSize(R.dimen.keyline_5)
         remoteMessageBinding.root.applyRmfCardStyle(remoteMessageBinding.close)
         promoMessageBinding.root.applyRmfCardStyle(promoMessageBinding.close)
@@ -103,7 +103,7 @@ class MessageCta : FrameLayout {
             container.removeView(primaryActionButton)
             container.removeView(secondaryActionButton)
             barrierButtons.referencedIds = intArrayOf()
-            val actions = RmfMessageActions(context, primaryActionButton, secondaryActionButton)
+            val actions = AdaptiveButtonRow(context, primaryActionButton, secondaryActionButton)
             container.addView(
                 actions,
                 ConstraintLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT).apply {

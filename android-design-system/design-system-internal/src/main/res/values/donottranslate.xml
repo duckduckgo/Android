@@ -26,4 +26,9 @@
     <string name="dsShowcaseCaptionNoComposeSmallIcon">View only (16dp leading icon is no longer in the design system and nothing in the app uses it, so Compose stops at 24dp)</string>
     <string name="dsShowcaseCaptionNoComposeExtraLargeIcon">View only (40dp leading icon is no longer in the design system and nothing in the app uses it, Compose covers the intent with a full-bleed Image instead)</string>
     <string name="infoPanelProtectionsExample">This is a Protections Info Panel, protection information can be shown here</string>
+    <string name="miniMessageCatalogueTitle">Mini message</string>
+    <string name="miniMessageCatalogueExampleTitle">DuckDuckGo on desktop</string>
+    <string name="miniMessageCatalogueBody">Get the DuckDuckGo browser for Mac or Windows.</string>
+    <string name="miniMessageCataloguePrimary">Connect</string>
+    <string name="miniMessageCatalogueSecondary">Get App</string>
 </resources>

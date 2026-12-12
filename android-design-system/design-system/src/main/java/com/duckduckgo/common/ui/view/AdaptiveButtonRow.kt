@@ -17,36 +17,49 @@
 package com.duckduckgo.common.ui.view
 
 import android.content.Context
+import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
 import com.duckduckgo.common.ui.view.button.DaxButton
 import com.duckduckgo.mobile.android.R
 
-internal fun rmfPrimaryButtonWidth(width: Int, primary: Int, secondary: Int, gap: Int): Int? {
+internal fun adaptivePrimaryButtonWidth(width: Int, primary: Int, secondary: Int, gap: Int): Int? {
     val available = width - gap
     if (primary + secondary > available) return null
     if (primary <= available / 2 && secondary <= available / 2) return available - available / 2
     return available - secondary
 }
 
-internal class RmfMessageActions(
+/**
+ * Lays out actions side by side when they fit on one line, or stacks them with the primary on top.
+ * In XML, declare the secondary button first.
+ */
+internal class AdaptiveButtonRow @JvmOverloads constructor(
     context: Context,
-    val primary: DaxButton,
-    val secondary: DaxButton,
-) : ViewGroup(context) {
+    attrs: AttributeSet? = null,
+) : ViewGroup(context, attrs) {
+    constructor(context: Context, primary: DaxButton, secondary: DaxButton) : this(context) {
+        addView(secondary)
+        addView(primary)
+    }
+
+    val secondary: DaxButton get() = getChildAt(0) as DaxButton
+    val primary: DaxButton get() = getChildAt(1) as DaxButton
+
     private val gap = resources.getDimensionPixelSize(R.dimen.keyline_2)
     private var primaryWidth: Int? = null
 
-    init {
-        secondary.minWidth = 0
-        secondary.minimumWidth = 0
-        addView(primary)
-        addView(secondary)
-        listOf(primary, secondary).forEach { button ->
-            button.setSingleLine(false)
-            button.maxLines = Int.MAX_VALUE
-            button.ellipsize = null
+    override fun onViewAdded(child: View) {
+        super.onViewAdded(child)
+        check(childCount <= 2)
+        val button = child as DaxButton
+        button.setSingleLine(false)
+        button.maxLines = Int.MAX_VALUE
+        button.ellipsize = null
+        if (button === secondary) {
+            button.minWidth = 0
+            button.minimumWidth = 0
         }
     }
 
@@ -58,7 +71,7 @@ internal class RmfMessageActions(
             secondary.measure(MeasureSpec.makeMeasureSpec(touchTarget, MeasureSpec.EXACTLY), MeasureSpec.UNSPECIFIED)
         }
         val width = resolveSize(buttons.sumOf { it.measuredWidth } + if (buttons.size == 2) gap else 0, widthMeasureSpec)
-        primaryWidth = if (buttons.size == 2) rmfPrimaryButtonWidth(width, primary.measuredWidth, secondary.measuredWidth, gap) else width
+        primaryWidth = if (buttons.size == 2) adaptivePrimaryButtonWidth(width, primary.measuredWidth, secondary.measuredWidth, gap) else width
         buttons.forEach { button ->
             val buttonWidth = when {
                 buttons.size != 2 || primaryWidth == null -> width

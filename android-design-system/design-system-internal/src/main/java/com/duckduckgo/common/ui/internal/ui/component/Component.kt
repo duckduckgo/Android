@@ -34,6 +34,7 @@ enum class Component {
     TABS,
     SNACKBAR,
     REMOTE_MESSAGE,
+    MINI_MESSAGE,
     INFO_PANEL,
     DIALOG,
     BOTTOM_SHEET,
