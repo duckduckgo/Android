@@ -54,6 +54,7 @@ class AppBrandDesignUpdatePreWarmObserver @Inject constructor(
             toggles.dialogButtons().isEnabled()
             toggles.bottomSheets().isEnabled()
             toggles.rmfCards().isEnabled()
+            toggles.whatsNew().isEnabled()
         }
     }
 }
