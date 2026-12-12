@@ -23,7 +23,6 @@ import android.content.pm.PackageManager
 import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
-import com.duckduckgo.app.pixels.AppPixelName.SEARCH_BOX_WIDGET_DELETED
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.privacy.config.api.PrivacyConfigCallbackPlugin
@@ -39,7 +38,8 @@ import javax.inject.Inject
 /**
  * Enables the [SearchBoxWidget] receiver, declared disabled in the manifest, while [SearchBoxWidgetFeature] is on.
  * The widget does not check the flag when rendering, so this receiver state is the only gate: while it is off, hosts
- * cannot add the widget and any placed instance is removed.
+ * cannot add the widget and any placed instance is removed. Classic widgets also read the flag when rendering, so
+ * every change re-renders them.
  */
 @SingleIn(AppScope::class)
 @ContributesIntoSet(
@@ -55,6 +55,8 @@ class SearchBoxWidgetAvailability @Inject constructor(
     private val searchBoxWidgetFeature: SearchBoxWidgetFeature,
     private val dispatcherProvider: DispatcherProvider,
     private val searchWidgetLifecycleDelegate: SearchWidgetLifecycleDelegate,
+    private val widgetUpdater: WidgetUpdater,
+    private val searchBoxWidgetRenderer: SearchBoxWidgetRenderer,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : MainProcessLifecycleObserver, PrivacyConfigCallbackPlugin {
 
@@ -86,16 +88,18 @@ class SearchBoxWidgetAvailability @Inject constructor(
         val receiver = ComponentName(context, SearchBoxWidget::class.java)
         val enable = searchBoxWidgetFeature.self().isEnabled()
         if (enable != isReceiverEnabled()) {
-            val removesPlacedWidgets = !enable && hasPlacedWidgets(receiver)
+            val removedWidgetIds = if (enable) intArrayOf() else placedWidgetIds(receiver)
             val state = if (enable) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             packageManager.setComponentEnabledSetting(receiver, state, PackageManager.DONT_KILL_APP)
-            if (removesPlacedWidgets) {
+            if (removedWidgetIds.isNotEmpty()) {
                 // A disabled receiver no longer gets the removal broadcast, so the removal is reported here.
-                searchWidgetLifecycleDelegate.handleOnWidgetDisabled(SEARCH_BOX_WIDGET_DELETED)
+                searchWidgetLifecycleDelegate.handleOnWidgetDisabled()
+                searchBoxWidgetRenderer.onWidgetsDeleted(removedWidgetIds)
             }
+            widgetUpdater.updateWidgets(context)
         }
     }
 
-    private fun hasPlacedWidgets(receiver: ComponentName): Boolean =
-        context.getSystemService(AppWidgetManager::class.java)?.getAppWidgetIds(receiver)?.isNotEmpty() == true
+    private fun placedWidgetIds(receiver: ComponentName): IntArray =
+        context.getSystemService(AppWidgetManager::class.java)?.getAppWidgetIds(receiver) ?: intArrayOf()
 }

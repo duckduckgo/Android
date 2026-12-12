@@ -80,7 +80,7 @@ class RealDuckChatContextual @Inject constructor(
             return
         }
         if (textSelectionRepository.selections(sourceTabId).value.isNotEmpty()) {
-            showEntryDialog(anchor, sourceTabId, showChatSurface)
+            showEntryDialog(anchor, sourceTabId, askAboutPage = false, showChatSurface)
             return
         }
         if (sourceUrl == null && !duckChatInternal.isContextualMenuAllChatsEnabled()) {
@@ -151,7 +151,7 @@ class RealDuckChatContextual @Inject constructor(
             popup.onMenuItemClicked(askItem) {
                 duckChatPixels.reportContextualAddressBarMenuAskAboutPageSelected()
                 textSelectionRepository.consume(sourceTabId)
-                showEntryDialog(anchor, sourceTabId, onAskAboutPage)
+                showEntryDialog(anchor, sourceTabId, askAboutPage = true, onAskAboutPage)
             }
         }
         if (duckChatInternal.isContextualMenuAllChatsEnabled()) {
@@ -170,6 +170,7 @@ class RealDuckChatContextual @Inject constructor(
     private fun showEntryDialog(
         anchor: View,
         sourceTabId: String,
+        askAboutPage: Boolean,
         onAskAboutPage: () -> Unit,
     ) {
         // Attach the dialog to the host fragment (the one owning the anchor) so it shares the host's
@@ -181,7 +182,7 @@ class RealDuckChatContextual @Inject constructor(
             onAskAboutPage()
             return
         }
-        DuckChatContextualEntryDialog.newInstance(sourceTabId)
+        DuckChatContextualEntryDialog.newInstance(sourceTabId, askAboutPage)
             .show(fragmentManager, DuckChatContextualEntryDialog.TAG)
     }
 

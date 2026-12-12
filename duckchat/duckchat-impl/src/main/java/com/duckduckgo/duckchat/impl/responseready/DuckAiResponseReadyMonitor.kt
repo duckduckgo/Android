@@ -16,6 +16,7 @@
 package com.duckduckgo.duckchat.impl.responseready
 
 import com.duckduckgo.browsermode.api.RegularMode
+import kotlinx.coroutines.channels.ReceiveChannel
 
 interface DuckAiResponseReadyMonitor {
 
@@ -24,12 +25,14 @@ interface DuckAiResponseReadyMonitor {
      *
      * [tabId] is the tab the response was left in.
      * If [chatId] is `null`, the monitor observes the tab's URL and when chat ID appears, hands it to [onChatIdFound].
+     * [signals] are what the page's statuses mean for this response, sent while the user is away. They count only while the tab is open.
      *
      * Only compatible with [RegularMode] tabs.
      */
     suspend fun await(
         tabId: String,
         chatId: String?,
+        signals: ReceiveChannel<PageSignal>,
         settings: ResponseReadyNotificationsSettings,
         onChatIdFound: suspend (String) -> Unit,
     ): WaitResult
