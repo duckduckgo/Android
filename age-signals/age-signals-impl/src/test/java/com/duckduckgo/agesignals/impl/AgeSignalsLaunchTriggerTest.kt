@@ -42,6 +42,7 @@ import com.google.android.play.agesignals.AgeSignalsAccessResult
 import com.google.android.play.agesignals.AgeSignalsManager
 import com.google.android.play.agesignals.AgeSignalsResult
 import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
+import com.google.android.play.agesignals.model.AgeRangeSource
 import com.google.android.play.agesignals.model.AgeSignalsStatus
 import com.google.android.play.agesignals.model.ApplicableAgeFeature
 import com.google.android.play.agesignals.testing.FakeAgeSignalsManager
@@ -182,7 +183,7 @@ class AgeSignalsLaunchTriggerTest {
 
     @Test
     fun whenANonFinalOutcomeIsStoredThenTheCheckRuns() = runTest {
-        listOf(VerificationRequired, UnknownStatus).forEach { outcome ->
+        listOf(VerificationRequired, UnknownStatus, AgeSignalsOutcome.NoSignal).forEach { outcome ->
             val checker = FakeChecker()
             store.record(outcome)
 
@@ -336,7 +337,7 @@ class AgeSignalsLaunchTriggerTest {
 
     @Test
     fun whenTheCheckerRunsOutsideTheLaunchTriggerThenNoPixelFires() = runTest {
-        val realChecker = RealAgeSignalsChecker({ sharedManager() }, store)
+        val realChecker = RealAgeSignalsChecker({ sharedManager() }, store, { true })
 
         val outcome = realChecker.check { mock<Activity>() }
 
@@ -349,7 +350,7 @@ class AgeSignalsLaunchTriggerTest {
             ApplicableAgeFeaturesResult.builder().setFeatures(setOf(ApplicableAgeFeature.MANDATORY_SHARING)).build(),
         )
         setNextAgeSignalsAccessResult(AgeSignalsAccessResult.builder().setAgeSignalsStatus(AgeSignalsStatus.SHARED).build())
-        setNextAgeSignalsResult(AgeSignalsResult.builder().build())
+        setNextAgeSignalsResult(AgeSignalsResult.builder().setAgeRangeSource(AgeRangeSource.TIER_A).build())
     }
 
     @Test

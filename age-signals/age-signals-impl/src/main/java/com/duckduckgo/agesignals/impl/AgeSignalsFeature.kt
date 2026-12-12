@@ -28,4 +28,8 @@ import com.duckduckgo.feature.toggles.api.Toggle.DefaultFeatureValue
 interface AgeSignalsFeature {
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun self(): Toggle
+
+    /** When disabled, the check skips requestAgeSignalsAccess, so Play can never show its consent screen. */
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun requestAccess(): Toggle
 }

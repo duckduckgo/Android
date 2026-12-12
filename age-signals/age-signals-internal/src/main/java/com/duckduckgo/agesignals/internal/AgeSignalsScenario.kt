@@ -29,6 +29,7 @@ import com.google.android.play.agesignals.AgeSignalsAccessResult
 import com.google.android.play.agesignals.AgeSignalsException
 import com.google.android.play.agesignals.AgeSignalsResult
 import com.google.android.play.agesignals.ApplicableAgeFeaturesResult
+import com.google.android.play.agesignals.model.AgeRangeSource
 import com.google.android.play.agesignals.model.AgeSignalsStatus
 import com.google.android.play.agesignals.model.ApplicableAgeFeature
 import com.google.android.play.agesignals.testing.FakeAgeSignalsManager
@@ -37,6 +38,7 @@ internal data class FakeResponses(
     val mandatorySharing: Boolean = true,
     val accessStatus: Int = AgeSignalsStatus.SHARED,
     val failure: Pair<Step, AgeSignalsError>? = null,
+    val emptySignals: Boolean = false,
 )
 
 internal enum class AgeSignalsScenario(@StringRes val title: Int, val fake: FakeResponses?) {
@@ -45,6 +47,7 @@ internal enum class AgeSignalsScenario(@StringRes val title: Int, val fake: Fake
     NOT_SHARED(R.string.ageSignalsScenarioNotShared, FakeResponses(accessStatus = AgeSignalsStatus.NOT_SHARED)),
     VERIFICATION_REQUIRED(R.string.ageSignalsScenarioVerificationRequired, FakeResponses(accessStatus = AgeSignalsStatus.VERIFICATION_REQUIRED)),
     SHARED(R.string.ageSignalsScenarioShared, FakeResponses()),
+    SHARED_EMPTY_RESULT(R.string.ageSignalsScenarioSharedEmptyResult, FakeResponses(emptySignals = true)),
     UNKNOWN_STATUS(R.string.ageSignalsScenarioUnknownStatus, FakeResponses(accessStatus = AgeSignalsStatus.UNSPECIFIED)),
     APP_NOT_OWNED_AT_FEATURES(R.string.ageSignalsScenarioAppNotOwnedAtFeatures, FakeResponses(failure = APPLICABLE_FEATURES to APP_NOT_OWNED)),
     NETWORK_ERROR_AT_FEATURES(R.string.ageSignalsScenarioNetworkErrorAtFeatures, FakeResponses(failure = APPLICABLE_FEATURES to NETWORK_ERROR)),
@@ -77,7 +80,8 @@ internal fun FakeResponses.toFakeManager(): FakeAgeSignalsManager = FakeAgeSigna
     if (checkFailure != null) {
         setNextAgeSignalsException(checkFailure)
     } else {
-        setNextAgeSignalsResult(AgeSignalsResult.builder().build())
+        val source = if (emptySignals) null else AgeRangeSource.TIER_A
+        setNextAgeSignalsResult(AgeSignalsResult.builder().setAgeRangeSource(source).build())
     }
 }
 
