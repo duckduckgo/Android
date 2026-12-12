@@ -23,8 +23,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.browser.remotemessage.CommandActionMapper
-import com.duckduckgo.app.cta.db.DismissedCtaDao
-import com.duckduckgo.app.cta.model.CtaId
 import com.duckduckgo.app.cta.ui.CtaViewModel
 import com.duckduckgo.app.generalsettings.showonapplaunch.rmf.AfterIdleMessageTriggerProvider
 import com.duckduckgo.app.settings.db.SettingsDataStore
@@ -79,7 +77,6 @@ class NewTabPageViewModel @AssistedInject constructor(
     private val savedSitesRepository: SavedSitesRepository,
     private val syncEngine: SyncEngine,
     private val commandActionMapper: CommandActionMapper,
-    private val dismissedCtaDao: DismissedCtaDao,
     private val settingsDataStore: SettingsDataStore,
     private val lowPriorityMessagingModel: LowPriorityMessagingModel,
     private val appTrackingProtection: AppTrackingProtection,
@@ -232,8 +229,7 @@ class NewTabPageViewModel @AssistedInject constructor(
     // https://app.asana.com/0/1157893581871903/1207769731595075/f
     private suspend fun isHomeOnboardingComplete(): Boolean {
         return ctaViewModel.areBubbleDaxDialogsCompleted() ||
-            settingsDataStore.hideTips ||
-            dismissedCtaDao.exists(CtaId.ADD_WIDGET)
+            settingsDataStore.hideTips
     }
 
     fun onMessageShown() {
