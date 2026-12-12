@@ -1044,4 +1044,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Il certificato di questo server non è valido. Potresti collegarti a un server che finge di essere <b>%1$s</b> e che potrebbe mettere a rischio le tue informazioni riservate.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Forse cercavi <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Questa pagina sta impiegando troppo tempo per caricarsi.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Aggiungi una scorciatoia per YouTube senza annunci</string>
+    <string name="youTubeShortcutPromptDescription">La nostra scorciatoia nella schermata Home ti porta direttamente su YouTube per guardarlo senza annunci con DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Aggiungi scorciatoia alla schermata Home</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">No, grazie</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Stanco degli annunci su YouTube?</string>
+    <string name="youTubeShortcutNotificationDescription">Aggiungi una scorciatoia alla schermata Home per guardare YouTube senza annunci con DuckDuckGo.</string>
 </resources>

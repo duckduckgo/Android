@@ -1080,4 +1080,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Certifikát pre tento server je neplatný. Možno sa pripájaš k serveru, ktorý predstiera, že je <b>%1$s</b>, čo by mohlo ohroziť tvoje dôverné údaje.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Nemal/-a si na mysli <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Táto stránka sa načítava príliš dlho.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Pridaj si skratku na YouTube bez reklám</string>
+    <string name="youTubeShortcutPromptDescription">Naša skratka na úvodnej obrazovke ťa presmeruje priamo na YouTube, kde môžeš sledovať videá bez reklám v DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Pridať skratku na úvodnú obrazovku</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Nie, ďakujem</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Už ťa nebavia reklamy na YouTube?</string>
+    <string name="youTubeShortcutNotificationDescription">Pridaj si skratku na úvodnú obrazovku a sleduj YouTube bez reklám v DuckDuckGo.</string>
 </resources>
