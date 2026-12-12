@@ -28,8 +28,12 @@ import com.google.android.play.agesignals.AgeSharingConsentWrapperActivity
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import logcat.LogPriority.WARN
+import logcat.asLog
+import logcat.logcat
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -54,7 +58,7 @@ class AgeSignalsLaunchTrigger @Inject constructor(
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
         if (savedInstanceState == null && activity.javaClass.name == CONSENT_ACTIVITY) {
-            appCoroutineScope.launch {
+            launchGuarded {
                 store.recordPromptShown()
                 pixels.firePromptShown()
             }
@@ -65,12 +69,26 @@ class AgeSignalsLaunchTrigger @Inject constructor(
         resumedActivity = WeakReference(activity)
 
         if (launched.compareAndSet(false, true)) {
-            appCoroutineScope.launch(dispatchers.io()) {
-                if (customTabDetector.isCustomTab()) return@launch
-                if (!feature.self().isEnabled()) return@launch
-                if (!AgeSignalsRecheckPolicy.shouldCheck(store.lastOutcome(), store.lastFailure(), timeProvider.currentTimeMillis())) return@launch
+            launchGuarded {
+                if (customTabDetector.isCustomTab()) return@launchGuarded
+                if (!feature.self().isEnabled()) return@launchGuarded
+                if (!AgeSignalsRecheckPolicy.shouldCheck(store.lastOutcome(), store.lastFailure(), timeProvider.currentTimeMillis())) {
+                    return@launchGuarded
+                }
                 val outcome = checker.check { resumedActivity.get() }
                 pixels.fireCheck(outcome)
+            }
+        }
+    }
+
+    private fun launchGuarded(block: suspend () -> Unit) {
+        appCoroutineScope.launch(dispatchers.io()) {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(WARN) { "Age signals: launch work failed: ${e.asLog()}" }
             }
         }
     }
