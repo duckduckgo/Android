@@ -20,6 +20,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.Base64
 import androidx.core.graphics.scale
@@ -27,6 +28,7 @@ import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import java.nio.ByteBuffer
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.math.max
@@ -88,8 +90,11 @@ class ImageAttachmentProcessor @Inject constructor(
     }
 
     private fun decodeBitmap(sampleSize: Int, open: () -> InputStream?): Bitmap? = runCatching {
-        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        open()?.use { BitmapFactory.decodeStream(it, null, options) }
+        val bytes = open()?.use { it.readBytes() } ?: return null
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, _, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            if (sampleSize > 1) decoder.setTargetSampleSize(sampleSize)
+        }
     }.getOrNull()
 
     private fun resizeIfNeeded(bitmap: Bitmap, maxDimension: Int): Bitmap {

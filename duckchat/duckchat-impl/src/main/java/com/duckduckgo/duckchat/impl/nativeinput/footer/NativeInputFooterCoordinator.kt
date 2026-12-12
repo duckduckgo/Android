@@ -58,8 +58,8 @@ class NativeInputFooterCoordinator @Inject constructor(
 
         emitAll(
             combine(footers.map { it.footer.state }) { states ->
+                val visible = applyErrorRules(states.indices.filter { states[it].visible }, states, footers)
                 // A category shows only its highest priority visible footer; footers without one all show.
-                val visible = states.indices.filter { states[it].visible }
                 val shown = (
                     visible.filter { footers[it].category == null } +
                         visible.filter { footers[it].category != null }
@@ -74,5 +74,24 @@ class NativeInputFooterCoordinator @Inject constructor(
                 )
             },
         )
+    }
+
+    /**
+     * At most one error shows. A persistent error shows alone, unless a Required footer blocks the composer, which it then waits behind.
+     * A temporary error stacks under the Required footers and replaces the rest.
+     */
+    private fun applyErrorRules(
+        visible: List<Int>,
+        states: Array<NativeInputFooterState>,
+        footers: List<Entry>,
+    ): List<Int> {
+        val errors = visible.filter { states[it].type.isError }
+        val error = errors.minByOrNull { footers[it].priority } ?: return visible
+        val others = visible - errors.toSet()
+        return when (states[error].type) {
+            FooterType.PERSISTENT_ERROR ->
+                if (others.any { states[it].type == FooterType.REQUIRED && states[it].blocksComposer }) others else listOf(error)
+            else -> others.filter { states[it].type == FooterType.REQUIRED } + error
+        }
     }
 }

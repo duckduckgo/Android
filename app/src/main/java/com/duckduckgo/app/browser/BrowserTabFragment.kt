@@ -173,6 +173,7 @@ import com.duckduckgo.app.browser.navigation.bar.BrowserNavigationBarViewIntegra
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarObserver
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarView
 import com.duckduckgo.app.browser.newtab.TabNextStepsState
+import com.duckduckgo.app.browser.omnibar.DuckAiBackButtonFeature
 import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.Omnibar.FindInPageListener
 import com.duckduckgo.app.browser.omnibar.Omnibar.ItemPressedListener
@@ -809,6 +810,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var swipeUpNewChatFeature: SwipeUpNewChatFeature
+
+    @Inject
+    lateinit var duckAiBackButtonFeature: DuckAiBackButtonFeature
 
     @Inject
     lateinit var nativeInputStateProvider: NativeInputStateProvider
@@ -1501,6 +1505,7 @@ class BrowserTabFragment :
             tabs = viewModel.tabs,
             currentTabUrl = viewModel.siteLiveData.asFlow().map { it?.url },
             query = query,
+            onSearchResultsPage = viewModel.isOnSearchResultsPage(),
             initialInputMode = viewModel.consumeInitialInputMode(),
             launch = launch,
             textSelection = textSelection,
@@ -5587,6 +5592,12 @@ class BrowserTabFragment :
         // During the locked Duck.ai onboarding demo, don't navigate within the app — returning false
         // lets BrowserActivity exit (close the app). The user progresses by tapping the fire button.
         if (viewModel.isOmnibarLockedForOnboarding()) return false
+        if (isInDuckAiMode() && !voiceActiveOnThisTab && duckAiBackButtonFeature.self().isEnabled()) {
+            browserActivity?.let {
+                it.openSearchNewTabPage()
+                return true
+            }
+        }
         if (nativeInputManager.hideNativeInput()) {
             viewModel.onBackInteraction()
             return true
@@ -7013,7 +7024,6 @@ class BrowserTabFragment :
     }
 
     override fun continueDownload(pendingFileDownload: PendingFileDownload) {
-        logcat(INFO) { "Continuing to download ${pendingFileDownload.url}" }
         viewModel.download(pendingFileDownload)
     }
 

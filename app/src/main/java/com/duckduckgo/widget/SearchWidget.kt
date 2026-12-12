@@ -50,6 +50,9 @@ open class SearchWidget(
     lateinit var searchWidgetLifecycleDelegate: SearchWidgetLifecycleDelegate
 
     @Inject
+    lateinit var searchBoxWidgetRenderer: SearchBoxWidgetRenderer
+
+    @Inject
     @AppCoroutineScope
     lateinit var appCoroutineScope: CoroutineScope
 
@@ -104,19 +107,23 @@ open class SearchWidget(
     ) {
         logcat { "SearchWidget updateAppWidget called for widget id = $appWidgetId" }
 
-        val views = RemoteViews(context.packageName, layoutId)
-        views.setOnClickPendingIntent(R.id.widgetContainer, buildPendingIntent(context))
-
         appCoroutineScope.launch {
-            searchWidgetConfigurator.populateRemoteViews(
-                context = context,
-                remoteViews = views,
-                variant = SearchWidgetVariant.SEARCH,
-                widgetTheme = widgetTheme,
-            )
+            val views = searchBoxWidgetRenderer.renderIfEligible(context, appWidgetManager, appWidgetId) ?: classicViews(context)
             appWidgetManager.updateAppWidget(appWidgetId, views)
             logcat { "SearchWidget updateAppWidget completed for widget id = $appWidgetId" }
         }
+    }
+
+    private suspend fun classicViews(context: Context): RemoteViews {
+        val views = RemoteViews(context.packageName, layoutId)
+        views.setOnClickPendingIntent(R.id.widgetContainer, buildPendingIntent(context))
+        searchWidgetConfigurator.populateRemoteViews(
+            context = context,
+            remoteViews = views,
+            variant = SearchWidgetVariant.SEARCH,
+            widgetTheme = widgetTheme,
+        )
+        return views
     }
 
     private fun buildPendingIntent(context: Context): PendingIntent {
@@ -127,6 +134,14 @@ open class SearchWidget(
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+    }
+
+    override fun onDeleted(
+        context: Context,
+        appWidgetIds: IntArray,
+    ) {
+        appCoroutineScope.launch { searchBoxWidgetRenderer.onWidgetsDeleted(appWidgetIds) }
+        super.onDeleted(context, appWidgetIds)
     }
 
     override fun onDisabled(context: Context?) {

@@ -22,11 +22,13 @@ import com.duckduckgo.downloads.impl.DataUriParser.ParseResult.Invalid
 import com.duckduckgo.downloads.impl.DataUriParser.ParseResult.ParsedDataUri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import java.lang.management.ManagementFactory
 
 @RunWith(AndroidJUnit4::class)
 class DataUriParserTest {
@@ -159,5 +161,68 @@ class DataUriParserTest {
     fun whenFileNameProvidedThenParseDataUriWithProvidedFileName() {
         val parseResult = testee.generate("data:text/plain;base64,77u/VGhpcyBjb252ZXJz", fileName = "file_name") as ParsedDataUri
         assertEquals("file_name.txt", parseResult.filename.toString())
+    }
+
+    @Test
+    fun whenDataUriIsLargeThenGenerateFilenameDetectsFileTypeFromStartOfPayload() {
+        val url = "data:text/plain;base64,iVBORw0KGgo" + "A".repeat(20 * 1024 * 1024)
+        assertEquals("large_file.png", testee.generateFilename(url, fileName = "large_file").toString())
+    }
+
+    @Test
+    fun whenDataUriIsLargeThenGenerateFilenameDoesNotCopyThePayload() {
+        val payloadBytes = 20L * 1024 * 1024
+        val url = "data:text/plain;base64,iVBORw0KGgo" + "A".repeat(payloadBytes.toInt())
+        testee.generateFilename("data:text/plain;base64,iVBORw0KGgo", fileName = "warm_up")
+
+        val generateFilenameBytes = allocatedBytes { testee.generateFilename(url, fileName = "large_file") }
+        val generateBytes = allocatedBytes { testee.generate(url, fileName = "large_file") }
+
+        assertTrue("generate copies the payload: $generateBytes bytes", generateBytes >= payloadBytes)
+        assertTrue("generateFilename allocated $generateFilenameBytes bytes", generateFilenameBytes < payloadBytes / 20)
+    }
+
+    private fun allocatedBytes(block: () -> Unit): Long {
+        val threads = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        val threadId = Thread.currentThread().id
+        val before = threads.getThreadAllocatedBytes(threadId)
+        block()
+        return threads.getThreadAllocatedBytes(threadId) - before
+    }
+
+    @Test
+    fun whenDataUriIsInvalidThenGenerateFilenameReturnsNull() {
+        assertNull(testee.generateFilename("AAAA"))
+        assertNull(testee.generateFilename("data:,"))
+        assertNull(testee.generateFilename("data:image/png;base64,"))
+    }
+
+    @Test
+    fun whenDataUriIsValidThenGenerateFilenameMatchesGenerate() {
+        listOf(
+            "data:image/png;base64,AAAA",
+            "data:image/jpeg;base64,AAAA",
+            "data:image/foo;base64,AAAA",
+            "data:,AAAA",
+            "data:text/plain;base64,AAAA",
+            "data:text/plain;base64,iVBORw0KGgo",
+            "data:text/plain;base64,R0lGODlhAAXQAocAAP",
+            "data:text/plain;base64,RUJQVlA4WAo",
+            "data:application/octet-stream;base64,JVBERi0xLjMKJeL",
+            "data:text/plain;charset=utf-8;base64,77u/VGhpcyBjb252ZXJz",
+            "data:text/plain;base64,iVBO",
+        ).forEach { url ->
+            val parsed = testee.generate(url, fileName = "name") as ParsedDataUri
+            assertEquals(url, parsed.filename, testee.generateFilename(url, fileName = "name"))
+        }
+    }
+
+    @Test
+    fun whenDataUriIsValidThenGenerateReturnsPayloadAfterFirstComma() {
+        val parsed = testee.generate("data:text/plain;base64,QUJD,REVG") as ParsedDataUri
+        assertEquals("QUJD,REVG", parsed.data)
+        assertEquals("text/plain", parsed.mimeType)
+        assertEquals("text", parsed.fileTypeGeneral)
+        assertEquals("plain", parsed.fileTypeSpecific)
     }
 }

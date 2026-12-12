@@ -27,12 +27,16 @@ class SearchWidgetLifecycleDelegate @Inject constructor(
 ) {
 
     fun handleOnWidgetEnabled(widgetSpecificAddedPixel: AppPixelName) {
-        homeScreenWidgetLifecycle.onWidgetEnabled()
+        handleOnWidgetEnabled()
         pixel.fire(widgetSpecificAddedPixel)
     }
 
     fun handleOnWidgetDisabled(widgetSpecificDeletedPixel: AppPixelName) {
-        homeScreenWidgetLifecycle.onWidgetDisabled()
+        handleOnWidgetDisabled()
         pixel.fire(widgetSpecificDeletedPixel)
     }
+
+    fun handleOnWidgetEnabled() = homeScreenWidgetLifecycle.onWidgetEnabled()
+
+    fun handleOnWidgetDisabled() = homeScreenWidgetLifecycle.onWidgetDisabled()
 }
