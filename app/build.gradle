@@ -520,6 +520,7 @@ dependencies {
     fdroidImplementation project(':persistent-storage-dummy-impl')
     fdroidImplementation project(':subscriptions-dummy-impl')
 
+    internalImplementation project(':age-signals-impl')
     internalImplementation project(':anrs-internal')
     internalImplementation project(':attributed-metrics-internal')
     internalImplementation project(':autofill-internal')
@@ -545,6 +546,7 @@ dependencies {
         because 'it backs the internal-flavor PageLoadTracer; other flavors bind a no-op instead'
     }
 
+    playImplementation project(':age-signals-impl')
     playImplementation project(':credential-exchange-impl')
     playImplementation project(':persistent-storage-impl')
     playImplementation project(':subscriptions-impl')
