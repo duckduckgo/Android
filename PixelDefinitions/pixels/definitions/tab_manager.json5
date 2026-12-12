@@ -36,5 +36,27 @@
         "triggers": ["user_interaction"],
         "suffixes": ["first_daily_count", "form_factor"],
         "parameters": ["appVersion"]
+    },
+    "m_tab_manager_long_press": {
+        "description": "User long-presses a tab in the tab switcher and lets go of it, without dragging, with the menu of actions for that tab open",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": [["form_factor"], ["first_daily_count", "form_factor"]],
+        "parameters": ["appVersion", "browserMode"]
+    },
+    "m_tab_manager_long_press_menu_item_clicked": {
+        "description": "User taps a row in the menu shown by long-pressing a tab in the tab switcher",
+        "owners": ["YoussefKeyrouz"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "action",
+                "type": "string",
+                "description": "The row the user tapped",
+                "enum": ["share", "bookmark", "select", "close", "close_others"]
+            }
+        ]
     }
 }

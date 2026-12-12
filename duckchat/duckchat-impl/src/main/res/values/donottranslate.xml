@@ -36,20 +36,6 @@
     <string name="duckAiRespondingNotificationTitle">Duck.ai is responding…</string>
     <string name="duckAiRespondingNotificationChannelName">Duck.ai responses in progress</string>
 
-    <!-- Duck.ai pasted text -->
-    <string name="duckAiPastedTextRemoveContentDescription">Remove pasted text</string>
-    <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Edit Text</string>
-    <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Pasted Text</string>
-    <string name="duckAiPastedTextCounter" instruction="Character counter. First placeholder is the characters used, second is the maximum allowed">%1$d/%2$d</string>
-    <plurals name="duckAiPastedTextOverLimit" instruction="Counter in the pasted text sheet when the whole message is too long. First placeholder is the pasted text's character count, second is how many characters the whole message is over the limit">
-        <item quantity="one">%1$d character — Message is %2$d over the limit.</item>
-        <item quantity="other">%1$d characters — Message is %2$d over the limit.</item>
-    </plurals>
-    <plurals name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. Placeholder is how many characters the message is over the limit">
-        <item quantity="one">%1$d character over the limit, including pasted text and files.</item>
-        <item quantity="other">%1$d characters over the limit, including pasted text and files.</item>
-    </plurals>
-
     <!-- Duck.ai client tool permission prompt -->
     <string name="duckAiClientToolPromptAllowInChat">Allow in This Chat</string>
     <string name="duckAiClientToolPromptDontAllow">Don’t Allow</string>
@@ -111,6 +97,13 @@
 
     <!-- Content description for the circled-plus button that opens the merged attach and tools menu -->
     <string name="duckChatAddButtonContentDescription">Add</string>
+    <!-- Footer error when an attached file is over the size limit; the placeholder is the limit in MB -->
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">This file is too large. The maximum file size is %1$dMB.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">You can only add %1$d files per conversation.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">One of the files added has more pages than we support. Please add files with %1$d pages or fewer.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">The added files exceed the total size limit of %1$dMB.</string>
+    <!-- Temporary footer error when the current page could not be read and attached as context -->
+    <string name="duckChatPageContextUnreadable">This page can\'t be read. Try adding it again.</string>
     <string name="duckChatImageAttachmentLoadingContentDescription" instruction="Describes a placeholder for an image still downloading into the Duck.ai input">Loading image</string>
     <string name="duckChatImageAttachmentFailedFooterMessage" instruction="Shown under the Duck.ai input when the image a new chat was opened with could not be downloaded">Couldn’t attach image</string>
 

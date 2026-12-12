@@ -60,15 +60,21 @@ class FileAttachmentsContainerView @JvmOverloads constructor(
 
     fun getAttachments(): List<FileAttachment> = attachments.toList()
 
-    fun updateOversizedFiles(oversizedFileIds: Set<String>) {
+    /** Files in [atFaultFileIds] can't be sent and turn red; [oversizedFileIds] also show their size. */
+    fun updateFilesAtFault(
+        atFaultFileIds: Set<String>,
+        oversizedFileIds: Set<String>,
+    ) {
         attachments.forEachIndexed { index, attachment ->
-            val oversized = attachment.id in oversizedFileIds
             val itemView = getChildAt(index)
-            itemView.setBackgroundResource(
-                if (oversized) R.drawable.background_file_attachment_chip_error else R.drawable.background_image_attachment_chip,
-            )
+            val background = if (attachment.id in atFaultFileIds) {
+                R.drawable.background_file_attachment_chip_error
+            } else {
+                R.drawable.background_image_attachment_chip
+            }
+            itemView.setBackgroundResource(background)
             itemView.findViewById<DaxTextView>(R.id.fileSize).apply {
-                isVisible = oversized
+                isVisible = attachment.id in oversizedFileIds
                 setTextColor(context.getColorFromAttr(CommonR.attr.daxColorDestructive))
             }
         }
