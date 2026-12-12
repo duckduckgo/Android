@@ -23,7 +23,6 @@ import com.duckduckgo.app.anrs.store.UncaughtExceptionDao
 import com.duckduckgo.app.statistics.api.OfflinePixel
 import com.duckduckgo.app.statistics.api.PixelSender
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
-import com.duckduckgo.browser.api.WebViewVersionProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.verifiedinstallation.IsVerifiedPlayStoreInstall
 import dev.zacsweers.metro.ContributesIntoSet
@@ -35,7 +34,6 @@ import javax.inject.Inject
 class CrashOfflinePixelSender @Inject constructor(
     private val uncaughtExceptionDao: UncaughtExceptionDao,
     private val pixelSender: PixelSender,
-    private val webViewVersionProvider: WebViewVersionProvider,
     private val isVerifiedPlayStoreInstall: IsVerifiedPlayStoreInstall,
 ) : OfflinePixel {
     override fun send(): Completable {
@@ -54,7 +52,7 @@ class CrashOfflinePixelSender @Inject constructor(
                         EXCEPTION_STACK_TRACE to ss,
                         EXCEPTION_APP_VERSION to exception.version,
                         EXCEPTION_TIMESTAMP to exception.timestamp,
-                        EXCEPTION_WEBVIEW_VERSION to webViewVersionProvider.getFullVersion(),
+                        EXCEPTION_WEBVIEW_VERSION to exception.webView,
                         EXCEPTION_CUSTOM_TAB to exception.customTab.toString(),
                     )
 
