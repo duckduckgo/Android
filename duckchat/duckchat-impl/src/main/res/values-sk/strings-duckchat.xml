@@ -312,10 +312,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Odstrániť súbor</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Do jednej konverzácie môžeš pripojiť iba %1$d súborov.</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Súbor presahuje maximálnu veľkosť %1$d MB.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Jeden z priložených súborov má viac strán ako podporujeme. Nahraj súbory s maximálne %1$d stránkami.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Pripojené súbory presahujú celkový limit veľkosti %1$d MB.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Do jednej konverzácie môžeš pridať iba %1$d súborov.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Tento súbor je príliš veľký. Maximálna veľkosť súboru je %1$d MB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">Jeden z pridaných súborov má viac strán, ako podporujeme. Pridaj súbory s maximálne %1$d stranami.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">Pridané súbory presahujú celkový limit veľkosti %1$dMB.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Túto stránku nie je možné prečítať. Skús to pridať znova.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Nahraj súbor</string>
 
     <!-- Options button -->

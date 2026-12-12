@@ -138,14 +138,6 @@ class AttachmentViewModelTest {
             .thenReturn("Total file size limit exceeded")
         whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceededError, 10))
             .thenReturn("Total file size limit exceeded")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentLimitPerConversation, 2))
-            .thenReturn("Translated file conversation limit")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooLarge, 5))
-            .thenReturn("Translated file too large")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTooManyPages, 5))
-            .thenReturn("Translated too many pages")
-        whenever(it.getString(com.duckduckgo.duckchat.impl.R.string.duckChatFileAttachmentTotalSizeLimitExceeded, 5))
-            .thenReturn("Translated total size exceeded")
     }
 
     private val duckChatPixels: DuckChatPixels = mock()
@@ -833,24 +825,6 @@ class AttachmentViewModelTest {
         errorStore.shown(errorScope).test {
             assertEquals("Selection limit reached", awaitItem()?.message)
         }
-    }
-
-    @Test
-    fun whenErrorFooterIsOffThenFileErrorsUseTheTranslatedCopy() = runTest {
-        errorFooterEnabled.value = false
-        val maxBytes = 5L * 1024 * 1024
-        val limits = FileLimits(maxPerConversation = 2, maxFileSizeBytes = maxBytes, maxTotalFileSizeBytes = maxBytes, maxPagesPerFile = 5)
-        modelStateFlow.value = ModelState(attachmentLimits = AttachmentLimits(files = limits))
-        selectDuckAiTab()
-        advanceUntilIdle()
-        limitsHandler.addConversationFilesSent(2)
-        addFiles(aFileAttachment(sizeBytes = maxBytes + 1, pageCount = 6))
-
-        val state = viewModel.attachmentState.value
-        assertEquals("Translated file conversation limit", state.fileLimitError)
-        assertEquals("Translated file too large", state.fileSizeError)
-        assertEquals("Translated too many pages", state.filePageCountError)
-        assertEquals("Translated total size exceeded", state.fileTotalSizeError)
     }
 
     @Test
