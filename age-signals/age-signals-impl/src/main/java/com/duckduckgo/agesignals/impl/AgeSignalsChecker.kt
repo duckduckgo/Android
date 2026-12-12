@@ -19,8 +19,8 @@ package com.duckduckgo.agesignals.impl
 import android.app.Activity
 import android.content.Context
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NoSignal
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotApplicable
-import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotShared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -93,7 +93,7 @@ object AgeSignalsFlow {
      * Each Play call fails with a timeout after 60 seconds, except the access request, which waits for as long as the user
      * takes to answer Play's consent screen. Any other exception becomes a failure with an unknown error.
      *
-     * The signals check counts as [Shared] only when its result carries a signal, and as [NotShared] when it is empty.
+     * The signals check counts as [Shared] only when its result carries a signal, and as [NoSignal], which retries, when it is empty.
      * Without [requestAccess], the access step is skipped and the signals check runs directly.
      */
     suspend fun run(
@@ -117,7 +117,7 @@ object AgeSignalsFlow {
 
             step = Step.CHECK_SIGNALS
             val signals = manager.checkAgeSignals(AgeSignalsRequest.builder().build()).awaitOrTimeout()
-            if (AgeSignalsParser.hasSignal(signals)) Shared else NotShared
+            if (AgeSignalsParser.hasSignal(signals)) Shared else NoSignal
         } catch (e: AgeSignalsException) {
             AgeSignalsParser.parseFailure(step, e)
         } catch (e: TimeoutCancellationException) {

@@ -194,7 +194,7 @@ class AgeSignalsLaunchTriggerTest {
 
     @Test
     fun whenANonFinalOutcomeIsStoredThenTheCheckRuns() = runTest {
-        listOf(VerificationRequired, UnknownStatus).forEach { outcome ->
+        listOf(VerificationRequired, UnknownStatus, AgeSignalsOutcome.NoSignal).forEach { outcome ->
             val checker = FakeChecker()
             store.record(outcome)
 
