@@ -944,6 +944,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Δοκιμάστε τη μικροεφαρμογή μας για την Αρχική οθόνη.</string>
     <string name="preOnboardingWidgetPromptBody">Προσθέστε τη μικροεφαρμογή αναζήτησής μας στην Αρχική οθόνη σας για γρήγορη και εύκολη πρόσβαση.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Προσθέστε τη μικροεφαρμογή Αναζήτηση και Duck.ai στην Αρχική οθόνη σας για γρήγορη και εύκολη πρόσβαση.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Προσθήκη μικροεφαρμογής</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Παράλειψη</string>
 

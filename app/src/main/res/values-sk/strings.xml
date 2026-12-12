@@ -980,6 +980,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Vyskúšaj našu miniaplikáciu na úvodnú obrazovku.</string>
     <string name="preOnboardingWidgetPromptBody">Na rýchly a jednoduchý prístup si pridajte miniaplikáciu vyhľadávania na úvodnú obrazovku.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Na rýchly a jednoduchý prístup si pridaj na úvodnú obrazovku našu miniaplikáciu Vyhľadávania a Duck.ai.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Pridať miniaplikáciu</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Preskočiť</string>
 
