@@ -521,6 +521,7 @@ dependencies {
     fdroidImplementation project(':subscriptions-dummy-impl')
 
     internalImplementation project(':age-signals-impl')
+    internalImplementation project(':age-signals-internal')
     internalImplementation project(':anrs-internal')
     internalImplementation project(':attributed-metrics-internal')
     internalImplementation project(':autofill-internal')

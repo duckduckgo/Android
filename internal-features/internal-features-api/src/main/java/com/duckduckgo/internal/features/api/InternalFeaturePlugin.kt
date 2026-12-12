@@ -52,5 +52,8 @@ interface InternalFeaturePlugin {
         const val ATTRIBUTED_METRICS_SETTINGS_PRIO_KEY = 1_200
         const val ONBOARDING_DEV_SETTINGS_PRIO_KEY = 1_300
         const val MODAL_COORDINATOR_DEV_SETTINGS_PRIO_KEY = 1_400
+
+        /** Position of the Age Signals dev settings entry in the internal settings list. */
+        const val AGE_SIGNALS_SETTINGS_PRIO_KEY = 1_500
     }
 }
