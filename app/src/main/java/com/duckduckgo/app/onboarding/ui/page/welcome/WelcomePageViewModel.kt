@@ -635,7 +635,7 @@ class WelcomePageViewModel @Inject constructor(
             NewUserOnboardingActivityDialog.AiComparisonChart,
             is NewUserOnboardingActivityDialog.SegmentedComparisonChart,
             NewUserOnboardingActivityDialog.DownloadReason,
-            NewUserOnboardingActivityDialog.WidgetPrompt,
+            is NewUserOnboardingActivityDialog.WidgetPrompt,
             NewUserOnboardingActivityDialog.ImportPasswords,
             is NewUserOnboardingActivityDialog.ImportComplete,
             is NewUserOnboardingActivityDialog.AddressBarPosition,
