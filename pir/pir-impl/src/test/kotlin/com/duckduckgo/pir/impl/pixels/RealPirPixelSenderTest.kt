@@ -407,7 +407,7 @@ class RealPirPixelSenderTest {
         testee.reportEmailConfirmationLinkFetched(
             brokerUrl = "https://broker.com",
             brokerVersion = "2.0",
-            linkAgeMs = 60000L,
+            linkAgeMs = 305_540L,
         )
 
         val paramsCaptor = argumentCaptor<Map<String, String>>()
@@ -421,7 +421,8 @@ class RealPirPixelSenderTest {
         val params = paramsCaptor.firstValue
         assert(params["data_broker"] == "https://broker.com")
         assert(params["broker_version"] == "2.0")
-        assert(params["link_age_ms"] == "60000")
+        assert(params["link_age_bucket"] == "under_10m")
+        assert("link_age_ms" !in params)
     }
 
     @Test

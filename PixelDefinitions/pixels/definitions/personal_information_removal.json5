@@ -1896,9 +1896,10 @@
                 "type": "string"
             },
             {
-                "key": "link_age_ms",
-                "description": "Time from when the link is received on BE till it's retrieved on the client (in milliseconds)",
-                "type": "number"
+                "key": "link_age_bucket",
+                "description": "Bucketed time from when the link is received on BE till it's retrieved on the client. Negative ages from clock skew count as under_10m.",
+                "type": "string",
+                "enum": ["under_10m", "10m_to_1h", "1h_to_8h", "over_8h"]
             }
         ]
     },

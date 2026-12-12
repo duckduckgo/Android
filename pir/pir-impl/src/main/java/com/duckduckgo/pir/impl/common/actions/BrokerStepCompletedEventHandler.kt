@@ -44,6 +44,7 @@ import com.duckduckgo.pir.impl.pixels.PirStage
 import com.duckduckgo.pir.impl.scripts.models.BrokerAction
 import com.duckduckgo.pir.impl.scripts.models.getCategory
 import com.duckduckgo.pir.impl.scripts.models.getDetails
+import com.duckduckgo.pir.impl.scripts.models.toStoredSecondsOrNull
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
 import javax.inject.Inject
@@ -76,6 +77,9 @@ class BrokerStepCompletedEventHandler @Inject constructor(
                     durationMs = currentTimeProvider.currentTimeMillis() - state.stageStatus.stageStartMs,
                     currentActionAttemptCount = state.actionRetryCount + 1,
                     generatedEmail = state.generatedEmailData?.emailAddress,
+                    emailExpiry = (currentBrokerStep.step.actions.getOrNull(state.currentActionIndex) as? BrokerAction.EmailConfirmation)
+                        ?.emailExpiry
+                        .toStoredSecondsOrNull(),
                 ),
             )
         } else {

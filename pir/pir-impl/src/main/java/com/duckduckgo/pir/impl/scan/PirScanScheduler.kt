@@ -22,11 +22,14 @@ import android.content.Intent
 import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import androidx.work.WorkRequest
 import androidx.work.multiprocess.RemoteListenableWorker
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
@@ -37,7 +40,9 @@ import com.duckduckgo.pir.impl.common.PirJobConstants.CUSTOM_PIXEL_INTERVAL_HOUR
 import com.duckduckgo.pir.impl.common.PirJobConstants.EMAIL_CONFIRMATION_INTERVAL_HOURS
 import com.duckduckgo.pir.impl.common.PirJobConstants.SCHEDULED_SCAN_INTERVAL_HOURS
 import com.duckduckgo.pir.impl.email.PirEmailConfirmationRemoteWorker
+import com.duckduckgo.pir.impl.email.PirEmailConfirmationRemoteWorker.Companion.KEY_EXTRACTED_PROFILE_ID
 import com.duckduckgo.pir.impl.email.PirEmailConfirmationRemoteWorker.Companion.TAG_EMAIL_CONFIRMATION
+import com.duckduckgo.pir.impl.email.PirEmailConfirmationRemoteWorker.Companion.TAG_EMAIL_CONFIRMATION_FOLLOW_UP
 import com.duckduckgo.pir.impl.pixels.PirBackgroundScanStatsWorker
 import com.duckduckgo.pir.impl.pixels.PirBackgroundScanStatsWorker.Companion.TAG_PIR_BACKGROUND_STATS_DAILY
 import com.duckduckgo.pir.impl.pixels.PirCustomStatsWorker
@@ -54,6 +59,7 @@ import kotlinx.coroutines.launch
 import logcat.logcat
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import kotlin.time.Duration
 
 interface PirScanScheduler {
     fun scheduleScans()
@@ -97,6 +103,16 @@ interface PirScanScheduler {
      * work — already enqueued from when they were paying — once they fall back to scan-only.
      */
     fun cancelScheduledEmailConfirmation()
+
+    /**
+     * Schedules one-time email-confirmation checks for an opt-out that stopped at emailConfirmation, spread
+     * across [emailExpiry] so a short-lived link is opened before it expires. Calling it again for the same
+     * [extractedProfileId] replaces that record's pending checks. A check whose record is gone does nothing.
+     */
+    fun scheduleEmailConfirmationFollowUps(
+        extractedProfileId: Long,
+        emailExpiry: Duration,
+    )
 
     /**
      * @return true if the periodic scheduled-scan worker ([PirScheduledScanRemoteWorker]) is currently
@@ -244,9 +260,42 @@ class RealPirScanScheduler @Inject constructor(
         }
     }
 
+    override fun scheduleEmailConfirmationFollowUps(
+        extractedProfileId: Long,
+        emailExpiry: Duration,
+    ) {
+        val constraints =
+            Constraints
+                .Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+        val inputData = Data.Builder().putLong(KEY_EXTRACTED_PROFILE_ID, extractedProfileId).build()
+
+        EMAIL_CONFIRMATION_FOLLOW_UP_FRACTIONS.forEachIndexed { slot, fraction ->
+            val delay = emailExpiry * fraction
+            logcat { "PIR-SCHEDULED: Scheduling email confirmation follow-up $slot for $extractedProfileId in $delay" }
+
+            val request =
+                OneTimeWorkRequest
+                    .Builder(PirEmailConfirmationRemoteWorker::class.java)
+                    .boundToPirProcess(appBuildConfig.applicationId, inputData)
+                    .setConstraints(constraints)
+                    .setInitialDelay(delay.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+                    .addTag(TAG_EMAIL_CONFIRMATION_FOLLOW_UP)
+                    .build()
+
+            workManager.enqueueUniqueWork(
+                "$TAG_EMAIL_CONFIRMATION_FOLLOW_UP-$extractedProfileId-$slot",
+                ExistingWorkPolicy.REPLACE,
+                request,
+            )
+        }
+    }
+
     override fun cancelScheduledScans(context: Context) {
         workManager.cancelUniqueWork(TAG_SCHEDULED_SCAN)
         workManager.cancelUniqueWork(TAG_EMAIL_CONFIRMATION)
+        workManager.cancelAllWorkByTag(TAG_EMAIL_CONFIRMATION_FOLLOW_UP)
         workManager.cancelUniqueWork(TAG_PIR_RECURRING_CUSTOM_STATS)
         workManager.cancelUniqueWork(TAG_PIR_BACKGROUND_STATS_DAILY)
         context.stopService(Intent(context, PirRemoteWorkerService::class.java))
@@ -258,17 +307,27 @@ class RealPirScanScheduler @Inject constructor(
 
     override fun cancelScheduledEmailConfirmation() {
         workManager.cancelUniqueWork(TAG_EMAIL_CONFIRMATION)
+        workManager.cancelAllWorkByTag(TAG_EMAIL_CONFIRMATION_FOLLOW_UP)
     }
 
-    private fun PeriodicWorkRequest.Builder.boundToPirProcess(applicationId: String): PeriodicWorkRequest.Builder {
+    private fun <B : WorkRequest.Builder<B, *>> B.boundToPirProcess(
+        applicationId: String,
+        inputData: Data = Data.EMPTY,
+    ): B {
         val componentName = ComponentName(applicationId, PirRemoteWorkerService::class.java.name)
         val data =
             Data
                 .Builder()
+                .putAll(inputData)
                 .putString(RemoteListenableWorker.ARGUMENT_PACKAGE_NAME, componentName.packageName)
                 .putString(RemoteListenableWorker.ARGUMENT_CLASS_NAME, componentName.className)
                 .build()
 
-        return this.setInputData(data)
+        return setInputData(data)
+    }
+
+    private companion object {
+        // 5, 20 and 45 minutes for a one-hour link.
+        val EMAIL_CONFIRMATION_FOLLOW_UP_FRACTIONS = listOf(1.0 / 12, 1.0 / 3, 3.0 / 4)
     }
 }

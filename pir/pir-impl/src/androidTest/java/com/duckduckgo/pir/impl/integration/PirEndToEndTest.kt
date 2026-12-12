@@ -133,6 +133,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.time.Duration
 
 /**
  * End-to-end tests for PIR flow using (mostly) real implementations
@@ -311,6 +312,8 @@ class PirEndToEndTest {
             pirSchedulingRepository = pirSchedulingRepository,
             currentTimeProvider = fakeTimeProvider,
             moshi = moshi,
+            pirScanScheduler = NoOpPirScanScheduler,
+            pirRemoteFeatures = FakeFeatureToggleFactory.create(PirRemoteFeatures::class.java),
         )
 
         brokerActionProcessor = RealBrokerActionProcessor(fakePirMessagingInterface, moshi)
@@ -1163,6 +1166,7 @@ class PirEndToEndTest {
         override fun cancelScheduledScans(context: Context) = Unit
         override fun cancelScheduledScanWorker() = Unit
         override fun cancelScheduledEmailConfirmation() = Unit
+        override fun scheduleEmailConfirmationFollowUps(extractedProfileId: Long, emailExpiry: Duration) = Unit
         override suspend fun isScheduledScanRunning(): Boolean = false
     }
 }

@@ -29,6 +29,8 @@ import com.duckduckgo.pir.impl.scripts.models.BrokerAction.Navigate
 import com.duckduckgo.pir.impl.scripts.models.BrokerAction.SolveCaptcha
 import com.duckduckgo.pir.impl.scripts.models.DataSource.USER_PROFILE
 import com.squareup.moshi.Json
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * This is the data representation of the actions from the broker json.
@@ -124,6 +126,7 @@ sealed class BrokerAction(
     data class EmailConfirmation(
         override val id: String,
         val pollingTime: String,
+        val emailExpiry: String? = null,
     ) : BrokerAction(id)
 
     data class Condition(
@@ -194,6 +197,12 @@ enum class DataSource {
     @Json(name = "emailData")
     EMAIL_DATA,
 }
+
+/**
+ * Parses a broker number of seconds such as `emailExpiry` or `pollingTime`. Stored broker steps are re-serialized
+ * from a generic map, which turns every JSON number into a decimal, so a `3600` in the broker JSON arrives as "3600.0".
+ */
+internal fun String?.toStoredSecondsOrNull(): Duration? = this?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0 }?.seconds
 
 fun BrokerAction.asActionType(): String {
     return when (this) {
