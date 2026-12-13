@@ -19,7 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Fordítások</string>
-    <string name="pageTranslationSettingsDescription">A DuckDuckGo az eszközödön privát módon fordítja le az oldalakat néhány nyelvre.</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">A DuckDuckGo privát módon, az eszközödön fordítja le az oldalakat néhány nyelvre. Előfordulhat, hogy a fordítások nem mindig pontosak.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Rákérdezés az oldalak lefordítására</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Nyelvi csomagok</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Még nincsenek letöltve nyelvi csomagok</string>
@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Letöltés és lefordítás</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Oldal lefordítása (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Oldal lefordítása</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Lefordítás folyamatban</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Eredeti oldal megjelenítése</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Nyelvi csomag törölve</string>
     <string name="pageTranslationLanguagePackDownloadFailed">A nyelvi csomag letöltése nem sikerült</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Újrapróbálkozás</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Újrapróbálkozás</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Nincs elég tárhely. Szabadíts fel helyet, majd próbálkozz újra.</string>
     <string name="pageTranslationLanguagePackOffline">A nyelvi csomag letöltéséhez csatlakozás az internetre</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Nem sikerült lefordítani az oldalt</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Az oldalt nem sikerült teljesen lefordítani</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Nyelvi csomagok letöltése</string>
