@@ -44,14 +44,14 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Download, og oversæt</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Oversæt siden (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Oversæt siden</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Oversætter</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Vis original side</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Sprogpakke er slettet</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Sprogpakken kunne ikke downloades</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Prøv igen</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Prøv igen</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Ikke nok lagerplads. Frigør plads og prøv igen.</string>
     <string name="pageTranslationLanguagePackOffline">Gå online for at downloade sprogpakken</string>
     <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Siden kunne ikke oversættes</string>
