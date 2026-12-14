@@ -17,6 +17,7 @@
 package com.duckduckgo.app.statistics.user_segments
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.test.platform.app.InstrumentationRegistry
 import com.duckduckgo.anrs.api.CrashLogger
 import com.duckduckgo.app.statistics.api.AtbLifecyclePlugin
@@ -34,6 +35,7 @@ import com.duckduckgo.common.test.FileUtilities.loadText
 import com.duckduckgo.common.test.InstantSchedulersRule
 import com.duckduckgo.common.utils.device.DeviceInfo
 import com.duckduckgo.common.utils.plugins.PluginPoint
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.data.store.impl.SharedPreferencesProviderImpl
 import com.duckduckgo.experiments.api.VariantManager
 import com.squareup.moshi.Moshi
@@ -76,6 +78,7 @@ class DuckAiRetentionIntegrationTest {
 
     private lateinit var statisticsService: StatisticsService
     private lateinit var statisticsStore: StatisticsDataStore
+    private lateinit var sharedPreferencesProvider: SharedPreferencesProvider
     private lateinit var usageHistory: UsageHistory
     private lateinit var testee: StatisticsRequester
 
@@ -102,16 +105,15 @@ class DuckAiRetentionIntegrationTest {
         statisticsStore.duckaiRetentionAtb = null
         statisticsStore.variant = null
         statisticsStore.referrerVariant = null
-        context.deleteSharedPreferences(RETENTION_SEGMENTS_PREF_FILE)
-        context.deleteSharedPreferences("$RETENTION_SEGMENTS_PREF_FILE.harmony")
 
-        val sharedPreferencesProvider = SharedPreferencesProviderImpl(
+        sharedPreferencesProvider = SharedPreferencesProviderImpl(
             context,
             coroutineRule.testDispatcherProvider,
             lazy { mock() },
             lazy { mock() },
             lazyOf(crashLogger),
         )
+        clearUsageHistory()
 
         usageHistory = SegmentStoreModule().provideSegmentStore(
             sharedPreferencesProvider,
@@ -160,8 +162,14 @@ class DuckAiRetentionIntegrationTest {
     @After
     fun teardown() {
         server.shutdown()
-        context.deleteSharedPreferences(RETENTION_SEGMENTS_PREF_FILE)
-        context.deleteSharedPreferences("$RETENTION_SEGMENTS_PREF_FILE.harmony")
+        clearUsageHistory()
+    }
+
+    // The history store writes with apply(), whose disk write is queued and can land after the test ends.
+    // Deleting the file would let that late write recreate it for the next test; a commit() on the same
+    // instance is queued behind the pending write instead.
+    private fun clearUsageHistory() {
+        sharedPreferencesProvider.getSharedPreferences(RETENTION_SEGMENTS_PREF_FILE).edit(commit = true) { clear() }
     }
 
     @Test
