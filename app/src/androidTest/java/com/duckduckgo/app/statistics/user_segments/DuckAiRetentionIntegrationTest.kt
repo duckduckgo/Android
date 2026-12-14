@@ -78,7 +78,6 @@ class DuckAiRetentionIntegrationTest {
 
     private lateinit var statisticsService: StatisticsService
     private lateinit var statisticsStore: StatisticsDataStore
-    private lateinit var sharedPreferencesProvider: SharedPreferencesProvider
     private lateinit var usageHistory: UsageHistory
     private lateinit var testee: StatisticsRequester
 
@@ -86,6 +85,14 @@ class DuckAiRetentionIntegrationTest {
         override fun logCrash(crash: CrashLogger.Crash) {
         }
     }
+
+    private val sharedPreferencesProvider: SharedPreferencesProvider = SharedPreferencesProviderImpl(
+        context,
+        coroutineRule.testDispatcherProvider,
+        lazy { mock() },
+        lazy { mock() },
+        lazyOf(crashLogger),
+    )
 
     private val pixel: Pixel = mock()
 
@@ -105,14 +112,6 @@ class DuckAiRetentionIntegrationTest {
         statisticsStore.duckaiRetentionAtb = null
         statisticsStore.variant = null
         statisticsStore.referrerVariant = null
-
-        sharedPreferencesProvider = SharedPreferencesProviderImpl(
-            context,
-            coroutineRule.testDispatcherProvider,
-            lazy { mock() },
-            lazy { mock() },
-            lazyOf(crashLogger),
-        )
         clearUsageHistory()
 
         usageHistory = SegmentStoreModule().provideSegmentStore(
