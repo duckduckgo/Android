@@ -103,13 +103,19 @@ evidence_dir() {
 uilog() { [[ -z "${VERIFY_UI_LOG:-}" ]] || printf '  %s -> %s\n' "$1" "$2" >> "$VERIFY_UI_LOG"; }
 # The android CLI reports usage and crashes to Google on every run unless told not to, and has no global switch.
 # Every call goes through here; doctor fails on one that doesn't (bare_android_calls).
-acli() { local rc=0; android --no-metrics "$@" || rc=$?; uilog "android --no-metrics $*" "$rc"; return "$rc"; }
-# Lines in this skill that run the android CLI without acli or `$V android`: a subcommand followed by a
-# flag or a screen action, or the CLI named as a subprocess argument.
+# The log leaves out --device <serial>, as a() does: on a phone that is the hardware serial, and ui.log is published.
+acli() {
+  local rc=0; android --no-metrics "$@" || rc=$?
+  uilog "android --no-metrics $(sed -E 's/ ?--device [^ ]+//' <<<"$*")" "$rc"; return "$rc"
+}
+# Lines in this skill that run the android CLI without acli or `$V android`: a backticked subcommand with arguments
+# (a bare `android layout` is the command's name in prose), a subcommand where a shell command starts, or the CLI
+# named as a subprocess argument.
 bare_android_calls() {
-  local call="android (create|describe|docs|emulator|help|info|init|layout|run|screen|sdk|skills|studio|update)( -| capture| resolve)|[\"']android[\"'] *,"
+  local sub="android (create|describe|docs|emulator|help|info|init|layout|run|screen|sdk|skills|studio|update)"
+  local call="\`$sub [^\`]|(^|;|&&|\||[\$][(])[[:space:]]*$sub( |$)|[\"']android[\"'] *,"
   (cd "$HERE" && grep -rnE "$call" . --include='*.sh' --include='*.py' --include='*.mjs' --include='*.md') \
-    | sed -E 's/(\$V|verify\.sh) android /\1 <wrapped> /g' | grep -E "$call" || true
+    | sed -E 's/(\$V|verify\.sh) android /\1 <wrapped> /g' | grep -E "${call/(^|/(^[^:]+:[0-9]+:|}" || true
 }
 # The app under test on the device: the one verify.sh last installed there (debug or staging), else the debug app.
 pkg() {
