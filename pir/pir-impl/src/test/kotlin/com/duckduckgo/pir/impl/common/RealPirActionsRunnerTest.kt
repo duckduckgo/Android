@@ -33,6 +33,7 @@ import com.duckduckgo.pir.impl.scripts.models.BrokerAction
 import com.duckduckgo.pir.impl.scripts.models.PirError
 import com.duckduckgo.pir.impl.scripts.models.PirScriptRequestData
 import com.duckduckgo.pir.impl.scripts.models.PirSuccessResponse
+import com.duckduckgo.pir.impl.vpnbypass.PirVpnBypass
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -71,6 +72,12 @@ class RealPirActionsRunnerTest {
     private val mockEngineFactory: PirActionsRunnerStateEngineFactory = mock()
     private val mockEngine: PirActionsRunnerStateEngine = mock()
     private val mockWebView: WebView = mock()
+    private val callOrder = mutableListOf<String>()
+    private val pirVpnBypass = object : PirVpnBypass {
+        override suspend fun prepareForStep() {
+            callOrder += "prepareForStep"
+        }
+    }
     private val testUserAgent = PirWebViewUserAgent("test-user-agent")
     private val mockBrokerUserAgentResolver: PirBrokerUserAgentResolver = mock {
         onBlocking { resolve(any()) } doReturn testUserAgent
@@ -137,6 +144,7 @@ class RealPirActionsRunnerTest {
             nativeBrokerActionHandler = mockNativeBrokerActionHandler,
             emailDataResolver = mockEmailDataResolver,
             engineFactory = mockEngineFactory,
+            pirVpnBypass = pirVpnBypass,
             coroutineScope = coroutineRule.testScope,
             runType = testRunType,
             context = mockContext,
@@ -166,6 +174,44 @@ class RealPirActionsRunnerTest {
         )
         verify(mockBrokerActionProcessor).register(mockWebView, testee)
         verify(mockBrokerUserAgentResolver).resolve(testBroker)
+    }
+
+    @Test
+    fun whenExecuteThenPreparesVpnBypassBeforeCreatingWebView() = runTest {
+        whenever(mockPirDetachedWebViewProvider.createInstance(any(), any(), any(), any(), any(), any())).thenAnswer {
+            callOrder += "createInstance"
+            mockWebView
+        }
+        val deferred = async {
+            testee.execute(testProfileQuery, testScanStep)
+        }
+
+        yield()
+
+        sideEffectFlow.tryEmit(SideEffect.CompleteExecution)
+
+        deferred.await()
+
+        assertEquals(listOf("prepareForStep", "createInstance"), callOrder)
+    }
+
+    @Test
+    fun whenExecuteOnThenPreparesVpnBypassBeforeSettingUpWebView() = runTest {
+        whenever(mockPirDetachedWebViewProvider.setupWebView(any(), any(), any(), any(), any(), any())).thenAnswer {
+            callOrder += "setupWebView"
+            mockWebView
+        }
+        val deferred = async {
+            testee.executeOn(mockWebView, testProfileQuery, testScanStep)
+        }
+
+        yield()
+
+        sideEffectFlow.tryEmit(SideEffect.CompleteExecution)
+
+        deferred.await()
+
+        assertEquals(listOf("prepareForStep", "setupWebView"), callOrder)
     }
 
     @Test

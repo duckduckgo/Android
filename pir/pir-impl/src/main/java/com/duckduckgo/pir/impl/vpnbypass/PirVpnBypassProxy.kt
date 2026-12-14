@@ -18,7 +18,6 @@ package com.duckduckgo.pir.impl.vpnbypass
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.os.Build
 import android.os.Process
 import androidx.annotation.RequiresApi
 import com.duckduckgo.di.scopes.AppScope
@@ -250,7 +249,7 @@ class RealBypassProxyServerFactory @Inject constructor(
     private val underlyingNetworkProvider: UnderlyingNetworkProvider,
 ) : BypassProxyServerFactory {
 
-    @RequiresApi(Build.VERSION_CODES.Q)
+    @RequiresApi(29)
     override fun create(settings: () -> BypassSettings): BypassProxyServer {
         val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
         return PirVpnBypassProxy(

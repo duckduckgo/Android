@@ -72,6 +72,7 @@ import com.duckduckgo.pir.impl.scripts.models.PirError.UnableToLoadBrokerUrl
 import com.duckduckgo.pir.impl.scripts.models.PirError.Unknown
 import com.duckduckgo.pir.impl.scripts.models.PirScriptRequestData
 import com.duckduckgo.pir.impl.scripts.models.PirSuccessResponse
+import com.duckduckgo.pir.impl.vpnbypass.PirVpnBypass
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -125,6 +126,7 @@ class RealPirActionsRunner @AssistedInject constructor(
     private val nativeBrokerActionHandler: NativeBrokerActionHandler,
     private val emailDataResolver: EmailDataResolver,
     private val engineFactory: PirActionsRunnerStateEngineFactory,
+    private val pirVpnBypass: PirVpnBypass,
     @AppCoroutineScope private val coroutineScope: CoroutineScope,
     @Assisted private val runType: RunType,
     @Assisted private val context: Context,
@@ -161,6 +163,7 @@ class RealPirActionsRunner @AssistedInject constructor(
         profileQuery: ProfileQuery,
         brokerStep: BrokerStep,
     ): Result<Unit> {
+        pirVpnBypass.prepareForStep()
         val token = WebViewToken()
         activeWebViewToken.set(token)
         val userAgent = brokerUserAgentResolver.resolve(brokerStep.broker)
@@ -195,6 +198,7 @@ class RealPirActionsRunner @AssistedInject constructor(
         profileQuery: ProfileQuery,
         brokerStep: BrokerStep,
     ): Result<Unit> {
+        pirVpnBypass.prepareForStep()
         val token = WebViewToken()
         activeWebViewToken.set(token)
         val userAgent = brokerUserAgentResolver.resolve(brokerStep.broker)

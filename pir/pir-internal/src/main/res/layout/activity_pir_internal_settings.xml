@@ -83,6 +83,12 @@
                 android:text="@string/pirDevVpnBypassCheck" />
 
             <com.duckduckgo.common.ui.view.button.DaxButtonPrimary
+                android:id="@+id/pirVpnBypassEgress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/pirDevVpnBypassEgress" />
+
+            <com.duckduckgo.common.ui.view.button.DaxButtonPrimary
                 android:id="@+id/viewRunEvents"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

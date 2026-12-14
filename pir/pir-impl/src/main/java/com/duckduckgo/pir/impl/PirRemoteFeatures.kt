@@ -107,6 +107,15 @@ interface PirRemoteFeatures {
      */
     @DefaultValue(DefaultFeatureValue.FALSE)
     fun scanWebViewSize(): Toggle
+
+    @DefaultValue(DefaultFeatureValue.FALSE)
+    fun vpnBypass(): Toggle
+
+    @DefaultValue(DefaultFeatureValue.FALSE)
+    fun vpnBypassTunnelDns(): Toggle
+
+    @DefaultValue(DefaultFeatureValue.FALSE)
+    fun vpnBypassBrokerHostsOnly(): Toggle
 }
 
 @SingleIn(AppScope::class)

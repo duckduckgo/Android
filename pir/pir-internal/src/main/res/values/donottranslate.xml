@@ -70,6 +70,7 @@
     <string name="pirDevBrokerConfigResetError">Failed to re-download broker configs</string>
     <string name="pirDevEmailTitle">PIR Dev Email</string>
     <string name="pirDevVpnBypassCheck">VPN bypass check</string>
+    <string name="pirDevVpnBypassEgress">VPN bypass egress page</string>
     <string name="pirDevEmailJobHeader">Email Confirmation Jobs</string>
     <string name="pirDevEmailNoJobs">No email confirmation jobs available</string>
     <string name="pirDevEmailJobDetails">Selected Job Details</string>

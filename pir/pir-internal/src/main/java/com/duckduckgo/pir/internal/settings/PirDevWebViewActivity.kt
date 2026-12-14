@@ -31,8 +31,10 @@ import com.duckduckgo.pir.impl.email.PirEmailConfirmation
 import com.duckduckgo.pir.impl.optout.PirOptOut
 import com.duckduckgo.pir.impl.scan.PirScan
 import com.duckduckgo.pir.impl.store.PirSchedulingRepository
+import com.duckduckgo.pir.impl.vpnbypass.PirVpnBypass
 import com.duckduckgo.pir.internal.databinding.ActivityPirInternalWebviewBinding
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.logcat
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
@@ -61,6 +63,9 @@ class PirDevWebViewActivity : DuckDuckGoActivity() {
     @Inject
     lateinit var pirDevVpnBypassCheck: PirDevVpnBypassCheck
 
+    @Inject
+    lateinit var pirVpnBypass: PirVpnBypass
+
     private val binding: ActivityPirInternalWebviewBinding by viewBinding()
     private val params: PirDevWebViewScreenParams?
         get() = intent.getActivityParams(PirDevWebViewScreenParams::class.java)
@@ -76,6 +81,7 @@ class PirDevWebViewActivity : DuckDuckGoActivity() {
             is PirDevWebViewScreenParams.PirDevOptOutWebViewScreenParams -> runDebugOptOut(screenParams)
             is PirDevWebViewScreenParams.PirDevScanWebViewScreenParams -> runDebugScan(screenParams)
             PirDevWebViewScreenParams.PirDevVpnBypassCheckScreenParams -> runVpnBypassCheck()
+            PirDevWebViewScreenParams.PirDevVpnBypassEgressScreenParams -> runVpnBypassEgress()
             null -> finish()
         }
     }
@@ -87,6 +93,7 @@ class PirDevWebViewActivity : DuckDuckGoActivity() {
             is PirDevWebViewScreenParams.PirDevScanWebViewScreenParams -> pirScan.stop()
             is PirDevWebViewScreenParams.PirDevEmailWebViewScreenParams -> pirEmailConfirmation.stop()
             PirDevWebViewScreenParams.PirDevVpnBypassCheckScreenParams -> {}
+            PirDevWebViewScreenParams.PirDevVpnBypassEgressScreenParams -> {}
             null -> {}
         }
     }
@@ -140,6 +147,14 @@ class PirDevWebViewActivity : DuckDuckGoActivity() {
         }
     }
 
+    private fun runVpnBypassEgress() {
+        lifecycleScope.launch {
+            withContext(dispatcherProvider.io()) { pirVpnBypass.prepareForStep() }
+            binding.pirDevWebView.settings.javaScriptEnabled = true
+            binding.pirDevWebView.loadUrl("https://duckduckgo.com/?q=ip&ia=answer")
+        }
+    }
+
     private fun configureEdgeToEdgeInsets() {
         edgeToEdgeHandler.applyStatusBarAndHorizontalInsets(binding.root)
         edgeToEdgeHandler.applyNavigationBarInsets(binding.pirDevWebView, drawBehindGestureNav = true)
@@ -161,4 +176,6 @@ sealed interface PirDevWebViewScreenParams : ActivityParams {
     ) : PirDevWebViewScreenParams
 
     data object PirDevVpnBypassCheckScreenParams : PirDevWebViewScreenParams
+
+    data object PirDevVpnBypassEgressScreenParams : PirDevWebViewScreenParams
 }

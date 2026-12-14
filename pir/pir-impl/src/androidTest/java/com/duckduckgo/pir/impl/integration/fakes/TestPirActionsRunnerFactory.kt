@@ -26,6 +26,7 @@ import com.duckduckgo.pir.impl.common.RealPirActionsRunner
 import com.duckduckgo.pir.impl.common.actions.RealPirActionsRunnerStateEngineFactory
 import com.duckduckgo.pir.impl.models.Broker
 import com.duckduckgo.pir.impl.scripts.RealBrokerActionProcessor
+import com.duckduckgo.pir.impl.vpnbypass.PirVpnBypass
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -55,6 +56,9 @@ class TestPirActionsRunnerFactory(
             nativeBrokerActionHandler = nativeBrokerActionHandler,
             emailDataResolver = emailDataResolver,
             engineFactory = engineFactory,
+            pirVpnBypass = object : PirVpnBypass {
+                override suspend fun prepareForStep() = Unit
+            },
             coroutineScope = coroutineScope,
             runType = runType,
             context = context,
