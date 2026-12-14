@@ -16,6 +16,7 @@
 
 package com.duckduckgo.duckchat.impl.helper
 
+import androidx.annotation.VisibleForTesting
 import com.duckduckgo.app.browser.DuckDuckGoUrlDetector
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.di.AppCoroutineScope
@@ -53,6 +54,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckAiChatHistoryFeature
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.feature.maxHistoryCount
 import com.duckduckgo.duckchat.impl.feature.recentDaysCutoff
+import com.duckduckgo.duckchat.impl.history.OpenChatRequestStore
 import com.duckduckgo.duckchat.impl.messaging.sync.isSyncable
 import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
@@ -77,6 +79,7 @@ import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -106,15 +109,15 @@ interface DuckChatJSHelper {
     fun onNativeAction(action: NativeAction): SubscriptionEventData
 
     /**
-     * Asks the Duck.ai page to open [chatId] in place by sending `submitOpenChatAction` through [push], superseding
-     * an earlier open still waiting for its answer.
-     *
-     * @return the page's answer, or null when superseded or the page doesn't answer in time (e.g. an older page).
+     * Opens each chat picked in the Chats list for [tabId] in that tab's Duck.ai page, by sending `submitOpenChatAction`
+     * through [push]. When the page can't open it or doesn't answer in time (e.g. an older page), calls [loadUrl] with the
+     * chat's URL so the tab loads it instead. Suspends until cancelled.
      */
-    suspend fun openChat(
-        chatId: String,
+    suspend fun handleOpenChatRequests(
+        tabId: String,
         push: suspend (SubscriptionEventData) -> Unit,
-    ): OpenChatOutcome?
+        loadUrl: (String) -> Unit,
+    )
 
     suspend fun enrichPageContextIfPossible(
         tabId: String,
@@ -199,6 +202,7 @@ class RealDuckChatJSHelper @Inject constructor(
     private val newChatHintsUsage: NewChatHintsUsage,
     private val clientToolsExecutor: ClientToolsExecutor,
     private val userDefaultModelSetting: DuckAiUserDefaultModelSetting,
+    private val openChatRequestStore: OpenChatRequestStore,
 ) : DuckChatJSHelper {
 
     private val registerOpenedJob = ConflatedJob()
@@ -504,7 +508,30 @@ class RealDuckChatJSHelper @Inject constructor(
         )
     }
 
-    override suspend fun openChat(
+    // collectLatest: a newer pick cancels an older one still waiting, so the older never falls back.
+    override suspend fun handleOpenChatRequests(
+        tabId: String,
+        push: suspend (SubscriptionEventData) -> Unit,
+        loadUrl: (String) -> Unit,
+    ) {
+        openChatRequestStore.requestsFor(tabId).collectLatest { request ->
+            if (openChat(request.chatId, push) == OpenChatOutcome.OPENED) {
+                // No page load may follow (e.g. the chat was already open), so claim the pick's entry point here.
+                tabSessions.tryClaimEntryPointSource(tabId, request.fallbackUrl)
+            } else {
+                loadUrl(request.fallbackUrl)
+            }
+        }
+    }
+
+    /**
+     * Asks the Duck.ai page to open [chatId] in place by sending `submitOpenChatAction` through [push], superseding
+     * an earlier open still waiting for its answer.
+     *
+     * @return the page's answer, or null when superseded or the page doesn't answer in time (e.g. an older page).
+     */
+    @VisibleForTesting
+    internal suspend fun openChat(
         chatId: String,
         push: suspend (SubscriptionEventData) -> Unit,
     ): OpenChatOutcome? {

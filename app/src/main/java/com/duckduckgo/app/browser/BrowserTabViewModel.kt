@@ -419,9 +419,7 @@ import com.duckduckgo.duckchat.impl.contextual.PageContextJSHelper
 import com.duckduckgo.duckchat.impl.contextual.RealPageContextJSHelper.Companion.PAGE_CONTEXT_FEATURE_NAME
 import com.duckduckgo.duckchat.impl.helper.DuckChatJSHelper
 import com.duckduckgo.duckchat.impl.helper.NativeAction
-import com.duckduckgo.duckchat.impl.helper.OpenChatOutcome
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.DUCK_CHAT_FEATURE_NAME
-import com.duckduckgo.duckchat.impl.history.OpenChatRequestStore
 import com.duckduckgo.duckchat.impl.messaging.sync.SyncStatusChangedObserver
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.feature.toggles.api.Toggle
@@ -481,7 +479,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -599,7 +596,6 @@ class BrowserTabViewModel @Inject constructor(
     private val siteHttpErrorHandler: HttpCodeSiteErrorHandler,
     private val subscriptionsJSHelper: SubscriptionsJSHelper,
     private val duckChatJSHelper: DuckChatJSHelper,
-    private val openChatRequestStore: OpenChatRequestStore,
     private val tabManager: TabManager,
     private val addressDisplayFormatter: AddressDisplayFormatter,
     private val nonHttpAppLinkChecker: NonHttpAppLinkChecker,
@@ -1137,19 +1133,14 @@ class BrowserTabViewModel @Inject constructor(
         }
     }
 
-    // collectLatest: a newer pick cancels an older one still waiting, so the older never falls back.
     private fun observeOpenChatRequests(tabId: String) {
         openChatRequestsJob?.cancel()
         openChatRequestsJob = viewModelScope.launch {
-            openChatRequestStore.requestsFor(tabId).collectLatest { request ->
-                val outcome = duckChatJSHelper.openChat(request.chatId) { _subscriptionEventDataChannel.send(it) }
-                if (outcome == OpenChatOutcome.OPENED) {
-                    // No page load may follow (e.g. the chat was already open), so claim the pick's entry point here.
-                    duckAiTabSessionRepository.tryClaimEntryPointSource(tabId, request.fallbackUrl)
-                } else {
-                    command.value = NavigationCommand.Navigate(request.fallbackUrl, getUrlHeaders(request.fallbackUrl))
-                }
-            }
+            duckChatJSHelper.handleOpenChatRequests(
+                tabId = tabId,
+                push = { _subscriptionEventDataChannel.send(it) },
+                loadUrl = { url -> command.value = NavigationCommand.Navigate(url, getUrlHeaders(url)) },
+            )
         }
     }
 

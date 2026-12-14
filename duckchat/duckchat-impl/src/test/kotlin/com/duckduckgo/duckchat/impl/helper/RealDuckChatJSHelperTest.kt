@@ -58,6 +58,8 @@ import com.duckduckgo.duckchat.impl.feature.DuckAiChatHistoryFeature
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.DUCK_CHAT_FEATURE_NAME
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.METHOD_GET_PAGE_CONTEXT
+import com.duckduckgo.duckchat.impl.history.OpenChatRequest
+import com.duckduckgo.duckchat.impl.history.OpenChatRequestStore
 import com.duckduckgo.duckchat.impl.models.UserDefaultModelRepository
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
@@ -163,6 +165,7 @@ class RealDuckChatJSHelperTest {
     }
     private val entryWideEvent: DuckAiEntryWideEvent = mock()
     private val tabSessions: DuckAiTabSessionRepository = mock()
+    private val openChatRequestStore = OpenChatRequestStore()
     private val newChatHintsUsage: NewChatHintsUsage = mock()
 
     private val pdfPageContextResolver: PdfPageContextResolver = mock()
@@ -214,6 +217,7 @@ class RealDuckChatJSHelperTest {
         newChatHintsUsage = newChatHintsUsage,
         clientToolsExecutor = clientToolsExecutor,
         userDefaultModelSetting = UserDefaultModelRepository(lazy { mock() }, mockDuckChatFeature),
+        openChatRequestStore = openChatRequestStore,
     )
 
     init {
@@ -3097,6 +3101,64 @@ class RealDuckChatJSHelperTest {
         assertEquals(OpenChatOutcome.NOT_FOUND, newer.await())
     }
 
+    @Test
+    fun whenOpenChatRequestedForTheTabAndPageOpensItThenTabClaimsEntryPointAndLoadsNothing() = runTest {
+        val loaded = mutableListOf<String>()
+        val handling = launch { testee.handleOpenChatRequests("tab-1", push = { }, loadUrl = { loaded += it }) }
+        openChatRequestStore.request(OpenChatRequest(tabId = "tab-1", chatId = "abc", fallbackUrl = OPEN_CHAT_URL))
+        runCurrent()
+
+        replyOpenChatActionHandled(chatId = "abc", status = "opened")
+        runCurrent()
+
+        verify(tabSessions).tryClaimEntryPointSource("tab-1", OPEN_CHAT_URL)
+        assertTrue(loaded.isEmpty())
+        handling.cancel()
+    }
+
+    @Test
+    fun whenOpenChatRequestedForTheTabAndPageCannotOpenItThenTabLoadsChatUrl() = runTest {
+        val loaded = mutableListOf<String>()
+        val handling = launch { testee.handleOpenChatRequests("tab-1", push = { }, loadUrl = { loaded += it }) }
+        openChatRequestStore.request(OpenChatRequest(tabId = "tab-1", chatId = "abc", fallbackUrl = OPEN_CHAT_URL))
+        runCurrent()
+
+        replyOpenChatActionHandled(chatId = "abc", status = "notFound")
+        runCurrent()
+
+        assertEquals(listOf(OPEN_CHAT_URL), loaded)
+        // The page load that follows claims it.
+        verify(tabSessions, never()).tryClaimEntryPointSource(any(), any())
+        handling.cancel()
+    }
+
+    @Test
+    fun whenOpenChatRequestedForTheTabAndPageDoesNotAnswerThenTabLoadsChatUrl() = runTest {
+        val loaded = mutableListOf<String>()
+        val handling = launch { testee.handleOpenChatRequests("tab-1", push = { }, loadUrl = { loaded += it }) }
+        openChatRequestStore.request(OpenChatRequest(tabId = "tab-1", chatId = "abc", fallbackUrl = OPEN_CHAT_URL))
+        runCurrent()
+
+        advanceTimeBy(RealDuckChatJSHelper.OPEN_CHAT_REPLY_TIMEOUT_MS + 1)
+
+        assertEquals(listOf(OPEN_CHAT_URL), loaded)
+        handling.cancel()
+    }
+
+    @Test
+    fun whenOpenChatRequestedForAnotherTabThenNothingIsPushedOrLoaded() = runTest {
+        val pushed = mutableListOf<SubscriptionEventData>()
+        val loaded = mutableListOf<String>()
+        val handling = launch { testee.handleOpenChatRequests("tab-1", push = { pushed += it }, loadUrl = { loaded += it }) }
+        openChatRequestStore.request(OpenChatRequest(tabId = "tab-2", chatId = "abc", fallbackUrl = OPEN_CHAT_URL))
+        runCurrent()
+        advanceTimeBy(RealDuckChatJSHelper.OPEN_CHAT_REPLY_TIMEOUT_MS + 1)
+
+        assertTrue(pushed.isEmpty())
+        assertTrue(loaded.isEmpty())
+        handling.cancel()
+    }
+
     private suspend fun replyOpenChatActionHandled(chatId: String, status: String) {
         val result = testee.processJsCallbackMessage(
             featureName = DUCK_CHAT_FEATURE_NAME,
@@ -4039,5 +4101,6 @@ class RealDuckChatJSHelperTest {
 
     private companion object {
         const val SERP_URL = "https://duckduckgo.com/?q=test"
+        const val OPEN_CHAT_URL = "https://duck.ai/?chatID=abc"
     }
 }
