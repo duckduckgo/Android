@@ -31,9 +31,13 @@ import javax.inject.Inject
  * translated again. It's emptied when browser data or tabs are cleared.
  */
 interface TranslationCache {
+    /** Changes whenever translations are dropped, so translations started before that aren't put back. */
+    val generation: Int
+
     fun get(pair: LanguagePair, unit: TranslationUnit): String?
 
-    fun put(pair: LanguagePair, unit: TranslationUnit, translation: String)
+    /** Ignored when translations were dropped since [generation] was read. */
+    fun put(pair: LanguagePair, unit: TranslationUnit, translation: String, generation: Int)
 
     /** Drops [pair]'s translations, so a replaced pack's translations aren't mixed with the new pack's. */
     fun clear(pair: LanguagePair)
@@ -46,11 +50,17 @@ class RealTranslationCache @Inject constructor() : TranslationCache, DataClearin
     private val entries = LinkedHashMap<Key, String>(16, 0.75f, true)
     private var characters = 0
 
+    @Volatile
+    override var generation = 0
+        private set
+
     @Synchronized
     override fun get(pair: LanguagePair, unit: TranslationUnit): String? = entries[Key(pair, unit)]
 
     @Synchronized
-    override fun put(pair: LanguagePair, unit: TranslationUnit, translation: String) {
+    override fun put(pair: LanguagePair, unit: TranslationUnit, translation: String, generation: Int) {
+        if (generation != this.generation) return
+
         val key = Key(pair, unit)
         entries.put(key, translation)?.let { characters -= key.size(it) }
         characters += key.size(translation)
@@ -75,6 +85,7 @@ class RealTranslationCache @Inject constructor() : TranslationCache, DataClearin
     private fun clearAll() = removeAll { true }
 
     private fun removeAll(predicate: (Key) -> Boolean) {
+        generation++
         val iterator = entries.entries.iterator()
         while (iterator.hasNext()) {
             val (key, translation) = iterator.next()

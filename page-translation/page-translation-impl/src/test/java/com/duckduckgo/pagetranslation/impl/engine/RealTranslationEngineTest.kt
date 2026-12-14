@@ -340,6 +340,20 @@ class RealTranslationEngineTest {
     }
 
     @Test
+    fun translateAgainWithAPackDeletedAndDownloadedAgain() = runEngineTest {
+        install(ES_EN)
+        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        directories.getPackDirectory(ES_EN).deleteRecursively()
+        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        install(ES_EN)
+        directories.getPackDirectory(ES_EN).setLastModified(0)
+
+        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+
+        assertEquals(listOf("hola", "hola"), library.translatedInputs)
+    }
+
+    @Test
     fun runTheVisibleTabsCallsFirst() = runEngineTest {
         install(ES_EN)
 

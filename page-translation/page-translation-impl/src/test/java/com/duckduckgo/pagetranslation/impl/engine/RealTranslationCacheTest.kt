@@ -28,7 +28,7 @@ class RealTranslationCacheTest {
 
     @Test
     fun returnTheTranslationOfTheSameUnitAndPair() {
-        cache.put(ES_EN, plain("hola"), "hello")
+        cache.put(ES_EN, plain("hola"), "hello", cache.generation)
 
         assertEquals("hello", cache.get(ES_EN, plain("hola")))
         assertNull(cache.get(ES_EN, TranslationUnit("hola", isHtml = true)))
@@ -37,11 +37,11 @@ class RealTranslationCacheTest {
 
     @Test
     fun dropTheLeastRecentlyUsedTranslationsOverTheLimit() {
-        cache.put(ES_EN, plain("a"), "x".repeat(400_000))
-        cache.put(ES_EN, plain("b"), "x".repeat(400_000))
+        cache.put(ES_EN, plain("a"), "x".repeat(400_000), cache.generation)
+        cache.put(ES_EN, plain("b"), "x".repeat(400_000), cache.generation)
         cache.get(ES_EN, plain("a"))
 
-        cache.put(ES_EN, plain("c"), "x".repeat(400_000))
+        cache.put(ES_EN, plain("c"), "x".repeat(400_000), cache.generation)
 
         assertEquals(400_000, cache.get(ES_EN, plain("a"))?.length)
         assertNull(cache.get(ES_EN, plain("b")))
@@ -50,17 +50,17 @@ class RealTranslationCacheTest {
 
     @Test
     fun countAReplacedTranslationOnce() {
-        repeat(3) { cache.put(ES_EN, plain("a"), "x".repeat(400_000)) }
+        repeat(3) { cache.put(ES_EN, plain("a"), "x".repeat(400_000), cache.generation) }
 
-        cache.put(ES_EN, plain("b"), "x".repeat(400_000))
+        cache.put(ES_EN, plain("b"), "x".repeat(400_000), cache.generation)
 
         assertEquals(400_000, cache.get(ES_EN, plain("a"))?.length)
     }
 
     @Test
     fun dropOnlyThePairsTranslations() {
-        cache.put(ES_EN, plain("hola"), "hello")
-        cache.put(PT_EN, plain("olá"), "hello")
+        cache.put(ES_EN, plain("hola"), "hello", cache.generation)
+        cache.put(PT_EN, plain("olá"), "hello", cache.generation)
 
         cache.clear(ES_EN)
 
@@ -71,7 +71,7 @@ class RealTranslationCacheTest {
     @Test
     fun dropEverythingWhenBrowserDataOrTabsAreCleared() = runTest {
         listOf(ClearableData.BrowserData.All, ClearableData.Tabs.All).forEach { data ->
-            cache.put(ES_EN, plain("hola"), "hello")
+            cache.put(ES_EN, plain("hola"), "hello", cache.generation)
 
             cache.onClearData(setOf(data))
 
@@ -81,11 +81,21 @@ class RealTranslationCacheTest {
 
     @Test
     fun keepTheTranslationsWhenOnlyChatsAreCleared() = runTest {
-        cache.put(ES_EN, plain("hola"), "hello")
+        cache.put(ES_EN, plain("hola"), "hello", cache.generation)
 
         cache.onClearData(setOf(ClearableData.DuckChats.All))
 
         assertEquals("hello", cache.get(ES_EN, plain("hola")))
+    }
+
+    @Test
+    fun ignoreATranslationStartedBeforeAClear() = runTest {
+        val generation = cache.generation
+        cache.onClearData(setOf(ClearableData.Tabs.All))
+
+        cache.put(ES_EN, plain("hola"), "hello", generation)
+
+        assertNull(cache.get(ES_EN, plain("hola")))
     }
 
     private fun plain(text: String) = TranslationUnit(text, isHtml = false)

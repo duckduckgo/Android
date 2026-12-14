@@ -128,6 +128,7 @@ class RealTranslationEngine @Inject constructor(
 
     // only touched on engineDispatcher; a pack that failed to load fails again until it's replaced, and each failure checks it again
     private var failedPackVersion: PackVersion? = null
+    private val cachedPackVersions = mutableMapOf<LanguagePair, PackVersion>()
 
     // registered only while a translator is loaded, so no translation code runs on the main thread under memory pressure otherwise
     private val memoryCallbacks = object : ComponentCallbacks2 {
@@ -162,10 +163,11 @@ class RealTranslationEngine @Inject constructor(
             val translator = getTranslator(pair) ?: return@runCall BatchTranslation.Failed
             val temperature = if (previous === loadedTranslator) EngineTemperature.Warm else EngineTemperature.Cold
 
+            val generation = cache.generation
             val cached = units.map { cache.get(pair, it) }
             val misses = units.filterIndexed { i, _ -> cached[i] == null }.distinct()
             val translated = misses.zip(translateUnits(translator, misses)).toMap()
-            translated.forEach { (unit, translation) -> translation?.let { cache.put(pair, unit, it) } }
+            translated.forEach { (unit, translation) -> translation?.let { cache.put(pair, unit, it, generation) } }
 
             BatchTranslation.Translated(units.mapIndexed { i, unit -> cached[i] ?: translated[unit] }, temperature)
         }
@@ -210,6 +212,8 @@ class RealTranslationEngine @Inject constructor(
             val start = TimeSource.Monotonic.markNow()
             val translator = library.loadTranslator(spec)
             loadedTranslator = LoadedTranslator(pair, translator)
+            // a pack can be deleted and downloaded again without being replaced, so its old translations are dropped here
+            if (cachedPackVersions.put(pair, packVersion) != packVersion) cache.clear(pair)
             pixels.modelLoaded(pair, start.elapsedNow())
             translator
         } catch (e: IllegalArgumentException) {
