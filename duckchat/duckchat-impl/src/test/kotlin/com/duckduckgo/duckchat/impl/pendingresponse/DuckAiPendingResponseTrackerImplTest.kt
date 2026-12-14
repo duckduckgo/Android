@@ -31,7 +31,7 @@ import com.duckduckgo.duckchat.impl.responding.DuckAiRespondingServiceController
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyMonitor
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifier
 import com.duckduckgo.duckchat.impl.responseready.PageSignal
-import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsSettings
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsRemoteSettings
 import com.duckduckgo.duckchat.impl.responseready.WaitResult
 import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -1210,7 +1210,7 @@ class DuckAiPendingResponseTrackerImplTest {
             tabId: String,
             chatId: String?,
             signals: ReceiveChannel<PageSignal>,
-            settings: ResponseReadyNotificationsSettings,
+            settings: ResponseReadyNotificationsRemoteSettings,
             onChatIdFound: suspend (String) -> Unit,
         ): WaitResult = coroutineScope {
             log += "await $tabId $chatId"

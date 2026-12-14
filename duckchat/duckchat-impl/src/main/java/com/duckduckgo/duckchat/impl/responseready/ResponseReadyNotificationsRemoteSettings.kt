@@ -20,7 +20,7 @@ import org.json.JSONObject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-data class ResponseReadyNotificationsSettings(
+data class ResponseReadyNotificationsRemoteSettings(
     val pollInterval: Duration,
     val timeout: Duration,
     val errorSettle: Duration,
@@ -33,9 +33,9 @@ private const val DEFAULT_TIMEOUT_SECONDS = 180
 private const val ERROR_SETTLE_KEY = "errorSettleSeconds"
 private const val DEFAULT_ERROR_SETTLE_SECONDS = 5
 
-internal fun DuckChatFeature.responseReadySettings(): ResponseReadyNotificationsSettings {
+internal fun DuckChatFeature.responseReadyRemoteSettings(): ResponseReadyNotificationsRemoteSettings {
     val settings = responseReadyNotifications().getSettings()
-    return ResponseReadyNotificationsSettings(
+    return ResponseReadyNotificationsRemoteSettings(
         pollInterval = readSeconds(settings, POLL_INTERVAL_KEY, DEFAULT_POLL_INTERVAL_SECONDS),
         timeout = readSeconds(settings, TIMEOUT_KEY, DEFAULT_TIMEOUT_SECONDS),
         errorSettle = readSeconds(settings, ERROR_SETTLE_KEY, DEFAULT_ERROR_SETTLE_SECONDS),
