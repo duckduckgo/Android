@@ -106,6 +106,7 @@ class RealTranslationEngine @Inject constructor(
     private val scheduler: LanguagePackScheduler,
     @AppCoroutineScope private val appScope: CoroutineScope,
     private val pixels: PageTranslationPixels,
+    private val cache: TranslationCache,
     dispatchers: DispatcherProvider,
 ) : TranslationEngine, MainProcessLifecycleObserver {
     // translate-kit's calls block, and a translator must not be closed while it translates
@@ -161,14 +162,21 @@ class RealTranslationEngine @Inject constructor(
             val translator = getTranslator(pair) ?: return@runCall BatchTranslation.Failed
             val temperature = if (previous === loadedTranslator) EngineTemperature.Warm else EngineTemperature.Cold
 
-            BatchTranslation.Translated(translateUnits(translator, units), temperature)
+            val cached = units.map { cache.get(pair, it) }
+            val misses = units.filterIndexed { i, _ -> cached[i] == null }.distinct()
+            val translated = misses.zip(translateUnits(translator, misses)).toMap()
+            translated.forEach { (unit, translation) -> translation?.let { cache.put(pair, unit, it) } }
+
+            BatchTranslation.Translated(units.mapIndexed { i, unit -> cached[i] ?: translated[unit] }, temperature)
         }
 
     override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean): Boolean {
         while (true) {
             loadedPair.first { it != pair }
             // a call can load the pair's translator again before this runs on the engine's thread
-            withContext(engineDispatcher) { if (loadedTranslator?.pair == pair) null else replace() }?.let { return it }
+            withContext(engineDispatcher) {
+                if (loadedTranslator?.pair == pair) null else replace().also { cache.clear(pair) }
+            }?.let { return it }
         }
     }
 

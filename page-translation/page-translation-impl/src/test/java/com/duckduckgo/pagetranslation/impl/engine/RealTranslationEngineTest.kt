@@ -84,6 +84,7 @@ class RealTranslationEngineTest {
         scheduler,
         coroutineRule.testScope,
         PageTranslationPixels(pixel),
+        RealTranslationCache(),
         coroutineRule.testDispatcherProvider,
     )
 
@@ -292,6 +293,50 @@ class RealTranslationEngineTest {
         val result = call { engine.translate(ES_EN, listOf(html("<b>uno</b>"), html(FAILING_INPUT), html("<i>dos</i>")), visible) }
 
         assertEquals(BatchTranslation.Translated(listOf("tree(<b>uno</b>)", null, "tree(<i>dos</i>)"), EngineTemperature.Cold), result)
+    }
+
+    @Test
+    fun translateARepeatedTextOnlyOnce() = runEngineTest {
+        install(ES_EN)
+        call { engine.translate(ES_EN, listOf(plain("hola"), html("<b>hola</b>")), visible) }
+
+        val result = call { engine.translate(ES_EN, listOf(plain("adiós"), plain("hola"), html("<b>hola</b>")), visible) }
+
+        assertEquals(listOf("adiós [es-en]", "hola [es-en]", "tree(<b>hola</b>)"), (result as BatchTranslation.Translated).translations)
+        assertEquals(listOf("hola", "<b>hola</b>", "adiós"), library.translatedInputs)
+    }
+
+    @Test
+    fun translateIdenticalUnitsOfABatchOnce() = runEngineTest {
+        install(ES_EN)
+
+        val result = call { engine.translate(ES_EN, listOf(plain("hola"), plain("hola")), visible) }
+
+        assertEquals(listOf("hola [es-en]", "hola [es-en]"), (result as BatchTranslation.Translated).translations)
+        assertEquals(listOf("hola"), library.translatedInputs)
+    }
+
+    @Test
+    fun translateAUnitThatFailedAgainNextTime() = runEngineTest {
+        install(ES_EN)
+        call { engine.translate(ES_EN, listOf(html(MALFORMED_OUTPUT)), visible) }
+
+        call { engine.translate(ES_EN, listOf(html(MALFORMED_OUTPUT)), visible) }
+
+        assertEquals(listOf(MALFORMED_OUTPUT, MALFORMED_OUTPUT), library.translatedInputs)
+    }
+
+    @Test
+    fun translateAgainWithAReplacedPack() = runEngineTest {
+        install(ES_EN)
+        install(DE_EN)
+        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(DE_EN, listOf(plain("hallo")), visible) }
+        call { engine.replacePack(ES_EN) { true } }
+
+        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+
+        assertEquals(listOf("hola", "hallo", "hola"), library.translatedInputs)
     }
 
     @Test
