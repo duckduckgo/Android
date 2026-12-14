@@ -33,6 +33,7 @@ import androidx.core.view.isVisible
 import com.duckduckgo.pagetranslation.impl.R
 import com.duckduckgo.pagetranslation.impl.databinding.ViewTranslationBannerBinding
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
+import com.duckduckgo.pagetranslation.impl.language.pairName
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -151,19 +152,14 @@ class TranslationBannerView @JvmOverloads constructor(
 
     private fun show(content: BannerContent) {
         val names = deviceLanguages ?: return
-        val pairNames = context.getString(
-            R.string.pageTranslationPromptLanguages,
-            names.displayName(content.pair.source),
-            names.displayName(content.pair.target),
-        )
+        val pairNames = names.pairName(content.pair)
         val (title, subtitle) = when (content) {
             is BannerContent.Offer -> context.getString(R.string.pageTranslationPromptTitle) to pairNames
-            is BannerContent.Downloading -> context.getString(
-                R.string.pageTranslationProgressDownloadingTitle,
-                names.displayName(content.pair.source),
-            ) to content.sizeBytes?.let {
-                context.getString(R.string.pageTranslationProgressDownloadingSubtitle, Formatter.formatShortFileSize(context, it))
-            }.orEmpty()
+            is BannerContent.Downloading -> context.getString(R.string.pageTranslationProgressDownloadingTitle) to (
+                content.sizeBytes?.let {
+                    context.getString(R.string.pageTranslationProgressDownloadingSubtitle, pairNames, Formatter.formatShortFileSize(context, it))
+                } ?: pairNames
+                )
             is BannerContent.Translating -> context.getString(R.string.pageTranslationProgressTranslatingTitle) to pairNames
             is BannerContent.Translated -> context.getString(R.string.pageTranslationProgressTranslatedTitle) to pairNames
         }

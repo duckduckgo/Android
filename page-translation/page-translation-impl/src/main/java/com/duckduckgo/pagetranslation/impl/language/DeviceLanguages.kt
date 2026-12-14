@@ -57,3 +57,8 @@ class RealDeviceLanguages @Inject constructor(
             .replaceFirstChar { it.titlecase(display) }
     }
 }
+
+/**
+ * Both names of [pair], e.g. "Spanish → English", so neither has to sit inside a sentence.
+ */
+fun DeviceLanguages.pairName(pair: LanguagePair): String = "${displayName(pair.source)} → ${displayName(pair.target)}"
