@@ -19,6 +19,8 @@ package com.duckduckgo.app.browser
 import com.duckduckgo.app.pixels.AppPixelName.BROWSER_MODE_SWITCHED
 import com.duckduckgo.app.pixels.AppPixelName.LONG_PRESS_ASK_DUCK_AI_CLICKED
 import com.duckduckgo.app.pixels.AppPixelName.LONG_PRESS_ASK_DUCK_AI_SHOWN
+import com.duckduckgo.app.pixels.AppPixelName.TAB_MANAGER_LONG_PRESS
+import com.duckduckgo.app.pixels.AppPixelName.TAB_MANAGER_LONG_PRESS_MENU_ITEM_CLICKED
 import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -53,5 +55,13 @@ class EngagementPixelsParamRemovalPluginTest {
             .second
 
         assertEquals(PixelParameter.removeAtb(), parameters)
+    }
+
+    @Test
+    fun whenTabLongPressMenuPixelsAreSentThenAtbIsRemoved() {
+        val names = EngagementPixelsParamRemovalPlugin().names().toMap()
+
+        assertEquals(PixelParameter.removeAtb(), names[TAB_MANAGER_LONG_PRESS.pixelName])
+        assertEquals(PixelParameter.removeAtb(), names[TAB_MANAGER_LONG_PRESS_MENU_ITEM_CLICKED.pixelName])
     }
 }

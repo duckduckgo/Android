@@ -359,6 +359,12 @@ interface SubscriptionsFeature {
     fun userSettingsMessaging(): Toggle
 
     /**
+     * Kill switch for the daily pixel sent when Play returns no subscription products
+     */
+    @Toggle.DefaultValue(defaultValue = DefaultFeatureValue.TRUE)
+    fun sendPlayProductsUnavailablePixel(): Toggle
+
+    /**
      * Kill switch for the `requestNotificationsPermission` JS message
      */
     @Toggle.DefaultValue(defaultValue = DefaultFeatureValue.TRUE)

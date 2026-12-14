@@ -78,6 +78,8 @@ class TranslationErrorPresenter @Inject constructor(
         TranslationError.OFFLINE -> R.string.pageTranslationLanguagePackOffline
         TranslationError.DOWNLOAD_FAILED -> R.string.pageTranslationLanguagePackDownloadFailed
         TranslationError.NOT_ENOUGH_STORAGE -> R.string.pageTranslationLanguagePackNotEnoughStorage
+        TranslationError.TRANSLATION_FAILED -> R.string.pageTranslationFailed
+        TranslationError.PARTLY_TRANSLATED -> R.string.pageTranslationPartlyTranslated
     }
 
     private companion object {

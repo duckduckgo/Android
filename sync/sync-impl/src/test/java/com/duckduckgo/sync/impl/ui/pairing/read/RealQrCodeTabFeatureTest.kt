@@ -39,12 +39,21 @@ class RealQrCodeTabFeatureTest {
     private val testee = RealQrCodeTabFeature(syncFeature, coroutineTestRule.testScope)
 
     @Test
-    fun whenFlagNotSetRemotelyThenFeatureIsDisabled() {
+    fun whenFlagNotSetRemotelyThenFeatureIsEnabled() {
         syncFeature.self().setRawStoredState(State(enable = true))
 
         testee.onCreate(mock())
 
-        assertFalse(syncFeature.pairingQrCodeTab().isEnabled())
+        assertTrue(testee.isEnabled)
+    }
+
+    @Test
+    fun whenFlagDisabledRemotelyThenFeatureIsDisabled() {
+        syncFeature.self().setRawStoredState(State(enable = true))
+        syncFeature.pairingQrCodeTab().setRawStoredState(State(enable = false))
+
+        testee.onCreate(mock())
+
         assertFalse(testee.isEnabled)
     }
 
@@ -67,13 +76,13 @@ class RealQrCodeTabFeatureTest {
     }
 
     @Test
-    fun whenFlagEnabledWhileRunningThenFeatureBecomesEnabled() {
+    fun whenFlagDisabledWhileRunningThenFeatureBecomesDisabled() {
         syncFeature.self().setRawStoredState(State(enable = true))
         testee.onCreate(mock())
-        assertFalse(testee.isEnabled)
-
-        syncFeature.pairingQrCodeTab().setRawStoredState(State(enable = true))
-
         assertTrue(testee.isEnabled)
+
+        syncFeature.pairingQrCodeTab().setRawStoredState(State(enable = false))
+
+        assertFalse(testee.isEnabled)
     }
 }

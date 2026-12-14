@@ -944,6 +944,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Proovi meie avakuva vidinat.</string>
     <string name="preOnboardingWidgetPromptBody">Kiire ja hõlpsa juurdepääsu tagamiseks lisa meie meie otsinguvidin avakuvale.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Lisa meie otsingu- ja Duck.ai vidin avakuvale, et sellele kiiresti ja hõlpsalt juurde pääseda.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Lisa vidin</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Jäta vahele</string>
 

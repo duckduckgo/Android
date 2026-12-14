@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.lifecycle.Lifecycle.State.CREATED
 import androidx.lifecycle.Lifecycle.State.INITIALIZED
 import androidx.lifecycle.Lifecycle.State.RESUMED
+import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.testing.TestLifecycleOwner
 import app.cash.turbine.test
 import com.android.billingclient.api.ProductDetails
@@ -63,6 +64,7 @@ class RealPlayBillingManagerTest {
     private val subscriptionPurchaseWideEvent: SubscriptionPurchaseWideEvent = mock()
     private val pixelSender: SubscriptionPixelSender = mock()
     private val subscriptionsFeature: SubscriptionsFeature = FakeFeatureToggleFactory.create(SubscriptionsFeature::class.java)
+    private val playProductsUnavailableReporter: PlayProductsUnavailableReporter = mock()
 
     private lateinit var processLifecycleOwner: TestLifecycleOwner
 
@@ -251,6 +253,106 @@ class RealPlayBillingManagerTest {
             advanceTimeBy(incrementalDelays.next())
             runCurrent()
         }
+    }
+
+    @Test
+    fun `when products load then does not report products unavailable`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+
+        verify(playProductsUnavailableReporter, never()).report(any())
+    }
+
+    @Test
+    fun `when connect fails with billing unavailable then reports billing unavailable`() = runTest {
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(BILLING_UNAVAILABLE)
+
+        processLifecycleOwner.currentState = CREATED
+
+        verify(playProductsUnavailableReporter).report(PlayProductsUnavailableReason.BILLING_UNAVAILABLE)
+    }
+
+    @Test
+    fun `when connect fails with other error that is not retried then reports connect failed`() = runTest {
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(BillingError.DEVELOPER_ERROR)
+
+        processLifecycleOwner.currentState = CREATED
+
+        verify(playProductsUnavailableReporter).report(PlayProductsUnavailableReason.CONNECT_FAILED)
+    }
+
+    @Test
+    fun `when connect retries run out then reports connect failed only after the last attempt`() = runTest {
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(NETWORK_ERROR)
+
+        processLifecycleOwner.currentState = CREATED
+
+        val delays = generateSequence(1.seconds) { (it * 4).coerceAtMost(5.minutes) }.take(5).toList()
+        delays.forEach { delay ->
+            verify(playProductsUnavailableReporter, never()).report(any())
+            advanceTimeBy(delay)
+            runCurrent()
+        }
+
+        billingClientAdapter.verifyConnectInvoked(times = 6)
+        verify(playProductsUnavailableReporter).report(PlayProductsUnavailableReason.CONNECT_FAILED)
+    }
+
+    @Test
+    fun `when connect succeeds after a retry then does not report products unavailable`() = runTest {
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(NETWORK_ERROR)
+        processLifecycleOwner.currentState = CREATED
+
+        billingClientAdapter.billingInitResult = BillingInitResult.Success
+        advanceTimeBy(1.seconds)
+        runCurrent()
+
+        verify(playProductsUnavailableReporter, never()).report(any())
+    }
+
+    @Test
+    fun `when product query fails then reports query failed`() = runTest {
+        billingClientAdapter.getSubscriptionsFailure = SubscriptionsResult.Failure()
+
+        processLifecycleOwner.currentState = CREATED
+
+        verify(playProductsUnavailableReporter).report(PlayProductsUnavailableReason.QUERY_FAILED)
+    }
+
+    @Test
+    fun `when products loaded and a later refresh fails then does not report products unavailable`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+
+        billingClientAdapter.getSubscriptionsFailure = SubscriptionsResult.Failure()
+        processLifecycleOwner.currentState = STARTED
+        processLifecycleOwner.currentState = RESUMED
+
+        billingClientAdapter.verifyGetSubscriptionsInvoked(times = 2)
+        assertEquals(1, subject.products.size)
+        verify(playProductsUnavailableReporter, never()).report(any())
+    }
+
+    @Test
+    fun `when another caller connects during a retry delay then the retry does not report connect failed`() = runTest {
+        billingClientAdapter.subscriptions = emptyList()
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(NETWORK_ERROR)
+        processLifecycleOwner.currentState = CREATED
+
+        billingClientAdapter.billingInitResult = BillingInitResult.Success
+        subject.launchBillingFlow(activity = mock(), planId = MONTHLY_PLAN_US, externalId = "external_id", offerId = null)
+        advanceTimeBy(1.seconds)
+        runCurrent()
+
+        billingClientAdapter.verifyConnectInvoked(times = 2)
+        verify(playProductsUnavailableReporter, never()).report(PlayProductsUnavailableReason.CONNECT_FAILED)
+    }
+
+    @Test
+    fun `when product query returns no products then reports no products`() = runTest {
+        billingClientAdapter.subscriptions = emptyList()
+
+        processLifecycleOwner.currentState = CREATED
+
+        verify(playProductsUnavailableReporter).report(PlayProductsUnavailableReason.NO_PRODUCTS)
     }
 
     @Test
@@ -806,6 +908,7 @@ class RealPlayBillingManagerTest {
         subscriptionUndoCancellationWideEvent = subscriptionUndoCancellationWideEvent,
         subscriptionsFeature = lazy { subscriptionsFeature },
         isMainProcess = isMainProcess,
+        playProductsUnavailableReporter = playProductsUnavailableReporter,
     )
 }
 
@@ -839,6 +942,7 @@ class FakeBillingClientAdapter : BillingClientAdapter {
     var connectException: Exception? = null
     var getSubscriptionsDuration: Duration = Duration.ZERO
     var getSubscriptionsException: Exception? = null
+    var getSubscriptionsFailure: SubscriptionsResult.Failure? = null
 
     var purchasesListener: ((PurchasesUpdateResult) -> Unit)? = null
     var disconnectionListener: (() -> Unit)? = null
@@ -874,6 +978,7 @@ class FakeBillingClientAdapter : BillingClientAdapter {
         delay(getSubscriptionsDuration)
         methodInvocations.add(GetSubscriptions(productIds))
         getSubscriptionsException?.let { throw it }
+        getSubscriptionsFailure?.let { return it }
         return if (ready) {
             SubscriptionsResult.Success(subscriptions)
         } else {

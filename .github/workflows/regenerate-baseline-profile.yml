@@ -52,7 +52,7 @@ jobs:
           distribution: 'adopt'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           cache-read-only: true
@@ -220,7 +220,7 @@ jobs:
       - name: Create Asana task
         if: steps.diff.outputs.changed == 'true'
         id: create-task
-        uses: duckduckgo/native-github-asana-sync@v2.8.1
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
           asana-project: ${{ vars.GH_ANDROID_APP_PROJECT_ID }}
@@ -233,7 +233,7 @@ jobs:
       - name: Get Asana task permalink
         if: steps.diff.outputs.changed == 'true'
         id: get-task-permalink
-        uses: duckduckgo/native-github-asana-sync@v2.8.1
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
           asana-task-id: ${{ steps.create-task.outputs.taskId }}
@@ -252,7 +252,7 @@ jobs:
           branch: automated/regenerate-baseline-profile-${{ env.current_date }}
           add-paths: app/src/main/generated/baselineProfiles
           body: |
-            Task/Issue URL: ${{ steps.get-task-permalink.outputs.asanaTaskPermalink }}
+            Asana: ${{ steps.get-task-permalink.outputs.asanaTaskPermalink }}
 
             ### Description
 
@@ -283,7 +283,7 @@ jobs:
 
     steps:
       - name: Create Asana task when workflow failed
-        uses: duckduckgo/native-github-asana-sync@v2.8.1
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
           asana-project: ${{ vars.GH_ANDROID_APP_PROJECT_ID }}

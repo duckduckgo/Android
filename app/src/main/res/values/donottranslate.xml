@@ -115,4 +115,7 @@
     <string name="askDuckAiMenuItem" instruction="Menu item that opens a new Duck.ai chat with what the user chose attached: a long-pressed image, or the pages of open tabs">Ask Duck.ai</string>
     <string name="askDuckAiAboutImageFailed" instruction="Shown when the long-pressed image could not be attached to a new Duck.ai chat">Couldn’t attach image</string>
 
+
+    <!-- Placeholder copy for the Search Box widget, pending product sign-off and translation -->
+    <string name="searchBoxWidgetLabel">Search Bar</string>
 </resources>

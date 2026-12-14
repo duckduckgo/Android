@@ -23,6 +23,7 @@ import com.duckduckgo.codegen.annotations.ContributesActivePlugin
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterCategory
+import com.duckduckgo.duckchat.impl.nativeinput.footer.FooterType
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooter
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterContext
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterHost
@@ -86,7 +87,7 @@ class AttachmentPrivacyFooterPlugin @Inject constructor(
                 !footerContext.isEditing &&
                 footerContext.isInputFocused &&
                 footerContext.hasUploadAttachments
-            NativeInputFooterState(visible = active && (shownThisPrompt || !shownBefore))
+            NativeInputFooterState(visible = active && (shownThisPrompt || !shownBefore), type = FooterType.REQUIRED)
         }.distinctUntilChanged()
 
         return object : NativeInputFooter {

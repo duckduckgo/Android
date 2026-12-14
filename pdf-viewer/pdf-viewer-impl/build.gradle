@@ -1,0 +1,52 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+plugins {
+    id 'com.android.library'
+    id 'dev.zacsweers.metro'
+    id 'com.google.devtools.ksp'
+}
+
+apply from: "$rootProject.projectDir/gradle/android-library.gradle"
+
+android {
+    namespace 'com.duckduckgo.pdfviewer.impl'
+}
+
+dependencies {
+    implementation project(':app-build-config-api')
+    implementation project(':browser-api')
+    implementation project(':codegen-annotations')
+    implementation project(':common-utils')
+    implementation project(':design-system')
+    implementation project(':di')
+    implementation project(':navigation-api')
+    implementation project(':pdf-viewer-api')
+    implementation project(':statistics-api')
+    implementation "androidx.pdf:pdf-viewer-fragment:_"
+    implementation "com.squareup.logcat:logcat:_"
+    implementation AndroidX.appCompat
+    implementation AndroidX.core.ktx
+    implementation Google.android.material
+
+    testImplementation project(':common-test')
+    testImplementation "org.mockito.kotlin:mockito-kotlin:_"
+    testImplementation AndroidX.test.ext.junit
+    testImplementation Testing.junit4
+    testImplementation Testing.robolectric
+
+    ksp project(':codegen-ksp')
+}

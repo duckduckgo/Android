@@ -10,15 +10,15 @@ appId: com.duckduckgo.mobile.android
 # a text tap is unambiguous
 - tapOn: "Duck.ai"
 
-# wait for the Duck.ai bottom row to settle — options button is the marker
+# wait for the Duck.ai bottom row to settle — the Add button is the marker
 - extendedWaitUntil:
     visible:
-      id: "optionsButtonContainer"
+      id: "attachButtonContainer"
     timeout: 10000
 
-# open the options menu and pick Web Search
+# open the Add menu (tools live there) and pick Web Search
 - tapOn:
-    id: "optionsButtonContainer"
+    id: "attachButtonContainer"
 - assertVisible:
     text: "Web Search"
 - assertVisible:
@@ -36,9 +36,9 @@ appId: com.duckduckgo.mobile.android
 - assertNotVisible:
     text: "Remove Web Search"
 
-# open the options menu and pick Create Image
+# open the Add menu and pick Create Image
 - tapOn:
-    id: "optionsButtonContainer"
+    id: "attachButtonContainer"
 - assertVisible:
     text: "Create Image"
 - tapOn:

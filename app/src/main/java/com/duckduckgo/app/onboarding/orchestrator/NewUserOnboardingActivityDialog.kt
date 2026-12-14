@@ -35,7 +35,7 @@ sealed interface NewUserOnboardingActivityDialog {
     data object AiComparisonChart : NewUserOnboardingActivityDialog
     data class SegmentedComparisonChart(val chart: ComparisonChartConfig) : NewUserOnboardingActivityDialog
     data object DefaultBrowserPrompt : NewUserOnboardingActivityDialog
-    data object WidgetPrompt : NewUserOnboardingActivityDialog
+    data class WidgetPrompt(val withDuckAi: Boolean = false) : NewUserOnboardingActivityDialog
 
     data object AddWidget : NewUserOnboardingActivityDialog
 

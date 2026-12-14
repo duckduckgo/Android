@@ -420,7 +420,7 @@ cmd_install_apk() {
 
 # Read-only: the device, the toolchain, and that the app on it is the build of the current source this tool installed.
 cmd_doctor() {
-  local ok=1 s rec locale; s="$(serial)"
+  local ok=1 s rec locale cli_version; s="$(serial)"
   if "$ADB" devices | grep -q "^$s[[:space:]]*device"; then
     echo "PASS $s online ($(label "$s"))"
     # Proofs and recipes select by English UI text; on another language they would fail checks the app passes.
@@ -437,7 +437,11 @@ cmd_doctor() {
     kill -0 "$(cat "$STATE/dev/$s/pid")" 2>/dev/null && echo "INFO emulator started by this run" || { echo "FAIL emulator process gone"; ok=0; }
   else echo "INFO user's device: no reset, uninstall or data clearing without asking"
        echo "INFO user's device: screenshots and video can show notifications; turn on Do Not Disturb before a run you publish"; fi
-  command -v android >/dev/null && echo "PASS android CLI for driving" || { echo "FAIL android CLI not on PATH"; ok=0; }
+  # The SDK's old tools/android also answers to `android` but has no layout command, so check it reports a version.
+  if ! command -v android >/dev/null; then echo "FAIL android CLI not on PATH"; ok=0
+  elif cli_version="$(android --version 2>/dev/null | grep -Eo '^[0-9]+\.[0-9]+[0-9.]*' | head -1)" && [[ -n "$cli_version" ]]; then
+    echo "PASS android CLI $cli_version for driving"
+  else echo "FAIL $(command -v android) is not the Android CLI (likely the SDK's old tools/android): put the Android CLI first on PATH"; ok=0; fi
   command -v node >/dev/null && echo "PASS node $(node --version) for web commands" || { echo "FAIL node not on PATH"; ok=0; }
   echo "INFO worktree $(git -C "$REPO" rev-parse --abbrev-ref HEAD)@$(git -C "$REPO" rev-parse --short HEAD), dirty files: $(git -C "$REPO" status --porcelain | wc -l | tr -d ' ')"
   echo "INFO evidence -> $(evidence_dir)"

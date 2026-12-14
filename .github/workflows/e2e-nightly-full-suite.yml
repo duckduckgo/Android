@@ -61,6 +61,9 @@ jobs:
   build:
     if: ${{ inputs.internal_binary_id == '' || inputs.release_binary_id == '' }}
     uses: ./.github/workflows/e2e-build-and-upload.yml
+    permissions:
+      contents: read
+      id-token: write
     with:
       commit: ${{ inputs.commit }}
       create_asana_tasks: ${{ inputs.create_asana_tasks }}
@@ -71,6 +74,8 @@ jobs:
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     name: ${{ matrix.name }}
     strategy:
       fail-fast: ${{ inputs.fail_fast == true }}
@@ -184,12 +189,14 @@ jobs:
     # One task for the whole run rather than one per failed suite.
     if: ${{ always() && needs.instrumentation_tests.result == 'failure' && inputs.create_asana_tasks == true && github.event_name != 'workflow_dispatch' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     name: Report failure
 
     steps:
       - name: Create Asana task when workflow failed
         id: create-failure-task
-        uses: duckduckgo/native-github-asana-sync@v2.8.1
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
           asana-project: ${{ secrets.GH_ASANA_AOR_PROJECT_ID }}

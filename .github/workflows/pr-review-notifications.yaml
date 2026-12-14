@@ -19,7 +19,7 @@ jobs:
       - name: Checkout native actions repo
         uses: actions/checkout@v4
         with:
-          ref: v2.8.1
+          ref: v2.9.0
           # Do not change the below path (the composite expects it)
           path: native-github-asana-sync
           repository: duckduckgo/native-github-asana-sync
@@ -29,6 +29,8 @@ jobs:
       - name: Sync PR review/mentions with Asana
         uses: ./native-github-asana-sync/.github/actions/pr-review-notifications
         with:
-          trigger-phrase: "Task/Issue URL:"
+          trigger-phrase: |
+            Task/Issue URL:
+            Asana:
           asana_pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
           user-map: ${{ vars.GH_ANDROID_USER_MAP }}

@@ -795,6 +795,7 @@ class BrowserTabViewModelTest {
     private val fakeNewTabReturnHatchFeature = FakeFeatureToggleFactory.create(NewTabReturnHatchFeature::class.java)
     private val mockDesktopModeSettings: DesktopModeSettings = mock()
     private val fakeRememberDesktopModeFeature = FakeFeatureToggleFactory.create(RememberDesktopModeFeature::class.java)
+    private val fakeWarningPageCallbackGuardFeature = FakeFeatureToggleFactory.create(WarningPageCallbackGuardFeature::class.java)
     private val mockSuggestRedirectEvaluator: SuggestRedirectEvaluator = mock()
     private val mockBadUrlErrorPageWideEvent: BadUrlErrorPageWideEvent = mock()
     private val mockDuckAiEntryCallback: DuckAiEntryCallback = mock()
@@ -1172,6 +1173,7 @@ class BrowserTabViewModelTest {
                 },
                 youTubeShortcutPrompt = mockYouTubeShortcutPrompt,
                 duckAiAskActions = mockDuckAiAskActions,
+                warningPageCallbackGuardFeature = fakeWarningPageCallbackGuardFeature,
             )
 
         if (loadData) {
@@ -3389,6 +3391,62 @@ class BrowserTabViewModelTest {
         reportProgress(100)
         assertEquals(false, loadingViewState().isLoading)
         assertEquals(100, loadingViewState().progress)
+    }
+
+    @Test
+    fun whenVisitSiteFromMaliciousSiteWarningAndPageStartsThenBrowserShows() {
+        val maliciousUri = "https://www.malicious.com".toUri()
+        testee.onReceivedMaliciousSiteWarning(maliciousUri, Feed.PHISHING, exempted = false, clientSideHit = false, isMainframe = true)
+        assertFalse(browserViewState().browserShowing)
+        assertTrue(browserViewState().maliciousSiteBlocked)
+        assertFalse(browserViewState().isNewTabPageShowing)
+
+        testee.onMaliciousSiteUserAction(VisitSite, maliciousUri, Feed.PHISHING, activeCustomTab = false)
+        testee.onReceivedMaliciousSiteWarning(maliciousUri, Feed.PHISHING, exempted = true, clientSideHit = true, isMainframe = true)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertTrue(browserViewState().browserShowing)
+        assertFalse(browserViewState().maliciousSiteBlocked)
+    }
+
+    @Test
+    fun whenWarningPageCallbackGuardDisabledThenWarningCountsAsNewTabPage() {
+        fakeWarningPageCallbackGuardFeature.self().setRawStoredState(State(enable = false))
+        val maliciousUri = "https://www.malicious.com".toUri()
+        testee.onReceivedMaliciousSiteWarning(maliciousUri, Feed.PHISHING, exempted = false, clientSideHit = false, isMainframe = true)
+        assertTrue(testee.isNewTabPageShowing(browserViewState()))
+
+        testee.onMaliciousSiteUserAction(VisitSite, maliciousUri, Feed.PHISHING, activeCustomTab = false)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertTrue(browserViewState().maliciousSiteBlocked)
+    }
+
+    @Test
+    fun whenPageStartsLateUnderMaliciousSiteWarningThenWarningStays() {
+        val maliciousUri = "https://www.malicious.com".toUri()
+        testee.onReceivedMaliciousSiteWarning(maliciousUri, Feed.PHISHING, exempted = false, clientSideHit = false, isMainframe = true)
+
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertTrue(browserViewState().maliciousSiteBlocked)
+    }
+
+    @Test
+    fun whenSecondMaliciousSiteWarningAfterVisitSiteAndPageStartsLateThenWarningStays() {
+        val maliciousUri = "https://www.malicious.com".toUri()
+        testee.onReceivedMaliciousSiteWarning(maliciousUri, Feed.PHISHING, exempted = false, clientSideHit = false, isMainframe = true)
+        testee.onMaliciousSiteUserAction(VisitSite, maliciousUri, Feed.PHISHING, activeCustomTab = false)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        val otherMaliciousUri = "https://www.other-malicious.com".toUri()
+        testee.onReceivedMaliciousSiteWarning(otherMaliciousUri, Feed.MALWARE, exempted = false, clientSideHit = false, isMainframe = true)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertTrue(browserViewState().maliciousSiteBlocked)
     }
 
     @Test
@@ -5767,6 +5825,17 @@ class BrowserTabViewModelTest {
 
         assertFalse(browserViewState().browserShowing)
         assertTrue(result)
+    }
+
+    @Test
+    fun whenUserPressesBackToHomeAndPageStartsLateThenHomeStillShown() {
+        setupNavigation(isBrowsing = true, canGoBack = false, skipHome = false)
+        testee.onUserPressedBack()
+
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertTrue(browserViewState().isNewTabPageShowing)
     }
 
     @Test
@@ -10841,6 +10910,36 @@ class BrowserTabViewModelTest {
         assertEquals(EXPIRED, browserViewState().sslError)
         assertEquals(false, browserViewState().showPrivacyShield.isEnabled())
         assertEquals(false, loadingViewState().isLoading)
+        assertFalse(browserViewState().isNewTabPageShowing)
+    }
+
+    @Test
+    fun whenPageStartsLateUnderSslWarningThenWarningStays() {
+        whenever(mockEnabledToggle.isEnabled()).thenReturn(true)
+        val url = exampleUrl
+        givenCurrentSite(url)
+        val sslErrorResponse = SslErrorResponse(SslError(SslError.SSL_EXPIRED, aRSASslCertificate(), url), EXPIRED, url)
+        testee.onReceivedSslError(aHandler(), sslErrorResponse)
+
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertFalse(browserViewState().browserShowing)
+        assertEquals(EXPIRED, browserViewState().sslError)
+    }
+
+    @Test
+    fun whenSslWarningProceededAndPageStartsThenBrowserShows() {
+        whenever(mockEnabledToggle.isEnabled()).thenReturn(true)
+        val url = exampleUrl
+        givenCurrentSite(url)
+        val sslErrorResponse = SslErrorResponse(SslError(SslError.SSL_EXPIRED, aRSASslCertificate(), url), EXPIRED, url)
+        testee.onReceivedSslError(aHandler(), sslErrorResponse)
+
+        testee.onSSLCertificateWarningAction(Action.Proceed, url, false)
+        testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
+
+        assertTrue(browserViewState().browserShowing)
+        assertEquals(NONE, browserViewState().sslError)
     }
 
     @Test
@@ -14191,6 +14290,20 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenSearchResultsPageLoadedThenOnSearchResultsPage() {
+        loadUrl("https://duckduckgo.com/?q=test")
+
+        assertTrue(testee.isOnSearchResultsPage())
+    }
+
+    @Test
+    fun whenNonSearchPageLoadedThenNotOnSearchResultsPage() {
+        loadUrl("duck://player/abc123")
+
+        assertFalse(testee.isOnSearchResultsPage())
+    }
+
+    @Test
     fun whenFavouriteLogoSetAndSerpLoadsAfterNonSerpPageThenFavouriteShownBeforePageFinishes() = runTest {
         val favouriteUrl = "https://example.com/favourite-logo.png"
         favouriteLogoFlow.value = favouriteUrl
@@ -16420,7 +16533,7 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenPdfRefreshFailsThenRenderFailurePixelFiresAndStandardDownloadCommandEmitted() = runTest {
+    fun whenPdfRefreshFailsThenDownloadFailurePixelFiresAndStandardDownloadCommandEmitted() = runTest {
         val pdfUrl = "https://example.com/doc.pdf"
         val originalUri = Uri.parse("file:///cache/doc.pdf")
         loadUrl(pdfUrl)
@@ -16435,7 +16548,7 @@ class BrowserTabViewModelTest {
         testee.onRefreshRequested(triggeredByUser = true)
         advanceUntilIdle()
 
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "io_error"))
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "io_error"))
         assertEquals(originalUri, browserViewState().currentPdfCachedUri)
         assertCommandIssued<Command.RequestFileDownload> {
             assertEquals(pdfUrl, this.url)
@@ -16686,32 +16799,36 @@ class BrowserTabViewModelTest {
     }
 
     @Test
-    fun whenPdfDownloadFailsWithIoErrorThenRenderFailurePixelFiresWithErrorType() = runTest {
+    fun whenPdfDownloadFailsWithIoErrorThenDownloadFailurePixelFiresWithErrorType() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Failure(PdfErrorType.IO_ERROR))
 
         testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
 
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "io_error"))
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "io_error"))
     }
 
     @Test
-    fun whenPdfDownloadFailsWithUnknownThenRenderFailurePixelFiresWithUnknownErrorType() = runTest {
+    fun whenPdfDownloadFailsWithSecurityErrorThenDownloadFailurePixelFiresWithSecurityErrorType() = runTest {
+        whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
+        whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
+            .thenReturn(PdfDownloadResult.Failure(PdfErrorType.SECURITY_ERROR))
+
+        testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
+
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "security_error"))
+    }
+
+    @Test
+    fun whenPdfDownloadFailsWithUnknownThenDownloadFailurePixelFiresWithUnknownErrorType() = runTest {
         whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.Inline)
         whenever(mockInlinePdfHandler.downloadToCache("https://example.com/doc.pdf", browserMode = BrowserMode.REGULAR, isDesktop = false))
             .thenReturn(PdfDownloadResult.Failure(PdfErrorType.UNKNOWN))
 
         testee.requestFileDownload(mock(), "https://example.com/doc.pdf", null, "application/pdf", true, false)
 
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "unknown"))
-    }
-
-    @Test
-    fun whenOnPdfRenderFailureThenRenderFailurePixelFiresWithUnknownErrorType() {
-        testee.onPdfRenderFailure(RuntimeException("malformed pdf"))
-
-        verify(mockPixel).fire(PdfPixelName.PDF_RENDER_FAILURE, parameters = mapOf("error_type" to "unknown"))
+        verify(mockPixel).fire(PdfPixelName.PDF_DOWNLOAD_FAILURE, parameters = mapOf("error_type" to "unknown"))
     }
 
     @Test
@@ -17002,8 +17119,9 @@ class BrowserTabViewModelTest {
 
     @Test
     fun whenDismissDuckAiFireOnboardingCtaInCustomAiOnboardingFlowThenCtaNotDismissed() = runTest {
-        // Custom AI onboarding defers dismissal to the end of the orchestrator run, so the CTA must survive here.
+        // The legacy custom AI plan defers dismissal to the end of the orchestrator run, so the CTA must survive here.
         whenever(mockCustomAiOnboardingStore.isEnabled()).thenReturn(true)
+        whenever(mockCustomAiOnboardingStore.isSegmentedAiPath()).thenReturn(false)
         dismissedCtaDaoChannel.send(emptyList())
         val cta = DaxDuckAiFireButtonContextualCta(mockOnboardingStore, mockAppInstallStore, isLightTheme = true, deviceInfo = mockDeviceInfo)
         testee.ctaViewState.value = ctaViewState().copy(cta = cta)
@@ -17012,6 +17130,20 @@ class BrowserTabViewModelTest {
         advanceUntilIdle()
 
         verify(mockDismissedCtaDao, never()).insert(DismissedCta(CtaId.DAX_DUCK_AI_FIRE_BUTTON))
+    }
+
+    @Test
+    fun whenDismissDuckAiFireOnboardingCtaInCustomAiOnboardingFlowOnSegmentedAiPathThenCtaDismissed() = runTest {
+        whenever(mockCustomAiOnboardingStore.isEnabled()).thenReturn(true)
+        whenever(mockCustomAiOnboardingStore.isSegmentedAiPath()).thenReturn(true)
+        dismissedCtaDaoChannel.send(emptyList())
+        val cta = DaxDuckAiFireButtonContextualCta(mockOnboardingStore, mockAppInstallStore, isLightTheme = true, deviceInfo = mockDeviceInfo)
+        testee.ctaViewState.value = ctaViewState().copy(cta = cta)
+
+        testee.dismissDuckAiFireOnboardingCta()
+        advanceUntilIdle()
+
+        verify(mockDismissedCtaDao).insert(DismissedCta(CtaId.DAX_DUCK_AI_FIRE_BUTTON))
     }
 
     @Test

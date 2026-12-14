@@ -31,6 +31,7 @@ import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.duckchat.api.DuckAiPdfMetadata
 import com.duckduckgo.duckchat.api.DuckAiSessionCallback
 import com.duckduckgo.duckchat.api.DuckAiSessionExitTrigger
 import com.duckduckgo.duckchat.api.DuckAiTermsConsent
@@ -46,7 +47,6 @@ import com.duckduckgo.duckchat.impl.ModelTier
 import com.duckduckgo.duckchat.impl.ReportMetric
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SUBMIT_FIRST_PROMPT
 import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_SUBMIT_PROMPT
-import com.duckduckgo.duckchat.impl.attention.DuckAiResponseAttentionTracker
 import com.duckduckgo.duckchat.impl.clienttools.ClientToolsExecutor
 import com.duckduckgo.duckchat.impl.contextual.PdfPageContextResolver
 import com.duckduckgo.duckchat.impl.feature.DuckAiChatHistoryFeature
@@ -57,6 +57,7 @@ import com.duckduckgo.duckchat.impl.messaging.sync.isSyncable
 import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
+import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiPendingResponseTracker
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
@@ -173,7 +174,7 @@ class RealDuckChatJSHelper @Inject constructor(
     private val pdfPageContextResolver: PdfPageContextResolver,
     private val chatStateStore: ChatStateStore,
     private val responseWaitWideEvent: DuckAiResponseWaitWideEvent,
-    private val attentionTracker: DuckAiResponseAttentionTracker,
+    private val pendingResponseTracker: DuckAiPendingResponseTracker,
     private val duckDuckGoUrlDetector: DuckDuckGoUrlDetector,
     private val tabSessions: DuckAiTabSessionRepository,
     private val newChatHintsUsage: NewChatHintsUsage,
@@ -270,7 +271,7 @@ class RealDuckChatJSHelper @Inject constructor(
                 if (mode == Mode.FULL && tabId.isNotEmpty()) {
                     val status = data?.optString("status").orEmpty()
                     responseWaitWideEvent.onResponseState(tabId, status)
-                    attentionTracker.onResponseState(tabId, status, browserMode)
+                    pendingResponseTracker.onResponseState(tabId, status, browserMode)
                 }
                 data?.optJSONObject("attachments")?.let { attachments ->
                     val usage = AIChatAttachmentUsage(
@@ -386,18 +387,25 @@ class RealDuckChatJSHelper @Inject constructor(
                             if (resolved is PdfPageContextResolver.Result.Pdf && reason == REASON_USER_ACTION && resolved.data != null) {
                                 duckChatPixels.reportContextualPageContextManuallyAttachedFrontend()
                             }
-                            return if (resolved == null) {
-                                getEmptyPageContextResponse(featureName, method, it)
-                            } else {
-                                getPageContextResponse(featureName, method, it, resolved.toJson())
+                            return when {
+                                resolved == null -> getEmptyPageContextResponse(featureName, method, it, reason)
+                                // A too-large PDF still goes back as metadata, as on macOS, so the web composer can say why.
+                                reason == REASON_USER_ACTION && resolved.document.availability == DuckAiPdfMetadata.Availability.UNAVAILABLE ->
+                                    getEmptyPageContextResponse(featureName, method, it, reason)
+                                else -> getPageContextResponse(featureName, method, it, resolved.toJson())
                             }
                         }
                     }
                     if (pageContext.isNotEmpty()) {
                         when (reason) {
                             REASON_USER_ACTION -> {
-                                duckChatPixels.reportContextualPageContextManuallyAttachedFrontend()
-                                getPageContextResponse(featureName, method, it, JSONObject(pageContext))
+                                val context = runCatching { JSONObject(pageContext) }.getOrNull()
+                                if (context == null) {
+                                    getEmptyPageContextResponse(featureName, method, it, reason)
+                                } else {
+                                    duckChatPixels.reportContextualPageContextManuallyAttachedFrontend()
+                                    getPageContextResponse(featureName, method, it, context)
+                                }
                             }
 
                             REASON_INIT -> {
@@ -414,7 +422,7 @@ class RealDuckChatJSHelper @Inject constructor(
                         }
                     } else {
                         logcat { "Duck.ai Contextual: page context is empty, can't add it" }
-                        getEmptyPageContextResponse(featureName, method, it)
+                        getEmptyPageContextResponse(featureName, method, it, reason)
                     }
                 }
             }
@@ -709,7 +717,7 @@ class RealDuckChatJSHelper @Inject constructor(
         val pending = pendingNativePromptStore.consume()
         if (pending != null && mode == Mode.FULL && tabId.isNotEmpty()) {
             responseWaitWideEvent.onNativePromptSubmitted(tabId, browserMode, pending.reasoningEffort, pending.selectedTool)
-            attentionTracker.onNativePromptSubmitted(tabId, browserMode)
+            pendingResponseTracker.onNativePromptSubmitted(tabId, browserMode)
         }
         val jsonPayload = JSONObject().apply {
             put(PLATFORM, ANDROID)
@@ -874,9 +882,12 @@ class RealDuckChatJSHelper @Inject constructor(
         featureName: String,
         method: String,
         id: String,
+        reason: String? = null,
     ): JsCallbackData {
         val params = JSONObject().apply {
             put(PAGE_CONTEXT, JSONObject.NULL)
+            // Automatic requests with no page are normal; only a user's request has failed.
+            if (reason == REASON_USER_ACTION) put(PAGE_CONTEXT_ERROR, PAGE_CONTEXT_ERROR_UNAVAILABLE)
         }
         return JsCallbackData(params, featureName, method, id)
     }
@@ -984,6 +995,8 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val METHOD_OPEN_KEYBOARD_PAYLOAD = "selector"
         private const val IS_HANDOFF_ENABLED = "isAIChatHandoffEnabled"
         private const val PAGE_CONTEXT = "pageContext"
+        private const val PAGE_CONTEXT_ERROR = "pageContextError"
+        private const val PAGE_CONTEXT_ERROR_UNAVAILABLE = "unavailable"
         private const val SUPPORTS_CLOSING_AI_CHAT = "supportsClosingAIChat"
         private const val SUPPORTS_OPENING_SETTINGS = "supportsOpeningSettings"
         private const val SUPPORTS_NATIVE_CHAT_INPUT = "supportsNativeChatInput"
@@ -1015,8 +1028,8 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val REPORT_METRIC = "reportMetric"
         private const val PLATFORM = "platform"
         private const val ANDROID = "android"
-        private const val REASON = "reason"
-        private const val REASON_USER_ACTION = "userAction"
+        const val REASON = "reason"
+        const val REASON_USER_ACTION = "userAction"
         private const val REASON_INIT = "init"
         private const val ENABLED = "enabled"
         const val SELECTOR = "selector"
