@@ -133,6 +133,10 @@ class BrowserAutoCompleteSuggestionsAdapter(
         }
     }
 
+    override fun onViewRecycled(holder: AutoCompleteViewHolder) {
+        (holder as? AutoCompleteViewHolder.DuckAIPromptViewHolder)?.onRecycled()
+    }
+
     override fun getItemCount(): Int {
         if (items.isEmpty() && phrase.isNotBlank()) {
             return 1 // Empty ViewHolder

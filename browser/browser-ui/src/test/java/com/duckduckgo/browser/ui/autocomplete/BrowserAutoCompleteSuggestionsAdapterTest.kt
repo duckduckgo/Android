@@ -117,6 +117,38 @@ class BrowserAutoCompleteSuggestionsAdapterTest {
     }
 
     @Test
+    fun whenRecycledRowIsReusedForFewerRowsThenFullColourLogoSnapsIn() {
+        adapter.setAskDuckAiHighlightEnabled(true)
+        adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 6))
+        val holder = adapter.onCreateViewHolder(parent, BrowserAutoCompleteSuggestionsAdapter.Type.DUCK_AI_PROMPT_TYPE)
+        adapter.onBindViewHolder(holder, duckAiPosition())
+        adapter.updateData("", emptyList())
+        adapter.onViewRecycled(holder)
+
+        adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 4))
+        adapter.onBindViewHolder(holder, duckAiPosition())
+
+        assertEquals(1f, DuckAiRow(holder.itemView).fullColourLogo.alpha)
+    }
+
+    @Test
+    fun whenRowIsRecycledMidFadeThenFadeStops() {
+        adapter.setAskDuckAiHighlightEnabled(true)
+        adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 6))
+        val holder = adapter.onCreateViewHolder(parent, BrowserAutoCompleteSuggestionsAdapter.Type.DUCK_AI_PROMPT_TYPE)
+        adapter.onBindViewHolder(holder, duckAiPosition())
+        adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 4))
+        adapter.onBindViewHolder(holder, duckAiPosition())
+        val logo = DuckAiRow(holder.itemView).fullColourLogo
+        val alphaAtRecycle = logo.alpha
+
+        adapter.onViewRecycled(holder)
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(450))
+
+        assertEquals(alphaAtRecycle, logo.alpha)
+    }
+
+    @Test
     fun whenHighlightTurnedOffThenReusedRowReturnsToQueryFirst() {
         adapter.setAskDuckAiHighlightEnabled(true)
         adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 4))

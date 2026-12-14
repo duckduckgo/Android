@@ -462,6 +462,12 @@ sealed class AutoCompleteViewHolder(
             root.setOnClickListener { itemClickListener(item) }
         }
 
+        fun onRecycled() {
+            logoFade?.cancel()
+            logoFade = null
+            shownStyle = null
+        }
+
         private fun showFullColourLogo(fullColour: Boolean) {
             val logo = binding.duckAILogoFullColour
             val targetAlpha = if (fullColour) 1f else 0f
