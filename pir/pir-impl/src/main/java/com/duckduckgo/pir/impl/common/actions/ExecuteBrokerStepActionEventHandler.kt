@@ -60,10 +60,13 @@ import com.duckduckgo.pir.impl.scripts.models.FetchedEmail
 import com.duckduckgo.pir.impl.scripts.models.PirError
 import com.duckduckgo.pir.impl.scripts.models.PirScriptRequestData
 import com.duckduckgo.pir.impl.scripts.models.PirScriptRequestData.UserProfile
+import com.duckduckgo.pir.impl.scripts.models.toStoredSecondsOrNull
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import kotlin.reflect.KClass
+import kotlin.time.DurationUnit
 
 @ContributesIntoSet(
     scope = AppScope::class,
@@ -147,7 +150,11 @@ class ExecuteBrokerStepActionEventHandler @Inject constructor(
                         emailAddress = state.generatedEmailData?.emailAddress.orEmpty(),
                         attemptId = state.attemptId,
                         extractFields = actionToExecute.extract,
-                        pollingIntervalSeconds = actionToExecute.pollingTime.toIntOrNull() ?: DEFAULT_EMAIL_DATA_POLL_INTERVAL_SECONDS,
+                        pollingIntervalSeconds = actionToExecute.pollingTime.toStoredSecondsOrNull()
+                            ?.toDouble(DurationUnit.SECONDS)
+                            ?.roundToInt()
+                            ?.coerceAtLeast(1)
+                            ?: DEFAULT_EMAIL_DATA_POLL_INTERVAL_SECONDS,
                     ),
                 )
             } else {

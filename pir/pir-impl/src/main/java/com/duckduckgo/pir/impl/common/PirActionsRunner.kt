@@ -170,6 +170,7 @@ class RealPirActionsRunner @AssistedInject constructor(
             detachedWebView =
                 pirDetachedWebViewProvider.createInstance(
                     context,
+                    runType.webViewProfile,
                     pirScriptToLoad,
                     userAgent,
                     onPageLoaded = {

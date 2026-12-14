@@ -32,6 +32,7 @@ import com.duckduckgo.pir.impl.common.PirJob
 import com.duckduckgo.pir.impl.common.PirJob.RunType.OPTOUT
 import com.duckduckgo.pir.impl.common.PirWebViewCountProvider
 import com.duckduckgo.pir.impl.common.PirWebViewDataCleaner
+import com.duckduckgo.pir.impl.common.PirWebViewProfile
 import com.duckduckgo.pir.impl.common.PirWorkDistributor
 import com.duckduckgo.pir.impl.common.RealPirActionsRunner
 import com.duckduckgo.pir.impl.models.Broker
@@ -245,7 +246,7 @@ class RealPirOptOut @Inject constructor(
 
     private suspend fun completeOptOut() {
         logcat { "PIR-OPT-OUT: Opt-out completed for all runners and profiles" }
-        webViewDataCleaner.cleanWebViewData()
+        webViewDataCleaner.cleanWebViewData(PirWebViewProfile.OPT_OUT)
         emitCompletedPixel()
         onJobCompleted()
     }
@@ -296,7 +297,7 @@ class RealPirOptOut @Inject constructor(
         logcat { "PIR-OPT-OUT: Opt-out completed for all runners and profiles" }
 
         onJobCompleted()
-        webViewDataCleaner.cleanWebViewData()
+        webViewDataCleaner.cleanWebViewData(PirWebViewProfile.OPT_OUT)
         return@withContext Result.success(Unit)
     }
 
@@ -369,7 +370,7 @@ class RealPirOptOut @Inject constructor(
 
     override fun stop() {
         logcat { "PIR-OPT-OUT: Stopping all runners" }
-        webViewDataCleaner.cleanWebViewData()
+        webViewDataCleaner.cleanWebViewData(PirWebViewProfile.OPT_OUT)
         cleanRunners()
         onJobStopped()
     }

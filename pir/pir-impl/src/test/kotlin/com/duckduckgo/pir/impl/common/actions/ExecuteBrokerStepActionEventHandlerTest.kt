@@ -1070,6 +1070,44 @@ class ExecuteBrokerStepActionEventHandlerTest {
     }
 
     @Test
+    fun whenGetEmailDataPollingTimeIsStoredAsDecimalThenPollsAtThatInterval() = runTest {
+        assertEquals(3, awaitEmailDataPollingIntervalFor(pollingTime = "3.0"))
+    }
+
+    @Test
+    fun whenGetEmailDataPollingTimeHasFractionalSecondsThenRoundsToWholeSeconds() = runTest {
+        assertEquals(3, awaitEmailDataPollingIntervalFor(pollingTime = "2.6"))
+    }
+
+    @Test
+    fun whenGetEmailDataPollingTimeIsBelowHalfASecondThenPollsEverySecond() = runTest {
+        assertEquals(1, awaitEmailDataPollingIntervalFor(pollingTime = "0.2"))
+    }
+
+    @Test
+    fun whenGetEmailDataPollingTimeIsNotPositiveThenFallsBackToDefault() = runTest {
+        assertEquals(5, awaitEmailDataPollingIntervalFor(pollingTime = "0"))
+        assertEquals(5, awaitEmailDataPollingIntervalFor(pollingTime = "-3"))
+    }
+
+    private suspend fun awaitEmailDataPollingIntervalFor(pollingTime: String): Int {
+        val action = BrokerAction.GetEmailData(id = "get-email-data-1", pollingTime = pollingTime, extract = listOf("verificationCode"))
+        val state = State(
+            runType = RunType.MANUAL,
+            brokerStep = ScanStep(
+                broker = testBroker,
+                step = ScanStepActions(stepType = "scan", actions = listOf(action), scanType = "initial"),
+            ),
+            profileQuery = testProfileQuery,
+            stageStatus = PirStageStatus(currentStage = PirStage.OTHER, stageStartMs = testStageStartMs),
+        )
+
+        val result = testee.invoke(state, ExecuteBrokerStepAction(UserProfile(userProfile = testProfileQuery)))
+
+        return (result.sideEffect as AwaitEmailData).pollingIntervalSeconds
+    }
+
+    @Test
     fun whenGetEmailDataActionWithoutGeneratedEmailDataThenEmitsEmptyEmailAddress() = runTest {
         val action = BrokerAction.GetEmailData(
             id = "get-email-data-1",
