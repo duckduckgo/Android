@@ -999,8 +999,10 @@ subs_buy() {
   local i ok=""
   for i in $(seq 30); do [[ "$(cmd_web eval 'document.querySelectorAll("button").length > 0' 2>/dev/null)" == true ]] && { ok=1; break; }; sleep 1; done
   [[ -n "$ok" ]] || die "the paywall page didn't load"
-  # The paywall can hold a hidden "Try For Free" button ahead of See Plans, so tap it by its label.
-  web_tap_button "See Plans"
+  # The first visible button (See Plans): the paywall can hold a hidden, zero-size button ahead of it.
+  cmd_web eval '(() => { const b = [...document.querySelectorAll("button")].find(b => b.getBoundingClientRect().width > 0); if (!b) return false; b.setAttribute("data-verify", "plans"); return true; })()' | grep -q true \
+    || die "no visible button on the paywall"
+  cmd_web tap '[data-verify=plans]' >/dev/null
   # See Plans lands on Plus; Pro is one step further, through All Plans. An account eligible for a free trial sees
   # trial labels on the same buttons.
   local sub sel
