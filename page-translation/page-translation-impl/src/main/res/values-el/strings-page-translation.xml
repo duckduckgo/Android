@@ -20,7 +20,6 @@
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Μεταφράσεις</string>
     <string name="pageTranslationSettingsDescriptionAccuracy">Το DuckDuckGo μεταφράζει ιδιωτικά σελίδες στη συσκευή σου σε λίγες γλώσσες. Οι μεταφράσεις ενδεχομένως να μην είναι πάντα ακριβείς.</string>
-    <string name="pageTranslationSettingsDescription">Το DuckDuckGo μεταφράζει ιδιωτικά σελίδες στη συσκευή σας σε λίγες γλώσσες.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Ερώτηση για μετάφραση σελίδων</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Πακέτα γλωσσών</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Δεν έχει γίνει ακόμα λήψη πακέτων γλωσσών</string>
@@ -41,9 +40,6 @@
     <string name="pageTranslationDownloadSheetPageLanguage" instruction="Language of the language pack, shown above its size. Placeholder is the page&apos;s language, e.g. Spanish">Γλώσσα: %1$s</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Να γίνει λήψη πακέτου γλώσσας;</string>
-    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Αυτή η εφάπαξ λήψη σάς επιτρέπει να μεταφράζετε ιδιωτικά σελίδες σε αυτή τη γλώσσα στη συσκευή σας.</string>
-    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Γλώσσα: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Μέγεθος λήψης: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Λήψη και μετάφραση</string>
 

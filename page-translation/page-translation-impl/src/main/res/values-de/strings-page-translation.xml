@@ -20,7 +20,6 @@
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Übersetzungen</string>
     <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo übersetzt Seiten auf deinem Gerät in einigen Sprachen, ohne deine Privatsphäre zu beeinträchtigen. Übersetzungen sind möglicherweise nicht immer korrekt.</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo übersetzt Seiten auf deinem Gerät in einigen Sprachen, ohne deine Privatsphäre zu beeinträchtigen.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Übersetzung von Seiten anbieten</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Sprachpakete</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Noch keine Sprachpakete heruntergeladen</string>
@@ -41,9 +40,6 @@
     <string name="pageTranslationDownloadSheetPageLanguage" instruction="Language of the language pack, shown above its size. Placeholder is the page&apos;s language, e.g. Spanish">Sprache: %1$s</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Sprachpaket herunterladen?</string>
-    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Dieser einmalige Download ermöglicht es dir, Seiten in dieser Sprache privat auf deinem Gerät zu übersetzen.</string>
-    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Sprache: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Downloadgröße: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Herunterladen und übersetzen</string>
     <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Seite übersetzen</string>

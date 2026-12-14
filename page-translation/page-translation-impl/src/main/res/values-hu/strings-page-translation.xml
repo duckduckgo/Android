@@ -40,9 +40,6 @@
     <string name="pageTranslationDownloadSheetPageLanguage" instruction="Language of the language pack, shown above its size. Placeholder is the page&apos;s language, e.g. Spanish">Nyelv: %1$s</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Letöltöd a nyelvi csomagot?</string>
-    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Ez az egyszeri letöltés lehetővé teszi, hogy privát módon, az eszközödön fordíts le ezen a nyelven elérhető oldalakat.</string>
-    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Nyelv: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Letöltés mérete: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Letöltés és lefordítás</string>
 

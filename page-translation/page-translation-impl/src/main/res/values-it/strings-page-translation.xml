@@ -40,9 +40,6 @@
     <string name="pageTranslationDownloadSheetPageLanguage" instruction="Language of the language pack, shown above its size. Placeholder is the page&apos;s language, e.g. Spanish">Lingua: %1$s</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Scaricare il pacchetto linguistico?</string>
-    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Questo download una tantum ti consente di tradurre privatamente sul tuo dispositivo le pagine in questa lingua.</string>
-    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Lingua: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Dimensione del download: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Scarica e traduci</string>
 

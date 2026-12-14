@@ -20,7 +20,6 @@
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Käännökset</string>
     <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo kääntää sivuja yksityisesti laitteellasi muutamalla kielellä. Käännökset eivät välttämättä aina ole tarkkoja.</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo kääntää sivuja yksityisesti laitteellasi muutamalla kielellä.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Pyydä sivujen kääntämistä</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Kielipaketit</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Yhtään kielipakettia ei ole vielä ladattu</string>
@@ -41,9 +40,6 @@
     <string name="pageTranslationDownloadSheetPageLanguage" instruction="Language of the language pack, shown above its size. Placeholder is the page&apos;s language, e.g. Spanish">Kieli: %1$s</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Ladataanko kielipaketti?</string>
-    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Tämän kertaluonteisen latauksen avulla voit kääntää tällä kielellä olevia sivuja yksityisesti laitteellasi.</string>
-    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Kieli: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Latauskoko: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Lataa ja käännä</string>
     <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Käännä sivu</string>
