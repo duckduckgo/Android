@@ -43,10 +43,9 @@ Recipes, all inside `$V record start ai-<name>.mp4` / `$V record stop`:
 
 ## Gotchas
 
-- If a step leaves the app (an extra `$V key back` on the New Tab Page does), `$V where` prints `-` and every tap misses; `$V launch` brings it back.
 - The mode cards have no text for their check marks: read switches with `$V checked`, and prove the chosen card by its effect (the New Tab Toggle Position row, the New Tab Page) and a screenshot.
 - The New Tab Toggle Position dialog's buttons are "Cancel" and "Save"; nothing is stored until Save.
-- New Tab on a blank New Tab Page reuses that tab instead of opening one (the tab count stays the same), so it keeps whichever input tab it had and the New Tab Toggle Position is not applied. Open a page first, then New Tab (seen 2026-11-17).
+- New Tab on a blank New Tab Page (tabs.md, Gotchas) keeps whichever input tab it had, so the New Tab Toggle Position is not applied. Open a page first, then New Tab.
 - On a fresh emulator a "Set As Default Browser" sheet can cover the New Tab Page; `$V tap "text:Not Now"`.
 - Not covered here: Search Assist and Hide AI-Generated Images dialogs (values only read), Voice Search and Voice Chat shortcuts, "Automatically Send Page Content" (flag `aiChat.automaticContextAttachment`), the SERP and duck.ai entry points. Flags that gate the screen: `aiChat.self` (screen and hub row), `aiChat.duckAiInputScreen` (the mode choice), `aiChat.aiFeaturesNativeControls` (this layout), `aiChat.nativeInputNavBar` (the nav bar).
-- Driven with the android CLI on 2026-11-17 (ddg_verify_api34, API 34, `$V build` of `725af5b466`): `ai-open`, `ai-search-only`, `ai-search-and-duckai`, `ai-toggle-position`, `ai-duckai-off`, `ai-shortcuts` (Browser Menu, Address Bar), `ai-without-ai`, as 33 checks in a proof that all passed.
+- Driven: `ai-open`, `ai-search-only`, `ai-search-and-duckai`, `ai-toggle-position`, `ai-duckai-off`, `ai-shortcuts` (Browser Menu, Address Bar), `ai-without-ai`.

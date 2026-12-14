@@ -72,7 +72,6 @@ class DuckAiResponseWaitWideEventTest {
 
     @Before
     fun setup() = runTest {
-        duckChatFeature.sendDuckAiResponseWaitWideEvent().setRawStoredState(Toggle.State(enable = true))
         duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = true))
         duckChatFeature.nativeDuckAiSidebar().setRawStoredState(Toggle.State(enable = true))
         duckChatFeature.self().setRawStoredState(Toggle.State(enable = true))
@@ -759,7 +758,7 @@ class DuckAiResponseWaitWideEventTest {
 
     @Test
     fun `when feature disabled then no flow starts`() = runTest {
-        duckChatFeature.sendDuckAiResponseWaitWideEvent().setRawStoredState(Toggle.State(enable = false))
+        duckChatFeature.self().setRawStoredState(Toggle.State(enable = false))
 
         promptInChat()
 
@@ -769,7 +768,7 @@ class DuckAiResponseWaitWideEventTest {
     @Test
     fun `when feature disabled mid-flow then flow is aborted`() = runTest {
         promptInChat()
-        duckChatFeature.sendDuckAiResponseWaitWideEvent().setRawStoredState(Toggle.State(enable = false))
+        duckChatFeature.self().setRawStoredState(Toggle.State(enable = false))
 
         testee.onResponseState(tabId = "t1", status = "ready")
         idle()
@@ -945,7 +944,7 @@ class DuckAiResponseWaitWideEventTest {
         promptInChat(tabId = "t1", chatId = "A")
         assertEquals(listOf(7L, 1L), flowStore.flows.map { it.flowId })
 
-        duckChatFeature.sendDuckAiResponseWaitWideEvent().setRawStoredState(Toggle.State(enable = false))
+        duckChatFeature.self().setRawStoredState(Toggle.State(enable = false))
         testee.onClose()
         idle()
 
@@ -984,7 +983,7 @@ class DuckAiResponseWaitWideEventTest {
 
     @Test
     fun `when restarted with the feature off then restored flows are aborted and store is cleared`() = runTest {
-        duckChatFeature.sendDuckAiResponseWaitWideEvent().setRawStoredState(Toggle.State(enable = false))
+        duckChatFeature.self().setRawStoredState(Toggle.State(enable = false))
 
         restart(
             stored = listOf(stored(), stored(flowId = 8L, tabId = "t2", chatId = "B", returned = true, done = true)),

@@ -29,6 +29,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ModelState
+import com.duckduckgo.duckchat.impl.models.capableModel
 import com.duckduckgo.duckchat.impl.models.forTab
 import com.duckduckgo.duckchat.impl.nativeinput.NewChat
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatDetector
@@ -137,8 +138,7 @@ class NewChatHintsViewModel @Inject constructor(
 
     private fun capableModel(hint: NewChatHint, models: ModelState): AIChatModel? {
         if (hint == NewChatHint.PHOTO && !duckChat.isImageUploadEnabled()) return null
-        val capable = models.models.filter { it.isAccessible && hint.supportedBy(it) }
-        return capable.firstOrNull { it.id == models.selectedModelId } ?: capable.firstOrNull()
+        return models.capableModel(hint::supportedBy)
     }
 
     private suspend fun canAct(tabId: String): Boolean =

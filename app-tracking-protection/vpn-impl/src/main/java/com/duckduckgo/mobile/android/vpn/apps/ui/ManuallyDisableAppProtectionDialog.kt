@@ -22,6 +22,8 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.fragment.app.DialogFragment
+import com.duckduckgo.common.ui.view.button.DaxButtonGhost
+import com.duckduckgo.common.ui.view.dialog.brandDialogSecondary
 import com.duckduckgo.common.utils.extensions.safeGetApplicationIcon
 import com.duckduckgo.mobile.android.vpn.R
 import com.duckduckgo.mobile.android.vpn.apps.TrackingProtectionAppInfo
@@ -57,7 +59,7 @@ class ManuallyDisableAppProtectionDialog : DialogFragment() {
         val appIcon = rootView.findViewById<ImageView>(R.id.trackingProtectionAppIcon)
         val appLabel = rootView.findViewById<TextView>(R.id.trackingProtectionAppLabel)
         val reportCTA = rootView.findViewById<Button>(R.id.trackingProtectionExcludeAppDialogReport)
-        val skipCTA = rootView.findViewById<Button>(R.id.trackingProtectionExcludeAppDialogSkip)
+        val skipCTA = rootView.findViewById<DaxButtonGhost>(R.id.trackingProtectionExcludeAppDialogSkip).brandDialogSecondary()
 
         val alertDialog = MaterialAlertDialogBuilder(requireActivity(), com.duckduckgo.mobile.android.R.style.Widget_DuckDuckGo_Dialog)
             .setView(rootView)

@@ -18,18 +18,13 @@ Use the imperative mood in the subject line (e.g. "Add feature X", not "Added fe
 
 ## PR body
 
-Read `.github/PULL_REQUEST_TEMPLATE.md` and use it as the PR body exactly — do not skip or reorder sections, do not add content above the first line of the template.
+Every PR body carries the header lines in `AGENTS.md` (PR body header).
 
-Fill in the template sections as follows:
-- **Task/Issue URL**: the Asana task URL
+When dstack's auto skill opens or updates the PR, it writes the rest of the body in its own format. Otherwise,
+fill in the rest of the template:
 - **Description**: summarise what was changed and why
 - **Steps to test**: reviewer-facing steps per scenario; specific enough that someone unfamiliar with the code can follow them
 - **UI changes**: before/after screenshots or recordings; write `No UI changes` in both columns for pure logic/backend changes
-
-When dstack's auto skill opens or updates the PR, keep only the template's header fields at the top (`Task/Issue URL:` first,
-then `Tech Design URL`, `API Proposals URL(s)` and `Evidence URL`, filled or left blank) and let dstack write the rest
-of the body in its own format. The merge and Asana sync workflows read `Task/Issue URL:`, and the API Proposal
-check reads its own field, so both still work.
 
 ## Tech Design and API Proposals
 
@@ -53,6 +48,9 @@ An API Proposal is an Asana task in the [Android Proposals project](https://app.
 
 ## Creating PRs
 
+When dstack's auto skill opens the PR, it uses its own publish command, and builds a stack by basing each PR on
+its parent branch. The rest of this section is for PRs opened by hand.
+
 This repository uses [GitHub stacked PRs](https://gh.io/stacks) (`gh stack`) for stacked work.
 
 - `gh stack init` to start a stack on top of `develop` (or `gh stack init <branch>...` to stack existing branches)
@@ -60,5 +58,4 @@ This repository uses [GitHub stacked PRs](https://gh.io/stacks) (`gh stack`) for
 - `gh stack submit` to push all branches and create or update their PRs — pass `--auto` in non-interactive environments
 - `gh stack sync` / `gh stack rebase` to keep the stack up to date with the remote and `develop`
 
-For a single PR that isn't part of a stack, push the branch and open the PR with `gh api repos/duckduckgo/Android/pulls --method POST` — do not use `gh pr create`, which fails with a Projects Classic deprecation warning.
-
+For a single PR that isn't part of a stack, push the branch and open the PR with `gh pr create`.

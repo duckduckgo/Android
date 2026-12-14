@@ -70107,7 +70107,7 @@ function wrappy (fn, cb) {
 "use strict";
 
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.getDueOn = void 0;
+exports.findAsanaTaskId = exports.getDueOn = void 0;
 function getDueOn(workingDays) {
     if (workingDays < 0) {
         throw new Error('getDueOn is not supported for past dates');
@@ -70123,6 +70123,14 @@ function getDueOn(workingDays) {
     return date.toISOString().split('T')[0];
 }
 exports.getDueOn = getDueOn;
+// Older PRs link the task on a "Task/Issue URL:" line. Requiring the link on
+// the same line skips an empty "Asana:" line above a filled one.
+const ASANA_TASK_LINE = /(?:Task\/Issue URL|Asana):.*https:\/\/app\.asana.*\/([0-9]+)/;
+function findAsanaTaskId(body) {
+    var _a;
+    return (_a = body.match(ASANA_TASK_LINE)) === null || _a === void 0 ? void 0 : _a[1];
+}
+exports.findAsanaTaskId = findAsanaTaskId;
 
 
 /***/ }),
@@ -70332,10 +70340,10 @@ function getAssignee(payload, allowRandomReviewer) {
     });
 }
 function createOrFindPRTask(payload, title, prStatus, customFields) {
+    var _a;
     return __awaiter(this, void 0, void 0, function* () {
         const body = payload.pull_request.body || '';
-        const asanaTaskMatch = body.match(/Task\/Issue URL:.*https:\/\/app.asana.*\/([0-9]+).*/);
-        let parentTaskId = asanaTaskMatch && asanaTaskMatch[1];
+        let parentTaskId = (_a = (0, helper_1.findAsanaTaskId)(body)) !== null && _a !== void 0 ? _a : null;
         const prURL = payload.pull_request.html_url;
         let linkedPRTask;
         let openShipReviewTask;
@@ -70447,9 +70455,9 @@ function run() {
             }
             let body = payload.pull_request.body || 'Empty description';
             // Update description of automated PR with the created Asana task url
-            if (automatedPR && !body.includes('Issue URL:')) {
+            if (automatedPR && !(0, helper_1.findAsanaTaskId)(body)) {
                 const octokit = (0, github_1.getOctokit)((0, core_1.getInput)('GITHUB_TOKEN'));
-                body = `Task/Issue URL: ${task.permalink_url}
+                body = `Asana: ${task.permalink_url}
 Copy for release note: N/A
 CC:
 

@@ -4,7 +4,7 @@
         "owners": ["karlenDimla", "landomen"],
         "meta": {
             "type": "android-pir-scheduled-scan",
-            "version": "0.2"
+            "version": "0.3"
         },
         "feature": {
             "name": "pir-scheduled-scan",
@@ -76,6 +76,11 @@
                         "description": "Whether the scanWebViewSize remote flag was on at the start of the run, laying out scan WebViews at a desktop-width viewport instead of 0x0",
                         "enum": ["enabled", "disabled"]
                     },
+                    "renderer_gone_recovery_state": {
+                        "type": "string",
+                        "description": "Whether the rendererGoneRecovery remote flag was on at the start of the run. When enabled, a run whose shared WebView renderer dies pauses and resumes on new WebViews instead of failing. Used to compare renderer_gone outcomes between the flag cohorts.",
+                        "enum": ["enabled", "disabled"]
+                    },
                     "free_scan": {
                         "type": "string",
                         "description": "Whether the run was a free (freemium) scan.",
@@ -98,7 +103,8 @@
                             "scan_completed",
                             "opt_out_started",
                             "opt_out_completed",
-                            "opt_out_skipped"
+                            "opt_out_skipped",
+                            "renderer_gone"
                         ]
                     },
                     "last_step_elapsed_ms_bucketed": {
@@ -137,7 +143,7 @@
                     },
                     "did_crash": {
                         "type": "string",
-                        "description": "Only present on renderer_gone failures. true = the WebView renderer actually crashed; false = the system reclaimed it (e.g. low memory).",
+                        "description": "Present on renderer_gone failures and on runs with the renderer_gone step. true = the WebView renderer actually crashed; false = the system reclaimed it (e.g. low memory). When both apply, holds the value from the failure.",
                         "enum": ["true", "false"]
                     },
                     "cancellation_reason": "pirCancellationReason",
@@ -209,6 +215,11 @@
                     "step.opt_out_skipped": {
                         "type": "string",
                         "description": "Parameter present when the opt-out scheduling phase is skipped because there are no eligible form-opt-out brokers",
+                        "enum": ["true"]
+                    },
+                    "step.renderer_gone": {
+                        "type": "string",
+                        "description": "Parameter present when the shared WebView renderer died during the run and the run paused and resumed on new WebViews instead of failing. Recorded once per run, on the first recovered death. The run's status tells whether the recovery finished (SUCCESS), recovery gave up because the renderer died again before any step completed or for the fourth time in the scan or opt-out phase (FAILURE renderer_gone), or the process was killed afterwards (UNKNOWN).",
                         "enum": ["true"]
                     },
                     "decile_0_10_duration_ms_bucketed": {

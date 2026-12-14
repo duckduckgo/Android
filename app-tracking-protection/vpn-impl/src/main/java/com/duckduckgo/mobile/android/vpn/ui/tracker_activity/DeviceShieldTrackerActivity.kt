@@ -36,13 +36,16 @@ import com.duckduckgo.browser.api.ui.BrowserScreens.WebViewActivityWithParams
 import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
+import com.duckduckgo.common.ui.isRebrandAreaEnabled
 import com.duckduckgo.common.ui.notifyme.NotifyMeView
 import com.duckduckgo.common.ui.view.DaxDialogListener
 import com.duckduckgo.common.ui.view.DaxSwitch
 import com.duckduckgo.common.ui.view.TypewriterDaxDialog
 import com.duckduckgo.common.ui.view.button.ButtonType.DESTRUCTIVE
 import com.duckduckgo.common.ui.view.button.ButtonType.GHOST_ALT
+import com.duckduckgo.common.ui.view.button.ButtonType.SECONDARY
 import com.duckduckgo.common.ui.view.dialog.StackedAlertDialogBuilder
+import com.duckduckgo.common.ui.view.dialog.StackedButton
 import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
 import com.duckduckgo.common.ui.view.gone
 import com.duckduckgo.common.ui.view.quietlySetIsChecked
@@ -88,6 +91,7 @@ import nl.dionsegijn.konfetti.models.Shape
 import nl.dionsegijn.konfetti.models.Size
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
 @ContributeToActivityStarter(AppTrackerActivityWithEmptyParams::class, screenName = "apptp.main")
@@ -348,10 +352,17 @@ class DeviceShieldTrackerActivity :
         deviceShieldSwitch.quietlySetIsChecked(true, enableAppTPSwitchListener)
         deviceShieldPixels.didShowDisableTrackingProtectionDialog()
 
+        val options = DisableVpnDialogOptions.asOptions()
         StackedAlertDialogBuilder(this)
             .setTitle(R.string.atp_DisableConfirmationDialogTitle)
             .setMessage(getString(R.string.atp_DisableConfirmationDialogMessage))
-            .setStackedButtons(DisableVpnDialogOptions.asOptions())
+            .apply {
+                if (isRebrandAreaEnabled(CommonR.attr.daxRebrandDialogButtons)) {
+                    setStackedButtons(options.map { StackedButton(it, SECONDARY) })
+                } else {
+                    setStackedButtons(options)
+                }
+            }
             .addEventListener(
                 object : StackedAlertDialogBuilder.EventListener() {
                     override fun onButtonClicked(position: Int) {

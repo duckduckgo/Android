@@ -44,13 +44,12 @@ class ImportFinishedRedesignFragment : DuckDuckGoFragment(R.layout.fragment_impo
         ImportGoogleBookmarksViewModel.Factory.Provider(
             assistedFactory = importViewModelFactory,
             params = requireNotNull(BundleCompat.getSerializable(requireArguments(), ARG_PARAMS, BookmarksImportParams::class.java)),
-            isRedesignEnabled = true,
         )
     }
 
     private val promoCallback = object : BookmarksImportScreenPromotionPlugin.Callback {
         override fun dismissHost() {
-            setFragmentResult(ImportFinishedFragment.RESULT_KEY_DONE, Bundle())
+            setFragmentResult(RESULT_KEY_DONE, Bundle())
         }
     }
 
@@ -66,10 +65,10 @@ class ImportFinishedRedesignFragment : DuckDuckGoFragment(R.layout.fragment_impo
             renderError(binding)
         }
         binding.resultDoneButton.setOnClickListener {
-            setFragmentResult(ImportFinishedFragment.RESULT_KEY_DONE, Bundle())
+            setFragmentResult(RESULT_KEY_DONE, Bundle())
         }
         binding.resultDoneSecondaryButton.setOnClickListener {
-            setFragmentResult(ImportFinishedFragment.RESULT_KEY_DONE, Bundle())
+            setFragmentResult(RESULT_KEY_DONE, Bundle())
         }
     }
 
@@ -104,6 +103,8 @@ class ImportFinishedRedesignFragment : DuckDuckGoFragment(R.layout.fragment_impo
     }
 
     companion object {
+        const val RESULT_KEY_DONE = "importBookmarksResultDone"
+
         private const val ARG_IS_SUCCESS = "is_success"
         private const val ARG_IMPORTED_COUNT = "imported_count"
         private const val ARG_PARAMS = "params"

@@ -18,8 +18,11 @@ package com.duckduckgo.pagetranslation.impl.banner
 
 import android.content.Context
 import android.os.Build
+import android.view.View
 import android.view.accessibility.AccessibilityManager
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.pagetranslation.impl.PageTranslationDeviceSupport
+import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import javax.inject.Inject
@@ -29,8 +32,13 @@ class TranslationBannerFactory @Inject constructor(
     private val tabTranslation: TabTranslation,
     private val deviceLanguages: DeviceLanguages,
     private val dispatchers: DispatcherProvider,
+    private val feature: PageTranslationFeature,
+    private val deviceSupport: PageTranslationDeviceSupport,
 ) {
-    fun create(context: Context): TranslationBannerView {
+    /** An empty view when page translation is off, so tabs don't build a banner they can never show. */
+    fun create(context: Context): View {
+        if (!feature.self().isEnabled() || !feature.translation().isEnabled() || !deviceSupport.isSupported()) return View(context)
+
         val controller = BannerController(
             progressSource = progressSource,
             tabTranslation = tabTranslation,

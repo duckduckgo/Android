@@ -243,6 +243,31 @@ class AppBrowserNavTest {
         assertEquals(SelectedTextSearch.toPixelLaunchSourceValue(), intent.getStringExtra(BrowserActivity.LAUNCH_SOURCE_PIXEL_VALUE))
     }
 
+    @Test
+    fun whenOpenDuckChatWithAttachmentsThenIntentCarriesTheTokenAndNoOverrideModel() {
+        val intent = testee.openDuckChat(context, launch = DuckChatLaunch.Attachments("token"))
+
+        assertTrue(intent.getBooleanExtra("OPEN_DUCK_CHAT_EXTRA", false))
+        assertEquals("token", intent.getStringExtra("DUCK_CHAT_ATTACHMENTS_TOKEN"))
+        assertNull(intent.getStringExtra("DUCK_CHAT_OVERRIDE_MODEL_ID"))
+    }
+
+    @Test
+    fun whenOpenDuckChatWithAttachmentsThenLaunchIsInAppAndKeepsTheCurrentBrowserMode() {
+        val intent = testee.openDuckChat(context, launch = DuckChatLaunch.Attachments("token"))
+
+        assertFalse(intent.getBooleanExtra(BrowserActivity.LAUNCH_REQUIRES_REGULAR_MODE, true))
+        assertEquals(InAppNavigation.toPixelLaunchSourceValue(), intent.getStringExtra(BrowserActivity.LAUNCH_SOURCE_PIXEL_VALUE))
+        assertNull(intent.getStringExtra(DUCK_CHAT_ENTRY_POINT_EXTRA))
+    }
+
+    @Test
+    fun whenOpenDuckChatWithoutAttachmentsThenIntentHasNoToken() {
+        val intent = testee.openDuckChat(context, duckChatUrl = DUCK_AI_URL, launch = DuckChatLaunch.Open())
+
+        assertNull(intent.getStringExtra("DUCK_CHAT_ATTACHMENTS_TOKEN"))
+    }
+
     private companion object {
         const val DUCK_AI_URL = "https://duck.ai/"
         const val NATIVE_INPUT_LAUNCH_ACTION_EXTRA = "NATIVE_INPUT_LAUNCH_ACTION_EXTRA"

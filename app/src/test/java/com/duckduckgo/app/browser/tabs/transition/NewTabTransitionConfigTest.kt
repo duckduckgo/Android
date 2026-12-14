@@ -78,4 +78,10 @@ class NewTabTransitionConfigTest {
         assertEquals(0.2f, config.motionFor(RIGHT_OF_CENTER).slideLeftFraction)
         assertEquals(0f, config.motionFor(BELOW_CENTER).slideLeftFraction)
     }
+
+    @Test
+    fun whenSlowMotionThenSwitcherOpenDurationIsFourTimesLonger() {
+        assertEquals(300L, default.switcherOpenMotion().durationMs)
+        assertEquals(1200L, default.copy(slowMotion = true).switcherOpenMotion().durationMs)
+    }
 }

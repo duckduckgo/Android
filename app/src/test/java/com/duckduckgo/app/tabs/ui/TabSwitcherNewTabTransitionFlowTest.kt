@@ -27,6 +27,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionConfig
 import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionConfigProvider
 import com.duckduckgo.app.browser.tabs.transition.RealPendingNewTabTransitions
+import com.duckduckgo.app.browser.tabs.transition.SwitcherOpenMotion
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
 import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
@@ -87,6 +88,8 @@ class TabSwitcherNewTabTransitionFlowTest {
             configReads.removeFirstOrNull()?.await()
             return NewTabTransitionConfig.DEFAULT
         }
+
+        override suspend fun switcherOpenMotion(): SwitcherOpenMotion? = null
     }
     private val pictures = mutableListOf<CompletableDeferred<Bitmap?>>()
     private val pending = RealPendingNewTabTransitions(mock(), coroutineRule.testScope, coroutineRule.testDispatcherProvider)

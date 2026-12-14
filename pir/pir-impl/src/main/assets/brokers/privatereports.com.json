@@ -1,7 +1,7 @@
 {
   "name": "PrivateReports",
   "url": "privatereports.com",
-  "version": "0.998.0",
+  "version": "0.999.0",
   "optOutUrl": "https://www.privatereports.com/api/helper/optOutLight/search",
   "steps": [
     {
@@ -533,5 +533,5 @@
     "maintenanceScan": 240
   },
   "addedDatetime": 1737035696264,
-  "removedAt": null
+  "removedAt": 1796212838030
 }

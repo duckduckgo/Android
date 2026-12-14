@@ -1,7 +1,7 @@
 {
   "name": "SpyDialer",
   "url": "spydialer.com",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "addedDatetime": 1794050751000,
   "optOutUrl": "https://www.spydialer.com/optout",
   "steps": [
@@ -164,7 +164,36 @@
           "id": "0fc39e2b-a5ae-4339-b7ad-a9d38b12c67e"
         },
         {
-          "_comment": "Turnstile auto-completes. Wait for the hidden token before submitting.",
+          "_comment": "Wait for the widget to render its response input inside the container.",
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//*[@id='OptOutForm1']//div[contains(@class,'cf-turnstile')]//input[@name='cf-turnstile-response']"
+            }
+          ],
+          "id": "a715a15c-4257-496f-90eb-5d3d6997d098"
+        },
+        {
+          "_comment": "The widget has a data-sitekey but no data-callback, and the submit reads turnstile.getResponse(). Add the callback and route getResponse to the solved token.",
+          "actionType": "executeScript",
+          "script": "// Prepares spydialer.com's Turnstile widget for getCaptchaInfo and solveCaptcha.\n//\n// Called as function (userProfile, root). Both opt-out forms render Turnstile\n// implicitly from a .cf-turnstile div that carries data-sitekey but no\n// data-callback, which solveCaptcha needs. The submit handlers also read the\n// token from turnstile.getResponse() and never from the hidden input, so an\n// injected token alone is ignored and the site answers \"Please complete the\n// verification below and try again.\"\n\nconst CALLBACK = \"pirSpydialerTurnstileCallback\";\n\nconst containers = root.querySelectorAll(\n  \"#OptOutForm1 .cf-turnstile, #OptOutForm2 .cf-turnstile\",\n);\nif (!containers.length) throw new Error(\"turnstile container not found\");\ncontainers.forEach((container) =>\n  container.setAttribute(\"data-callback\", CALLBACK),\n);\n\n// executeScript runs in an isolated world on macOS and iOS, so the page's\n// turnstile global is only reachable from a script element.\nconst script = root.createElement(\"script\");\nscript.textContent = `(() => {\n  window.${CALLBACK} = function (token) { window.__pirTurnstileToken = token; };\n  var t = window.turnstile;\n  if (!t || t.__pirPatched) return;\n  var original = t.getResponse;\n  t.getResponse = function () {\n    if (window.__pirTurnstileToken) return window.__pirTurnstileToken;\n    var input = document.querySelector(\".cf-turnstile input[name='cf-turnstile-response']\");\n    if (input && input.value) return input.value;\n    return original.apply(this, arguments);\n  };\n  var reset = t.reset;\n  t.reset = function () {\n    window.__pirTurnstileToken = null;\n    return reset.apply(this, arguments);\n  };\n  t.__pirPatched = true;\n})();`;\n(root.head || root.documentElement).appendChild(script);\nscript.remove();\n",
+          "id": "2bbc503f-3ecc-4aed-8a67-a48f20012eb0"
+        },
+        {
+          "actionType": "getCaptchaInfo",
+          "captchaType": "cloudFlareTurnstile",
+          "selector": "#OptOutForm1 .cf-turnstile",
+          "id": "258a1994-8745-44b8-909b-e08c82dee510"
+        },
+        {
+          "actionType": "solveCaptcha",
+          "captchaType": "cloudFlareTurnstile",
+          "selector": "#OptOutForm1 .cf-turnstile",
+          "id": "87f458eb-dc2e-450b-af0e-4d4b22b6ec6a"
+        },
+        {
+          "_comment": "Turnstile has a token, from solveCaptcha or the widget itself.",
           "actionType": "expectation",
           "expectations": [
             {
@@ -250,7 +279,36 @@
           "id": "d7510824-706f-4c2b-8241-e708890339ed"
         },
         {
-          "_comment": "Turnstile auto-completes. Wait for the hidden token before submitting.",
+          "_comment": "Wait for the widget to render its response input inside the container.",
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//*[@id='OptOutForm2']//div[contains(@class,'cf-turnstile')]//input[@name='cf-turnstile-response']"
+            }
+          ],
+          "id": "b1ce7a54-7c0f-477d-8cea-8c52288898f9"
+        },
+        {
+          "_comment": "The widget has a data-sitekey but no data-callback, and the submit reads turnstile.getResponse(). Add the callback and route getResponse to the solved token.",
+          "actionType": "executeScript",
+          "script": "// Prepares spydialer.com's Turnstile widget for getCaptchaInfo and solveCaptcha.\n//\n// Called as function (userProfile, root). Both opt-out forms render Turnstile\n// implicitly from a .cf-turnstile div that carries data-sitekey but no\n// data-callback, which solveCaptcha needs. The submit handlers also read the\n// token from turnstile.getResponse() and never from the hidden input, so an\n// injected token alone is ignored and the site answers \"Please complete the\n// verification below and try again.\"\n\nconst CALLBACK = \"pirSpydialerTurnstileCallback\";\n\nconst containers = root.querySelectorAll(\n  \"#OptOutForm1 .cf-turnstile, #OptOutForm2 .cf-turnstile\",\n);\nif (!containers.length) throw new Error(\"turnstile container not found\");\ncontainers.forEach((container) =>\n  container.setAttribute(\"data-callback\", CALLBACK),\n);\n\n// executeScript runs in an isolated world on macOS and iOS, so the page's\n// turnstile global is only reachable from a script element.\nconst script = root.createElement(\"script\");\nscript.textContent = `(() => {\n  window.${CALLBACK} = function (token) { window.__pirTurnstileToken = token; };\n  var t = window.turnstile;\n  if (!t || t.__pirPatched) return;\n  var original = t.getResponse;\n  t.getResponse = function () {\n    if (window.__pirTurnstileToken) return window.__pirTurnstileToken;\n    var input = document.querySelector(\".cf-turnstile input[name='cf-turnstile-response']\");\n    if (input && input.value) return input.value;\n    return original.apply(this, arguments);\n  };\n  var reset = t.reset;\n  t.reset = function () {\n    window.__pirTurnstileToken = null;\n    return reset.apply(this, arguments);\n  };\n  t.__pirPatched = true;\n})();`;\n(root.head || root.documentElement).appendChild(script);\nscript.remove();\n",
+          "id": "746e1cd8-9f71-477b-9209-9a581065efb4"
+        },
+        {
+          "actionType": "getCaptchaInfo",
+          "captchaType": "cloudFlareTurnstile",
+          "selector": "#OptOutForm2 .cf-turnstile",
+          "id": "c4397552-0277-4320-89a7-3df0b9aa8341"
+        },
+        {
+          "actionType": "solveCaptcha",
+          "captchaType": "cloudFlareTurnstile",
+          "selector": "#OptOutForm2 .cf-turnstile",
+          "id": "85cf9bf1-64a8-4892-8d65-61df5e5db6a3"
+        },
+        {
+          "_comment": "Turnstile has a token, from solveCaptcha or the widget itself.",
           "actionType": "expectation",
           "expectations": [
             {

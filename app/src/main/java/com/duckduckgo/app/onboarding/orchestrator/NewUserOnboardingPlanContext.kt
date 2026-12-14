@@ -32,7 +32,7 @@ class NewUserOnboardingPlanContext {
 
     /**
      * Confirmed input-mode choice, written by the [NewUserOnboardingStepIds.INPUT_SCREEN] step,
-     * read by the [NewUserOnboardingStepIds.INPUT_SCREEN_PREVIEW] precondition.
+     * read by the [NewUserOnboardingStepIds.INPUT_SCREEN_PREVIEW] step to decide whether it offers the search/Duck.ai toggle.
      */
     @Volatile
     var inputModeWasAi: Boolean = false

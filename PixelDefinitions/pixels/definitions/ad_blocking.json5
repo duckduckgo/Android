@@ -36,6 +36,11 @@
                 "type": "string",
                 "description": "Effective SegmentSkip mode: ask is Ask to Skip, skip is Always, and off is Never",
                 "enum": ["ask", "skip", "off"]
+            },
+            {
+                "key": "segment_skip_analytics_enabled",
+                "type": "boolean",
+                "description": "Whether SegmentSkip telemetry consent is in effect: true only when SegmentSkip is available and turned on and the user consented to SegmentSkip telemetry"
             }
         ]
     },

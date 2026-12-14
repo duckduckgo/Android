@@ -1,7 +1,7 @@
 {
   "name": "MugshotLook",
   "url": "mugshotlook.com",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "parent": "privatereports.com",
   "optOutUrl": "https://www.mugshotlook.com/api/helper/optOutLight/search",
   "steps": [
@@ -179,5 +179,5 @@
     "maxAttempts": -1
   },
   "addedDatetime": 1738339540066,
-  "removedAt": null
+  "removedAt": 1796212838034
 }

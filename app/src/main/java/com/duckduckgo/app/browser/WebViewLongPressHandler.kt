@@ -23,12 +23,16 @@ import android.webkit.URLUtil
 import android.webkit.WebView
 import com.duckduckgo.app.browser.LongPressHandler.RequiredAction
 import com.duckduckgo.app.browser.LongPressHandler.RequiredAction.*
+import com.duckduckgo.app.browser.contextmenu.AskDuckAiTarget
+import com.duckduckgo.app.browser.contextmenu.askDuckAiTargetFor
+import com.duckduckgo.app.browser.contextmenu.canAskDuckAiAboutImageAt
 import com.duckduckgo.app.browser.model.LongPressTarget
 import com.duckduckgo.app.pixels.AppPixelName.*
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.BROWSER_MODE
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.customtabs.api.CustomTabDetector
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import logcat.LogPriority.VERBOSE
 import logcat.logcat
 import javax.inject.Inject
@@ -38,6 +42,7 @@ interface LongPressHandler {
         longPressTargetType: Int,
         longPressTargetUrl: String?,
         menu: ContextMenu,
+        longPressTargetImageUrl: String? = longPressTargetUrl,
     )
 
     fun userSelectedMenuItem(
@@ -53,6 +58,7 @@ interface LongPressHandler {
         class DownloadFile(val url: String) : RequiredAction()
         class ShareLink(val url: String) : RequiredAction()
         class CopyLink(val url: String) : RequiredAction()
+        class AskDuckAiAboutImage(val url: String) : RequiredAction()
     }
 }
 
@@ -61,12 +67,14 @@ class WebViewLongPressHandler @Inject constructor(
     private val pixel: Pixel,
     private val customTabDetector: CustomTabDetector,
     private val browserMode: BrowserMode,
+    private val duckAiAskActions: DuckAiAskActions,
 ) : LongPressHandler {
 
     override fun handleLongPress(
         longPressTargetType: Int,
         longPressTargetUrl: String?,
         menu: ContextMenu,
+        longPressTargetImageUrl: String?,
     ) {
         menu.setHeaderTitle(longPressTargetUrl?.take(MAX_TITLE_LENGTH) ?: context.getString(R.string.options))
 
@@ -78,11 +86,13 @@ class WebViewLongPressHandler @Inject constructor(
                     if (!URLUtil.isDataUrl(longPressTargetUrl) && !customTabDetector.isCustomTab()) {
                         addImageMenuOpenInTabOptions(menu)
                     }
+                    addAskDuckAiMenuOption(menu, AskDuckAiTarget.IMAGE, longPressTargetUrl)
                 }
             }
             WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
                 if (isLinkSupported(longPressTargetUrl)) {
                     addDownloadImageMenuOptions(menu)
+                    addAskDuckAiMenuOption(menu, AskDuckAiTarget.IMAGE_LINK, longPressTargetImageUrl)
                     if (!URLUtil.isDataUrl(longPressTargetUrl)) {
                         if (!customTabDetector.isCustomTab()) {
                             addImageMenuOpenInTabOptions(menu)
@@ -120,6 +130,12 @@ class WebViewLongPressHandler @Inject constructor(
 
     private fun addImageMenuOpenInTabOptions(menu: ContextMenu) {
         menu.add(0, CONTEXT_MENU_ID_OPEN_IMAGE_IN_NEW_BACKGROUND_TAB, CONTEXT_MENU_ID_OPEN_IMAGE_IN_NEW_BACKGROUND_TAB, R.string.openImageInNewTab)
+    }
+
+    private fun addAskDuckAiMenuOption(menu: ContextMenu, target: AskDuckAiTarget, imageUrl: String?) {
+        if (customTabDetector.isCustomTab() || !canAskDuckAiAboutImageAt(imageUrl) || !duckAiAskActions.canAskAboutImage()) return
+        menu.add(0, CONTEXT_MENU_ID_ASK_DUCK_AI, CONTEXT_MENU_ID_ASK_DUCK_AI, R.string.askDuckAiMenuItem)
+        pixel.fire(LONG_PRESS_ASK_DUCK_AI_SHOWN, target.pixelParams())
     }
 
     private fun addLinkMenuOpenInTabOptions(menu: ContextMenu) {
@@ -177,6 +193,12 @@ class WebViewLongPressHandler @Inject constructor(
                 val url = longPressTarget.url ?: return None
                 return CopyLink(url)
             }
+            CONTEXT_MENU_ID_ASK_DUCK_AI -> {
+                val target = askDuckAiTargetFor(longPressTarget.type) ?: return None
+                pixel.fire(LONG_PRESS_ASK_DUCK_AI_CLICKED, target.pixelParams())
+                val url = longPressTarget.imageUrl ?: return None
+                return AskDuckAiAboutImage(url)
+            }
             else -> None
         }
     }
@@ -189,6 +211,7 @@ class WebViewLongPressHandler @Inject constructor(
         const val CONTEXT_MENU_ID_SHARE_LINK = 5
         const val CONTEXT_MENU_ID_DOWNLOAD_IMAGE = 6
         const val CONTEXT_MENU_ID_OPEN_IMAGE_IN_NEW_BACKGROUND_TAB = 7
+        const val CONTEXT_MENU_ID_ASK_DUCK_AI = 8
 
         private const val MAX_TITLE_LENGTH = 100
     }

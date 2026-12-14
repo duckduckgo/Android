@@ -120,6 +120,13 @@
                 app:secondaryText="@string/pirDevForceFreemiumEligibilityDescription"
                 app:showSwitch="true" />
 
+            <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+                android:id="@+id/pirUseStagingEnvironment"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:primaryText="@string/pirDevUseStagingEnvironment"
+                app:showSwitch="true" />
+
             <com.duckduckgo.common.ui.view.text.DaxTextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

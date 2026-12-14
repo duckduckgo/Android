@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Sblocca il dispositivo per accedere a Sync &amp; Backup.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup bloccato</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Sincronizza e fai il backup delle password</string>
-    <string name="syncPromoSubtitlePasswords">Non è necessario un account. Con la crittografia end-to-end, nessuno a parte te può vedere le tue password, nemmeno noi.</string>
-
-    <string name="syncPromoTitleBookmarks">Sincronizza ed esegui il backup dei tuoi segnalibri</string>
-    <string name="syncPromoSubtitleBookmarks">Non è necessario un account. Con la crittografia end-to-end, nessuno, a parte te, può vedere i tuoi segnalibri, nemmeno noi.</string>
-
-    <string name="syncPromoPrimaryButton">Configura la sincronizzazione</string>
-    <string name="syncPromoSecondaryButton">No, grazie</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Scarica DuckDuckGo sugli altri dispositivi</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Scarica DuckDuckGo su altri dispositivi per sincronizzarlo con questo</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Cambia sincronizzazione</string>
     <string name="sync_dialog_switch_account_secondary_button">Annulla</string>
     <string name="sync_dialog_switch_account_description">Questo dispositivo è già sincronizzato. Vuoi davvero sincronizzarlo con un backup o un dispositivo diverso? L\'operazione non rimuoverà alcun dato già sincronizzato su questo dispositivo.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Sincronizza i segnalibri su tutti i dispositivi</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Nascondi</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Scarica il browser per desktop</string>
@@ -210,11 +196,19 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">Mostra il codice QR</string>
     <string name="sync_simplified_scanner_camera_tab_label">Scansiona codice QR</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Inserisci il codice</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of the tab that opens the camera to scan the QR code shown on another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Scansiona</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of the tab where the user pastes a text code copied from another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Invio</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of the tab that shows this device&apos;s QR code for another device to scan, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Codice QR</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Scansiona il codice QR per sincronizzare</string>
+    <string name="sync_simplified_scanner_camera_header_headline_v2">Scansiona il codice QR</string>
     <string name="sync_simplified_scanner_camera_header_body">Apri <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo per Desktop</annotation></b>\n<annotation type="gap">\n</annotation>e vai a <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sincronizza con un altro dispositivo</annotation></string>
     <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Apri <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo per Desktop</annotation></b>\n<annotation type="gap">\n</annotation>vai a <b><annotation type="url">%1$s</annotation></b> per ottenere il codice QR.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Apri un\'altra <annotation type="icon">￼</annotation> <b><annotation type="highlight">app DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>vai a <b><annotation type="url">%1$s</annotation></b> per ottenere il codice QR.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Ho capito</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo deve accedere alla fotocamera.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">I permessi per la fotocamera sono necessari per scansionare il codice QR.</string>
@@ -225,6 +219,7 @@
     <string name="sync_simplified_scanner_manual_entry_header_headline">Inserisci il codice di sincronizzazione</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Apri l\'altra <annotation type="icon">￼</annotation> <b><annotation type="highlight">app DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>Vai a <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sincronizza con un altro dispositivo</annotation> › <annotation type="highlight">Copia codice di testo</annotation></string>
     <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Apri un\'altra <annotation type="icon">￼</annotation> <b><annotation type="highlight">app DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>vai a <b><annotation type="url">%1$s</annotation></b> e copia il codice di testo.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Apri un\'altra <annotation type="icon">￼</annotation> <b><annotation type="highlight">app DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>vai a <b><annotation type="url">%1$s</annotation></b> per copiare il codice di testo e incollare il codice qui sotto.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Codice di esempio:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Incolla codice di sincronizzazione</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Spiacenti, il codice incollato non è valido.</string>
@@ -232,10 +227,16 @@
     <!-- QR Code screen -->
     <string name="sync_simplified_qr_code_screen_title">Codice QR</string>
     <string name="sync_simplified_qr_code_header_headline">Scansiona da un altro dispositivo</string>
+    <string name="sync_simplified_qr_code_header_headline_v2">Scansiona il codice QR con un altro dispositivo</string>
     <string name="sync_simplified_qr_code_header_body">Su un altro dispositivo, apri <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>e vai a <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Sincronizza con un altro dispositivo</annotation> e scansiona questo codice:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Apri un altro <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>vai a <b><annotation type="url">%1$s</annotation></b> e scansiona questo codice:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Apri un\'altra <annotation type="icon">￼</annotation> <b><annotation type="highlight">app DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>vai a <b><annotation type="url">%1$s</annotation></b> e scansiona questo codice.</string>
     <string name="sync_simplified_qr_code_copy_button">Copia codice del testo</string>
     <string name="sync_simplified_qr_code_share_button">Condividi</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Button that shares this device&apos;s sync code as text with another app. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Condividi</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Button that copies this device&apos;s sync code as text to the clipboard. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Copia</string>
     <string name="sync_simplified_qr_code_copied_message">Codice di ripristino copiato</string>
 
     <!-- Pairing screen -->
@@ -306,24 +307,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Sblocca il dispositivo per configurare Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Accedi alle tue password da mobile e desktop.</string>
     <string name="sync_passwords_import_promo_title_label">Accedi alle tue password da mobile e desktop.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Avvia la sincronizzazione</string>
-    <string name="sync_passwords_import_promo_title_toggle">Sync &amp; Backup delle tue password su mobile e desktop.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Accedi ai tuoi segnalibri da mobile e desktop.</string>
     <string name="sync_bookmarks_import_promo_title_label">Accedi ai tuoi segnalibri da mobile e desktop.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Avvia la sincronizzazione</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Sync &amp; Backup dei tuoi segnalibri su mobile e desktop.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Sincronizza ed esegui il backup dei tuoi segnalibri</string>
     <string name="sync_bookmarks_promo_message">Crittografato end-to-end. Nessuno può vedere i tuoi segnalibri, nemmeno noi.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Avvia la sincronizzazione</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Sincronizzare i segnalibri anche con la tua app desktop?</string>
@@ -351,7 +345,6 @@
     <string name="sync_passwords_promo_title">Sincronizza e fai il backup delle password</string>
     <string name="sync_passwords_promo_message">Con la crittografia end-to-end, nessuno a parte te può vedere le tue password, nemmeno noi.</string>
     <string name="sync_passwords_promo_primary_button_label">Avvia la sincronizzazione</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Sincronizzare le password anche con la tua app desktop?</string>

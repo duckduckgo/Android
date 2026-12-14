@@ -373,9 +373,6 @@ interface SyncPixels {
     fun fireSetupDeepLinkFlowAbandoned()
     fun fireUserConfirmedToTurnOffSync()
     fun fireUserConfirmedToTurnOffSyncAndDelete(connectedDevices: Int)
-    fun fireSetupSyncPromoBookmarkAddedDialogDismissed()
-    fun fireSetupSyncPromoBookmarkAddedDialogConfirmed()
-    fun fireSetupSyncPromoBookmarkAddedDialogShown()
 
     fun fireAiChatActive()
     fun fireAiChatsRescopeTokenError(error: Error)
@@ -781,18 +778,6 @@ class RealSyncPixels @Inject constructor(
                 putAll(setupUiMetadata())
             },
         )
-    }
-
-    override fun fireSetupSyncPromoBookmarkAddedDialogDismissed() {
-        pixel.fire(SyncPixelName.SYNC_SETUP_PROMO_BOOKMARK_ADDED_DIALOG_DISMISSED)
-    }
-
-    override fun fireSetupSyncPromoBookmarkAddedDialogConfirmed() {
-        pixel.fire(SyncPixelName.SYNC_SETUP_PROMO_BOOKMARK_ADDED_DIALOG_CONFIRMED)
-    }
-
-    override fun fireSetupSyncPromoBookmarkAddedDialogShown() {
-        pixel.fire(SyncPixelName.SYNC_SETUP_PROMO_BOOKMARK_ADDED_DIALOG_SHOWN)
     }
 
     override fun fireScanCodeScreenShown(screenType: ScreenType) {
@@ -1281,9 +1266,6 @@ enum class SyncPixelName(override val pixelName: String) : PixelName {
     SYNC_SETUP_ENDED_FAILED("sync_setup_ended_failed"),
     SYNC_USER_CONFIRMED_TO_TURN_OFF_SYNC("sync_disabled"),
     SYNC_USER_CONFIRMED_TO_TURN_OFF_SYNC_AND_DELETE("sync_disabledanddeleted"),
-    SYNC_SETUP_PROMO_BOOKMARK_ADDED_DIALOG_SHOWN("sync_setup_promo_bookmark_added_dialog_shown"),
-    SYNC_SETUP_PROMO_BOOKMARK_ADDED_DIALOG_DISMISSED("sync_setup_promo_bookmark_added_dialog_dismissed"),
-    SYNC_SETUP_PROMO_BOOKMARK_ADDED_DIALOG_CONFIRMED("sync_setup_promo_bookmark_added_dialog_confirmed"),
     SYNC_SETUP_ANOTHER_DEVICE_PROMPT_SHOWN("m_settings_sync_another_device_prompt_shown"),
     SYNC_SETUP_ANOTHER_DEVICE_PROMPT_OPTION_TAPPED("m_settings_sync_another_device_prompt_option_tapped"),
     SYNC_TURN_OFF_SHEET_SHOWN("sync_turn_off_sheet_shown"),
@@ -1403,9 +1385,6 @@ object SyncPixelsRequiringDataCleaning : PixelParamRemovalPlugin {
         return listOf(
             SyncPixelName.SYNC_USER_CONFIRMED_TO_TURN_OFF_SYNC.pixelName to removeAtb(),
             SyncPixelName.SYNC_USER_CONFIRMED_TO_TURN_OFF_SYNC_AND_DELETE.pixelName to removeAtb(),
-            SyncPixelName.SYNC_SETUP_PROMO_BOOKMARK_ADDED_DIALOG_SHOWN.pixelName to removeAtb(),
-            SyncPixelName.SYNC_SETUP_PROMO_BOOKMARK_ADDED_DIALOG_DISMISSED.pixelName to removeAtb(),
-            SyncPixelName.SYNC_SETUP_PROMO_BOOKMARK_ADDED_DIALOG_CONFIRMED.pixelName to removeAtb(),
             SyncPixelName.SYNC_RESCOPE_TOKEN_FAILURE.pixelName to removeAtb(),
             SyncPixelName.SYNC_AI_CHAT_ACTIVE.pixelName to removeAtb(),
         )

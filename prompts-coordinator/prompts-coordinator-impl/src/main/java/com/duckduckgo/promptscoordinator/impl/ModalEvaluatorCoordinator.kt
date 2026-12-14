@@ -35,10 +35,12 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.logcat
+import org.json.JSONObject
 import javax.inject.Inject
 
 /**
@@ -46,6 +48,8 @@ import javax.inject.Inject
  *
  * Key behaviors:
  * - A pass only considers evaluators declaring the [ModalTrigger] that started it
+ * - No pass runs in a foreground arrival that came with an intent (see [ForegroundArrivalClassifier])
+ * - No pass runs in a foreground arrival that came back soon after the app left
  * - Evaluators are sorted by priority (lowest number = highest priority)
  * - Only one evaluator runs per coordinated pass
  * - Evaluators blocked by 24-hour window are skipped entirely (evaluate() not called)
@@ -68,24 +72,60 @@ class ModalEvaluatorCoordinator @Inject constructor(
     private val dispatchers: DispatcherProvider,
     private val promptExposureReporter: PromptExposureReporter,
     private val customTabDetector: CustomTabDetector,
+    private val foregroundArrivalClassifier: ForegroundArrivalClassifier,
+    private val promptsCoordinatorFeature: PromptsCoordinatorFeature,
 ) : MainProcessLifecycleObserver, NewTabPageModalTrigger {
 
     private val evaluationMutex = Mutex()
 
     // Not onResume: the process also resumes when a system dialog that only paused the app (a runtime permission request) goes away.
     override fun onStart(owner: LifecycleOwner) {
-        appCoroutineScope.launch(dispatchers.io()) {
-            coordinateEvaluation(ModalTrigger.APP_RESUME)
-        }
+        coordinateEvaluation(ModalTrigger.APP_RESUME)
     }
 
     override fun onNewTabPageShown() {
+        coordinateEvaluation(ModalTrigger.NTP_RENDER)
+    }
+
+    private fun coordinateEvaluation(trigger: ModalTrigger) {
+        // Read on the calling thread so the pass is tied to the arrival that triggered it, not to whichever is current once it runs.
+        val arrivalId = foregroundArrivalClassifier.arrival.value.id
         appCoroutineScope.launch(dispatchers.io()) {
-            coordinateEvaluation(ModalTrigger.NTP_RENDER)
+            if (!canArrivalShowPrompts(arrivalId)) {
+                logcat { "ModalEvaluatorCoordinator: Evaluation skipped for trigger $trigger" }
+                return@launch
+            }
+            evaluate(trigger)
         }
     }
 
-    private suspend fun coordinateEvaluation(trigger: ModalTrigger) = evaluationMutex.withLock {
+    /**
+     * Waits for the arrival to settle, since a warm intent is delivered after the process has started.
+     * An arrival that ended before it settled is skipped too, since the app has already left the foreground.
+     */
+    private suspend fun canArrivalShowPrompts(arrivalId: Int): Boolean {
+        val skipIntentLaunches = promptsCoordinatorFeature.skipPromptsOnIntentLaunch().isEnabled()
+        val minTimeAwayMillis = minTimeAwayMillis()
+        if (!skipIntentLaunches && minTimeAwayMillis == null) return true
+
+        val arrival = foregroundArrivalClassifier.arrival.first { it.id != arrivalId || it is Arrival.Settled }
+        if (arrival !is Arrival.Settled || arrival.id != arrivalId) return false
+        if (skipIntentLaunches && !arrival.canShowPrompts) return false
+        val timeAwayMillis = arrival.timeAwayMillis
+        return minTimeAwayMillis == null || timeAwayMillis == null || timeAwayMillis >= minTimeAwayMillis
+    }
+
+    private fun minTimeAwayMillis(): Long? {
+        val toggle = promptsCoordinatorFeature.skipPromptsOnQuickReturn()
+        if (!toggle.isEnabled()) return null
+        val seconds = runCatching { toggle.getSettings()?.let { JSONObject(it).optLong(MIN_TIME_AWAY_SECONDS_KEY, -1) } }
+            .getOrNull()
+            ?.takeIf { it >= 0 }
+            ?: DEFAULT_MIN_TIME_AWAY_SECONDS
+        return seconds * 1000
+    }
+
+    private suspend fun evaluate(trigger: ModalTrigger) = evaluationMutex.withLock {
         logcat { "ModalEvaluatorCoordinator: Starting coordinated evaluation for trigger $trigger" }
 
         if (customTabDetector.isCustomTab()) {
@@ -143,5 +183,10 @@ class ModalEvaluatorCoordinator @Inject constructor(
         }
 
         logcat { "ModalEvaluatorCoordinator: Coordination complete for trigger $trigger, no action taken" }
+    }
+
+    private companion object {
+        const val MIN_TIME_AWAY_SECONDS_KEY = "minTimeAwaySeconds"
+        const val DEFAULT_MIN_TIME_AWAY_SECONDS = 1800L
     }
 }

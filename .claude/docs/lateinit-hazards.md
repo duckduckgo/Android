@@ -14,7 +14,7 @@ When reviewing a View subclass, treat every `public` / `internal` / `override` m
 - the read is inside `doOnAttach { … }` (from `androidx.core.view`)
 - the read is inside a lambda that only fires post-attach (click listener, flow collector that is `launchIn(…)` started inside `onAttachedToWindow`, `post { … }`, etc.)
 - the read is guarded by `::propertyName.isInitialized`
-- the method is `private` and every call site is one of the above (verify by checking each caller — do not assume)
+- the method is `private` and every call site is one of the above (check each caller)
 
 When in doubt, the standard fix is to wrap the body in `doOnAttach { … }`. It runs immediately if the view is already attached, and defers otherwise — same behaviour as before in the common case, no crash in the edge case.
 

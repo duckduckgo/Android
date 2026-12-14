@@ -8,7 +8,6 @@ import com.duckduckgo.autofill.api.AutofillImportLaunchSource
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.InBrowserPromo
 import com.duckduckgo.autofill.api.ImportPasswords.ImportPasswordsResult
 import com.duckduckgo.autofill.api.promotion.PasswordsImportScreenPromotionPlugin
-import com.duckduckgo.autofill.impl.importing.AutofillImportRedesignFeature
 import com.duckduckgo.autofill.impl.importing.CredentialImporter
 import com.duckduckgo.autofill.impl.importing.CredentialImporter.ImportResult.Finished
 import com.duckduckgo.autofill.impl.importing.CredentialImporter.ImportResult.InProgress
@@ -65,7 +64,6 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     private val autofillStore: InternalAutofillStore = mock()
     private val promptExposureReporter: PromptExposureReporter = mock()
     private val credentialExchangePasswordImporter: CredentialExchangePasswordImporter = mock()
-    private val importRedesignFeature = FakeFeatureToggleFactory.create(AutofillImportRedesignFeature::class.java)
     private val appBrandDesignUpdateToggles = FakeFeatureToggleFactory.create(AppBrandDesignUpdateToggles::class.java)
     private val promotionPlugins = mutableListOf<PasswordsImportScreenPromotionPlugin>()
     private val testee = ImportFromGooglePasswordsDialogViewModel(
@@ -75,7 +73,6 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         autofillStore = autofillStore,
         promptExposureReporter = promptExposureReporter,
         credentialExchangePasswordImporter = credentialExchangePasswordImporter,
-        importRedesignFeature = importRedesignFeature,
         appBrandDesignUpdateToggles = appBrandDesignUpdateToggles,
         importScreenPromotionPlugins = object : PluginPoint<PasswordsImportScreenPromotionPlugin> {
             override fun getPlugins() = promotionPlugins
@@ -303,12 +300,12 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     }
 
     @Test
-    fun whenImportFinishedWithRedesignThenImportingKeptUntilPromoDecided() = runTest {
+    fun whenImportFinishedThenImportingKeptUntilPromoDecided() = runTest {
         val decision = CompletableDeferred<Boolean>()
         val plugin = FakePromotionPlugin { decision.await() }
         promotionPlugins += plugin
         configureImportFinished(savedCredentials = 10, numberSkipped = 2)
-        showRedesignedPreImportPrompt()
+        determinePreImportInitialUi()
 
         testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         runCurrent()
@@ -329,7 +326,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         val second = FakePromotionPlugin { true }
         promotionPlugins += listOf(skipped, first, second)
         configureImportFinished(savedCredentials = 10, numberSkipped = 0)
-        showRedesignedPreImportPrompt()
+        determinePreImportInitialUi()
 
         testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         runCurrent()
@@ -342,7 +339,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     fun whenNoPromoEligibleThenImportSuccessWithoutPromo() = runTest {
         promotionPlugins += FakePromotionPlugin { false }
         configureImportFinished(savedCredentials = 10, numberSkipped = 0)
-        showRedesignedPreImportPrompt()
+        determinePreImportInitialUi()
 
         testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         runCurrent()
@@ -354,7 +351,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
     fun whenPromoNotDecidedInTimeThenImportSuccessWithoutPromo() = runTest {
         promotionPlugins += FakePromotionPlugin { awaitCancellation() }
         configureImportFinished(savedCredentials = 10, numberSkipped = 0)
-        showRedesignedPreImportPrompt()
+        determinePreImportInitialUi()
 
         testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
         runCurrent()
@@ -363,30 +360,6 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         advanceTimeBy(ImportFromGooglePasswordsDialogViewModel.PROMO_TIMEOUT + 1.milliseconds)
 
         assertEquals(ImportSuccess(finished(savedCredentials = 10, numberSkipped = 0), promo = null), testee.viewState.value.viewMode)
-    }
-
-    @Test
-    fun whenImportFinishedWithoutRedesignThenPromosNotAsked() = runTest {
-        val plugin = FakePromotionPlugin { true }
-        promotionPlugins += plugin
-        configureImportFinished(savedCredentials = 10, numberSkipped = 0)
-        showPreImportPrompt()
-
-        testee.onImportFinished(ImportPasswordsResult.Success, canShowPreImportDialog = true)
-        runCurrent()
-
-        assertEquals(ImportSuccess(finished(savedCredentials = 10, numberSkipped = 0), promo = null), testee.viewState.value.viewMode)
-        assertTrue(plugin.requests.isEmpty())
-    }
-
-    @Test
-    fun whenInitialUiDeterminedAndRedesignEnabledThenViewStateHasRedesignEnabled() = runTest {
-        importRedesignFeature.self().setRawStoredState(State(enable = true))
-
-        testee.determineInitialUi(TEST_SOURCE, canShowPreImportDialog = true)
-        advanceUntilIdle()
-
-        assertTrue(testee.viewState.value.isRedesignEnabled)
     }
 
     @Test
@@ -407,34 +380,6 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         advanceUntilIdle()
 
         assertFalse(testee.viewState.value.isPictogramsEnabled)
-    }
-
-    @Test
-    fun whenInitialUiDeterminedAndRedesignDisabledThenViewStateHasRedesignDisabled() = runTest {
-        importRedesignFeature.self().setRawStoredState(State(enable = false))
-
-        testee.determineInitialUi(TEST_SOURCE, canShowPreImportDialog = true)
-        advanceUntilIdle()
-
-        assertFalse(testee.viewState.value.isRedesignEnabled)
-    }
-
-    @Test
-    fun whenInitialUiDeterminedThenRedesignResolvedBeforeFirstViewShown() = runTest {
-        importRedesignFeature.self().setRawStoredState(State(enable = true))
-
-        testee.viewState.test {
-            awaitItem().assertIsDeterminingFirstViewToShow()
-            testee.determineInitialUi(TEST_SOURCE, canShowPreImportDialog = true)
-
-            val redesignResolved = awaitItem()
-            assertTrue(redesignResolved.isRedesignEnabled)
-            assertEquals(DeterminingFirstView, redesignResolved.viewMode)
-
-            val firstView = awaitItem()
-            assertTrue(firstView.isRedesignEnabled)
-            firstView.assertIsPreImport()
-        }
     }
 
     @Test
@@ -505,8 +450,7 @@ class ImportFromGooglePasswordsDialogViewModelTest {
         advanceUntilIdle()
     }
 
-    private fun TestScope.showRedesignedPreImportPrompt() {
-        importRedesignFeature.self().setRawStoredState(State(enable = true))
+    private fun TestScope.determinePreImportInitialUi() {
         testee.determineInitialUi(TEST_SOURCE, canShowPreImportDialog = true)
         advanceUntilIdle()
     }

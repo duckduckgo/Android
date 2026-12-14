@@ -944,6 +944,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Ana Ekran widget\'ımızı deneyin.</string>
     <string name="preOnboardingWidgetPromptBody">Hızlı ve kolay erişim için arama widget\'ımızı Ana Ekranınıza ekleyin.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Hızlı ve kolay erişim için Arama ve Duck.ai widget\'ımızı ana ekranınıza ekleyin.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Widget Ekle</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Atla</string>
 

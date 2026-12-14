@@ -305,6 +305,8 @@
     <string name="attachmentTakePhoto">Scatta una foto</string>
     <string name="attachmentAttachPhoto">Aggiungi immagine</string>
     <string name="attachmentAttachFile">Aggiungi file</string>
+    <string name="attachmentAddImages" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more images to a message">Aggiungi immagini</string>
+    <string name="attachmentAddFiles" instruction="Menu option in the Duck.ai chat input that opens the picker to attach one or more files to a message">Aggiungi file</string>
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Rimuovi file</string>
@@ -425,4 +427,19 @@
     <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Non adesso</string>
     <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Attiva Duck.ai</string>
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Mantieni Duck.ai disattivato</string>
+
+    <!-- Duck.ai pasted text -->
+    <string name="duckAiPastedTextChipTitle" instruction="Label of a pasted text attachment in the Duck.ai input. Placeholder is the first line of the pasted text, shown in quotation marks. Long text is cut off at the end">\"%1$s\"</string>
+    <string name="duckAiPastedTextRemoveContentDescription">Rimuovi il testo incollato</string>
+    <string name="duckAiPastedTextEditTitle" instruction="Title of the sheet where the user edits a pasted text attachment">Modifica testo</string>
+    <string name="duckAiPastedTextViewTitle" instruction="Title of the sheet showing a pasted text attachment that cannot be edited">Testo incollato</string>
+    <string name="duckAiPastedTextCounter" instruction="Character counter. First placeholder is the characters used, second is the maximum allowed">%1$d/%2$d</string>
+    <plurals name="duckAiPastedTextOverLimit" instruction="Counter in the pasted text sheet when the whole message is too long. First placeholder is the pasted text&apos;s character count, second is how many characters the whole message is over the limit">
+        <item quantity="one">%1$d carattere — Il messaggio supera il limite di %2$d.</item>
+        <item quantity="other">%1$d caratteri — Il messaggio supera il limite di %2$d.</item>
+    </plurals>
+    <plurals name="duckAiPromptTooLong" instruction="Error under the Duck.ai input when the message is too long. Placeholder is how many characters the message is over the limit">
+        <item quantity="one">%1$d carattere oltre il limite, inclusi il testo incollato e i file.</item>
+        <item quantity="other">%1$d caratteri oltre il limite, inclusi il testo incollato e i file.</item>
+    </plurals>
 </resources>

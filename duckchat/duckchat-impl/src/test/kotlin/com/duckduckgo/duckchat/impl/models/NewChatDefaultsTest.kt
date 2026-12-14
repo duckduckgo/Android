@@ -396,6 +396,39 @@ class NewChatDefaultsTest {
         assertEquals("gpt-5.6-terra", modelState(selected = luna).forTab(tab).selectedModelId)
     }
 
+    @Test
+    fun whenSelectedModelIsCapableThenCapableModelKeepsIt() {
+        val state = ModelState(models = listOf(luna, terra), selectedModelId = terra.id)
+
+        assertEquals(terra, state.capableModel { true })
+    }
+
+    @Test
+    fun whenSelectedModelIsNotCapableThenCapableModelIsFirstCapableOne() {
+        val state = ModelState(models = listOf(luna, terra, other), selectedModelId = luna.id)
+
+        assertEquals(terra, state.capableModel { it.id != luna.id })
+    }
+
+    @Test
+    fun whenSelectedCapableModelIsLockedThenCapableModelIsFirstAccessibleOne() {
+        val state = ModelState(models = listOf(luna, terra.copy(isAccessible = false), other), selectedModelId = terra.id)
+
+        assertEquals(luna, state.capableModel { true })
+    }
+
+    @Test
+    fun whenOnlyLockedModelsAreCapableThenNoCapableModel() {
+        val state = ModelState(models = listOf(luna, terra.copy(isAccessible = false)), selectedModelId = luna.id)
+
+        assertNull(state.capableModel { it.id == terra.id })
+    }
+
+    @Test
+    fun whenModelsNotLoadedThenNoCapableModel() {
+        assertNull(ModelState(selectedModelId = luna.id).capableModel { true })
+    }
+
     private fun modelState(selected: AIChatModel, extra: AIChatModel? = null): ModelState {
         val available = ReasoningResolver.availableModes(selected.supportedReasoningEfforts)
         return ModelState(

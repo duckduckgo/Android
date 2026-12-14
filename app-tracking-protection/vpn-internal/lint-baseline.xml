@@ -23,4 +23,15 @@
             column="21"/>
     </issue>
 
+    <issue
+        id="ThreadConstraint"
+        message="Statement must run from `@{Main,Ui}Thread`, incompatible with earlier code that must run from `@WorkerThread`"
+        errorLine1="        binding.protectAllApps.setOnClickListener {"
+        errorLine2="        ^">
+        <location
+            file="src/main/java/com/duckduckgo/vpn/internal/feature/VpnInternalSettingsActivity.kt"
+            line="161"
+            column="9"/>
+    </issue>
+
 </issues>

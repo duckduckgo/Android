@@ -70,13 +70,6 @@ interface SyncFeature {
     fun canReadUnifiedDeviceList(): Toggle
 
     /**
-     * Kill switch for refreshing the connected devices count after app-open and background syncs. Syncs after creating or joining
-     * an account always refresh it.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
-    fun refreshConnectedDevicesOnSync(): Toggle
-
-    /**
      * Kill switch for everything that reads the account audit log.
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
@@ -93,4 +86,10 @@ interface SyncFeature {
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun syncPairingUrl(): Toggle
+
+    /**
+     * Gates the QR Code tab on the pairing screen, which replaces the corner icon that opens the show-code screen.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
+    fun pairingQrCodeTab(): Toggle
 }

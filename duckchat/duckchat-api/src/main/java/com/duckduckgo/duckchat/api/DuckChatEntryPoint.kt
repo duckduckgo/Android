@@ -54,4 +54,5 @@ enum class DuckChatEntryPoint {
     CHAT_SUGGESTION_INPUT,
     SHARE_SHEET,
     SWIPE_UP_NEW_CHAT,
+    IMAGE_LONG_PRESS,
 }

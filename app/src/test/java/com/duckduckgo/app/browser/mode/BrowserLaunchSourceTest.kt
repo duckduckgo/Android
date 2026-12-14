@@ -28,6 +28,7 @@ class BrowserLaunchSourceTest {
             ExternalUrl,
             SelectedTextSearch,
             PrivacyNotification,
+            YouTubeShortcutNotificationLaunch,
             SystemSearchExternal,
             FavoritesWidget,
             SearchWidgetDuckAi,

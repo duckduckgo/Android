@@ -200,6 +200,3 @@ npm run validate-defs-without-formatting   # schema validation — always run af
 npm run lint                                # Prettier check
 npm run lint.fix                            # auto-fix formatting
 ```
-
-CI runs the same validation on pull requests via `@duckduckgo/pixel-schema`, checking schema
-correctness, that parameter and suffix references resolve to dictionary entries, and formatting.

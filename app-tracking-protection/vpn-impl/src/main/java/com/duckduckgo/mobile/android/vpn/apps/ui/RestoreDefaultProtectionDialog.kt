@@ -20,6 +20,8 @@ import android.app.Dialog
 import android.os.Bundle
 import android.widget.Button
 import androidx.fragment.app.DialogFragment
+import com.duckduckgo.common.ui.view.button.DaxButtonGhost
+import com.duckduckgo.common.ui.view.dialog.brandDialogSecondary
 import com.duckduckgo.mobile.android.vpn.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
@@ -47,7 +49,7 @@ class RestoreDefaultProtectionDialog : DialogFragment() {
         val rootView = layoutInflater.inflate(R.layout.dialog_tracking_protection_restore_defaults, null)
 
         val restoreCTA = rootView.findViewById<Button>(R.id.trackingProtectionRestoreDefaultsRestore)
-        val cancelCTA = rootView.findViewById<Button>(R.id.trackingProtectionRestoreDefaultsCancel)
+        val cancelCTA = rootView.findViewById<DaxButtonGhost>(R.id.trackingProtectionRestoreDefaultsCancel).brandDialogSecondary()
 
         val alertDialog = MaterialAlertDialogBuilder(requireActivity(), com.duckduckgo.mobile.android.R.style.Widget_DuckDuckGo_Dialog)
             .setView(rootView)

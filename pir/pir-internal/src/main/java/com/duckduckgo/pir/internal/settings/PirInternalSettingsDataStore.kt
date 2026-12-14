@@ -26,6 +26,7 @@ import javax.inject.Inject
 interface PirInternalSettingsDataStore {
     var customDashboardUrl: String?
     var isFreemiumEligibilityForced: Boolean
+    var environment: PirEnvironment
 }
 
 @ContributesBinding(AppScope::class)
@@ -36,8 +37,8 @@ class RealPirInternalSettingsDataStore @Inject constructor(
     private val preferences: SharedPreferences by lazy {
         sharedPreferencesProvider.getSharedPreferences(
             FILENAME,
-            multiprocess = false,
-            migrate = false,
+            multiprocess = true,
+            migrate = true,
         )
     }
 
@@ -49,9 +50,16 @@ class RealPirInternalSettingsDataStore @Inject constructor(
         get() = preferences.getBoolean(KEY_FREEMIUM_ELIGIBILITY_FORCED, false)
         set(value) = preferences.edit { putBoolean(KEY_FREEMIUM_ELIGIBILITY_FORCED, value) }
 
+    override var environment: PirEnvironment
+        get() = preferences.getString(KEY_ENVIRONMENT, null)
+            ?.let { stored -> PirEnvironment.entries.firstOrNull { it.name == stored } }
+            ?: PirEnvironment.PRODUCTION
+        set(value) = preferences.edit { putString(KEY_ENVIRONMENT, value.name) }
+
     companion object {
         private const val FILENAME = "com.duckduckgo.pir.internal.settings"
         private const val KEY_CUSTOM_DASHBOARD_URL = "KEY_CUSTOM_DASHBOARD_URL"
         private const val KEY_FREEMIUM_ELIGIBILITY_FORCED = "KEY_FREEMIUM_ELIGIBILITY_FORCED"
+        private const val KEY_ENVIRONMENT = "KEY_ENVIRONMENT"
     }
 }

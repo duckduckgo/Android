@@ -78,14 +78,14 @@ class OnboardingDialogShownPixelsTest {
 
     @Test
     fun `fires the search experience shown pixel for the input screen`() {
-        testee.fireFor(NewUserOnboardingActivityDialog.InputScreen())
+        testee.fireFor(NewUserOnboardingActivityDialog.InputScreen)
 
         verify(pixel).fire(AppPixelName.PREONBOARDING_CHOOSE_SEARCH_EXPERIENCE_IMPRESSIONS_UNIQUE, type = Unique())
     }
 
     @Test
     fun `fires nothing for the dialogs legacy had no shown pixel for`() {
-        testee.fireFor(NewUserOnboardingActivityDialog.WidgetPrompt)
+        testee.fireFor(NewUserOnboardingActivityDialog.WidgetPrompt())
         testee.fireFor(
             NewUserOnboardingActivityDialog.InputScreenPreview(
                 isSearchDefault = true,

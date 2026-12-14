@@ -49,9 +49,8 @@ interface TabTranslation {
      * The tab's main frame finished loading the document whose `performance.timeOrigin` is [timeOrigin], and [text] is a sample of
      * its visible text. Report every document, whether or not translation is offered for it, because each one is paired with its
      * navigation's [onNavigationStarted]. Starts a session for it, ending the previous one, which detects its language to decide
-     * the [offer]. A document reloaded by [showOriginal] or [retry] isn't offered the banner, and one reloaded by [retry] is
-     * translated straight away. A document that was already reported is ignored, even after its session ended, so a page that may
-     * be translated is never extracted again.
+     * the [offer]. A document reloaded by [showOriginal] isn't offered the banner. A document that was already reported is
+     * ignored, even after its session ended, so a page that may be translated is never extracted again.
      */
     @MainThread
     fun onDocumentLoaded(timeOrigin: Double, text: String)
@@ -93,9 +92,8 @@ interface TabTranslation {
     fun showOriginal()
 
     /**
-     * Translates again after a failure. Translates the page as it is when nothing was written, and otherwise reloads it and
-     * translates the reloaded document once it's loaded at the same URL, because a page that's partly translated can't be
-     * extracted again. Another navigation before then drops it.
+     * Translates again after a failure: the whole page when nothing was written, and otherwise the rest of it, from the batch
+     * that failed.
      */
     @MainThread
     fun retry()
@@ -142,7 +140,6 @@ class RealTabTranslation @Inject constructor(
         val active = createSession(timeOrigin)
         moveTo(active)
         active.session.detect(text, content, isBannerSuppressed = isReloaded)
-        if (isReloaded) reload?.retryPair?.let(::translate)
     }
 
     override fun onNavigationStarted() {
@@ -187,7 +184,7 @@ class RealTabTranslation @Inject constructor(
         val webView = attachedWebView.webView
         (tabState as? TabState.Active)?.let {
             it.stop()
-            it.pendingReload = PendingReload(webView?.url, retryPair = null)
+            it.pendingReload = PendingReload(webView?.url)
         }
         webView?.reload()
     }
@@ -195,12 +192,7 @@ class RealTabTranslation @Inject constructor(
     override fun retry() {
         val active = tabState as? TabState.Active ?: return
         val failure = active.failure ?: return
-        if (!failure.hasAppliedUnits) return translate(failure.pair)
-
-        val webView = attachedWebView.webView
-        active.stop()
-        active.pendingReload = PendingReload(webView?.url, retryPair = failure.pair)
-        webView?.reload()
+        translate(failure.pair)
     }
 
     private fun createSession(timeOrigin: Double): TabState.Active {
@@ -215,11 +207,17 @@ class RealTabTranslation @Inject constructor(
                 }
             },
             onStateChanged = { if (tabState === active && !active.isStopped) _state.value = it },
-            onFailed = { if (tabState === active && !active.isStopped) active.failure = it },
+            onFailed = { if (tabState === active && !active.isStopped) showFailure(it, active) },
             onError = { error, pair -> if (tabState === active && !active.isStopped) showError(error, pair, active) },
         )
         active = TabState.Active(session, document = ++documentCount)
         return active
+    }
+
+    private fun showFailure(failure: TranslationFailure, raisedBy: TabState.Active) {
+        raisedBy.failure = failure
+        val error = if (failure.hasAppliedUnits) TranslationError.PARTLY_TRANSLATED else TranslationError.TRANSLATION_FAILED
+        errors.show(error) { if (tabState === raisedBy && !raisedBy.isStopped) retry() }
     }
 
     // a retry acts on the document that raised the error, never on whichever one the tab shows by the time it's tapped
@@ -248,7 +246,7 @@ class RealTabTranslation @Inject constructor(
         data object NoDocument : TabState
 
         /**
-         * [document] identifies the page load to the banner. [pendingReload] is set once [showOriginal] or [retry] reloaded the
+         * [document] identifies the page load to the banner. [pendingReload] is set once [showOriginal] reloaded the
          * page, until the reload's navigation starts.
          */
         class Active(val session: TranslationSession, val document: Long) : TabState {
@@ -271,10 +269,10 @@ class RealTabTranslation @Inject constructor(
             }
         }
 
-        /** The [reload] started, and the reloaded document gets no banner and is translated for a retry once it's loaded. */
+        /** The [reload] started, and the reloaded document gets no banner. */
         class Reloading(val reload: PendingReload) : TabState
     }
 
-    /** A reload of the page at [url], for Show Original, or for a retry that translates the reloaded document into [retryPair]. */
-    private class PendingReload(val url: String?, val retryPair: LanguagePair?)
+    /** A reload of the page at [url] for Show Original. */
+    private class PendingReload(val url: String?)
 }

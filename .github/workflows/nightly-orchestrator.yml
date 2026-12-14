@@ -35,6 +35,9 @@ jobs:
   call-release-blocking-checks:
     needs: resolve-commit
     uses: ./.github/workflows/release_blocking_checks.yml
+    permissions:
+      contents: read
+      id-token: write
     with:
       commit: ${{ needs.resolve-commit.outputs.commit_sha }}
       maestro_priority: high
@@ -44,8 +47,9 @@ jobs:
     name: Assemble fdroidRelease
     needs: resolve-commit
     runs-on: android-large-runner
-    env:
-      DEVELOCITY_ACCESS_KEY: ${{ secrets.DEVELOCITY_ACCESS_KEY }}
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -75,9 +79,39 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v5
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Mint Develocity credential
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        env:
+          DEVELOCITY_URL: https://duckduckgo.develocity.cloud
+          DEVELOCITY_TOKEN_EXPIRY_HOURS: '1'
+        with:
+          script: |
+            const server = process.env.DEVELOCITY_URL
+            const host = new URL(server).host
+            const idToken = await core.getIDToken(server)
+            const url = `${server}/api/auth/token?expiresInHours=${process.env.DEVELOCITY_TOKEN_EXPIRY_HOURS}`
+            let failure
+            for (let attempt = 1; attempt <= 3; attempt++) {
+              try {
+                const response = await fetch(url, {method: 'POST', headers: {Authorization: `Bearer ${idToken}`}})
+                if (response.ok) {
+                  const token = (await response.text()).trim()
+                  core.setSecret(token)
+                  core.exportVariable('DEVELOCITY_ACCESS_KEY', `${host}=${token}`)
+                  core.info(`Exported a short-lived Develocity access token for ${host}`)
+                  return
+                }
+                failure = `HTTP ${response.status}`
+              } catch (e) {
+                failure = e
+              }
+              await new Promise(resolve => setTimeout(resolve, 1000))
+            }
+            core.warning(`Failed to exchange the GitHub OIDC token for a Develocity access token: ${failure}`)
 
       - name: Assemble fdroidRelease
         env:
@@ -89,7 +123,7 @@ jobs:
       - name: Create Asana task on failure
         id: create-failure-task
         if: ${{ failure() && github.event_name != 'workflow_dispatch' }}
-        uses: duckduckgo/native-github-asana-sync@v2.8.1
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
           asana-project: ${{ secrets.GH_ASANA_AOR_PROJECT_ID }}
@@ -100,7 +134,7 @@ jobs:
 
       - name: Adding as a release blocker
         if: ${{ failure() && steps.create-failure-task.outputs.taskId != '' }}
-        uses: duckduckgo/native-github-asana-sync@v2.8.1
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
           asana-project: ${{ vars.GH_ANDROID_APP_RELEASES_PROJECT_ID }}
@@ -203,7 +237,7 @@ jobs:
           --android-repo-path . \
           --start-tag '${{ steps.check_lgc_date.outputs.last_lgc }}' \
           --end-commit '${{ needs.resolve-commit.outputs.commit_sha }}' \
-          --trigger-phrase 'Task/Issue URL:')
+          --trigger-phrase 'Task/Issue URL:' --trigger-phrase 'Asana:')
           task_urls=$(echo "$task_ids" | jq -r 'unique | .[] | "https://app.asana.com/1/137249556945/task/\(.)"')
           echo "$task_urls"
 
@@ -215,7 +249,7 @@ jobs:
 
       - name: Create Asana task in Android Releases AOR
         if: ${{ steps.check_lgc_date.outputs.is_stale == 'true' }}
-        uses: duckduckgo/native-github-asana-sync@v2.8.1
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
           asana-project: ${{ vars.GH_ANDROID_RELEASES_AOR_PROJECT_ID }}
@@ -260,7 +294,7 @@ jobs:
           TASK_IDS=$(python ./scripts/release/collect-lgc-asana-tasks.py \
           --android-repo-path . \
           --end-commit '${{ needs.resolve-commit.outputs.commit_sha }}' \
-          --trigger-phrase 'Task/Issue URL:')
+          --trigger-phrase 'Task/Issue URL:' --trigger-phrase 'Asana:')
           echo "task_ids=$TASK_IDS" >> "$GITHUB_OUTPUT"
 
   move_tasks_in_lgc:
@@ -270,7 +304,7 @@ jobs:
     if: ${{ success() && needs.collect_lgc_tasks.outputs.task_ids != '[]' }}
     steps:
       - name: Add tasks to project (no-op if already there)
-        uses: duckduckgo/native-github-asana-sync@v2.8.1
+        uses: duckduckgo/native-github-asana-sync@v2.9.0
         with:
           asana-pat: ${{ secrets.ASANA_ACCESS_TOKEN }}
           asana-project: ${{ vars.GH_ANDROID_RELEASE_BOARD_PROJECT_ID }}

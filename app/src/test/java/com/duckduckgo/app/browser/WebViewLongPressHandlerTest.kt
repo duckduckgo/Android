@@ -26,6 +26,7 @@ import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.customtabs.api.CustomTabDetector
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -36,12 +37,14 @@ import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mock
 import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 private const val HTTPS_IMAGE_URL = "https://example.com/1.img"
+private const val HTTPS_LINK_URL = "https://example.com/page"
 private const val DATA_URI_IMAGE_URL = "data:image/png;base64,iVB23="
 
 @RunWith(AndroidJUnit4::class)
@@ -64,10 +67,13 @@ class WebViewLongPressHandlerTest {
     @Mock
     private lateinit var context: Context
 
+    @Mock
+    private lateinit var mockDuckAiAskActions: DuckAiAskActions
+
     @Before
     fun setup() {
         MockitoAnnotations.openMocks(this)
-        testee = WebViewLongPressHandler(context, mockPixel, mockCustomTabDetector, BrowserMode.REGULAR)
+        testee = WebViewLongPressHandler(context, mockPixel, mockCustomTabDetector, BrowserMode.REGULAR, mockDuckAiAskActions)
     }
 
     @Test
@@ -260,6 +266,130 @@ class WebViewLongPressHandlerTest {
     }
 
     @Test
+    fun whenUserLongPressesAnImageAndDuckAiCanTakeItThenAskDuckAiIsOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.IMAGE_TYPE, HTTPS_IMAGE_URL, mockMenu)
+        verifyAskDuckAiOffered(target = "image")
+    }
+
+    @Test
+    fun whenUserLongPressesADataUrlImageAndDuckAiCanTakeItThenAskDuckAiIsOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.IMAGE_TYPE, DATA_URI_IMAGE_URL, mockMenu)
+        verifyAskDuckAiOffered(target = "image")
+    }
+
+    @Test
+    fun whenUserLongPressesAnImageLinkAndDuckAiCanTakeItThenAskDuckAiIsOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.SRC_IMAGE_ANCHOR_TYPE, HTTPS_LINK_URL, mockMenu)
+        verifyAskDuckAiOffered(target = "image_link")
+    }
+
+    @Test
+    fun whenUserLongPressesALinkedImageWhoseSourceIsABlobThenAskDuckAiIsNotOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.SRC_IMAGE_ANCHOR_TYPE, HTTPS_LINK_URL, mockMenu, longPressTargetImageUrl = "blob:https://example.com/1")
+        verifyAskDuckAiNotOffered()
+    }
+
+    @Test
+    fun whenUserLongPressesAnSvgImageThenAskDuckAiIsNotOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.IMAGE_TYPE, "https://example.com/logo.SVG?v=2#top", mockMenu)
+        verifyAskDuckAiNotOffered()
+    }
+
+    @Test
+    fun whenUserLongPressesAnImageWhoseQueryMentionsSvgThenAskDuckAiIsOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.IMAGE_TYPE, "https://example.com/render?file=logo.svg", mockMenu)
+        verifyAskDuckAiOffered(target = "image")
+    }
+
+    @Test
+    fun whenUserLongPressesADataImageThatIsSvgThenAskDuckAiIsNotOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.IMAGE_TYPE, "data:image/svg+xml;base64,PHN2Zz4=", mockMenu)
+        verifyAskDuckAiNotOffered()
+    }
+
+    @Test
+    fun whenUserLongPressesADataImageThatIsNotBase64ThenAskDuckAiIsNotOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.IMAGE_TYPE, "data:image/png,%89PNG", mockMenu)
+        verifyAskDuckAiNotOffered()
+    }
+
+    @Test
+    fun whenUserLongPressesABase64DataImageWithParametersThenAskDuckAiIsOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.IMAGE_TYPE, "data:image/JPEG;name=photo.jpg;base64,/9j/4AAQ", mockMenu)
+        verifyAskDuckAiOffered(target = "image")
+    }
+
+    @Test
+    fun whenAskDuckAiIsOfferedThenItComesAfterTheOtherImageOptions() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.IMAGE_TYPE, HTTPS_IMAGE_URL, mockMenu)
+
+        val order = argumentCaptor<Int>()
+        verify(mockMenu).add(anyInt(), eq(WebViewLongPressHandler.CONTEXT_MENU_ID_DOWNLOAD_IMAGE), order.capture(), anyInt())
+        verify(mockMenu).add(anyInt(), eq(WebViewLongPressHandler.CONTEXT_MENU_ID_OPEN_IMAGE_IN_NEW_BACKGROUND_TAB), order.capture(), anyInt())
+        verify(mockMenu).add(anyInt(), eq(WebViewLongPressHandler.CONTEXT_MENU_ID_ASK_DUCK_AI), order.capture(), anyInt())
+        val (downloadImage, openImageInNewTab, askDuckAi) = order.allValues
+        assertTrue(askDuckAi > downloadImage && askDuckAi > openImageInNewTab)
+    }
+
+    @Test
+    fun whenUserLongPressesAnImageAndDuckAiCannotTakeItThenAskDuckAiIsNotOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(false)
+        testee.handleLongPress(HitTestResult.IMAGE_TYPE, HTTPS_IMAGE_URL, mockMenu)
+        verifyAskDuckAiNotOffered()
+    }
+
+    @Test
+    fun whenInCustomTabAndUserLongPressesAnImageThenAskDuckAiIsNotOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        whenever(mockCustomTabDetector.isCustomTab()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.IMAGE_TYPE, HTTPS_IMAGE_URL, mockMenu)
+        verifyAskDuckAiNotOffered()
+    }
+
+    @Test
+    fun whenInCustomTabAndUserLongPressesAnImageLinkThenAskDuckAiIsNotOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        whenever(mockCustomTabDetector.isCustomTab()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.SRC_IMAGE_ANCHOR_TYPE, HTTPS_LINK_URL, mockMenu)
+        verifyAskDuckAiNotOffered()
+    }
+
+    @Test
+    fun whenUserLongPressesALinkThenAskDuckAiIsNotOffered() {
+        whenever(mockDuckAiAskActions.canAskAboutImage()).thenReturn(true)
+        testee.handleLongPress(HitTestResult.SRC_ANCHOR_TYPE, HTTPS_LINK_URL, mockMenu)
+        verifyAskDuckAiNotOffered()
+    }
+
+    @Test
+    fun whenUserSelectsAskDuckAiOnAnImageThenTheImageIsAskedAboutAndPixelFired() {
+        whenever(mockMenuItem.itemId).thenReturn(WebViewLongPressHandler.CONTEXT_MENU_ID_ASK_DUCK_AI)
+        val longPressTarget = LongPressTarget(url = HTTPS_IMAGE_URL, imageUrl = HTTPS_IMAGE_URL, type = HitTestResult.IMAGE_TYPE)
+        val action = testee.userSelectedMenuItem(longPressTarget, mockMenuItem) as LongPressHandler.RequiredAction.AskDuckAiAboutImage
+        assertEquals(HTTPS_IMAGE_URL, action.url)
+        verify(mockPixel).fire(AppPixelName.LONG_PRESS_ASK_DUCK_AI_CLICKED, mapOf("target" to "image"))
+    }
+
+    @Test
+    fun whenUserSelectsAskDuckAiOnAnImageLinkThenTheImageNotTheLinkIsAskedAboutAndPixelFired() {
+        whenever(mockMenuItem.itemId).thenReturn(WebViewLongPressHandler.CONTEXT_MENU_ID_ASK_DUCK_AI)
+        val longPressTarget = LongPressTarget(url = HTTPS_LINK_URL, imageUrl = DATA_URI_IMAGE_URL, type = HitTestResult.SRC_IMAGE_ANCHOR_TYPE)
+        val action = testee.userSelectedMenuItem(longPressTarget, mockMenuItem) as LongPressHandler.RequiredAction.AskDuckAiAboutImage
+        assertEquals(DATA_URI_IMAGE_URL, action.url)
+        verify(mockPixel).fire(AppPixelName.LONG_PRESS_ASK_DUCK_AI_CLICKED, mapOf("target" to "image_link"))
+    }
+
+    @Test
     fun whenUserSelectsUnknownOptionThenNoActionRequiredReturned() {
         val unknownMenuId = 123
         whenever(mockMenuItem.itemId).thenReturn(unknownMenuId)
@@ -364,6 +494,16 @@ class WebViewLongPressHandlerTest {
 
     private fun verifyCopyLinkTextMenuOptionNotAdded() {
         verify(mockMenu, never()).add(anyInt(), eq(WebViewLongPressHandler.CONTEXT_MENU_ID_COPY_TEXT), anyInt(), eq(R.string.copyLinkText))
+    }
+
+    private fun verifyAskDuckAiOffered(target: String) {
+        verify(mockMenu).add(anyInt(), eq(WebViewLongPressHandler.CONTEXT_MENU_ID_ASK_DUCK_AI), anyInt(), eq(R.string.askDuckAiMenuItem))
+        verify(mockPixel).fire(AppPixelName.LONG_PRESS_ASK_DUCK_AI_SHOWN, mapOf("target" to target))
+    }
+
+    private fun verifyAskDuckAiNotOffered() {
+        verify(mockMenu, never()).add(anyInt(), eq(WebViewLongPressHandler.CONTEXT_MENU_ID_ASK_DUCK_AI), anyInt(), anyInt())
+        verify(mockPixel, never()).fire(eq(AppPixelName.LONG_PRESS_ASK_DUCK_AI_SHOWN), any(), any(), any())
     }
 
     private fun verifyMenuNotAltered() {

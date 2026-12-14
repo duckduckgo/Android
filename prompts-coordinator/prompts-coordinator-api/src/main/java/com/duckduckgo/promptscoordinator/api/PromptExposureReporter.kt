@@ -20,7 +20,7 @@ package com.duckduckgo.promptscoordinator.api
  * Measures how often app-originated prompts reach the user.
  *
  * Measurement only: reporting has no arbitration effect, never claims the prompt surface and never
- * stamps any cooldown. Use [PromptsCoordinator] or [ModalShownReporter] for that.
+ * stamps any cooldown. Use [PromptsCoordinator] for that.
  *
  * Both calls are fire-and-forget and safe to make from lifecycle callbacks.
  */

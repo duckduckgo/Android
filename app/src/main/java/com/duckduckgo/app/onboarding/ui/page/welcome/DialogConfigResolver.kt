@@ -34,7 +34,7 @@ class DialogConfigResolver @Inject constructor(
         dialog: NewUserOnboardingActivityDialog,
         isCustomAiFlow: Boolean,
     ): DialogConfig? = when (dialog) {
-        NewUserOnboardingActivityDialog.ComparisonChart -> comparisonChart(ComparisonChartConfig.Browser(isCustomAiCopy = isCustomAiFlow))
+        NewUserOnboardingActivityDialog.ComparisonChart -> comparisonChart(ComparisonChartConfig.Browser)
 
         NewUserOnboardingActivityDialog.AiComparisonChart -> comparisonChart(ComparisonChartConfig.Ai)
 
@@ -108,13 +108,19 @@ class DialogConfigResolver @Inject constructor(
             ),
         )
 
-        NewUserOnboardingActivityDialog.WidgetPrompt -> DialogConfig(
+        is NewUserOnboardingActivityDialog.WidgetPrompt -> DialogConfig(
             background = OnboardingBackground.Horizon,
             embellishment = Embellishment.LeftWing,
             cardArrow = CardArrowConfig.AtEnd,
             content = ContentConfig.WidgetPrompt(
                 title = TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogTitle),
-                body = TextConfig.Resource(R.string.experimentHomeScreenWidgetBottomSheetDialogSubTitle),
+                body = TextConfig.Resource(
+                    if (dialog.withDuckAi) {
+                        R.string.preOnboardingWidgetPromptBodyCustomAi
+                    } else {
+                        R.string.experimentHomeScreenWidgetBottomSheetDialogSubTitle
+                    },
+                ),
             ),
             primaryCta = CtaConfig(
                 text = TextConfig.Resource(R.string.preOnboardingWidgetPromptPrimaryCta),
@@ -126,9 +132,9 @@ class DialogConfigResolver @Inject constructor(
             ),
         )
 
-        is NewUserOnboardingActivityDialog.InputScreen -> DialogConfig(
-            background = dialog.background,
-            embellishment = dialog.embellishment,
+        NewUserOnboardingActivityDialog.InputScreen -> DialogConfig(
+            background = OnboardingBackground.Horizon,
+            embellishment = Embellishment.BottomWing,
             cardArrow = CardArrowConfig.AtEnd,
             content = ContentConfig.InputScreen(
                 title = TextConfig.Resource(R.string.preOnboardingInputScreenTitleUpdated),

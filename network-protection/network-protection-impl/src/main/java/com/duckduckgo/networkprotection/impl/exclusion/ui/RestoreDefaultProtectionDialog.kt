@@ -20,6 +20,8 @@ import android.app.Dialog
 import android.os.Bundle
 import android.widget.Button
 import androidx.fragment.app.DialogFragment
+import com.duckduckgo.common.ui.view.button.DaxButtonGhost
+import com.duckduckgo.common.ui.view.dialog.brandDialogSecondary
 import com.duckduckgo.networkprotection.impl.R
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
@@ -47,7 +49,7 @@ class RestoreDefaultProtectionDialog : DialogFragment() {
         val rootView = layoutInflater.inflate(R.layout.dialog_netp_restore_defaults, null)
 
         val restoreCTA = rootView.findViewById<Button>(R.id.restore_default_dialog_action_restore)
-        val cancelCTA = rootView.findViewById<Button>(R.id.restore_default_dialog_action_cancel)
+        val cancelCTA = rootView.findViewById<DaxButtonGhost>(R.id.restore_default_dialog_action_cancel).brandDialogSecondary()
 
         val alertDialog = MaterialAlertDialogBuilder(requireActivity(), com.duckduckgo.mobile.android.R.style.Widget_DuckDuckGo_Dialog)
             .setView(rootView)

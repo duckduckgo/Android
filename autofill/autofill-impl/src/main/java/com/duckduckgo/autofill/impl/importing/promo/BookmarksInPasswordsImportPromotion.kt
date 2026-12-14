@@ -61,7 +61,7 @@ class RealBookmarksInPasswordsImportPromotion @Inject constructor(
     }
 
     private suspend fun isPromotionEnabled(): Boolean = withContext(dispatchers.io()) {
-        autofillFeature.self().isEnabled() && autofillFeature.showCrossFeaturePromo().isEnabled()
+        autofillFeature.self().isEnabled()
     }
 
     private suspend fun hasFewSavedBookmarks(): Boolean = withContext(dispatchers.io()) {

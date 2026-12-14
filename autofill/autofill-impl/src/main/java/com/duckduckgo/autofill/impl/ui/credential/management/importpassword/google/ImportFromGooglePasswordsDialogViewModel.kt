@@ -22,7 +22,6 @@ import com.duckduckgo.autofill.api.AutofillImportLaunchSource
 import com.duckduckgo.autofill.api.AutofillImportLaunchSource.InBrowserPromo
 import com.duckduckgo.autofill.api.ImportPasswords.ImportPasswordsResult
 import com.duckduckgo.autofill.api.promotion.PasswordsImportScreenPromotionPlugin
-import com.duckduckgo.autofill.impl.importing.AutofillImportRedesignFeature
 import com.duckduckgo.autofill.impl.importing.CredentialImporter
 import com.duckduckgo.autofill.impl.importing.CredentialImporter.ImportResult
 import com.duckduckgo.autofill.impl.importing.credentialtransfer.CredentialExchangePasswordImporter
@@ -62,7 +61,6 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
     private val autofillStore: InternalAutofillStore,
     private val promptExposureReporter: PromptExposureReporter,
     private val credentialExchangePasswordImporter: CredentialExchangePasswordImporter,
-    private val importRedesignFeature: AutofillImportRedesignFeature,
     private val appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles,
     private val importScreenPromotionPlugins: PluginPoint<PasswordsImportScreenPromotionPlugin>,
     private val timeProvider: TimeProvider,
@@ -70,10 +68,8 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
 
     fun determineInitialUi(launchSource: AutofillImportLaunchSource, canShowPreImportDialog: Boolean) {
         viewModelScope.launch {
-            val (isRedesignEnabled, isPictogramsEnabled) = withContext(dispatchers.io()) {
-                importRedesignFeature.self().isEnabled() to appBrandDesignUpdateToggles.pictograms().isEnabled()
-            }
-            _viewState.update { it.copy(isRedesignEnabled = isRedesignEnabled, isPictogramsEnabled = isPictogramsEnabled) }
+            val isPictogramsEnabled = withContext(dispatchers.io()) { appBrandDesignUpdateToggles.pictograms().isEnabled() }
+            _viewState.update { it.copy(isPictogramsEnabled = isPictogramsEnabled) }
             if (canShowPreImportDialog) {
                 shouldShowInitialInstructionalPrompt(launchSource)
             } else {
@@ -105,7 +101,7 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
     }
 
     private suspend fun showSuccess(result: ImportResult.Finished) {
-        val promo = if (viewState.value.isRedesignEnabled) findEligiblePromo(result) else null
+        val promo = findEligiblePromo(result)
         _viewState.update { it.copy(viewMode = ViewMode.ImportSuccess(result, promo)) }
     }
 
@@ -188,7 +184,6 @@ class ImportFromGooglePasswordsDialogViewModel @Inject constructor(
     data class ViewState(
         val viewMode: ViewMode = DeterminingFirstView,
         val usesCredentialExchange: Boolean = false,
-        val isRedesignEnabled: Boolean = false,
         val isPictogramsEnabled: Boolean = false,
     )
 

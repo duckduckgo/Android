@@ -28,8 +28,7 @@ Preconditions: baseline; the **New tab** path in the README.
 
 - On the New Tab Page the field is `inputField`; on a loaded page tap `omnibarTextInputClickCatcher` to open the input.
 - `$V type` focuses, clears and types; read the field back with `$V text inputField` and assert on its effect (the suggestion rows). Don't `$V wait text:<the typed domain>`: the field itself carries that text, so it matches at once.
-- `android layout` does not list `browserWebView`, so `$V wait id:browserWebView` times out on a loaded page. Prove the load with `web eval 'location.host'` (poll it) and `$V text omnibarTextInput`.
+- Prove a load with `web eval 'location.host'` (poll it) and `$V text omnibarTextInput`.
 - While the New Tab Page input is focused, the nav bar (`inputModeWidgetNavMenu`) is hidden. `$V tap id:inputModeUnifiedBack` (the back arrow) unfocuses it and shows the plain address bar with `browserMenu`.
-- `$V open` is setup only. It skips the input entirely, so it never proves this feature.
 - On a loaded page, `android layout` also lists the page's own content; select toolbar elements by id, not by text, so a word on the page doesn't match first.
-- Driven with the android CLI on 2026-11-17 (ddg_verify_api34, API 34, `$V build` of `725af5b466`): `nav-url`, `nav-autocomplete`, `nav-query`, `nav-from-page`, as 14 checks in a proof that all passed. Not driven: none.
+- Driven: `nav-url`, `nav-autocomplete`, `nav-query`, `nav-from-page`. Not driven: none.

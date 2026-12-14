@@ -980,6 +980,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Išbandykite mūsų pagrindinio ekrano valdiklį.</string>
     <string name="preOnboardingWidgetPromptBody">Pridėkite mūsų paieškos valdiklį prie pagrindinio ekrano, kad galėtumėte greitai ir lengvai jį pasiekti.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Pridėkite mūsų paieškos ir „Duck.ai“ valdiklį prie pagrindinio ekrano, kad galėtumėte greitai ir lengvai jį pasiekti.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Pridėti valdiklį</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Praleisti</string>
 

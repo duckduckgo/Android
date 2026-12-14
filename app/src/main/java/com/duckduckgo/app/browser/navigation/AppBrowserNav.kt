@@ -66,6 +66,7 @@ class AppBrowserNav @Inject constructor() : BrowserNav {
     ): Intent {
         val contextual = launch as? DuckChatLaunch.ContextualChat
         val externalSelection = launch as? DuckChatLaunch.TextSelection
+        val attachments = launch as? DuckChatLaunch.Attachments
         val launchSource = when (launch) {
             is DuckChatLaunch.Open -> launch.origin.toLaunchSource()
             is DuckChatLaunch.ImageGeneration -> launch.origin.toLaunchSource()
@@ -75,6 +76,7 @@ class AppBrowserNav @Inject constructor() : BrowserNav {
             is DuckChatLaunch.ContextualChat -> InAppNavigation
             is DuckChatLaunch.TextSelection -> SelectedTextSearch
             is DuckChatLaunch.SharedFiles -> SelectedTextSearch
+            is DuckChatLaunch.Attachments -> InAppNavigation
         }
         return BrowserActivity.intent(
             context = context,
@@ -85,6 +87,7 @@ class AppBrowserNav @Inject constructor() : BrowserNav {
             duckChatSessionActive = hasSessionActive,
             duckChatForceImageGeneration = launch is DuckChatLaunch.ImageGeneration,
             duckChatOverrideModelId = (launch as? DuckChatLaunch.Open)?.overrideModelId,
+            duckChatAttachmentsToken = attachments?.token,
             duckChatVoice = launch is DuckChatLaunch.Voice,
             openDuckChatHistory = launch is DuckChatLaunch.ChatHistory,
             duckChatTextSelection = contextual?.textSelection ?: externalSelection?.text,

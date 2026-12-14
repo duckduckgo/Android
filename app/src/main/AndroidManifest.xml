@@ -596,6 +596,19 @@
         </receiver>
 
         <receiver
+            android:name="com.duckduckgo.widget.SearchBoxWidget"
+            android:enabled="false"
+            android:exported="false"
+            android:label="@string/searchBoxWidgetLabel">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/search_box_widget_info" />
+        </receiver>
+
+        <receiver
             android:name="com.duckduckgo.widget.VoiceSearchWidgetUpdaterReceiver"
             android:exported="false">
             <intent-filter>

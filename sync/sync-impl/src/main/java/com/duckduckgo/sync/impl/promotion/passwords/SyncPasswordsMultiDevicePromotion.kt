@@ -20,7 +20,6 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.sync.api.DeviceSyncState
 import com.duckduckgo.sync.impl.ConnectedDevicesRepository
-import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.promotion.SyncPromotionAppInstall
 import com.duckduckgo.sync.impl.promotion.SyncPromotionDataStore
 import com.duckduckgo.sync.impl.promotion.SyncPromotionDataStore.PromotionType.PasswordsScreen
@@ -44,7 +43,6 @@ interface SyncPasswordsMultiDevicePromotion {
 class RealSyncPasswordsMultiDevicePromotion @Inject constructor(
     private val syncState: DeviceSyncState,
     private val syncPromotionFeature: SyncPromotionFeature,
-    private val syncFeature: SyncFeature,
     private val promotionDataStore: SyncPromotionDataStore,
     private val connectedDevicesRepository: ConnectedDevicesRepository,
     private val dispatchers: DispatcherProvider,
@@ -67,10 +65,7 @@ class RealSyncPasswordsMultiDevicePromotion @Inject constructor(
 
     private suspend fun isPromotionEnabled(): Boolean = withContext(dispatchers.io()) {
         syncPromotionFeature.self().isEnabled() &&
-            syncPromotionFeature.passwords().isEnabled() &&
-            syncPromotionFeature.leveragePromosRedesign().isEnabled() &&
-            // Without the refresh on every sync, the cached device count can miss devices that joined since, so we can't trust it here.
-            syncFeature.refreshConnectedDevicesOnSync().isEnabled()
+            syncPromotionFeature.passwords().isEnabled()
     }
 
     private suspend fun isSyncingWithSingleDevice(): Boolean {

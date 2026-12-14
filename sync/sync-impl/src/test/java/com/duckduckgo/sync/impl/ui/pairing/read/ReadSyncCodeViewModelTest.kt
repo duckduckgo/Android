@@ -30,15 +30,21 @@ import com.duckduckgo.sync.impl.ui.SyncEntryPoint
 import com.duckduckgo.sync.impl.ui.pairing.process.SyncCodeSource
 import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeViewModel.Command.ShowMessage
 import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeViewModel.Command.StartSyncProcess
+import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeViewModel.Page
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.contract
@@ -52,14 +58,23 @@ class ReadSyncCodeViewModelTest {
     private val clipboard = mock<Clipboard>()
     private val syncPixels = mock<SyncPixels>()
     private val codeDispatcher = mock<SyncCodeDispatcher>()
+    private val setupEvent = mock<SyncSetupWideEvent>()
 
-    private val testee = ReadSyncCodeViewModel(
-        setupEvent = mock(),
-        entryPoint = SyncEntryPoint.SYNC_NEW_ACCOUNT,
+    private val testee = createTestee()
+
+    private fun createTestee(
+        entryPoint: SyncEntryPoint = SyncEntryPoint.SYNC_NEW_ACCOUNT,
+        isQrCodeTabEnabled: Boolean = false,
+    ) = ReadSyncCodeViewModel(
+        setupEvent = setupEvent,
+        entryPoint = entryPoint,
         launchSource = "promotion_passwords",
         clipboard = clipboard,
         syncPixels = syncPixels,
         codeDispatcher = codeDispatcher,
+        qrCodeTabFeature = object : QrCodeTabFeature {
+            override val isEnabled = isQrCodeTabEnabled
+        },
     )
 
     @Test
@@ -110,17 +125,112 @@ class ReadSyncCodeViewModelTest {
     }
 
     @Test
-    fun `when the screen is shown then the scan code screen shown pixel is fired`() = runTest {
-        testee.onScannerScreenShown()
+    fun `when the scanner page is selected then the scan code screen shown pixel is fired`() = runTest {
+        testee.onPageSelected(Page.SCANNER)
 
         verify(syncPixels).fireScanCodeScreenShown(SYNC_CONNECT)
     }
 
     @Test
-    fun `when the manual entry screen is shown then the manual code screen shown pixel is fired`() = runTest {
-        testee.onManualEntryScreenShown()
+    fun `when the manual entry page is selected then the manual code screen shown pixel is fired`() = runTest {
+        testee.onPageSelected(Page.MANUAL_ENTRY)
 
         verify(syncPixels).fireSyncSetupManualCodeScreenShown(SYNC_CONNECT)
+    }
+
+    @Test
+    fun `when the qr code tab is enabled then pairing shows scan, enter code and qr code pages without the corner button`() {
+        val testee = createTestee(entryPoint = SyncEntryPoint.ADD_DEVICE, isQrCodeTabEnabled = true)
+
+        assertEquals(listOf(Page.SCANNER, Page.MANUAL_ENTRY, Page.QR_CODE), testee.pages)
+        assertFalse(testee.showsQrCodeButton)
+    }
+
+    @Test
+    fun `when the qr code tab is enabled then recovery shows only scan and enter code pages without the corner button`() {
+        val testee = createTestee(entryPoint = SyncEntryPoint.RECOVER_SYNCED_DATA, isQrCodeTabEnabled = true)
+
+        assertEquals(listOf(Page.SCANNER, Page.MANUAL_ENTRY), testee.pages)
+        assertFalse(testee.showsQrCodeButton)
+    }
+
+    @Test
+    fun `when the qr code tab is disabled then pairing shows scan and enter code pages with the corner button`() {
+        val testee = createTestee(entryPoint = SyncEntryPoint.SYNC_NEW_ACCOUNT, isQrCodeTabEnabled = false)
+
+        assertEquals(listOf(Page.SCANNER, Page.MANUAL_ENTRY), testee.pages)
+        assertTrue(testee.showsQrCodeButton)
+    }
+
+    @Test
+    fun `when the qr code tab is disabled then recovery shows no corner button`() {
+        val testee = createTestee(entryPoint = SyncEntryPoint.RECOVER_SYNCED_DATA, isQrCodeTabEnabled = false)
+
+        assertEquals(listOf(Page.SCANNER, Page.MANUAL_ENTRY), testee.pages)
+        assertFalse(testee.showsQrCodeButton)
+    }
+
+    @Test
+    fun `the qr code page is active only while it is the selected page`() = runTest {
+        val testee = createTestee(isQrCodeTabEnabled = true)
+
+        testee.isQrCodePageActive.test {
+            assertFalse(awaitItem())
+            testee.onPageSelected(Page.SCANNER)
+            expectNoEvents()
+            testee.onPageSelected(Page.QR_CODE)
+            assertTrue(awaitItem())
+            testee.onPageSelected(Page.MANUAL_ENTRY)
+            assertFalse(awaitItem())
+            testee.onPageSelected(Page.QR_CODE)
+            assertTrue(awaitItem())
+            cancel()
+        }
+    }
+
+    @Test
+    fun `selecting scan or enter code records the code entry step and selecting qr code does not`() = runTest {
+        val testee = createTestee(isQrCodeTabEnabled = true)
+
+        testee.onPageSelected(Page.QR_CODE)
+        verify(setupEvent, never()).onUnifiedCodeEntryShown()
+
+        testee.onPageSelected(Page.SCANNER)
+        verify(setupEvent, times(1)).onUnifiedCodeEntryShown()
+
+        testee.onPageSelected(Page.QR_CODE)
+        testee.onPageSelected(Page.MANUAL_ENTRY)
+        verify(setupEvent, times(2)).onUnifiedCodeEntryShown()
+    }
+
+    @Test
+    fun `resuming records the code entry step unless the qr code page is selected`() = runTest {
+        val testee = createTestee(isQrCodeTabEnabled = true)
+
+        testee.onResumed()
+        verify(setupEvent, times(1)).onUnifiedCodeEntryShown()
+
+        testee.onPageSelected(Page.QR_CODE)
+        testee.onResumed()
+        verify(setupEvent, times(1)).onUnifiedCodeEntryShown()
+    }
+
+    @Test
+    fun `selecting the qr code page fires no scan or manual entry pixel`() = runTest {
+        val testee = createTestee(isQrCodeTabEnabled = true)
+
+        testee.onPageSelected(Page.QR_CODE)
+
+        verifyNoInteractions(syncPixels)
+    }
+
+    @Test
+    fun `pages cannot change while an exchange is underway and can again once it is not`() {
+        whenever(codeDispatcher.isV2ExchangeUnderway()).thenReturn(true)
+        assertFalse(testee.canChangePage())
+
+        whenever(codeDispatcher.isV2ExchangeUnderway()).thenReturn(false)
+        assertTrue(testee.canChangePage())
     }
 
     @Test

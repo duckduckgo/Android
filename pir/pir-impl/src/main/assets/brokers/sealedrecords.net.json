@@ -1,7 +1,7 @@
 {
   "name": "SealedRecords",
   "url": "sealedrecords.net",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "parent": "privatereports.com",
   "optOutUrl": "https://www.sealedrecords.net/optOut/name/landing",
   "steps": [
@@ -226,5 +226,5 @@
     "maxAttempts": -1
   },
   "addedDatetime": 1738342963204,
-  "removedAt": null
+  "removedAt": 1796212838032
 }

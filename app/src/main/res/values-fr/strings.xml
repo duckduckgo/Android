@@ -944,6 +944,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Essayez notre widget d\'écran d\'accueil.</string>
     <string name="preOnboardingWidgetPromptBody">Ajoutez notre widget de recherche à votre écran d\'accueil pour un accès rapide et facile.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Ajoute notre widget de recherche et Duck.ai à ton écran d\'accueil pour y accéder rapidement et facilement.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Ajouter un widget</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Ignorer</string>
 

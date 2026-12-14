@@ -156,7 +156,8 @@
             "recent_chat_contextual",
             "chat_suggestion_input",
             "share_sheet",
-            "swipe_up_new_chat"
+            "swipe_up_new_chat",
+            "image_long_press"
         ]
     },
     "osVersion": {
@@ -405,5 +406,11 @@
         "type": "string",
         "description": "Version of the prompt exposure pixels, bumped whenever the meaning of a parameter or the session sampling rate changes.",
         "enum": ["1"]
+    },
+    "longPressAskDuckAiTarget": {
+        "key": "target",
+        "type": "string",
+        "description": "What the user long-pressed when the menu offered 'Ask Duck.ai': an image, or an image that is also a link.",
+        "enum": ["image", "image_link"]
     }
 }

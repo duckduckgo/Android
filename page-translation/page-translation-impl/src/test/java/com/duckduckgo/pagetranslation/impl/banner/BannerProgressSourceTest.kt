@@ -146,14 +146,25 @@ class BannerProgressSourceTest {
     }
 
     @Test
-    fun whenSessionEndsThenIdle() = runTest {
+    fun whenTranslatingFailsPartWayThenIdleRatherThanTranslated() = runTest {
+        sessionStates.value = SessionState.Translating(progress = 0.5f)
+        val phases = collected()
+
+        sessionStates.value = SessionState.PartlyTranslated
+        runCurrent()
+
+        assertEquals(listOf(BannerPhase.Translating(pair), BannerPhase.Idle), phases)
+    }
+
+    @Test
+    fun whenSessionFinishesTranslatingThenTranslated() = runTest {
         sessionStates.value = SessionState.Translating(progress = 0.9f)
         val phases = collected()
 
         sessionStates.value = SessionState.Translated
         runCurrent()
 
-        assertEquals(listOf(BannerPhase.Translating(pair), BannerPhase.Idle), phases)
+        assertEquals(listOf(BannerPhase.Translating(pair), BannerPhase.Translated(pair)), phases)
     }
 
     @Test
@@ -177,18 +188,18 @@ class BannerProgressSourceTest {
     }
 
     @Test
-    fun whenDownloadHandsOverToTranslatingThenProgressKeepsGrowing() = runTest {
+    fun whenDownloadHandsOverToTranslatingThenProgressStartsAgainFromZero() = runTest {
         sessionStates.value = SessionState.Downloading(progress = 0.4f)
         val values = collectedProgress()
 
-        sessionStates.value = SessionState.Downloading(progress = 0.8f)
+        sessionStates.value = SessionState.Downloading(progress = 1f)
         runCurrent()
-        sessionStates.value = SessionState.Translating(progress = 0.8f)
+        sessionStates.value = SessionState.Translating(progress = 0f)
         runCurrent()
-        sessionStates.value = SessionState.Translating(progress = 0.95f)
+        sessionStates.value = SessionState.Translating(progress = 0.5f)
         runCurrent()
 
-        assertEquals(listOf(0.4f, 0.8f, 0.95f), values)
+        assertEquals(listOf(0.4f, 1f, 0f, 0.5f), values)
     }
 
     @Test

@@ -64,16 +64,6 @@
     <string name="sync_auth_text_for_access">Lås opp enheten for å få tilgang til Sync &amp; Backup.</string>
     <string name="sync_biometric_prompt_title">Sync &amp; Backup er låst</string>
 
-    <!-- Sync feature promo -->
-    <string name="syncPromoTitlePasswords">Synkroniser ogsikkerhetskopier passordene dine</string>
-    <string name="syncPromoSubtitlePasswords">Ingen konto kreves. Ende-til-ende-kryptering betyr at ingen andre enn deg kan se passordene dine, ikke engang vi.</string>
-
-    <string name="syncPromoTitleBookmarks">Synkroniser og sikkerhetskopier bokmerkene dine</string>
-    <string name="syncPromoSubtitleBookmarks">Ingen konto kreves. Ende-til-ende-kryptering betyr at ingen andre enn deg kan se bokmerkene dine, ikke engang vi.</string>
-
-    <string name="syncPromoPrimaryButton">Sett opp synkronisering</string>
-    <string name="syncPromoSecondaryButton">Nei takk</string>
-
     <!-- Sync get apps on other platforms -->
     <string name="syncGetAppsOnOtherPlatforms">Få DuckDuckGo på andre enheter</string>
     <string name="syncGetAppsOnOtherPlatformsTitle">Få DuckDuckGo på andre enheter for å synkronisere med denne</string>
@@ -88,10 +78,6 @@
     <string name="sync_dialog_switch_account_primary_button">Bytt synkronisering</string>
     <string name="sync_dialog_switch_account_secondary_button">Avbryt</string>
     <string name="sync_dialog_switch_account_description">Denne enheten er allerede synkronisert. Er du sikker på at du vil synkronisere den med en annen sikkerhetskopi eller enhet? Data som allerede er synkronisert med denne enheten, fjernes ikke hvis du bytter.</string>
-
-    <!-- Sync promo in bookmark added confirmation dialog -->
-    <string name="addBookmarkDialogSyncPromoText">Synkroniser bokmerker mellom enheter</string>
-    <string name="addBookmarkDialogHideSyncSuggestion">Skjul</string>
 
     <!-- Get Desktop Browser -->
     <string name="getDesktopBrowserSettingItemTitle">Skaff deg nettleseren for datamaskin</string>
@@ -210,11 +196,19 @@
     <string name="sync_simplified_scanner_show_qr_code_content_description">Vis QR-kode</string>
     <string name="sync_simplified_scanner_camera_tab_label">Skann QR</string>
     <string name="sync_simplified_scanner_manual_entry_tab_label">Skriv inn kode</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_camera_tab_label_v2" instruction="Title of the tab that opens the camera to scan the QR code shown on another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Skann</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_scanner_manual_entry_tab_label_v2" instruction="Title of the tab where the user pastes a text code copied from another device, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">Lim inn</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_screen_title_v2" instruction="Title of the tab that shows this device&apos;s QR code for another device to scan, to sync with it. One of three tabs that share the screen width. Keep it as short as possible.">QR-kode</string>
 
     <!-- Scanner screen: camera tab -->
     <string name="sync_simplified_scanner_camera_header_headline">Skann QR-kode for å synkronisere</string>
+    <string name="sync_simplified_scanner_camera_header_headline_v2">Skann QR-koden</string>
     <string name="sync_simplified_scanner_camera_header_body">Åpne <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for datamaskin</annotation></b>\n<annotation type="gap">\n</annotation>og gå til <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synkroniser med en annen  enhet</annotation></string>
     <string name="sync_simplified_scanner_camera_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Åpne <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo for datamaskin</annotation></b>\n<annotation type="gap">\n</annotation>gå til <b><annotation type="url">%1$s</annotation></b> for å få QR-koden.</string>
+    <string name="sync_simplified_scanner_camera_header_body_pairing_url_v3" instruction="Placeholder is a short web address like duck.com/pair">Åpne en annen <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-app</annotation></b>\n<annotation type="gap">\n</annotation>gå til <b><annotation type="url">%1$s</annotation></b> for å få QR-koden.</string>
     <string name="sync_simplified_scanner_camera_primary_button_v2">Den er grei</string>
     <string name="sync_simplified_scanner_no_permission_headline_v2">DuckDuckGo trenger tilgang til kameraet ditt.</string>
     <string name="sync_simplified_scanner_no_permission_body_v2">Kameratilgang kreves for å skanne QR-koden.</string>
@@ -225,6 +219,7 @@
     <string name="sync_simplified_scanner_manual_entry_header_headline">Skriv inn synkroniseringskoden</string>
     <string name="sync_simplified_scanner_manual_entry_header_body">Åpne din andre <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-app</annotation></b>\n<annotation type="gap">\n</annotation>Gå til <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synkroniser med en annen enhet</annotation> › <annotation type="highlight">Kopier tekstkode</annotation></string>
     <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Åpne en annen <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-app</annotation></b>\n<annotation type="gap">\n</annotation>gå til <b><annotation type="url">%1$s</annotation></b> og kopier tekstkode.</string>
+    <string name="sync_simplified_scanner_manual_entry_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Åpne en annen <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-app</annotation></b>\n<annotation type="gap">\n</annotation>gå til <b><annotation type="url">%1$s</annotation></b> for å kopiere tekstkoden og lime inn koden nedenfor.</string>
     <string name="sync_simplified_scanner_manual_entry_example_code_label">Eksempelkode:</string>
     <string name="sync_simplified_scanner_manual_entry_primary_button">Lim inn synkroniseringskoden</string>
     <string name="sync_simplified_scanner_manual_entry_invalid_code_message">Beklager, den innlimte koden er ugyldig.</string>
@@ -232,10 +227,16 @@
     <!-- QR Code screen -->
     <string name="sync_simplified_qr_code_screen_title">QR-kode</string>
     <string name="sync_simplified_qr_code_header_headline">Skann fra en annen enhet</string>
+    <string name="sync_simplified_qr_code_header_headline_v2">Skann QR-koden med en annen enhet</string>
     <string name="sync_simplified_qr_code_header_body">På en annen enhet, åpne <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>og gå til <annotation type="highlight">Sync &amp; Backup</annotation> › <annotation type="highlight">Synkroniser med en annen enhet</annotation> og skann denne koden:</string>
     <string name="sync_simplified_qr_code_header_body_pairing_url" instruction="Placeholder is a short web address like duck.com/pair">Åpne en annen <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo</annotation></b>\n<annotation type="gap">\n</annotation>gå til <b><annotation type="url">%1$s</annotation></b> og skann denne koden:</string>
+    <string name="sync_simplified_qr_code_header_body_pairing_url_v2" instruction="Placeholder is a short web address like duck.com/pair">Åpne en annen <annotation type="icon">￼</annotation> <b><annotation type="highlight">DuckDuckGo-app</annotation></b>\n<annotation type="gap">\n</annotation>gå til <b><annotation type="url">%1$s</annotation></b> og skann denne koden.</string>
     <string name="sync_simplified_qr_code_copy_button">Kopier tekstkode</string>
     <string name="sync_simplified_qr_code_share_button">Del</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_share_button_v2" instruction="Button that shares this device&apos;s sync code as text with another app. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Del</string>
+    <!-- smartling.character_limit = 16 -->
+    <string name="sync_simplified_qr_code_copy_button_v2" instruction="Button that copies this device&apos;s sync code as text to the clipboard. One of two buttons that share the width of the QR code panel. Keep it as short as possible.">Kopier</string>
     <string name="sync_simplified_qr_code_copied_message">Gjenopprettingskoden er kopiert</string>
 
     <!-- Pairing screen -->
@@ -306,24 +307,17 @@
     <string name="sync_simplified_deep_link_auth_prompt_message">Lås opp enheten for å konfigurere Sync &amp; Backup</string>
 
     <!-- Sync promo on passwords import success screen -->
-    <string name="sync_passwords_import_promo_title">Få tilgang til passordene dine på mobil og datamaskin.</string>
     <string name="sync_passwords_import_promo_title_label">Få tilgang til passordene dine på både mobil og datamaskin.</string>
     <string name="sync_passwords_import_promo_primary_button_label">Start synkronisering</string>
-    <string name="sync_passwords_import_promo_title_toggle">Synkroniser og sikkerhetskopier passordene dine på mobil og datamaskin med Sync &amp; Backup.</string>
-    <string name="sync_passwords_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks import success screen -->
-    <string name="sync_bookmarks_import_promo_title">Få tilgang til bokmerkene dine på mobil og datamaskin.</string>
     <string name="sync_bookmarks_import_promo_title_label">Få tilgang til bokmerkene dine på både mobil og datamaskin.</string>
     <string name="sync_bookmarks_import_promo_primary_button_label">Start synkronisering</string>
-    <string name="sync_bookmarks_import_promo_title_toggle">Synkroniser og sikkerhetskopier bokmerkene dine på mobil og datamaskin med Sync &amp; Backup.</string>
-    <string name="sync_bookmarks_import_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_promo_title">Synkroniser og sikkerhetskopier bokmerkene dine med Sync &amp; Backup</string>
     <string name="sync_bookmarks_promo_message">Ende-til-ende-kryptert. Ingen kan se bokmerkene dine, ikke engang vi.</string>
     <string name="sync_bookmarks_promo_primary_button_label">Start synkronisering</string>
-    <string name="sync_bookmarks_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on bookmarks screen -->
     <string name="sync_bookmarks_multi_device_promo_title">Vil du synkronisere bokmerker med skrivebordsappen også?</string>
@@ -351,7 +345,6 @@
     <string name="sync_passwords_promo_title">Synkroniser og sikkerhetskopier passordene dine med Sync &amp; Backup</string>
     <string name="sync_passwords_promo_message">Ende-til-ende-kryptering betyr at ingen kan se passordene dine, ikke engang vi.</string>
     <string name="sync_passwords_promo_primary_button_label">Start synkronisering</string>
-    <string name="sync_passwords_promo_toggle" instruction="Label next to a switch that turns on Sync &amp; Backup">Sync &amp; Backup</string>
 
     <!-- Multi-device Sync promo on passwords screen -->
     <string name="sync_passwords_multi_device_promo_title">Vil du synkronisere passord med skrivebordsappen også?</string>

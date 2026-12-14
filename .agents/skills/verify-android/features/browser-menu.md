@@ -50,7 +50,6 @@ Preconditions: baseline; a loaded page (`$V open https://privacy-test-pages.site
 ## Gotchas
 
 - System windows (share, add to home, print) are another app: `$V where` prints `-` even though the tap worked. Confirm with a screenshot, and `$V key back` to return.
-- A page hides its toolbar once it scrolls; `$V scroll down` brings `browserMenu` back.
 - `$V key back` closes the sheet; tapping outside it (`$V tap id:touch_outside`, when listed) dismisses it too.
 - Several entries change state (desktop site, fireproof, fire, add bookmark). On an emulator the run booted, `$V reset` afterwards; on the user's device, undo each one.
-- Driven with the android CLI on 2026-11-17 (ddg_verify_api34, API 34, `$V build` of `725af5b466`): `menu-open` (New Tab Page and loaded page counts) and every loaded-page entry in the table, as 29 checks in a proof that all passed. Not driven: the tab switcher's menu (in `tabs.md`), Forward, and anything past the first screen each entry opens (sharing, printing, sending a report or feedback).
+- Driven: `menu-open` (New Tab Page and loaded page counts) and every loaded-page entry in the table. Not driven: the tab switcher's menu (in `tabs.md`), Forward, and anything past the first screen each entry opens (sharing, printing, sending a report or feedback).

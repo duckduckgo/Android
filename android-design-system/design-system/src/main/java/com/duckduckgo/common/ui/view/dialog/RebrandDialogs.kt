@@ -27,6 +27,9 @@ import androidx.core.view.isVisible
 import androidx.core.view.setPadding
 import androidx.core.view.updateLayoutParams
 import com.duckduckgo.common.ui.isRebrandAreaEnabled
+import com.duckduckgo.common.ui.view.button.ButtonType
+import com.duckduckgo.common.ui.view.button.DaxButton
+import com.duckduckgo.common.ui.view.button.DaxButtonGhost
 import com.duckduckgo.mobile.android.R
 import com.duckduckgo.mobile.android.databinding.DialogCustomAlertBinding
 import com.duckduckgo.mobile.android.databinding.DialogSingleChoiceAlertBinding
@@ -123,7 +126,10 @@ internal fun DialogCustomAlertBinding.applySpacing() {
     customDialogMessage.dialogSides()
     customDialogContent.dialogSides()
     val side = root.resources.getDimensionPixelSize(R.dimen.keyline_5)
-    val button = listOf(customDialogNegativeButton, customDialogPositiveButton).firstOrNull { it.isVisible }
+    // Looked up by id: with brand dialog buttons the negative button is swapped out, so the binding's reference is stale.
+    val button = listOf(R.id.customDialogNegativeButton, R.id.customDialogPositiveButton)
+        .map { root.findViewById<MaterialButton>(it) }
+        .firstOrNull { it.isVisible }
     dialogButtonFlow.updateLayoutParams<ViewGroup.MarginLayoutParams> {
         marginStart = side
         marginEnd = side
@@ -137,4 +143,43 @@ private fun CompoundButton.spaceButtonLabel(start: Int = 0) {
     buttonDrawable = LayerDrawable(arrayOf(buttonDrawable)).apply {
         setLayerInsetRelative(0, start, 0, gap, 0)
     }
+}
+
+// The brand dialog buttons below sit temporarily behind the dialogButtons() toggle until it is removed.
+
+/** True when the dialogButtons() brand update applies to dialogs shown from this context. */
+internal fun Context.isBrandDialogButtonsEnabled(): Boolean = isRebrandAreaEnabled(R.attr.daxRebrandDialogButtons)
+
+/** Brand dialogs have no Ghost actions: Ghost and Ghost Alt become filled Secondary, and every other type keeps its style. */
+internal fun Context.dialogButtonView(type: ButtonType): DaxButton {
+    val brandType = if (isBrandDialogButtonsEnabled() && (type == ButtonType.GHOST || type == ButtonType.GHOST_ALT)) {
+        ButtonType.SECONDARY
+    } else {
+        type
+    }
+    return brandType.getView(this)
+}
+
+/**
+ * Swaps an inflated Ghost button for Secondary in the same slot when brand dialog buttons are enabled.
+ * Set text and listeners on the returned button. When disabled, returns this button unchanged.
+ *
+ * @throws IllegalStateException if the toggle is enabled and this button has no [ViewGroup] parent.
+ */
+fun DaxButtonGhost.brandDialogSecondary(): DaxButton =
+    if (context.isBrandDialogButtonsEnabled()) replaceWithButtonType(ButtonType.SECONDARY) else this
+
+// The id, layout params and position carry over, so constraints and Flow references still point at the new button.
+private fun DaxButtonGhost.replaceWithButtonType(type: ButtonType): DaxButton {
+    val container = checkNotNull(parent as? ViewGroup) { "brandDialogSecondary requires a DaxButtonGhost with a ViewGroup parent" }
+    val replacement = type.getView(context).also {
+        it.id = id
+        it.text = text
+        it.visibility = visibility
+        it.isEnabled = isEnabled
+    }
+    val index = container.indexOfChild(this)
+    container.removeViewAt(index)
+    container.addView(replacement, index, layoutParams)
+    return replacement
 }

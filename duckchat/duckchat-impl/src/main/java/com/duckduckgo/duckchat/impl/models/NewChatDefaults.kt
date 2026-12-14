@@ -159,3 +159,9 @@ internal fun ModelState.forNewChat(
 /** [forNewChat] for a tab with no chat yet; an existing chat keeps the global selection. */
 internal fun ModelState.forTab(state: NativeInputState): ModelState =
     if (state.chatId == null) forNewChat(state.newChatModelId, state.newChatReasoningMode) else this
+
+/** The selected model when it is accessible and [supports] what is needed, else the first accessible model that does. */
+internal fun ModelState.capableModel(supports: (AIChatModel) -> Boolean): AIChatModel? {
+    val capable = models.filter { it.isAccessible && supports(it) }
+    return capable.firstOrNull { it.id == selectedModelId } ?: capable.firstOrNull()
+}

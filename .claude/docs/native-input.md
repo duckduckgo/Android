@@ -101,7 +101,11 @@ Checklist:
 Footers (usage limits, terms consent) are a separate plugin point: implement `NativeInputFooterPlugin`
 (`featureName = "plugin<Name>NativeInputFooter"`, `parentFeatureName = "pluginPointNativeInputFooter"`).
 `NativeInputFooterCoordinator` orders them by `priority`; footers sharing a `FooterCategory` are mutually
-exclusive. General plugin-point mechanics: `.claude/docs/plugin-system.md`.
+exclusive. Each footer state carries a `FooterType` from the Duck.ai messaging framework, which the coordinator
+uses for errors: a persistent error shows alone (unless a Required footer blocks the composer), a temporary
+one stacks under the Required footers. To show an error, call `NativeInputErrorStore.show` with a
+`NativeInputErrorScope` (tab plus surface) and clear persistent ones when they stop applying; do not add an
+error footer of your own. General plugin-point mechanics: `.claude/docs/plugin-system.md`.
 
 ---
 

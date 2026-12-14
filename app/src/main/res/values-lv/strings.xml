@@ -962,6 +962,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Pamēģini mūsu sākuma ekrāna logrīku.</string>
     <string name="preOnboardingWidgetPromptBody">Pievieno mūsu meklēšanas logrīku savam sākuma ekrānam ātrai un vienkāršai piekļuvei.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Pievieno mūsu meklēšanas un Duck.ai logrīku savam sākuma ekrānam ātrai un vienkāršai piekļuvei.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Pievienot logrīku</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Izlaist</string>
 

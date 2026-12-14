@@ -81,4 +81,7 @@ sealed interface DuckChatLaunch {
      * @param files content URIs shared from another app.
      */
     data class SharedFiles(val files: List<Uri>) : DuckChatLaunch
+
+    /** Opens a new Duck.ai chat with the attachments identified by [token]. */
+    data class Attachments(val token: String) : DuckChatLaunch
 }

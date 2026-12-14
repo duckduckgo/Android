@@ -18,6 +18,7 @@ package com.duckduckgo.app.browser.defaultbrowsing.prompts
 
 import android.content.Context
 import android.content.Intent
+import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserDetector
 import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserSystemSettings
 import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrowserPrompts.Command
@@ -62,6 +63,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -307,6 +309,58 @@ class AdditionalDefaultBrowserPromptsImplTest {
 
         assertEquals(ModalEvaluator.EvaluationResult.Skipped, result)
         verify(dataStoreMock, never()).storeStage(any())
+        verify(defaultBrowserPromptsAppUsageRepositoryMock, never()).recordAppUsedNow()
+    }
+
+    @Test
+    fun `onStart - if the flow is running, then count the day without evaluating`() = runTest {
+        dataStoreMock = createDataStoreFake(initialStage = Stage.STARTED, userType = UserType.NEW)
+        whenever(userStageStoreMock.getUserAppStage()).thenReturn(AppStage.ESTABLISHED)
+        val testee = createTestee()
+
+        testee.onStart(mock(LifecycleOwner::class.java))
+        coroutinesTestRule.testScope.advanceUntilIdle()
+
+        verify(defaultBrowserPromptsAppUsageRepositoryMock).recordAppUsedNow()
+        verify(defaultBrowserPromptsAppUsageRepositoryMock, never()).getActiveDaysUsedSinceStart()
+        verify(dataStoreMock, never()).storeStage(any())
+    }
+
+    @Test
+    fun `onStart - if the next steps section is active, then don't count the day`() = runTest {
+        dataStoreMock = createDataStoreFake(initialStage = Stage.STARTED, userType = UserType.NEW)
+        whenever(userStageStoreMock.getUserAppStage()).thenReturn(AppStage.ESTABLISHED)
+        whenever(nextStepsMock.isSectionActive()).thenReturn(true)
+        val testee = createTestee()
+
+        testee.onStart(mock(LifecycleOwner::class.java))
+        coroutinesTestRule.testScope.advanceUntilIdle()
+
+        verify(defaultBrowserPromptsAppUsageRepositoryMock, never()).recordAppUsedNow()
+    }
+
+    @Test
+    fun `onStart - if the flow has stopped, then don't count the day`() = runTest {
+        dataStoreMock = createDataStoreFake(initialStage = Stage.STOPPED, userType = UserType.NEW)
+        whenever(userStageStoreMock.getUserAppStage()).thenReturn(AppStage.ESTABLISHED)
+        val testee = createTestee()
+
+        testee.onStart(mock(LifecycleOwner::class.java))
+        coroutinesTestRule.testScope.advanceUntilIdle()
+
+        verify(defaultBrowserPromptsAppUsageRepositoryMock, never()).recordAppUsedNow()
+    }
+
+    @Test
+    fun `onStart - if migrated install cleanup has not run yet, then don't count the day`() = runTest {
+        dataStoreMock = createDataStoreFake(initialStage = Stage.STARTED, userType = UserType.NEW)
+        whenever(userStageStoreMock.getUserAppStage()).thenReturn(AppStage.ESTABLISHED)
+        whenever(migratedInstallCleanupMock.isPending()).thenReturn(true)
+        val testee = createTestee()
+
+        testee.onStart(mock(LifecycleOwner::class.java))
+        coroutinesTestRule.testScope.advanceUntilIdle()
+
         verify(defaultBrowserPromptsAppUsageRepositoryMock, never()).recordAppUsedNow()
     }
 

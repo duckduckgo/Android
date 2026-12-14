@@ -29,10 +29,6 @@ import javax.inject.Inject
 
 interface PasswordsImportSyncPromotion {
     suspend fun canShowPromotion(importedPasswords: Int): Boolean
-
-    suspend fun shouldUseToggle(): Boolean
-
-    suspend fun shouldUseUpdatedCopy(): Boolean
 }
 
 @ContributesBinding(AppScope::class, binding = binding<PasswordsImportSyncPromotion>())
@@ -51,16 +47,8 @@ class RealPasswordsImportSyncPromotion @Inject constructor(
         }
     }
 
-    override suspend fun shouldUseToggle(): Boolean = withContext(dispatchers.io()) {
-        syncPromotionFeature.shouldShowToggleInPromos().isEnabled()
-    }
-
-    override suspend fun shouldUseUpdatedCopy(): Boolean = withContext(dispatchers.io()) {
-        syncPromotionFeature.leveragePromosRedesign().isEnabled()
-    }
-
     private suspend fun isPromotionEnabled(): Boolean = withContext(dispatchers.io()) {
-        syncPromotionFeature.self().isEnabled() && syncPromotionFeature.passwordsImport().isEnabled()
+        syncPromotionFeature.self().isEnabled()
     }
 
     private suspend fun canTurnOnSync(): Boolean = withContext(dispatchers.io()) {

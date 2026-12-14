@@ -83,7 +83,7 @@ import com.duckduckgo.savedsites.store.SavedSitesRelationsDao
  */
 @Database(
     exportSchema = true,
-    version = 66,
+    version = 67,
     entities = [
         UserAllowListedDomain::class,
         NetworkLeaderboardEntry::class,

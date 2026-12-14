@@ -179,7 +179,7 @@ class SearchAndFavoritesWidget : AppWidgetProvider() {
             searchWidgetConfigurator.populateRemoteViews(
                 context = context,
                 remoteViews = remoteViews,
-                fromFavWidget = true,
+                variant = SearchWidgetVariant.SEARCH_AND_FAVORITES,
                 widgetTheme = widgetTheme,
             )
             configureFavoritesGridView(context, appWidgetId, remoteViews, widgetTheme)

@@ -44,8 +44,6 @@ Maestro tests can be run individually by supplying the filename or folder (to ru
 
 ## Maestro Development Guidelines
 
-When working with Maestro tests in this project, always consider the existing organizational structure and follow the established patterns for consistency and maintainability. 
-
 ### File Structure
 
 - All Maestro test files use `.yaml` extension 

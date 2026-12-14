@@ -100,6 +100,8 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     SEARCH_WIDGET_DELETED(pixelName = "m_search_widget_deleted"),
     SEARCH_ONLY_WIDGET_ADDED(pixelName = "m_search_only_widget_added"),
     SEARCH_ONLY_WIDGET_DELETED(pixelName = "m_search_only_widget_deleted"),
+    SEARCH_BOX_WIDGET_ADDED(pixelName = "m_search_box_widget_added"),
+    SEARCH_BOX_WIDGET_DELETED(pixelName = "m_search_box_widget_deleted"),
     DUCKAI_ONLY_WIDGET_ADDED(pixelName = "m_duckai_only_widget_added"),
     DUCKAI_ONLY_WIDGET_DELETED(pixelName = "m_duckai_only_widget_deleted"),
 
@@ -130,6 +132,8 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     LONG_PRESS_SHARE("mlp_s"),
     LONG_PRESS_COPY_URL("mlp_c"),
     LONG_PRESS_COPY_LINK_TEXT("m_long_press_copy_link_text"),
+    LONG_PRESS_ASK_DUCK_AI_SHOWN("m_long_press_ask_duck_ai_shown"),
+    LONG_PRESS_ASK_DUCK_AI_CLICKED("m_long_press_ask_duck_ai_clicked"),
     LONG_PRESS_OPEN_IMAGE_IN_BACKGROUND_TAB("mlp_ibt"),
     LONG_PRESS_NEW_FIRE_TAB("m_long_press_new_fire_tab"),
     FIRE_TABS_PROMO_TAB_SWITCHER_SHOWN("m_fire_tabs_promo_tab_switcher_shown"),
@@ -424,6 +428,9 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS_DAILY("m_tab_manager_select_mode_menu_close_other_tabs_daily"),
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_TABS("m_tab_manager_select_mode_menu_close_tabs"),
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_TABS_DAILY("m_tab_manager_select_mode_menu_close_tabs_daily"),
+    TAB_MANAGER_LONG_PRESS("m_tab_manager_long_press"),
+    TAB_MANAGER_LONG_PRESS_DAILY("m_tab_manager_long_press_daily"),
+    TAB_MANAGER_LONG_PRESS_MENU_ITEM_CLICKED("m_tab_manager_long_press_menu_item_clicked"),
 
     SWIPE_TABS_USED("m_swipe_tabs_used"),
     SWIPE_TABS_USED_DAILY("m_swipe_tabs_used_daily"),
