@@ -428,6 +428,21 @@ class TabsDaoTest {
     }
 
     @Test
+    fun whenChildTabMarkedDeletableWhileSourcePendingUndoThenSourceIsPurgedAndChildIsUndoable() {
+        val source = TabEntity(tabId = "SOURCE", url = "https://example.com", position = 0)
+        val child = TabEntity(tabId = "CHILD", url = "https://example.com/child", position = 1, sourceTabId = "SOURCE")
+        testee.insertTab(source)
+        testee.insertTab(child)
+        testee.markTabAsDeletable(source)
+
+        val purgedTabIds = testee.markTabAsDeletable(child)
+
+        assertEquals(listOf("SOURCE"), purgedTabIds)
+        assertNull(testee.tab("SOURCE"))
+        assertEquals(child.copy(deletable = true, sourceTabId = null), testee.tab("CHILD"))
+    }
+
+    @Test
     fun whenUndoDeletableTabThenModifyOnlyDeletableColumn() {
         val tab = TabEntity(
             tabId = "TAB_ID",
