@@ -74,11 +74,19 @@ class RealDocumentSamplerTest {
 
     @Test
     fun sampleTheSentencesOfAPageThatOpensWithShortLines() {
-        val names = List(100) { "Felis catus domesticus Goldfuss, 1809 [1]" }.joinToString("\\n")
+        val names = List(40) { "Felis catus domesticus Goldfuss, 1809 [1]" }.joinToString("\\n")
         val sentence = "Le chat domestique est un petit mammifère carnivore de la famille des félidés, très répandu."
-        val sentences = List(3) { sentence }.joinToString("\\n")
+        val sentences = List(10) { sentence }.joinToString("\\n")
 
-        assertEquals(List(3) { sentence }.joinToString("\n"), parse("""{"timeOrigin":1,"text":"$names\n$sentences"}""")?.text)
+        assertEquals(List(10) { sentence }.joinToString("\n"), parse("""{"timeOrigin":1,"text":"$names\n$sentences"}""")?.text)
+    }
+
+    @Test
+    fun sampleAPageOfShortLinesAsItIsEvenWithALongFooter() {
+        val ingredients = List(100) { "2 cucharadas de aceite de oliva" }.joinToString("\\n")
+        val footer = List(3) { "All rights reserved. Use of this site constitutes acceptance of our terms and privacy policy." }.joinToString("\\n")
+
+        assertEquals("2 cucharadas de aceite de oliva", parse("""{"timeOrigin":1,"text":"$ingredients\n$footer"}""")?.text?.lines()?.first())
     }
 
     @Test

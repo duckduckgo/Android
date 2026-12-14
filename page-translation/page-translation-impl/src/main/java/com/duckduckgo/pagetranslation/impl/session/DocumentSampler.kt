@@ -47,7 +47,7 @@ class RealDocumentSampler @Inject constructor(
     override fun sample(webView: WebView, onSample: (DocumentSample) -> Unit) {
         if (!feature.self().isEnabled() || !feature.translation().isEnabled() || !deviceSupport.isSupported()) return
 
-        val sampleLength = feature.settings().sampleLength
+        val sampleLength = feature.settings().sampleLength.coerceAtMost(MAX_SAMPLE_LENGTH)
         val scanLength = sampleLength * SCAN_LENGTH_FACTOR
         val script = "(() => ({ timeOrigin: performance.timeOrigin, text: document.body ? document.body.innerText.slice(0, $scanLength) : '' }))()"
         webView.evaluateJavascript(script) { result -> parse(result, sampleLength)?.let(onSample) }
@@ -57,6 +57,8 @@ class RealDocumentSampler @Inject constructor(
         private const val SCAN_LENGTH_FACTOR = 4
         private const val MIN_PROSE_LINE_LENGTH = 80
         private const val MIN_PROSE_LENGTH = 200
+        private const val MIN_PROSE_SHARE = 4
+        private const val MAX_SAMPLE_LENGTH = 65_536
 
         /**
          * Parses the script's result, which evaluateJavascript returns as JSON, or "null" when the page returned nothing. The script
@@ -73,7 +75,9 @@ class RealDocumentSampler @Inject constructor(
         // navigation, tables and lists of names at the top of a page can outweigh its sentences and make the detection unreliable
         private fun selectProse(text: String): String {
             val prose = text.lineSequence().filter { it.trim().length >= MIN_PROSE_LINE_LENGTH }.joinToString("\n")
-            return if (prose.length >= MIN_PROSE_LENGTH) prose else text
+            // a page of short lines is sampled as it is, so a long footer in another language can't stand in for it
+            val isPageProse = prose.length >= MIN_PROSE_LENGTH && prose.length * MIN_PROSE_SHARE >= text.length
+            return if (isPageProse) prose else text
         }
     }
 }
