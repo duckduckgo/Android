@@ -22,7 +22,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import org.mockito.kotlin.mock
 
 class RealTranslationCacheTest {
     private val cache = RealTranslationCache()
@@ -67,15 +66,6 @@ class RealTranslationCacheTest {
 
         assertNull(cache.get(ES_EN, plain("hola")))
         assertEquals("hello", cache.get(PT_EN, plain("olá")))
-    }
-
-    @Test
-    fun dropEverythingInTheBackground() {
-        cache.put(ES_EN, plain("hola"), "hello")
-
-        cache.onStop(mock())
-
-        assertNull(cache.get(ES_EN, plain("hola")))
     }
 
     @Test

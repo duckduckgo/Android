@@ -16,8 +16,6 @@
 
 package com.duckduckgo.pagetranslation.impl.engine
 
-import androidx.lifecycle.LifecycleOwner
-import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.dataclearing.api.plugin.ClearableData
 import com.duckduckgo.dataclearing.api.plugin.DataClearingPlugin
 import com.duckduckgo.di.scopes.AppScope
@@ -30,7 +28,7 @@ import javax.inject.Inject
 
 /**
  * Translations of units already translated, kept in memory only, so a text repeated within a page or across pages isn't
- * translated again. It's emptied when the app goes to the background and when browser data or tabs are cleared.
+ * translated again. It's emptied when browser data or tabs are cleared.
  */
 interface TranslationCache {
     fun get(pair: LanguagePair, unit: TranslationUnit): String?
@@ -44,8 +42,7 @@ interface TranslationCache {
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<TranslationCache>())
 @ContributesIntoSet(AppScope::class, binding = binding<DataClearingPlugin>())
-@ContributesIntoSet(AppScope::class, binding = binding<MainProcessLifecycleObserver>())
-class RealTranslationCache @Inject constructor() : TranslationCache, DataClearingPlugin, MainProcessLifecycleObserver {
+class RealTranslationCache @Inject constructor() : TranslationCache, DataClearingPlugin {
     private val entries = LinkedHashMap<Key, String>(16, 0.75f, true)
     private var characters = 0
 
@@ -68,8 +65,6 @@ class RealTranslationCache @Inject constructor() : TranslationCache, DataClearin
 
     @Synchronized
     override fun clear(pair: LanguagePair) = removeAll { it.pair == pair }
-
-    override fun onStop(owner: LifecycleOwner) = clearAll()
 
     // the cache isn't kept per tab or mode, so any clear of browser data or tabs empties it
     override suspend fun onClearData(types: Set<ClearableData>) {
