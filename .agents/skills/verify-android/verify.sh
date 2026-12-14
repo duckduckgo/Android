@@ -954,7 +954,7 @@ play_pay() {
     if [[ "$f" == *com.android.vending* ]]; then
       xy="$(cmd_windows 2>/dev/null | awk -F'\t' '$2=="Not now"{print $1}' | tail -1)"; [[ -n "$xy" ]] && a shell input tap $xy
     elif [[ "$f" == *"$(pkg)"* ]]; then
-      snap 2>/dev/null || true; PAYMSG="$(snap_text textAlertDialogMessage)"; [[ -n "$PAYMSG" ]] && break
+      snap 2>/dev/null || true; PAYMSG="$(snap_text textAlertDialogMessage || true)"; [[ -n "$PAYMSG" ]] && break
     fi
     sleep 1
   done
