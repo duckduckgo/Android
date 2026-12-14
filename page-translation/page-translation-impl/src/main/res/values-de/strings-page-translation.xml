@@ -42,9 +42,9 @@
     <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Sprache: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Downloadgröße: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Herunterladen und übersetzen</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Seite übersetzen</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Seite übersetzen (%1$s)</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Wird übersetzt</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Originalseite anzeigen</string>
 

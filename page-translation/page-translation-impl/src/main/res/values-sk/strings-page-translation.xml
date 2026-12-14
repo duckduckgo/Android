@@ -44,14 +44,14 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Stiahnuť a preložiť</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Preložiť stránku (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Preložiť stránku</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Prekladá sa</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Zobraziť pôvodnú stránku</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Jazykový balík bol odstránený</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Jazykový balík sa nepodarilo stiahnuť</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Opakovanie</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Opakovanie</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Nedostatok úložného priestoru. Uvoľni miesto a skús to znova.</string>
     <string name="pageTranslationLanguagePackOffline">Pripoj sa na internet a stiahni jazykový balík</string>
     <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Stránku sa nepodarilo preložiť</string>
