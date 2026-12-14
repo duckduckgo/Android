@@ -586,9 +586,14 @@ cmd_layout() { layout_json; }
 # Every element with text (id, text, interactions and state), or one id's text; exit 15 when absent.
 cmd_text() { lp text "$@"; }
 
+# The android CLI's on-device helper stays up after a layout read and kills any uiautomator dump while it runs.
+# android layout starts it again when it needs it.
+stop_cli_helper() { a shell am force-stop com.android.cli.interact.instrumentation >/dev/null 2>&1 || true; }
+
 # Text in every window, popups included (android layout lists only the activity's window), with the
 # centre to tap: "x y<TAB>text". Uses uiautomator, so another UI-automation client on the device kills it.
 cmd_windows() {
+  stop_cli_helper
   a shell uiautomator dump --windows /sdcard/verify-windows.xml >/dev/null 2>&1 \
     || { sleep 1; a shell uiautomator dump --windows /sdcard/verify-windows.xml >/dev/null 2>&1; } || die "uiautomator dump failed"
   a exec-out cat /sdcard/verify-windows.xml | python3 -Ic '
@@ -790,6 +795,7 @@ web_point() {
   [[ "$rect" != "null" ]] || die "no element for selector: $selector"
   # android layout drops the WebView's id once it lists the page's own content, so its position comes
   # from uiautomator, which keeps the class: the outermost android.webkit.WebView of the app.
+  stop_cli_helper
   wv="$(a exec-out uiautomator dump /dev/tty 2>/dev/null | grep -o "<node [^>]*class=\"android.webkit.WebView\" package=\"$(pkg)\"[^>]*>" \
     | head -1 | grep -o 'bounds="\[[0-9]*,[0-9]*\]' | grep -o '[0-9]*,[0-9]*' | tr ',' ' ')"
   [[ -n "$wv" ]] || die "no WebView on screen (or uiautomator was killed by another UI-automation client)"
@@ -912,18 +918,19 @@ subs_restore() {
 }
 # Buys a monthly plan (plus or pro) through Google Play's sandbox. Stops before paying unless Play shows its test card.
 web_wait_text() { local i; for i in $(seq 30); do [[ "$(cmd_web eval "document.body.innerText.includes(\"$1\")" 2>/dev/null)" == true ]] && return 0; sleep 1; done; return 1; }
-# Waits for the page to show any of the labels and prints the first one it shows.
+# Waits for the page to show any of the labels, ignoring case, and prints the first one it shows.
 web_wait_any() {
   local labels i hit; labels="$(printf '%s\n' "$@" | jq -R . | jq -sc .)"
   for i in $(seq 30); do
-    hit="$(cmd_web eval "(() => { const t = document.body.innerText; return $labels.find(l => t.includes(l)) || \"\"; })()" 2>/dev/null | tr -d '"')"
+    hit="$(cmd_web eval "(() => { const t = document.body.innerText.toLowerCase(); return $labels.find(l => t.includes(l.toLowerCase())) || \"\"; })()" 2>/dev/null | tr -d '"')"
     [[ -n "$hit" ]] && { echo "$hit"; return 0; }
     sleep 1
   done
   return 1
 }
+# Taps the button labelled $1, ignoring case.
 web_tap_button() {
-  cmd_web eval "(() => { const b = [...document.querySelectorAll(\"button\")].find(b => b.innerText.trim() == \"$1\"); if (!b) return false; b.setAttribute(\"data-verify\", \"target\"); return true; })()" | grep -q true \
+  cmd_web eval "(() => { const b = [...document.querySelectorAll(\"button\")].find(b => b.innerText.trim().toLowerCase() == \"$1\".toLowerCase()); if (!b) return false; b.setAttribute(\"data-verify\", \"target\"); return true; })()" | grep -q true \
     || die "no \"$1\" button on $(cmd_web eval 'location.pathname' 2>/dev/null)"
   cmd_web tap '[data-verify=target]' >/dev/null
   cmd_web eval 'document.querySelector("[data-verify=target]")?.removeAttribute("data-verify"); 1' >/dev/null 2>&1 || true
@@ -992,7 +999,8 @@ subs_buy() {
   local i ok=""
   for i in $(seq 30); do [[ "$(cmd_web eval 'document.querySelectorAll("button").length > 0' 2>/dev/null)" == true ]] && { ok=1; break; }; sleep 1; done
   [[ -n "$ok" ]] || die "the paywall page didn't load"
-  cmd_web tap 'button' >/dev/null
+  # The paywall can hold a hidden "Try For Free" button ahead of See Plans, so tap it by its label.
+  web_tap_button "See Plans"
   # See Plans lands on Plus; Pro is one step further, through All Plans. An account eligible for a free trial sees
   # trial labels on the same buttons.
   local sub sel
