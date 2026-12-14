@@ -17,6 +17,7 @@
 package com.duckduckgo.duckchat.impl.responseready
 
 import android.Manifest.permission.POST_NOTIFICATIONS
+import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -64,6 +65,8 @@ class DuckAiResponseReadyNotifierImpl @Inject constructor(
     private val notificationManager: NotificationManager
         get() = context.getSystemService(NotificationManager::class.java)
 
+    // POST_NOTIFICATIONS is checked below, but lint doesn't recognize that check here.
+    @SuppressLint("MissingPermission")
     override suspend fun notifyReady(tabId: String, chatId: String, browserMode: BrowserMode) {
         val compatManager = NotificationManagerCompat.from(context)
         if (!compatManager.areNotificationsEnabled()) return
