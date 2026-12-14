@@ -1044,4 +1044,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Το πιστοποιητικό για αυτόν τον διακομιστή δεν είναι έγκυρο. Ίσως συνδέεσαι σε διακομιστή που προσποιείται ότι είναι ο τομέας <b>%1$s</b>, γεγονός που θα μπορούσε να θέσει σε κίνδυνο τις εμπιστευτικές πληροφορίες σου.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Μήπως εννοείς <annotation type="redirect_link">^1</annotation>;</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Αυτή η σελίδα αργεί πολύ να φορτώσει.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Πρόσθεσε μια συντόμευση για το YouTube χωρίς διαφημίσεις</string>
+    <string name="youTubeShortcutPromptDescription">Η συντόμευσή μας στην αρχική οθόνη σε μεταφέρει απευθείας στο YouTube για παρακολούθηση χωρίς διαφημίσεις στο DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Προσθήκη συντόμευσης στην αρχική οθόνη</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Όχι, ευχαριστώ</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Κουράστηκες από τις διαφημίσεις στο YouTube;</string>
+    <string name="youTubeShortcutNotificationDescription">Πρόσθεσε μια συντόμευση στην αρχική οθόνη για να παρακολουθείς το YouTube χωρίς διαφημίσεις στο DuckDuckGo.</string>
 </resources>
