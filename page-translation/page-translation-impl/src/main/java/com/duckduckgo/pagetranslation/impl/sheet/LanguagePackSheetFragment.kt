@@ -59,7 +59,7 @@ class LanguagePackSheetFragment : DuckDuckGoBottomSheetDialogFragment() {
 
         return FragmentLanguagePackSheetBinding.inflate(inflater, container, false).also { binding ->
             val language = deviceLanguages.displayName(pair.source)
-            binding.languagePackSheetLanguage.text = getString(R.string.pageTranslationDownloadSheetLanguage, language)
+            binding.languagePackSheetLanguage.text = getString(R.string.pageTranslationDownloadSheetPageLanguage, language)
             binding.languagePackSheetSize.apply {
                 text = sizeBytes?.let { getString(R.string.pageTranslationDownloadSheetSize, Formatter.formatShortFileSize(context, it)) }
                 visibility = if (sizeBytes == null) View.GONE else View.VISIBLE

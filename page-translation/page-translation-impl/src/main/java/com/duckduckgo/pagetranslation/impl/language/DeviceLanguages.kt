@@ -67,9 +67,6 @@ class RealDeviceLanguages @Inject constructor(
  */
 fun DeviceLanguages.pairName(pair: LanguagePair): String = "${displayName(pair.source)} $PAIR_ARROW ${displayName(pair.target)}"
 
-/**
- * [text] with the arrow of a [pairName] in it drawn as the Arrow-Right-12 icon.
- */
 fun Context.withPairArrowIcon(text: CharSequence): CharSequence {
     val index = text.indexOf(PAIR_ARROW)
     if (index < 0) return text
