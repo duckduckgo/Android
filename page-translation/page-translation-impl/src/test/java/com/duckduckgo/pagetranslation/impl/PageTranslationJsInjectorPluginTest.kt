@@ -23,7 +23,6 @@ import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -49,7 +48,7 @@ class PageTranslationJsInjectorPluginTest {
         whenever(webView.url).thenReturn("$URL?ref=home")
         checkNotNull(onSample)(DocumentSample(TIME_ORIGIN, SAMPLE))
 
-        verify(tabTranslation).onDocumentLoaded(eq(TIME_ORIGIN), eq(SAMPLE), any())
+        verify(tabTranslation).onDocumentLoaded(TIME_ORIGIN, SAMPLE)
     }
 
     @Test
@@ -60,7 +59,7 @@ class PageTranslationJsInjectorPluginTest {
         plugin.onPageStarted(webView, OTHER_URL, null, emptyList())
         checkNotNull(onSample)(DocumentSample(TIME_ORIGIN, SAMPLE))
 
-        verify(tabTranslation, never()).onDocumentLoaded(any(), any(), any())
+        verify(tabTranslation, never()).onDocumentLoaded(any(), any())
     }
 
     private companion object {

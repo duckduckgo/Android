@@ -25,7 +25,6 @@ import com.duckduckgo.pagetranslation.impl.session.DocumentSampler
 import dev.zacsweers.metro.ContributesIntoSet
 import java.util.WeakHashMap
 import javax.inject.Inject
-import kotlin.time.TimeSource
 
 /** Passes a tab's page starts and loaded documents to its translation. */
 @ContributesIntoSet(AppScope::class)
@@ -48,13 +47,12 @@ class PageTranslationJsInjectorPlugin @Inject constructor(
 
     override fun onPageFinished(webView: WebView, url: String?, site: Site?) {
         val tab = tabTranslations.get(webView) ?: return
-        val loadedAt = TimeSource.Monotonic.markNow()
         if (url != webView.url) return
 
         val starts = navigationStarts[webView]
         sampler.sample(webView) {
             if (tabTranslations.get(webView) === tab && navigationStarts[webView] == starts) {
-                tab.onDocumentLoaded(it.timeOrigin, it.text, loadedAt)
+                tab.onDocumentLoaded(it.timeOrigin, it.text)
             }
         }
     }

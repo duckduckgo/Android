@@ -33,8 +33,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import javax.inject.Inject
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 /** The translation of the document a tab shows. */
 interface TabTranslation {
@@ -73,7 +71,7 @@ interface TabTranslation {
      * ignored, even after its session ended, so a page that may be translated is never extracted again.
      */
     @MainThread
-    fun onDocumentLoaded(timeOrigin: Double, text: String, loadedAt: TimeMark = TimeSource.Monotonic.markNow())
+    fun onDocumentLoaded(timeOrigin: Double, text: String)
 
     /**
      * The tab started a navigation. Each navigation reports exactly one, but it can arrive after its document was loaded, so one
@@ -177,13 +175,13 @@ class RealTabTranslation @Inject constructor(
             return
         }
 
-        val replacement = createSession(active.timeOrigin, url, active.loadedAt)
+        val replacement = createSession(active.timeOrigin, url)
         replacement.offer = active.offer
         replacement.isBannerSuppressed = true
         moveTo(replacement)
     }
 
-    override fun onDocumentLoaded(timeOrigin: Double, text: String, loadedAt: TimeMark) {
+    override fun onDocumentLoaded(timeOrigin: Double, text: String) {
         if (!reportedTimeOrigins.add(timeOrigin)) return
 
         if (startsAwaitingDocument > 0) startsAwaitingDocument = 0 else expectedLateStarts++
@@ -194,7 +192,7 @@ class RealTabTranslation @Inject constructor(
         }
         val url = attachedWebView.webView?.url
         val isReloaded = reload?.url != null && reload.url == url
-        val active = createSession(timeOrigin, url, loadedAt)
+        val active = createSession(timeOrigin, url)
         tabId?.let { if (declinedSites[it] != active.site) declinedSites[it] = null }
         moveTo(active)
         active.session.detect(text, content, isBannerSuppressed = isReloaded)
@@ -258,7 +256,7 @@ class RealTabTranslation @Inject constructor(
         translate(failure.pair, TranslationEntry.Retry)
     }
 
-    private fun createSession(timeOrigin: Double, url: String?, loadedAt: TimeMark): TabState.Active {
+    private fun createSession(timeOrigin: Double, url: String?): TabState.Active {
         lateinit var active: TabState.Active
         val session = sessionFactory.create(
             timeOrigin = timeOrigin,
@@ -283,7 +281,7 @@ class RealTabTranslation @Inject constructor(
             onFailed = { if (tabState === active && !active.isStopped) showFailure(it, active) },
             onError = { error, pair -> if (tabState === active && !active.isStopped) showError(error, pair, active) },
         )
-        active = TabState.Active(session, document = ++documentCount, timeOrigin, url, loadedAt)
+        active = TabState.Active(session, document = ++documentCount, timeOrigin, url)
         return active
     }
 
@@ -335,7 +333,6 @@ class RealTabTranslation @Inject constructor(
             val document: Long,
             val timeOrigin: Double,
             var url: String?,
-            val loadedAt: TimeMark,
         ) : TabState {
             val site = url?.toHttpUrlOrNull()?.let { it.topPrivateDomain() ?: it.host }
             var isBannerSuppressed = false
@@ -346,7 +343,7 @@ class RealTabTranslation @Inject constructor(
 
             fun bannerOffer(): BannerOffer? = (offer as? TranslationOffer.Translate)
                 ?.takeIf { it.withBanner && !isTranslationRequested && !isBannerSuppressed }
-                ?.let { BannerOffer(it.pair, document, loadedAt) }
+                ?.let { BannerOffer(it.pair, document) }
 
             /** The session stopped translating for a reload but stays the tab's until the reload's navigation starts. */
             var isStopped = false
