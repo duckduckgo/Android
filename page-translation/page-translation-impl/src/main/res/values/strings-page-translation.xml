@@ -31,7 +31,7 @@
     <string name="pageTranslationBannerDismissAction" instruction="Accessibility action that closes the translation banner">Dismiss</string>
 
     <!-- Translation progress banner -->
-    <string name="pageTranslationProgressDownloadingTitle" instruction="Title of the translation banner while the language pack needed to translate the page downloads">Downloading Language Pack…</string>
+    <string name="pageTranslationProgressDownloadingTitle" instruction="Title of the translation banner while the language pack needed to translate the page downloads">Downloading language pack…</string>
     <string name="pageTranslationProgressDownloadingSubtitle" instruction="Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. First placeholder is the languages, second is the size of the download">%1$s, %2$s</string>
     <string name="pageTranslationProgressTranslatingTitle">Translating page…</string>
     <string name="pageTranslationProgressTranslatedTitle">Page translated</string>
