@@ -101,6 +101,16 @@ evidence_dir() {
 }
 # prove.py sets VERIFY_UI_LOG to the run's ui.log, so a failed run shows every device command and its exit code.
 uilog() { [[ -z "${VERIFY_UI_LOG:-}" ]] || printf '  %s -> %s\n' "$1" "$2" >> "$VERIFY_UI_LOG"; }
+# The android CLI reports usage and crashes to Google on every run unless told not to, and has no global switch.
+# Every call goes through here; doctor fails on one that doesn't (bare_android_calls).
+acli() { local rc=0; android --no-metrics "$@" || rc=$?; uilog "android --no-metrics $*" "$rc"; return "$rc"; }
+# Lines in this skill that run the android CLI without acli or `$V android`: a subcommand followed by a
+# flag or a screen action, or the CLI named as a subprocess argument.
+bare_android_calls() {
+  local call="android (create|describe|docs|emulator|help|info|init|layout|run|screen|sdk|skills|studio|update)( -| capture| resolve)|[\"']android[\"'] *,"
+  (cd "$HERE" && grep -rnE "$call" . --include='*.sh' --include='*.py' --include='*.mjs' --include='*.md') \
+    | sed -E 's/(\$V|verify\.sh) android /\1 <wrapped> /g' | grep -E "$call" || true
+}
 # The app under test on the device: the one verify.sh last installed there (debug or staging), else the debug app.
 pkg() {
   [[ -n "${VERIFY_PKG:-}" ]] && { echo "$VERIFY_PKG"; return; }
@@ -420,7 +430,7 @@ cmd_install_apk() {
 
 # Read-only: the device, the toolchain, and that the app on it is the build of the current source this tool installed.
 cmd_doctor() {
-  local ok=1 s rec locale cli_version; s="$(serial)"
+  local ok=1 s rec locale cli_version bare; s="$(serial)"
   if "$ADB" devices | grep -q "^$s[[:space:]]*device"; then
     echo "PASS $s online ($(label "$s"))"
     # Proofs and recipes select by English UI text; on another language they would fail checks the app passes.
@@ -439,9 +449,12 @@ cmd_doctor() {
        echo "INFO user's device: screenshots and video can show notifications; turn on Do Not Disturb before a run you publish"; fi
   # The SDK's old tools/android also answers to `android` but has no layout command, so check it reports a version.
   if ! command -v android >/dev/null; then echo "FAIL android CLI not on PATH"; ok=0
-  elif cli_version="$(android --version 2>/dev/null | grep -Eo '^[0-9]+\.[0-9]+[0-9.]*' | head -1)" && [[ -n "$cli_version" ]]; then
+  elif cli_version="$(acli --version 2>/dev/null | grep -Eo '^[0-9]+\.[0-9]+[0-9.]*' | head -1)" && [[ -n "$cli_version" ]]; then
     echo "PASS android CLI $cli_version for driving"
   else echo "FAIL $(command -v android) is not the Android CLI (likely the SDK's old tools/android): put the Android CLI first on PATH"; ok=0; fi
+  bare="$(bare_android_calls)"
+  if [[ -z "$bare" ]]; then echo "PASS every android CLI call in verify-android passes --no-metrics"
+  else echo "FAIL android CLI called without --no-metrics; use acli in scripts, \$V android in docs:"; sed 's/^/  /' <<<"$bare"; ok=0; fi
   command -v node >/dev/null && echo "PASS node $(node --version) for web commands" || { echo "FAIL node not on PATH"; ok=0; }
   echo "INFO worktree $(git -C "$REPO" rev-parse --abbrev-ref HEAD)@$(git -C "$REPO" rev-parse --short HEAD), dirty files: $(git -C "$REPO" status --porcelain | wc -l | tr -d ' ')"
   echo "INFO evidence -> $(evidence_dir)"
@@ -465,19 +478,16 @@ cmd_doctor() {
 
 layout_json() {
   local out rc=0
-  out="$(android layout --device "$(serial)" 2>/dev/null)" || rc=$?
-  uilog "android layout" "$rc"
+  out="$(acli layout --device "$(serial)" 2>/dev/null)" || rc=$?
   if [[ -z "$out" || "${out:0:1}" != "[" ]]; then
     # The VPN globe can keep the UI from becoming idle even when its controls are ready.
-    rc=0; out="$(android layout --device "$(serial)" --no-idle 2>/dev/null)" || rc=$?
-    uilog "android layout --no-idle" "$rc"
+    rc=0; out="$(acli layout --device "$(serial)" --no-idle 2>/dev/null)" || rc=$?
   fi
   if [[ -z "$out" || "${out:0:1}" != "[" ]]; then
-    sleep 1; rc=0; out="$(android layout --device "$(serial)" 2>/dev/null)" || rc=$?
-    uilog "android layout (retry)" "$rc"
+    sleep 1; rc=0; out="$(acli layout --device "$(serial)" 2>/dev/null)" || rc=$?
   fi
   [[ -n "$out" && "${out:0:1}" == "[" ]] \
-    || die "android layout returned nothing (an animation or a WebView can block it); take a shot or use 'android screen capture --annotate'"
+    || die "android layout returned nothing (an animation or a WebView can block it); take a shot or use 'verify.sh android screen capture --annotate'"
   printf '%s' "$out"
 }
 # Captured first so an empty layout returns non-zero instead of handing layout.py empty input.
@@ -586,6 +596,9 @@ cmd_ui() { lp ui; }
 
 # The raw element tree from android layout, as JSON.
 cmd_layout() { layout_json; }
+
+# Any other android CLI command, with usage metrics off: verify.sh android screen capture --annotate --device <serial>
+cmd_android() { acli "$@"; }
 
 # Every element with text (id, text, interactions and state), or one id's text; exit 15 when absent.
 cmd_text() { lp text "$@"; }
@@ -1094,7 +1107,7 @@ cmd_cleanup() {
 
 case "${1:-}" in
   staging-patch) shift; cmd_staging_patch "$@" ;;
-  devices|use|on|each|boot|build|install|doctor|subs|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|sdk|jdk|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
+  devices|use|on|each|boot|build|install|doctor|subs|tap|type|key|scroll|swipe|where|assert|wait|ui|layout|android|windows|text|checked|rows|shot|record|launch|restart|open|reset|web|probe|logcat|sdk|jdk|cleanup) c="$1"; shift; "cmd_$c" "$@" ;;
   *) cat >&2 <<EOF
 usage: verify.sh devices                      attached devices and AVDs on this machine
        verify.sh use <serial>...              choose the device(s) to verify on
@@ -1113,6 +1126,7 @@ usage: verify.sh devices                      attached devices and AVDs on this 
        verify.sh assert visible|not-visible <selector> | text <selector> <expected> | where <Activity>
        verify.sh wait <selector> [secs]       verify.sh where
        verify.sh ui | layout | windows | text [<id>] | checked <id> [index]
+       verify.sh android <command>...         any other android CLI command, with usage metrics off
        verify.sh shot <name>.png              verify.sh record start <name>.mp4 | stop
        verify.sh launch | restart | open <url>
        verify.sh web targets | eval '<js>' [url-regex] | tap '<css selector>' | type '<text>'
