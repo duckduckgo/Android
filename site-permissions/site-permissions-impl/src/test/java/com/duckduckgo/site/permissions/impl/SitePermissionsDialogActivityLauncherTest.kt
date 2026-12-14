@@ -232,7 +232,6 @@ class SitePermissionsDialogActivityLauncherTest {
 
     @Test
     fun whenDrmLearnMoreClickedThenDialogDismissedAndPermissionDenied() {
-
         val activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
         val request: PermissionRequest = mock()
         whenever(request.resources).thenReturn(arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID))
