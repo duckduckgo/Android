@@ -993,7 +993,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Velg en AI du vil prøve først</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">Med Duck.ai kan du bytte når som helst.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Vil du at nye faner skal åpnes med AI-chat?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Du kan bytte til Søk med ett trykk</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Du kan bytte til Søk med ett trykk.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Start en privat AI-chat med Duck.ai eller bytt til Søk for beskyttet surfing.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Du er på rett sted!<br/>AI-funksjoner er deaktivert.]]></string>
