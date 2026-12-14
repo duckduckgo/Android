@@ -214,5 +214,98 @@
                 "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
             }
         ]
+    },
+    "m_page_translation_download_completed": {
+        "description": "The download worker installs a language pack.",
+        "owners": ["0nko"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "duration",
+                "type": "string",
+                "description": "Elapsed seconds including installation, bucketed.",
+                "enum": ["0-2", "2-5", "5-10", "10-30", "30-60", "60+"]
+            }
+        ]
+    },
+    "m_page_translation_viewport_translated": {
+        "description": "All viewport batches finish and the page confirms at least one write.",
+        "owners": ["0nko"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "duration",
+                "type": "string",
+                "description": "Seconds since the pack was ready, bucketed.",
+                "enum": ["0-1", "1-2", "2-3", "3-5", "5-10", "10+"]
+            },
+            {
+                "key": "engine",
+                "type": "string",
+                "description": "Whether the first batch loaded the translator.",
+                "enum": ["cold", "warm"]
+            },
+            {
+                "key": "units",
+                "type": "string",
+                "description": "Number of text blocks, bucketed.",
+                "enum": ["0-100", "100-500", "500-2000", "2000+"]
+            }
+        ]
+    },
+    "m_page_translation_page_translated": {
+        "description": "The page finishes translating and confirms at least one write.",
+        "owners": ["0nko"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "duration",
+                "type": "string",
+                "description": "Seconds since the pack was ready, bucketed.",
+                "enum": ["0-5", "5-10", "10-20", "20-30", "30-60", "60+"]
+            },
+            {
+                "key": "engine",
+                "type": "string",
+                "description": "Whether the first batch loaded the translator.",
+                "enum": ["cold", "warm"]
+            },
+            {
+                "key": "units",
+                "type": "string",
+                "description": "Number of text blocks, bucketed.",
+                "enum": ["0-100", "100-500", "500-2000", "2000+"]
+            },
+            {
+                "key": "coverage",
+                "type": "string",
+                "description": "Share of blocks written, as a percentage bucket.",
+                "enum": ["0-90", "90-100", "100"]
+            }
+        ]
     }
 }

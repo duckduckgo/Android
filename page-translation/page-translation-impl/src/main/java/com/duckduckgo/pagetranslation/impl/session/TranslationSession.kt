@@ -22,6 +22,7 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
+import com.duckduckgo.pagetranslation.impl.engine.EngineTemperature
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.error.Connectivity
@@ -55,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import kotlin.time.TimeSource
 
 /** Detects one document's language and translates it, one batch at a time. */
 interface TranslationSession {
@@ -176,6 +178,7 @@ class RealTranslationSession(
     private val onError: (TranslationError, LanguagePair) -> Unit,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : TranslationSession {
     private var detectionJob: Job? = null
     private var job: Job? = null
@@ -258,6 +261,8 @@ class RealTranslationSession(
         this is LanguagePackDownloadState.Downloaded || this is LanguagePackDownloadState.Failed || this is LanguagePackDownloadState.Idle
 
     private suspend fun translatePage(pair: LanguagePair) {
+        val packReady = timeSource.markNow()
+        var temperature: EngineTemperature? = null
         val queue = unfinished ?: extract(pair) ?: return
         unfinished = null
         if (queue.total == 0) {
@@ -275,7 +280,10 @@ class RealTranslationSession(
             val batch = queue.batches.getOrNull(queue.next) ?: break
 
             when (val outcome = translateBatch(pair, batch)) {
-                is BatchOutcome.Applied -> queue.written += outcome.count
+                is BatchOutcome.Applied -> {
+                    queue.written += outcome.count
+                    if (temperature == null) temperature = outcome.temperature
+                }
                 is BatchOutcome.Failed -> return fail(pair, outcome.stage, hasAppliedUnits = queue.hasAppliedUnits, queue)
                 BatchOutcome.Unanswered -> {
                     // a page that answers late has most likely written it, and writing an HTML unit twice isn't proven safe
@@ -285,9 +293,17 @@ class RealTranslationSession(
                 }
             }
             queue.advance(batch)
+            currentCoroutineContext().ensureActive()
+            if (queue.next == queue.viewportSize && queue.written > 0) {
+                temperature?.let { pixels.viewportTranslated(pair, packReady.elapsedNow(), it, queue.total) }
+            }
             reportProgress()
         }
+        currentCoroutineContext().ensureActive()
         reportState(SessionState.Translated)
+        if (queue.written > 0) {
+            temperature?.let { pixels.pageTranslated(pair, packReady.elapsedNow(), it, queue.total, queue.written) }
+        }
     }
 
     private suspend fun extract(pair: LanguagePair): PageQueue? {
@@ -325,7 +341,7 @@ class RealTranslationSession(
             translation?.let { UnitTranslation(unit.id, it, unit.isHtml) }
         }
         return when (val reply = messaging.apply(pair, updates)) {
-            is PageReply.Replied -> BatchOutcome.Applied(reply.value)
+            is PageReply.Replied -> BatchOutcome.Applied(reply.value.coerceIn(0, updates.size), result.temperature)
             PageReply.Unanswered -> BatchOutcome.Unanswered
             PageReply.NotSent -> BatchOutcome.Failed(TranslationFailureStage.Apply)
         }
@@ -347,7 +363,7 @@ class RealTranslationSession(
     }
 
     private sealed interface BatchOutcome {
-        data class Applied(val count: Int) : BatchOutcome
+        data class Applied(val count: Int, val temperature: EngineTemperature) : BatchOutcome
 
         data class Failed(val stage: TranslationFailureStage) : BatchOutcome
 
