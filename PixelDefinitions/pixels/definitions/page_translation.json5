@@ -1,0 +1,84 @@
+{
+    "m_page_translation_offer_banner_shown": {
+        "description": "The browser displays the page translation offer banner. Sent at most once a day per device, not on every page load.",
+        "owners": ["0nko"],
+        "triggers": ["impression"],
+        "suffixes": ["daily_short", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_page_translation_offer_not_offered": {
+        "description": "Language detection finds no reliable language or finds a language without a supported pair. Sent at most once a day per device and parameter value, not on every page load.",
+        "owners": ["0nko"],
+        "triggers": ["page_load"],
+        "suffixes": ["daily_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "Reason the page received no translation offer.",
+                "enum": ["missing-language", "unreliable"]
+            },
+            {
+                "key": "source_language",
+                "type": "string",
+                "description": "Detected source language code, included for missing-language.",
+                "pattern": "^[a-z]{2,3}$"
+            }
+        ]
+    },
+    "m_page_translation_translate_started": {
+        "description": "The user starts a translation using an installed pack or confirms its download.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "entry",
+                "type": "string",
+                "description": "Where the user starts the translation.",
+                "enum": ["banner", "menu", "retry"]
+            },
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "downloaded",
+                "type": "boolean",
+                "description": "Whether the language pack must download first."
+            }
+        ]
+    },
+    "m_page_translation_download_sheet_shown": {
+        "description": "The browser presents the language pack download sheet.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_page_translation_show_original": {
+        "description": "The user selects Show Original Page.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_page_translation_settings_ask_toggled": {
+        "description": "The user changes Ask to Translate Pages in Settings.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "enabled",
+                "type": "boolean",
+                "description": "New state of Ask to Translate Pages."
+            }
+        ]
+    }
+}

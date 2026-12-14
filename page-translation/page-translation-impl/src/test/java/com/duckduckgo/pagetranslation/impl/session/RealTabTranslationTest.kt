@@ -17,6 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.session
 
 import android.webkit.WebView
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.error.TranslationError
@@ -24,6 +25,9 @@ import com.duckduckgo.pagetranslation.impl.error.TranslationErrorPresenter
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
 import com.duckduckgo.pagetranslation.impl.offer.TranslationOffer
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Idle
 import com.duckduckgo.pagetranslation.impl.session.SessionState.Translated
 import kotlinx.coroutines.flow.StateFlow
@@ -49,7 +53,8 @@ class RealTabTranslationTest {
     private val webView: WebView = mock { on { url } doReturn URL }
     private val attachedWebView = AttachedWebView().also { it.attach(webView) }
     private val errors: TranslationErrorPresenter = mock()
-    private val tabTranslation = RealTabTranslation(sessionFactory, attachedWebView, errors)
+    private val pixel: Pixel = mock()
+    private val tabTranslation = RealTabTranslation(sessionFactory, attachedWebView, errors, PageTranslationPixels(pixel))
 
     private val session: FakeTranslationSession
         get() = sessionFactory.sessions.last()
@@ -188,6 +193,7 @@ class RealTabTranslationTest {
 
         assertTrue(session.isEnded)
         verify(webView).reload()
+        pixel.verifyCountAndDaily("show_original")
 
         tabTranslation.onNavigationStarted()
 
@@ -584,7 +590,7 @@ class RealTabTranslationTest {
 
         fun offer(offer: TranslationOffer) = onOffer(offer)
 
-        override fun translate(pair: LanguagePair) {
+        override fun translate(pair: LanguagePair, entry: TranslationEntry) {
             translated += pair
             onStateChanged(Translated)
         }

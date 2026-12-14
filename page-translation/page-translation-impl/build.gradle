@@ -36,6 +36,7 @@ dependencies {
     implementation project(':navigation-api')
     implementation project(':page-translation-api')
     implementation project(':settings-api')
+    implementation project(':statistics-api')
     implementation "com.duckduckgo.translatekit:translate-kit-android:_"
     implementation "com.squareup.logcat:logcat:_"
     implementation "com.squareup.moshi:moshi-kotlin:_"
