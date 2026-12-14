@@ -317,7 +317,7 @@ class RealTranslationSession(
             return null
         }
         val units = reply.value
-        val (viewport, rest) = planner.plan(units).partition { it.isViewport }
+        val (viewport, rest) = withContext(io) { planner.plan(units) }.partition { it.isViewport }
         return PageQueue(pair, viewport + rest, viewportSize = viewport.size)
     }
 
