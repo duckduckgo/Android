@@ -185,9 +185,10 @@ jobs:
     # of the same one. The label carries the request over to the run that replaces it.
     concurrency:
       group: code-review-assistant-${{ needs.select.outputs.pr || 'reconcile' }}
-      cancel-in-progress: ${{ needs.select.outputs.run == 'true' && needs.select.outputs.trigger != '' }}
+      cancel-in-progress: ${{ needs.select.outputs.trigger != '' }}
     outputs:
       findings: ${{ steps.handoff.outputs.findings }}
+      held: ${{ steps.handoff.outputs.held }}
       reviewed_sha: ${{ steps.handoff.outputs.reviewed_sha }}
     env:
       MODE: ${{ needs.select.outputs.mode }}
@@ -298,14 +299,12 @@ jobs:
             echo "The review did not finish"
             exit 0
           fi
-          # A finished review always names its commit, so the post job can tell a review of
-          # the current head with nothing to post from one that never finished.
-          echo "reviewed_sha=$(cat "$RUNNER_TEMP/reviewed-sha")" >> "$GITHUB_OUTPUT"
+          # The skill writes findings.json before review.md, so a review without it broke.
           if [ ! -s "$WORK/findings.json" ]; then
-            echo "No findings to post"
+            echo "::warning::The review wrote review.md but no findings.json"
             exit 0
           fi
-          python3 - "$WORK/findings.json" >> "$GITHUB_OUTPUT" <<'PY'
+          python3 - "$WORK/findings.json" "$(cat "$RUNNER_TEMP/reviewed-sha")" >> "$GITHUB_OUTPUT" <<'PY'
           import hashlib, json, re, sys
           RANK = {"blocker": 0, "q": 1, "suggestion": 2, "fast-follow": 3, "nit": 4}
           INTERNAL = re.compile(r"app\.asana\.com|claude-skills|learnings|records/|references/|SKILL\.md", re.I)
@@ -314,9 +313,9 @@ jobs:
           def publishable(text):
               return text and not INTERNAL.search(text) and not OUTSIDE_LINK.search(PUBLIC_LINK.sub("", text))
           raw = json.load(open(sys.argv[1]))
-          findings = raw if isinstance(raw, list) else raw.get("findings", [])
-          kept = [f for f in findings if publishable(str(f.get("comment") or "").strip())]
-          print(f"Held back {len(findings) - len(kept)} of {len(findings)} findings", file=sys.stderr)
+          raw_findings = raw if isinstance(raw, list) else raw.get("findings", [])
+          kept = [f for f in raw_findings if publishable(str(f.get("comment") or "").strip())]
+          print(f"Held back {len(raw_findings) - len(kept)} of {len(raw_findings)} findings", file=sys.stderr)
           findings = kept
           findings.sort(key=lambda f: RANK.get(f.get("category"), 9))
           public = [
@@ -330,6 +329,9 @@ jobs:
               for f in findings
           ]
           print("findings=" + json.dumps(public, separators=(",", ":")))
+          print(f"held={len(raw_findings) - len(kept)}")
+          # Last, so the post job sees a reviewed commit only once the findings are out.
+          print(f"reviewed_sha={sys.argv[2]}")
           PY
 
       - name: Record feedback on the App's comments
@@ -455,6 +457,8 @@ jobs:
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
         env:
           FINDINGS: ${{ needs.review.outputs.findings || '[]' }}
+          HELD: ${{ needs.review.outputs.held || '0' }}
+          TRIGGER: ${{ needs.select.outputs.trigger }}
           REVIEWED_SHA: ${{ needs.review.outputs.reviewed_sha }}
           MAX_COMMENTS: "5"
         with:
@@ -515,14 +519,16 @@ jobs:
               });
             }
 
-            core.info(`Posting ${comments.length} of ${findings.length} findings, skipped ${JSON.stringify(skipped)}`);
-            // A clean review still answers the request, so the requester sees it finished.
+            const held = Number(process.env.HELD);
+            core.info(`Posting ${comments.length} of ${findings.length} findings, skipped ${JSON.stringify(skipped)}, held back ${held}`);
+            // Only a request needs an answer when there is nothing to comment on.
+            if (comments.length === 0 && !process.env.TRIGGER) return;
             const commit = process.env.REVIEWED_SHA.slice(0, 7);
             let body = `Code review assistant: ${comments.length} comment${comments.length === 1 ? '' : 's'}. React 👍 or 👎 on each one to say whether it helped.`;
-            if (findings.length === 0) {
+            if (findings.length === 0 && held === 0) {
               body = `Code review assistant: no findings in ${commit}.`;
             } else if (comments.length === 0) {
-              body = `Code review assistant: nothing new to comment on in ${commit}. Earlier comments already cover the findings, or they fall outside the diff.`;
+              body = `Code review assistant: nothing to comment on in ${commit}.`;
             }
             await github.rest.pulls.createReview({
               owner,
