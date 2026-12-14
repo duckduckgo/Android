@@ -20,16 +20,13 @@
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Traduceri</string>
     <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo traduce în mod privat paginile de pe dispozitivul tău în câteva limbi. Traducerile pot să nu fie întotdeauna exacte.</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo traduce în mod privat paginile de pe dispozitivul tău în câteva limbi.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Întreabă înainte de a traduce paginile</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Pachete lingvistice</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Nu a fost descărcat încă niciun pachet lingvistic</string>
     <string name="pageTranslationSettingsPackOptions" instruction="Accessibility label of the button that opens the options for a downloaded language pack">Opțiuni pentru pachetul lingvistic</string>
-    <string name="pageTranslationDeleteLanguagePackDialogTitle" instruction="Confirmation dialog title. Placeholder is a language name, e.g. Spanish">Ștergi pachetul lingvistic %1$s?</string>
 
     <!-- Translate prompt -->
     <string name="pageTranslationPromptTitle">Traduci această pagină?</string>
-    <string name="pageTranslationPromptLanguages" instruction="Subtitle of the translate prompt. First placeholder is the page language, second is the target language, e.g. Spanish to English">Din %1$s în %2$s</string>
     <string name="pageTranslationPromptTranslateButton" instruction="Button that translates the current web page">Tradu</string>
     <string name="pageTranslationBannerDismissAction" instruction="Accessibility action that closes the translation banner">Închide</string>
     <string name="pageTranslationProgressDownloadingTitle" instruction="Title of the translation banner while the language pack needed to translate the page downloads">Se descarcă pachetul lingvistic…</string>
@@ -38,13 +35,10 @@
     <string name="pageTranslationProgressTranslatedTitle">Pagină tradusă</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitle" instruction="Placeholder is a language name, e.g. Spanish">Descarci pachetul lingvistic pentru limba %1$s?</string>
-    <string name="pageTranslationDownloadSheetDescription" instruction="Placeholder is a language name, e.g. Spanish">Această descărcare unică îți permite să traduci pagini în %1$s în mod privat, pe dispozitivul tău.</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Dimensiunea descărcării: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Descarcă și tradu</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item. Placeholder is the target language name, e.g. English">Tradu pagina în %1$s</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Se traduce</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Afișează pagina originală</string>
 

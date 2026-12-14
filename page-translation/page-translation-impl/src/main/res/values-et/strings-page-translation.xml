@@ -20,7 +20,6 @@
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Tõlked</string>
     <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo tõlgib sinu seadmes lehti privaatselt mõnes keeles. Tõlked ei pruugi alati täpsed olla.</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo tõlgib sinu seadmes lehti privaatselt mõnes keeles.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Küsi, kas lehti tõlkida</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Keelepaketid</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Ühtegi keelepaketti pole veel alla laaditud</string>

@@ -20,7 +20,6 @@
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Vertimai</string>
     <string name="pageTranslationSettingsDescriptionAccuracy">„DuckDuckGo“ privačiai verčia puslapius jūsų įrenginyje keliomis kalbomis. Vertimai gali būti ne visada tikslūs.</string>
-    <string name="pageTranslationSettingsDescription">„DuckDuckGo“ privačiai verčia puslapius į kelias kalbas tiesiog jūsų įrenginyje.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Siūlyti versti puslapius</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Kalbų paketai</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Nėra atsisiųstų kalbų paketų</string>

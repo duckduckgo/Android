@@ -20,7 +20,6 @@
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Tłumaczenia</string>
     <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo tłumaczy strony na Twoim urządzeniu w kilku językach z zachowaniem prywatności. Tłumaczenie może nie zawsze być dokładne.</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo tłumaczy strony na Twoim urządzeniu z zachowaniem prywatności w kilku językach.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Pytaj o tłumaczenie stron</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Pakiety językowe</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Nie pobrano jeszcze żadnych pakietów językowych</string>
