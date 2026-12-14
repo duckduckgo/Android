@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 /** The user's choice to get a notification when a Duck.ai response they left is ready. Off until the user turns it on. */
@@ -51,8 +52,9 @@ interface ResponseReadyNotificationsUserSettings {
     suspend fun isEnabled(): Boolean
 
     /**
-     * Turning it on stores it only if the app can post notifications. Turning it off also removes posted response-ready notifications.
-     * Returns the resulting [isEnabled].
+     * Turning it on asks for what notifications need when the app can't post them yet, and stores it only if the app can post them
+     * afterwards. Returns only once that flow ended, which may be after the user came back from system settings. Turning it off also
+     * removes posted response-ready notifications. Returns the resulting [isEnabled].
      */
     suspend fun setEnabled(enabled: Boolean): Boolean
 }
@@ -65,11 +67,13 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
     private val duckChatFeatureRepository: DuckChatFeatureRepository,
     private val deviceSyncState: DeviceSyncState,
     private val permission: ResponseReadyNotificationPermission,
+    private val permissionBroker: ResponseNotificationsPermissionBroker,
     private val notifier: DuckAiResponseReadyNotifier,
     private val dispatchers: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ResponseReadyNotificationsUserSettings, BrowserLifecycleObserver {
 
+    private val writes = AtomicInteger()
     private val _enabled = MutableStateFlow(false)
     override val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
@@ -101,8 +105,11 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
 
     // Runs in the app scope so the write completes even if the caller goes away while it runs.
     override suspend fun setEnabled(enabled: Boolean): Boolean = appCoroutineScope.async(dispatchers.io()) {
+        val write = writes.incrementAndGet()
         if (enabled) {
-            duckChatFeatureRepository.setResponseNotificationsUserEnabled(permission.canPost())
+            if (!permission.canPost()) permissionBroker.runPermissionFlow()
+            // A write that came while the permission flow ran, such as Chat History turning off, wins.
+            if (writes.get() == write) duckChatFeatureRepository.setResponseNotificationsUserEnabled(permission.canPost())
         } else {
             duckChatFeatureRepository.setResponseNotificationsUserEnabled(false)
             // Before cancelling, so the tracker posts nothing after the cancel.

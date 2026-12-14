@@ -30,6 +30,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -45,6 +46,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     private val deviceSyncState: DeviceSyncState = mock()
     private val permission: ResponseReadyNotificationPermission = mock()
     private val notifier: DuckAiResponseReadyNotifier = mock()
+    private val permissionBroker: ResponseNotificationsPermissionBroker = mock()
 
     private lateinit var testee: ResponseReadyNotificationsUserSettingsImpl
 
@@ -63,6 +65,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
             duckChatFeatureRepository = repository.mock,
             deviceSyncState = deviceSyncState,
             permission = permission,
+            permissionBroker = permissionBroker,
             notifier = notifier,
             dispatchers = coroutineRule.testDispatcherProvider,
             appCoroutineScope = coroutineRule.testScope,
@@ -158,15 +161,38 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     // --- Writes ---
 
     @Test
-    fun `when turned on and can post then stored on`() = runTest {
+    fun `when turned on and can post then stored on without asking`() = runTest {
         assertTrue(testee.setEnabled(true))
         assertTrue(repository.userEnabled)
         assertTrue(testee.enabled.value)
+        verify(permissionBroker, never()).runPermissionFlow()
     }
 
     @Test
-    fun `when turned on and cannot post then stays off`() = runTest {
+    fun `when turned on and the user allows notifications then stored on`() = runTest {
+        // Can't post before the flow, can after it.
+        whenever(permission.canPost()).thenReturn(false, true)
+
+        assertTrue(testee.setEnabled(true))
+        assertTrue(repository.userEnabled)
+    }
+
+    @Test
+    fun `when turned on and the user denies notifications then stays off`() = runTest {
         whenever(permission.canPost()).thenReturn(false)
+
+        assertFalse(testee.setEnabled(true))
+        assertFalse(repository.userEnabled)
+        verify(permissionBroker).runPermissionFlow()
+    }
+
+    @Test
+    fun `when turned off while turning on waits for the permission flow then it stays off`() = runTest {
+        whenever(permission.canPost()).thenReturn(false, true)
+        whenever(permissionBroker.runPermissionFlow()).doSuspendableAnswer {
+            testee.setEnabled(false)
+            Unit
+        }
 
         assertFalse(testee.setEnabled(true))
         assertFalse(repository.userEnabled)
