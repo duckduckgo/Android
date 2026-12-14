@@ -1,7 +1,7 @@
 {
   "name": "SpyFly",
   "url": "spyfly.com",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "parent": "kidslivesafe.com",
   "addedDatetime": 1775214750818,
   "optOutUrl": "https://www.spyfly.com/help-center/privacy-requests",
@@ -469,6 +469,7 @@
           "_comment": "SpyFly sends a confirmation link. Decoupled: native releases the webview and picks up the link later.",
           "actionType": "emailConfirmation",
           "pollingTime": 30,
+          "emailExpiry": 3600,
           "id": "dce5999c-ad7a-4050-b92f-8bc4e945e68d"
         },
         {
