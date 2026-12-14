@@ -19,7 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Traduceri</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo traduce în mod privat paginile de pe dispozitivul tău în câteva limbi.</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo traduce în mod privat paginile de pe dispozitivul tău în câteva limbi. Traducerile pot să nu fie întotdeauna exacte.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Întreabă înainte de a traduce paginile</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Pachete lingvistice</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Nu a fost descărcat încă niciun pachet lingvistic</string>
