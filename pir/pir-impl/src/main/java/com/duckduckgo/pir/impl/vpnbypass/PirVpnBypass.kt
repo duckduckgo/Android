@@ -50,6 +50,7 @@ class RealPirVpnBypass @Inject constructor(
     private var currentSettings = BypassSettings(tunnelDns = false, routePolicy = BypassRoutePolicy.ALL)
     private var proxy: BypassProxyServer? = null
     private var appliedPort: Int? = null
+    private var overrideMayBeSet = false
     private var lastStepLog: String? = null
 
     override suspend fun prepareForStep() {
@@ -88,6 +89,8 @@ class RealPirVpnBypass @Inject constructor(
             val server = proxy ?: proxyServerFactory.create { currentSettings }.also { proxy = it }
             val port = server.start()
             if (appliedPort != port) {
+                appliedPort = null
+                overrideMayBeSet = true
                 webViewProxyOverride.set(port)
                 appliedPort = port
             }
@@ -101,7 +104,7 @@ class RealPirVpnBypass @Inject constructor(
     }
 
     private suspend fun deactivate(reason: String) {
-        tearDown(clearOverride = appliedPort != null)
+        tearDown(clearOverride = overrideMayBeSet)
         logStep("mode=off reason=$reason")
     }
 
@@ -109,6 +112,7 @@ class RealPirVpnBypass @Inject constructor(
         if (clearOverride) {
             try {
                 webViewProxyOverride.clear()
+                overrideMayBeSet = false
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

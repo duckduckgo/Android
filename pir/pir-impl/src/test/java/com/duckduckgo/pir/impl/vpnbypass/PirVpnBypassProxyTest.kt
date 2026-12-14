@@ -183,6 +183,22 @@ class PirVpnBypassProxyTest {
         }
     }
 
+    @Test
+    fun socketClosedByStopAfterPeerCheckDoesNotEscapeProxyThread() {
+        val uncaught = CopyOnWriteArrayList<Throwable>()
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, throwable -> uncaught += throwable }
+        try {
+            peerVerifier.onCheck = { it.close() }
+
+            connectClient().use { client -> assertEquals("", client.readUntilClosed()) }
+            repeat(UNCAUGHT_POLL_ATTEMPTS) { if (uncaught.isEmpty()) Thread.sleep(UNCAUGHT_POLL_INTERVAL_MS) }
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(previousHandler)
+        }
+        assertTrue("uncaught on proxy thread: $uncaught", uncaught.isEmpty())
+    }
+
     private fun connectClient(): Socket = Socket("127.0.0.1", proxy.start()).apply { soTimeout = READ_TIMEOUT_MS }
 
     private fun Socket.send(text: String) {
@@ -228,7 +244,13 @@ class PirVpnBypassProxyTest {
         @Volatile
         var result: PeerCheck = PeerCheck.OWN_APP
 
-        override fun check(client: Socket): PeerCheck = result
+        @Volatile
+        var onCheck: (Socket) -> Unit = {}
+
+        override fun check(client: Socket): PeerCheck {
+            onCheck(client)
+            return result
+        }
     }
 
     private class FakeUpstreamConnector(private val echoServer: EchoServer) : UpstreamConnector {
@@ -270,5 +292,7 @@ class PirVpnBypassProxyTest {
         const val BAD_REQUEST = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
         const val READ_TIMEOUT_MS = 5_000
         const val STOP_RACE_ATTEMPTS = 500
+        const val UNCAUGHT_POLL_ATTEMPTS = 20
+        const val UNCAUGHT_POLL_INTERVAL_MS = 50L
     }
 }

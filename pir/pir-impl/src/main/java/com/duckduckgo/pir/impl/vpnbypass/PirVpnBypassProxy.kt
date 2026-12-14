@@ -104,11 +104,20 @@ class PirVpnBypassProxy(
                 break
             }
             try {
-                pool.execute { handle(client, pool) }
+                pool.execute { handleSafely(client, pool) }
             } catch (e: RejectedExecutionException) {
                 close(client)
                 break
             }
+        }
+    }
+
+    private fun handleSafely(client: Socket, pool: ExecutorService) {
+        try {
+            handle(client, pool)
+        } catch (e: Exception) {
+            logConnection(kind = "-", target = "-", result = "error error=${e.javaClass.simpleName}")
+            close(client)
         }
     }
 

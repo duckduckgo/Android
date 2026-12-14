@@ -22,6 +22,10 @@ import com.duckduckgo.networkprotection.api.NetworkProtectionState
 import com.duckduckgo.pir.impl.PirRemoteFeatures
 import com.duckduckgo.pir.impl.models.Broker
 import com.duckduckgo.pir.impl.store.PirRepository
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -166,6 +170,35 @@ class RealPirVpnBypassTest {
         assertTrue(proxySettings().tunnelDns)
     }
 
+    @Test
+    fun whenClearFailsThenNextStepRetriesClear() = runTest {
+        pirRemoteFeatures.vpnBypass().setRawStoredState(State(true))
+        testee.prepareForStep()
+        whenever(networkProtectionState.isRunning()).thenReturn(false)
+        webViewProxyOverride.failOnClear = true
+        testee.prepareForStep()
+        webViewProxyOverride.failOnClear = false
+
+        testee.prepareForStep()
+
+        assertEquals(listOf("set:5000", "clear", "clear"), webViewProxyOverride.calls)
+    }
+
+    @Test
+    fun whenSetIsCancelledThenNextStepWithVpnOffClearsOverride() = runTest {
+        pirRemoteFeatures.vpnBypass().setRawStoredState(State(true))
+        webViewProxyOverride.suspendOnSet = true
+        val step = launch { testee.prepareForStep() }
+        runCurrent()
+        step.cancelAndJoin()
+        webViewProxyOverride.suspendOnSet = false
+        whenever(networkProtectionState.isRunning()).thenReturn(false)
+
+        testee.prepareForStep()
+
+        assertEquals(listOf("set:5000", "clear"), webViewProxyOverride.calls)
+    }
+
     private fun broker(url: String) = Broker(
         name = "spokeo",
         fileName = "spokeo.json",
@@ -179,14 +212,18 @@ class RealPirVpnBypassTest {
     private class FakeWebViewProxyOverride : WebViewProxyOverride {
         val calls = mutableListOf<String>()
         var failOnSet = false
+        var failOnClear = false
+        var suspendOnSet = false
 
         override suspend fun set(port: Int) {
             calls += "set:$port"
             if (failOnSet) throw IllegalStateException("Must be started before we block!")
+            if (suspendOnSet) awaitCancellation()
         }
 
         override suspend fun clear() {
             calls += "clear"
+            if (failOnClear) throw IllegalStateException("clear failed")
         }
     }
 
