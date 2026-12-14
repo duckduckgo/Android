@@ -172,6 +172,17 @@ class PirVpnBypassProxyTest {
         Socket("127.0.0.1", port).close()
     }
 
+    @Test
+    fun stopRacingTunnelTeardownNeverThrows() {
+        repeat(STOP_RACE_ATTEMPTS) {
+            connectClient().use { client ->
+                client.send("CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n")
+                assertEquals(ESTABLISHED, client.readExactly(ESTABLISHED.length))
+            }
+            proxy.stop()
+        }
+    }
+
     private fun connectClient(): Socket = Socket("127.0.0.1", proxy.start()).apply { soTimeout = READ_TIMEOUT_MS }
 
     private fun Socket.send(text: String) {
@@ -258,5 +269,6 @@ class PirVpnBypassProxyTest {
         const val ESTABLISHED = "HTTP/1.1 200 Connection Established\r\n\r\n"
         const val BAD_REQUEST = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
         const val READ_TIMEOUT_MS = 5_000
+        const val STOP_RACE_ATTEMPTS = 500
     }
 }

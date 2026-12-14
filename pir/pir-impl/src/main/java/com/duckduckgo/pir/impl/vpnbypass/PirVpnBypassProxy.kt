@@ -86,7 +86,7 @@ class PirVpnBypassProxy(
     override fun stop() {
         serverSocket?.let { runCatching { it.close() } }
         serverSocket = null
-        openSockets.toList().forEach { close(it) }
+        openSockets.forEach { close(it) }
         executor?.shutdownNow()
         executor = null
     }
