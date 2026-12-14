@@ -28,7 +28,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/keyline_4"
                 android:gravity="center"
-                android:text="@string/pageTranslationDownloadSheetTitleLanguagePack"
+                android:text="@string/pageTranslationDownloadSheetTitle"
                 app:typography="h2" />
 
             <com.duckduckgo.common.ui.view.text.DaxTextView

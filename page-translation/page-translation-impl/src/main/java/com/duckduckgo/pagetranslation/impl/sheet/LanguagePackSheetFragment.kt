@@ -34,6 +34,7 @@ import com.duckduckgo.pagetranslation.impl.databinding.FragmentLanguagePackSheet
 import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.language.pairName
+import com.duckduckgo.pagetranslation.impl.language.withPairArrowIcon
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import javax.inject.Inject
 
@@ -59,7 +60,8 @@ class LanguagePackSheetFragment : DuckDuckGoBottomSheetDialogFragment() {
         val sizeBytes = args.getLong(ARG_SIZE_BYTES, UNKNOWN_SIZE).takeIf { it != UNKNOWN_SIZE }
 
         return FragmentLanguagePackSheetBinding.inflate(inflater, container, false).also { binding ->
-            binding.languagePackSheetLanguage.text = getString(R.string.pageTranslationDownloadSheetLanguage, deviceLanguages.pairName(pair))
+            binding.languagePackSheetLanguage.text =
+                requireContext().withPairArrowIcon(getString(R.string.pageTranslationDownloadSheetLanguage, deviceLanguages.pairName(pair)))
             binding.languagePackSheetSize.apply {
                 text = sizeBytes?.let { getString(R.string.pageTranslationDownloadSheetSize, Formatter.formatShortFileSize(context, it)) }
                 visibility = if (sizeBytes == null) View.GONE else View.VISIBLE
