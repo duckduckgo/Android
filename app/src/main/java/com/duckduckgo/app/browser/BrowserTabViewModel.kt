@@ -1143,7 +1143,10 @@ class BrowserTabViewModel @Inject constructor(
         openChatRequestsJob = viewModelScope.launch {
             openChatRequestStore.requestsFor(tabId).collectLatest { request ->
                 val outcome = duckChatJSHelper.openChat(request.chatId) { _subscriptionEventDataChannel.send(it) }
-                if (outcome != OpenChatOutcome.OPENED) {
+                if (outcome == OpenChatOutcome.OPENED) {
+                    // No page load may follow (e.g. the chat was already open), so claim the pick's entry point here.
+                    duckAiTabSessionRepository.tryClaimEntryPointSource(tabId, request.fallbackUrl)
+                } else {
                     command.value = NavigationCommand.Navigate(request.fallbackUrl, getUrlHeaders(request.fallbackUrl))
                 }
             }

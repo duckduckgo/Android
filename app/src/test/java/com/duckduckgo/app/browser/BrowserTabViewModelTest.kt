@@ -15463,12 +15463,23 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenOpenChatRequestedForThisTabAndPageOpensItThenThisTabClaimsTheEntryPoint() = runTest {
+        whenever(mockDuckChatJSHelper.openChat(eq("chat-1"), any())).thenReturn(OpenChatOutcome.OPENED)
+
+        openChatRequestStore.request(OpenChatRequest(tabId = "abc", chatId = "chat-1", fallbackUrl = "https://duck.ai/?chatID=chat-1"))
+
+        verify(mockDuckAiTabSessionRepository).tryClaimEntryPointSource("abc", "https://duck.ai/?chatID=chat-1")
+    }
+
+    @Test
     fun whenOpenChatRequestedForThisTabAndPageCannotOpenItThenFallbackUrlLoadsInThisTab() = runTest {
         whenever(mockDuckChatJSHelper.openChat(eq("chat-1"), any())).thenReturn(OpenChatOutcome.NOT_FOUND)
 
         openChatRequestStore.request(OpenChatRequest(tabId = "abc", chatId = "chat-1", fallbackUrl = "https://duck.ai/?chatID=chat-1"))
 
         assertCommandIssued<Navigate> { assertEquals("https://duck.ai/?chatID=chat-1", url) }
+        // The fallback page load claims it.
+        verify(mockDuckAiTabSessionRepository, never()).tryClaimEntryPointSource(any(), any())
     }
 
     @Test

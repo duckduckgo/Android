@@ -43,8 +43,8 @@ class OpenChatRequestStore @Inject constructor() {
     }
 
     /**
-     * Requests for [tabId], each taken exactly once. Held until taken, so a tab that starts
-     * collecting after the request was made (e.g. recreated after process death) still gets it.
+     * Requests for [tabId], each taken exactly once. Held in memory until taken or replaced, so a tab
+     * whose view model starts collecting after the request was made (e.g. recreated on reselect) still gets it.
      */
     fun requestsFor(tabId: String): Flow<OpenChatRequest> =
         pending.filterNotNull().filter { it.tabId == tabId && pending.compareAndSet(it, null) }
