@@ -58,6 +58,9 @@ class PirDevWebViewActivity : DuckDuckGoActivity() {
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
 
+    @Inject
+    lateinit var pirDevVpnBypassCheck: PirDevVpnBypassCheck
+
     private val binding: ActivityPirInternalWebviewBinding by viewBinding()
     private val params: PirDevWebViewScreenParams?
         get() = intent.getActivityParams(PirDevWebViewScreenParams::class.java)
@@ -72,6 +75,7 @@ class PirDevWebViewActivity : DuckDuckGoActivity() {
             is PirDevWebViewScreenParams.PirDevEmailWebViewScreenParams -> runDebugEmail(screenParams)
             is PirDevWebViewScreenParams.PirDevOptOutWebViewScreenParams -> runDebugOptOut(screenParams)
             is PirDevWebViewScreenParams.PirDevScanWebViewScreenParams -> runDebugScan(screenParams)
+            PirDevWebViewScreenParams.PirDevVpnBypassCheckScreenParams -> runVpnBypassCheck()
             null -> finish()
         }
     }
@@ -82,6 +86,7 @@ class PirDevWebViewActivity : DuckDuckGoActivity() {
             is PirDevWebViewScreenParams.PirDevOptOutWebViewScreenParams -> pirOptOut.stop()
             is PirDevWebViewScreenParams.PirDevScanWebViewScreenParams -> pirScan.stop()
             is PirDevWebViewScreenParams.PirDevEmailWebViewScreenParams -> pirEmailConfirmation.stop()
+            PirDevWebViewScreenParams.PirDevVpnBypassCheckScreenParams -> {}
             null -> {}
         }
     }
@@ -128,6 +133,13 @@ class PirDevWebViewActivity : DuckDuckGoActivity() {
         }
     }
 
+    private fun runVpnBypassCheck() {
+        lifecycleScope.launch {
+            val lines = pirDevVpnBypassCheck.run()
+            binding.pirDevWebView.loadDataWithBaseURL(null, "<pre>${lines.joinToString("\n")}</pre>", "text/html", "utf-8", null)
+        }
+    }
+
     private fun configureEdgeToEdgeInsets() {
         edgeToEdgeHandler.applyStatusBarAndHorizontalInsets(binding.root)
         edgeToEdgeHandler.applyNavigationBarInsets(binding.pirDevWebView, drawBehindGestureNav = true)
@@ -147,4 +159,6 @@ sealed interface PirDevWebViewScreenParams : ActivityParams {
     data class PirDevEmailWebViewScreenParams(
         val extractedProfileId: Long,
     ) : PirDevWebViewScreenParams
+
+    data object PirDevVpnBypassCheckScreenParams : PirDevWebViewScreenParams
 }

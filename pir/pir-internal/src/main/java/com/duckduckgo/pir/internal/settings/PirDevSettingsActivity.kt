@@ -118,6 +118,10 @@ class PirDevSettingsActivity : DuckDuckGoActivity() {
             globalActivityStarter.start(this, PirDevEmailScreenNoParams)
         }
 
+        binding.pirVpnBypassCheck.setOnClickListener {
+            globalActivityStarter.start(this, PirDevWebViewScreenParams.PirDevVpnBypassCheckScreenParams)
+        }
+
         binding.viewRunEvents.setOnClickListener {
             globalActivityStarter.start(this, PirEventsResultsScreen)
         }
