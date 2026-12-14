@@ -89,7 +89,6 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
 
     private val responses = mutableListOf<TrackedPendingResponse>()
     private val chatVisibility = DuckAiChatVisibility(duckChat)
-    private var chatIdOnScreen: String? = null
     private var keepAlive = false
 
     init {
@@ -204,9 +203,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     }
 
     private suspend fun cancelNotificationForChatOnScreen() {
-        val chatId = chatVisibility.onScreen()?.chatId
-        if (chatId != null && chatId != chatIdOnScreen) cancelNotification(chatId)
-        chatIdOnScreen = chatId
+        chatVisibility.onScreen()?.chatId?.let { cancelNotification(it) }
     }
 
     private suspend fun cancelNotificationsClearedBy(type: ClearableData) {
@@ -236,7 +233,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private suspend fun browserModeOf(tabId: String): BrowserMode =
         if (fireTabRepository.value.getTab(tabId) != null) BrowserMode.FIRE else BrowserMode.REGULAR
 
-    private suspend fun startResponse(tabId: String, browserMode: BrowserMode): TrackedPendingResponse {
+    private fun startResponse(tabId: String, browserMode: BrowserMode): TrackedPendingResponse {
         // An address-bar prompt is reported on each page load and again when the page picks it up. This deduplicates them.
         responses.firstOrNull {
             it.tabId == tabId && !it.done && !it.chatSwitchedAway && it.awaitingFirstProgressStatus
@@ -256,11 +253,10 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         return response
     }
 
-    private suspend fun reconcileOnScreen() {
+    private fun reconcileOnScreen() {
         val screen = chatVisibility.onScreen()
         for (response in responses.toList()) {
             when (response.updateOnScreen(screen)) {
-                // The notification was already cancelled when its chat came on screen.
                 ScreenChange.ENTERED -> if (response.away) {
                     response.away = false
                     stopWait(response)
@@ -294,7 +290,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         response.wait?.signals?.trySend(signal)
     }
 
-    private suspend fun startPageInitiatedResponse(
+    private fun startPageInitiatedResponse(
         tabId: String,
         status: PendingResponseStatus,
         browserMode: BrowserMode,

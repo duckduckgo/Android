@@ -358,7 +358,7 @@ class DuckAiPendingResponseTrackerImplTest {
         promptInChat()
         switchToOtherSite()
 
-        assertEquals(listOf("cancel A", "await t1 A"), effects)
+        assertEquals(listOf("cancel A", "cancel A", "await t1 A"), effects)
     }
 
     @Test
@@ -368,7 +368,7 @@ class DuckAiPendingResponseTrackerImplTest {
         promptInChat()
         switchToOtherSite()
 
-        assertEquals(listOf("cancel A", "await t1 A"), effects)
+        assertEquals(listOf("cancel A", "cancel A", "await t1 A"), effects)
     }
 
     @Test
@@ -842,15 +842,6 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     @Test
-    fun `when the same chat stays on screen then its notification is cancelled once`() {
-        onChat("t1", "A")
-        testee.onDuckAiPageVisible(tabId = "t1", url = chatUrl("A"))
-        onChat("t1", "A")
-
-        assertEquals(listOf("cancel A"), log)
-    }
-
-    @Test
     fun `when the app reopens on an untracked chat then its notification is cancelled again`() {
         onChat("t1", "A")
         testee.onClose()
@@ -1022,7 +1013,7 @@ class DuckAiPendingResponseTrackerImplTest {
         promptInChat()
         status("ready")
 
-        assertEquals(listOf("cancel A", "keepAlive true", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "cancel A", "keepAlive false"), log)
     }
 
     @Test
