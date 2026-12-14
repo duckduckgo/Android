@@ -25,6 +25,7 @@ import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDirectories
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
 import com.duckduckgo.pagetranslation.impl.offer.Detection
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
 import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import com.duckduckgo.pagetranslation.impl.translatekit.TranslateKitLibrary
@@ -166,6 +167,7 @@ class RealTranslationEngineTest {
 
         assertEquals(BatchTranslation.Translated(listOf("hola [es-en]"), EngineTemperature.Cold), first)
         assertEquals(BatchTranslation.Translated(listOf("hola [es-en]"), EngineTemperature.Warm), again)
+        verify(pixel).enqueueFire(PageTranslationPixelNames.MODEL_LOADED, mapOf("pair" to ES_EN.key, "duration_ms" to "0-250"))
 
         assertEquals(1, library.loadedSpecs.size)
         assertEquals(listOf(false), library.translators.map { it.isClosed })
