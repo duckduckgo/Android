@@ -420,7 +420,7 @@ cmd_install_apk() {
 
 # Read-only: the device, the toolchain, and that the app on it is the build of the current source this tool installed.
 cmd_doctor() {
-  local ok=1 s rec locale; s="$(serial)"
+  local ok=1 s rec locale cli_version; s="$(serial)"
   if "$ADB" devices | grep -q "^$s[[:space:]]*device"; then
     echo "PASS $s online ($(label "$s"))"
     # Proofs and recipes select by English UI text; on another language they would fail checks the app passes.
