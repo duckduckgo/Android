@@ -389,6 +389,12 @@
         "parameters": [
             "appVersion",
             {
+                "key": "reason",
+                "type": "string",
+                "description": "Reason the update failed.",
+                "enum": ["storage", "http", "hash", "other"]
+            },
+            {
                 "key": "pair",
                 "type": "string",
                 "description": "Source and target language codes in the manifest pair ID.",

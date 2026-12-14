@@ -255,7 +255,7 @@ class LanguagePackUpdateWorkerTest {
     @Test
     fun giveUpWithoutFailingTheChainAfterTheLastAttempt() = runTest {
         val exception = IllegalStateException("private", IllegalArgumentException("private"))
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other, exception))
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Hash, exception))
 
         assertEquals(Result.retry(), createWorker(runAttemptCount = 1).doWork())
         verifyNoInteractions(pixel)
@@ -264,7 +264,7 @@ class LanguagePackUpdateWorkerTest {
         assertEquals("2.0", packDirectory.resolve(VERSION_FILE).readText())
         pixel.verifyCountAndDaily(
             "model_update_failed",
-            mapOf("pair" to PAIR.key, "error" to "IllegalStateException", "cause" to "IllegalArgumentException"),
+            mapOf("pair" to PAIR.key, "reason" to "hash", "error" to "IllegalStateException", "cause" to "IllegalArgumentException"),
         )
     }
 
