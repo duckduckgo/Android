@@ -32,15 +32,16 @@ import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyMonitor
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifier
 import com.duckduckgo.duckchat.impl.responseready.PageSignal
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsRemoteSettings
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.duckchat.impl.responseready.WaitResult
 import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -79,6 +80,7 @@ class DuckAiPendingResponseTrackerImplTest {
     private val readyMonitor = FakeReadyMonitor(log)
     private val notifier = FakeNotifier(log)
     private val serviceController = FakeServiceController(log)
+    private val userSettings = FakeUserSettings()
 
     /** [log] without keep-alive changes. */
     private val effects get() = log.filterNot { it.startsWith("keepAlive") }
@@ -87,13 +89,6 @@ class DuckAiPendingResponseTrackerImplTest {
 
     @Before
     fun setup() = runTest {
-        duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = true))
-        duckChatFeature.nativeDuckAiSidebar().setRawStoredState(Toggle.State(enable = true))
-        duckChatFeature.self().setRawStoredState(Toggle.State(enable = true))
-        duckChatFeature.useNativeStorageChatData().setRawStoredState(Toggle.State(enable = true))
-        duckChatFeature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = true))
-        duckChatFeature.duckAiNativeStorage().setRawStoredState(Toggle.State(enable = true))
-        whenever(duckChatFeatureRepository.isDuckChatUserEnabled()).thenReturn(true)
         whenever(duckChatFeatureRepository.isAIChatHistoryEnabled()).thenReturn(true)
         whenever(duckChat.isDuckChatUrl(any())).thenAnswer { invocation ->
             (invocation.arguments[0] as Uri).toString().startsWith(DUCK_AI_URL)
@@ -104,6 +99,7 @@ class DuckAiPendingResponseTrackerImplTest {
             duckChatFeatureRepository = duckChatFeatureRepository,
             fireTabRepository = lazy { fireTabRepository },
             voiceSessionStateManager = voiceSessionStateManager,
+            userSettings = userSettings,
             readyMonitor = readyMonitor,
             notifier = notifier,
             serviceController = serviceController,
@@ -113,6 +109,11 @@ class DuckAiPendingResponseTrackerImplTest {
         )
         testee.onOpen(isFreshLaunch = true)
         testee.onLaunchLandingResolved(tabId = null, url = null)
+        idle()
+    }
+
+    private fun setNotifications(enabled: Boolean) {
+        userSettings.enabled.value = enabled
         idle()
     }
 
@@ -382,37 +383,17 @@ class DuckAiPendingResponseTrackerImplTest {
     // --- Feature gate ---
 
     @Test
-    fun `when native input is disabled then nothing is tracked`() = assertNotTrackedWhen {
-        duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = false))
-    }
-
-    @Test
-    fun `when native sidebar is disabled then nothing is tracked`() = assertNotTrackedWhen {
-        duckChatFeature.nativeDuckAiSidebar().setRawStoredState(Toggle.State(enable = false))
-    }
-
-    @Test
-    fun `when native storage is disabled then nothing is tracked`() = assertNotTrackedWhen {
-        duckChatFeature.useNativeStorageChatData().setRawStoredState(Toggle.State(enable = false))
-    }
-
-    @Test
-    fun `when Duck ai feature is disabled then nothing is tracked`() = assertNotTrackedWhen {
-        duckChatFeature.self().setRawStoredState(Toggle.State(enable = false))
-    }
-
-    @Test
-    fun `when user disabled Duck ai then nothing is tracked`() = assertNotTrackedWhen {
-        runTest { whenever(duckChatFeatureRepository.isDuckChatUserEnabled()).thenReturn(false) }
+    fun `when the setting is unavailable then nothing is tracked`() = assertNotTrackedWhen {
+        userSettings.available = false
     }
 
     @Test
     fun `when the gate turns off mid-response then the response is dropped`() {
         promptInChat()
         status("loading")
-        duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = false))
+        userSettings.available = false
         switchToOtherSite()
-        duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = true))
+        userSettings.available = true
         onChat("t1", "A")
 
         assertEquals(listOf("cancel A", "cancel A"), effects)
@@ -425,9 +406,9 @@ class DuckAiPendingResponseTrackerImplTest {
         switchToOtherSite()
         log.clear()
 
-        duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = false))
+        userSettings.available = false
         status("streaming")
-        duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = true))
+        userSettings.available = true
         onChat("t1", "A")
 
         assertEquals(listOf("cancel A", "wait cancelled t1", "keepAlive false", "cancel A"), log)
@@ -435,9 +416,9 @@ class DuckAiPendingResponseTrackerImplTest {
 
     @Test
     fun `when the chat comes on screen while the gate is off then a prompt after re-enabling starts on screen`() {
-        duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = false))
+        userSettings.available = false
         onChat("t1", "A")
-        duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = true))
+        userSettings.available = true
         testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR)
         status("start_stream:new_prompt")
         switchToOtherSite()
@@ -446,16 +427,6 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     // --- Eligibility ---
-
-    @Test
-    fun `when flag off then left response is not awaited and keep alive stays off`() = assertNotTrackedWhen {
-        duckChatFeature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
-    }
-
-    @Test
-    fun `when native storage off then left response is not awaited`() = assertNotTrackedWhen {
-        duckChatFeature.duckAiNativeStorage().setRawStoredState(Toggle.State(enable = false))
-    }
 
     @Test
     fun `when history off then left response is not awaited`() = assertNotTrackedWhen {
@@ -467,9 +438,72 @@ class DuckAiPendingResponseTrackerImplTest {
         whenever(voiceSessionStateManager.isVoiceSessionActive("t1")).thenReturn(true)
     }
 
+    // --- Notification setting ---
+
+    @Test
+    fun `when the setting is off then leaving starts no wait and keep alive stays off`() {
+        setNotifications(false)
+        promptInChat()
+        status("loading")
+        switchToOtherSite()
+
+        assertEquals(listOf("cancel A"), log)
+    }
+
+    @Test
+    fun `when the setting is off then the response is still tracked and turning it on while away awaits it`() {
+        setNotifications(false)
+        promptInChat()
+        status("loading")
+        switchToOtherSite()
+        log.clear()
+
+        setNotifications(true)
+
+        assertEquals(listOf("keepAlive true", "await t1 A"), log)
+    }
+
+    @Test
+    fun `when the setting turns off while away then the wait stops and keep alive turns off but the response stays tracked`() {
+        promptInChat()
+        status("loading")
+        switchToOtherSite()
+        log.clear()
+
+        setNotifications(false)
+        setNotifications(true)
+
+        assertEquals(listOf("wait cancelled t1", "keepAlive false", "keepAlive true", "await t1 A"), log)
+    }
+
+    @Test
+    fun `when the wait finishes just as the setting turns off then nothing is posted`() {
+        promptInChat()
+        switchToOtherSite()
+
+        userSettings.enabled.value = false
+        readyMonitor.finish(WaitResult.Ready)
+        idle()
+
+        assertTrue(effects.none { it.startsWith("notify") })
+    }
+
+    @Test
+    fun `when the setting turns on after the response finished while away then nothing is awaited`() {
+        setNotifications(false)
+        promptInChat()
+        switchToOtherSite()
+        status("ready")
+        log.clear()
+
+        setNotifications(true)
+
+        assertEquals(emptyList<String>(), log)
+    }
+
     @Test
     fun `when a status arrives while away without a wait then it is not forwarded`() {
-        duckChatFeature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
+        userSettings.available = false
         promptInChat()
         switchToOtherSite()
         status("streaming")
@@ -834,7 +868,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
     @Test
     fun `when an untracked chat comes on screen while tracking is off then its notification is cancelled`() {
-        duckChatFeature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
+        userSettings.available = false
 
         onChat("t1", "A")
 
@@ -877,7 +911,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
     @Test
     fun `when chats are deleted while tracking is off then notifications are still cancelled`() {
-        duckChatFeature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
+        userSettings.available = false
 
         testee.onChatDeleted("A", BrowserMode.REGULAR)
         testee.onAllChatsDeleted(BrowserMode.REGULAR)
@@ -914,7 +948,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
     @Test
     fun `when chats are cleared while tracking is off then notifications are still cancelled`() {
-        duckChatFeature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
+        userSettings.available = false
 
         assertEquals(listOf("cancelAll"), clear(ClearableData.DuckChats.All))
     }
@@ -1000,7 +1034,7 @@ class DuckAiPendingResponseTrackerImplTest {
     fun `when the gate turns off while generating on screen then keep alive off`() {
         promptInChat()
         status("loading")
-        duckChatFeature.nativeChatInput().setRawStoredState(Toggle.State(enable = false))
+        userSettings.available = false
         status("streaming")
 
         assertEquals(listOf("cancel A", "keepAlive true", "keepAlive false"), log)
@@ -1267,6 +1301,18 @@ class DuckAiPendingResponseTrackerImplTest {
                 throw it
             }
             log += entry
+        }
+    }
+
+    private class FakeUserSettings : ResponseReadyNotificationsUserSettings {
+        var available = true
+        override val enabled = MutableStateFlow(true)
+
+        override suspend fun isAvailable(): Boolean = available
+        override suspend fun isEnabled(): Boolean = enabled.value
+        override suspend fun setEnabled(enabled: Boolean): Boolean {
+            this.enabled.value = enabled
+            return enabled
         }
     }
 

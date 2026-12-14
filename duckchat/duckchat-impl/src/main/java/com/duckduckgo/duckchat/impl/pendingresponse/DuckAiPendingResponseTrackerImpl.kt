@@ -39,6 +39,7 @@ import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyMonitor
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifier
 import com.duckduckgo.duckchat.impl.responseready.PageSignal
 import com.duckduckgo.duckchat.impl.responseready.PageSignals
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.duckchat.impl.responseready.WaitResult
 import com.duckduckgo.duckchat.impl.responseready.responseReadyRemoteSettings
 import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
@@ -53,6 +54,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import logcat.logcat
 import javax.inject.Inject
@@ -73,6 +76,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private val duckChatFeatureRepository: DuckChatFeatureRepository,
     @param:FireMode private val fireTabRepository: Lazy<TabRepository>,
     private val voiceSessionStateManager: VoiceSessionStateManager,
+    private val userSettings: ResponseReadyNotificationsUserSettings,
     private val readyMonitor: DuckAiResponseReadyMonitor,
     private val notifier: DuckAiResponseReadyNotifier,
     private val serviceController: DuckAiRespondingServiceController,
@@ -92,6 +96,9 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private var keepAlive = false
 
     init {
+        userSettings.enabled
+            .onEach { channel.send(Action.NotificationsSettingChanged) }
+            .launchIn(coroutineScope)
         coroutineScope.launch {
             for (action in channel) {
                 try {
@@ -187,6 +194,17 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
             is Action.DeletedChats -> abort(responses.deletedBy(action.chatId, action.browserMode))
             is Action.ChatIdFound -> if (action.response.wait === action.wait) action.response.onChatIdFound(action.chatId)
             is Action.WaitFinished -> onWaitFinished(action)
+            is Action.NotificationsSettingChanged -> onNotificationsSettingChanged()
+        }
+    }
+
+    // Responses stay tracked while the setting is off, so turning it on while one is away still notifies about it.
+    private fun onNotificationsSettingChanged() {
+        for (response in responses) {
+            when {
+                !notifies(response) -> stopWait(response)
+                response.away && !response.done && response.wait == null -> startWait(response)
+            }
         }
     }
 
@@ -306,7 +324,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
 
     private fun leave(response: TrackedPendingResponse) {
         response.away = true
-        if (response.canNotify) startWait(response)
+        if (notifies(response)) startWait(response)
     }
 
     private fun startWait(response: TrackedPendingResponse) {
@@ -340,6 +358,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     }
 
     private suspend fun notifyReady(response: TrackedPendingResponse) {
+        if (!notifies(response)) return
         val chatId = response.chatId
         if (chatId == null) {
             logcat(tag = TAG) { "Duck.ai response ready before its chat ID was known; not notifying" }
@@ -357,11 +376,11 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
 
     private suspend fun cancelNotification(response: TrackedPendingResponse) {
         val chatId = response.chatId
-        if (response.canNotify && chatId != null) cancelNotification(chatId)
+        if (notifies(response) && chatId != null) cancelNotification(chatId)
     }
 
     private fun updateKeepAlive() {
-        val enabled = responses.any { it.wait != null || (it.canNotify && !it.done && !it.away) }
+        val enabled = responses.any { it.wait != null || (notifies(it) && !it.done && !it.away) }
         if (enabled == keepAlive) return
         keepAlive = enabled
         serviceController.setKeepAliveOnLeave(enabled)
@@ -376,18 +395,12 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         }
     }
 
-    // Toggles are read directly, not through RealDuckChat's caches, which can lag behind a remote config change.
-    private suspend fun isTrackingEnabled(): Boolean {
-        val feature = duckChatFeature.value
-        return feature.self().isEnabled() &&
-            feature.nativeChatInput().isEnabled() &&
-            feature.nativeDuckAiSidebar().isEnabled() &&
-            feature.useNativeStorageChatData().isEnabled() &&
-            feature.duckAiNativeStorage().isEnabled() &&
-            duckChatFeatureRepository.isDuckChatUserEnabled() &&
-            duckChatFeatureRepository.isAIChatHistoryEnabled() &&
-            feature.responseReadyNotifications().isEnabled()
-    }
+    // The notification setting is not part of it: responses are tracked while it is off, so it can be turned on for one already away.
+    private suspend fun isTrackingEnabled(): Boolean =
+        userSettings.isAvailable() && duckChatFeatureRepository.isAIChatHistoryEnabled()
+
+    // Read live, not from the change action, so a wait that finishes just after the user turned the setting off doesn't notify.
+    private fun notifies(response: TrackedPendingResponse): Boolean = response.canNotify && userSettings.enabled.value
 
     private fun canNotify(tabId: String, browserMode: BrowserMode): Boolean {
         return browserMode == BrowserMode.REGULAR &&
@@ -407,12 +420,16 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
 
         class ChatIdFound(val response: TrackedPendingResponse, val wait: Wait, val chatId: String) : Action()
         class WaitFinished(val response: TrackedPendingResponse, val wait: Wait, val result: WaitResult) : Action()
+        data object NotificationsSettingChanged : Action()
     }
 
     private class TrackedPendingResponse(
         tabId: String,
         browserMode: BrowserMode,
-        /** Whether a ready notification applies to it, read once when it starts. Keeps the app alive while it generates on screen. */
+        /**
+         * Whether a ready notification can apply to it, read once when it starts. The user's notification setting is checked on top of
+         * it whenever it is used. Keeps the app alive while it generates on screen.
+         */
         val canNotify: Boolean,
     ) : PendingResponse(tabId, browserMode) {
         /** True from when the user leaves it while generating until they are back on its chat. */

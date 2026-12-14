@@ -94,6 +94,10 @@ interface DuckChatFeatureRepository {
 
     suspend fun isAIChatHistoryEnabled(): Boolean
 
+    suspend fun setResponseNotificationsUserEnabled(enabled: Boolean)
+
+    suspend fun isResponseNotificationsUserEnabled(): Boolean
+
     suspend fun setChatSuggestionsUserSetting(enabled: Boolean)
 
     suspend fun setDefaultTogglePosition(position: String)
@@ -209,6 +213,12 @@ class RealDuckChatFeatureRepository @Inject constructor(
     }
 
     override suspend fun isAIChatHistoryEnabled(): Boolean = duckChatDataStore.isAIChatHistoryEnabled()
+
+    override suspend fun setResponseNotificationsUserEnabled(enabled: Boolean) {
+        duckChatDataStore.setResponseNotificationsUserEnabled(enabled)
+    }
+
+    override suspend fun isResponseNotificationsUserEnabled(): Boolean = duckChatDataStore.isResponseNotificationsUserEnabled()
 
     override suspend fun setChatSuggestionsUserSetting(enabled: Boolean) {
         duckChatDataStore.setChatSuggestionsUserSetting(enabled)

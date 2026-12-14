@@ -35,6 +35,7 @@ import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Key
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_AI_INPUT_SCREEN_EVER_ENABLED
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_AI_INPUT_SCREEN_USER_SETTING
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_AI_LAST_USED_TOGGLE_POSITION
+import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_AI_RESPONSE_NOTIFICATIONS_USER_ENABLED
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_AI_TERMS_ACCEPTED
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_CHAT_BACKGROUND_TIMESTAMP
 import com.duckduckgo.duckchat.impl.store.SharedPreferencesDuckChatDataStore.Keys.DUCK_CHAT_HISTORY_ENABLED
@@ -133,6 +134,10 @@ interface DuckChatDataStore {
 
     suspend fun isAIChatHistoryEnabled(): Boolean
 
+    suspend fun setResponseNotificationsUserEnabled(enabled: Boolean)
+
+    suspend fun isResponseNotificationsUserEnabled(): Boolean
+
     suspend fun isAutomaticPageContextAttachmentEnabled(): Boolean
 
     suspend fun setChatSuggestionsUserSetting(enabled: Boolean)
@@ -208,6 +213,7 @@ class SharedPreferencesDuckChatDataStore @Inject constructor(
         val DUCK_CHAT_SESSION_DELTA_TIMESTAMP = longPreferencesKey(name = "DUCK_CHAT_SESSION_DELTA_TIMESTAMP")
         val DUCK_CHAT_BACKGROUND_TIMESTAMP = longPreferencesKey(name = "DUCK_CHAT_BACKGROUND_TIMESTAMP")
         val DUCK_CHAT_HISTORY_ENABLED = booleanPreferencesKey(name = "DUCK_CHAT_HISTORY_ENABLED")
+        val DUCK_AI_RESPONSE_NOTIFICATIONS_USER_ENABLED = booleanPreferencesKey(name = "DUCK_AI_RESPONSE_NOTIFICATIONS_USER_ENABLED")
         val DUCK_AI_AUTOMATIC_CONTEXT_ATTACHMENT = booleanPreferencesKey(name = "DUCK_AI_AUTOMATIC_CONTEXT_ATTACHMENT")
         val DUCK_AI_CHAT_SUGGESTIONS_USER_SETTING = booleanPreferencesKey(name = "DUCK_AI_CHAT_SUGGESTIONS_USER_SETTING")
         val DUCK_AI_TERMS_ACCEPTED = booleanPreferencesKey(name = "DUCK_AI_TERMS_ACCEPTED")
@@ -445,6 +451,13 @@ class SharedPreferencesDuckChatDataStore @Inject constructor(
     }
 
     override suspend fun isAIChatHistoryEnabled(): Boolean = store.data.firstOrNull()?.let { it[DUCK_CHAT_HISTORY_ENABLED] } ?: false
+
+    override suspend fun setResponseNotificationsUserEnabled(enabled: Boolean) {
+        store.edit { prefs -> prefs[DUCK_AI_RESPONSE_NOTIFICATIONS_USER_ENABLED] = enabled }
+    }
+
+    override suspend fun isResponseNotificationsUserEnabled(): Boolean =
+        store.data.firstOrNull()?.let { it[DUCK_AI_RESPONSE_NOTIFICATIONS_USER_ENABLED] } ?: false
 
     override suspend fun isAutomaticPageContextAttachmentEnabled() =
         store.data.firstOrNull()?.let { it[DUCK_AI_AUTOMATIC_CONTEXT_ATTACHMENT] } ?: false
