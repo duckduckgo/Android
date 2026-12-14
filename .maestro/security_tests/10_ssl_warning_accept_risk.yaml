@@ -1,0 +1,26 @@
+appId: com.duckduckgo.mobile.android
+androidWebViewHierarchy: devtools
+name: "SecurityTest: Accept Risk loads a site with an expired certificate"
+tags:
+    - securityTest
+---
+- retry:
+      maxRetries: 3
+      commands:
+            - launchApp:
+                clearState: true
+            - runFlow: ../shared/skip_all_onboarding.yaml
+            - tapOn:
+                id: "omnibarTextInput|inputField"
+            - inputText: "https://expired.badssl.com/"
+            - pressKey: Enter
+            - extendedWaitUntil:
+                visible: "Warning: This site may be.insecure"
+                timeout: 20000
+            - tapOn: "Advanced"
+            - tapOn: "Accept Risk and Visit.Site"
+            # The page body, not a blank page: the omnibar text has no whitespace, the page heading breaks the line after "expired."
+            - extendedWaitUntil:
+                visible: "expired\\.\\s+badssl\\.com"
+                timeout: 15000
+            - assertNotVisible: "Warning: This site may be.insecure"
