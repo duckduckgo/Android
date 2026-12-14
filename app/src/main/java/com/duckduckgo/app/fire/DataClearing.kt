@@ -100,7 +100,9 @@ class DataClearing @Inject constructor(
         val clearDataResult = when (browserMode) {
             BrowserMode.REGULAR -> {
                 val visitedSites = tabVisitedSitesRepository.getVisitedSites(tabId)
-                clearDataAction.clearDataForSpecificDomains(visitedSites)
+                clearDataAction.clearDataForSpecificDomains(visitedSites).also {
+                    dataClearingTrigger.clearData(setOf(ClearableData.Tabs.SingleForMode(tabId, BrowserMode.REGULAR)))
+                }
             }
             BrowserMode.FIRE -> {
                 dataClearingTrigger.clearData(setOf(ClearableData.BrowserData.SingleForMode(tabId, BrowserMode.FIRE)))
@@ -310,7 +312,12 @@ class DataClearing @Inject constructor(
         val shouldClearDuckAiChats = FireClearOption.DUCKAI_CHATS in options &&
             duckAiFeatureState.showClearDuckAIChatHistory.value
 
-        if (shouldClearTabs) clearDataAction.clearTabsOnly()
+        if (shouldClearTabs) {
+            clearDataAction.clearTabsOnly()
+
+            // the legacy path clears the tabs itself, so plugins keeping their own state of Regular tabs are only told about it
+            dataClearingTrigger.clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
+        }
         if (shouldClearData) clearDataAction.clearBrowserDataOnly(shouldFireDataClearPixel)
         if (shouldClearDuckAiChats) {
             clearDataAction.clearDuckAiChatsOnly()
