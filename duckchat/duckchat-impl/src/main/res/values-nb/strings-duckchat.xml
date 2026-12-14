@@ -310,10 +310,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Fjern fil</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Du kan bare legge ved %1$d filer per samtale.</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Filen overskrider maksimal størrelse på %1$d MB.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">En av de vedlagte filene har flere sider enn vi støtter. Last opp filer med maksimalt %1$d sider.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">De vedlagte filene overskrider den totale størrelsesgrensen på %1$d MB.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Du kan bare legge til %1$d filer per samtale.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Filen er for stor. Maksimal filstørrelse er %1$d MB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">En av filene som er lagt til, har flere sider enn vi støtter. Legg til filer med maksimalt %1$d sider.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">Filene som er lagt til, overskrider den totale størrelsesgrensen på %1$d MB.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Denne siden kan ikke leses. Prøv å legge den til igjen.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Last opp en fil</string>
 
     <!-- Options button -->
