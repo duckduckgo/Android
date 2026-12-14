@@ -26,6 +26,7 @@ import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.pdfviewer.api.PdfViewer
 import com.duckduckgo.privacy.config.api.PrivacyConfigCallbackPlugin
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
@@ -47,6 +48,7 @@ class PdfHandlerComponentToggler @Inject constructor(
     private val context: Context,
     private val androidBrowserConfigFeature: AndroidBrowserConfigFeature,
     private val appBuildConfig: AppBuildConfig,
+    private val pdfViewer: PdfViewer,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatchers: DispatcherProvider,
 ) : MainProcessLifecycleObserver, PrivacyConfigCallbackPlugin {
@@ -60,8 +62,7 @@ class PdfHandlerComponentToggler @Inject constructor(
     }
 
     internal fun sync() {
-        val shouldEnable = appBuildConfig.sdkInt >= 31 &&
-            androidBrowserConfigFeature.externalPdfHandler().isEnabled()
+        val shouldEnable = pdfViewer.isAvailable() && androidBrowserConfigFeature.externalPdfHandler().isEnabled()
         context.packageManager.setComponentEnabledSetting(
             ComponentName(appBuildConfig.applicationId, PDF_HANDLER_ALIAS),
             if (shouldEnable) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,

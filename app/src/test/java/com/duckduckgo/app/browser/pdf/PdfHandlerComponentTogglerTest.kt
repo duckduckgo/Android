@@ -24,6 +24,7 @@ import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.feature.toggles.AndroidBrowserConfigFeature
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.Toggle
+import com.duckduckgo.pdfviewer.api.PdfViewer
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -48,6 +49,7 @@ class PdfHandlerComponentTogglerTest {
     private val androidBrowserConfigFeature: AndroidBrowserConfigFeature = mock()
     private val externalPdfHandlerToggle: Toggle = mock()
     private val appBuildConfig: AppBuildConfig = mock()
+    private val pdfViewer: PdfViewer = mock()
 
     private val appId = "com.duckduckgo.mobile.android"
 
@@ -64,14 +66,15 @@ class PdfHandlerComponentTogglerTest {
             context = context,
             androidBrowserConfigFeature = androidBrowserConfigFeature,
             appBuildConfig = appBuildConfig,
+            pdfViewer = pdfViewer,
             appCoroutineScope = coroutineTestRule.testScope,
             dispatchers = coroutineTestRule.testDispatcherProvider,
         )
     }
 
     @Test
-    fun `when sdk is 31 and externalPdfHandler is on then enables alias`() {
-        whenever(appBuildConfig.sdkInt).thenReturn(31)
+    fun `when pdf viewer is available and externalPdfHandler is on then enables alias`() {
+        whenever(pdfViewer.isAvailable()).thenReturn(true)
 
         testee.sync()
 
@@ -86,8 +89,8 @@ class PdfHandlerComponentTogglerTest {
     }
 
     @Test
-    fun `when sdk is 30 and externalPdfHandler is on then disables alias`() {
-        whenever(appBuildConfig.sdkInt).thenReturn(30)
+    fun `when pdf viewer is unavailable and externalPdfHandler is on then disables alias`() {
+        whenever(pdfViewer.isAvailable()).thenReturn(false)
 
         testee.sync()
 
@@ -102,8 +105,8 @@ class PdfHandlerComponentTogglerTest {
     }
 
     @Test
-    fun `when sdk is 33 and externalPdfHandler is off then disables alias`() {
-        whenever(appBuildConfig.sdkInt).thenReturn(33)
+    fun `when pdf viewer is available and externalPdfHandler is off then disables alias`() {
+        whenever(pdfViewer.isAvailable()).thenReturn(true)
         whenever(externalPdfHandlerToggle.isEnabled()).thenReturn(false)
 
         testee.sync()
