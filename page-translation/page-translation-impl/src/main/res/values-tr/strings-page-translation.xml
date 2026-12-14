@@ -20,6 +20,7 @@
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Çeviri</string>
     <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo, sayfaları cihazında birkaç dilde gizliliğini koruyarak çevirir. Çeviriler her zaman doğru olmayabilir.</string>
+    <string name="pageTranslationSettingsDescription">DuckDuckGo, sayfaları cihazında birkaç dilde gizliliğini koruyarak çevirir.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Sayfaların Çevrilmesini Sor</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Dil Paketleri</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Henüz indirilen dil paketi yok</string>
