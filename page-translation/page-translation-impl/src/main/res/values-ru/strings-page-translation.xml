@@ -20,6 +20,7 @@
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Перевод</string>
     <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo конфиденциально переводит страницы на вашем устройстве на несколько языков. Переводы не всегда бывают точными.</string>
+    <string name="pageTranslationSettingsDescription">DuckDuckGo конфиденциально переводит страницы на твоём устройстве на несколько языков.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Предлагать перевод страниц</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Языковые пакеты</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Пока языковые пакеты не загружены</string>
@@ -35,6 +36,9 @@
     <string name="pageTranslationProgressDownloadingSubtitle" instruction="Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. First placeholder is the languages, second is the size of the download">%1$s, %2$s</string>
     <string name="pageTranslationProgressTranslatingTitle">Перевод страницы…</string>
     <string name="pageTranslationProgressTranslatedTitle">Страница переведена</string>
+    <string name="pageTranslationDownloadSheetTitle" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Загрузить языковой пакет?</string>
+    <string name="pageTranslationDownloadSheetDescription" instruction="Explains the language pack download; the language is named on the line below">Эта разовая загрузка позволит конфиденциально переводить страницы на твоём устройстве.</string>
+    <string name="pageTranslationDownloadSheetPageLanguage" instruction="Language of the language pack, shown above its size. Placeholder is the page&apos;s language, e.g. Spanish">Язык: %1$s</string>
 
     <!-- Language pack download sheet -->
     <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Загрузить языковой пакет?</string>
