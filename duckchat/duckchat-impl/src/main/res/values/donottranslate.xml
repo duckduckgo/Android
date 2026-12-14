@@ -106,4 +106,9 @@
 
     <!-- Default model nudge footer -->
     <string name="duckChatDefaultModelNudgeFooterMessage">You can change your default model for all new chats in <annotation type="settings_link">Settings</annotation>.</string>
+
+    <!-- Response-ready notifications setting -->
+    <string name="duckAiResponseNotificationsSettingTitle">Duck.ai Notifications</string>
+    <string name="duckAiResponseNotificationsSettingDescription">Get notified when Duck.ai finishes a response while you’re away.</string>
+    <string name="duckAiResponseNotificationsSettingRequiresHistoryDescription">Get notified when Duck.ai finishes a response while you’re away. <annotation type="history_link">Requires Chat History to be on.</annotation></string>
 </resources>

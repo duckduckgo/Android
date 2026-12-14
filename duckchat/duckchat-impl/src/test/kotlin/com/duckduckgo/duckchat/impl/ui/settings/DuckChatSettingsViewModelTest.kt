@@ -29,6 +29,8 @@ import com.duckduckgo.duckchat.impl.metric.nativeinput.discovery.InputScreenDisc
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelParameters
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.duckchat.impl.store.DefaultTogglePosition
 import com.duckduckgo.duckchat.impl.subscriptiononboarding.experiment.SubscriptionOnboardingExperimentMetrics
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.LaunchFeedback
@@ -46,6 +48,7 @@ import com.duckduckgo.settings.api.SearchAssistVisibility
 import com.duckduckgo.settings.api.SerpSettingsDataProvider
 import com.duckduckgo.settings.api.SettingsPageFeature
 import junit.framework.TestCase.assertEquals
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
@@ -54,6 +57,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -75,6 +79,11 @@ class DuckChatSettingsViewModelTest {
     private val serpSettingsDataProvider: SerpSettingsDataProvider = mock()
     private val subscriptionOnboardingExperimentMetrics: SubscriptionOnboardingExperimentMetrics = mock()
     private val browserToolsFeature = FakeFeatureToggleFactory.create(AiChatBrowserToolsFeature::class.java)
+    private val historyEnabled = MutableStateFlow(true)
+    private val duckChatFeatureRepository: DuckChatFeatureRepository = mock {
+        on { observeAIChatHistoryEnabled() } doReturn historyEnabled
+    }
+    private val responseNotificationsUserSettings = FakeResponseNotificationsUserSettings()
 
     @Before
     fun setUp() =
@@ -102,6 +111,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
         }
 
@@ -185,6 +196,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -209,6 +222,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -233,6 +248,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -257,6 +274,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -281,6 +300,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -305,6 +326,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -330,6 +353,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -356,6 +381,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -423,6 +450,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.duckChatSearchAISettingsClicked()
@@ -523,6 +552,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -547,6 +578,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -569,6 +602,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -594,6 +629,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -619,6 +656,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -689,6 +728,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -755,6 +796,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -814,6 +857,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -888,6 +933,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -938,6 +985,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -966,6 +1015,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -994,6 +1045,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1022,6 +1075,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1046,6 +1101,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1069,6 +1126,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1130,6 +1189,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1153,6 +1214,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1179,6 +1242,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1205,6 +1270,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1230,6 +1297,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1255,6 +1324,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1280,6 +1351,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1305,6 +1378,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1330,6 +1405,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1353,6 +1430,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1443,6 +1522,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1470,6 +1551,8 @@ class DuckChatSettingsViewModelTest {
                 serpSettingsDataProvider = serpSettingsDataProvider,
                 subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
                 browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
             )
 
             testee.viewState.test {
@@ -1484,4 +1567,141 @@ class DuckChatSettingsViewModelTest {
                 }
             }
         }
+
+    // --- Response notifications ---
+
+    @Test
+    fun `when response notifications available and history on then the toggle row shows the setting`() =
+        runTest {
+            responseNotificationsUserSettings.enabled.value = true
+
+            testee.viewState.test {
+                val state = expectMostRecentItem()
+                assertEquals(DuckChatSettingsViewModel.ResponseNotificationsRow.TOGGLE, state.responseNotificationsRow)
+                assertTrue(state.isResponseNotificationsEnabled)
+            }
+        }
+
+    @Test
+    fun `when history off then the requires history row shows unchecked`() =
+        runTest {
+            responseNotificationsUserSettings.enabled.value = true
+            historyEnabled.value = false
+
+            testee.viewState.test {
+                val state = expectMostRecentItem()
+                assertEquals(DuckChatSettingsViewModel.ResponseNotificationsRow.REQUIRES_HISTORY, state.responseNotificationsRow)
+                assertFalse(state.isResponseNotificationsEnabled)
+            }
+        }
+
+    @Test
+    fun `when response notifications unavailable then no row shows`() =
+        runTest {
+            responseNotificationsUserSettings.available = false
+
+            testee.viewState.test {
+                assertEquals(DuckChatSettingsViewModel.ResponseNotificationsRow.HIDDEN, expectMostRecentItem().responseNotificationsRow)
+            }
+        }
+
+    @Test
+    fun `when Duck ai disabled by the user then no response notifications row shows`() =
+        runTest {
+            whenever(duckChat.observeEnableDuckChatUserSetting()).thenReturn(flowOf(false))
+            testee = DuckChatSettingsViewModel(
+                duckChatActivityParams = DuckChatSettingsNoParams,
+                duckChat = duckChat,
+                pixel = mockPixel,
+                inputScreenDiscoveryFunnel = mockInputScreenDiscoveryFunnel,
+                settingsPageFeature = settingsPageFeature,
+                duckChatPixels = mockDuckChatPixels,
+                dispatcherProvider = coroutineRule.testDispatcherProvider,
+                duckChatFeature = duckChatFeature,
+                serpSettingsDataProvider = serpSettingsDataProvider,
+                subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
+                browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
+            )
+
+            testee.viewState.test {
+                assertEquals(DuckChatSettingsViewModel.ResponseNotificationsRow.HIDDEN, expectMostRecentItem().responseNotificationsRow)
+            }
+        }
+
+    @Test
+    fun `when Duck ai is turned on on this screen then the response notifications row appears`() =
+        runTest {
+            val duckChatUserEnabled = MutableStateFlow(false)
+            whenever(duckChat.observeEnableDuckChatUserSetting()).thenReturn(duckChatUserEnabled)
+            responseNotificationsUserSettings.available = false
+            testee = DuckChatSettingsViewModel(
+                duckChatActivityParams = DuckChatSettingsNoParams,
+                duckChat = duckChat,
+                pixel = mockPixel,
+                inputScreenDiscoveryFunnel = mockInputScreenDiscoveryFunnel,
+                settingsPageFeature = settingsPageFeature,
+                duckChatPixels = mockDuckChatPixels,
+                dispatcherProvider = coroutineRule.testDispatcherProvider,
+                duckChatFeature = duckChatFeature,
+                serpSettingsDataProvider = serpSettingsDataProvider,
+                subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
+                browserToolsFeature = browserToolsFeature,
+                duckChatFeatureRepository = duckChatFeatureRepository,
+                responseNotificationsUserSettings = responseNotificationsUserSettings,
+            )
+
+            testee.viewState.test {
+                assertEquals(DuckChatSettingsViewModel.ResponseNotificationsRow.HIDDEN, expectMostRecentItem().responseNotificationsRow)
+
+                responseNotificationsUserSettings.available = true
+                duckChatUserEnabled.value = true
+
+                assertEquals(DuckChatSettingsViewModel.ResponseNotificationsRow.TOGGLE, expectMostRecentItem().responseNotificationsRow)
+            }
+        }
+
+    @Test
+    fun `when response notifications toggled then the switch shows what the setting reports`() =
+        runTest {
+            responseNotificationsUserSettings.setEnabledResult = false
+
+            testee.commands.test {
+                testee.onResponseNotificationsToggled(true)
+
+                assertEquals(DuckChatSettingsViewModel.Command.ShowResponseNotificationsEnabled(false), awaitItem())
+            }
+            assertEquals(listOf(true), responseNotificationsUserSettings.setEnabledCalls)
+        }
+
+    @Test
+    fun `when resumed then the response notifications setting is re-read`() =
+        runTest {
+            testee.onResume()
+
+            assertEquals(1, responseNotificationsUserSettings.isEnabledCalls)
+        }
+
+    private class FakeResponseNotificationsUserSettings : ResponseReadyNotificationsUserSettings {
+        var available = true
+        var setEnabledResult: Boolean? = null
+        val setEnabledCalls = mutableListOf<Boolean>()
+        var isEnabledCalls = 0
+        override val enabled = MutableStateFlow(false)
+
+        override suspend fun isAvailable(): Boolean = available
+
+        override suspend fun isEnabled(): Boolean {
+            isEnabledCalls++
+            return enabled.value
+        }
+
+        override suspend fun setEnabled(enabled: Boolean): Boolean {
+            setEnabledCalls += enabled
+            val result = setEnabledResult ?: enabled
+            this.enabled.value = result
+            return result
+        }
+    }
 }

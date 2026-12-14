@@ -191,6 +191,24 @@
         app:secondaryText="@string/duckAIContextualAutomaticContextMessage"
         app:showSwitch="true" />
 
+    <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+        android:id="@+id/duckAiResponseNotifications"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:primaryText="@string/duckAiResponseNotificationsSettingTitle"
+        app:secondaryText="@string/duckAiResponseNotificationsSettingDescription"
+        app:showSwitch="true" />
+
+    <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+        android:id="@+id/duckAiResponseNotificationsRequiresHistory"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:primaryText="@string/duckAiResponseNotificationsSettingTitle"
+        app:secondaryText="@string/duckAiResponseNotificationsSettingRequiresHistoryDescription"
+        app:showSwitch="true" />
+
     <com.duckduckgo.common.ui.view.divider.HorizontalDivider
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

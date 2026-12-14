@@ -94,6 +94,8 @@ interface DuckChatFeatureRepository {
 
     suspend fun isAIChatHistoryEnabled(): Boolean
 
+    fun observeAIChatHistoryEnabled(): Flow<Boolean>
+
     suspend fun setResponseNotificationsUserEnabled(enabled: Boolean)
 
     suspend fun isResponseNotificationsUserEnabled(): Boolean
@@ -213,6 +215,8 @@ class RealDuckChatFeatureRepository @Inject constructor(
     }
 
     override suspend fun isAIChatHistoryEnabled(): Boolean = duckChatDataStore.isAIChatHistoryEnabled()
+
+    override fun observeAIChatHistoryEnabled(): Flow<Boolean> = duckChatDataStore.observeAIChatHistoryEnabled()
 
     override suspend fun setResponseNotificationsUserEnabled(enabled: Boolean) {
         duckChatDataStore.setResponseNotificationsUserEnabled(enabled)

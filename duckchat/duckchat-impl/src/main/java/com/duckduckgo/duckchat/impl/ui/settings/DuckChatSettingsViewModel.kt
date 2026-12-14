@@ -32,6 +32,8 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelParameters
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.fireCountAndDaily
+import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.duckchat.impl.store.DefaultTogglePosition
 import com.duckduckgo.duckchat.impl.subscriptiononboarding.experiment.SubscriptionOnboardingExperimentMetrics
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.OpenLink
@@ -71,6 +73,8 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
     private val serpSettingsDataProvider: SerpSettingsDataProvider,
     private val subscriptionOnboardingExperimentMetrics: SubscriptionOnboardingExperimentMetrics,
     private val browserToolsFeature: AiChatBrowserToolsFeature,
+    private val duckChatFeatureRepository: DuckChatFeatureRepository,
+    private val responseNotificationsUserSettings: ResponseReadyNotificationsUserSettings,
 ) : ViewModel() {
     private val commandChannel = Channel<Command>(capacity = 1, onBufferOverflow = DROP_OLDEST)
     val commands = commandChannel.receiveAsFlow()
@@ -91,6 +95,22 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         val hideAiGeneratedImages: HideAiGeneratedImages = HideAiGeneratedImages.OFF,
         val isUseWithoutAiActionEnabled: Boolean = true,
         val isDuckAiWebSettingsVisible: Boolean = false,
+        val responseNotificationsRow: ResponseNotificationsRow = ResponseNotificationsRow.HIDDEN,
+        val isResponseNotificationsEnabled: Boolean = false,
+    )
+
+    enum class ResponseNotificationsRow {
+        HIDDEN,
+        TOGGLE,
+
+        /** Chat History is off, so the setting can't be turned on. Tapping the row opens the Duck.ai settings where history lives. */
+        REQUIRES_HISTORY,
+    }
+
+    private data class ResponseNotificationsState(
+        val isAvailable: Boolean,
+        val isHistoryEnabled: Boolean,
+        val isEnabled: Boolean,
     )
 
     private data class FeatureState(
@@ -98,6 +118,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         val isCosmeticInputScreenEnabled: Boolean?,
         val isInputScreenEnabled: Boolean,
         val isAutomaticContextEnabled: Boolean,
+        val responseNotifications: ResponseNotificationsState,
     )
 
     private data class FeatureVisibility(
@@ -111,14 +132,30 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
             duckChat.observeCosmeticInputScreenUserSettingEnabled(),
             duckChat.observeInputScreenUserSettingEnabled(),
             duckChat.observeAutomaticContextAttachmentUserSettingEnabled(),
-        ) { isDuckChatUserEnabled, cosmeticInputScreenEnabled, isInputScreenEnabled, isAutomaticPageContextEnabled ->
+            observeResponseNotifications(),
+        ) { isDuckChatUserEnabled, cosmeticInputScreenEnabled, isInputScreenEnabled, isAutomaticPageContextEnabled, responseNotifications ->
             FeatureState(
                 isDuckChatUserEnabled = isDuckChatUserEnabled,
                 isCosmeticInputScreenEnabled = cosmeticInputScreenEnabled,
                 isInputScreenEnabled = isInputScreenEnabled,
                 isAutomaticContextEnabled = isAutomaticPageContextEnabled,
+                responseNotifications = responseNotifications,
             )
         }
+
+    private fun observeResponseNotifications() =
+        // Duck.ai being turned on or off is part of the setting's availability, so it re-reads it.
+        combine(
+            duckChat.observeEnableDuckChatUserSetting(),
+            duckChatFeatureRepository.observeAIChatHistoryEnabled(),
+            responseNotificationsUserSettings.enabled,
+        ) { _, isHistoryEnabled, isEnabled ->
+            ResponseNotificationsState(
+                isAvailable = responseNotificationsUserSettings.isAvailable(),
+                isHistoryEnabled = isHistoryEnabled,
+                isEnabled = isEnabled,
+            )
+        }.flowOn(dispatcherProvider.io())
 
     private val featureVisibility =
         flow {
@@ -162,6 +199,8 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
                 hideAiGeneratedImages = hideAiGeneratedImages,
                 isUseWithoutAiActionEnabled = !isAlreadyWithoutAi,
                 isDuckAiWebSettingsVisible = isDuckChatUserEnabled,
+                responseNotificationsRow = featureState.responseNotifications.toRow(isDuckChatUserEnabled),
+                isResponseNotificationsEnabled = featureState.responseNotifications.run { isHistoryEnabled && isEnabled },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ViewState())
 
@@ -194,6 +233,27 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         ) : Command()
 
         data class OpenDuckAiWebSettings(val url: String) : Command()
+
+        /** The switch shows what the setting reports, which may differ from what the user tapped. */
+        data class ShowResponseNotificationsEnabled(val enabled: Boolean) : Command()
+    }
+
+    private fun ResponseNotificationsState.toRow(isDuckChatUserEnabled: Boolean): ResponseNotificationsRow = when {
+        !isDuckChatUserEnabled || !isAvailable -> ResponseNotificationsRow.HIDDEN
+        isHistoryEnabled -> ResponseNotificationsRow.TOGGLE
+        else -> ResponseNotificationsRow.REQUIRES_HISTORY
+    }
+
+    // The app's notification permission may have changed in system settings while this screen was in the background.
+    fun onResume() {
+        viewModelScope.launch { responseNotificationsUserSettings.isEnabled() }
+    }
+
+    fun onResponseNotificationsToggled(checked: Boolean) {
+        viewModelScope.launch {
+            val enabled = responseNotificationsUserSettings.setEnabled(checked)
+            commandChannel.send(Command.ShowResponseNotificationsEnabled(enabled))
+        }
     }
 
     fun onDuckChatUserEnabledToggled(checked: Boolean) {

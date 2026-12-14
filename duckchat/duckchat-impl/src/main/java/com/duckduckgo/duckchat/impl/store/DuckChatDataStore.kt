@@ -134,6 +134,8 @@ interface DuckChatDataStore {
 
     suspend fun isAIChatHistoryEnabled(): Boolean
 
+    fun observeAIChatHistoryEnabled(): Flow<Boolean>
+
     suspend fun setResponseNotificationsUserEnabled(enabled: Boolean)
 
     suspend fun isResponseNotificationsUserEnabled(): Boolean
@@ -309,6 +311,12 @@ class SharedPreferencesDuckChatDataStore @Inject constructor(
             .distinctUntilChanged()
             .stateIn(appCoroutineScope, SharingStarted.Eagerly, null)
 
+    private val aiChatHistoryEnabled: StateFlow<Boolean> =
+        store.data
+            .map { prefs -> prefs[DUCK_CHAT_HISTORY_ENABLED] ?: false }
+            .distinctUntilChanged()
+            .stateIn(appCoroutineScope, SharingStarted.Eagerly, false)
+
     private val chatSuggestionsUserSettingEnabled: StateFlow<Boolean> =
         store.data
             .map { prefs -> prefs[DUCK_AI_CHAT_SUGGESTIONS_USER_SETTING] ?: true }
@@ -451,6 +459,8 @@ class SharedPreferencesDuckChatDataStore @Inject constructor(
     }
 
     override suspend fun isAIChatHistoryEnabled(): Boolean = store.data.firstOrNull()?.let { it[DUCK_CHAT_HISTORY_ENABLED] } ?: false
+
+    override fun observeAIChatHistoryEnabled(): Flow<Boolean> = aiChatHistoryEnabled
 
     override suspend fun setResponseNotificationsUserEnabled(enabled: Boolean) {
         store.edit { prefs -> prefs[DUCK_AI_RESPONSE_NOTIFICATIONS_USER_ENABLED] = enabled }
