@@ -1044,4 +1044,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Sertifikatet for denne serveren er ugyldig. Det kan være du er koblet til en server som utgir seg for å være <b>%1$s</b>, noe som kan sette din konfidensielle informasjon i fare.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Mente du <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Det tar for lang tid å laste inn denne siden.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Legg til en snarvei til annonsefri YouTube</string>
+    <string name="youTubeShortcutPromptDescription">Snarveien vår på startskjermen sender deg direkte til YouTube, som du kan se på i DuckDuckGo uten annonser.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Legg til en snarvei på startskjermen</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Nei takk</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Er du lei av annonser på YouTube?</string>
+    <string name="youTubeShortcutNotificationDescription">Legg til en snarvei på startskjermen i DuckDuckGo for å se på YouTube uten annonser.</string>
 </resources>
