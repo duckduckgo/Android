@@ -74,6 +74,20 @@ class PdfViewerActivityTest {
         verify(activity, never()).startActivities(any<Array<Intent>>(), anyOrNull<Bundle>())
     }
 
+    @Test
+    fun `when opened in app then up finishes without starting the browser`() {
+        val globalActivityStarter: GlobalActivityStarter = mock()
+        val activity: PdfViewerActivity = mock(defaultAnswer = CALLS_REAL_METHODS)
+        activity.globalActivityStarter = globalActivityStarter
+        PdfViewerActivity::class.java.getDeclaredField("source").apply { isAccessible = true }.set(activity, PdfViewerSource.IN_APP)
+        doNothing().whenever(activity).finish()
+
+        activity.onSupportNavigateUp()
+
+        verify(globalActivityStarter, never()).startIntent(any(), any<GlobalActivityStarter.ActivityParams>())
+        verify(activity).finish()
+    }
+
     private fun intentWithParams(params: PdfViewerActivityParams): Intent =
         Intent().putExtra("ACTIVITY_SERIALIZABLE_PARAMETERS_ARG", params)
 }

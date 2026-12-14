@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.pdfviewer.api.PdfViewerSource
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -90,5 +91,15 @@ class RealPdfViewerTest {
         whenever(appBuildConfig.sdkInt).thenReturn(31)
 
         assertTrue(testee.createFragment(fileUri) is DdgPdfViewerFragment)
+    }
+
+    @Test
+    fun `when on Android 12 then the fragment renders the given file as an in-app open`() {
+        whenever(appBuildConfig.sdkInt).thenReturn(31)
+
+        val arguments = testee.createFragment(fileUri).requireArguments()
+
+        assertEquals(fileUri.toString(), arguments.getString("file_uri"))
+        assertFalse(arguments.getBoolean("external_open"))
     }
 }
