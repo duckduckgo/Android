@@ -1062,4 +1062,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Šī servera sertifikāts ir nederīgs. Tu, iespējams, veido savienojumu ar serveri, kas izliekas par <b>%1$s</b> un var pakļaut riskam tavu konfidenciālo informāciju.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Vai domāji <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Šīs lapas ielāde aizņem pārāk ilgu laiku.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Pievieno saīsni uz YouTube bez reklāmām</string>
+    <string name="youTubeShortcutPromptDescription">Mūsu sākuma ekrāna saīsne tevi uzreiz aizvedīs uz YouTube, lai skatītos bez reklāmām pārlūkprogrammā DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Pievienot saīsni sākuma ekrānam</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Nē, paldies</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Apnikušas YouTube reklāmas?</string>
+    <string name="youTubeShortcutNotificationDescription">Pievieno sākuma ekrānam saīsni, lai skatītos YouTube bez reklāmām pārlūkprogrammā DuckDuckGo.</string>
 </resources>
