@@ -24,6 +24,8 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
 import com.duckduckgo.duckchat.impl.DuckChatConstants
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
+import com.duckduckgo.duckchat.impl.responseready.ResponseNotificationsStateChangedPlugin
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.js.messaging.api.JsMessage
 import com.duckduckgo.js.messaging.api.JsMessageCallback
 import com.duckduckgo.js.messaging.api.JsMessageHandler
@@ -39,6 +41,7 @@ import javax.inject.Inject
 class SetAIChatHistoryEnabledHandler @Inject constructor(
     private val duckChatFeatureRepository: DuckChatFeatureRepository,
     private val duckAiHostProvider: DuckAiHostProvider,
+    private val responseNotificationsUserSettings: ResponseReadyNotificationsUserSettings,
     private val dispatchers: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ContentScopeJsMessageHandlersPlugin {
@@ -65,7 +68,14 @@ class SetAIChatHistoryEnabledHandler @Inject constructor(
                 logcat { "DuckChat-Sync: ${jsMessage.method} processing with enabled=$enabled" }
 
                 appCoroutineScope.launch(dispatchers.io()) {
+                    val wasEnabled = duckChatFeatureRepository.isAIChatHistoryEnabled()
                     duckChatFeatureRepository.setAIChatHistoryEnabled(enabled)
+                    // The page sends its value on every load, so only a real change turns the notification setting off.
+                    // The page keeps showing its last notification value while history is off, so it is told right away.
+                    if (wasEnabled && !enabled) {
+                        responseNotificationsUserSettings.setEnabled(false)
+                        jsMessaging.sendSubscriptionEvent(ResponseNotificationsStateChangedPlugin.eventData(enabled = false))
+                    }
                 }
             }
 

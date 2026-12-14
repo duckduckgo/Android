@@ -56,4 +56,6 @@ class FakeJsMessaging : JsMessaging {
     fun getLastResponse(): JsCallbackData? = _responses.lastOrNull()
 
     fun getResponseCount(): Int = _responses.size
+
+    fun getSubscriptionEvents(): List<SubscriptionEventData> = _subscriptionEvents.toList()
 }
