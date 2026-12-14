@@ -192,7 +192,7 @@ class TabTranslationEventOrderTest {
         fun report(state: SessionState) = onStateChanged(state)
 
         fun fail(hasAppliedUnits: Boolean) {
-            onFailed(TranslationFailure(PAIR, hasAppliedUnits))
+            onFailed(TranslationFailure(PAIR, hasAppliedUnits, TranslationFailureStage.Translate))
             onStateChanged(SessionState.Translated)
         }
     }

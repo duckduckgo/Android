@@ -32,7 +32,6 @@ import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDownloadWorker.Companion.PAIR_KEY
-import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackFetcher.FetchResult
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifest.TranslationModel
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
@@ -83,9 +82,18 @@ class LanguagePackUpdateWorkerTest {
         }
         whenever(fetcher.fetch(any(), any(), any(), any())).doSuspendableAnswer {
             it.getArgument<File>(2).apply { mkdirs() }.resolve(VERSION_FILE).writeText(NEW_MODEL.version)
-            FetchResult.SUCCESS
+            PackTransferResult.Success
         }
-        whenever(installer.install(any(), any(), any(), any())).doSuspendableAnswer { it.getArgument<suspend () -> Boolean>(3).invoke() }
+        whenever(installer.install(any(), any(), any(), any())).doSuspendableAnswer {
+            if (it.getArgument<suspend () -> Boolean>(
+                    3,
+                ).invoke()
+            ) {
+                PackTransferResult.Success
+            } else {
+                PackTransferResult.Failed(PackTransferResult.Reason.Other)
+            }
+        }
         packDirectory.apply { mkdirs() }.resolve(VERSION_FILE).writeText("2.0")
     }
 
@@ -139,7 +147,7 @@ class LanguagePackUpdateWorkerTest {
     @Test
     fun keepTheInstalledPackWhenTheNewPackCannotBeMovedIntoPlace() = runTest {
         // no staging directory to rename into place
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.SUCCESS)
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Success)
 
         assertEquals(Result.retry(), createWorker().doWork())
 
@@ -215,7 +223,7 @@ class LanguagePackUpdateWorkerTest {
 
     @Test
     fun keepTheInstalledPackAndRetryWhenTheDownloadFails() = runTest {
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.FAILURE)
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other))
 
         assertEquals(Result.retry(), createWorker().doWork())
 
@@ -224,7 +232,7 @@ class LanguagePackUpdateWorkerTest {
 
     @Test
     fun keepTheInstalledPackAndRetryWhenTheInstallFails() = runTest {
-        whenever(installer.install(any(), any(), any(), any())).thenReturn(false)
+        whenever(installer.install(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other))
 
         assertEquals(Result.retry(), createWorker().doWork())
 
@@ -242,7 +250,7 @@ class LanguagePackUpdateWorkerTest {
 
     @Test
     fun giveUpWithoutFailingTheChainAfterTheLastAttempt() = runTest {
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(FetchResult.FAILURE)
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other))
 
         assertEquals(Result.success(), createWorker(runAttemptCount = 2).doWork())
     }

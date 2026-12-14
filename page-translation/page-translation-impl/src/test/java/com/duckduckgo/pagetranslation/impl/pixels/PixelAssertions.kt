@@ -23,11 +23,11 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 
 fun Pixel.verifyCountAndDaily(name: String, parameters: Map<String, String> = emptyMap()) {
-    verify(this).fire("m_page_translation_${name}_c", parameters)
-    verify(this).fire("m_page_translation_${name}_d", parameters, type = Pixel.PixelType.Daily())
+    verify(this).enqueueFire("m_page_translation_${name}_c", parameters)
+    verify(this).enqueueFire("m_page_translation_${name}_d", parameters, type = Pixel.PixelType.Daily())
 }
 
 fun Pixel.verifyDailyOnly(name: String, tag: String, parameters: Map<String, String> = emptyMap()) {
-    verify(this, never()).fire(eq("m_page_translation_${name}_c"), any(), any(), any())
-    verify(this).fire("m_page_translation_${name}_d", parameters, type = Pixel.PixelType.Daily("m_page_translation_${name}_d$tag"))
+    verify(this, never()).enqueueFire(eq("m_page_translation_${name}_c"), any(), any(), any())
+    verify(this).enqueueFire("m_page_translation_${name}_d", parameters, type = Pixel.PixelType.Daily("m_page_translation_${name}_d$tag"))
 }
