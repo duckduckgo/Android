@@ -108,6 +108,7 @@ class BrowserAutoCompleteSuggestionsAdapterTest {
         assertEquals(0f, row.fullColourLogo.alpha)
 
         adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 4))
+        adapter.onViewRecycled(holder)
         adapter.onBindViewHolder(holder, duckAiPosition())
 
         assertTrue(row.fullColourLogo.isVisible)
@@ -129,6 +130,21 @@ class BrowserAutoCompleteSuggestionsAdapterTest {
         adapter.onBindViewHolder(holder, duckAiPosition())
 
         assertEquals(1f, DuckAiRow(holder.itemView).fullColourLogo.alpha)
+    }
+
+    @Test
+    fun whenRecycledRowIsReusedForMoreRowsThenOneColourLogoSnapsIn() {
+        adapter.setAskDuckAiHighlightEnabled(true)
+        adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 4))
+        val holder = adapter.onCreateViewHolder(parent, BrowserAutoCompleteSuggestionsAdapter.Type.DUCK_AI_PROMPT_TYPE)
+        adapter.onBindViewHolder(holder, duckAiPosition())
+        adapter.updateData("", emptyList())
+        adapter.onViewRecycled(holder)
+
+        adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 6))
+        adapter.onBindViewHolder(holder, duckAiPosition())
+
+        assertEquals(0f, DuckAiRow(holder.itemView).fullColourLogo.alpha)
     }
 
     @Test

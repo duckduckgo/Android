@@ -255,6 +255,7 @@ class DividerViewHolderFactory : SuggestionViewHolderFactory {
 
 class DuckAIPromptSuggestionViewHolderFactory internal constructor(
     private val rowStyle: () -> DuckAiPromptRowStyle,
+    private val previousRowStyle: () -> DuckAiPromptRowStyle?,
 ) : SuggestionViewHolderFactory {
     override fun onCreateViewHolder(parent: ViewGroup): AutoCompleteViewHolder {
         val inflater = LayoutInflater.from(parent.context)
@@ -274,6 +275,7 @@ class DuckAIPromptSuggestionViewHolderFactory internal constructor(
         viewHolder.bind(
             suggestion as AutoCompleteSuggestion.AutoCompleteDuckAIPrompt,
             rowStyle(),
+            previousRowStyle(),
             immediateSearchClickListener,
         )
     }
@@ -428,12 +430,12 @@ sealed class AutoCompleteViewHolder(
     class DuckAIPromptViewHolder(
         val binding: ItemAutocompleteDuckaiSuggestionBinding,
     ) : AutoCompleteViewHolder(binding.root) {
-        private var shownStyle: DuckAiPromptRowStyle? = null
         private var logoFade: Animator? = null
 
         internal fun bind(
             item: AutoCompleteSuggestion.AutoCompleteDuckAIPrompt,
             style: DuckAiPromptRowStyle,
+            previousStyle: DuckAiPromptRowStyle?,
             itemClickListener: (AutoCompleteSuggestion) -> Unit,
         ) = with(binding) {
             logoFade?.cancel()
@@ -454,10 +456,9 @@ sealed class AutoCompleteViewHolder(
                     title.setText(R.string.autocompleteDuckAiPrompt)
                     message.text = item.phrase
                     message.setTextColorStateList(TextType.Primary)
-                    showFullColourLogo(fullColour = style == DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO)
+                    showFullColourLogo(fullColour = style == DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO, previousStyle)
                 }
             }
-            shownStyle = style
 
             root.setOnClickListener { itemClickListener(item) }
         }
@@ -465,13 +466,15 @@ sealed class AutoCompleteViewHolder(
         fun onRecycled() {
             logoFade?.cancel()
             logoFade = null
-            shownStyle = null
         }
 
-        private fun showFullColourLogo(fullColour: Boolean) {
+        private fun showFullColourLogo(
+            fullColour: Boolean,
+            previousStyle: DuckAiPromptRowStyle?,
+        ) {
             val logo = binding.duckAILogoFullColour
             val targetAlpha = if (fullColour) 1f else 0f
-            val wasAskFirst = shownStyle == DuckAiPromptRowStyle.ASK_FIRST || shownStyle == DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO
+            val wasAskFirst = previousStyle == DuckAiPromptRowStyle.ASK_FIRST || previousStyle == DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO
             // Fade only while the row stays on screen in the Ask Duck.ai layout; a fresh or restyled row snaps.
             if (wasAskFirst && logo.alpha != targetAlpha) {
                 logoFade = ObjectAnimator.ofFloat(logo, View.ALPHA, targetAlpha).apply {

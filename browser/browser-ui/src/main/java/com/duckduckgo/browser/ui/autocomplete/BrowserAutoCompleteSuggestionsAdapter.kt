@@ -63,12 +63,13 @@ class BrowserAutoCompleteSuggestionsAdapter(
             Type.DEFAULT_TYPE to DefaultSuggestionViewHolderFactory(omnibarType),
             Type.SWITCH_TO_TAB_TYPE to SwitchToTabSuggestionViewHolderFactory(),
             Type.DIVIDER_TYPE to DividerViewHolderFactory(),
-            Type.DUCK_AI_PROMPT_TYPE to DuckAIPromptSuggestionViewHolderFactory(::duckAiPromptRowStyle),
+            Type.DUCK_AI_PROMPT_TYPE to DuckAIPromptSuggestionViewHolderFactory(::duckAiPromptRowStyle) { previousDuckAiRowStyle },
             Type.DEVICE_APP to DeviceAppSuggestionViewHolderFactory(),
         )
 
     private var phrase = ""
     private var isAskDuckAiHighlightEnabled = false
+    private var previousDuckAiRowStyle: DuckAiPromptRowStyle? = null
     private var items: List<AutoCompleteItem> = emptyList()
 
     override fun onCreateViewHolder(
@@ -166,6 +167,7 @@ class BrowserAutoCompleteSuggestionsAdapter(
         newSuggestions: List<AutoCompleteSuggestion>,
     ) {
         if (phrase == newPhrase && getSuggestions() == newSuggestions) return
+        previousDuckAiRowStyle = if (getSuggestions().any { it is AutoCompleteSuggestion.AutoCompleteDuckAIPrompt }) duckAiPromptRowStyle() else null
         phrase = newPhrase
         items = createItemsWithDividers(newSuggestions)
         notifyDataSetChanged()
