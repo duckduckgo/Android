@@ -20,6 +20,7 @@ import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.slice.Slice
 import android.content.Context
+import android.graphics.BlendMode
 import android.graphics.drawable.Icon
 import android.service.autofill.InlinePresentation
 import android.view.View
@@ -31,10 +32,12 @@ import androidx.autofill.inline.UiVersions
 import androidx.autofill.inline.v1.InlineSuggestionUi
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.autofill.impl.R
+import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import javax.inject.Inject
+import com.duckduckgo.mobile.android.R as CommonR
 
 interface AutofillServiceViewProvider {
     fun createFormPresentation(
@@ -58,6 +61,7 @@ interface AutofillServiceViewProvider {
 @ContributesBinding(AppScope::class)
 class RealAutofillServiceViewProvider @Inject constructor(
     private val appBuildConfig: AppBuildConfig,
+    private val appBrandDesignUpdateToggles: AppBrandDesignUpdateToggles,
 ) : AutofillServiceViewProvider {
 
     override fun createFormPresentation(
@@ -108,11 +112,16 @@ class RealAutofillServiceViewProvider @Inject constructor(
         suggestionSubtitle: String,
         icon: Int,
     ): Slice {
+        val startIcon = if (appBrandDesignUpdateToggles.daxLogo().isEnabled()) {
+            Icon.createWithResource(context, CommonR.drawable.ic_dax_icon).setTintBlendMode(BlendMode.DST)
+        } else {
+            Icon.createWithResource(context, icon)
+        }
         val slice = InlineSuggestionUi.newContentBuilder(
             pendingIntent,
         ).setTitle(suggestionTitle)
             .setSubtitle(suggestionSubtitle)
-            .setStartIcon(Icon.createWithResource(context, icon))
+            .setStartIcon(startIcon)
             .build().slice
         return slice
     }
