@@ -23,6 +23,7 @@ import androidx.browser.customtabs.CustomTabsService
 import androidx.browser.customtabs.CustomTabsSessionToken
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.di.android.AndroidInjection
+import com.duckduckgo.di.android.HasInjector
 import com.duckduckgo.di.scopes.ServiceScope
 import logcat.logcat
 import javax.inject.Inject
@@ -35,7 +36,9 @@ class DuckDuckGoCustomTabService : CustomTabsService() {
 
     override fun onCreate() {
         super.onCreate()
-        AndroidInjection.inject(this)
+        if (application is HasInjector) {
+            AndroidInjection.inject(this)
+        }
     }
 
     override fun warmup(flags: Long): Boolean {
@@ -47,6 +50,7 @@ class DuckDuckGoCustomTabService : CustomTabsService() {
         val uid = Binder.getCallingUid()
         val packageName = packageManager.getPackagesForUid(uid)?.singleOrNull()
         logcat { "newSession called with sessionToken=$sessionToken; uid=$uid and packageName=$packageName" }
+        if (!::sessionRegistry.isInitialized) return false
         if (packageName != null) {
             sessionRegistry.recordSession(sessionToken, packageName)
         }
@@ -55,7 +59,9 @@ class DuckDuckGoCustomTabService : CustomTabsService() {
 
     override fun cleanUpSession(sessionToken: CustomTabsSessionToken): Boolean {
         logcat { "cleanUpSession called with sessionToken=$sessionToken" }
-        sessionRegistry.clearSession(sessionToken)
+        if (::sessionRegistry.isInitialized) {
+            sessionRegistry.clearSession(sessionToken)
+        }
         return super.cleanUpSession(sessionToken)
     }
 
