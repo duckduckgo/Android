@@ -993,7 +993,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Επιλέξτε μια ΤΝ για να τη δοκιμάσετε πρώτοι</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">Με το Duck.ai, μπορείτε να αλλάξετε ανά πάσα στιγμή.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Θέλετε να ανοίγουν οι νέες καρτέλες με συνομιλία ΤΝ;</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Μπορείτε να μεταβείτε στην Αναζήτηση με ένα πάτημα</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Μπορείς να μεταβείς στην Αναζήτηση με ένα πάτημα.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Αρχίστε μια ιδιωτική συνομιλία με τεχνητή νοημοσύνη με το Duck.ai ή αλλάξτε στην Αναζήτηση για προστατευμένη περιήγηση.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Βρίσκεστε στο σωστό μέρος!<br/>Οι λειτουργίες ΤΝ είναι απενεργοποιημένες.]]></string>
