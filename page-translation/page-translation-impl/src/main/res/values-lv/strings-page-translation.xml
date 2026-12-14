@@ -19,6 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Tulkojumi</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo privāti tulko lapas tavā ierīcē dažās valodās. Tulkojumi var ne vienmēr būt precīzi.</string>
     <string name="pageTranslationSettingsDescription">DuckDuckGo privāti tulko lapas tavā ierīcē dažās valodās.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Jautāt, vai tulkot lapas</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Valodu pakotnes</string>
@@ -54,6 +55,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Mēģināt vēlreiz</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Nepietiek vietas. Atbrīvo vietu un mēģini vēlreiz.</string>
     <string name="pageTranslationLanguagePackOffline">Pieslēdzies internetam, lai lejupielādētu valodas pakotni</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Lapu neizdevās iztulkot</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Lapu neizdevās iztulkot pilnībā</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Valodu pakotņu lejupielāde</string>

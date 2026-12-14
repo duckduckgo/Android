@@ -19,6 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Tõlked</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo tõlgib sinu seadmes lehti privaatselt mõnes keeles. Tõlked ei pruugi alati täpsed olla.</string>
     <string name="pageTranslationSettingsDescription">DuckDuckGo tõlgib sinu seadmes lehti privaatselt mõnes keeles.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Küsi, kas lehti tõlkida</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Keelepaketid</string>
@@ -54,6 +55,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Proovi uuesti</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Ei ole piisavalt ruumi. Vabasta ruumi ja proovi uuesti.</string>
     <string name="pageTranslationLanguagePackOffline">Lae keelepakett alla veebist</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Lehte ei saanud tõlkida</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Lehte ei saanud täielikult tõlkida</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Keelepaketi allalaadimised</string>

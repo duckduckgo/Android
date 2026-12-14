@@ -19,6 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Übersetzungen</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo übersetzt Seiten auf deinem Gerät in einigen Sprachen, ohne deine Privatsphäre zu beeinträchtigen. Übersetzungen sind möglicherweise nicht immer korrekt.</string>
     <string name="pageTranslationSettingsDescription">DuckDuckGo übersetzt Seiten auf deinem Gerät in einigen Sprachen, ohne deine Privatsphäre zu beeinträchtigen.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Übersetzung von Seiten anbieten</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Sprachpakete</string>
@@ -54,6 +55,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Erneut versuchen</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Nicht genug Speicherplatz. Gib Speicherplatz frei und versuche es erneut.</string>
     <string name="pageTranslationLanguagePackOffline">Gehe online, um das Sprachpaket herunterzuladen</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Seite konnte nicht übersetzt werden</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Seite konnte nicht vollständig übersetzt werden</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Sprachpaket-Downloads</string>

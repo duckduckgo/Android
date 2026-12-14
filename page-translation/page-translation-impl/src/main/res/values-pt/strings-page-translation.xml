@@ -19,6 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Traduções</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">O DuckDuckGo traduz páginas de forma privada no teu dispositivo em alguns idiomas. As traduções podem nem sempre ser precisas.</string>
     <string name="pageTranslationSettingsDescription">O DuckDuckGo traduz páginas de forma privada no teu dispositivo em alguns idiomas.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Perguntar se queres traduzir páginas</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Pacotes de idiomas</string>
@@ -54,6 +55,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Tentar novamente</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Armazenamento insuficiente. Liberta espaço e tenta novamente.</string>
     <string name="pageTranslationLanguagePackOffline">Liga-te à Internet para transferires o pacote de idiomas</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Não foi possível traduzir a página</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Não foi possível traduzir a página por completo</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Transferências de pacotes de idiomas</string>

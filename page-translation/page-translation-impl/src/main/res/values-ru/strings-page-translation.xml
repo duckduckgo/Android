@@ -19,6 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Перевод</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo конфиденциально переводит страницы на вашем устройстве на несколько языков. Переводы не всегда бывают точными.</string>
     <string name="pageTranslationSettingsDescription">DuckDuckGo конфиденциально переводит страницы на твоём устройстве на несколько языков.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Предлагать перевод страниц</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Языковые пакеты</string>
@@ -54,6 +55,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Повторить попытку</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Недостаточно места. Освободи место и попробуй снова.</string>
     <string name="pageTranslationLanguagePackOffline">Подключись к интернету, чтобы загрузить языковой пакет</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Не удалось перевести страницу</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Не удалось полностью перевести страницу</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Загрузка языковых пакетов</string>

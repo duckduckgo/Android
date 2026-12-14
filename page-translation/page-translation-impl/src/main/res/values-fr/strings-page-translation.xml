@@ -19,6 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Traduction</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo traduit en toute confidentialité les pages de votre appareil en plusieurs langues. Les traductions ne sont pas toujours exactes.</string>
     <string name="pageTranslationSettingsDescription">DuckDuckGo traduit les pages en toute confidentialité sur ton appareil dans quelques langues.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Demander la traduction des pages</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Packs linguistiques</string>
@@ -54,6 +55,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Réessayer</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Pas assez d’espace de stockage. Libère de l’espace et réessaie.</string>
     <string name="pageTranslationLanguagePackOffline">Connecte-toi à Internet pour télécharger le pack linguistique</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Impossible de traduire la page</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">La page n’a pas pu être entièrement traduite</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Téléchargements de packs linguistiques</string>

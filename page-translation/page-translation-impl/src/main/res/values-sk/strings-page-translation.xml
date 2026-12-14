@@ -19,6 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Preklady</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo súkromne prekladá stránky priamo v tvojom zariadení do niekoľkých jazykov. Preklady nemusia byť vždy presné.</string>
     <string name="pageTranslationSettingsDescription">DuckDuckGo súkromne prekladá stránky priamo v tvojom zariadení do niekoľkých jazykov.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Pýtať sa na preklad stránok</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Jazykové balíky</string>
@@ -54,6 +55,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Opakovanie</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Nedostatok úložného priestoru. Uvoľni miesto a skús to znova.</string>
     <string name="pageTranslationLanguagePackOffline">Pripoj sa na internet a stiahni jazykový balík</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Stránku sa nepodarilo preložiť</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Stránku sa nepodarilo úplne preložiť</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Sťahovanie jazykových balíkov</string>

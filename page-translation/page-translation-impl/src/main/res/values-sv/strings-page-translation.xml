@@ -19,6 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Översättningar</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo översätter sidor på ett fåtal språk direkt på din enhet utan att äventyra din integritet. Översättningarna är inte nödvändigtvis alltid korrekta.</string>
     <string name="pageTranslationSettingsDescription">DuckDuckGo översätter sidor på enheten privat på några språk.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Fråga om sidor ska översättas</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Språkpaket</string>
@@ -54,6 +55,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Försök igen</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Inte tillräckligt med lagringsutrymme. Frigör utrymme och försök igen.</string>
     <string name="pageTranslationLanguagePackOffline">Anslut till internet för att ladda ner språkpaketet</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Det gick inte att översätta sidan</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Sidan kunde inte översättas helt</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Nedladdningar av språkpaket</string>

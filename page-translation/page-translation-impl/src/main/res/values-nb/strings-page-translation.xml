@@ -19,6 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Oversettelser</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo oversetter sider på noen få språk, privat på enheten din. Oversettelser er ikke alltid nøyaktige.</string>
     <string name="pageTranslationSettingsDescription">DuckDuckGo oversetter sider privat på enheten din på noen få språk.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Spør om å få oversatt sider</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Språkpakker</string>
@@ -54,6 +55,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Prøv igjen</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Ikke nok lagringsplass. Frigjør plass og prøv igjen.</string>
     <string name="pageTranslationLanguagePackOffline">Gå på nettet for å laste ned språkpakken</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Siden kunne ikke oversettes</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Siden kunne ikke oversettes fullstendig</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Nedlastinger av språkpakker</string>

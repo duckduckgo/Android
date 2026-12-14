@@ -19,6 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Fordítások</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">A DuckDuckGo privát módon, az eszközödön fordítja le az oldalakat néhány nyelvre. Előfordulhat, hogy a fordítások nem mindig pontosak.</string>
     <string name="pageTranslationSettingsDescription">A DuckDuckGo az eszközödön privát módon fordítja le az oldalakat néhány nyelvre.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Rákérdezés az oldalak lefordítására</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Nyelvi csomagok</string>
@@ -54,6 +55,8 @@
     <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Újrapróbálkozás</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Nincs elég tárhely. Szabadíts fel helyet, majd próbálkozz újra.</string>
     <string name="pageTranslationLanguagePackOffline">A nyelvi csomag letöltéséhez csatlakozás az internetre</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Nem sikerült lefordítani az oldalt</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Az oldalt nem sikerült teljesen lefordítani</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Nyelvi csomagok letöltése</string>
