@@ -19,7 +19,7 @@
 <resources>
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Tõlked</string>
-    <string name="pageTranslationSettingsDescription">DuckDuckGo tõlgib sinu seadmes lehti privaatselt mõnes keeles.</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo tõlgib sinu seadmes lehti privaatselt mõnes keeles. Tõlked ei pruugi alati täpsed olla.</string>
     <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Küsi, kas lehti tõlkida</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Keelepaketid</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Ühtegi keelepaketti pole veel alla laaditud</string>
@@ -44,16 +44,18 @@
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Laadi alla ja tõlgi</string>
 
     <!-- Browser menu -->
-    <string name="pageTranslationMenuTranslatePageLanguage" instruction="Browser menu item that translates the current web page, e.g. Translate Page (English). Placeholder is the language it will be translated to, shown on its own so its form never has to change">Tõlgi leht (%1$s)</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Tõlgi leht</string>
     <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Tõlkimine</string>
     <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Kuva algne leht</string>
 
     <!-- Snackbars -->
     <string name="pageTranslationLanguagePackDeleted">Keelepakett kustutatud</string>
     <string name="pageTranslationLanguagePackDownloadFailed">Keelepaketti ei saanud alla laadida</string>
-    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Proovi uuesti</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Proovi uuesti</string>
     <string name="pageTranslationLanguagePackNotEnoughStorage">Ei ole piisavalt ruumi. Vabasta ruumi ja proovi uuesti.</string>
     <string name="pageTranslationLanguagePackOffline">Lae keelepakett alla veebist</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Lehte ei saanud tõlkida</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Lehte ei saanud täielikult tõlkida</string>
 
     <!-- Download notification -->
     <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Keelepaketi allalaadimised</string>
