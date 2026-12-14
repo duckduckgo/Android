@@ -47,7 +47,7 @@ class RealDocumentSamplerTest {
         val script = argumentCaptor<String>()
         val callback = argumentCaptor<ValueCallback<String>>()
         verify(webView).evaluateJavascript(script.capture(), callback.capture())
-        assertTrue(script.firstValue.contains(".slice(0, 4)"))
+        assertTrue(script.firstValue.contains(".slice(0, 16)"))
 
         callback.firstValue.onReceiveValue("""{"timeOrigin":1,"text":"Hola mundo"}""")
 
@@ -70,6 +70,22 @@ class RealDocumentSamplerTest {
     @Test
     fun capATextThePageReturnedLongerThanAsked() {
         assertEquals(4_096, parse("""{"timeOrigin":1,"text":"${"a".repeat(5_000)}"}""")?.text?.length)
+    }
+
+    @Test
+    fun sampleTheSentencesOfAPageThatOpensWithShortLines() {
+        val names = List(100) { "Felis catus domesticus Goldfuss, 1809 [1]" }.joinToString("\\n")
+        val sentence = "Le chat domestique est un petit mammifère carnivore de la famille des félidés, très répandu."
+        val sentences = List(3) { sentence }.joinToString("\\n")
+
+        assertEquals(List(3) { sentence }.joinToString("\n"), parse("""{"timeOrigin":1,"text":"$names\n$sentences"}""")?.text)
+    }
+
+    @Test
+    fun sampleThePageAsItIsWhenItHasTooFewSentences() {
+        val text = "Inicio\\nNoticias\\nEl tiempo hoy en Madrid: soleado con algunas nubes por la tarde y viento flojo del oeste."
+
+        assertEquals(text.replace("\\n", "\n"), parse("""{"timeOrigin":1,"text":"$text"}""")?.text)
     }
 
     @Test
