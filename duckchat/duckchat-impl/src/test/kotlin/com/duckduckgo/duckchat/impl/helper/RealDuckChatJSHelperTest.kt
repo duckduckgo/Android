@@ -75,9 +75,11 @@ import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.js.messaging.api.JsCallbackData
+import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.duckduckgo.subscriptions.api.Subscriptions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
@@ -3021,6 +3023,88 @@ class RealDuckChatJSHelperTest {
 
         assertEquals("submitNewChatAction", result.subscriptionName)
         assertEquals(DUCK_CHAT_FEATURE_NAME, result.featureName)
+    }
+
+    @Test
+    fun whenOpenChatThenPushesSubmitOpenChatActionWithChatId() = runTest {
+        val pushed = mutableListOf<SubscriptionEventData>()
+
+        val outcome = async { testee.openChat("abc") { pushed += it } }
+        runCurrent()
+
+        assertEquals(1, pushed.size)
+        assertEquals(DUCK_CHAT_FEATURE_NAME, pushed.single().featureName)
+        assertEquals("submitOpenChatAction", pushed.single().subscriptionName)
+        assertEquals("""{"chatId":"abc"}""", pushed.single().params.toString())
+        outcome.cancel()
+    }
+
+    @Test
+    fun whenPageRepliesForTheChatThenOpenChatReturnsItsStatus() = runTest {
+        val expected = mapOf(
+            "opened" to OpenChatOutcome.OPENED,
+            "notFound" to OpenChatOutcome.NOT_FOUND,
+            "failed" to OpenChatOutcome.FAILED,
+            "somethingNew" to OpenChatOutcome.FAILED,
+        )
+        expected.forEach { (status, outcome) ->
+            val result = async { testee.openChat("abc") { } }
+            runCurrent()
+
+            replyOpenChatActionHandled(chatId = "abc", status = status)
+
+            assertEquals(status, outcome, result.await())
+        }
+    }
+
+    @Test
+    fun whenPageRepliesForAnotherChatThenOpenChatTimesOutWithNoOutcome() = runTest {
+        val result = async { testee.openChat("abc") { } }
+        runCurrent()
+
+        replyOpenChatActionHandled(chatId = "other", status = "opened")
+        advanceTimeBy(RealDuckChatJSHelper.OPEN_CHAT_REPLY_TIMEOUT_MS + 1)
+
+        assertTrue(result.isCompleted)
+        assertNull(result.await())
+    }
+
+    @Test
+    fun whenPageDoesNotReplyWithinTimeoutThenOpenChatReturnsNoOutcome() = runTest {
+        val result = async { testee.openChat("abc") { } }
+
+        advanceTimeBy(RealDuckChatJSHelper.OPEN_CHAT_REPLY_TIMEOUT_MS - 1)
+        assertFalse(result.isCompleted)
+        advanceTimeBy(2)
+
+        assertTrue(result.isCompleted)
+        assertNull(result.await())
+    }
+
+    @Test
+    fun whenNewerOpenChatStartsThenOlderReturnsNoOutcomeAndReplyResolvesNewer() = runTest {
+        val older = async { testee.openChat("abc") { } }
+        runCurrent()
+        val newer = async { testee.openChat("def") { } }
+        runCurrent()
+
+        assertTrue(older.isCompleted)
+        assertNull(older.await())
+
+        replyOpenChatActionHandled(chatId = "abc", status = "opened")
+        replyOpenChatActionHandled(chatId = "def", status = "notFound")
+
+        assertEquals(OpenChatOutcome.NOT_FOUND, newer.await())
+    }
+
+    private suspend fun replyOpenChatActionHandled(chatId: String, status: String) {
+        val result = testee.processJsCallbackMessage(
+            featureName = DUCK_CHAT_FEATURE_NAME,
+            method = "openChatActionHandled",
+            id = null,
+            data = JSONObject().put("chatId", chatId).put("status", status),
+        )
+        assertNull(result)
     }
 
     @Test

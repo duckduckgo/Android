@@ -28,6 +28,7 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.dataclearing.api.plugin.ClearableData
 import com.duckduckgo.dataclearing.api.plugin.DataClearingTrigger
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
+import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.duckchat.impl.history.ChatHistoryUiState.Loaded
 import com.duckduckgo.duckchat.impl.messaging.fakes.FakeDuckChatInternal
 import com.duckduckgo.duckchat.impl.models.AIChatModel
@@ -72,6 +73,7 @@ class ChatHistoryViewModelTest {
         onBlocking { it.getTabs() } doReturn emptyList()
     }
     private val pixel: Pixel = mock()
+    private val openChatRequestStore = OpenChatRequestStore()
 
     // Build the ViewModel lazily so it's created inside the test, not as a field. The rule that
     // swaps in the test dispatcher runs after fields are initialized, so an eagerly-built ViewModel
@@ -90,6 +92,7 @@ class ChatHistoryViewModelTest {
         tabRepository,
         pixel,
         browserMode,
+        openChatRequestStore,
     )
 
     @Test
@@ -446,6 +449,41 @@ class ChatHistoryViewModelTest {
                 assertEquals("current-tab", event.sourceTabId)
                 cancelAndIgnoreRemainingEvents()
             }
+            assertEquals(listOf(DuckChatEntryPoint.CHAT_HISTORY_OPEN_CHAT to true), duckChat.reportedEntries)
+            openChatRequestStore.requestsFor("current-tab").test { expectNoEvents() }
+        }
+
+    @Test
+    fun `onChatRowClicked from a Duck AI tab returns to that tab and asks its page to open the chat`() =
+        coroutineRule.testScope.runTest {
+            whenever(tabRepository.getSelectedTab()).thenReturn(TabEntity(tabId = "chat-tab", url = "https://duck.ai/?chatID=other"))
+
+            viewModel.navigationEvents.test {
+                viewModel.onChatRowClicked("abc")
+
+                assertEquals(ChatHistoryViewModel.NavigationEvent.OpenExistingTab("chat-tab"), awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(listOf(DuckChatEntryPoint.CHAT_HISTORY_OPEN_CHAT to false), duckChat.reportedEntries)
+            openChatRequestStore.requestsFor("chat-tab").test {
+                assertEquals(OpenChatRequest(tabId = "chat-tab", chatId = "abc", fallbackUrl = "https://duck.ai?chatID=abc"), awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `onChatRowClicked from a Duck AI tab in fire mode opens the chat in a new tab`() =
+        coroutineRule.testScope.runTest {
+            whenever(tabRepository.getSelectedTab()).thenReturn(TabEntity(tabId = "chat-tab", url = "https://duck.ai/"))
+            val viewModel = createViewModel(browserMode = BrowserMode.FIRE)
+
+            viewModel.navigationEvents.test {
+                viewModel.onChatRowClicked("abc")
+
+                assertTrue(awaitItem() is ChatHistoryViewModel.NavigationEvent.OpenChat)
+                cancelAndIgnoreRemainingEvents()
+            }
+            openChatRequestStore.requestsFor("chat-tab").test { expectNoEvents() }
         }
 
     @Test

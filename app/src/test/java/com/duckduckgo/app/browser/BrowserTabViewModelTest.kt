@@ -350,7 +350,10 @@ import com.duckduckgo.duckchat.impl.contextual.PageContextJSHelper
 import com.duckduckgo.duckchat.impl.contextual.RealPageContextJSHelper.Companion.PAGE_CONTEXT_FEATURE_NAME
 import com.duckduckgo.duckchat.impl.helper.DuckChatJSHelper
 import com.duckduckgo.duckchat.impl.helper.NativeAction
+import com.duckduckgo.duckchat.impl.helper.OpenChatOutcome
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.DUCK_CHAT_FEATURE_NAME
+import com.duckduckgo.duckchat.impl.history.OpenChatRequest
+import com.duckduckgo.duckchat.impl.history.OpenChatRequestStore
 import com.duckduckgo.duckchat.impl.messaging.sync.SyncStatusChangedObserver
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -717,6 +720,7 @@ class BrowserTabViewModelTest {
         on { getPlugins() } doReturn listOf(brokenSiteReportTriggerPlugin)
     }
     private val mockDuckChatJSHelper: DuckChatJSHelper = mock()
+    private val openChatRequestStore = OpenChatRequestStore()
     private val swipingTabsFeature = FakeFeatureToggleFactory.create(SwipingTabsFeature::class.java)
     private val swipingTabsFeatureProvider = SwipingTabsFeatureProvider(swipingTabsFeature)
     private val voiceSessionEndTriggerFlow = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -1102,6 +1106,7 @@ class BrowserTabViewModelTest {
                     mockPagesSettingPlugin,
                 ),
                 duckChatJSHelper = mockDuckChatJSHelper,
+                openChatRequestStore = openChatRequestStore,
                 refreshPixelSender = refreshPixelSender,
                 privacyProtectionTogglePlugin = protectionTogglePluginPoint,
                 showOnAppLaunchOptionHandler = mockShowOnAppLaunchHandler,
@@ -15445,6 +15450,42 @@ class BrowserTabViewModelTest {
             assertEquals(expectedEvent.subscriptionName, emittedEvent.subscriptionName)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun whenOpenChatRequestedForThisTabAndPageOpensItThenNoUrlIsLoaded() = runTest {
+        whenever(mockDuckChatJSHelper.openChat(eq("chat-1"), any())).thenReturn(OpenChatOutcome.OPENED)
+
+        openChatRequestStore.request(OpenChatRequest(tabId = "abc", chatId = "chat-1", fallbackUrl = "https://duck.ai/?chatID=chat-1"))
+
+        verify(mockDuckChatJSHelper).openChat(eq("chat-1"), any())
+        assertCommandNotIssued<Navigate>()
+    }
+
+    @Test
+    fun whenOpenChatRequestedForThisTabAndPageCannotOpenItThenFallbackUrlLoadsInThisTab() = runTest {
+        whenever(mockDuckChatJSHelper.openChat(eq("chat-1"), any())).thenReturn(OpenChatOutcome.NOT_FOUND)
+
+        openChatRequestStore.request(OpenChatRequest(tabId = "abc", chatId = "chat-1", fallbackUrl = "https://duck.ai/?chatID=chat-1"))
+
+        assertCommandIssued<Navigate> { assertEquals("https://duck.ai/?chatID=chat-1", url) }
+    }
+
+    @Test
+    fun whenOpenChatRequestedForThisTabAndPageDoesNotAnswerThenFallbackUrlLoadsInThisTab() = runTest {
+        whenever(mockDuckChatJSHelper.openChat(eq("chat-1"), any())).thenReturn(null)
+
+        openChatRequestStore.request(OpenChatRequest(tabId = "abc", chatId = "chat-1", fallbackUrl = "https://duck.ai/?chatID=chat-1"))
+
+        assertCommandIssued<Navigate> { assertEquals("https://duck.ai/?chatID=chat-1", url) }
+    }
+
+    @Test
+    fun whenOpenChatRequestedForAnotherTabThenThisTabIgnoresIt() = runTest {
+        openChatRequestStore.request(OpenChatRequest(tabId = "some-other-tab", chatId = "chat-1", fallbackUrl = "https://duck.ai/?chatID=chat-1"))
+
+        verify(mockDuckChatJSHelper, never()).openChat(any(), any())
+        assertCommandNotIssued<Navigate>()
     }
 
     @Test
