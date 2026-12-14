@@ -364,7 +364,7 @@ cmd_build_staging() {
   while IFS= read -r -d '' rel; do mkdir -p "$tree/$(dirname "$rel")"; cp "$REPO/$rel" "$tree/$rel"; done \
     < <(git -C "$REPO" ls-files -z --others --exclude-standard -- . "${ex[@]}")
   git -C "$tree" apply --whitespace=nowarn "$patch" \
-    || die "the staging patch doesn't apply to $(git -C "$REPO" rev-parse --short HEAD); get the latest pinned patch from the Asana task, or ask the subscriptions team"
+    || die "the staging patch doesn't apply to $(git -C "$REPO" rev-parse --short HEAD); make one that fits with: P=\$(verify.sh staging-patch refresh \"$patch\")"
   grep -q "applicationId \"$STAGING_PKG\"" "$tree/app/build.gradle" \
     || die "the patch didn't set applicationId $STAGING_PKG; it isn't the subscriptions staging patch this tool expects"
   for e in ${extras[@]+"${extras[@]}"}; do git -C "$tree" apply --whitespace=nowarn "$e" || die "$(basename "$e") doesn't apply on top of the staging patch"; done
@@ -1058,7 +1058,14 @@ cmd_subs() {
 
 # The subscriptions staging patch from its Asana task: staging_patch.py picks the one of the pinned comment from the
 # agent's connector output (--listing, --stories) or, without it, lists the task with ASANA_ACCESS_TOKEN or the Keychain.
-cmd_staging_patch() { python3 -I "$HERE/staging_patch.py" --out "$VERIFY_ROOT/staging-patches" "$@"; }
+# refresh prints a patch that fits this branch (patch_refresh.py); publish posts one on the task after its PR merges.
+cmd_staging_patch() {
+  case "${1:-}" in
+    refresh) shift; python3 -I "$HERE/patch_refresh.py" --repo "$REPO" --out "$VERIFY_ROOT/staging-patches" "$@" ;;
+    publish) shift; python3 -I "$HERE/staging_patch.py" publish "$@" ;;
+    *) python3 -I "$HERE/staging_patch.py" --out "$VERIFY_ROOT/staging-patches" "$@" ;;
+  esac
+}
 
 # Records where a patch came from when staging_patch.py left a <patch>.source.json beside it.
 patch_source() { [[ -f "$1.source.json" ]] && cat "$1.source.json" || echo null; }
@@ -1101,6 +1108,8 @@ usage: verify.sh devices                      attached devices and AVDs on this 
        verify.sh boot [<avd>]                 start a user AVD, or the fallback when there are none
        verify.sh build [--base <ref>] [--staging <patch>] | install [--base] [--staging] | install --apk <path>
        verify.sh staging-patch [--listing <attachments.json> --stories <stories.json>]   download the pinned subscriptions staging patch
+       verify.sh staging-patch refresh <patch> [--base <ref>]   a staging patch that fits this branch (prints its path)
+       verify.sh staging-patch publish <patch> <asana task url>   after that task's PR merges, post the patch on the staging task
        verify.sh subs state|buy [plus|pro]|upgrade|remove|restore   subscription state on the staging app (features/subscriptions.md)
        verify.sh doctor | cleanup
        verify.sh each <command>...            run a command on every selected device

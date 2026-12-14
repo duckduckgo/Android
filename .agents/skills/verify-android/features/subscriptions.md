@@ -80,6 +80,28 @@ one and print a warning. Any name is accepted (the `.apk` files on the task are 
 `build/verify/staging-patches/<attachment id>/`, and leave a `.source.json`, with how it was picked, that
 `build --staging` copies into the build record (`staging_patch_source`). Then `$V build --staging "$P"`.
 
+### When the patch doesn't fit
+
+Run `P=$($V staging-patch refresh "$P")` before `$V build --staging "$P"`. It prints the pinned patch unchanged
+when it fits, and otherwise makes `build/verify/staging-patches/subscriptions-staging-<today>.patch` with a
+`.source.json` beside it. Three rules say it doesn't fit, each printed as `rule fired`:
+
+- **doesn't apply**: `git apply --check` fails on this checkout.
+- **edits a patched line**: the branch removes a line the patch removes too.
+- **adds a URL on a rewritten host**: the branch adds an `https://` URL on a host the patch points at staging
+  (today quack, subscriptions and controller.netp). Bare host strings don't count.
+
+The branch is this checkout against its merge-base with `origin/develop` (`--base <ref>` to change it), untracked
+files included. A hunk that no longer applies is carried only when each of its changes swaps an `https://` host.
+Then every URL left on a rewritten host, in the patched files and on the branch's added lines, points at staging;
+each one is printed as `rewrote`. Anything else, such as a hunk that comments a line out, stops with
+`can't carry` and writes nothing: ask the subscriptions team. Never commit the made patch.
+
+**Publish it** only after the PR that needed it is merged into develop:
+`$V staging-patch publish "$P" <PR's Asana task url>`. It refuses until that PR is merged, shows the draft (file,
+size, sha256, PR, the comment "Updated patch after <task>", pinned), and uploads and pins only after you type
+`yes`. An agent pipes `yes` only after the user's explicit yes in chat.
+
 In CI, the patch is code anyone who can attach to that task controls: build it in a job with no secrets but the
 read token, and never ship the APK. CI emulators have no license-tester account, so CI covers the staging build
 and the unsubscribed paths only.
@@ -115,6 +137,6 @@ and the unsubscribed paths only.
 - The Play sheet and the Play Points prompt are `com.android.vending` windows: `$V ui` and `$V text` don't see them, `$V where` prints `-`, and `$V windows` reads them. The sheet showed no account email on 2026-11-26, but check before publishing a shot of it.
 - Both apps can be installed side by side; `$V devices` shows `internal+staging app installed`. Commands drive the app `verify.sh install` last put on that device; to force one, set `VERIFY_PKG=com.duckduckgo.dev.android` (or `com.duckduckgo.mobile.android.debug`).
 - The token path of `staging-patch` was checked only against an invalid token (it reports the 401); a run with a valid `ASANA_ACCESS_TOKEN` hasn't been seen yet. The connector path was driven on 2026-11-26.
-- The patch changes `applicationId`, endpoints (the staging subscription, auth and VPN backends) and Play SKUs (`*-sandbox-*`). When it no longer applies, `build --staging` stops and says so; get the newer pinned patch from the Asana task rather than editing it.
+- The patch changes `applicationId`, endpoints (the staging subscription, auth and VPN backends) and Play SKUs (`*-sandbox-*`). When it no longer applies, `build --staging` stops and says so; make one that fits with `staging-patch refresh` (When the patch doesn't fit) rather than editing it by hand.
 - Staging builds incrementally in its own worktree, so the first `build --staging` takes as long as a clean build.
 - Driven on a license-tester account: `subs-unsubscribed`, `subs-paywall`, `subs-purchase-plus` (monthly), `subs-subscribed`, `subs-tier` (PLUS), `subs-duckai-tier`, `subs-remove` (incl. restart), `subs-restore` and `prove.py compare --staging` of a Plus proof; `subs-vpn` on a sandbox Plus (connect through staging, egress changed to the VPN's, then off with the tunnel gone); `subs-itr` (redirects to the homepage, see above); `subs-pir` with the fake entitlement on an EU Plus (row, setup, a scan with no auth errors); `subs-downgrade-plus` by hand; `subs-expired`; `subs-upgrade-pro` with `$V subs upgrade` (about 100 s) and `subs-purchase-pro` with `$V subs buy pro`, each followed by Duck.ai's tier proof.

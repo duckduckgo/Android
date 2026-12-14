@@ -61,6 +61,7 @@ which points subscriptions, auth and the VPN at staging and swaps in Play sandbo
 
 ```bash
 P=$($V staging-patch [--listing <attachments.json> --stories <stories.json>])  # pinned patch on Asana task 1210448620621729 (subscriptions.md)
+P=$($V staging-patch refresh "$P")                  # the same patch, or one made to fit this branch (subscriptions.md)
 $V build --staging "$P"
 $V install --staging                                 # beside the debug app; later commands drive it on this device
 ```

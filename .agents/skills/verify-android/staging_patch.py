@@ -2,6 +2,7 @@
 """Finds the subscriptions staging patch on its Asana task and downloads it.
 
   staging_patch.py --out <dir> [--listing <attachments.json> --stories <stories.json>]
+  staging_patch.py publish <patch> <asana task url>
 
 The listing is the task's attachments as Asana returns them ({"data": [{gid, name, created_at, download_url}]}),
 the stories its comments ([{type, is_pinned, created_at}], bare or under "data"). An agent passes what its Asana
@@ -10,11 +11,15 @@ connector fetched; without them this fetches both itself with ASANA_ACCESS_TOKEN
 this picks the .patch or .diff uploaded in the 5 minutes before the newest pinned comment, and falls back to the
 newest one, with a warning, when nothing pinned matches. Prints the patch path; a <patch>.source.json beside it
 names the attachment and how it was picked, for the build record.
+
+publish posts a patch made by patch_refresh.py on the task, once the PR of <asana task url> is merged into develop:
+it prints the draft, asks for "yes" on stdin, uploads the file, pins a comment, and checks pick() now picks it.
 """
-import json, os, subprocess, sys, urllib.parse, urllib.request
+import hashlib, json, os, re, subprocess, sys, urllib.error, urllib.parse, urllib.request, uuid
 from datetime import datetime, timedelta
 
 TASK = "1210448620621729"
+TASK_URL = f"https://app.asana.com/1/137249556945/project/1200163258163052/task/{TASK}"
 API = "https://app.asana.com/api/1.0"
 
 
@@ -83,7 +88,86 @@ def pick(listing, stories):
     return newest, "newest (not pinned)"
 
 
+def gh_prs(gid, state):
+    p = subprocess.run(["gh", "pr", "list", "--repo", "duckduckgo/Android", "--base", "develop", "--state", state,
+                        "--search", f"{gid} in:body", "--json", "number,url,mergedAt"], capture_output=True, text=True)
+    if p.returncode != 0:
+        die(f"gh pr list failed: {p.stderr.strip()}")
+    return json.loads(p.stdout or "[]")
+
+
+def post(path, body, content_type, tok):
+    req = urllib.request.Request(f"{API}/{path}", data=body, method="POST",
+                                 headers={"Authorization": f"Bearer {tok}", "Content-Type": content_type})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)["data"]
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"{e.code} {e.read().decode(errors='replace')[:500]}")
+    except Exception as e:
+        raise RuntimeError(str(e))
+
+
+def publish(args):
+    if len(args) != 2:
+        die("usage: staging_patch.py publish <patch> <asana task url>")
+    patch, url = args
+    if not os.path.isfile(patch):
+        die(f"no patch at {patch}")
+    m = re.search(r"/task/(\d+)", url)
+    gid = m[1] if m else (re.findall(r"\d{16}", url) or [None])[-1]
+    if not gid:
+        die(f"no task id in {url}")
+    merged = gh_prs(gid, "merged")
+    if not merged:
+        opened = gh_prs(gid, "open")
+        die(f"no PR naming task {gid} is merged into develop"
+            + (f"; still open: {', '.join(p['url'] for p in opened)}" if opened else "")
+            + "; publish after it merges")
+    pr = max(merged, key=lambda p: p.get("mergedAt") or "")
+    data = open(patch, "rb").read()
+    if b"com.duckduckgo.dev.android" not in data:
+        die(f"{patch} doesn't set applicationId com.duckduckgo.dev.android: not a subscriptions staging patch")
+    name = os.path.basename(patch)
+    text = f"Updated patch after {url.split('?')[0]}"
+    print(f"""Draft for {TASK_URL}
+  file: {name}
+  size: {len(data)} bytes
+  sha256: {hashlib.sha256(data).hexdigest()}
+  merged PR: {pr['url']} ({pr.get('mergedAt')})
+  comment: {text}
+  the comment is pinned, so verify.sh staging-patch picks this file from now on""")
+    tok, source = token()
+    print("Type yes to upload the patch and post the pinned comment: ", end="", flush=True)
+    if sys.stdin.readline().strip() != "yes":
+        die("nothing written")
+    boundary = f"verify-android-{uuid.uuid4().hex}"
+    safe = name.replace('"', "_").replace("\r", "_").replace("\n", "_")
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"parent\"\r\n\r\n{TASK}\r\n"
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{safe}\"\r\n"
+            f"Content-Type: text/plain\r\n\r\n").encode() + data + f"\r\n--{boundary}--\r\n".encode()
+    try:
+        att = post("attachments", body, f"multipart/form-data; boundary={boundary}", tok)
+    except RuntimeError as e:
+        die(f"uploading {name} with the {source} token failed: {e}; nothing written")
+    try:
+        post(f"tasks/{TASK}/stories", json.dumps({"data": {"text": text, "is_pinned": True}}).encode(),
+             "application/json", tok)
+    except RuntimeError as e:
+        die(f"uploaded {name} as attachment {att['gid']} but posting the pinned comment failed: {e}. "
+            f"Pin a comment on {TASK_URL} by hand, or delete the attachment")
+    stories = fetch_stories()
+    picked, how = pick(fetch_listing(), stories)
+    if picked.get("gid") != att["gid"] or how != "pinned":
+        die(f"posted, but staging-patch now picks {picked.get('name')} ({picked.get('gid')}, {how}), not the upload "
+            f"{att['gid']}: check {TASK_URL}")
+    print(f"published {name} as attachment {att['gid']} with a pinned comment on {TASK_URL}")
+
+
 def main(args):
+    if args[:1] == ["publish"]:
+        publish(args[1:])
+        return
     usage = "usage: staging_patch.py --out <dir> [--listing <attachments.json> --stories <stories.json>]"
     out, listing, stories = None, None, None
     it = iter(args)
