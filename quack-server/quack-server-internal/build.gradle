@@ -22,22 +22,31 @@ plugins {
 
 apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withInputStream { localProperties.load(it) }
+}
+def enableQuackServer = findProperty('enable-quack-server') ?: localProperties.getProperty('enable-quack-server')
+def serverInRelease = Boolean.parseBoolean(enableQuackServer?.toString())
+
 android {
     namespace 'com.duckduckgo.quack.server.internal'
-    buildFeatures {
-        buildConfig = true
-    }
-    defaultConfig {
-        if (project.hasProperty('quack-internal-release')) {
-            buildConfigField "boolean", "QUACK_IN_INTERNAL_RELEASE", "true"
-        } else {
-            buildConfigField "boolean", "QUACK_IN_INTERNAL_RELEASE", "false"
+    sourceSets {
+        debug {
+            kotlin.srcDirs += 'src/quack/kotlin'
+        }
+        release {
+            if (serverInRelease) {
+                kotlin.srcDirs += 'src/quack/kotlin'
+            } else {
+                manifest.srcFile 'src/quackRemoved/AndroidManifest.xml'
+            }
         }
     }
 }
 
 dependencies {
-    implementation project(':app-build-config-api')
     implementation project(path: ':codegen-annotations')
     implementation project(path: ':common-utils')
     implementation project(':di')

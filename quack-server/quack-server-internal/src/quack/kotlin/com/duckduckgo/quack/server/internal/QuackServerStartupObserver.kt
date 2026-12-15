@@ -37,12 +37,9 @@ class QuackServerStartupObserver @Inject constructor(
     private val context: Context,
     private val actions: Set<QuackAction>,
     private val dispatchers: DispatcherProvider,
-    private val buildConfig: QuackServerBuildConfig,
 ) : MainProcessLifecycleObserver {
 
     override fun onCreate(owner: LifecycleOwner) {
-        if (!buildConfig.isQuackEnabled) return
-
         // build() reads every action's params. The feature flag actions build name hints by creating every toggle via reflection.
         // This can take tens of milliseconds, which would block the main thread during startup.
         owner.lifecycleScope.launch(dispatchers.io()) {

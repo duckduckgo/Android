@@ -4,13 +4,13 @@
 
 ## Where the server runs
 
-The server runs only in internal builds: always in debug, and in release only when the `quack-internal-release` Gradle property is set.
+The server runs only in internal builds: always in debug, and in release only when the `enable-quack-server` property is `true`. Pass it to Gradle, or add `enable-quack-server=true` to `local.properties` to include the server in every internal release build you make.
 
 ```bash
-./gradlew installInternalRelease -Pquack-internal-release
+./gradlew installInternalRelease -Penable-quack-server=true
 ```
 
-The `:quack-server-internal` module starts the server.
+The `:quack-server-internal` module starts the server. In a release build without the property, the module compiles no server code and removes the Quack receiver and service from the manifest.
 
 ## Add an action
 
