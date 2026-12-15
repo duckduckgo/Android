@@ -44,18 +44,25 @@ import javax.inject.Inject
 @ContributesBinding(AppScope::class)
 class RealLocalModels @Inject constructor(
     engines: PluginPoint<LocalModelEngine>,
+    engineOverrides: PluginPoint<LocalModelEngineOverride>,
     @AppCoroutineScope appCoroutineScope: CoroutineScope,
 ) : LocalModels {
 
     private val orderedEngines = engines.getPlugins().toList()
     private val runMutex = Mutex()
 
-    private val selection: StateFlow<Selection?> =
+    private val engineStates: Flow<List<LocalModelState>> =
         if (orderedEngines.isEmpty()) {
-            flowOf(null)
+            flowOf(emptyList())
         } else {
-            combine(orderedEngines.map { it.state }) { states -> select(states.toList()) }
-        }.stateIn(appCoroutineScope, SharingStarted.Eagerly, select(orderedEngines.map { it.state.value }))
+            combine(orderedEngines.map { it.state }) { states -> states.toList() }
+        }
+
+    private val forcedEngineId: Flow<String?> = engineOverrides.getPlugins().firstOrNull()?.forcedEngineId() ?: flowOf(null)
+
+    private val selection: StateFlow<Selection?> =
+        combine(engineStates, forcedEngineId) { states, forcedId -> select(states, forcedId) }
+            .stateIn(appCoroutineScope, SharingStarted.Eagerly, select(orderedEngines.map { it.state.value }, forcedId = null))
 
     override val state: StateFlow<LocalModelState> =
         selection
@@ -85,8 +92,12 @@ class RealLocalModels @Inject constructor(
         selection.value?.engine?.remove()
     }
 
-    private fun select(states: List<LocalModelState>): Selection? {
-        val index = states.indexOfFirst { it != LocalModelState.Unsupported }
+    private fun select(states: List<LocalModelState>, forcedId: String?): Selection? {
+        val index = if (forcedId == null) {
+            states.indexOfFirst { it != LocalModelState.Unsupported }
+        } else {
+            orderedEngines.indexOfFirst { it.id == forcedId }.takeIf { it >= 0 && states[it] != LocalModelState.Unsupported } ?: -1
+        }
         return if (index < 0) null else Selection(orderedEngines[index], states[index])
     }
 
