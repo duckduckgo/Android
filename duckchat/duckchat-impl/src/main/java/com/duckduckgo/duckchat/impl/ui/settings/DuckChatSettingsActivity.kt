@@ -159,8 +159,8 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
         viewModel.onResume()
     }
 
-    // A separate row, since a list item's click listener can't be removed once set: the toggle row must stay a plain switch row.
-    // The link styling is visual only: the list item's text takes no taps, so the whole row opens the Duck.ai settings.
+    // A separate row, since a list item's click listener can't be removed once set and the toggle row must stay a plain switch row.
+    // The link styling is visual only. The list item's text takes no taps, so the whole row opens the Duck.ai settings.
     private fun configureResponseNotificationsRequiresHistoryRow() {
         with(inputScreenSettingsBinding.duckAiResponseNotificationsRequiresHistory) {
             setSwitchEnabled(false)

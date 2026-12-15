@@ -28,7 +28,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Runs the notification permission flow in [ResponseNotificationsPermissionActivity] for callers that have no Activity of their own,
- * such as a page message. At most one flow runs: a caller that asks while one runs waits for that one.
+ * such as a page message. At most one flow runs. A caller that asks while one runs waits for that one.
  */
 @SingleIn(AppScope::class)
 class ResponseNotificationsPermissionBroker @Inject constructor(

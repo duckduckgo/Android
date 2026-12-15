@@ -395,11 +395,11 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         }
     }
 
-    // The notification setting is not part of it: responses are tracked while it is off, so it can be turned on for one already away.
+    // Excludes the notification setting. Responses stay tracked while it is off, so turning it on still notifies for one already away.
     private suspend fun isTrackingEnabled(): Boolean =
         userSettings.isAvailable() && duckChatFeatureRepository.isAIChatHistoryEnabled()
 
-    // Read live, not from the change action, so a wait that finishes just after the user turned the setting off doesn't notify.
+    // Reads the setting live, not from the change action, so a wait that finishes just after the user turned it off doesn't notify.
     private fun notifies(response: TrackedPendingResponse): Boolean = response.canNotify && userSettings.enabled.value
 
     private fun canNotify(tabId: String, browserMode: BrowserMode): Boolean {
@@ -427,8 +427,8 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         tabId: String,
         browserMode: BrowserMode,
         /**
-         * Whether a ready notification can apply to it, read once when it starts. The user's notification setting is checked on top of
-         * it whenever it is used. Keeps the app alive while it generates on screen.
+         * Whether a ready notification can apply to this response, read once when the response starts. Every use also checks the
+         * user's notification setting. While true, the app stays alive as the response generates on screen.
          */
         val canNotify: Boolean,
     ) : PendingResponse(tabId, browserMode) {

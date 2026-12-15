@@ -15,7 +15,7 @@
   -->
 
 <resources>
-    <!-- No UI of its own: the activity only shows the permission prompt or opens system settings. -->
+    <!-- The activity has no UI of its own. It only shows the permission prompt or opens system settings. -->
     <style name="Theme.DuckAi.Translucent" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

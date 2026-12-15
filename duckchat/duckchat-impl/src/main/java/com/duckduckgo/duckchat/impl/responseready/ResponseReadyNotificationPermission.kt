@@ -69,8 +69,8 @@ class ResponseReadyNotificationPermissionImpl @Inject constructor(
             canPost() -> Step.NONE
             hasPermission() -> Step.OPEN_SETTINGS
             shouldShowRationale -> Step.REQUEST_PERMISSION
-            // Without a rationale the dialog was never shown or is blocked after two refusals; Android does not tell them apart.
-            // Onboarding already asks, so blocked is likely, and settings works in both cases.
+            // Without a rationale, the prompt was never shown or is blocked after two refusals. Android does not tell them apart.
+            // Onboarding already asks, so blocked is likely, and system settings work in both cases.
             else -> Step.OPEN_SETTINGS
         }
     }

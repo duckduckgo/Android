@@ -60,8 +60,8 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!--
-          Not noHistory: a noHistory activity gets no result back from the permission prompt or the settings screen.
-          In the app's own task: if the user leaves system settings with Home, opening the app again returns to the flow.
+          Not noHistory, because a noHistory activity gets no result back from the permission prompt or the settings screen.
+          In the app's own task, so opening the app again after the user leaves system settings with Home returns to the flow.
         -->
         <activity
             android:name=".responseready.ResponseNotificationsPermissionActivity"
