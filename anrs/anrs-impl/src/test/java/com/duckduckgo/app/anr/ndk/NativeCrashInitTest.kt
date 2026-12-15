@@ -25,6 +25,7 @@ import com.duckduckgo.appbuildconfig.api.BuildFlavor
 import com.duckduckgo.browser.api.WebViewVersionProvider
 import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.feature.toggles.api.Toggle
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -185,6 +186,30 @@ class NativeCrashInitTest {
     fun `onCrash lambda not invoked during normal init — only fires on crash`() {
         buildNativeCrashInit().onCreate(mockLifecycleOwner)
         verify(mockPixel, never()).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any(), any(), any())
+    }
+
+    // ── Main thread safety ────────────────────────────────────────────────────
+
+    @Test
+    fun `onCreate does not query the WebView package on the calling thread`() {
+        buildNativeCrashInit().onCreate(mockLifecycleOwner)
+
+        verify(mockWebViewVersionProvider, never()).getPackageName()
+        verify(mockWebViewVersionProvider, never()).getMajorVersion()
+        verify(mockWebViewVersionProvider, never()).getFullVersion()
+    }
+
+    @Test
+    fun `Crashpad is initialised without WebView annotations`() {
+        var annotations: Map<String, String>? = null
+        whenever(mockCrashpadInitializer.initialize(any(), anyOrNull())).thenAnswer { invocation ->
+            annotations = invocation.getArgument(0)
+            true
+        }
+
+        buildNativeCrashInit().onCreate(mockLifecycleOwner)
+
+        assertEquals(setOf("customTab"), annotations?.keys)
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
