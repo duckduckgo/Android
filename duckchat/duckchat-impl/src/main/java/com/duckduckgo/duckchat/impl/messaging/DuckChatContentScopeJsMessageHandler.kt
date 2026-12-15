@@ -77,6 +77,8 @@ class DuckChatContentScopeJsMessageHandler @Inject constructor(
                     "aiChatPromoVisibility",
                     "executeClientTool",
                     "openChatActionHandled",
+                    "startAIChatLocalRun",
+                    "cancelAIChatLocalRun",
                 )
         }
 }

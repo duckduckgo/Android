@@ -603,6 +603,20 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
+    fun whenStartAIChatLocalRunWithLocalModelsOffThenItRepliesUnavailable() = runTest {
+        val result = testee.processJsCallbackMessage("aiChat", "startAIChatLocalRun", "1", JSONObject(), tabId = "tab-1")
+
+        assertEquals("unavailable", result!!.params.getJSONObject("error").getString("message"))
+    }
+
+    @Test
+    fun whenCancelAIChatLocalRunIsSentAsANotificationThenThereIsNoReply() = runTest {
+        val result = testee.processJsCallbackMessage("aiChat", "cancelAIChatLocalRun", "", JSONObject().put("requestId", "r1"), tabId = "tab-1")
+
+        assertNull(result)
+    }
+
+    @Test
     fun whenGetAIChatNativeConfigValuesWithLocalModelsOffThenItHasNoLocalModel() = runTest {
         val result = testee.processJsCallbackMessage("aiChat", "getAIChatNativeConfigValues", "1", null, tabId = "tab-1")
 

@@ -355,6 +355,17 @@ class RealDuckChatJSHelper @Inject constructor(
                     JsCallbackData(reply, featureName, method, it)
                 }
 
+            METHOD_START_AI_CHAT_LOCAL_RUN ->
+                id?.let {
+                    val reply = localModelJsBridge.startRun(data, tabId, mode == Mode.CONTEXTUAL, browserMode)
+                    JsCallbackData(reply, featureName, method, it)
+                }
+
+            METHOD_CANCEL_AI_CHAT_LOCAL_RUN -> {
+                val reply = localModelJsBridge.cancelRun(data, tabId, mode == Mode.CONTEXTUAL)
+                id?.takeIf { it.isNotEmpty() }?.let { JsCallbackData(reply, featureName, method, it) }
+            }
+
             METHOD_EDIT_PROMPT ->
                 id?.let { editPrompt(featureName, method, it, data, mode, tabId) }
 
@@ -1071,6 +1082,8 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val MAX_CHATS_LIMIT = 20
         private const val METHOD_EDIT_PROMPT = "editPrompt"
         private const val METHOD_EXECUTE_CLIENT_TOOL = "executeClientTool"
+        private const val METHOD_START_AI_CHAT_LOCAL_RUN = "startAIChatLocalRun"
+        private const val METHOD_CANCEL_AI_CHAT_LOCAL_RUN = "cancelAIChatLocalRun"
         private const val METHOD_CANCEL_EDIT = "cancelEdit"
         private const val METHOD_AI_CHAT_PROMO_VISIBILITY = "aiChatPromoVisibility"
 

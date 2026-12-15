@@ -27,6 +27,7 @@ import com.duckduckgo.localmodels.api.LocalModel
 import com.duckduckgo.localmodels.api.LocalModelError
 import com.duckduckgo.localmodels.api.LocalModelRequest
 import com.duckduckgo.localmodels.api.LocalModelRunEvent
+import com.duckduckgo.localmodels.api.LocalModelRunMetrics
 import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModelTask
 import com.duckduckgo.localmodels.api.LocalModels
@@ -183,6 +184,245 @@ class LocalModelJsBridgeTest {
         assertTrue(events.isEmpty())
     }
 
+    @Test
+    fun whenRunArgumentsAreInvalidThenItIsRejected() = runTest {
+        localModels.state.value = READY
+        val invalid = listOf(
+            runParams(requestId = ""),
+            runParams(instruction = ""),
+            runParams(content = ""),
+            runParams(task = "translate"),
+            JSONObject(),
+        )
+
+        invalid.forEach { params ->
+            assertEquals("invalid_arguments", errorOf(bridge.startRun(params, TAB, contextual = false, BrowserMode.REGULAR)))
+        }
+        assertTrue(localModels.requests.isEmpty())
+    }
+
+    @Test
+    fun whenRequestIdIsAlreadyRunningInThePageThenItIsRejected() = runTest {
+        localModels.state.value = READY
+        start()
+
+        assertEquals("invalid_arguments", errorOf(start()))
+        assertEquals(1, localModels.requests.size)
+    }
+
+    @Test
+    fun whenModelIsNotReadyOrNotOptedInThenRunIsUnavailable() = runTest {
+        assertEquals("unavailable", errorOf(start()))
+
+        localModels.state.value = READY
+        optedIn.value = false
+        assertEquals("unavailable", errorOf(start()))
+
+        optedIn.value = true
+        assertEquals("unavailable", errorOf(start(browserMode = BrowserMode.FIRE)))
+
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = false))
+        assertEquals("unavailable", errorOf(start()))
+        assertTrue(localModels.requests.isEmpty())
+    }
+
+    @Test
+    fun whenRunStartsThenItRepliesWithTheModelAndRunsTheRequest() = runTest {
+        localModels.state.value = READY
+        val events = collect(TAB)
+
+        val reply = start(params = runParams(action = "summarize-page"))
+
+        assertEquals("gemini-nano", reply.getJSONObject("model").getString("id"))
+        assertEquals("Gemini Nano", reply.getJSONObject("model").getString("name"))
+        assertEquals(
+            listOf(LocalModelRequest(LocalModelTask.SUMMARIZE, "summarize-page", "Summarize this page", "Page text")),
+            localModels.requests,
+        )
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun whenModelStreamsThenFirstTextGoesAtOnceAndLaterTextWithin50Ms() = runTest {
+        localModels.state.value = READY
+        val events = collect(TAB)
+        start()
+
+        engine().trySend(LocalModelRunEvent.Chunk(0, "Hello"))
+        assertEquals(listOf("Hello"), events.texts())
+
+        advanceBy(10)
+        engine().trySend(LocalModelRunEvent.Chunk(1, " wor"))
+        engine().trySend(LocalModelRunEvent.Chunk(2, "ld"))
+        advanceBy(49)
+        assertEquals(listOf("Hello"), events.texts())
+
+        advanceBy(1)
+        engine().trySend(LocalModelRunEvent.Chunk(3, "!"))
+        engine().trySend(LocalModelRunEvent.Completed(METRICS, cutOff = false))
+
+        assertEquals(listOf("Hello", " world", "!"), events.texts())
+        assertEquals(listOf(0, 1, 2), events.map { it.params.getInt("seq") })
+        assertTrue(events.all { it.featureName == "aiChat" && it.subscriptionName == "submitAIChatLocalRunChunk" })
+        assertTrue(events.all { it.params.getString("requestId") == REQUEST })
+        val last = events.last().params
+        assertTrue(last.getBoolean("done"))
+        assertEquals("ok", last.getString("status"))
+        assertEquals(
+            mapOf(
+                "timeToFirstWordMs" to 120L,
+                "totalMs" to 900L,
+                "loadMs" to 40L,
+                "promptTokens" to 300,
+                "outputTokens" to 80,
+                "inputTruncated" to false,
+            ),
+            last.getJSONObject("metrics").toMap(),
+        )
+        assertTrue(events.dropLast(1).none { it.params.has("done") })
+    }
+
+    @Test
+    fun whenModelHitsItsLengthLimitThenLastChunkIsCutOff() = runTest {
+        localModels.state.value = READY
+        val events = collect(TAB)
+        start()
+
+        engine().trySend(LocalModelRunEvent.Completed(METRICS, cutOff = true))
+
+        assertEquals("cut_off", events.single().params.getString("status"))
+    }
+
+    @Test
+    fun whenRunFailsThenLastChunkIsAnErrorWithItsCode() = runTest {
+        localModels.state.value = READY
+        val events = collect(TAB)
+        start()
+
+        engine().trySend(LocalModelRunEvent.Chunk(0, "Partial"))
+        engine().trySend(LocalModelRunEvent.Failed(LocalModelError.REFUSED))
+
+        val last = events.last().params
+        assertEquals(1, last.getInt("seq"))
+        assertTrue(last.getBoolean("done"))
+        assertEquals("error", last.getString("status"))
+        assertEquals("refused", last.getString("errorCode"))
+        assertFalse(last.has("metrics"))
+    }
+
+    @Test
+    fun whenRunningRunIsCancelledThenLastChunkCarriesTheLeftoverTextAsCancelled() = runTest {
+        localModels.state.value = READY
+        val events = collect(TAB)
+        start()
+        engine().trySend(LocalModelRunEvent.Chunk(0, "Hello"))
+        engine().trySend(LocalModelRunEvent.Chunk(1, " there"))
+
+        bridge.cancelRun(JSONObject().put("requestId", REQUEST), TAB, contextual = false)
+
+        assertEquals(listOf("Hello", " there"), events.texts())
+        val last = events.last().params
+        assertEquals(1, last.getInt("seq"))
+        assertTrue(last.getBoolean("done"))
+        assertEquals("cancelled", last.getString("status"))
+    }
+
+    @Test
+    fun whenQueuedRunIsCancelledThenItGetsAnEmptyCancelledChunk() = runTest {
+        localModels.state.value = READY
+        val events = collect(TAB)
+        start()
+
+        val reply = bridge.cancelRun(JSONObject().put("requestId", REQUEST), TAB, contextual = false)
+
+        assertEquals(0, reply.length())
+        assertEquals(
+            mapOf("requestId" to REQUEST, "seq" to 0, "text" to "", "done" to true, "status" to "cancelled"),
+            events.single().params.toMap(),
+        )
+    }
+
+    @Test
+    fun whenAnotherPageCancelsTheRequestIdThenTheRunGoesOn() = runTest {
+        localModels.state.value = READY
+        val events = collect(TAB)
+        val otherPageEvents = collect(TAB, contextual = true)
+        start()
+
+        bridge.cancelRun(JSONObject().put("requestId", REQUEST), TAB, contextual = true)
+        engine().trySend(LocalModelRunEvent.Chunk(0, "Hello"))
+
+        assertEquals(listOf("Hello"), events.texts())
+        assertTrue(otherPageEvents.isEmpty())
+    }
+
+    @Test
+    fun whenModelLeavesReadyThenRunsEndCancelled() = runTest {
+        localModels.state.value = READY
+        val events = collect(TAB)
+        start()
+
+        localModels.state.value = LocalModelState.Downloading
+
+        assertEquals("cancelled", events.single().params.getString("status"))
+    }
+
+    @Test
+    fun whenUserOptsOutThenRunsEndCancelled() = runTest {
+        localModels.state.value = READY
+        val events = collect(TAB)
+        start()
+
+        optedIn.value = false
+
+        assertEquals("cancelled", events.single().params.getString("status"))
+    }
+
+    @Test
+    fun whenPageGoneThenItsRunsEndSilently() = runTest {
+        localModels.state.value = READY
+        val events = collect(TAB)
+        start()
+        engine().trySend(LocalModelRunEvent.Chunk(0, "Hello"))
+
+        bridge.onPageGone(TAB, contextual = false)
+        engine().trySend(LocalModelRunEvent.Chunk(1, " there"))
+        advanceBy(50)
+
+        assertEquals(listOf("Hello"), events.texts())
+        assertTrue(events.none { it.params.has("done") })
+        assertTrue(start().has("model"))
+    }
+
+    private suspend fun start(
+        params: JSONObject = runParams(),
+        browserMode: BrowserMode = BrowserMode.REGULAR,
+    ): JSONObject = bridge.startRun(params, TAB, contextual = false, browserMode)
+
+    private fun runParams(
+        requestId: String = REQUEST,
+        task: String = "summarize",
+        instruction: String = "Summarize this page",
+        content: String = "Page text",
+        action: String? = null,
+    ): JSONObject = JSONObject()
+        .put("requestId", requestId)
+        .put("task", task)
+        .put("instruction", instruction)
+        .put("content", content)
+        .apply { action?.let { put("action", it) } }
+
+    private fun errorOf(reply: JSONObject): String = reply.getJSONObject("error").getString("message")
+
+    private fun engine(): Channel<LocalModelRunEvent> = localModels.runs.last()
+
+    private fun advanceBy(millis: Long) {
+        coroutineRule.testScope.testScheduler.advanceTimeBy(millis)
+        coroutineRule.testScope.testScheduler.runCurrent()
+    }
+
+    private fun List<SubscriptionEventData>.texts(): List<String> = map { it.params.getString("text") }
+
     private fun JSONObject.toMap(): Map<String, Any> = keys().asSequence().associateWith { get(it) }
 
     private fun collect(
@@ -219,6 +459,15 @@ class LocalModelJsBridgeTest {
 
     private companion object {
         const val TAB = "tab-1"
+        const val REQUEST = "request-1"
+        val METRICS = LocalModelRunMetrics(
+            timeToFirstWordMs = 120,
+            totalMs = 900,
+            loadMs = 40,
+            promptTokens = 300,
+            outputTokens = 80,
+            inputTruncated = false,
+        )
         val READY = LocalModelState.Ready(LocalModel("gemini-nano", "Gemini Nano"), setOf(LocalModelTask.SUMMARIZE))
     }
 }
