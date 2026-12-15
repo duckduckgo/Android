@@ -81,9 +81,11 @@ report and `pr-summary` name it "external APK". It must be an internal debug bui
 `build` works the way Android PR #10551 does. It records the source the APK came from
 (the committed tree plus every uncommitted change, outside the agent tooling folders `.claude`, `.agents`
 and `.codex`, so editing this skill does not make a build stale) and the APK's sha256, and keeps the APK
-in `build/verify/builds/` under its hash. It passes the app's own `-Pautofill-disable-auth-requirement`
-and `-Psync-disable-auth-requirement` (`app/build.gradle`), so Passwords and Sync open without the
-device's screen lock. `install` uses `adb install -r -d` and keeps the app's data.
+in `build/verify/builds/` under its hash. `build` also reads `autofill.js` out of the APK, stops if it isn't
+`node_modules/@duckduckgo/autofill/dist/autofill.js`, and records its sha256 and source (the pinned release, or a
+local autofill copied in and its commit), which `doctor` prints ([features/autofill.md](features/autofill.md)).
+It passes the app's own `-Pautofill-disable-auth-requirement` and `-Psync-disable-auth-requirement`
+(`app/build.gradle`), so Passwords and Sync open without the device's screen lock. `install` uses `adb install -r -d` and keeps the app's data.
 
 A first install on a clean device opens on onboarding. On an emulator this run booted, `$V reset` clears
 the data, grants the notification permission (so its prompt doesn't cover onboarding) and taps the internal

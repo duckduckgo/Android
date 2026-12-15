@@ -251,6 +251,9 @@ $(user_avds | sed 's/^/  /')"
 # stale build and checks the hash on the device; doctor refuses an app this tool did not install.
 
 BUILDS="$VERIFY_ROOT/builds"
+# The autofill bundle Gradle packages (app/build.gradle). Its files are committed, so the fingerprint covers them,
+# and ddg-workflow's use-local-autofill copies a local dist/ over them, recording where from in .local-autofill.json.
+AUTOFILL_PKG="$REPO/node_modules/@duckduckgo/autofill"
 
 source_fingerprint() {
   python3 -I - "$REPO" <<'PY'
@@ -299,14 +302,33 @@ cmd_build() {
     cmd_build_base "$ref"; return
   fi
   [[ "${1:-}" == "--staging" ]] && { shift; cmd_build_staging "${1:?usage: verify.sh build --staging <subscriptions staging patch> [--with <extra.patch>]...}" "${@:2}"; return; }
-  local source newest kept digest
+  local source newest kept digest autofill
   source="$(source_fingerprint)"
   newest="$(assemble "$REPO")"
+  autofill="$(apk_autofill "$newest")"
   digest="$(file_sha256 "$newest")"; mkdir -p "$BUILDS"; kept="$BUILDS/${digest:0:16}.apk"
   cp "$newest" "$kept"
-  python3 -I -c 'import json,sys; r=json.loads(sys.argv[1]); r.update(apk=sys.argv[2], sha256=sys.argv[3], built_at=sys.argv[4]); print(json.dumps(r))' \
-    "$source" "$kept" "$digest" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$BUILDS/build.json"
+  python3 -I -c 'import json,sys; r=json.loads(sys.argv[1]); r.update(apk=sys.argv[2], sha256=sys.argv[3], built_at=sys.argv[4], autofill=json.loads(sys.argv[5])); print(json.dumps(r))' \
+    "$source" "$kept" "$digest" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$autofill" > "$BUILDS/build.json"
   echo "built ${digest:0:16} from $(git -C "$REPO" rev-parse --short HEAD)$(grep -q '"dirty": true' "$BUILDS/build.json" && echo ' (with uncommitted changes)')"
+  jq -r '.autofill | "autofill.js \(.sha256[0:16]) from \(.source)"' "$BUILDS/build.json"
+}
+# The autofill bundle an APK carries, as {sha256, source}. Gradle puts autofill.js at the APK's root, and it must be
+# the node_modules copy: the committed release, or a local dist/ that use-local-autofill copied in.
+apk_autofill() {
+  local apk="$1" want got local_rec src
+  local_rec="$AUTOFILL_PKG/.local-autofill.json"
+  [[ -f "$AUTOFILL_PKG/dist/autofill.js" ]] || die "no $AUTOFILL_PKG/dist/autofill.js: git restore it, or run use-local-autofill again"
+  want="$(file_sha256 "$AUTOFILL_PKG/dist/autofill.js")"
+  got="$(unzip -p "$apk" autofill.js | "${SHA256[@]}" | cut -d' ' -f1)" || die "the APK has no autofill.js at its root"
+  [[ "$got" == "$want" ]] || die "the APK's autofill.js (${got:0:16}) isn't $AUTOFILL_PKG/dist/autofill.js (${want:0:16}): run ./gradlew clean and build again"
+  if [[ -f "$local_rec" ]]; then
+    [[ "$(jq -r .sha256 "$local_rec")" == "$want" ]] || die "dist/autofill.js changed since use-local-autofill copied it: run use-local-autofill again"
+    src="$(jq -r '"local \(.source)@\(.head)\(if .dirty then "+dirty" else "" end)"' "$local_rec")"
+  else
+    src="pinned $(jq -r '.dependencies["@duckduckgo/autofill"] // "unknown" | sub(".*#"; "")' "$REPO/package.json")"
+  fi
+  jq -nc --arg sha256 "$got" --arg source "$src" '{sha256: $sha256, source: $source}'
 }
 # The "before" side of a comparison: builds <ref> in a worktree this tool owns. The worktree is moved
 # between base commits so later base builds are incremental, and APKs are kept per commit.
@@ -476,6 +498,9 @@ cmd_doctor() {
   elif [[ "$(jq -r '.base // empty' "$rec")" != "" ]]; then echo "PASS installed app is the base build of $(jq -r '.base' "$rec") ($(jq -r '.head[0:10]' "$rec")), not this checkout: a before run"
   elif [[ "$(jq -r .fingerprint "$rec")" != "$(source_fingerprint | jq -r .fingerprint)" ]]; then echo "FAIL stale build: the source changed since it was built; build and install again"; ok=0
   else echo "PASS installed app is the build of the current source ($(jq -r '.sha256[0:16]' "$rec"), $(jq -r '.head[0:10]' "$rec")$(jq -r 'if .dirty then " + uncommitted changes" else "" end' "$rec"))"; fi
+  [[ ! -f "$rec" ]] || jq -r '.autofill // empty | "INFO autofill bundle in the installed build: \(.source), autofill.js \(.sha256[0:16])"' "$rec"
+  [[ -z "$(git -C "$REPO" status --porcelain -- node_modules/@duckduckgo/autofill)" ]] ||
+    echo "WARN node_modules/@duckduckgo/autofill differs from HEAD: a local autofill is copied in. Don't commit it; undo it with ddg-workflow's npm run revert-autofill"
   [[ $ok == 1 ]] || exit 1
 }
 
