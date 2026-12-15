@@ -20,8 +20,6 @@ import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
-import android.text.Spanned
-import android.text.style.ClickableSpan
 import android.view.View
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
@@ -46,7 +44,6 @@ import com.duckduckgo.site.permissions.api.SitePermissionsGrantedListener
 import com.duckduckgo.site.permissions.api.SitePermissionsManager.LocationPermissionRequest
 import com.duckduckgo.site.permissions.api.SitePermissionsManager.SitePermissions
 import com.duckduckgo.site.permissions.impl.feature.DrmPolicyFeature
-import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType.ALLOW_ALWAYS
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType.DENY_ALWAYS
 import com.nhaarman.mockitokotlin2.any
@@ -60,7 +57,6 @@ import com.nhaarman.mockitokotlin2.verifyNoMoreInteractions
 import com.nhaarman.mockitokotlin2.whenever
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -95,7 +91,6 @@ class SitePermissionsDialogActivityLauncherTest {
     }
 
     private val drmPolicyFeature = FakeFeatureToggleFactory.create(DrmPolicyFeature::class.java)
-    private val sitePermissionsDialogRedesignFeature = FakeFeatureToggleFactory.create(SitePermissionsDialogRedesignFeature::class.java)
 
     private val testee = createLauncher(BrowserMode.REGULAR)
 
@@ -104,12 +99,10 @@ class SitePermissionsDialogActivityLauncherTest {
         sitePermissionsRepository = sitePermissionsRepository,
         faviconManager = faviconManager,
         pixel = pixel,
-        dispatcher = coroutineRule.testDispatcherProvider,
         appCoroutineScope = coroutineRule.testScope,
         duckAiHostProvider = duckAiHostProvider,
         browserMode = browserMode,
         drmPolicyFeature = drmPolicyFeature,
-        sitePermissionsDialogRedesignFeature = sitePermissionsDialogRedesignFeature,
         tabRepository = tabRepository,
     )
 
@@ -309,44 +302,11 @@ class SitePermissionsDialogActivityLauncherTest {
         verify(sitePermissionsRepository, never()).savePermission(any())
     }
 
-    @Test
-    fun whenDrmLearnMoreClickedThenDialogDismissedAndPermissionDenied() {
-        whenever(sitePermissionsRepository.getDrmForSession("tabId", "example.com")).thenReturn(null)
-        whenever(sitePermissionsRepository.isDrmBlockedForUrlByConfig(any())).thenReturn(false)
-
-        val activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
-        val request: PermissionRequest = mock()
-        whenever(request.resources).thenReturn(arrayOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID))
-
-        testee.askForSitePermission(
-            activity = activity,
-            url = "https://example.com",
-            tabId = "tabId",
-            permissionsRequested = SitePermissions(
-                autoAccept = emptyList(),
-                userHandled = listOf(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID),
-            ),
-            request = request,
-            permissionsGrantedListener = permissionsGrantedListener,
-        )
-
-        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
-        val message = dialog.findViewById<TextView>(CommonR.id.textAlertDialogMessage)!!
-        val learnMore = (message.text as Spanned).getSpans(0, message.text.length, ClickableSpan::class.java).first()
-
-        learnMore.onClick(message)
-
-        assertFalse(dialog.isShowing)
-        verify(request).deny()
-    }
-
     private fun showCameraDialog(
         pageUrl: String = "https://example.com",
         requestUrl: String = "https://example.com",
-        redesignEnabled: Boolean = true,
     ): AlertDialog {
         onPage(pageUrl)
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(redesignEnabled))
         whenever(systemPermissionsHelper.hasCameraPermissionsGranted()).thenReturn(true)
 
         activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
@@ -377,36 +337,11 @@ class SitePermissionsDialogActivityLauncherTest {
         findViewById<LinearLayout>(CommonR.id.stackedAlertDialogButtonLayout)!!
 
     @Test
-    fun whenRedesignEnabledThenDialogOffersThreeTiersAndNoRememberChoiceCheckbox() {
+    fun whenCameraRequestedThenDialogOffersThreeTiersAndNoRememberChoiceCheckbox() {
         val dialog = showCameraDialog()
 
         assertEquals(3, dialog.tieredButtons().childCount)
         assertNull(dialog.findViewById<CheckBox>(CommonR.id.textAlertDialogCheckBox))
-    }
-
-    @Test
-    fun whenRedesignDisabledThenLegacyDialogShown() {
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(false))
-        val activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
-        val request: PermissionRequest = mock()
-        whenever(request.resources).thenReturn(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
-        whenever(request.origin).thenReturn(Uri.parse("https://example.com"))
-
-        testee.askForSitePermission(
-            activity = activity,
-            url = "https://example.com",
-            tabId = "tabId",
-            permissionsRequested = SitePermissions(
-                autoAccept = emptyList(),
-                userHandled = listOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE),
-            ),
-            request = request,
-            permissionsGrantedListener = permissionsGrantedListener,
-        )
-
-        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
-        assertNotNull(dialog.findViewById<TextView>(CommonR.id.textAlertDialogMessage))
-        assertNull(dialog.findViewById<LinearLayout>(CommonR.id.stackedAlertDialogButtonLayout))
     }
 
     @Test
@@ -481,8 +416,6 @@ class SitePermissionsDialogActivityLauncherTest {
 
     @Test
     fun whenNeverAllowClickedAndOtherPermissionAutoAcceptedThenOnlyTheOfferedPermissionIsDenied() {
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(true))
-
         val activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
         val request: PermissionRequest = mock()
         whenever(request.resources).thenReturn(
@@ -520,7 +453,6 @@ class SitePermissionsDialogActivityLauncherTest {
 
     @Test
     fun whenSystemPermissionPermanentlyDeniedThenAllowChoiceIsNotSavedAsNeverAllow() {
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(true))
         whenever(systemPermissionsHelper.hasCameraPermissionsGranted()).thenReturn(false)
         whenever(systemPermissionsHelper.isPermissionsRejectedForever(any())).thenReturn(true)
 
@@ -556,7 +488,6 @@ class SitePermissionsDialogActivityLauncherTest {
 
     private fun showTieredLocationDialog(origin: String): AlertDialog {
         onPage(origin)
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(true))
 
         val activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
         val request = LocationPermissionRequest(origin, mock())
@@ -598,7 +529,6 @@ class SitePermissionsDialogActivityLauncherTest {
     @Test
     fun whenFireModeAndDenyClickedThenDeniedButNothingPersisted() {
         val fireLauncher = createLauncher(BrowserMode.FIRE)
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(true))
         drmPolicyFeature.fireModeDenyButton().setRawStoredState(Toggle.State(true))
 
         val activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
@@ -639,7 +569,6 @@ class SitePermissionsDialogActivityLauncherTest {
     @Test
     fun whenFireModeAndDenyButtonDisabledThenStandardTiersShown() {
         val fireLauncher = createLauncher(BrowserMode.FIRE)
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(true))
         drmPolicyFeature.fireModeDenyButton().setRawStoredState(Toggle.State(false))
 
         val activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
@@ -670,7 +599,6 @@ class SitePermissionsDialogActivityLauncherTest {
     @Test
     fun whenFireModeAndAllowThisTimeClickedThenGrantedButNothingPersisted() {
         val fireLauncher = createLauncher(BrowserMode.FIRE)
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(true))
         whenever(systemPermissionsHelper.hasCameraPermissionsGranted()).thenReturn(true)
 
         val activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
@@ -701,9 +629,7 @@ class SitePermissionsDialogActivityLauncherTest {
 
     private fun showDrmDialog(
         launcher: SitePermissionsDialogActivityLauncher = testee,
-        redesignEnabled: Boolean = true,
     ): AlertDialog {
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(redesignEnabled))
         whenever(sitePermissionsRepository.getDrmForSession("tabId", "example.com")).thenReturn(null)
         whenever(sitePermissionsRepository.isDrmBlockedForUrlByConfig(any())).thenReturn(false)
 
@@ -728,7 +654,7 @@ class SitePermissionsDialogActivityLauncherTest {
     }
 
     @Test
-    fun whenRedesignEnabledThenDrmDialogOffersThreeTiersWithoutLearnMoreLink() {
+    fun whenDrmRequestedThenDialogOffersThreeTiersWithoutLearnMoreLink() {
         val dialog = showDrmDialog()
 
         assertEquals(3, dialog.tieredButtons().childCount)
@@ -737,14 +663,6 @@ class SitePermissionsDialogActivityLauncherTest {
             dialog.context.getString(R.string.sitePermissionsTieredDrmDialogSubtitle),
             message.text.toString(),
         )
-    }
-
-    @Test
-    fun whenRedesignDisabledThenLegacyDrmDialogShown() {
-        val dialog = showDrmDialog(redesignEnabled = false)
-
-        assertNotNull(dialog.findViewById<TextView>(CommonR.id.textAlertDialogMessage))
-        assertNull(dialog.findViewById<LinearLayout>(CommonR.id.stackedAlertDialogButtonLayout))
     }
 
     @Test
@@ -898,11 +816,9 @@ class SitePermissionsDialogActivityLauncherTest {
     }
 
     @Test
-    fun whenRedesignDisabledThenThirdPartyLocationIsDeniedWithoutADialog() {
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(false))
-
+    fun whenThirdPartyLocationRequestedThenDialogOffersTwoTiers() {
         val activity = Robolectric.buildActivity(ThemedActivity::class.java).setup().get()
-        onPage("https://publisher.example")
+        onPage(THIRD_PARTY_PAGE)
         val callback: GeolocationPermissions.Callback = mock()
         val request = LocationPermissionRequest("https://tracker.example", callback)
 
@@ -918,15 +834,14 @@ class SitePermissionsDialogActivityLauncherTest {
             permissionsGrantedListener = permissionsGrantedListener,
         )
 
+        val dialog = ShadowDialog.getLatestDialog() as AlertDialog
+        assertEquals(2, dialog.tieredButtons().childCount)
+        verify(callback, never()).invoke(any(), any(), any())
+
+        dialog.cancel()
+        shadowOf(Looper.getMainLooper()).idle()
+
         verify(callback).invoke("https://tracker.example", false, false)
-        assertNull(ShadowDialog.getLatestDialog())
-    }
-
-    @Test
-    fun whenRedesignDisabledThenThirdPartyCameraStillShowsTheLegacyDialog() {
-        val dialog = showCameraDialog(pageUrl = THIRD_PARTY_PAGE, redesignEnabled = false)
-
-        assertNotNull(dialog.findViewById<TextView>(CommonR.id.textAlertDialogMessage))
     }
 
     private fun denyOsPermissionAfter(

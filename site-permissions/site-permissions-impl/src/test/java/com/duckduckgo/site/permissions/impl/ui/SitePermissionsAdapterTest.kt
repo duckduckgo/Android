@@ -17,12 +17,8 @@
 package com.duckduckgo.site.permissions.impl.ui
 
 import com.duckduckgo.site.permissions.impl.R
-import com.duckduckgo.site.permissions.impl.ui.SitePermissionListItem.Divider
-import com.duckduckgo.site.permissions.impl.ui.SitePermissionListItem.EmptySites
 import com.duckduckgo.site.permissions.impl.ui.SitePermissionListItem.SiteAllowedItem
 import com.duckduckgo.site.permissions.impl.ui.SitePermissionListItem.SitePermissionSetting
-import com.duckduckgo.site.permissions.impl.ui.SitePermissionListItem.SitePermissionToggle
-import com.duckduckgo.site.permissions.impl.ui.SitePermissionListItem.SitePermissionsDescription
 import com.duckduckgo.site.permissions.impl.ui.SitePermissionListItem.SitePermissionsHeader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -31,8 +27,8 @@ import org.junit.Test
 class SitePermissionsAdapterTest {
 
     @Test
-    fun whenRedesignWithSitesThenSitePermissionsAndManageSitesSectionsShown() {
-        val items = build(sites = listOf("example.com"), redesign = true)
+    fun whenSitesExistThenSitePermissionsAndManageSitesSectionsShown() {
+        val items = build(sites = listOf("example.com"))
 
         assertEquals(
             listOf(
@@ -49,31 +45,18 @@ class SitePermissionsAdapterTest {
     }
 
     @Test
-    fun whenRedesignWithoutSitesThenManageSitesSectionHidden() {
-        val items = build(sites = emptyList(), redesign = true)
+    fun whenNoSitesExistThenManageSitesSectionHidden() {
+        val items = build(sites = emptyList())
 
         assertEquals(5, items.size)
-        assertTrue(items.none { it == SitePermissionsHeader(R.string.sitePermissionsSettingsAllowedSitesTitle) || it is EmptySites })
+        assertTrue(items.none { it == SitePermissionsHeader(R.string.sitePermissionsSettingsAllowedSitesTitle) })
     }
 
-    @Test
-    fun whenLegacyWithoutSitesThenDescriptionTogglesDividerAndEmptyStateShown() {
-        val items = build(sites = emptyList(), redesign = false)
-
-        assertTrue(items.first() is SitePermissionsDescription)
-        assertEquals(SitePermissionsHeader(R.string.sitePermissionsSettingsEnablePermissionTitle), items[1])
-        assertEquals(4, items.count { it is SitePermissionToggle })
-        assertTrue(items[6] is Divider)
-        assertEquals(SitePermissionsHeader(R.string.sitePermissionsSettingsAllowedSitesTitle), items[7])
-        assertTrue(items.last() is EmptySites)
-    }
-
-    private fun build(sites: List<String>, redesign: Boolean) = buildSitePermissionItems(
+    private fun build(sites: List<String>) = buildSitePermissionItems(
         sites = sites,
         isLocationEnabled = true,
         isCameraEnabled = false,
         isMicEnabled = true,
         isDrmEnabled = false,
-        permissionSettingsRedesign = redesign,
     )
 }
