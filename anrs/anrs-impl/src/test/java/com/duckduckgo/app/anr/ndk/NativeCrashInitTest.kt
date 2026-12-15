@@ -187,6 +187,17 @@ class NativeCrashInitTest {
         verify(mockPixel, never()).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any(), any(), any())
     }
 
+    // ── WebView lookups stay off the calling thread ───────────────────────────
+
+    @Test
+    fun `onCreate does not query the WebView provider before returning`() {
+        buildNativeCrashInit().onCreate(mockLifecycleOwner)
+
+        verify(mockWebViewVersionProvider, never()).getPackageName()
+        verify(mockWebViewVersionProvider, never()).getMajorVersion()
+        verify(mockWebViewVersionProvider, never()).getFullVersion()
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private fun captureOnCrash(processName: String = "com.example"): (() -> Unit)? {
