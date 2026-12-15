@@ -20,6 +20,7 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.mobile.android.vpn.VpnFeature
 import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnServiceWrapper
 import com.duckduckgo.mobile.android.vpn.dao.VpnHeartBeatDao
 import com.duckduckgo.mobile.android.vpn.dao.VpnServiceStateStatsDao
 import com.duckduckgo.mobile.android.vpn.heartbeat.VpnServiceHeartbeatMonitor
@@ -45,6 +46,7 @@ class RealVpnStateMonitor @Inject constructor(
     private val vpnServiceStateStatsDao: VpnServiceStateStatsDao,
     private val vpnFeaturesRegistry: VpnFeaturesRegistry,
     private val dispatcherProvider: DispatcherProvider,
+    private val vpnServiceWrapper: VpnServiceWrapper,
 ) : VpnStateMonitor {
 
     override fun getStateFlow(vpnFeature: VpnFeature): Flow<VpnState> {
@@ -64,6 +66,9 @@ class RealVpnStateMonitor @Inject constructor(
                 }
             }
             .onStart {
+                // Android has no callback for the always-on/lockdown settings and doesn't restart a connected VPN when they change,
+                // so every new collector asks the running service to re-read them; a changed value arrives as a later emission
+                vpnServiceWrapper.refreshAlwaysOnState()
                 val vpnState = mapState(vpnServiceStateStatsDao.getLastStateStats())
                 VpnState(
                     state = if (vpnFeaturesRegistry.isFeatureRunning(vpnFeature)) VpnRunningState.ENABLED else VpnRunningState.DISABLED,

@@ -18,6 +18,7 @@ package com.duckduckgo.mobile.android.vpn.service
 
 import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.mobile.android.vpn.service.VpnOperation.Destroy
+import com.duckduckgo.mobile.android.vpn.service.VpnOperation.RefreshAlwaysOnState
 import com.duckduckgo.mobile.android.vpn.service.VpnOperation.Start
 import com.duckduckgo.mobile.android.vpn.service.VpnOperation.Stop
 import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor.VpnStopReason
@@ -272,5 +273,18 @@ class VpnOperationQueueTest {
 
         assertEquals(listOf(restart, Destroy), executor.executed)
         assertEquals(1, executor.maxConcurrent)
+    }
+
+    @Test
+    fun whenAlwaysOnRefreshesAreSubmittedWhileOneIsPendingThenOnlyOneRuns() = runTest {
+        val executor = RecordingExecutor()
+        val queue = queue(executor)
+
+        queue.submit(restart)
+        runCurrent()
+        repeat(3) { queue.submit(RefreshAlwaysOnState) }
+        advanceUntilIdle()
+
+        assertEquals(listOf(restart, RefreshAlwaysOnState), executor.executed)
     }
 }
