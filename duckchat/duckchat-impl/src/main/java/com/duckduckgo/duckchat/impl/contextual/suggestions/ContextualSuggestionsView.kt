@@ -98,8 +98,13 @@ class ContextualSuggestionsView @JvmOverloads constructor(
             .launchIn(scope)
         attachmentsJob += attachmentViewModel.attachmentState
             .onEach { state ->
-                val others = state.images.size + state.files.size + if (state.pageContext != null) 1 else 0
-                viewModel.onAttachmentsChanged(state.textSelections.size, others, attachmentViewModel.textSelectionsTabId)
+                val others = state.files.size + if (state.pageContext != null) 1 else 0
+                viewModel.onAttachmentsChanged(
+                    textSelections = state.textSelections.size,
+                    images = state.images.size,
+                    otherAttachments = others,
+                    textSelectionsTabId = attachmentViewModel.textSelectionsTabId,
+                )
             }
             .launchIn(scope)
     }

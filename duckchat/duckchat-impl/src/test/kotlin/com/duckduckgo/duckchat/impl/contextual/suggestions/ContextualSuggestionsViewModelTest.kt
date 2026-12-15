@@ -544,4 +544,50 @@ class ContextualSuggestionsViewModelTest {
         assertEquals(selectionSuggestions, viewModel.viewState.value.suggestions)
         verify(suggestedPromptsProvider, times(1)).resolveTextSelectionSuggestions(any())
     }
+
+    @Test
+    fun whenImageAttachedOnItsOwnThenImageSuggestionsShown() = runTest {
+        whenever(suggestedPromptsProvider.resolveImageSuggestions(any())).thenReturn(imageSuggestions)
+
+        viewModel.onAttachmentsChanged(textSelections = 0, images = 1, otherAttachments = 0)
+
+        assertEquals(imageSuggestions, viewModel.viewState.value.suggestions)
+    }
+
+    @Test
+    fun whenImageAttachedAlongsidePageThenSuggestionsHidden() = runTest {
+        whenever(suggestedPromptsProvider.resolveImageSuggestions(any())).thenReturn(imageSuggestions)
+        stubProvider(listOf(ContextualSuggestedPrompt("key-takeaways", "Key takeaways", "Key takeaways.", "summary")))
+        viewModel.onAttachmentsChanged(textSelections = 0, images = 1, otherAttachments = 0)
+
+        viewModel.onAttachmentsChanged(textSelections = 0, images = 1, otherAttachments = 1)
+
+        assertTrue(viewModel.viewState.value.suggestions.isEmpty())
+    }
+
+    @Test
+    fun whenPageRemovedLeavingAnImageThenImageSuggestionsShown() = runTest {
+        whenever(suggestedPromptsProvider.resolveImageSuggestions(any())).thenReturn(imageSuggestions)
+        viewModel.onAttachmentsChanged(textSelections = 0, images = 1, otherAttachments = 1)
+
+        viewModel.onAttachmentsChanged(textSelections = 0, images = 1, otherAttachments = 0)
+
+        assertEquals(imageSuggestions, viewModel.viewState.value.suggestions)
+    }
+
+    @Test
+    fun whenPageContextArrivesWhileImageAttachedOnItsOwnThenImageSuggestionsKept() = runTest {
+        whenever(suggestedPromptsProvider.resolveImageSuggestions(any())).thenReturn(imageSuggestions)
+        viewModel.onAttachmentsChanged(textSelections = 0, images = 1, otherAttachments = 0)
+
+        viewModel.onPageContextUpdated("""{"title":"T","url":"https://example.com","content":"c"}""")
+
+        assertEquals(imageSuggestions, viewModel.viewState.value.suggestions)
+        verify(suggestedPromptsProvider, never()).resolveSuggestions(any())
+    }
+
+    private val imageSuggestions = listOf(
+        ContextualSuggestedPrompt("describe-image", "Describe this image", "Describe this image in detail.", null),
+        ContextualSuggestedPrompt("explain-simply", "Explain this simply", "Explain this in simple, plain language.", null),
+    )
 }
