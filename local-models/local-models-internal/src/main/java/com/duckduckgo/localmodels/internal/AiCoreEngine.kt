@@ -83,6 +83,10 @@ class AiCoreEngine @Inject constructor(
         refresh()
     }
 
+    override fun onStop(owner: LifecycleOwner) {
+        refreshJob.cancel()
+    }
+
     override fun setUp() {
         if (downloadJob.isActive) return
         val job = appCoroutineScope.launch(dispatcherProvider.io()) {
@@ -158,12 +162,15 @@ class AiCoreEngine @Inject constructor(
                     else -> Unit
                 }
             }
-        } catch (e: GenAiException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             onDownloadFailed(e)
         }
     }
 
-    private fun onDownloadFailed(e: GenAiException) {
+    private fun onDownloadFailed(e: Exception) {
+        logcat { "LocalModels: aicore download failed ${e.javaClass.simpleName}" }
         val error = setupErrorFor(e)
         lastSetupError = error
         setState(LocalModelState.NotSetUp(error))
@@ -209,7 +216,8 @@ class AiCoreEngine @Inject constructor(
         logcat { "LocalModels: aicore state $newState" }
     }
 
-    private fun setupErrorFor(e: GenAiException): LocalModelError = when {
+    private fun setupErrorFor(e: Exception): LocalModelError = when {
+        e !is GenAiException -> LocalModelError.UNKNOWN
         e.errorCode == ErrorCode.NOT_ENOUGH_DISK_SPACE -> LocalModelError.DISK_FULL
         e.errorCode == ErrorCode.UNKNOWN && e.looksLikeNetworkFailure() -> LocalModelError.NETWORK
         else -> LocalModelError.UNKNOWN

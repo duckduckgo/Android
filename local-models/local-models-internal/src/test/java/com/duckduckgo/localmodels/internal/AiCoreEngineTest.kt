@@ -111,6 +111,21 @@ class AiCoreEngineTest {
     }
 
     @Test
+    fun whenStoppedWhileDownloadingThenPollingStopsUntilNextStart() = runTest(UnconfinedTestDispatcher()) {
+        client.status = FeatureStatus.DOWNLOADING
+        val testee = testee()
+        testee.onStart(lifecycleOwner)
+
+        testee.onStop(lifecycleOwner)
+        client.status = FeatureStatus.AVAILABLE
+        advanceTimeBy(10_001)
+        assertEquals(LocalModelState.Downloading, testee.state.value)
+
+        testee.onStart(lifecycleOwner)
+        assertEquals(ready, testee.state.value)
+    }
+
+    @Test
     fun whenSetUpAndDownloadableThenDownloadRunsUntilReady() = runTest(UnconfinedTestDispatcher()) {
         client.status = FeatureStatus.DOWNLOADABLE
         val gate = CompletableDeferred<Unit>()
@@ -175,6 +190,17 @@ class AiCoreEngineTest {
 
             assertEquals(LocalModelState.NotSetUp(error), testee.state.value)
         }
+    }
+
+    @Test
+    fun whenDownloadThrowsNonGenAiExceptionThenStateIsNotSetUpWithUnknown() = runTest(UnconfinedTestDispatcher()) {
+        client.status = FeatureStatus.DOWNLOADABLE
+        client.downloadFlow = flow { throw IllegalStateException("aicore died") }
+        val testee = testee()
+
+        testee.setUp()
+
+        assertEquals(LocalModelState.NotSetUp(LocalModelError.UNKNOWN), testee.state.value)
     }
 
     @Test
