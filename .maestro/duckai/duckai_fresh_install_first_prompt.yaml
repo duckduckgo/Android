@@ -30,8 +30,10 @@ tags:
           id: "nativeInputSubmitButton|nativeInputAskButton"
       - runFlow: ../shared/accept_duckai_agreement.yaml
       - runFlow: ../unified_input_screen/shared/reload_duckai_if_needed.yaml
-      # The first prompt must reach the chat whether or not the ToS step appears, not be dropped into an empty chat.
       - extendedWaitUntil:
           visible:
             text: ".*What is the capital of Portugal.*"
           timeout: 30000
+      - assertNotVisible:
+          id: "inputField"
+          text: ".*What is the capital of Portugal.*"
