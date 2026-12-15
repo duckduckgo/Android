@@ -36,8 +36,6 @@ class TabBrowserModeLocatorImpl @Inject constructor(
     private val tabRepositories: BrowserModeDataProvider<TabRepository>,
 ) : TabBrowserModeLocator {
 
-    // Finding a tab that may belong to either mode needs both modes' repositories, not the current mode's.
-    @Suppress("DenyListedApi")
     override suspend fun find(tabId: String): TabInMode? =
         BrowserMode.entries.firstNotNullOfOrNull { mode -> tabRepositories.forMode(mode).getTab(tabId)?.let { TabInMode(mode, it.url) } }
 }
