@@ -19,6 +19,7 @@ package com.duckduckgo.app.anr.ndk
 import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.app.anr.CrashPixel.APPLICATION_CRASH_NATIVE
 import com.duckduckgo.app.anr.CrashPixel.APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.di.IsMainProcess
 import com.duckduckgo.app.di.ProcessName
 import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
@@ -27,11 +28,14 @@ import com.duckduckgo.app.lifecycle.VpnProcessLifecycleObserver
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.api.WebViewVersionProvider
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import logcat.LogPriority.ERROR
 import logcat.asLog
 import logcat.logcat
@@ -59,6 +63,8 @@ class NativeCrashInit @Inject constructor(
     @param:ProcessName private val processName: String,
     private val crashpadInitializer: CrashpadInitializer,
     private val pixel: Pixel,
+    private val dispatcherProvider: DispatcherProvider,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : MainProcessLifecycleObserver, VpnProcessLifecycleObserver, PirProcessLifecycleObserver {
 
     private val isCustomTab: Boolean by lazy { customTabDetector.isCustomTab() }
@@ -107,22 +113,21 @@ class NativeCrashInit @Inject constructor(
     private fun initCrashpad() {
         val initialized = runCatching {
             crashpadInitializer.initialize(
-                extraAnnotations = mapOf(
-                    "customTab" to "$isCustomTab",
-                    "webViewPackage" to webViewPackage,
-                    "webViewVersion" to webViewVersion,
-                ),
+                extraAnnotations = mapOf("customTab" to "$isCustomTab"),
+                dynamicAnnotationKeys = setOf(WEBVIEW_PACKAGE, WEBVIEW_VERSION),
                 onCrash = {
-                    pixel.enqueueFire(
-                        APPLICATION_CRASH_NATIVE,
-                        mapOf(
-                            "v" to "${appBuildConfig.versionName}-${appBuildConfig.flavor}",
-                            "pn" to processName,
-                            "customTab" to "$isCustomTab",
-                            "webViewPackage" to webViewPackage,
-                            "webViewVersion" to webViewVersion,
-                        ),
-                    )
+                    appCoroutineScope.launch(dispatcherProvider.io()) {
+                        pixel.enqueueFire(
+                            APPLICATION_CRASH_NATIVE,
+                            mapOf(
+                                "v" to "${appBuildConfig.versionName}-${appBuildConfig.flavor}",
+                                "pn" to processName,
+                                "customTab" to "$isCustomTab",
+                                WEBVIEW_PACKAGE to webViewPackage,
+                                WEBVIEW_VERSION to webViewVersion,
+                            ),
+                        )
+                    }
                 },
             )
         }.onFailure {
@@ -130,6 +135,7 @@ class NativeCrashInit @Inject constructor(
         }.getOrDefault(false)
 
         if (initialized) {
+            appCoroutineScope.launch(dispatcherProvider.io()) { annotateWebView() }
             pixel.fire(
                 APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED,
                 mapOf(
@@ -139,5 +145,19 @@ class NativeCrashInit @Inject constructor(
                 ),
             )
         }
+    }
+
+    private fun annotateWebView() {
+        runCatching {
+            crashpadInitializer.setAnnotation(WEBVIEW_PACKAGE, webViewPackage)
+            crashpadInitializer.setAnnotation(WEBVIEW_VERSION, webViewVersion)
+        }.onFailure {
+            logcat(ERROR) { "ndk-crash: error setting WebView annotations: ${it.asLog()}" }
+        }
+    }
+
+    private companion object {
+        const val WEBVIEW_PACKAGE = "webViewPackage"
+        const val WEBVIEW_VERSION = "webViewVersion"
     }
 }
