@@ -52,7 +52,7 @@ class ProcessWithoutInjectorTest {
             .putExtra("key", "value")
             .putExtra("nested", Intent("nested"))
 
-        Robolectric.buildActivity(InjectingActivity::class.java, source).create()
+        val controller = Robolectric.buildActivity(InjectingActivity::class.java, source).create()
 
         val relaunch = shadowOf(context).nextStartedActivity
         assertEquals(RelaunchActivity::class.java.name, relaunch.component?.className)
@@ -61,6 +61,7 @@ class ProcessWithoutInjectorTest {
         assertEquals(Intent.ACTION_VIEW, relaunch.getStringExtra("action"))
         assertEquals("https://example.com", relaunch.getStringExtra("data"))
         assertEquals("value", relaunch.getBundleExtra("extras")?.getString("key"))
+        assertTrue(controller.get().isFinishing)
         assertTrue(ShadowProcess.wasKilled(Process.myPid()))
     }
 
@@ -68,9 +69,10 @@ class ProcessWithoutInjectorTest {
     fun whenRelaunchedActivityHasNoInjectorEitherThenItIsNotRelaunchedAgain() {
         val source = Intent().setClassName(context, InjectingActivity::class.java.name).putExtra(RelaunchActivity.EXTRA_RELAUNCHED, true)
 
-        Robolectric.buildActivity(InjectingActivity::class.java, source).create()
+        val controller = Robolectric.buildActivity(InjectingActivity::class.java, source).create()
 
         assertNull(shadowOf(context).nextStartedActivity)
+        assertTrue(controller.get().isFinishing)
         assertTrue(ShadowProcess.wasKilled(Process.myPid()))
     }
 

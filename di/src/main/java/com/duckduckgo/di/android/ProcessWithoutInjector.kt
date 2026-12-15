@@ -22,13 +22,17 @@ import android.os.Process
 /**
  * During a full backup or restore the system starts the app without our Application, so nothing can be injected.
  * Killing the process makes the next start a normal one, and [RelaunchActivity] replays the Activity intent from outside it.
+ * The Activity is finished first, otherwise the system restarts it in a new process that is still in backup mode, in a loop.
  */
 object ProcessWithoutInjector {
 
     @JvmStatic
     fun terminate(instance: Any?) {
-        if (instance is Activity && !instance.intent.getBooleanExtra(RelaunchActivity.EXTRA_RELAUNCHED, false)) {
-            instance.startActivity(RelaunchActivity.intentFor(instance, instance.intent))
+        if (instance is Activity) {
+            if (!instance.intent.getBooleanExtra(RelaunchActivity.EXTRA_RELAUNCHED, false)) {
+                instance.startActivity(RelaunchActivity.intentFor(instance, instance.intent))
+            }
+            instance.finish()
         }
         Process.killProcess(Process.myPid())
     }
