@@ -20,7 +20,7 @@
     <!-- Settings -->
     <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Fordítások</string>
     <string name="pageTranslationSettingsDescriptionAccuracy">A DuckDuckGo privát módon, az eszközödön fordítja le az oldalakat néhány nyelvre. Előfordulhat, hogy a fordítások nem mindig pontosak.</string>
-    <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Rákérdezés az oldalak lefordítására</string>
+    <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Oldalak fordításának felajánlása</string>
     <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Nyelvi csomagok</string>
     <string name="pageTranslationSettingsLanguagePacksEmpty">Még nincsenek letöltve nyelvi csomagok</string>
     <string name="pageTranslationSettingsPackOptions" instruction="Accessibility label of the button that opens the options for a downloaded language pack">Nyelvi csomag beállításai</string>
@@ -35,11 +35,11 @@
     <string name="pageTranslationProgressDownloadingSubtitle" instruction="Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. First placeholder is the languages, second is the size of the download">%1$s, %2$s</string>
     <string name="pageTranslationProgressTranslatingTitle">Oldal lefordítása…</string>
     <string name="pageTranslationProgressTranslatedTitle">Oldal lefordítva</string>
+
+    <!-- Language pack download sheet -->
     <string name="pageTranslationDownloadSheetTitle" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Letöltöd a nyelvi csomagot?</string>
     <string name="pageTranslationDownloadSheetDescription" instruction="Explains the language pack download; the language is named on the line below">Az egyszeri letöltést követően közvetlenül az eszközödön, privát módon fordíthatod le a weboldalakat.</string>
     <string name="pageTranslationDownloadSheetPageLanguage" instruction="Language of the language pack, shown above its size. Placeholder is the page&apos;s language, e.g. Spanish">Nyelv: %1$s</string>
-
-    <!-- Language pack download sheet -->
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Letöltés mérete: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Letöltés és lefordítás</string>
 
