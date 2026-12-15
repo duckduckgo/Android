@@ -302,6 +302,19 @@ class AiCoreEngineTest {
     }
 
     @Test
+    fun whenContentIsTrimmedThenShrinkScalesToTheBudget() = runTest(UnconfinedTestDispatcher()) {
+        client.tokenLimit = 1_000
+        client.tokensFor = { it.length / 3 }
+        val budget = 1_000 - 512
+        val testee = readyTestee()
+
+        testee.run(request.copy(content = "a".repeat(3_000))).toList()
+
+        val usedTokens = client.lastUserMessage!!.length / 3
+        assertTrue("used $usedTokens of $budget", usedTokens in (budget * 0.9).toInt()..budget)
+    }
+
+    @Test
     fun whenContentStillTooLongAfterShrinkingThenRunFailsWithContextExceeded() = runTest(UnconfinedTestDispatcher()) {
         client.tokensFor = { 10_000 }
         val testee = readyTestee()

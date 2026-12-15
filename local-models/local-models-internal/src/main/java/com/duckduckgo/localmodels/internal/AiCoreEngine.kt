@@ -146,8 +146,9 @@ class AiCoreEngine @Inject constructor(
         repeat(1 + MAX_SHRINKS) {
             val (content, truncated) = LocalModelPrompts.trim(request.content, maxChars)
             val userMessage = LocalModelPrompts.userMessage(prompt, request.instruction, content)
-            if (client.countTokens(prompt, userMessage) <= budget) return userMessage to truncated
-            maxChars = (maxChars * SHRINK_FACTOR).toInt()
+            val tokens = client.countTokens(prompt, userMessage)
+            if (tokens <= budget) return userMessage to truncated
+            maxChars = (content.length * (budget.toDouble() / tokens) * FIT_SLACK).toInt()
         }
         return null
     }
@@ -251,7 +252,7 @@ class AiCoreEngine @Inject constructor(
         private val TASKS = setOf(LocalModelTask.SUMMARIZE, LocalModelTask.TITLE)
         private const val CHARS_PER_TOKEN = 3
         private const val MAX_SHRINKS = 3
-        private const val SHRINK_FACTOR = 0.8
+        private const val FIT_SLACK = 0.95
         private const val AICORE_DOWNLOAD_ERROR_TYPE = 1
         private val DOWNLOADING_POLL_INTERVAL = 10.seconds
     }
