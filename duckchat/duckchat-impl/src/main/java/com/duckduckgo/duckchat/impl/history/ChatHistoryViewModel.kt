@@ -198,12 +198,12 @@ class ChatHistoryViewModel @Inject constructor(
         controls.update { it.copy(search = SearchState()) }
     }
 
-    /** Fire-all wipes every Duck.ai chat including Pinned — always confirms via dialog before deleting. */
+    /** Fire-all wipes every unpinned Duck.ai chat — always confirms via dialog before deleting. */
     fun onFireAllRequested() {
-        val all = latestItems
-        if (all.isEmpty()) return
+        val unpinned = latestItems.filterNot { it.pinned }
+        if (unpinned.isEmpty()) return
         controls.update {
-            it.copy(confirmation = PendingConfirmation.FireAll(chatIds = all.mapTo(mutableSetOf()) { i -> i.chatId }))
+            it.copy(confirmation = PendingConfirmation.FireAll(chatIds = unpinned.mapTo(mutableSetOf()) { i -> i.chatId }))
         }
     }
 
