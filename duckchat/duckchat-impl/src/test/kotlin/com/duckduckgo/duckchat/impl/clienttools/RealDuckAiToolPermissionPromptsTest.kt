@@ -21,6 +21,8 @@ import com.duckduckgo.app.tabs.model.TabEntity
 import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
+import com.duckduckgo.duckchat.impl.localmodels.LocalModelJsBridge
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -28,7 +30,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
@@ -39,6 +43,10 @@ class RealDuckAiToolPermissionPromptsTest {
     private val tabRepository: TabRepository = mock<TabRepository>().also {
         whenever(it.flowSelectedTab).thenReturn(selectedTab)
     }
+    private val accessPrompt = MutableStateFlow<LocalModelJsBridge.AccessPrompt?>(null)
+    private val localModelJsBridge: LocalModelJsBridge = mock {
+        on { accessPrompt("tab-1", false) } doReturn accessPrompt
+    }
     private val testee = RealDuckAiToolPermissionPrompts(
         prompt = prompt,
         tabRepositoryProvider = lazy {
@@ -46,6 +54,7 @@ class RealDuckAiToolPermissionPromptsTest {
                 override fun forMode(mode: BrowserMode): TabRepository = tabRepository
             }
         },
+        localModelJsBridge = localModelJsBridge,
     )
 
     @Test
@@ -123,6 +132,36 @@ class RealDuckAiToolPermissionPromptsTest {
             assertEquals(request(chatTabId = "tab-1", contextual = true), awaitItem()?.request)
             reply.cancel()
             assertNull(awaitItem())
+        }
+    }
+
+    @Test
+    fun whenLocalModelAccessPromptOpensForTheSelectedTabThenItIsShownWhileSelected() = runTest {
+        testee.localModelAccessPrompts(flowOf("tab-1"), contextual = false).test {
+            assertNull(awaitItem())
+            val open = LocalModelJsBridge.AccessPrompt("tab-1", contextual = false, CompletableDeferred())
+
+            accessPrompt.value = open
+            assertSame(open, awaitItem())
+
+            selectedTab.value = TabEntity(tabId = "other", position = 0)
+            assertNull(awaitItem())
+        }
+    }
+
+    @Test
+    fun whenLocalModelAccessPromptsTabIsNotSelectedThenItWaitsUntilItIs() = runTest {
+        selectedTab.value = TabEntity(tabId = "other", position = 0)
+
+        testee.localModelAccessPrompts(flowOf("tab-1"), contextual = false).test {
+            assertNull(awaitItem())
+            val open = LocalModelJsBridge.AccessPrompt("tab-1", contextual = false, CompletableDeferred())
+            accessPrompt.value = open
+            expectNoEvents()
+
+            selectedTab.value = TabEntity(tabId = "tab-1", position = 0)
+
+            assertSame(open, awaitItem())
         }
     }
 

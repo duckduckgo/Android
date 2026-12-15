@@ -21,18 +21,23 @@ import androidx.annotation.StringRes
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserModeDataProvider
+import com.duckduckgo.common.ui.view.button.ButtonType.GHOST_ALT
 import com.duckduckgo.common.ui.view.button.ButtonType.PRIMARY
 import com.duckduckgo.common.ui.view.button.ButtonType.SECONDARY
 import com.duckduckgo.common.ui.view.dialog.DaxAlertDialog
 import com.duckduckgo.common.ui.view.dialog.StackedAlertDialogBuilder
 import com.duckduckgo.common.ui.view.dialog.StackedButton
+import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckAiToolPermissionPrompts
 import com.duckduckgo.duckchat.impl.R
+import com.duckduckgo.duckchat.impl.localmodels.LocalModelJsBridge
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -46,6 +51,7 @@ class RealDuckAiToolPermissionPrompts @Inject constructor(
     private val prompt: PublishingClientToolPermissionPrompt,
     // Lazy, as in RealNativeInputStateStore: TabDataRepository injects duckchat bindings itself.
     private val tabRepositoryProvider: Lazy<BrowserModeDataProvider<TabRepository>>,
+    private val localModelJsBridge: LocalModelJsBridge,
 ) : DuckAiToolPermissionPrompts {
 
     override fun register(
@@ -63,6 +69,9 @@ class RealDuckAiToolPermissionPrompts @Inject constructor(
     ) {
         fragment.viewLifecycleOwnerLiveData.observe(fragment) { owner ->
             owner?.lifecycleScope?.launch { showPrompts(fragment.requireActivity(), tabIds, contextual) }
+            owner?.lifecycleScope?.launch {
+                showEach(localModelAccessPrompts(tabIds, contextual)) { localModelAccessDialog(fragment.requireActivity(), it) }
+            }
         }
     }
 
@@ -76,6 +85,25 @@ class RealDuckAiToolPermissionPrompts @Inject constructor(
             .distinctUntilChanged()
             .flatMapLatest { tabId ->
                 if (tabId.isEmpty()) flowOf(null) else prompt.pendingFor(tabId, contextual).whileSelected(tabId)
+            }
+            .distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun localModelAccessPrompts(
+        tabIds: Flow<String>,
+        contextual: Boolean,
+    ): Flow<LocalModelJsBridge.AccessPrompt?> =
+        tabIds
+            .distinctUntilChanged()
+            .flatMapLatest { tabId ->
+                if (tabId.isEmpty()) {
+                    flowOf(null)
+                } else {
+                    combine(
+                        localModelJsBridge.accessPrompt(tabId, contextual),
+                        tabRepositoryProvider.value.forMode(BrowserMode.REGULAR).flowSelectedTab,
+                    ) { prompt, selected -> prompt?.takeIf { selected?.tabId == tabId && it.isOpen } }
+                }
             }
             .distinctUntilChanged()
 
@@ -95,17 +123,44 @@ class RealDuckAiToolPermissionPrompts @Inject constructor(
         tabIds: Flow<String>,
         contextual: Boolean,
     ) {
-        var shown: Pair<PendingClientToolPermission, DaxAlertDialog>? = null
+        showEach(prompts(tabIds, contextual)) { show(activity, it) }
+    }
+
+    private suspend fun <T : Any> showEach(
+        prompts: Flow<T?>,
+        dialogFor: (T) -> DaxAlertDialog,
+    ) {
+        var shown: Pair<T, DaxAlertDialog>? = null
         try {
-            prompts(tabIds, contextual).collect { pending ->
-                if (pending === shown?.first) return@collect
+            prompts.collect { prompt ->
+                if (prompt === shown?.first) return@collect
                 shown?.second?.dismiss()
-                shown = pending?.let { it to show(activity, it) }
+                shown = prompt?.let { it to dialogFor(it) }
             }
         } finally {
             shown?.second?.dismiss()
         }
     }
+
+    private fun localModelAccessDialog(
+        activity: Activity,
+        prompt: LocalModelJsBridge.AccessPrompt,
+    ): DaxAlertDialog = TextAlertDialogBuilder(activity)
+        .setHeaderImageResource(R.drawable.duckai_ddg_feature_128)
+        .setTitle(R.string.duckAiOnDeviceAiGeminiDialogTitle)
+        .setMessage(R.string.duckAiOnDeviceAiGeminiDialogMessage)
+        .setPositiveButton(R.string.duckAiOnDeviceAiInstallDialogInstall)
+        .setNegativeButton(R.string.duckAiOnDeviceAiInstallDialogNoThanks, GHOST_ALT)
+        .addEventListener(
+            object : TextAlertDialogBuilder.EventListener() {
+                override fun onPositiveButtonClicked() = prompt.answer(install = true)
+
+                override fun onNegativeButtonClicked() = prompt.answer(install = false)
+
+                override fun onDialogCancelled() = prompt.answer(install = false)
+            },
+        )
+        .also { it.show() }
 
     private fun show(
         activity: Activity,

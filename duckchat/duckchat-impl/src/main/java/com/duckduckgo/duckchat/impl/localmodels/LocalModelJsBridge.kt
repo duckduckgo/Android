@@ -32,14 +32,18 @@ import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModelTask
 import com.duckduckgo.localmodels.api.LocalModels
 import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -131,7 +135,26 @@ class LocalModelJsBridge @Inject constructor(
 
     private data class RunKey(val page: Page, val requestId: String)
 
+    class AccessPrompt(
+        val tabId: String,
+        val contextual: Boolean,
+        private val reply: CompletableDeferred<Boolean?>,
+    ) {
+        val isOpen: Boolean get() = !reply.isCompleted
+
+        fun answer(install: Boolean) {
+            reply.complete(install)
+        }
+
+        fun withdraw() {
+            reply.complete(null)
+        }
+    }
+
     private val runs = ConcurrentHashMap<RunKey, Run>()
+    private val openAccessPrompt = MutableStateFlow<AccessPrompt?>(null)
+    private val accessLock = Mutex()
+    private var accessResult: Deferred<String>? = null
     private val configuredPages: MutableSet<Page> = ConcurrentHashMap.newKeySet()
     private val pageEvents = MutableSharedFlow<PageEvent>()
     private val stateObserved = AtomicBoolean(false)
@@ -191,6 +214,60 @@ class LocalModelJsBridge @Inject constructor(
         return JSONObject()
     }
 
+    suspend fun requestAccess(
+        tabId: String,
+        contextual: Boolean,
+        browserMode: BrowserMode,
+    ): JSONObject {
+        if (tabId.isEmpty() || !isOffered(browserMode) || localModels.state.value is LocalModelState.Unsupported) {
+            return errorReply(UNAVAILABLE)
+        }
+        val result = accessLock.withLock {
+            accessResult?.takeIf { it.isActive }
+                ?: appCoroutineScope.async(dispatcherProvider.io()) { decideAccess(tabId, contextual) }.also { accessResult = it }
+        }
+        return JSONObject().put(RESULT, result.await())
+    }
+
+    fun accessPrompt(
+        tabId: String,
+        contextual: Boolean,
+    ): Flow<AccessPrompt?> =
+        openAccessPrompt
+            .map { prompt -> prompt?.takeIf { it.tabId == tabId && it.contextual == contextual } }
+            .distinctUntilChanged()
+
+    private suspend fun decideAccess(
+        tabId: String,
+        contextual: Boolean,
+    ): String {
+        when (localModels.state.value) {
+            is LocalModelState.Ready -> if (dataStore.isOnDeviceAiEnabled()) return ALLOWED
+            is LocalModelState.Downloading -> return INSTALLING
+            else -> Unit
+        }
+        if (dataStore.onDeviceAiPromptDismissedCount() >= MAX_ACCESS_PROMPTS) return DECLINED
+        val reply = CompletableDeferred<Boolean?>()
+        val prompt = AccessPrompt(tabId, contextual, reply)
+        openAccessPrompt.value = prompt
+        val install = try {
+            reply.await()
+        } finally {
+            openAccessPrompt.compareAndSet(prompt, null)
+        }
+        when (install) {
+            null -> return DECLINED
+            false -> {
+                dataStore.incrementOnDeviceAiPromptDismissed()
+                return DECLINED
+            }
+            true -> dataStore.setOnDeviceAiEnabled(true)
+        }
+        if (localModels.state.value is LocalModelState.Ready) return ALLOWED
+        localModels.setUp()
+        return INSTALLING
+    }
+
     fun events(
         tabId: String,
         contextual: Boolean,
@@ -205,6 +282,7 @@ class LocalModelJsBridge @Inject constructor(
     ) {
         val page = Page(tabId, contextual)
         configuredPages -= page
+        openAccessPrompt.value?.takeIf { it.tabId == tabId && it.contextual == contextual }?.withdraw()
         runs.values.filter { it.page == page }.forEach { run ->
             run.endsSilently = true
             run.job.cancel()
@@ -278,6 +356,11 @@ class LocalModelJsBridge @Inject constructor(
         const val MESSAGE = "message"
         const val UNAVAILABLE = "unavailable"
         const val INVALID_ARGUMENTS = "invalid_arguments"
+        const val RESULT = "result"
+        const val ALLOWED = "allowed"
+        const val INSTALLING = "installing"
+        const val DECLINED = "declined"
+        const val MAX_ACCESS_PROMPTS = 3
         const val STATE = "state"
         const val ERROR_CODE = "errorCode"
         const val TASKS = "tasks"

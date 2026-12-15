@@ -366,6 +366,12 @@ class RealDuckChatJSHelper @Inject constructor(
                 id?.takeIf { it.isNotEmpty() }?.let { JsCallbackData(reply, featureName, method, it) }
             }
 
+            METHOD_REQUEST_AI_CHAT_LOCAL_MODEL_ACCESS ->
+                id?.let {
+                    val reply = localModelJsBridge.requestAccess(tabId, mode == Mode.CONTEXTUAL, browserMode)
+                    JsCallbackData(reply, featureName, method, it)
+                }
+
             METHOD_EDIT_PROMPT ->
                 id?.let { editPrompt(featureName, method, it, data, mode, tabId) }
 
@@ -1084,6 +1090,7 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val METHOD_EXECUTE_CLIENT_TOOL = "executeClientTool"
         private const val METHOD_START_AI_CHAT_LOCAL_RUN = "startAIChatLocalRun"
         private const val METHOD_CANCEL_AI_CHAT_LOCAL_RUN = "cancelAIChatLocalRun"
+        private const val METHOD_REQUEST_AI_CHAT_LOCAL_MODEL_ACCESS = "requestAIChatLocalModelAccess"
         private const val METHOD_CANCEL_EDIT = "cancelEdit"
         private const val METHOD_AI_CHAT_PROMO_VISIBILITY = "aiChatPromoVisibility"
 

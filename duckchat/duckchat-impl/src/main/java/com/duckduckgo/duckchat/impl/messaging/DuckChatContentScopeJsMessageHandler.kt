@@ -79,6 +79,7 @@ class DuckChatContentScopeJsMessageHandler @Inject constructor(
                     "openChatActionHandled",
                     "startAIChatLocalRun",
                     "cancelAIChatLocalRun",
+                    "requestAIChatLocalModelAccess",
                 )
         }
 }

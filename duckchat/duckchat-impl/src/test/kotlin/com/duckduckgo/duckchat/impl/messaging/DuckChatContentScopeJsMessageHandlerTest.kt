@@ -72,6 +72,7 @@ class DuckChatContentScopeJsMessageHandlerTest {
             "openChatActionHandled",
             "startAIChatLocalRun",
             "cancelAIChatLocalRun",
+            "requestAIChatLocalModelAccess",
         )
         // assert exact membership (size guards against accidental add/remove).
         assertEquals(expected.size, handler.methods.size)

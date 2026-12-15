@@ -31,6 +31,8 @@ import com.duckduckgo.localmodels.api.LocalModelRunMetrics
 import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModelTask
 import com.duckduckgo.localmodels.api.LocalModels
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +46,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -58,9 +61,13 @@ class LocalModelJsBridgeTest {
         localModels().setRawStoredState(Toggle.State(enable = true))
     }
     private val optedIn = MutableStateFlow(true)
+    private var dismissCount = 0
     private val dataStore: DuckChatDataStore = mock {
         on { observeOnDeviceAiEnabled() } doReturn optedIn
         onBlocking { isOnDeviceAiEnabled() } doAnswer { optedIn.value }
+        onBlocking { setOnDeviceAiEnabled(any()) } doAnswer { optedIn.value = it.getArgument(0) }
+        onBlocking { onDeviceAiPromptDismissedCount() } doAnswer { dismissCount }
+        onBlocking { incrementOnDeviceAiPromptDismissed() } doAnswer { dismissCount += 1 }
     }
 
     private val bridge = LocalModelJsBridge(
@@ -392,6 +399,123 @@ class LocalModelJsBridgeTest {
         assertEquals(listOf("Hello"), events.texts())
         assertTrue(events.none { it.params.has("done") })
         assertTrue(start().has("model"))
+    }
+
+    @Test
+    fun whenAccessIsRequestedWhereLocalModelsAreUnavailableThenItIsAnError() = runTest {
+        assertEquals("unavailable", errorOf(bridge.requestAccess(TAB, contextual = false, BrowserMode.FIRE)))
+
+        localModels.state.value = LocalModelState.Unsupported
+        assertEquals("unavailable", errorOf(bridge.requestAccess(TAB, contextual = false, BrowserMode.REGULAR)))
+
+        localModels.state.value = READY
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = false))
+        assertEquals("unavailable", errorOf(bridge.requestAccess(TAB, contextual = false, BrowserMode.REGULAR)))
+    }
+
+    @Test
+    fun whenReadyAndOptedInThenAccessIsAllowedWithoutAPrompt() = runTest {
+        localModels.state.value = READY
+        val prompts = collectPrompts()
+
+        assertEquals("allowed", requestAccess().await())
+        assertTrue(prompts.isEmpty())
+    }
+
+    @Test
+    fun whenDownloadingThenAccessIsInstallingWithoutAPrompt() = runTest {
+        localModels.state.value = LocalModelState.Downloading
+        val prompts = collectPrompts()
+
+        assertEquals("installing", requestAccess().await())
+        assertTrue(prompts.isEmpty())
+    }
+
+    @Test
+    fun whenPromptWasClosedThreeTimesThenAccessIsDeclinedWithoutAPrompt() = runTest {
+        optedIn.value = false
+        dismissCount = 3
+        val prompts = collectPrompts()
+
+        assertEquals("declined", requestAccess().await())
+        assertTrue(prompts.isEmpty())
+    }
+
+    @Test
+    fun whenReadyButNotOptedInAndUserInstallsThenAccessIsAllowed() = runTest {
+        localModels.state.value = READY
+        optedIn.value = false
+        val prompts = collectPrompts()
+
+        val reply = requestAccess()
+        prompts.single().answer(install = true)
+
+        assertEquals("allowed", reply.await())
+        assertTrue(optedIn.value)
+        assertEquals(0, localModels.setUpCalls)
+    }
+
+    @Test
+    fun whenNotSetUpAndUserInstallsThenModelIsSetUpAndAccessIsInstalling() = runTest {
+        optedIn.value = false
+        val prompts = collectPrompts()
+
+        val reply = requestAccess()
+        prompts.single().answer(install = true)
+
+        assertEquals("installing", reply.await())
+        assertTrue(optedIn.value)
+        assertEquals(1, localModels.setUpCalls)
+    }
+
+    @Test
+    fun whenUserClosesThePromptWithoutInstallingThenAccessIsDeclinedAndCounted() = runTest {
+        optedIn.value = false
+        val prompts = collectPrompts()
+
+        val reply = requestAccess()
+        prompts.single().answer(install = false)
+
+        assertEquals("declined", reply.await())
+        assertEquals(1, dismissCount)
+        assertFalse(optedIn.value)
+        assertEquals(0, localModels.setUpCalls)
+    }
+
+    @Test
+    fun whenAccessIsRequestedAgainWhileThePromptIsOpenThenBothGetTheSameAnswer() = runTest {
+        optedIn.value = false
+        val prompts = collectPrompts()
+
+        val first = requestAccess()
+        val second = requestAccess()
+        prompts.single().answer(install = true)
+
+        assertEquals("installing", first.await())
+        assertEquals("installing", second.await())
+        assertEquals(1, localModels.setUpCalls)
+    }
+
+    @Test
+    fun whenPageGoesAwayWhileThePromptIsOpenThenAccessIsDeclinedWithoutCounting() = runTest {
+        optedIn.value = false
+        val prompts = collectPrompts()
+
+        val reply = requestAccess()
+        bridge.onPageGone(TAB, contextual = false)
+
+        assertEquals("declined", reply.await())
+        assertFalse(prompts.single().isOpen)
+        assertEquals(0, dismissCount)
+    }
+
+    private fun requestAccess(): Deferred<String> =
+        coroutineRule.testScope.async { bridge.requestAccess(TAB, contextual = false, BrowserMode.REGULAR).getString("result") }
+
+    private fun collectPrompts(): List<LocalModelJsBridge.AccessPrompt> {
+        val prompts = mutableListOf<LocalModelJsBridge.AccessPrompt>()
+        coroutineRule.testScope.launch { bridge.accessPrompt(TAB, contextual = false).collect { it?.let(prompts::add) } }
+        return prompts
     }
 
     private suspend fun start(
