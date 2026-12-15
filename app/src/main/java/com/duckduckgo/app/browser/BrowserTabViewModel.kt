@@ -4423,7 +4423,7 @@ class BrowserTabViewModel @Inject constructor(
                 consumePlainTabTrust()
                 // The handoff opens another app, leaving a stale tab behind; leave it, but only once
                 // the app has actually launched, so a failed launch doesn't strand the user on a closed tab.
-                command.value = OpenAppLink(appLink, leaveTabOnLaunch = leaveTabAfterTrustedHandoff())
+                command.value = OpenAppLink(appLink, leaveTabOnLaunch = true)
             }
             inCustomTab && appLinksHandler.isAlwaysTriggerDomain(appLink) -> command.value = OpenAppLink(appLink)
             appSettingsPreferencesStore.showAppLinksPrompt -> command.value = ShowAppLinkPrompt(appLink)
@@ -4441,9 +4441,6 @@ class BrowserTabViewModel @Inject constructor(
             (!overridingDisabledAppLinks || customTabsFeature.handleTrustedCallersWhenAppLinksDisabled().isEnabled())
         return if (enabled) customTab.clientPackage ?: customTab.referrerPackage else null
     }
-
-    private fun leaveTabAfterTrustedHandoff(): Boolean =
-        customTab == null || customTabsFeature.closeTabAfterTrustedCallerNavigation().isEnabled()
 
     // A plain tab trusts its launching app once; a custom tab keeps its caller for the whole session.
     private fun consumePlainTabTrust() {
@@ -4476,7 +4473,7 @@ class BrowserTabViewModel @Inject constructor(
             showConfirmation = appLinksEnabled && appSettingsPreferencesStore.showAppLinksPrompt,
             trustedCallerPackage = trustedCaller,
             trustedCallerOnly = !appLinksEnabled,
-            leaveTabOnTrustedCallerLaunch = trustedCaller != null && leaveTabAfterTrustedHandoff(),
+            leaveTabOnTrustedCallerLaunch = trustedCaller != null,
         )
     }
 
