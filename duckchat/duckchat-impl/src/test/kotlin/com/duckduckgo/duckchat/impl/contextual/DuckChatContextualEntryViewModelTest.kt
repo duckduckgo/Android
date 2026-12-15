@@ -62,6 +62,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -305,6 +306,37 @@ class DuckChatContextualEntryViewModelTest {
         val captor = argumentCaptor<ContextualEntryPrompt>()
         verify(store).store(captor.capture())
         assertTrue(captor.firstValue.carriesTermsConsent)
+    }
+
+    @Test
+    fun whenSuggestionSubmittedWithAttachedImageThenImageIsStoredAndReportedInPixel() = runTest {
+        val images = JSONArray().put(JSONObject().put("data", "abc").put("format", "png"))
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = images))
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals(images, captor.firstValue.prompt.imagesJson)
+        verify(duckChatPixels).firePromptSubmitted(
+            selectedTool = eq("none"),
+            modelId = any(),
+            reasoningEffort = any(),
+            hasImageAttachment = eq(true),
+            hasFileAttachment = eq(false),
+            hasPastedText = eq(false),
+            hasText = eq(true),
+            surface = any(),
+            defaultMode = anyOrNull(),
+            tabId = any(),
+            pageType = any(),
+            addressBarEntryPoint = anyOrNull(),
+            modelSource = anyOrNull(),
+            browserMode = any(),
+        )
     }
 
     @Test

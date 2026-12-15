@@ -318,10 +318,20 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
         }
     }
 
-    // Sent on the composer's model and effort, like a typed prompt, rather than the global selection.
+    // Sent on the composer's model, effort and attachments, like a typed prompt, rather than the global selection.
     private fun composerPrompt(text: String): NativeInputPrompt {
         val widget = binding.entryNativeInputCard.widget
-        return NativeInputPrompt(text, widget.getSelectedModelId(), widget.getResolvedReasoningEffort(), null, null, null)
+        val prompt = NativeInputPrompt(
+            prompt = text,
+            modelId = widget.getSelectedModelId(),
+            reasoningEffort = widget.getResolvedReasoningEffort(),
+            selectedTool = null,
+            imagesJson = widget.getImageAttachmentsJson(),
+            filesJson = widget.getFileAttachmentsJson(),
+            pastedJson = widget.getPastedTextsJson(),
+        )
+        widget.clearAttachments()
+        return prompt
     }
 
     private fun configureWindowInsets() {
