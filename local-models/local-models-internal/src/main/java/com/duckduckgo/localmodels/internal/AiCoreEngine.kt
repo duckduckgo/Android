@@ -141,7 +141,7 @@ class AiCoreEngine @Inject constructor(
         var maxChars = budget * CHARS_PER_TOKEN
         repeat(1 + MAX_SHRINKS) {
             val (content, truncated) = LocalModelPrompts.trim(request.content, maxChars)
-            val userMessage = LocalModelPrompts.userMessage(request.instruction, content)
+            val userMessage = LocalModelPrompts.userMessage(prompt, request.instruction, content)
             if (client.countTokens(prompt, userMessage) <= budget) return userMessage to truncated
             maxChars = (maxChars * SHRINK_FACTOR).toInt()
         }

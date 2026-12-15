@@ -217,7 +217,7 @@ class AiCoreEngineTest {
         assertEquals(2, completed.metrics.outputTokens)
         assertEquals(0, completed.metrics.loadMs)
         assertFalse(completed.metrics.inputTruncated)
-        assertEquals("Summarize this page.\n\nPage text", client.lastUserMessage)
+        assertEquals("Summarize this page.\n\n<page>\nPage text\n</page>", client.lastUserMessage)
         assertEquals(512, client.lastPrompt?.maxOutputTokens)
     }
 
