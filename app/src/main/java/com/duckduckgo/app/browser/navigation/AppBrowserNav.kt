@@ -25,12 +25,13 @@ import com.duckduckgo.app.browser.mode.BrowserLaunchSource
 import com.duckduckgo.app.browser.mode.DuckAiWidget
 import com.duckduckgo.app.browser.mode.InAppNavigation
 import com.duckduckgo.app.browser.mode.SelectedTextSearch
-import com.duckduckgo.app.browser.mode.TabBrowserModeLocator
 import com.duckduckgo.app.browser.nativeinput.NativeInputLaunch
 import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.DuckChatLaunchOrigin
+import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -39,7 +40,7 @@ import javax.inject.Inject
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 class AppBrowserNav @Inject constructor(
-    private val tabLocator: TabBrowserModeLocator,
+    private val tabRepositories: BrowserModeDataProvider<TabRepository>,
 ) : BrowserNav {
     override fun openInNewTab(
         context: Context,
@@ -123,13 +124,16 @@ class AppBrowserNav @Inject constructor(
         context: Context,
         tabId: String,
     ): Intent {
-        val tab = tabLocator.find(tabId) ?: return BrowserActivity.intent(context = context, launchSource = InAppNavigation)
-        return BrowserActivity.intent(
-            context = context,
-            launchSource = InAppNavigation,
-            openExistingTabId = tabId,
-            openExistingTabFallbackUrl = tab.url?.takeUnless { it.isBlank() },
-            targetMode = tab.mode,
-        )
+        for (mode in BrowserMode.entries) {
+            val tab = tabRepositories.forMode(mode).getTab(tabId) ?: continue
+            return BrowserActivity.intent(
+                context = context,
+                launchSource = InAppNavigation,
+                openExistingTabId = tabId,
+                openExistingTabFallbackUrl = tab.url?.takeUnless { it.isBlank() },
+                targetMode = mode,
+            )
+        }
+        return BrowserActivity.intent(context = context, launchSource = InAppNavigation)
     }
 }

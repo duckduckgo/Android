@@ -25,16 +25,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.viewpager2.widget.ViewPager2
 import com.duckduckgo.app.browser.mode.ExternalUrl
-import com.duckduckgo.app.browser.mode.TabBrowserModeLocator
-import com.duckduckgo.app.browser.mode.TabInMode
 import com.duckduckgo.app.browser.navigation.AppBrowserNav
 import com.duckduckgo.app.browser.tabs.TabManager
 import com.duckduckgo.app.browser.tabs.adapter.TabPagerAdapter
 import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionCoordinator
 import com.duckduckgo.app.pixels.BrowserModeSwitchSource
+import com.duckduckgo.app.tabs.model.TabEntity
+import com.duckduckgo.app.tabs.model.TabRepository
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.BrowserMode.FIRE
 import com.duckduckgo.browsermode.api.BrowserMode.REGULAR
+import com.duckduckgo.browsermode.api.BrowserModeDataProvider
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import kotlinx.coroutines.runBlocking
@@ -73,8 +74,12 @@ class BrowserActivityLaunchIntentModeTest {
     private val tabManager: TabManager = mock {
         onBlocking { openNewTab(anyOrNull(), anyOrNull(), any()) } doReturn ADDED
     }
-    private val tabLocator: TabBrowserModeLocator = mock()
-    private val nav = AppBrowserNav(tabLocator)
+    private val tabRepositories = BrowserMode.entries.associateWith { mock<TabRepository>() }
+    private val nav = AppBrowserNav(
+        object : BrowserModeDataProvider<TabRepository> {
+            override fun forMode(mode: BrowserMode) = tabRepositories.getValue(mode)
+        },
+    )
     private val duckAiEntryCallback: DuckAiEntryCallback = mock()
     private val coordinator: NewTabTransitionCoordinator = mock()
     private val adapter: TabPagerAdapter = mock {
@@ -267,7 +272,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     private fun givenTabIn(mode: BrowserMode?) {
-        tabLocator.stub { onBlocking { find(TAB) } doReturn mode?.let { TabInMode(it, URL) } }
+        mode?.let { tabRepositories.getValue(it).stub { onBlocking { getTab(TAB) } doReturn TabEntity(tabId = TAB, url = URL) } }
     }
 
     private fun givenTabStillExists(exists: Boolean) {
