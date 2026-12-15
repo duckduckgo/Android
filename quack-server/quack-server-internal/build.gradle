@@ -1,0 +1,49 @@
+/*
+ * Copyright (c) 2026 DuckDuckGo
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+plugins {
+    id 'com.android.library'
+    id 'dev.zacsweers.metro'
+    id 'com.google.devtools.ksp'
+}
+
+apply from: "$rootProject.projectDir/gradle/android-library.gradle"
+
+android {
+    namespace 'com.duckduckgo.quack.server.internal'
+    buildFeatures {
+        buildConfig = true
+    }
+    defaultConfig {
+        if (project.hasProperty('quack-internal-release')) {
+            buildConfigField "boolean", "QUACK_IN_INTERNAL_RELEASE", "true"
+        } else {
+            buildConfigField "boolean", "QUACK_IN_INTERNAL_RELEASE", "false"
+        }
+    }
+}
+
+dependencies {
+    implementation project(':app-build-config-api')
+    implementation project(path: ':codegen-annotations')
+    implementation project(path: ':common-utils')
+    implementation project(':di')
+    implementation "com.duckduckgo:android-quack:_"
+    implementation AndroidX.lifecycle.runtime.ktx
+    implementation KotlinX.coroutines.core
+
+    ksp project(path: ':codegen-ksp')
+}

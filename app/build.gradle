@@ -533,6 +533,7 @@ dependencies {
     internalImplementation project(':pir-internal')
     internalImplementation project(':privacy-config-internal')
     internalImplementation project(":prompts-coordinator-internal")
+    internalImplementation project(':quack-server-internal')
     internalImplementation project(":remote-messaging-internal")
     internalImplementation project(':saved-sites-internal')
     internalImplementation project(':subscriptions-impl')
@@ -542,6 +543,7 @@ dependencies {
     internalImplementation project(':traces-api')
     internalImplementation project(':traces-impl')
     internalImplementation project(':vpn-internal')
+    internalImplementation "com.duckduckgo:android-quack:_"
     internalImplementation(AndroidX.tracing) {
         because 'it backs the internal-flavor PageLoadTracer; other flavors bind a no-op instead'
     }
