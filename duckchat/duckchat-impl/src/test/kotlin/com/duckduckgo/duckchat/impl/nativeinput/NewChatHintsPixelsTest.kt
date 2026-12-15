@@ -30,6 +30,7 @@ import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.ModelSource
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.RealLimitsHandler
 import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -76,7 +77,7 @@ class NewChatHintsPixelsTest {
         on { currentMode } doReturn MutableStateFlow(BrowserMode.REGULAR)
     }
     private val chatStateStore = ChatStateStore()
-    private val stateStore = RealNativeInputStateStore(lazy { repositories }, mode, mock(), chatStateStore)
+    private val stateStore = RealNativeInputStateStore(lazy { repositories }, mode, mock(), chatStateStore, RealLimitsHandler())
     private val duckChat: DuckChatInternal = mock {
         on { isDuckChatUrl(any()) } doReturn true
     }

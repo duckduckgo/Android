@@ -84,6 +84,7 @@ import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.helper.PendingNativeFile
 import com.duckduckgo.duckchat.impl.helper.PendingNativeImage
 import com.duckduckgo.duckchat.impl.models.ReasoningMode
+import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NativeInputHost
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterCoordinator
 import com.duckduckgo.duckchat.impl.nativeinput.footer.NativeInputFooterDockLayout
@@ -1619,6 +1620,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         setOmnibarPosition(isBottom)
         doOnAttach {
             viewModel.configure(tabId, isDuckAiMode, isBottom, launch)
+            attachmentViewModel?.bindConversation(tabId)
             publishGatingSnapshot()
             if (isDuckAiMode) selectChatTab()
             if (shouldLaunchCameraCapture(isDuckAiMode, launch, viewModel.supportsImageUpload())) launchCameraCapture()
@@ -1646,6 +1648,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         doOnAttach {
             viewModel.configureContextual(tabId)
             attachmentViewModel?.bindTextSelections(tabId)
+            attachmentViewModel?.bindConversation(ChatStateStore.contextualKey(tabId))
             publishGatingSnapshot()
             selectChatTab()
         }
