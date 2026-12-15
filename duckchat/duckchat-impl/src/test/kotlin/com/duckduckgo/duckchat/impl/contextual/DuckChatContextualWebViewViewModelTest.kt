@@ -511,6 +511,37 @@ class DuckChatContextualWebViewViewModelTest {
     }
 
     @Test
+    fun `entry prompt with a local task carries localTask once web app is ready`() = runTest {
+        val prompt = NativeInputPrompt("Summarize this page.", "model-1", "high", null, null, null, localTask = "summarize")
+        whenever(contextualEntryPromptStore.consume("tab-1")).thenReturn(ContextualEntryPrompt("tab-1", prompt, null))
+        (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
+
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onWebAppReady()
+
+            val query = awaitItem().params.getJSONObject("query")
+            assertEquals("summarize", query.getString("localTask"))
+            assertEquals(true, query.getBoolean("autoSubmit"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onPromptSent sends no localTask`() = runTest {
+        testee.onSheetOpened("tab-1")
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onPromptSent("hello")
+
+            assertFalse(expectMostRecentItem().params.getJSONObject("query").has("localTask"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `entry prompt with pasted texts carries textPasted once web app is ready`() = runTest {
         val pasted = JSONArray().apply { put(JSONObject().apply { put("content", "long paste") }) }
         val prompt = NativeInputPrompt("hello", "model-1", "high", null, null, null, pastedJson = pasted)

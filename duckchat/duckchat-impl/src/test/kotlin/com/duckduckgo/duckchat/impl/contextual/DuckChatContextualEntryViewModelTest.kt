@@ -285,6 +285,34 @@ class DuckChatContextualEntryViewModelTest {
     }
 
     @Test
+    fun whenSummarizeSubmittedThenPromptCarriesSummarizeLocalTask() = runTest {
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSummarizeSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals("summarize", captor.firstValue.prompt.localTask)
+    }
+
+    @Test
+    fun whenPromptTypedThenNoLocalTask() = runTest {
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onPromptSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals(null, captor.firstValue.prompt.localTask)
+    }
+
+    @Test
     fun whenPromptTypedThenTermsConsentIsCarried() = runTest {
         viewModel.start("tab-1")
 

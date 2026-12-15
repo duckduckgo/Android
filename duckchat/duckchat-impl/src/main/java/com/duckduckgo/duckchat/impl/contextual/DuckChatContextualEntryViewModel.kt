@@ -182,7 +182,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     fun onSummarizeSubmitted(prompt: NativeInputPrompt) {
         fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
-        submit(prompt, carriesTermsConsent = false)
+        submit(prompt.copy(localTask = LOCAL_TASK_SUMMARIZE), carriesTermsConsent = false)
     }
 
     fun onPromptSubmitted(prompt: NativeInputPrompt, voice: Boolean = false) {
@@ -272,5 +272,9 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         duckChatPixels.reportContextualFloatingInputDismissedWithoutSubmission()
         selectionJourney.onSurfaceDismissed(tabId)
         entryWideEvent.onContextualSheetClosed(tabId)
+    }
+
+    private companion object {
+        const val LOCAL_TASK_SUMMARIZE = "summarize"
     }
 }

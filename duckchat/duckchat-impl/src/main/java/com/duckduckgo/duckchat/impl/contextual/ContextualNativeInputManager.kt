@@ -58,6 +58,7 @@ data class NativeInputPrompt(
     val filesJson: JSONArray?,
     val selectionsJson: JSONArray? = null,
     val pastedJson: JSONArray? = null,
+    val localTask: String? = null,
 )
 
 interface ContextualNativeInputManager {

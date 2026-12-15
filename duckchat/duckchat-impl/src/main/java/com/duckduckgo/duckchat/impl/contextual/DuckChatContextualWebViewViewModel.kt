@@ -433,6 +433,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             selectionsJson = entrySelections,
             pastedJson = entry.pastedJson,
             carriesTermsConsent = entryCarriesTermsConsent,
+            localTask = entry.localTask,
         )
     }
 
@@ -475,6 +476,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         selectionsJson: JSONArray? = null,
         pastedJson: JSONArray? = null,
         carriesTermsConsent: Boolean = true,
+        localTask: String? = null,
     ) {
         val expectedTabId = _viewState.value.tabId
         val attachmentRequest = capturePageContextRequest()
@@ -519,6 +521,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                         selectionsJson,
                         pastedJson,
                         carriesTermsConsent,
+                        localTask,
                     )
 
                 if (!isConversationCurrent(attachmentRequest)) return@withContext
@@ -615,6 +618,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         selectionsJson: JSONArray? = null,
         pastedJson: JSONArray? = null,
         carriesTermsConsent: Boolean = true,
+        localTask: String? = null,
     ): SubscriptionEventData {
         // The unified input widget is the source of truth for model/reasoning/tool/attachments when it
         // is the composer; fall back to the shared model manager for callers that don't pass them.
@@ -646,6 +650,9 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                         }
                         if (pastedJson != null) {
                             put("textPasted", pastedJson)
+                        }
+                        if (localTask != null) {
+                            put("localTask", localTask)
                         }
                     },
                 )
