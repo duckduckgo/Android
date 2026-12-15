@@ -24,22 +24,49 @@ import com.duckduckgo.app.browser.BrowserActivity
 import com.duckduckgo.app.browser.mode.DuckAiWidget
 import com.duckduckgo.app.browser.mode.InAppNavigation
 import com.duckduckgo.app.browser.mode.SelectedTextSearch
+import com.duckduckgo.app.browser.mode.TabBrowserModeLocator
+import com.duckduckgo.app.browser.mode.TabInMode
 import com.duckduckgo.app.pixels.toPixelLaunchSourceValue
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.DuckChatLaunchOrigin
 import com.duckduckgo.browsermode.api.BrowserMode
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
 class AppBrowserNavTest {
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private val testee = AppBrowserNav()
+    private val tabLocator: TabBrowserModeLocator = mock()
+    private val testee = AppBrowserNav(tabLocator)
+
+    @Test
+    fun whenOpenExistingTabForATabInAModeThenIntentCarriesTabUrlAndMode() = runTest {
+        whenever(tabLocator.find("tab-123")).thenReturn(TabInMode(BrowserMode.FIRE, "https://example.com"))
+
+        val intent = testee.openExistingTab(context, "tab-123")
+
+        assertEquals("tab-123", intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_ID_EXTRA))
+        assertEquals("https://example.com", intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA))
+        assertEquals(BrowserMode.FIRE.name, intent.getStringExtra(BrowserActivity.LAUNCH_TARGET_MODE))
+    }
+
+    @Test
+    fun whenOpenExistingTabForAMissingTabThenIntentOnlyBringsTheBrowserForward() = runTest {
+        val intent = testee.openExistingTab(context, "tab-123")
+
+        assertNull(intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_ID_EXTRA))
+        assertNull(intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA))
+        assertNull(intent.getStringExtra(BrowserActivity.LAUNCH_TARGET_MODE))
+        assertNull(intent.getStringExtra(Intent.EXTRA_TEXT))
+    }
 
     @Test
     fun whenOpenInNewTabWithSourceTabIdThenIntentCarriesSourceTab() {

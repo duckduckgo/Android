@@ -69,7 +69,6 @@ import com.duckduckgo.app.browser.mode.DuckAiPinShortcut
 import com.duckduckgo.app.browser.mode.DuckAiWidget
 import com.duckduckgo.app.browser.mode.InAppNavigation
 import com.duckduckgo.app.browser.mode.SearchWidgetDuckAi
-import com.duckduckgo.app.browser.mode.TabBrowserModeLocator
 import com.duckduckgo.app.browser.nativeinput.NativeInputLaunch
 import com.duckduckgo.app.browser.omnibar.OmnibarEntryConverter
 import com.duckduckgo.app.browser.omnibar.OmnibarType
@@ -239,8 +238,6 @@ open class BrowserActivity : DuckDuckGoActivity() {
     @Inject lateinit var modeSwitchRecreateSignal: ModeSwitchRecreateSignal
 
     @Inject lateinit var idleReturnLandingGate: IdleReturnLandingGate
-
-    @Inject lateinit var tabBrowserModeLocator: TabBrowserModeLocator
 
     @Inject
     lateinit var swipingTabsFeature: SwipingTabsFeatureProvider
@@ -1061,22 +1058,6 @@ open class BrowserActivity : DuckDuckGoActivity() {
             return
         }
 
-        // Finding the tab's mode reads the database, so it happens here and processIntent stays synchronous.
-        val existingTabId = intent.getStringExtra(OPEN_EXISTING_TAB_ID_EXTRA)
-        if (existingTabId != null) {
-            lifecycleScope.launch {
-                val mode = tabBrowserModeLocator.modeHolding(existingTabId, currentBrowserMode)
-                // onNewIntent sets every new intent, so a different one means a newer intent replaced this one.
-                if (intent !== this@BrowserActivity.intent) return@launch
-                if (mode == null) {
-                    skipIntent()
-                } else {
-                    switchModeThen(mode, PendingAction.ProcessIntent(intent), BrowserModeSwitchSource.OPEN_TAB, onRejected = ::skipIntent)
-                }
-            }
-            return
-        }
-
         processIntent(intent)
     }
 
@@ -1188,8 +1169,27 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
         val existingTabId = intent.getStringExtra(OPEN_EXISTING_TAB_ID_EXTRA)
         if (existingTabId != null) {
-            onIntentLanded(existingTabId)
-            openExistingTab(existingTabId)
+            val fallbackUrl = intent.getStringExtra(OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA)
+            if (fallbackUrl == null) {
+                onIntentLanded(existingTabId)
+                openExistingTab(existingTabId)
+                return
+            }
+            val landingId = onIntentOpening()
+            lifecycleScope.launch {
+                // A clear that ran after the intent was built can have deleted the tab.
+                if (viewModel.hasTab(existingTabId)) {
+                    onIntentLanded(existingTabId, landingId)
+                    openExistingTab(existingTabId)
+                } else {
+                    val tabId = if (swipingTabsFeature.isEnabled) {
+                        tabManager.openNewTab(query = fallbackUrl, skipHome = true)
+                    } else {
+                        viewModel.onOpenInNewTabRequested(query = fallbackUrl, skipHome = true)
+                    }
+                    onIntentLanded(tabId, landingId)
+                }
+            }
             return
         }
 
@@ -1740,6 +1740,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             isExternal: Boolean = false,
             interstitialScreen: Boolean = false,
             openExistingTabId: String? = null,
+            openExistingTabFallbackUrl: String? = null,
             openDuckChat: Boolean = false,
             duckChatContextual: Boolean = false,
             duckChatTextSelection: String? = null,
@@ -1767,6 +1768,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             intent.putExtra(LAUNCHING_APP_PACKAGE_EXTRA, launchingAppPackage)
             intent.putExtra(LAUNCH_FROM_INTERSTITIAL_EXTRA, interstitialScreen)
             intent.putExtra(OPEN_EXISTING_TAB_ID_EXTRA, openExistingTabId)
+            intent.putExtra(OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA, openExistingTabFallbackUrl)
             intent.putExtra(OPEN_DUCK_CHAT, openDuckChat)
             intent.putExtra(DUCK_CHAT_CONTEXTUAL, duckChatContextual)
             intent.putExtra(DUCK_CHAT_TEXT_SELECTION, duckChatTextSelection)
@@ -1798,6 +1800,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
         const val SOURCE_TAB_ID_EXTRA = "SOURCE_TAB_ID_EXTRA"
         private const val LAUNCH_FROM_INTERSTITIAL_EXTRA = "INTERSTITIAL_SCREEN_EXTRA"
         const val OPEN_EXISTING_TAB_ID_EXTRA = "OPEN_EXISTING_TAB_ID_EXTRA"
+        const val OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA = "OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA"
 
         const val LAUNCH_FROM_EXTERNAL_EXTRA = "LAUNCH_FROM_EXTERNAL_EXTRA"
 

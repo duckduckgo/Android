@@ -53,8 +53,11 @@ interface BrowserNav {
     fun closeDuckChat(context: Context): Intent
 
     /**
-     * Returns an Intent that brings the browser to the foreground and switches to the tab
-     * identified by [tabId]. Opens [tabId] in the browser mode that holds it, and switches mode if needed.
+     * Returns an Intent that brings the browser to the foreground and opens [tabId] in the browser mode that holds it,
+     * switching mode if needed.
+     * Captures the tab's URL and mode when called. If the tab no longer exists when the browser handles the intent,
+     * for example because a clear deleted it, the browser opens that URL in a new tab in that mode.
+     * If no tab with [tabId] exists when this is called, the intent only brings the browser to the foreground.
      */
-    fun openExistingTab(context: Context, tabId: String): Intent
+    suspend fun openExistingTab(context: Context, tabId: String): Intent
 }

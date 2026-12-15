@@ -25,11 +25,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
 class TabBrowserModeLocatorImplTest {
@@ -44,30 +41,37 @@ class TabBrowserModeLocatorImplTest {
     private val testee = TabBrowserModeLocatorImpl(tabRepositories)
 
     @Test
-    fun whenCurrentModeHoldsTheTabThenReturnsCurrentModeWithoutReadingTheOther() = runTest {
-        givenTab(fireTabs, TAB_ID)
+    fun whenRegularModeHoldsTheTabThenReturnsRegularModeAndUrl() = runTest {
+        givenTab(regularTabs, URL)
 
-        assertEquals(FIRE, testee.modeHolding(TAB_ID, currentMode = FIRE))
-        verify(regularTabs, never()).getTab(any())
+        assertEquals(TabInMode(REGULAR, URL), testee.find(TAB_ID))
     }
 
     @Test
-    fun whenOtherModeHoldsTheTabThenReturnsOtherMode() = runTest {
-        givenTab(regularTabs, TAB_ID)
+    fun whenFireModeHoldsTheTabThenReturnsFireModeAndUrl() = runTest {
+        givenTab(fireTabs, URL)
 
-        assertEquals(REGULAR, testee.modeHolding(TAB_ID, currentMode = FIRE))
+        assertEquals(TabInMode(FIRE, URL), testee.find(TAB_ID))
+    }
+
+    @Test
+    fun whenTheTabHasNoUrlThenReturnsItsModeWithoutUrl() = runTest {
+        givenTab(fireTabs, url = null)
+
+        assertEquals(TabInMode(FIRE, null), testee.find(TAB_ID))
     }
 
     @Test
     fun whenNoModeHoldsTheTabThenReturnsNull() = runTest {
-        assertNull(testee.modeHolding(TAB_ID, currentMode = REGULAR))
+        assertNull(testee.find(TAB_ID))
     }
 
-    private suspend fun givenTab(repository: TabRepository, tabId: String) {
-        whenever(repository.getTab(tabId)).thenReturn(TabEntity(tabId = tabId))
+    private suspend fun givenTab(repository: TabRepository, url: String?) {
+        whenever(repository.getTab(TAB_ID)).thenReturn(TabEntity(tabId = TAB_ID, url = url))
     }
 
     private companion object {
         const val TAB_ID = "tab"
+        const val URL = "https://duck.ai/chat?chatID=chat"
     }
 }

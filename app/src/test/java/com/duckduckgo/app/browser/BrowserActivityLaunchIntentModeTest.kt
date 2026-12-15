@@ -26,6 +26,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.viewpager2.widget.ViewPager2
 import com.duckduckgo.app.browser.mode.ExternalUrl
 import com.duckduckgo.app.browser.mode.TabBrowserModeLocator
+import com.duckduckgo.app.browser.mode.TabInMode
 import com.duckduckgo.app.browser.navigation.AppBrowserNav
 import com.duckduckgo.app.browser.tabs.TabManager
 import com.duckduckgo.app.browser.tabs.adapter.TabPagerAdapter
@@ -36,7 +37,7 @@ import com.duckduckgo.browsermode.api.BrowserMode.FIRE
 import com.duckduckgo.browsermode.api.BrowserMode.REGULAR
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.api.DuckAiEntryCallback
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -46,7 +47,6 @@ import org.mockito.Mockito.CALLS_REAL_METHODS
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
@@ -72,7 +72,8 @@ class BrowserActivityLaunchIntentModeTest {
     private val tabManager: TabManager = mock {
         onBlocking { openNewTab(anyOrNull(), anyOrNull(), any()) } doReturn ADDED
     }
-    private val tabBrowserModeLocator: TabBrowserModeLocator = mock()
+    private val tabLocator: TabBrowserModeLocator = mock()
+    private val nav = AppBrowserNav(tabLocator)
     private val duckAiEntryCallback: DuckAiEntryCallback = mock()
     private val coordinator: NewTabTransitionCoordinator = mock()
     private val adapter: TabPagerAdapter = mock {
@@ -85,7 +86,6 @@ class BrowserActivityLaunchIntentModeTest {
         doReturn(mock<FragmentManager>()).whenever(browser).supportFragmentManager
         browser.swipingTabsFeature = mock { on { isEnabled } doReturn true }
         browser.tabManager = tabManager
-        browser.tabBrowserModeLocator = tabBrowserModeLocator
         browser.duckAiEntryCallback = lazyOf(duckAiEntryCallback)
         browser.emailProtectionLinkVerifier = mock()
         browser.syncUrlIdentifier = mock()
@@ -108,6 +108,7 @@ class BrowserActivityLaunchIntentModeTest {
     @Test
     fun whenExistingTabIsInCurrentModeThenItIsSelectedWithoutModeSwitch() {
         givenTabIn(REGULAR)
+        givenTabStillExists(true)
 
         launch(openExistingTab())
 
@@ -132,6 +133,19 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
+    fun whenExistingTabWasDeletedBeforeTheIntentIsHandledThenItsUrlOpensInANewTab() {
+        givenTabIn(REGULAR)
+        givenTabStillExists(false)
+        givenFirstFrameHeldForIntent()
+
+        launch(openExistingTab())
+
+        verifyBlocking(tabManager) { openNewTab(URL, null, true) }
+        verifyBlocking(tabManager, never()) { switchToTab(any()) }
+        assertEquals("Landed(tabId=$ADDED)", getField("intentLanding").toString())
+    }
+
+    @Test
     fun whenNoModeHasTheExistingTabThenNothingOpensAndIntentIsHandled() {
         givenTabIn(null)
         givenFirstFrameHeldForIntent()
@@ -141,6 +155,7 @@ class BrowserActivityLaunchIntentModeTest {
         assertFirstFrameReleasedOnShownTab()
 
         verifyBlocking(tabManager, never()) { switchToTab(any()) }
+        verifyBlocking(tabManager, never()) { openNewTab(anyOrNull(), anyOrNull(), any()) }
         verify(viewModel, never()).switchToMode(any(), any())
         verify(duckAiEntryCallback).onLaunchIntentHandled()
     }
@@ -157,25 +172,11 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenNewerIntentArrivesDuringLookupThenLookupResultIsDropped() {
-        val lookup = CompletableDeferred<BrowserMode?>()
-        tabBrowserModeLocator.stub { onBlocking { modeHolding(any(), any()) } doSuspendableAnswer { lookup.await() } }
-        val intent = openExistingTab()
-
-        launch(intent)
-        doReturn(Intent()).whenever(browser).intent
-        lookup.complete(REGULAR)
-
-        verifyBlocking(tabManager, never()) { switchToTab(any()) }
-        verify(duckAiEntryCallback, never()).onLaunchIntentHandled()
-    }
-
-    @Test
     fun whenNewTabTargetsOtherModeThenModeSwitchesBeforeTheTabOpens() {
         browser.currentBrowserMode = FIRE
         whenever(viewModel.switchToMode(REGULAR, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(true)
 
-        launch(AppBrowserNav().openInNewTab(host, URL, mode = REGULAR))
+        launch(nav.openInNewTab(host, URL, mode = REGULAR))
 
         verify(viewModel).switchToMode(REGULAR, BrowserModeSwitchSource.OPEN_TAB)
         verifyBlocking(tabManager, never()) { openNewTab(anyOrNull(), anyOrNull(), any()) }
@@ -183,7 +184,7 @@ class BrowserActivityLaunchIntentModeTest {
 
     @Test
     fun whenNewTabTargetsCurrentModeThenTabOpensWithoutModeSwitch() {
-        launch(AppBrowserNav().openInNewTab(host, URL, mode = REGULAR))
+        launch(nav.openInNewTab(host, URL, mode = REGULAR))
 
         verify(viewModel, never()).switchToMode(any(), any())
         verifyBlocking(tabManager) { openNewTab(anyOrNull(), anyOrNull(), any()) }
@@ -194,7 +195,7 @@ class BrowserActivityLaunchIntentModeTest {
         whenever(viewModel.switchToMode(FIRE, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(false)
         givenFirstFrameHeldForIntent()
 
-        launch(AppBrowserNav().openInNewTab(host, URL, mode = FIRE))
+        launch(nav.openInNewTab(host, URL, mode = FIRE))
 
         assertFirstFrameReleasedOnShownTab()
 
@@ -206,7 +207,7 @@ class BrowserActivityLaunchIntentModeTest {
     fun whenNewTabHasNoTargetModeThenTabOpensInCurrentMode() {
         browser.currentBrowserMode = FIRE
 
-        launch(AppBrowserNav().openInNewTab(host, URL))
+        launch(nav.openInNewTab(host, URL))
 
         verify(viewModel, never()).switchToMode(any(), any())
         verifyBlocking(tabManager) { openNewTab(anyOrNull(), anyOrNull(), any()) }
@@ -223,7 +224,11 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     private fun givenTabIn(mode: BrowserMode?) {
-        tabBrowserModeLocator.stub { onBlocking { modeHolding(any(), any()) } doReturn mode }
+        tabLocator.stub { onBlocking { find(TAB) } doReturn mode?.let { TabInMode(it, URL) } }
+    }
+
+    private fun givenTabStillExists(exists: Boolean) {
+        viewModel.stub { onBlocking { hasTab(TAB) } doReturn exists }
     }
 
     // onNewIntent sets this while the first frame waits for the intent's tab.
@@ -236,7 +241,7 @@ class BrowserActivityLaunchIntentModeTest {
         assertEquals("Landed(tabId=$SHOWN)", getField("intentLanding").toString())
     }
 
-    private fun openExistingTab(): Intent = AppBrowserNav().openExistingTab(host, TAB)
+    private fun openExistingTab(): Intent = runBlocking { nav.openExistingTab(host, TAB) }
 
     private fun launch(intent: Intent) {
         doReturn(intent).whenever(browser).intent

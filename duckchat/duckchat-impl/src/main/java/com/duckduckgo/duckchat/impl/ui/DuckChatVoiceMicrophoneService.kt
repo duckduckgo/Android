@@ -31,11 +31,15 @@ import androidx.core.content.ContextCompat
 import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.codegen.annotations.InjectWith
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.android.AndroidInjection
 import com.duckduckgo.di.scopes.ServiceScope
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -54,6 +58,11 @@ class DuckChatVoiceMicrophoneService : Service() {
     @Inject
     lateinit var duckChatPixels: DuckChatPixels
 
+    @Inject
+    lateinit var dispatcherProvider: DispatcherProvider
+
+    private var openChatUpdate: Job? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -64,6 +73,7 @@ class DuckChatVoiceMicrophoneService : Service() {
     }
 
     override fun onDestroy() {
+        openChatUpdate?.cancel()
         duckChatPixels.reportVoiceServiceKilled()
         super.onDestroy()
     }
@@ -78,7 +88,7 @@ class DuckChatVoiceMicrophoneService : Service() {
             ServiceCompat.startForeground(
                 this,
                 NOTIFICATION_ID,
-                buildNotification(tabId),
+                buildNotification(tabId, openChatPendingIntent = null),
                 if (appBuildConfig.sdkInt >= 30) {
                     FOREGROUND_SERVICE_TYPE_MICROPHONE
                 } else {
@@ -88,11 +98,20 @@ class DuckChatVoiceMicrophoneService : Service() {
         } catch (_: Exception) {
             duckChatPixels.reportVoiceServiceStartFailed()
             stopSelf()
+            return START_NOT_STICKY
+        }
+        openChatUpdate?.cancel()
+        // startForeground must run before onStartCommand returns, and building the open chat intent suspends, so it's added in an update.
+        if (tabId != null) {
+            openChatUpdate = CoroutineScope(dispatcherProvider.main()).launch {
+                val notification = buildNotification(tabId, openChatPendingIntent(tabId))
+                getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification)
+            }
         }
         return START_NOT_STICKY
     }
 
-    private fun buildNotification(tabId: String?): Notification {
+    private fun buildNotification(tabId: String?, openChatPendingIntent: PendingIntent?): Notification {
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.duckAiVoiceNotificationTitle))
             .setContentText(getString(R.string.duckAiVoiceNotificationMessage))
@@ -100,20 +119,22 @@ class DuckChatVoiceMicrophoneService : Service() {
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
 
-        if (tabId != null) {
-            val openChatPendingIntent = openChatPendingIntent(tabId)
-            val endSessionPendingIntent = endSessionPendingIntent(tabId)
+        if (tabId != null && openChatPendingIntent != null) {
             builder
                 .setContentIntent(openChatPendingIntent)
                 .addAction(0, getString(R.string.duckAiVoiceNotificationActionOpenChat), openChatPendingIntent)
-                .addAction(0, getString(R.string.duckAiVoiceNotificationActionEndSession), endSessionPendingIntent)
+                .addAction(0, getString(R.string.duckAiVoiceNotificationActionEndSession), endSessionPendingIntent(tabId))
+        } else if (tabId != null) {
+            builder
+                .setContentIntent(fallbackLaunchPendingIntent())
+                .addAction(0, getString(R.string.duckAiVoiceNotificationActionEndSession), endSessionPendingIntent(tabId))
         } else {
             builder.setContentIntent(fallbackLaunchPendingIntent())
         }
         return builder.build()
     }
 
-    private fun openChatPendingIntent(tabId: String): PendingIntent {
+    private suspend fun openChatPendingIntent(tabId: String): PendingIntent {
         val intent = browserNav.openExistingTab(this, tabId).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             // Consumed by BrowserActivity to fire a pixel on cold/warm resume from a notification tap.

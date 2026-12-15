@@ -23,11 +23,13 @@ import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import javax.inject.Inject
 
-/** Finds the browser mode that holds a tab. */
+/** Finds a tab in whichever browser mode holds it. */
 interface TabBrowserModeLocator {
-    /** The mode whose tabs include [tabId], checking [currentMode] first, or null when no mode has it. */
-    suspend fun modeHolding(tabId: String, currentMode: BrowserMode): BrowserMode?
+    /** The tab with [tabId] and the mode that holds it, or null when no mode has it. */
+    suspend fun find(tabId: String): TabInMode?
 }
+
+data class TabInMode(val mode: BrowserMode, val url: String?)
 
 @ContributesBinding(AppScope::class)
 class TabBrowserModeLocatorImpl @Inject constructor(
@@ -36,7 +38,6 @@ class TabBrowserModeLocatorImpl @Inject constructor(
 
     // Finding a tab that may belong to either mode needs both modes' repositories, not the current mode's.
     @Suppress("DenyListedApi")
-    override suspend fun modeHolding(tabId: String, currentMode: BrowserMode): BrowserMode? =
-        (listOf(currentMode) + BrowserMode.entries.filter { it != currentMode })
-            .firstOrNull { tabRepositories.forMode(it).getTab(tabId) != null }
+    override suspend fun find(tabId: String): TabInMode? =
+        BrowserMode.entries.firstNotNullOfOrNull { mode -> tabRepositories.forMode(mode).getTab(tabId)?.let { TabInMode(mode, it.url) } }
 }

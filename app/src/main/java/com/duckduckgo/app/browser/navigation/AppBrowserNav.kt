@@ -25,6 +25,7 @@ import com.duckduckgo.app.browser.mode.BrowserLaunchSource
 import com.duckduckgo.app.browser.mode.DuckAiWidget
 import com.duckduckgo.app.browser.mode.InAppNavigation
 import com.duckduckgo.app.browser.mode.SelectedTextSearch
+import com.duckduckgo.app.browser.mode.TabBrowserModeLocator
 import com.duckduckgo.app.browser.nativeinput.NativeInputLaunch
 import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.app.tabs.DuckChatLaunch
@@ -37,7 +38,9 @@ import javax.inject.Inject
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-class AppBrowserNav @Inject constructor() : BrowserNav {
+class AppBrowserNav @Inject constructor(
+    private val tabLocator: TabBrowserModeLocator,
+) : BrowserNav {
     override fun openInNewTab(
         context: Context,
         url: String,
@@ -116,10 +119,17 @@ class AppBrowserNav @Inject constructor() : BrowserNav {
         return BrowserActivity.intent(context = context, launchSource = InAppNavigation, closeDuckChat = true)
     }
 
-    override fun openExistingTab(
+    override suspend fun openExistingTab(
         context: Context,
         tabId: String,
     ): Intent {
-        return BrowserActivity.intent(context = context, launchSource = InAppNavigation, openExistingTabId = tabId)
+        val tab = tabLocator.find(tabId) ?: return BrowserActivity.intent(context = context, launchSource = InAppNavigation)
+        return BrowserActivity.intent(
+            context = context,
+            launchSource = InAppNavigation,
+            openExistingTabId = tabId,
+            openExistingTabFallbackUrl = tab.url,
+            targetMode = tab.mode,
+        )
     }
 }
