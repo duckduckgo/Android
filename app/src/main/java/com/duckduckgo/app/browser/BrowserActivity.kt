@@ -1729,8 +1729,8 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
     companion object {
         /**
-         * The URL to open if an automatic clear restarts the app before [intent] is handled. The restart keeps only a URL and comes back
-         * in Regular mode, so an intent for a tab in another mode keeps nothing rather than open that tab's URL in Regular mode.
+         * The URL to open if an automatic clear restarts the app before [intent] is handled. Every automatic clear deletes all Fire tabs
+         * and Fire chats, so an intent for a Fire tab keeps nothing: its URL would point at deleted data.
          */
         @VisibleForTesting
         internal fun restartQuery(intent: Intent): String? {
