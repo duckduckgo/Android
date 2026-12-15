@@ -40,7 +40,7 @@ interface LocalModelEngine {
 
     companion object {
         const val PRIORITY_AICORE = 100
-        const val PRIORITY_LLAMA_CPP = 200
+        const val PRIORITY_LITERT = 200
     }
 }
 

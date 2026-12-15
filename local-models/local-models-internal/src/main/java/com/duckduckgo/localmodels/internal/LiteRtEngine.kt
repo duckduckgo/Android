@@ -23,7 +23,7 @@ import com.duckduckgo.localmodels.api.LocalModelRequest
 import com.duckduckgo.localmodels.api.LocalModelRunEvent
 import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.impl.LocalModelEngine
-import com.duckduckgo.localmodels.impl.LocalModelEngine.Companion.PRIORITY_LLAMA_CPP
+import com.duckduckgo.localmodels.impl.LocalModelEngine.Companion.PRIORITY_LITERT
 import dev.zacsweers.metro.ContributesIntoMap
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,9 +32,9 @@ import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 
 @ContributesIntoMap(AppScope::class)
-@PriorityKey(PRIORITY_LLAMA_CPP)
-class LlamaCppEngine @Inject constructor() : LocalModelEngine {
-    override val id: String = "llamacpp"
+@PriorityKey(PRIORITY_LITERT)
+class LiteRtEngine @Inject constructor() : LocalModelEngine {
+    override val id: String = "litert"
 
     override val state: StateFlow<LocalModelState> = MutableStateFlow(LocalModelState.Unsupported)
 

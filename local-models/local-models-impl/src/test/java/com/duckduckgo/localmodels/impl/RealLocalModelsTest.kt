@@ -43,7 +43,7 @@ class RealLocalModelsTest {
     private val request = LocalModelRequest(LocalModelTask.SUMMARIZE, action = null, instruction = "Summarize", content = "text")
 
     private val aiCore = FakeLocalModelEngine("aicore")
-    private val llamaCpp = FakeLocalModelEngine("llamacpp")
+    private val liteRt = FakeLocalModelEngine("litert")
 
     @Test
     fun whenNoEnginesThenStateIsUnsupported() = runTest(UnconfinedTestDispatcher()) {
@@ -62,67 +62,67 @@ class RealLocalModelsTest {
     @Test
     fun whenAiCoreReadyThenAiCoreIsSelected() = runTest(UnconfinedTestDispatcher()) {
         aiCore.state.value = ready
-        llamaCpp.state.value = LocalModelState.NotSetUp()
-        val testee = testee(backgroundScope, aiCore, llamaCpp)
+        liteRt.state.value = LocalModelState.NotSetUp()
+        val testee = testee(backgroundScope, aiCore, liteRt)
 
         testee.setUp()
 
         assertEquals(ready, testee.state.value)
         assertEquals(1, aiCore.setUpCalls)
-        assertEquals(0, llamaCpp.setUpCalls)
+        assertEquals(0, liteRt.setUpCalls)
     }
 
     @Test
     fun whenAiCoreNotSetUpThenAiCoreIsSelected() = runTest(UnconfinedTestDispatcher()) {
         aiCore.state.value = LocalModelState.NotSetUp()
-        llamaCpp.state.value = ready
-        val testee = testee(backgroundScope, aiCore, llamaCpp)
+        liteRt.state.value = ready
+        val testee = testee(backgroundScope, aiCore, liteRt)
 
         assertEquals(LocalModelState.NotSetUp(), testee.state.value)
     }
 
     @Test
-    fun whenAiCoreUnsupportedAndLlamaCppReadyThenLlamaCppIsSelected() = runTest(UnconfinedTestDispatcher()) {
-        llamaCpp.state.value = ready
-        val testee = testee(backgroundScope, aiCore, llamaCpp)
+    fun whenAiCoreUnsupportedAndLiteRtReadyThenLiteRtIsSelected() = runTest(UnconfinedTestDispatcher()) {
+        liteRt.state.value = ready
+        val testee = testee(backgroundScope, aiCore, liteRt)
 
         testee.remove()
 
         assertEquals(ready, testee.state.value)
         assertEquals(0, aiCore.removeCalls)
-        assertEquals(1, llamaCpp.removeCalls)
+        assertEquals(1, liteRt.removeCalls)
     }
 
     @Test
     fun whenAllEnginesUnsupportedThenStateIsUnsupportedAndCallsAreIgnored() = runTest(UnconfinedTestDispatcher()) {
-        val testee = testee(backgroundScope, aiCore, llamaCpp)
+        val testee = testee(backgroundScope, aiCore, liteRt)
 
         testee.setUp()
         testee.remove()
 
         assertEquals(LocalModelState.Unsupported, testee.state.value)
         assertEquals(listOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE)), testee.run(request).toList())
-        assertEquals(0, aiCore.setUpCalls + aiCore.removeCalls + llamaCpp.setUpCalls + llamaCpp.removeCalls)
+        assertEquals(0, aiCore.setUpCalls + aiCore.removeCalls + liteRt.setUpCalls + liteRt.removeCalls)
     }
 
     @Test
-    fun whenAiCoreBecomesUnsupportedThenSelectionSwitchesToLlamaCpp() = runTest(UnconfinedTestDispatcher()) {
+    fun whenAiCoreBecomesUnsupportedThenSelectionSwitchesToLiteRt() = runTest(UnconfinedTestDispatcher()) {
         aiCore.state.value = ready
-        llamaCpp.state.value = LocalModelState.NotSetUp()
-        val testee = testee(backgroundScope, aiCore, llamaCpp)
+        liteRt.state.value = LocalModelState.NotSetUp()
+        val testee = testee(backgroundScope, aiCore, liteRt)
 
         aiCore.state.value = LocalModelState.Unsupported
         testee.setUp()
 
         assertEquals(LocalModelState.NotSetUp(), testee.state.value)
         assertEquals(0, aiCore.setUpCalls)
-        assertEquals(1, llamaCpp.setUpCalls)
+        assertEquals(1, liteRt.setUpCalls)
     }
 
     @Test
     fun whenSelectedEngineStateChangesThenStateFollowsIt() = runTest(UnconfinedTestDispatcher()) {
         aiCore.state.value = LocalModelState.NotSetUp()
-        val testee = testee(backgroundScope, aiCore, llamaCpp)
+        val testee = testee(backgroundScope, aiCore, liteRt)
 
         aiCore.state.value = LocalModelState.Downloading
 
@@ -132,12 +132,12 @@ class RealLocalModelsTest {
     @Test
     fun whenRunThenEventsComeFromSelectedEngine() = runTest(UnconfinedTestDispatcher()) {
         aiCore.state.value = ready
-        val testee = testee(backgroundScope, aiCore, llamaCpp)
+        val testee = testee(backgroundScope, aiCore, liteRt)
         aiCore.gate.complete(Unit)
 
         assertEquals(listOf(CHUNK, COMPLETED), testee.run(request).toList())
         assertEquals(1, aiCore.runsStarted)
-        assertEquals(0, llamaCpp.runsStarted)
+        assertEquals(0, liteRt.runsStarted)
     }
 
     @Test
