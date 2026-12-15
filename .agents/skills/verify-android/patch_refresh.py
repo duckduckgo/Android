@@ -10,7 +10,8 @@ environment=staging. The branch is the working tree against <base> (default: the
 untracked files included, agent tooling folders left out. With no rule fired this prints the pinned patch's path.
 Otherwise it applies the patch in Python, carries a failing hunk only when all its changes are host rewrites, points
 every remaining URL on a rewritten host at staging (in the patched files and on the branch's added lines in the
-modules the patch edits), and writes <out>/subscriptions-staging-<today>.patch with a .source.json beside it.
+modules the patch edits), and writes <out>/subscriptions-staging-<today>.patch with a .source.json and a
+.pr-note.md beside it: a Description line for whoever merges and Steps to test for reviewers, to paste into the PR.
 Anything unclear stops and writes nothing.
 No network: it reads the repo and runs git.
 """
@@ -320,6 +321,28 @@ def render(original, patched, order, title):
     return "".join(out)
 
 
+def short(detail):
+    """A finding's detail with its leading path cut to the file name, for the PR note."""
+    return re.sub(r"^\S*/", "", detail)
+
+
+def pr_note(findings, warnings):
+    v = ".agents/skills/verify-android/verify.sh"
+    fired = [f"{f.rule}, `{short(f.detail)}`" for f in findings[:3]] + \
+        ([f"and {len(findings) - 3} more"] if len(findings) > 3 else [])
+    lines = ["### Description (or Scope)", "",
+             f"**Staging patch:** this PR needs a new subscriptions staging patch ({'; '.join(fired)}). After merge, "
+             f"make it with the steps below (on this branch or develop) and run `{v} staging-patch publish \"$P\" <this PR>` "
+             "so everyone's staging builds pick it up."]
+    if warnings:
+        lines += ["", "Check by hand:"] + [f"- {w.rule}: `{short(w.detail)}`" for w in warnings]
+    lines += ["", "### Steps to test this PR", "", "_Staging build_",
+              f"- [ ] `P=$({v} staging-patch)`, then `P=$({v} staging-patch refresh \"$P\")`: it prints "
+              f"`rule fired: {findings[0].rule}` and writes `subscriptions-staging-<date>.patch`",
+              f"- [ ] `{v} build --staging \"$P\"` builds, and subscriptions work on a test account", ""]
+    return "\n".join(lines)
+
+
 def main(args):
     usage = "usage: patch_refresh.py --repo <repo> --out <dir> <patch> [--base <ref>]"
     opts, patch_path = {}, None
@@ -400,6 +423,9 @@ def main(args):
     os.replace(tmp, target)
     with open(target + ".source.json", "w") as f:
         json.dump(source, f, indent=2)
+    with open(target + ".pr-note.md", "w") as f:
+        f.write(pr_note(findings, warnings))
+    print(f"staging-patch: for the PR description and Steps to test, paste {target}.pr-note.md", file=sys.stderr)
     print(target)
 
 

@@ -106,6 +106,10 @@ modules, points at staging;
 each one is printed as `rewrote`. Anything else, such as a hunk that comments a line out, stops with
 `can't carry` and writes nothing: ask the subscriptions team. Never commit the made patch.
 
+When it makes a patch it also writes `<patch>.pr-note.md`. Paste it into the PR: its Description part (or Scope, in a
+PR that has one) says the PR needs a new patch and how to publish it after merge, and its Steps to test part tells
+reviewers how to make the same patch and build with it. It lists any `check by hand` warnings too.
+
 **Publish it** only after the PR that needed it is merged into develop:
 `$V staging-patch publish "$P" <PR number or url>`. It needs the Asana token (`ASANA_ACCESS_TOKEN` or the Keychain
 item `asana-access-token`) before it shows the draft, to read which patch is pinned now. It refuses until that PR is
