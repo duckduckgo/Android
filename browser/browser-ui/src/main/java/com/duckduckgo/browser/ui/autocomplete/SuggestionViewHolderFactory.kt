@@ -22,6 +22,7 @@ import android.content.pm.PackageManager.NameNotFoundException
 import android.graphics.Typeface
 import android.text.SpannableStringBuilder
 import android.text.style.StyleSpan
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -46,6 +47,7 @@ import com.duckduckgo.browser.ui.databinding.ItemAutocompleteHistorySearchSugges
 import com.duckduckgo.browser.ui.databinding.ItemAutocompleteHistorySuggestionBinding
 import com.duckduckgo.browser.ui.databinding.ItemAutocompleteSearchSuggestionBinding
 import com.duckduckgo.browser.ui.databinding.ItemAutocompleteSwitchToTabSuggestionBinding
+import com.duckduckgo.common.ui.isInNightMode
 import com.duckduckgo.common.ui.view.text.DaxTextView.TextType
 import com.duckduckgo.mobile.android.R as CommonR
 
@@ -451,7 +453,7 @@ sealed class AutoCompleteViewHolder(
                 DuckAiPromptRowStyle.ASK_FIRST,
                 DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO,
                 -> {
-                    duckAIIndicator.setImageResource(CommonR.drawable.ic_duck_ai_menu_logo_24)
+                    duckAIIndicator.setImageResource(oneColourLogo())
                     duckAILogoFullColour.isVisible = true
                     title.setText(R.string.autocompleteDuckAiPrompt)
                     message.text = item.phrase
@@ -466,6 +468,19 @@ sealed class AutoCompleteViewHolder(
         fun onRecycled() {
             logoFade?.cancel()
             logoFade = null
+        }
+
+        // Design wants the filled Dax on dark so the one colour logo keeps its tint as it fades into the full colour one.
+        // The in-app theme can differ from the system's, so read the row's theme; isLightTheme only resolves from API 29.
+        private fun oneColourLogo(): Int {
+            val context = binding.root.context
+            val isLightTheme = TypedValue()
+            val isDarkTheme = if (context.theme.resolveAttribute(android.R.attr.isLightTheme, isLightTheme, true)) {
+                isLightTheme.data == 0
+            } else {
+                context.isInNightMode()
+            }
+            return if (isDarkTheme) R.drawable.ic_duck_ai_on_dark_24 else CommonR.drawable.ic_duck_ai_menu_logo_24
         }
 
         private fun showFullColourLogo(

@@ -17,6 +17,7 @@
 package com.duckduckgo.browser.ui.autocomplete
 
 import android.app.Application
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -83,6 +84,18 @@ class BrowserAutoCompleteSuggestionsAdapterTest {
         assertEquals(QUERY, row.message)
         assertEquals(MobileR.drawable.ic_duck_ai_menu_logo_24, row.indicatorResId)
         assertTrue(row.messageIsPrimaryColour)
+        assertEquals(0f, row.fullColourLogo.alpha)
+    }
+
+    @Test
+    fun whenHighlightEnabledInDarkThemeThenOneColourLogoIsOnDarkVariant() {
+        parent = FrameLayout(ContextThemeWrapper(parent.context, MobileR.style.Theme_DuckDuckGo_Dark))
+        adapter.setAskDuckAiHighlightEnabled(true)
+        adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 5))
+
+        val row = renderDuckAiRow()
+
+        assertEquals(R.drawable.ic_duck_ai_on_dark_24, row.indicatorResId)
         assertEquals(0f, row.fullColourLogo.alpha)
     }
 
