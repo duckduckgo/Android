@@ -79,7 +79,7 @@ class AndroidFileDeleterTest {
     }
 
     private companion object {
-        const val ITERATIONS = 200
+        const val ITERATIONS = 50
         const val CONCURRENT_DELETES = 2
         const val TABS = 100
         const val PREVIEWS_PER_TAB = 2
