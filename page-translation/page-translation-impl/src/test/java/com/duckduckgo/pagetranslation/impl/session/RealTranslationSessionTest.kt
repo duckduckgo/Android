@@ -565,6 +565,18 @@ class RealTranslationSessionTest {
     }
 
     @Test
+    fun skipTranslatingFromGoingBackWhenThePackWasDeleted() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+
+        session.translate(PAIR, TranslationEntry.BackNavigation)
+        runCurrent()
+
+        verify(downloadPrompt, never()).confirmDownload(PAIR)
+        verify(scheduler, never()).download(PAIR)
+        assertEquals(Idle, state.value)
+    }
+
+    @Test
     fun translateWhenThePackIsInstalledEvenIfTheDeviceIsOffline() = runSessionTest {
         online = false
         messaging.units = listOf(createPlainUnit(0, "a", vp = true))
