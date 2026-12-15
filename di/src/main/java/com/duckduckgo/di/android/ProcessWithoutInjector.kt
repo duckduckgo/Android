@@ -20,11 +20,8 @@ import android.app.Activity
 import android.os.Process
 
 /**
- * Handles an injection request in a process whose Application does not implement [HasInjector].
- *
- * The system starts the app this way while it runs a full backup or restore, and nothing can be injected there.
- * The process is killed so that the next start is a normal one. An Activity first hands its intent to
- * [RelaunchActivity], which runs in another process and starts it again once this one is gone.
+ * During a full backup or restore the system starts the app without our Application, so nothing can be injected.
+ * Killing the process makes the next start a normal one, and [RelaunchActivity] replays the Activity intent from outside it.
  */
 object ProcessWithoutInjector {
 

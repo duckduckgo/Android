@@ -18,19 +18,23 @@ package com.duckduckgo.di.android
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.PendingIntent
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.IntentSender
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 
 /**
  * Starts an intent again once the process that was running it is gone.
  *
- * It runs in its own process so that it survives the death of the main one, and it only carries primitive extras
- * because forwarding a nested [Intent] trips the intent redirection checks.
+ * It runs in its own process so that it survives the death of the main one. Nested intents are dropped from the extras
+ * because forwarding them trips the unsafe intent launch check.
  */
 class RelaunchActivity : Activity() {
 
@@ -39,13 +43,13 @@ class RelaunchActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pid = intent.getIntExtra(EXTRA_PID, -1)
-        val deadline = System.currentTimeMillis() + TIMEOUT_MS
+        val deadline = SystemClock.uptimeMillis() + TIMEOUT_MS
         val poll = object : Runnable {
             override fun run() {
-                if (isRunning(pid) && System.currentTimeMillis() < deadline) {
+                if (isRunning(pid) && SystemClock.uptimeMillis() < deadline) {
                     handler.postDelayed(this, POLL_MS)
                 } else {
-                    startActivity(target())
+                    target()?.let { startActivity(it) }
                     finish()
                 }
             }
@@ -58,30 +62,37 @@ class RelaunchActivity : Activity() {
         return manager.runningAppProcesses.orEmpty().any { it.pid == pid }
     }
 
-    private fun target(): Intent {
+    private fun target(): Intent? {
+        val component = intent.getStringExtra(EXTRA_COMPONENT)
+        val action = intent.getStringExtra(EXTRA_ACTION)
+        val data = intent.getStringExtra(EXTRA_DATA)
+        if (component.isNullOrEmpty() && action == null && data == null) return null
+
         return Intent()
-            .setClassName(packageName, intent.getStringExtra(EXTRA_COMPONENT).orEmpty())
-            .setAction(intent.getStringExtra(EXTRA_ACTION))
-            .setData(intent.getStringExtra(EXTRA_DATA)?.let(Uri::parse))
-            .apply { intent.getBundleExtra(EXTRA_EXTRAS)?.let { copyPrimitives(it) } }
+            .apply { if (component.isNullOrEmpty()) setPackage(packageName) else setClassName(packageName, component) }
+            .setAction(action)
+            .setData(data?.let(Uri::parse))
+            .apply {
+                intent.getBundleExtra(EXTRA_EXTRAS)?.let { putExtras(it.withoutNestedIntents()) }
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra<ClipData>(EXTRA_CLIP_DATA)?.let { clipData = it }
+            }
+            .setFlags(intent.getIntExtra(EXTRA_FLAGS, 0) and GRANT_FLAGS.inv())
             .putExtra(EXTRA_RELAUNCHED, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-    private fun Intent.copyPrimitives(extras: Bundle) {
-        runCatching {
-            extras.keySet().forEach { key ->
-                @Suppress("DEPRECATION")
-                when (val value = extras.get(key)) {
-                    is String -> putExtra(key, value)
-                    is Boolean -> putExtra(key, value)
-                    is Int -> putExtra(key, value)
-                    is Long -> putExtra(key, value)
-                    is Float -> putExtra(key, value)
-                    is Double -> putExtra(key, value)
+    private fun Bundle.withoutNestedIntents(): Bundle {
+        return runCatching {
+            Bundle(this).also { copy ->
+                keySet().forEach { key ->
+                    @Suppress("DEPRECATION")
+                    when (get(key)) {
+                        is Intent, is PendingIntent, is IntentSender -> copy.remove(key)
+                    }
                 }
             }
-        }
+        }.getOrDefault(Bundle())
     }
 
     companion object {
@@ -91,6 +102,10 @@ class RelaunchActivity : Activity() {
         private const val EXTRA_ACTION = "action"
         private const val EXTRA_DATA = "data"
         private const val EXTRA_EXTRAS = "extras"
+        private const val EXTRA_CLIP_DATA = "clipData"
+        private const val EXTRA_FLAGS = "flags"
+        private const val GRANT_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
         private const val POLL_MS = 50L
         private const val TIMEOUT_MS = 3_000L
 
@@ -102,6 +117,8 @@ class RelaunchActivity : Activity() {
                 .putExtra(EXTRA_ACTION, source.action)
                 .putExtra(EXTRA_DATA, source.dataString)
                 .putExtra(EXTRA_EXTRAS, source.extras)
+                .putExtra(EXTRA_CLIP_DATA, source.clipData)
+                .putExtra(EXTRA_FLAGS, source.flags)
         }
     }
 }
