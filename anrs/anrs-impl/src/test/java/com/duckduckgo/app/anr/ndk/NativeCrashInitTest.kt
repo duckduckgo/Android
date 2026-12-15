@@ -23,9 +23,15 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.appbuildconfig.api.BuildFlavor
 import com.duckduckgo.browser.api.WebViewVersionProvider
+import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.feature.toggles.api.Toggle
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
@@ -35,7 +41,11 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class NativeCrashInitTest {
+
+    @get:Rule
+    val coroutineRule = CoroutineTestRule(StandardTestDispatcher(TestCoroutineScheduler()))
 
     private val mockCustomTabDetector: CustomTabDetector = mock()
     private val mockAppBuildConfig: AppBuildConfig = mock()
@@ -60,7 +70,7 @@ class NativeCrashInitTest {
         whenever(mockNativeCrashFeature.nativeCrashReportsFullWebViewVersion()).thenReturn(mockToggle)
         whenever(mockNativeCrashFeature.nativeCrashHandling()).thenReturn(mockEnabledToggle)
         whenever(mockNativeCrashFeature.nativeCrashHandlingSecondaryProcess()).thenReturn(mockEnabledToggle)
-        whenever(mockCrashpadInitializer.initialize(any(), anyOrNull())).thenReturn(true)
+        whenever(mockCrashpadInitializer.initialize(any(), any(), anyOrNull())).thenReturn(true)
     }
 
     // ── Process routing ────────────────────────────────────────────────────────
@@ -68,37 +78,37 @@ class NativeCrashInitTest {
     @Test
     fun `onCreate initialises Crashpad in main process`() {
         buildNativeCrashInit(isMainProcess = true).onCreate(mockLifecycleOwner)
-        verify(mockCrashpadInitializer).initialize(any(), anyOrNull())
+        verify(mockCrashpadInitializer).initialize(any(), any(), anyOrNull())
     }
 
     @Test
     fun `onCreate skips Crashpad init in secondary process`() {
         buildNativeCrashInit(isMainProcess = false).onCreate(mockLifecycleOwner)
-        verify(mockCrashpadInitializer, never()).initialize(any(), anyOrNull())
+        verify(mockCrashpadInitializer, never()).initialize(any(), any(), anyOrNull())
     }
 
     @Test
     fun `onVpnProcessCreated initialises Crashpad in secondary process`() {
         buildNativeCrashInit(isMainProcess = false).onVpnProcessCreated()
-        verify(mockCrashpadInitializer).initialize(any(), anyOrNull())
+        verify(mockCrashpadInitializer).initialize(any(), any(), anyOrNull())
     }
 
     @Test
     fun `onVpnProcessCreated skips Crashpad init in main process`() {
         buildNativeCrashInit(isMainProcess = true).onVpnProcessCreated()
-        verify(mockCrashpadInitializer, never()).initialize(any(), anyOrNull())
+        verify(mockCrashpadInitializer, never()).initialize(any(), any(), anyOrNull())
     }
 
     @Test
     fun `onPirProcessCreated initialises Crashpad in secondary process`() {
         buildNativeCrashInit(isMainProcess = false).onPirProcessCreated()
-        verify(mockCrashpadInitializer).initialize(any(), anyOrNull())
+        verify(mockCrashpadInitializer).initialize(any(), any(), anyOrNull())
     }
 
     @Test
     fun `onPirProcessCreated skips Crashpad init in main process`() {
         buildNativeCrashInit(isMainProcess = true).onPirProcessCreated()
-        verify(mockCrashpadInitializer, never()).initialize(any(), anyOrNull())
+        verify(mockCrashpadInitializer, never()).initialize(any(), any(), anyOrNull())
     }
 
     // ── Feature toggles ───────────────────────────────────────────────────────
@@ -107,42 +117,42 @@ class NativeCrashInitTest {
     fun `onCreate skips Crashpad init when main process toggle disabled`() {
         whenever(mockNativeCrashFeature.nativeCrashHandling()).thenReturn(mockToggle)
         buildNativeCrashInit(isMainProcess = true).onCreate(mockLifecycleOwner)
-        verify(mockCrashpadInitializer, never()).initialize(any(), anyOrNull())
+        verify(mockCrashpadInitializer, never()).initialize(any(), any(), anyOrNull())
     }
 
     @Test
     fun `onVpnProcessCreated skips Crashpad init when secondary process toggle disabled`() {
         whenever(mockNativeCrashFeature.nativeCrashHandlingSecondaryProcess()).thenReturn(mockToggle)
         buildNativeCrashInit(isMainProcess = false).onVpnProcessCreated()
-        verify(mockCrashpadInitializer, never()).initialize(any(), anyOrNull())
+        verify(mockCrashpadInitializer, never()).initialize(any(), any(), anyOrNull())
     }
 
     @Test
     fun `onPirProcessCreated skips Crashpad init when secondary process toggle disabled`() {
         whenever(mockNativeCrashFeature.nativeCrashHandlingSecondaryProcess()).thenReturn(mockToggle)
         buildNativeCrashInit(isMainProcess = false).onPirProcessCreated()
-        verify(mockCrashpadInitializer, never()).initialize(any(), anyOrNull())
+        verify(mockCrashpadInitializer, never()).initialize(any(), any(), anyOrNull())
     }
 
     // ── Handler registered pixel ───────────────────────────────────────────────
 
     @Test
     fun `handler registered pixel fired when initializer returns true`() {
-        whenever(mockCrashpadInitializer.initialize(any(), anyOrNull())).thenReturn(true)
+        whenever(mockCrashpadInitializer.initialize(any(), any(), anyOrNull())).thenReturn(true)
         buildNativeCrashInit().onCreate(mockLifecycleOwner)
         verify(mockPixel).fire(eq(APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED), any(), any(), any())
     }
 
     @Test
     fun `handler registered pixel NOT fired when initializer returns false`() {
-        whenever(mockCrashpadInitializer.initialize(any(), anyOrNull())).thenReturn(false)
+        whenever(mockCrashpadInitializer.initialize(any(), any(), anyOrNull())).thenReturn(false)
         buildNativeCrashInit().onCreate(mockLifecycleOwner)
         verify(mockPixel, never()).fire(eq(APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED), any(), any(), any())
     }
 
     @Test
     fun `initializer throwing does not propagate and no pixel is fired`() {
-        whenever(mockCrashpadInitializer.initialize(any(), anyOrNull())).thenThrow(UnsatisfiedLinkError("boom"))
+        whenever(mockCrashpadInitializer.initialize(any(), any(), anyOrNull())).thenThrow(UnsatisfiedLinkError("boom"))
         buildNativeCrashInit().onCreate(mockLifecycleOwner)
         verify(mockPixel, never()).fire(eq(APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED), any(), any(), any())
     }
@@ -153,6 +163,7 @@ class NativeCrashInitTest {
     fun `onCrash lambda fires APPLICATION_CRASH_NATIVE pixel`() {
         val onCrash = captureOnCrash()
         onCrash?.invoke()
+        coroutineRule.testScope.advanceUntilIdle()
         verify(mockPixel).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any(), any(), any())
     }
 
@@ -164,6 +175,7 @@ class NativeCrashInitTest {
 
         val onCrash = captureOnCrash(processName = "com.example:vpn")
         onCrash?.invoke()
+        coroutineRule.testScope.advanceUntilIdle()
 
         verify(mockPixel).enqueueFire(
             eq(APPLICATION_CRASH_NATIVE),
@@ -198,12 +210,44 @@ class NativeCrashInitTest {
         verify(mockWebViewVersionProvider, never()).getFullVersion()
     }
 
+    @Test
+    fun `onCrash does not query the WebView provider on the calling thread`() {
+        val onCrash = captureOnCrash()
+        onCrash?.invoke()
+
+        verify(mockWebViewVersionProvider, never()).getPackageName()
+        verify(mockWebViewVersionProvider, never()).getMajorVersion()
+    }
+
+    @Test
+    fun `WebView package and version are declared dynamic and set once resolved`() {
+        buildNativeCrashInit().onCreate(mockLifecycleOwner)
+        coroutineRule.testScope.advanceUntilIdle()
+
+        verify(mockCrashpadInitializer).initialize(
+            eq(mapOf("customTab" to "false")),
+            eq(setOf("webViewPackage", "webViewVersion")),
+            anyOrNull(),
+        )
+        verify(mockCrashpadInitializer).setAnnotation("webViewPackage", "com.google.android.webview")
+        verify(mockCrashpadInitializer).setAnnotation("webViewVersion", "120")
+    }
+
+    @Test
+    fun `annotations are not set when Crashpad fails to initialise`() {
+        whenever(mockCrashpadInitializer.initialize(any(), any(), anyOrNull())).thenReturn(false)
+        buildNativeCrashInit().onCreate(mockLifecycleOwner)
+        coroutineRule.testScope.advanceUntilIdle()
+
+        verify(mockCrashpadInitializer, never()).setAnnotation(any(), any())
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private fun captureOnCrash(processName: String = "com.example"): (() -> Unit)? {
         var captured: (() -> Unit)? = null
-        whenever(mockCrashpadInitializer.initialize(any(), anyOrNull())).thenAnswer { invocation ->
-            captured = invocation.getArgument(1)
+        whenever(mockCrashpadInitializer.initialize(any(), any(), anyOrNull())).thenAnswer { invocation ->
+            captured = invocation.getArgument(2)
             true
         }
         buildNativeCrashInit(processName = processName).onCreate(mockLifecycleOwner)
@@ -222,5 +266,7 @@ class NativeCrashInitTest {
         pixel = mockPixel,
         processName = processName,
         crashpadInitializer = mockCrashpadInitializer,
+        appCoroutineScope = coroutineRule.testScope,
+        dispatcherProvider = coroutineRule.testDispatcherProvider,
     )
 }

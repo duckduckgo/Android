@@ -19,6 +19,7 @@ package com.duckduckgo.app.anr.ndk
 import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.app.anr.CrashPixel.APPLICATION_CRASH_NATIVE
 import com.duckduckgo.app.anr.CrashPixel.APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.di.IsMainProcess
 import com.duckduckgo.app.di.ProcessName
 import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
@@ -27,11 +28,14 @@ import com.duckduckgo.app.lifecycle.VpnProcessLifecycleObserver
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.api.WebViewVersionProvider
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import logcat.LogPriority.ERROR
 import logcat.asLog
 import logcat.logcat
@@ -59,19 +63,19 @@ class NativeCrashInit @Inject constructor(
     @param:ProcessName private val processName: String,
     private val crashpadInitializer: CrashpadInitializer,
     private val pixel: Pixel,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
+    private val dispatcherProvider: DispatcherProvider,
 ) : MainProcessLifecycleObserver, VpnProcessLifecycleObserver, PirProcessLifecycleObserver {
 
     private val isCustomTab: Boolean by lazy { customTabDetector.isCustomTab() }
 
-    private val webViewVersion: String by lazy {
+    // Resolving these takes WebViewFactory's provider lock, which a background thread can hold for seconds during startup.
+    private fun webViewVersion(): String =
         if (nativeCrashFeature.nativeCrashReportsFullWebViewVersion().isEnabled()) {
             webViewVersionProvider.getFullVersion()
         } else {
             webViewVersionProvider.getMajorVersion()
         }
-    }
-
-    private val webViewPackage: String by lazy { webViewVersionProvider.getPackageName() }
 
     override fun onCreate(owner: LifecycleOwner) {
         if (isMainProcess) {
@@ -107,22 +111,21 @@ class NativeCrashInit @Inject constructor(
     private fun initCrashpad() {
         val initialized = runCatching {
             crashpadInitializer.initialize(
-                extraAnnotations = mapOf(
-                    "customTab" to "$isCustomTab",
-                    "webViewPackage" to webViewPackage,
-                    "webViewVersion" to webViewVersion,
-                ),
+                extraAnnotations = mapOf("customTab" to "$isCustomTab"),
+                dynamicAnnotationKeys = setOf(WEBVIEW_PACKAGE, WEBVIEW_VERSION),
                 onCrash = {
-                    pixel.enqueueFire(
-                        APPLICATION_CRASH_NATIVE,
-                        mapOf(
-                            "v" to "${appBuildConfig.versionName}-${appBuildConfig.flavor}",
-                            "pn" to processName,
-                            "customTab" to "$isCustomTab",
-                            "webViewPackage" to webViewPackage,
-                            "webViewVersion" to webViewVersion,
-                        ),
-                    )
+                    appCoroutineScope.launch(dispatcherProvider.io()) {
+                        pixel.enqueueFire(
+                            APPLICATION_CRASH_NATIVE,
+                            mapOf(
+                                "v" to "${appBuildConfig.versionName}-${appBuildConfig.flavor}",
+                                "pn" to processName,
+                                "customTab" to "$isCustomTab",
+                                WEBVIEW_PACKAGE to webViewVersionProvider.getPackageName(),
+                                WEBVIEW_VERSION to webViewVersion(),
+                            ),
+                        )
+                    }
                 },
             )
         }.onFailure {
@@ -130,6 +133,10 @@ class NativeCrashInit @Inject constructor(
         }.getOrDefault(false)
 
         if (initialized) {
+            appCoroutineScope.launch(dispatcherProvider.io()) {
+                crashpadInitializer.setAnnotation(WEBVIEW_PACKAGE, webViewVersionProvider.getPackageName())
+                crashpadInitializer.setAnnotation(WEBVIEW_VERSION, webViewVersion())
+            }
             pixel.fire(
                 APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED,
                 mapOf(
@@ -139,5 +146,10 @@ class NativeCrashInit @Inject constructor(
                 ),
             )
         }
+    }
+
+    private companion object {
+        const val WEBVIEW_PACKAGE = "webViewPackage"
+        const val WEBVIEW_VERSION = "webViewVersion"
     }
 }

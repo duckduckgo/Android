@@ -21,11 +21,21 @@ interface CrashpadInitializer {
      * Initialises Crashpad for this process.
      *
      * @param extraAnnotations key/value pairs embedded in every minidump
+     * @param dynamicAnnotationKeys keys whose values are supplied later through [setAnnotation]
      * @param onCrash invoked on the next launch if the previous session crashed
      * @return true if Crashpad started successfully
      */
     fun initialize(
         extraAnnotations: Map<String, String>,
+        dynamicAnnotationKeys: Set<String>,
         onCrash: (() -> Unit)?,
     ): Boolean
+
+    /**
+     * Sets the value of a key declared in `dynamicAnnotationKeys`. No-op until [initialize] has succeeded.
+     */
+    fun setAnnotation(
+        key: String,
+        value: String,
+    )
 }
