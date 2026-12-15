@@ -24,8 +24,10 @@ import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.appbuildconfig.api.BuildFlavor
 import com.duckduckgo.browser.api.WebViewVersionProvider
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.feature.toggles.api.Toggle
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -35,11 +37,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NativeCrashInitTest {
@@ -202,21 +206,79 @@ class NativeCrashInitTest {
     // ── WebView lookups stay off the calling thread ───────────────────────────
 
     @Test
-    fun `onCreate does not query the WebView provider before returning`() {
-        buildNativeCrashInit().onCreate(mockLifecycleOwner)
+    fun `onCreate resolves the WebView values on the IO dispatcher only`() {
+        buildNativeCrashInit(dispatchers = splitDispatchers).onCreate(mockLifecycleOwner)
 
+        splitDispatchers.main.runAll()
         verify(mockWebViewVersionProvider, never()).getPackageName()
         verify(mockWebViewVersionProvider, never()).getMajorVersion()
-        verify(mockWebViewVersionProvider, never()).getFullVersion()
+        verify(mockCrashpadInitializer, never()).setAnnotation(any(), any())
+
+        splitDispatchers.drain()
+        verify(mockWebViewVersionProvider).getPackageName()
+        verify(mockWebViewVersionProvider).getMajorVersion()
     }
 
     @Test
-    fun `onCrash does not query the WebView provider on the calling thread`() {
-        val onCrash = captureOnCrash()
-        onCrash?.invoke()
+    fun `annotations are written on the main dispatcher once the IO lookup completes`() {
+        buildNativeCrashInit(dispatchers = splitDispatchers).onCreate(mockLifecycleOwner)
 
+        splitDispatchers.io.runAll()
+        verify(mockCrashpadInitializer, never()).setAnnotation(any(), any())
+
+        splitDispatchers.main.runAll()
+        verify(mockCrashpadInitializer).setAnnotation("webViewPackage", "com.google.android.webview")
+
+        splitDispatchers.drain()
+        verify(mockCrashpadInitializer).setAnnotation("webViewVersion", "120")
+    }
+
+    @Test
+    fun `onCrash resolves the WebView values on the IO dispatcher only`() {
+        val onCrash = captureOnCrash(dispatchers = splitDispatchers)
+        splitDispatchers.drain()
+        clearInvocations(mockWebViewVersionProvider)
+
+        onCrash?.invoke()
+        splitDispatchers.main.runAll()
         verify(mockWebViewVersionProvider, never()).getPackageName()
         verify(mockWebViewVersionProvider, never()).getMajorVersion()
+        verify(mockPixel, never()).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any(), any(), any())
+
+        splitDispatchers.io.runAll()
+        verify(mockWebViewVersionProvider).getPackageName()
+        verify(mockWebViewVersionProvider).getMajorVersion()
+        verify(mockPixel).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any(), any(), any())
+    }
+
+    @Test
+    fun `a failing package lookup does not skip the version annotation and does not throw`() {
+        whenever(mockWebViewVersionProvider.getPackageName()).thenThrow(RuntimeException("no WebView"))
+        buildNativeCrashInit().onCreate(mockLifecycleOwner)
+        coroutineRule.testScope.advanceUntilIdle()
+
+        verify(mockCrashpadInitializer, never()).setAnnotation(eq("webViewPackage"), any())
+        verify(mockCrashpadInitializer).setAnnotation("webViewVersion", "120")
+    }
+
+    @Test
+    fun `a failing version lookup does not skip the package annotation and does not throw`() {
+        whenever(mockWebViewVersionProvider.getMajorVersion()).thenThrow(RuntimeException("no WebView"))
+        buildNativeCrashInit().onCreate(mockLifecycleOwner)
+        coroutineRule.testScope.advanceUntilIdle()
+
+        verify(mockCrashpadInitializer).setAnnotation("webViewPackage", "com.google.android.webview")
+        verify(mockCrashpadInitializer, never()).setAnnotation(eq("webViewVersion"), any())
+    }
+
+    @Test
+    fun `a failing lookup in onCrash does not throw`() {
+        whenever(mockWebViewVersionProvider.getPackageName()).thenThrow(RuntimeException("no WebView"))
+        val onCrash = captureOnCrash()
+        onCrash?.invoke()
+        coroutineRule.testScope.advanceUntilIdle()
+
+        verify(mockPixel, never()).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any(), any(), any())
     }
 
     @Test
@@ -244,19 +306,56 @@ class NativeCrashInitTest {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private fun captureOnCrash(processName: String = "com.example"): (() -> Unit)? {
+    private class QueueDispatcher : CoroutineDispatcher() {
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            queue.addLast(block)
+        }
+
+        val hasWork get() = queue.isNotEmpty()
+
+        fun runAll() {
+            while (queue.isNotEmpty()) queue.removeFirst().run()
+        }
+    }
+
+    private class SplitDispatchers : DispatcherProvider {
+        val io = QueueDispatcher()
+        val main = QueueDispatcher()
+
+        override fun io(): CoroutineDispatcher = io
+        override fun main(): CoroutineDispatcher = main
+        override fun computation(): CoroutineDispatcher = io
+        override fun unconfined(): CoroutineDispatcher = io
+
+        fun drain() {
+            while (io.hasWork || main.hasWork) {
+                io.runAll()
+                main.runAll()
+            }
+        }
+    }
+
+    private val splitDispatchers = SplitDispatchers()
+
+    private fun captureOnCrash(
+        processName: String = "com.example",
+        dispatchers: DispatcherProvider = coroutineRule.testDispatcherProvider,
+    ): (() -> Unit)? {
         var captured: (() -> Unit)? = null
         whenever(mockCrashpadInitializer.initialize(any(), any(), anyOrNull())).thenAnswer { invocation ->
             captured = invocation.getArgument(2)
             true
         }
-        buildNativeCrashInit(processName = processName).onCreate(mockLifecycleOwner)
+        buildNativeCrashInit(processName = processName, dispatchers = dispatchers).onCreate(mockLifecycleOwner)
         return captured
     }
 
     private fun buildNativeCrashInit(
         isMainProcess: Boolean = true,
         processName: String = "com.example",
+        dispatchers: DispatcherProvider = coroutineRule.testDispatcherProvider,
     ) = NativeCrashInit(
         isMainProcess = isMainProcess,
         customTabDetector = mockCustomTabDetector,
@@ -267,6 +366,6 @@ class NativeCrashInitTest {
         processName = processName,
         crashpadInitializer = mockCrashpadInitializer,
         appCoroutineScope = coroutineRule.testScope,
-        dispatcherProvider = coroutineRule.testDispatcherProvider,
+        dispatcherProvider = dispatchers,
     )
 }

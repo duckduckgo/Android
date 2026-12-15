@@ -34,8 +34,10 @@ import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.LogPriority.ERROR
 import logcat.asLog
 import logcat.logcat
@@ -115,16 +117,21 @@ class NativeCrashInit @Inject constructor(
                 dynamicAnnotationKeys = setOf(WEBVIEW_PACKAGE, WEBVIEW_VERSION),
                 onCrash = {
                     appCoroutineScope.launch(dispatcherProvider.io()) {
-                        pixel.enqueueFire(
-                            APPLICATION_CRASH_NATIVE,
-                            mapOf(
-                                "v" to "${appBuildConfig.versionName}-${appBuildConfig.flavor}",
-                                "pn" to processName,
-                                "customTab" to "$isCustomTab",
-                                WEBVIEW_PACKAGE to webViewVersionProvider.getPackageName(),
-                                WEBVIEW_VERSION to webViewVersion(),
-                            ),
-                        )
+                        runCatching {
+                            pixel.enqueueFire(
+                                APPLICATION_CRASH_NATIVE,
+                                mapOf(
+                                    "v" to "${appBuildConfig.versionName}-${appBuildConfig.flavor}",
+                                    "pn" to processName,
+                                    "customTab" to "$isCustomTab",
+                                    WEBVIEW_PACKAGE to webViewVersionProvider.getPackageName(),
+                                    WEBVIEW_VERSION to webViewVersion(),
+                                ),
+                            )
+                        }.onFailure {
+                            if (it is CancellationException) throw it
+                            logcat(ERROR) { "ndk-crash: error enqueueing the previous crash pixel: ${it.asLog()}" }
+                        }
                     }
                 },
             )
@@ -134,8 +141,8 @@ class NativeCrashInit @Inject constructor(
 
         if (initialized) {
             appCoroutineScope.launch(dispatcherProvider.io()) {
-                crashpadInitializer.setAnnotation(WEBVIEW_PACKAGE, webViewVersionProvider.getPackageName())
-                crashpadInitializer.setAnnotation(WEBVIEW_VERSION, webViewVersion())
+                setAnnotation(WEBVIEW_PACKAGE) { webViewVersionProvider.getPackageName() }
+                setAnnotation(WEBVIEW_VERSION) { webViewVersion() }
             }
             pixel.fire(
                 APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED,
@@ -145,6 +152,20 @@ class NativeCrashInit @Inject constructor(
                     "customTab" to "$isCustomTab",
                 ),
             )
+        }
+    }
+
+    // The lookup runs on IO; the write goes back to main, where Crashpad was initialised, because its annotation dictionary has no locking.
+    private suspend fun setAnnotation(
+        key: String,
+        resolve: () -> String,
+    ) {
+        runCatching {
+            val value = resolve()
+            withContext(dispatcherProvider.main()) { crashpadInitializer.setAnnotation(key, value) }
+        }.onFailure {
+            if (it is CancellationException) throw it
+            logcat(ERROR) { "ndk-crash: error setting $key annotation: ${it.asLog()}" }
         }
     }
 
