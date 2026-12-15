@@ -293,13 +293,15 @@ def isCI = System.getenv('CI') != null
 subprojects {
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
+        // Develocity can't re-select screenshot engine tests by unique ID, so PTS and retries break test discovery for these suites
+        def isScreenshotTestSuite = name.contains("ScreenshotTest") && name.endsWith("TestSuite")
         develocity.testRetry {
-            maxRetries = isCI ? 1 : 0
+            maxRetries = (isCI && !isScreenshotTestSuite) ? 1 : 0
             maxFailures = 5
             failOnPassedAfterRetry = true
         }
         develocity.predictiveTestSelection {
-            enabled.set(System.getProperty("pts.enabled", "true").toBoolean())
+            enabled.set(!isScreenshotTestSuite && System.getProperty("pts.enabled", "true").toBoolean())
         }
     }
 }
