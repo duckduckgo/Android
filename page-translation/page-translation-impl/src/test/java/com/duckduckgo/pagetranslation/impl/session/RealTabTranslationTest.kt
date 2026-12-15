@@ -16,6 +16,7 @@
 
 package com.duckduckgo.pagetranslation.impl.session
 
+import android.webkit.WebBackForwardList
 import android.webkit.WebView
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.pagetranslation.api.TabContent
@@ -96,6 +97,44 @@ class RealTabTranslationTest {
         assertEquals(Translated, tabTranslation.state.value)
         assertTrue(tabTranslation.unseenTranslation.value != null)
     }
+
+    @Test
+    fun aUrlThatReplacesTheHistoryEntryKeepsTranslatingThePage() {
+        val loaded = historyAt(1)
+        whenever(webView.copyBackForwardList()).thenReturn(loaded)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        session.stateOnTranslate = SessionState.Translating(progress = 0.1f)
+        tabTranslation.translate(PAIR)
+        val translating = session
+
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+
+        assertFalse(translating.isEnded)
+        assertEquals(translating, session)
+        assertEquals(SessionState.Translating(progress = 0.1f), tabTranslation.state.value)
+    }
+
+    @Test
+    fun aUrlInANewHistoryEntryStartsANewPageEvenWhileTranslating() {
+        val loaded = historyAt(1)
+        whenever(webView.copyBackForwardList()).thenReturn(loaded)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        session.stateOnTranslate = SessionState.Translating(progress = 0.1f)
+        tabTranslation.translate(PAIR)
+        val translating = session
+
+        val pushed = historyAt(2)
+        whenever(webView.copyBackForwardList()).thenReturn(pushed)
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+
+        assertTrue(translating.isEnded)
+        assertEquals(Idle, tabTranslation.state.value)
+        assertEquals(BANNER_OFFER, tabTranslation.offer.value)
+    }
+
+    private fun historyAt(index: Int): WebBackForwardList = mock { on { currentIndex } doReturn index }
 
     @Test
     fun openingAndClosingTheMenuClearsTheNoticeWithoutResettingTranslation() {

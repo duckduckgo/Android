@@ -51,6 +51,10 @@ interface TabTranslation {
     @MainThread
     fun onBannerDeclined(offer: BannerOffer)
 
+    /**
+     * The page changed its URL without loading a new document. A new history entry is a new page, which is translatable again
+     * once the previous one was translated, while a URL that replaced the current entry keeps the page and its translation.
+     */
     @MainThread
     fun onSameDocumentNavigation(url: String)
 
@@ -174,7 +178,9 @@ class RealTabTranslation @Inject constructor(
         val isFragmentOnly = active.url.withoutFragment() == url.withoutFragment()
         active.url = url
         if (isFragmentOnly) return
-        if (!active.isTranslationRequested || active.isStopped) {
+        // replaceState keeps the history entry, such as a redirect that can come long after the page loaded, so it's the same page
+        val isSamePage = active.historyIndex != null && active.historyIndex == currentHistoryIndex()
+        if (!active.isTranslationRequested || active.isStopped || isSamePage) {
             publishOffer()
             return
         }
@@ -299,7 +305,7 @@ class RealTabTranslation @Inject constructor(
             onFailed = { if (tabState === active && !active.isStopped) showFailure(it, active) },
             onError = { error, pair -> if (tabState === active && !active.isStopped) showError(error, pair, active) },
         )
-        active = TabState.Active(session, document = ++documentCount, timeOrigin, url)
+        active = TabState.Active(session, document = ++documentCount, timeOrigin, url, currentHistoryIndex())
         return active
     }
 
@@ -337,6 +343,8 @@ class RealTabTranslation @Inject constructor(
         return site != null && declinedSites[tabId] == site
     }
 
+    private fun currentHistoryIndex(): Int? = attachedWebView.webView?.copyBackForwardList()?.currentIndex
+
     private fun String?.withoutFragment(): String? = this?.substringBefore('#')
 
     private sealed interface TabState {
@@ -351,6 +359,7 @@ class RealTabTranslation @Inject constructor(
             val document: Long,
             val timeOrigin: Double,
             var url: String?,
+            val historyIndex: Int?,
         ) : TabState {
             val site = url?.toHttpUrlOrNull()?.let { it.topPrivateDomain() ?: it.host }
             var isBannerSuppressed = false
