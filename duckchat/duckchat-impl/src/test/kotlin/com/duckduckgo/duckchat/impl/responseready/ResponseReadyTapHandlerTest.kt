@@ -89,7 +89,7 @@ class ResponseReadyTapHandlerTest {
     }
 
     @Test
-    fun whenTabStillShowsTheChatThenOpensTheExistingTabAndReportsIt() = runTest {
+    fun `when tab still shows the chat then opens the existing tab and reports it`() = runTest {
         givenTab(url = chatUrl(CHAT_ID))
         givenChatExists()
 
@@ -98,7 +98,7 @@ class ResponseReadyTapHandlerTest {
     }
 
     @Test
-    fun whenTabShowingTheChatIsBeingClosedThenOpensANewTab() = runTest {
+    fun `when tab showing the chat is being closed then opens a new tab`() = runTest {
         givenTab(url = chatUrl(CHAT_ID), deletable = true)
         givenChatExists()
 
@@ -106,7 +106,7 @@ class ResponseReadyTapHandlerTest {
     }
 
     @Test
-    fun whenTabShowsAnotherChatThenOpensANewTab() = runTest {
+    fun `when tab shows another chat then opens a new tab`() = runTest {
         givenTab(url = chatUrl("other-chat"))
         givenChatExists()
 
@@ -114,7 +114,7 @@ class ResponseReadyTapHandlerTest {
     }
 
     @Test
-    fun whenTabShowsANewChatWithNoIdThenOpensANewTab() = runTest {
+    fun `when tab shows a new chat with no ID then opens a new tab`() = runTest {
         givenTab(url = "https://duck.ai/chat?duckai=5")
         givenChatExists()
 
@@ -122,7 +122,7 @@ class ResponseReadyTapHandlerTest {
     }
 
     @Test
-    fun whenTabNavigatedAwayFromDuckAiThenOpensANewTab() = runTest {
+    fun `when tab navigated away from Duck AI then opens a new tab`() = runTest {
         givenTab(url = "https://example.com/?chatID=$CHAT_ID")
         givenChatExists()
 
@@ -130,7 +130,7 @@ class ResponseReadyTapHandlerTest {
     }
 
     @Test
-    fun whenTabIsGoneThenOpensANewTabAndReportsIt() = runTest {
+    fun `when tab is gone then opens a new tab and reports it`() = runTest {
         givenChatExists()
 
         assertSame(newTabIntent, testee.destinationIntent(context, tap()))
@@ -138,28 +138,28 @@ class ResponseReadyTapHandlerTest {
     }
 
     @Test
-    fun whenChatIsGoneThenOpensTheAppAndReportsIt() = runTest {
+    fun `when chat is gone then opens the app and reports it`() = runTest {
         assertSame(launcherIntent, testee.destinationIntent(context, tap()))
         verify(pixels).reportResponseReadyNotificationTapped()
         verifyNoInteractions(browserNav)
     }
 
     @Test
-    fun whenChatIsGoneButTabStillShowsItThenOpensTheExistingTab() = runTest {
+    fun `when chat is gone but tab still shows it then opens the existing tab`() = runTest {
         givenTab(url = chatUrl(CHAT_ID))
 
         assertSame(existingTabIntent, testee.destinationIntent(context, tap()))
     }
 
     @Test
-    fun whenFireTabStillShowsTheChatThenOpensTheExistingTab() = runTest {
+    fun `when Fire tab still shows the chat then opens the existing tab`() = runTest {
         whenever(fireTabRepository.getTab(TAB_ID)).thenReturn(TabEntity(tabId = TAB_ID, url = chatUrl(CHAT_ID)))
 
         assertSame(existingTabIntent, testee.destinationIntent(context, tap(FIRE.name)))
     }
 
     @Test
-    fun whenFireChatIsNoLongerInTheTabThenOpensItInANewFireTab() = runTest {
+    fun `when Fire chat is no longer in the tab then opens it in a new Fire tab`() = runTest {
         whenever(fireChatStore.getChatById(CHAT_ID)).thenReturn(chat())
 
         assertSame(newTabIntent, testee.destinationIntent(context, tap(FIRE.name)))
@@ -167,14 +167,22 @@ class ResponseReadyTapHandlerTest {
     }
 
     @Test
-    fun whenFireChatExistsOnlyInRegularModeThenOpensTheApp() = runTest {
+    fun `when Fire chat exists only in Regular mode then opens the app`() = runTest {
         givenChatExists()
 
         assertSame(launcherIntent, testee.destinationIntent(context, tap(FIRE.name)))
     }
 
     @Test
-    fun whenTapCarriesAnUnknownModeThenOpensTheAppWithoutRoutingOrReporting() = runTest {
+    fun `when tap has no tab ID then opens the chat in a new tab`() = runTest {
+        givenChatExists()
+
+        assertSame(newTabIntent, testee.destinationIntent(context, tap().apply { removeExtra(ResponseReadyTapActivity.TAB_ID_EXTRA) }))
+        verify(pixels).reportResponseReadyNotificationTapped()
+    }
+
+    @Test
+    fun `when tap carries an unknown mode then opens the app without routing or reporting`() = runTest {
         assertSame(launcherIntent, testee.destinationIntent(context, tap(browserMode = "UNKNOWN")))
         verifyNoInteractions(tabRepository, fireTabRepository, pixels, browserNav)
     }

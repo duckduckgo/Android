@@ -52,7 +52,7 @@ class ResponseReadyTapHandler @Inject constructor(
         val tabId = tap.getStringExtra(ResponseReadyTapActivity.TAB_ID_EXTRA)
         val chatId = tap.getStringExtra(ResponseReadyTapActivity.CHAT_ID_EXTRA)
         val browserMode = BrowserMode.entries.firstOrNull { it.name == tap.getStringExtra(ResponseReadyTapActivity.BROWSER_MODE_EXTRA) }
-        if (tabId == null || chatId == null || browserMode == null) return launcherIntent(context)
+        if (chatId == null || browserMode == null) return launcherIntent(context)
 
         pixels.reportResponseReadyNotificationTapped()
         val (tabRepository, chatStore) = when (browserMode) {
@@ -61,9 +61,9 @@ class ResponseReadyTapHandler @Inject constructor(
         }
         // Other tabs that show the chat aren't searched: returning to the chat in any tab already removes the notification.
         return withContext(dispatchers.io()) {
-            val tab = tabRepository.getTab(tabId)?.takeUnless { it.deletable }
+            val tab = tabId?.let { tabRepository.getTab(it) }?.takeUnless { it.deletable }
             when {
-                tab?.url?.toUri()?.toChatIdOrNull(duckChat) == chatId -> browserNav.openExistingTab(context, tabId)
+                tab != null && tab.url?.toUri()?.toChatIdOrNull(duckChat) == chatId -> browserNav.openExistingTab(context, tab.tabId)
                 chatStore.getChatById(chatId) != null -> browserNav.openInNewTab(
                     context,
                     // The variant without attribution, so a notification tap doesn't use up the address bar picker's pending attribution.
