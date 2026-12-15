@@ -442,7 +442,7 @@ class ChatHistoryViewModelTest {
             whenever(tabRepository.getSelectedTab()).thenReturn(TabEntity(tabId = "current-tab"))
 
             viewModel.navigationEvents.test {
-                viewModel.onChatRowClicked("abc")
+                viewModel.onChatRowClicked("abc", openedFromDuckAiTab = true)
 
                 val event = awaitItem() as ChatHistoryViewModel.NavigationEvent.OpenChat
                 assertEquals("https://duck.ai?chatID=abc", event.url)
@@ -459,7 +459,7 @@ class ChatHistoryViewModelTest {
             whenever(tabRepository.getSelectedTab()).thenReturn(TabEntity(tabId = "chat-tab", url = "https://duck.ai/?chatID=other"))
 
             viewModel.navigationEvents.test {
-                viewModel.onChatRowClicked("abc")
+                viewModel.onChatRowClicked("abc", openedFromDuckAiTab = true)
 
                 assertEquals(ChatHistoryViewModel.NavigationEvent.OpenExistingTab("chat-tab"), awaitItem())
                 cancelAndIgnoreRemainingEvents()
@@ -472,13 +472,30 @@ class ChatHistoryViewModelTest {
         }
 
     @Test
+    fun `onChatRowClicked away from the Duck AI tab opens the chat in a new tab even when that tab is selected`() =
+        coroutineRule.testScope.runTest {
+            whenever(tabRepository.getSelectedTab()).thenReturn(TabEntity(tabId = "chat-tab", url = "https://duck.ai/?chatID=other"))
+
+            viewModel.navigationEvents.test {
+                viewModel.onChatRowClicked("abc", openedFromDuckAiTab = false)
+
+                val event = awaitItem() as ChatHistoryViewModel.NavigationEvent.OpenChat
+                assertEquals("https://duck.ai?chatID=abc", event.url)
+                assertEquals("chat-tab", event.sourceTabId)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertEquals(listOf(DuckChatEntryPoint.CHAT_HISTORY_OPEN_CHAT to true), duckChat.reportedEntries)
+            openChatRequestStore.requestsFor("chat-tab").test { expectNoEvents() }
+        }
+
+    @Test
     fun `onChatRowClicked from a Duck AI tab in fire mode opens the chat in a new tab`() =
         coroutineRule.testScope.runTest {
             whenever(tabRepository.getSelectedTab()).thenReturn(TabEntity(tabId = "chat-tab", url = "https://duck.ai/"))
             val viewModel = createViewModel(browserMode = BrowserMode.FIRE)
 
             viewModel.navigationEvents.test {
-                viewModel.onChatRowClicked("abc")
+                viewModel.onChatRowClicked("abc", openedFromDuckAiTab = true)
 
                 assertTrue(awaitItem() is ChatHistoryViewModel.NavigationEvent.OpenChat)
                 cancelAndIgnoreRemainingEvents()
@@ -529,7 +546,7 @@ class ChatHistoryViewModelTest {
             viewModel.onChatRowLongClicked("b")
             awaitItem() // Selecting({b})
 
-            viewModel.onChatRowClicked("a")
+            viewModel.onChatRowClicked("a", openedFromDuckAiTab = false)
 
             val loaded = awaitItem() as Loaded
             val mode = loaded.mode as ChatHistoryUiState.Mode.Selecting
@@ -1297,7 +1314,7 @@ class ChatHistoryViewModelTest {
         source.value = listOf(item("a"))
         viewModel.uiState.test {
             awaitInitialLoaded() // populates latestItems
-            viewModel.onChatRowClicked("a")
+            viewModel.onChatRowClicked("a", openedFromDuckAiTab = false)
             cancelAndIgnoreRemainingEvents()
         }
         verify(pixel).fire(DuckChatPixelName.DUCK_CHAT_HISTORY_CHAT_OPENED_COUNT)

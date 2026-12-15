@@ -97,7 +97,7 @@ class ChatHistoryViewModel @Inject constructor(
 
     fun isSelectMode(): Boolean = controls.value.mode is Mode.Selecting
 
-    fun onChatRowClicked(chatId: String) {
+    fun onChatRowClicked(chatId: String, openedFromDuckAiTab: Boolean) {
         if (controls.value.mode is Mode.Selecting) {
             onSelectionToggled(chatId)
         } else {
@@ -106,7 +106,9 @@ class ChatHistoryViewModel @Inject constructor(
                 val sourceTab = tabRepository.getSelectedTab()
                 // Fire mode has its own tabs, so only regular mode can return to the tab the user came from.
                 val duckAiSourceTabId = sourceTab?.takeIf { tab ->
-                    browserMode == BrowserMode.REGULAR && tab.url?.toUri()?.let { duckChat.isDuckChatUrl(it) } == true
+                    openedFromDuckAiTab &&
+                        browserMode == BrowserMode.REGULAR &&
+                        tab.url?.toUri()?.let { duckChat.isDuckChatUrl(it) } == true
                 }?.tabId
                 duckChat.reportDuckChatEntry(DuckChatEntryPoint.CHAT_HISTORY_OPEN_CHAT, opensNewTab = duckAiSourceTabId == null, hasPrompt = false)
                 val url = duckChat.buildChatUrl(chatId)
