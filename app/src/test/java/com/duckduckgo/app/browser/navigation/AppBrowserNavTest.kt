@@ -59,6 +59,17 @@ class AppBrowserNavTest {
     }
 
     @Test
+    fun whenOpenExistingTabForATabWithNoUrlThenIntentCarriesModeButNoFallbackUrl() = runTest {
+        whenever(tabLocator.find("tab-123")).thenReturn(TabInMode(BrowserMode.FIRE, url = null))
+
+        val intent = testee.openExistingTab(context, "tab-123")
+
+        assertEquals("tab-123", intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_ID_EXTRA))
+        assertNull(intent.getStringExtra(BrowserActivity.OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA))
+        assertEquals(BrowserMode.FIRE.name, intent.getStringExtra(BrowserActivity.LAUNCH_TARGET_MODE))
+    }
+
+    @Test
     fun whenOpenExistingTabForAMissingTabThenIntentOnlyBringsTheBrowserForward() = runTest {
         val intent = testee.openExistingTab(context, "tab-123")
 
