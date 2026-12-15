@@ -332,8 +332,9 @@ def pr_note(findings, warnings):
         ([f"and {len(findings) - 3} more"] if len(findings) > 3 else [])
     lines = ["### Description (or Scope)", "",
              f"**Staging patch:** this PR needs a new subscriptions staging patch ({'; '.join(fired)}). After merge, "
-             f"make it with the steps below (on this branch or develop) and run `{v} staging-patch publish \"$P\" <this PR>` "
-             "so everyone's staging builds pick it up."]
+             f"publish the patch made on this branch with `{v} staging-patch publish \"$P\" <this PR>` so everyone's "
+             "staging builds pick it up. To make it again on develop, pass `--base <the PR's merge commit>^` to refresh: "
+             "without it, develop already has this PR's changes and refresh can't see them."]
     if warnings:
         lines += ["", "Check by hand:"] + [f"- {w.rule}: `{short(w.detail)}`" for w in warnings]
     lines += ["", "### Steps to test this PR", "", "_Staging build_",

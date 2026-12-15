@@ -146,17 +146,23 @@ def repo_root():
                           capture_output=True, text=True).stdout.strip()
 
 
-def check_fits_develop(patch, source):
+def remake(pr):
+    """How to make the patch again on develop: from the commit before the merge, or develop's changes hide the PR's."""
+    merge = ((pr.get("mergeCommit") or {}).get("oid") or "<the PR's merge commit>")[:12]
+    return (f"on develop: P=$(verify.sh staging-patch), then P=$(verify.sh staging-patch refresh \"$P\" --base {merge}^). "
+            "Without --base, develop already has the PR's changes and refresh can't see the URLs it added")
+
+
+def check_fits_develop(patch, source, pr):
     """Another PR may publish first, or develop may move, between refresh and publish."""
     made_from = pinned_origin(source)
     if not made_from:
         die(f"{os.path.basename(patch)} doesn't say which task attachment it came from: get the pinned patch with "
-            "verify.sh staging-patch and run staging-patch refresh on that")
+            f"verify.sh staging-patch and make it again {remake(pr)}")
     pinned, how = pick(fetch_listing(), fetch_stories())
     if pinned.get("gid") != made_from:
         die(f"{os.path.basename(patch)} was made from {source.get('from')} ({made_from}), but the task now uses "
-            f"{pinned.get('name')} ({pinned.get('gid')}, {how}): get that patch with verify.sh staging-patch and run "
-            "staging-patch refresh on it again, on develop")
+            f"{pinned.get('name')} ({pinned.get('gid')}, {how}): make it again from that patch {remake(pr)}")
     repo = repo_root()
     fetch = subprocess.run(["git", "-C", repo, "fetch", "-q", "origin", "develop"], capture_output=True, text=True)
     if fetch.returncode != 0:
@@ -167,8 +173,8 @@ def check_fits_develop(patch, source):
         for cmd in (["read-tree", "origin/develop"], ["apply", "--cached", "--check", "--whitespace=nowarn", os.path.abspath(patch)]):
             p = subprocess.run(["git", "-C", repo, *cmd], capture_output=True, text=True, env=env)
             if p.returncode != 0:
-                die(f"{os.path.basename(patch)} doesn't apply to origin/develop: {p.stderr.strip()}. "
-                    "Run staging-patch refresh again on develop")
+                die(f"{os.path.basename(patch)} doesn't apply to origin/develop: {p.stderr.strip()}. Make it again "
+                    f"{remake(pr)}")
 
 
 def publish(args):
@@ -185,10 +191,10 @@ def publish(args):
     if not source.get("generated"):
         die(f"{patch} wasn't made by verify.sh staging-patch refresh (no generated .source.json beside it); "
             "only a made patch is published")
-    check_fits_develop(patch, source)
+    check_fits_develop(patch, source, pr)
     if not made_on_pr(repo_root(), source, pr):
         die(f"{os.path.basename(patch)} was made on {(source.get('head') or '?')[:10]}, which is neither a commit of "
-            f"{pr['url']} nor after its merge: run staging-patch refresh on that PR's branch or on develop")
+            f"{pr['url']} nor after its merge: make it again {remake(pr)}")
     name = os.path.basename(patch)
     text = f"Updated patch after {pr['task_url']}"
     print(f"""Draft for {TASK_URL}

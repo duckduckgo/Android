@@ -114,11 +114,18 @@ reviewers how to make the same patch and build with it. It lists any `check by h
 `$V staging-patch publish "$P" <PR number or url>`. It needs the Asana token (`ASANA_ACCESS_TOKEN` or the Keychain
 item `asana-access-token`) before it shows the draft, to read which patch is pinned now. It refuses until that PR is
 merged into develop, and names the Asana task from the PR body in the comment. It also refuses a patch made on
-code that is neither one of that PR's commits nor after its merge, a patch that `refresh` didn't make, one made from a patch that is no longer the pinned one
-(another PR published first), and one that doesn't apply to a freshly fetched `origin/develop`; then get the pinned
-patch again and run `refresh` on develop. It shows the draft (file, size, sha256, PR, the comment "Updated patch
+code that is neither one of that PR's commits nor after its merge, a patch that `refresh` didn't make, one made from
+a patch that is no longer the pinned one (another PR published first), and one that doesn't apply to a freshly
+fetched `origin/develop`. It shows the draft (file, size, sha256, PR, the comment "Updated patch
 after <task>", pinned), and uploads and pins only after you type `yes`. An agent pipes `yes` only after the
 user's explicit yes in chat.
+
+Publish the patch made on the PR's branch. To make it again after the merge (it's gone, or publish refused it), do it
+on develop from the commit before the merge:
+`P=$($V staging-patch) && P=$($V staging-patch refresh "$P" --base "$(gh pr view <PR> --repo duckduckgo/Android --json mergeCommit -q .mergeCommit.oid)^")`.
+Without `--base`, develop already has the PR's changes, so refresh finds nothing to compare: a PR that only added an
+endpoint gets "the pinned patch fits" and the pinned patch back, which publish then refuses. Publish's refusals print
+this command with the merge commit filled in.
 
 In CI, the patch is code anyone who can attach to that task controls: build it in a job with no secrets but the
 read token, and never ship the APK. CI emulators have no license-tester account, so CI covers the staging build
