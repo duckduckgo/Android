@@ -42,6 +42,9 @@ import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Comman
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.ShowSearchAssistDialog
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import com.duckduckgo.localmodels.api.LocalModel
+import com.duckduckgo.localmodels.api.LocalModelError
+import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModels
 import com.duckduckgo.settings.api.HideAiGeneratedImages
 import com.duckduckgo.settings.api.SearchAssistVisibility
@@ -52,6 +55,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -80,7 +84,8 @@ class DuckChatSettingsViewModelTest {
     private val subscriptionOnboardingExperimentMetrics: SubscriptionOnboardingExperimentMetrics = mock()
     private val browserToolsFeature = FakeFeatureToggleFactory.create(AiChatBrowserToolsFeature::class.java)
     private val onDeviceAiEnabled = MutableStateFlow(false)
-    private val mockLocalModels: LocalModels = mock()
+    private val localModelState = MutableStateFlow<LocalModelState>(LocalModelState.NotSetUp())
+    private val mockLocalModels: LocalModels = mock { on { state } doReturn localModelState }
     private val mockDataStore: DuckChatDataStore = mock { on { observeOnDeviceAiEnabled() } doReturn onDeviceAiEnabled }
 
     @Before
@@ -1640,6 +1645,42 @@ class DuckChatSettingsViewModelTest {
                 val state = awaitItem()
                 assertTrue(state.isOnDeviceAiVisible)
                 assertTrue(state.isOnDeviceAiEnabled)
+            }
+        }
+
+    @Test
+    fun `view state - on-device AI hidden when the device is unsupported`() =
+        runTest {
+            @Suppress("DenyListedApi")
+            duckChatFeature.localModels().setRawStoredState(State(enable = true))
+            localModelState.value = LocalModelState.Unsupported
+            testee = createViewModel()
+
+            testee.viewState.test {
+                assertFalse(awaitItem().isOnDeviceAiVisible)
+            }
+        }
+
+    @Test
+    fun `view state - on-device AI status follows the local model state`() =
+        runTest {
+            @Suppress("DenyListedApi")
+            duckChatFeature.localModels().setRawStoredState(State(enable = true))
+            testee = createViewModel()
+
+            testee.viewState.test {
+                assertNull(expectMostRecentItem().onDeviceAiStatus)
+
+                localModelState.value = LocalModelState.Downloading
+                assertEquals(R.string.duckAiOnDeviceAiStatusDownloading, awaitItem().onDeviceAiStatus)
+
+                localModelState.value = LocalModelState.NotSetUp(errorCode = LocalModelError.NETWORK)
+                assertEquals(R.string.duckAiOnDeviceAiStatusFailed, awaitItem().onDeviceAiStatus)
+
+                localModelState.value = LocalModelState.Ready(LocalModel(id = "gemini-nano", name = "Gemini Nano"), tasks = emptySet())
+                val ready = awaitItem()
+                assertTrue(ready.isOnDeviceAiVisible)
+                assertNull(ready.onDeviceAiStatus)
             }
         }
 

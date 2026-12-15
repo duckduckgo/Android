@@ -40,6 +40,7 @@ import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Comman
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.OpenLinkInNewTab
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.OpenShortcutSettings
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.Command.ShowSearchAssistDialog
+import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModels
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.settings.api.HideAiGeneratedImages
@@ -100,6 +101,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         val isDuckAiWebSettingsVisible: Boolean = false,
         val isOnDeviceAiVisible: Boolean = false,
         val isOnDeviceAiEnabled: Boolean = false,
+        @StringRes val onDeviceAiStatus: Int? = null,
     )
 
     private data class FeatureState(
@@ -114,6 +116,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         val isNativeControlsEnabled: Boolean,
         val isBrowserToolsEnabled: Boolean,
         val isLocalModelsEnabled: Boolean,
+        val localModelState: LocalModelState = LocalModelState.Unsupported,
     )
 
     private val featureState =
@@ -143,6 +146,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
                 ),
             )
         }.flowOn(dispatcherProvider.io())
+            .combine(localModels.state) { visibility, localModelState -> visibility.copy(localModelState = localModelState) }
 
     val viewState =
         combine(
@@ -176,8 +180,10 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
                 hideAiGeneratedImages = hideAiGeneratedImages,
                 isUseWithoutAiActionEnabled = !isAlreadyWithoutAi,
                 isDuckAiWebSettingsVisible = isDuckChatUserEnabled,
-                isOnDeviceAiVisible = isDuckChatUserEnabled && featureVisibility.isLocalModelsEnabled,
+                isOnDeviceAiVisible = isDuckChatUserEnabled && featureVisibility.isLocalModelsEnabled &&
+                    featureVisibility.localModelState !is LocalModelState.Unsupported,
                 isOnDeviceAiEnabled = featureState.isOnDeviceAiEnabled,
+                onDeviceAiStatus = onDeviceAiStatus(featureVisibility.localModelState),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ViewState())
 
@@ -245,6 +251,13 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
             duckChat.setAutomaticPageContextUserSetting(checked)
         }
         duckChatPixels.reportContextualSettingAutomaticPageContentToggled(checked)
+    }
+
+    @StringRes
+    private fun onDeviceAiStatus(state: LocalModelState): Int? = when {
+        state is LocalModelState.Downloading -> R.string.duckAiOnDeviceAiStatusDownloading
+        state is LocalModelState.NotSetUp && state.errorCode != null -> R.string.duckAiOnDeviceAiStatusFailed
+        else -> null
     }
 
     // Settings can close right after the switch, which would cancel a viewModelScope write and skip setUp/remove.

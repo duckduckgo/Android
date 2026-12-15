@@ -210,7 +210,7 @@
         android:layout_height="wrap_content"
         android:visibility="gone"
         app:leadingIcon="@drawable/ic_downloads_24"
-        app:primaryText="@string/duckAiOnDeviceAiInstallTitle"
+        app:primaryText="@string/duckAiOnDeviceAiUseGeminiTitle"
         app:secondaryText="@string/duckAiOnDeviceAiInstallDescription"
         app:showSwitch="true" />
 

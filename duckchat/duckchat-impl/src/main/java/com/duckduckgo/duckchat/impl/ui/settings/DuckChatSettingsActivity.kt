@@ -203,6 +203,9 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
         inputScreenSettingsBinding.duckAiOnDeviceAiSectionHeader.isVisible = viewState.isOnDeviceAiVisible
         inputScreenSettingsBinding.duckAiOnDeviceAiToggle.isVisible = viewState.isOnDeviceAiVisible
         inputScreenSettingsBinding.duckAiOnDeviceAiToggle.quietlySetIsChecked(viewState.isOnDeviceAiEnabled, onDeviceAiToggleListener)
+        inputScreenSettingsBinding.duckAiOnDeviceAiToggle.setSecondaryText(
+            getString(viewState.onDeviceAiStatus ?: R.string.duckAiOnDeviceAiInstallDescription),
+        )
 
         // align content with the main Duck.ai toggle's text
         val offset =

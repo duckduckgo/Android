@@ -591,4 +591,17 @@ class SharedPreferencesDuckChatDataStoreTest {
 
         assertEquals(listOf(false, true), results)
     }
+
+    @Test
+    fun `when on-device AI prompt never dismissed then shown count is zero`() = runTest {
+        assertEquals(0, testee.onDeviceAiPromptShownCount())
+    }
+
+    @Test
+    fun `when on-device AI prompt dismissed twice then shown count is two`() = runTest {
+        testee.incrementOnDeviceAiPromptDismissed()
+        testee.incrementOnDeviceAiPromptDismissed()
+
+        assertEquals(2, testee.onDeviceAiPromptShownCount())
+    }
 }
