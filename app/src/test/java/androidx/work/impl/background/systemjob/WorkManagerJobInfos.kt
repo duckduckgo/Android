@@ -21,7 +21,10 @@ import android.content.Context
 import androidx.work.Clock
 import androidx.work.impl.model.WorkSpec
 
-/** Builds the JobInfo WorkManager itself would hand to JobScheduler, so tests track WorkManager's real job shape. */
+/**
+ * Builds the JobInfo WorkManager itself would hand to JobScheduler, so tests track WorkManager's real job shape.
+ * Lives in WorkManager's package to reach the internal SystemJobInfoConverter, so an upgrade that moves it fails at compile time.
+ */
 object WorkManagerJobInfos {
 
     fun create(context: Context, workSpecId: String, jobId: Int): JobInfo =

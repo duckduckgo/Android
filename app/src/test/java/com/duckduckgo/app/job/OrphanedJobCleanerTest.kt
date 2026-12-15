@@ -23,9 +23,11 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import androidx.work.impl.WorkManagerImpl
 import androidx.work.impl.background.systemjob.WorkManagerJobInfos
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.duckduckgo.app.pixels.AppPixelName.WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT
@@ -33,17 +35,22 @@ import com.duckduckgo.app.pixels.AppPixelName.WORK_MANAGER_JOB_LIMIT_EXCEEDED_DA
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.google.common.util.concurrent.ListenableFuture
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.UUID
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
@@ -147,14 +154,60 @@ class OrphanedJobCleanerTest {
     }
 
     @Test
-    fun whenCleanerRunsTwiceThenSecondRunChangesNothing() {
+    fun whenHandlerIsInvokedRepeatedlyThenCleansAndReportsOnce() {
         val trackedJob = scheduleJobFor(enqueueWork())
         scheduleJobFor(UUID.randomUUID())
 
         testee.onJobLimitExceeded()
+        val laterOrphan = scheduleJobFor(UUID.randomUUID())
+        testee.onJobLimitExceeded()
         testee.onJobLimitExceeded()
 
-        assertEquals(listOf(trackedJob), pendingJobIds())
+        assertEquals(listOf(trackedJob, laterOrphan), pendingJobIds())
+        verify(pixel, times(1)).fire(eq(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT), any(), any(), any())
+        verify(pixel, times(1)).fire(eq(WORK_MANAGER_JOB_LIMIT_EXCEEDED_DAILY), any(), any(), any())
+    }
+
+    @Test
+    fun whenWorkStateCannotBeReadThenItsJobIsKeptAndOthersAreStillCleaned() {
+        val unreadable = UUID.randomUUID()
+        val unreadableJob = scheduleJobFor(unreadable)
+        scheduleJobFor(UUID.randomUUID())
+        val failingFuture: ListenableFuture<WorkInfo?> = mock { on { get() } doThrow ExecutionException(IllegalStateException("db")) }
+        val missingFuture: ListenableFuture<WorkInfo?> = mock { on { get() } doReturn null }
+        val delegate: WorkManagerImpl = mock {
+            on { getWorkInfoById(any()) } doReturn missingFuture
+            on { getWorkInfoById(unreadable) } doReturn failingFuture
+        }
+        WorkManagerImpl.setDelegate(delegate)
+
+        testee.onJobLimitExceeded()
+
+        assertEquals(listOf(unreadableJob), pendingJobIds())
+        verify(pixel).fire(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT, mapOf("orphaned_jobs" to "1_to_50", "scan" to "ok", "process_name" to "main"))
+    }
+
+    @Test
+    fun whenWorkManagerIsUnavailableThenNothingIsCancelledAndScanIsReportedAsUnavailable() {
+        val job = scheduleJobFor(UUID.randomUUID())
+        WorkManagerImpl.setDelegate(null)
+
+        testee.onJobLimitExceeded()
+
+        assertEquals(listOf(job), pendingJobIds())
+        verify(pixel).fire(
+            WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT,
+            mapOf("orphaned_jobs" to "none", "scan" to "pending_jobs_unavailable", "process_name" to "main"),
+        )
+    }
+
+    @Test
+    fun whenReportingFailsThenNothingIsThrown() {
+        whenever(pixel.fire(eq(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT), any(), any(), any())).thenThrow(IllegalStateException("boom"))
+
+        testee.onJobLimitExceeded()
+
+        verify(pixel).fire(eq(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT), any(), any(), any())
     }
 
     @Test

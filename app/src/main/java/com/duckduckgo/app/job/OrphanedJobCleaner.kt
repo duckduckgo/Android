@@ -42,7 +42,10 @@ import javax.inject.Inject
 /**
  * Frees JobScheduler slots held by WorkManager jobs whose work no longer exists, so that WorkManager can schedule
  * the work it does track instead of failing with "job limit exceeded". Work that is still tracked is rescheduled by
- * WorkManager itself on the next start, because its reconciliation notices the jobs that are missing.
+ * WorkManager itself on the next start, because its reconciliation notices the jobs that are missing. Within the
+ * current process, delayed, constrained or periodic work that failed to schedule stays unscheduled until then.
+ *
+ * Runs at most once per process, however many work specs fail to schedule. Any failure leaves the jobs untouched.
  */
 @SingleIn(AppScope::class)
 class OrphanedJobCleaner @Inject constructor(
@@ -53,28 +56,29 @@ class OrphanedJobCleaner @Inject constructor(
     private val dispatcherProvider: DispatcherProvider,
 ) {
 
-    private val running = AtomicBoolean(false)
+    private val started = AtomicBoolean(false)
 
     fun onJobLimitExceeded() {
-        if (!running.compareAndSet(false, true)) return
+        if (!started.compareAndSet(false, true)) return
         appCoroutineScope.launch(dispatcherProvider.io()) {
+            val result = try {
+                cancelOrphans()
+            } catch (e: Exception) {
+                logcat(WARN) { "Unable to scan WorkManager jobs: ${e.javaClass.simpleName}" }
+                Result(Scan.PENDING_JOBS_UNAVAILABLE, orphans = 0)
+            }
+            logcat(WARN) { "JobScheduler limit exceeded, ${result.orphans} orphaned WorkManager jobs, scan=${result.scan}" }
             try {
-                val result = cancelOrphans()
-                logcat(WARN) { "JobScheduler limit exceeded, ${result.orphans} orphaned WorkManager jobs, scan=${result.scan}" }
                 report(result)
-            } finally {
-                running.set(false)
+            } catch (e: Exception) {
+                logcat(WARN) { "Unable to report orphaned jobs: ${e.javaClass.simpleName}" }
             }
         }
     }
 
     private fun cancelOrphans(): Result {
         val scheduler = context.getSystemService(JobScheduler::class.java)
-        val jobs = try {
-            workManagerJobs(scheduler)
-        } catch (e: Exception) {
-            return Result(Scan.PENDING_JOBS_UNAVAILABLE, orphans = 0)
-        }
+        val jobs = workManagerJobs(scheduler)
         val workManager = WorkManager.getInstance(context)
         val orphans = jobs.filter { !it.isTracked(workManager) }
         orphans.forEach { job ->
@@ -88,7 +92,7 @@ class OrphanedJobCleaner @Inject constructor(
     }
 
     private fun workManagerJobs(scheduler: JobScheduler): List<WorkJob> {
-        val jobsByScheduler: List<Pair<JobScheduler, List<JobInfo>>> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        val jobsByScheduler: List<Pair<JobScheduler, List<JobInfo>>> = if (Build.VERSION.SDK_INT >= 34) {
             scheduler.pendingJobsInAllNamespaces.map { (namespace, jobs) ->
                 (if (namespace.isNullOrEmpty()) scheduler else scheduler.forNamespace(namespace)) to jobs
             }
@@ -103,8 +107,13 @@ class OrphanedJobCleaner @Inject constructor(
 
     private fun WorkJob.isTracked(workManager: WorkManager): Boolean {
         val id = workSpecId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return false
-        val info = workManager.getWorkInfoById(id).get()
-        return info != null && !info.state.isFinished
+        return try {
+            val info = workManager.getWorkInfoById(id).get()
+            info != null && !info.state.isFinished
+        } catch (e: Exception) {
+            logcat(WARN) { "Unable to read work state, keeping its job: ${e.javaClass.simpleName}" }
+            true
+        }
     }
 
     private fun report(result: Result) {

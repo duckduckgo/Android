@@ -14,7 +14,7 @@
             },
             {
                 "key": "scan",
-                "description": "Whether the list of scheduled jobs could be read. When it could not, no job is cancelled.",
+                "description": "Whether the scheduled jobs could be scanned. When they could not, no job is cancelled.",
                 "type": "string",
                 "enum": ["ok", "pending_jobs_unavailable"]
             },
