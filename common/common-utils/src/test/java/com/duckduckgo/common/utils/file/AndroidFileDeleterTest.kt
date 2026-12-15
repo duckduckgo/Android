@@ -17,7 +17,6 @@
 package com.duckduckgo.common.utils.file
 
 import com.duckduckgo.common.utils.DefaultDispatcherProvider
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -33,14 +32,15 @@ class AndroidFileDeleterTest {
     @get:Rule
     val temporaryFolder = TemporaryFolder()
 
-    private val testee = AndroidFileDeleter(DefaultDispatcherProvider())
+    private val dispatchers = DefaultDispatcherProvider()
+    private val testee = AndroidFileDeleter(dispatchers)
 
     @Test
     fun whenTwoDeletesOfTheSameDirectoryRunConcurrentlyThenBothCompleteAndDirectoryIsGone() = runBlocking {
         repeat(ITERATIONS) {
             val previews = createTabPreviewsDirectory()
 
-            List(CONCURRENT_DELETES) { async(Dispatchers.IO) { testee.deleteDirectory(previews) } }.awaitAll()
+            List(CONCURRENT_DELETES) { async(dispatchers.io()) { testee.deleteDirectory(previews) } }.awaitAll()
 
             assertFalse(previews.exists())
         }
@@ -51,7 +51,7 @@ class AndroidFileDeleterTest {
         repeat(ITERATIONS) {
             val previews = createTabPreviewsDirectory()
 
-            val results = List(CONCURRENT_DELETES) { async(Dispatchers.IO) { testee.deleteContents(previews) } }.awaitAll()
+            val results = List(CONCURRENT_DELETES) { async(dispatchers.io()) { testee.deleteContents(previews) } }.awaitAll()
 
             assertTrue(results.all { it.isSuccess })
             assertTrue(previews.exists())
