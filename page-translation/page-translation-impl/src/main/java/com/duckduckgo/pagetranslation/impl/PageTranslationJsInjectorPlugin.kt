@@ -52,7 +52,7 @@ class PageTranslationJsInjectorPlugin @Inject constructor(
         val starts = navigationStarts[webView]
         sampler.sample(webView) {
             if (tabTranslations.get(webView) === tab && navigationStarts[webView] == starts) {
-                tab.onDocumentLoaded(it.timeOrigin, it.text)
+                tab.onDocumentLoaded(it.timeOrigin, it.text, it.isBackForward)
             }
         }
     }

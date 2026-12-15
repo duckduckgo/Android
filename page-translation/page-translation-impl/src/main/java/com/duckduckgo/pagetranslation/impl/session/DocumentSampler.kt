@@ -27,8 +27,11 @@ import org.json.JSONException
 import org.json.JSONObject
 import javax.inject.Inject
 
-/** A document's visible text to detect its language from, and the `performance.timeOrigin` that identifies the document. */
-data class DocumentSample(val timeOrigin: Double, val text: String)
+/**
+ * A document's visible text to detect its language from, and the `performance.timeOrigin` that identifies the document.
+ * [isBackForward] when the document was loaded by going back or forward in the tab's history.
+ */
+data class DocumentSample(val timeOrigin: Double, val text: String, val isBackForward: Boolean = false)
 
 interface DocumentSampler {
     /**
@@ -49,7 +52,9 @@ class RealDocumentSampler @Inject constructor(
 
         val sampleLength = feature.settings().sampleLength.coerceAtMost(MAX_SAMPLE_LENGTH)
         val scanLength = sampleLength * SCAN_LENGTH_FACTOR
-        val script = "(() => ({ timeOrigin: performance.timeOrigin, text: document.body ? document.body.innerText.slice(0, $scanLength) : '' }))()"
+        val script = "(() => ({ timeOrigin: performance.timeOrigin, " +
+            "navigationType: performance.getEntriesByType('navigation')[0]?.type, " +
+            "text: document.body ? document.body.innerText.slice(0, $scanLength) : '' }))()"
         webView.evaluateJavascript(script) { result -> parse(result, sampleLength)?.let(onSample) }
     }
 
@@ -67,7 +72,11 @@ class RealDocumentSampler @Inject constructor(
         internal fun parse(result: String?, sampleLength: Int): DocumentSample? = try {
             val sample = JSONObject(result ?: return null)
             val text = sample.optString("text").take(sampleLength * SCAN_LENGTH_FACTOR)
-            DocumentSample(sample.getDouble("timeOrigin"), selectProse(text).take(sampleLength))
+            DocumentSample(
+                sample.getDouble("timeOrigin"),
+                selectProse(text).take(sampleLength),
+                isBackForward = sample.optString("navigationType") == "back_forward",
+            )
         } catch (_: JSONException) {
             null
         }

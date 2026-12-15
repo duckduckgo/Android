@@ -37,8 +37,8 @@
             {
                 "key": "entry",
                 "type": "string",
-                "description": "Where the user starts the translation.",
-                "enum": ["banner", "menu", "retry"]
+                "description": "Where the translation starts: the banner, the menu, a retry, or going back or forward to a page the tab translated.",
+                "enum": ["banner", "menu", "retry", "back"]
             },
             {
                 "key": "pair",

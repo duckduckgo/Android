@@ -48,7 +48,7 @@ class PageTranslationJsInjectorPluginTest {
         whenever(webView.url).thenReturn("$URL?ref=home")
         checkNotNull(onSample)(DocumentSample(TIME_ORIGIN, SAMPLE))
 
-        verify(tabTranslation).onDocumentLoaded(TIME_ORIGIN, SAMPLE)
+        verify(tabTranslation).onDocumentLoaded(TIME_ORIGIN, SAMPLE, false)
     }
 
     @Test
@@ -59,7 +59,7 @@ class PageTranslationJsInjectorPluginTest {
         plugin.onPageStarted(webView, OTHER_URL, null, emptyList())
         checkNotNull(onSample)(DocumentSample(TIME_ORIGIN, SAMPLE))
 
-        verify(tabTranslation, never()).onDocumentLoaded(any(), any())
+        verify(tabTranslation, never()).onDocumentLoaded(any(), any(), any())
     }
 
     private companion object {

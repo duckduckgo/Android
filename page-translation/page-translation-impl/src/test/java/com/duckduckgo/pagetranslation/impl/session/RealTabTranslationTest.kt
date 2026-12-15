@@ -728,6 +728,69 @@ class RealTabTranslationTest {
         }
     }
 
+    @Test
+    fun goingBackToATranslatedPageTranslatesItAgainWithoutTheBanner() {
+        translateFirstPageThenGoBackToIt()
+
+        session.offer(BANNER_OFFER)
+
+        assertEquals(listOf(PAIR), session.translated)
+        assertNull(tabTranslation.bannerOffer.value)
+        assertEquals(Translated, tabTranslation.state.value)
+    }
+
+    @Test
+    fun goingBackToAPageShownInTheOriginalOffersItAgain() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        tabTranslation.showOriginal()
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE, isBackForward = true)
+
+        session.offer(BANNER_OFFER)
+
+        assertTrue(session.translated.isEmpty())
+        assertEquals(BANNER_OFFER, tabTranslation.offer.value)
+    }
+
+    @Test
+    fun openingATranslatedPageAgainWithoutGoingBackOffersIt() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertTrue(session.translated.isEmpty())
+        assertTrue(tabTranslation.bannerOffer.value != null)
+    }
+
+    @Test
+    fun goingBackToATranslatedPageNowInAnotherLanguageOffersIt() {
+        translateFirstPageThenGoBackToIt()
+
+        session.offer(TranslationOffer.Translate(LanguagePair("de", "en"), withBanner = true))
+
+        assertTrue(session.translated.isEmpty())
+    }
+
+    private fun translateFirstPageThenGoBackToIt() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        whenever(webView.url).thenReturn("$URL#top")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE, isBackForward = true)
+    }
+
     private fun retryShownFor(error: TranslationError): () -> Unit {
         val retry = argumentCaptor<() -> Unit>()
         verify(errors).show(eq(error), retry.capture())
@@ -790,6 +853,7 @@ class RealTabTranslationTest {
         val PAIR = LanguagePair("es", "en")
         const val FIRST = 1732634400123.456
         const val SECOND = 1732634460123.456
+        const val THIRD = 1732634520123.456
         const val URL = "https://example.es/"
         const val TAB = "tab"
         const val SAMPLE = "Hola, mundo"

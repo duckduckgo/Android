@@ -68,10 +68,11 @@ interface TabTranslation {
      * its visible text. Report every document, whether or not translation is offered for it, because each one is paired with its
      * navigation's [onNavigationStarted]. Starts a session for it, ending the previous one, which detects its language to decide
      * the [offer]. A document reloaded by [showOriginal] isn't offered the banner. A document that was already reported is
-     * ignored, even after its session ended, so a page that may be translated is never extracted again.
+     * ignored, even after its session ended, so a page that may be translated is never extracted again. A document the tab
+     * went back or forward to, [isBackForward], is translated again into the pair its URL was last translated into in this tab.
      */
     @MainThread
-    fun onDocumentLoaded(timeOrigin: Double, text: String)
+    fun onDocumentLoaded(timeOrigin: Double, text: String, isBackForward: Boolean = false)
 
     /**
      * The tab started a navigation. Each navigation reports exactly one, but it can arrive after its document was loaded, so one
@@ -149,6 +150,9 @@ class RealTabTranslation @Inject constructor(
     private val reportedTimeOrigins = mutableSetOf<Double>()
 
     private var documentCount = 0L
+
+    // WebView reloads a page the tab goes back to, so it is translated again from what the tab translated it into
+    private val translatedUrls = mutableMapOf<String, LanguagePair>()
     private var tabId: String? = null
 
     override fun acknowledgeTranslation(id: Long) {
@@ -181,7 +185,7 @@ class RealTabTranslation @Inject constructor(
         moveTo(replacement)
     }
 
-    override fun onDocumentLoaded(timeOrigin: Double, text: String) {
+    override fun onDocumentLoaded(timeOrigin: Double, text: String, isBackForward: Boolean) {
         if (!reportedTimeOrigins.add(timeOrigin)) return
 
         if (startsAwaitingDocument > 0) startsAwaitingDocument = 0 else expectedLateStarts++
@@ -193,6 +197,7 @@ class RealTabTranslation @Inject constructor(
         val url = attachedWebView.webView?.url
         val isReloaded = reload?.url != null && reload.url == url
         val active = createSession(timeOrigin, url)
+        if (isBackForward) active.restoredPair = url.withoutFragment()?.let { translatedUrls[it] }
         tabId?.let { if (declinedSites[it] != active.site) declinedSites[it] = null }
         moveTo(active)
         active.session.detect(text, content, isBannerSuppressed = isReloaded)
@@ -232,6 +237,7 @@ class RealTabTranslation @Inject constructor(
         val active = tabState as? TabState.Active ?: return
         active.failure = null
         active.isTranslationRequested = true
+        active.pair = pair
         tabId?.let { declinedSites[it] = null }
         publishOffer()
         active.session.translate(pair, entry)
@@ -241,6 +247,7 @@ class RealTabTranslation @Inject constructor(
         // a reload can be canceled, such as by the page's beforeunload prompt, so the session stays until a navigation starts
         val webView = attachedWebView.webView
         (tabState as? TabState.Active)?.let {
+            it.url.withoutFragment()?.let(translatedUrls::remove)
             it.stop()
             it.pendingReload = PendingReload(webView?.url)
         }
@@ -264,7 +271,12 @@ class RealTabTranslation @Inject constructor(
             onOffer = {
                 if (tabState === active && !active.isStopped) {
                     active.offer = it
-                    publishOffer()
+                    val restored = active.restoredPair
+                    if (restored != null && (it as? TranslationOffer.Translate)?.pair?.source == restored.source) {
+                        translate(restored, TranslationEntry.BackNavigation)
+                    } else {
+                        publishOffer()
+                    }
                 }
             },
             onStateChanged = {
@@ -276,6 +288,11 @@ class RealTabTranslation @Inject constructor(
                         }
                     }
                     _state.value = it
+                    val pair = active.pair
+                    val url = active.url.withoutFragment()
+                    if (pair != null && url != null && (it == SessionState.Translated || it == SessionState.PartlyTranslated)) {
+                        translatedUrls[url] = pair
+                    }
                 }
             },
             onFailed = { if (tabState === active && !active.isStopped) showFailure(it, active) },
@@ -338,6 +355,8 @@ class RealTabTranslation @Inject constructor(
             var isBannerSuppressed = false
             var offer: TranslationOffer = TranslationOffer.Undecided
             var isTranslationRequested = false
+            var pair: LanguagePair? = null
+            var restoredPair: LanguagePair? = null
             var failure: TranslationFailure? = null
             var pendingReload: PendingReload? = null
 
