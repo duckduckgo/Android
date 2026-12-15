@@ -505,7 +505,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
         viewModel.awaitClearDataFinishedNotification()
         if (savedInstanceState == null && !intent.launchedFromRecents && dataClearer.dataClearerState.value != ApplicationClearDataState.FINISHED) {
-            dataClearer.deferredQuery = intent.intentText
+            dataClearer.deferredQuery = restartQuery(intent)
         }
         initializeServiceWorker()
 
@@ -856,7 +856,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
         } else {
             logcat(INFO) { "Automatic data clearer not yet finished, so deferring processing of intent" }
             lastIntent = intent
-            dataClearer.deferredQuery = intent.intentText
+            dataClearer.deferredQuery = restartQuery(intent)
         }
     }
 
@@ -1728,6 +1728,17 @@ open class BrowserActivity : DuckDuckGoActivity() {
     }
 
     companion object {
+        /**
+         * The URL to open if an automatic clear restarts the app before [intent] is handled. The restart keeps only a URL and comes back
+         * in Regular mode, so an intent for a tab in another mode keeps nothing rather than open that tab's URL in Regular mode.
+         */
+        @VisibleForTesting
+        internal fun restartQuery(intent: Intent): String? {
+            val targetMode = intent.getStringExtra(LAUNCH_TARGET_MODE)
+            if (targetMode != null && targetMode != BrowserMode.REGULAR.name) return null
+            return intent.intentText ?: intent.getStringExtra(OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA)
+        }
+
         fun intent(
             context: Context,
             launchSource: BrowserLaunchSource,

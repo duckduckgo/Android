@@ -40,6 +40,7 @@ import com.duckduckgo.duckchat.api.DuckAiEntryCallback
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -221,6 +222,26 @@ class BrowserActivityLaunchIntentModeTest {
         launch(BrowserActivity.intent(host, ExternalUrl, queryExtra = URL, interstitialScreen = true))
 
         verifyBlocking(tabManager) { openNewTab(anyOrNull(), anyOrNull(), any()) }
+    }
+
+    @Test
+    fun whenRestartedBeforeAnExistingRegularTabIsOpenedThenItsUrlOpensAfterTheRestart() {
+        givenTabIn(REGULAR)
+
+        assertEquals(URL, BrowserActivity.restartQuery(openExistingTab()))
+    }
+
+    @Test
+    fun whenRestartedBeforeANewRegularTabIsOpenedThenItsUrlOpensAfterTheRestart() {
+        assertEquals(URL, BrowserActivity.restartQuery(nav.openInNewTab(host, URL, mode = REGULAR)))
+    }
+
+    @Test
+    fun whenRestartedBeforeAFireTabIsOpenedThenNothingOpensAfterTheRestart() {
+        givenTabIn(FIRE)
+
+        assertNull(BrowserActivity.restartQuery(openExistingTab()))
+        assertNull(BrowserActivity.restartQuery(nav.openInNewTab(host, URL, mode = FIRE)))
     }
 
     private fun givenTabIn(mode: BrowserMode?) {

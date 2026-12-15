@@ -58,6 +58,8 @@ interface BrowserNav {
      * Captures the tab's URL and mode when called. If the tab no longer exists when the browser handles the intent,
      * for example because a clear deleted it, the browser opens that URL in a new tab in that mode. A tab with no URL,
      * such as a New Tab Page, has nothing to reopen, so then the browser only switches to that mode.
+     * If a clear restarts the app before the browser handles the intent, the browser opens a Regular tab's URL in a new tab
+     * and opens nothing for a Fire tab.
      * If no tab with [tabId] exists when this is called, the intent only brings the browser to the foreground.
      */
     suspend fun openExistingTab(context: Context, tabId: String): Intent
