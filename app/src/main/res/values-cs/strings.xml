@@ -1081,4 +1081,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Certifikát pro tento server není platný. Možná se dokonce připojuješ k serveru, který předstírá, že je <b>%1$s</b>. Tvoje důvěrné informace by mohly být ohrožené.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Nebo to mělo být <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Načítání této stránky trvá příliš dlouho.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Přidej si zkratku na YouTube bez reklam</string>
+    <string name="youTubeShortcutPromptDescription">Přes naši zkratku na ploše se dostaneš přímo na YouTube, které můžeš v DuckDuckGo sledovat bez reklam.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Přidat zkratku na plochu</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Ne, děkuji</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Už tě nebaví reklamy na YouTube?</string>
+    <string name="youTubeShortcutNotificationDescription">Přidej si zkratku na plochu, ať můžeš sledovat YouTube v DuckDuckGo bez reklam.</string>
 </resources>

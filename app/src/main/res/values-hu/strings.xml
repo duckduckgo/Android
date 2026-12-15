@@ -1045,4 +1045,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[A szerver tanúsítványa érvénytelen. Előfordulhat, hogy olyan szerverhez csatlakozol, amely megpróbál <b>%1$s</b> címűként viselkedni, veszélybe sodorva ezzel bizalmas adataidat.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Úgy érted, <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Az oldal betöltése túl sokáig tart.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Hirdetésmentes YouTube-ot megnyitó gyorsparancs hozzáadása</string>
+    <string name="youTubeShortcutPromptDescription">A kezdőképernyőn található gyorsparancs közvetlenül a YouTube-ra irányít, ahol hirdetésmentesen nézheted a videókat a DuckDuckGóban.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Kezdőképernyő-gyorsparancs hozzáadása</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Nem, köszönöm</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Eleged van a YouTube-hirdetésekből?</string>
+    <string name="youTubeShortcutNotificationDescription">Egy kezdőképernyő-gyorsparancs hozzáadásával hirdetések nélkül nézhetsz YouTube-videókat a DuckDuckGóban.</string>
 </resources>

@@ -1081,4 +1081,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Certifikat za ta strežnik ni veljaven. Morda se povezujete s strežnikom, ki se pretvarja, da je <b>%1$s</b>, kar bi lahko ogrozilo vaše zaupne podatke.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Ste mogoče mislili <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Nalaganje te strani traja predolgo.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Dodajte bližnjico do YouTuba brez oglasov</string>
+    <string name="youTubeShortcutPromptDescription">Naša bližnjica na domačem zaslonu vas popelje neposredno na YouTube, kjer lahko v DuckDuckGo gledate brez oglasov.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Dodaj bližnjico na domači zaslon</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Ne, hvala</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Ste naveličani oglasov na YouTubu?</string>
+    <string name="youTubeShortcutNotificationDescription">Dodajte bližnjico na domači zaslon za gledanje YouTuba brez oglasov v DuckDuckGo.</string>
 </resources>

@@ -1045,4 +1045,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Tämän palvelimen varmenne on virheellinen. Saatat olla yhteydessä palvelimeen, joka teeskentelee olevansa <b>%1$s</b>, mikä voi vaarantaa luottamukselliset tietosi.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Tarkoititko: <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Tämän sivun lataaminen kestää liian kauan.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Lisää pikakuvake mainoksettomaan YouTubeen</string>
+    <string name="youTubeShortcutPromptDescription">Aloitusnäytön pikakuvakkeemme vie sinut suoraan YouTubeen, jossa voit katsoa videoita ilman mainoksia DuckDuckGo-selaimessa.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Lisää aloitusnäytön pikakuvake</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Ei kiitos</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Oletko kyllästynyt YouTuben mainoksiin?</string>
+    <string name="youTubeShortcutNotificationDescription">Lisää aloitusnäytölle pikakuvake, jonka avulla voit katsoa YouTubea ilman mainoksia DuckDuckGo-selaimessa.</string>
 </resources>
