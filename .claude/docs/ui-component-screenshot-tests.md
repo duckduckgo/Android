@@ -1,8 +1,8 @@
 # UI component screenshot tests
 
 We use Google's [Compose Preview Screenshot Testing with AGP test suites](https://developer.android.com/studio/preview/compose-screenshot-testing-with-testsuites).
-A screenshot test is a `@Preview` composable annotated with `@PreviewTest`. The first run records a reference PNG,
-later runs compare against it.
+A screenshot test is a `@Preview` composable annotated with `@PreviewTest`.
+Run the update task to create or refresh the reference PNG, then run the test task to compare a fresh render against it.
 
 Screenshot tests cover UI components only, so they live only in `:design-system`.
 
