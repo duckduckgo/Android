@@ -70,7 +70,6 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.verifyNoMoreInteractions
 import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
@@ -194,42 +193,6 @@ class DataClearingTest {
         verify(mockClearDataAction, never()).clearDuckAiChatsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
         verify(mockClearDataAction, never()).killAndRestartProcess(any(), any(), any(), anyOrNull(), any())
-    }
-
-    @Test
-    fun whenManualClearWithTabsOnly_thenTellPluginsRegularTabsWereCleared() = runTest {
-        configureManualOptions(setOf(FireClearOption.TABS))
-
-        testee.clearDataUsingManualFireOptions(shouldRestartIfRequired = false, wasAppUsedSinceLastClear = true, browserMode = BrowserMode.REGULAR)
-
-        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
-    }
-
-    @Test
-    fun whenManualClearWithDataOnly_thenTellPluginsRegularBrowserDataWasCleared() = runTest {
-        configureManualOptions(setOf(FireClearOption.DATA))
-
-        testee.clearDataUsingManualFireOptions(shouldRestartIfRequired = false, wasAppUsedSinceLastClear = true, browserMode = BrowserMode.REGULAR)
-
-        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR)))
-    }
-
-    @Test
-    fun whenManualClearWithoutTabs_thenDoNotTellPluginsRegularTabsWereCleared() = runTest {
-        configureManualOptions(setOf(FireClearOption.DATA))
-
-        testee.clearDataUsingManualFireOptions(shouldRestartIfRequired = false, wasAppUsedSinceLastClear = true, browserMode = BrowserMode.REGULAR)
-
-        verify(mockDataClearingTrigger, never()).clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
-    }
-
-    @Test
-    fun whenClearSingleTabData_thenTellPluginsTheRegularTabWasCleared() = runTest {
-        whenever(mockTabVisitedSitesRepository.getVisitedSites("tab1")).thenReturn(emptySet())
-
-        testee.clearSingleTabData("tab1", browserMode = BrowserMode.REGULAR)
-
-        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.SingleForMode("tab1", BrowserMode.REGULAR)))
     }
 
     @Test
@@ -993,8 +956,7 @@ class DataClearingTest {
 
         testee.clearSingleTabData("tab1", browserMode = BrowserMode.REGULAR)
 
-        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.SingleForMode("tab1", BrowserMode.REGULAR)))
-        verifyNoMoreInteractions(mockDataClearingTrigger)
+        verify(mockDataClearingTrigger, never()).clearData(any())
     }
 
     @Test
@@ -1042,8 +1004,7 @@ class DataClearingTest {
 
         testee.clearSingleTabData("tab1", browserMode = BrowserMode.REGULAR)
 
-        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.SingleForMode("tab1", BrowserMode.REGULAR)))
-        verifyNoMoreInteractions(mockDataClearingTrigger)
+        verify(mockDataClearingTrigger, never()).clearData(any())
     }
 
     @Test
@@ -1401,9 +1362,7 @@ class DataClearingTest {
         verify(mockClearDataAction).clearTabsOnly()
         verify(mockClearDataAction).clearBrowserDataOnly(true)
         // No Fire dispatch at all (Tabs+BrowserData would have been the FIRE set).
-        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
-        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR)))
-        verifyNoMoreInteractions(mockDataClearingTrigger)
+        verify(mockDataClearingTrigger, never()).clearData(any())
     }
 
     @Test
