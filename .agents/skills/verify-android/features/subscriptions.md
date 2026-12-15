@@ -89,18 +89,32 @@ when it fits, and otherwise makes `build/verify/staging-patches/subscriptions-st
 - **doesn't apply**: `git apply --check` fails on this checkout.
 - **edits a patched line**: the branch removes a line the patch removes too.
 - **adds a URL on a rewritten host**: the branch adds an `https://` URL on a host the patch points at staging
-  (today quack, subscriptions and controller.netp). Bare host strings don't count.
+  (today quack, subscriptions and controller.netp), in a module the patch edits (today app, subscriptions and
+  network-protection). Bare host strings don't count.
+
+Two cases are printed as `check by hand` and change nothing, so no new patch comes of them alone:
+
+- such a URL in another module, for example a quack URL in `autofill-impl`: it stays on production;
+- a URL added to a file where the patch adds `environment=staging` (`SubscriptionsConstants.kt`,
+  `SubscriptionsUrlProvider.kt`) without it, for example `"${subscriptionsBaseUrl.subscriptionsBaseUrl}/new-flow"`:
+  that page opens on production in the staging build unless someone adds `environment=staging` to the patch.
 
 The branch is this checkout against its merge-base with `origin/develop` (`--base <ref>` to change it), untracked
 files included. A hunk that no longer applies is carried only when each of its changes swaps an `https://` host.
-Then every URL left on a rewritten host, in the patched files and on the branch's added lines, points at staging;
+Then every URL left on a rewritten host, in the patched files and on the branch's added lines in the patched
+modules, points at staging;
 each one is printed as `rewrote`. Anything else, such as a hunk that comments a line out, stops with
 `can't carry` and writes nothing: ask the subscriptions team. Never commit the made patch.
 
 **Publish it** only after the PR that needed it is merged into develop:
-`$V staging-patch publish "$P" <PR's Asana task url>`. It refuses until that PR is merged, shows the draft (file,
-size, sha256, PR, the comment "Updated patch after <task>", pinned), and uploads and pins only after you type
-`yes`. An agent pipes `yes` only after the user's explicit yes in chat.
+`$V staging-patch publish "$P" <PR number or url>`. It needs the Asana token (`ASANA_ACCESS_TOKEN` or the Keychain
+item `asana-access-token`) before it shows the draft, to read which patch is pinned now. It refuses until that PR is
+merged into develop, and names the Asana task from the PR body in the comment. It also refuses a patch made on
+code that is neither one of that PR's commits nor after its merge, a patch that `refresh` didn't make, one made from a patch that is no longer the pinned one
+(another PR published first), and one that doesn't apply to a freshly fetched `origin/develop`; then get the pinned
+patch again and run `refresh` on develop. It shows the draft (file, size, sha256, PR, the comment "Updated patch
+after <task>", pinned), and uploads and pins only after you type `yes`. An agent pipes `yes` only after the
+user's explicit yes in chat.
 
 In CI, the patch is code anyone who can attach to that task controls: build it in a job with no secrets but the
 read token, and never ship the APK. CI emulators have no license-tester account, so CI covers the staging build

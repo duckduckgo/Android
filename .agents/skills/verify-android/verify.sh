@@ -1109,7 +1109,7 @@ usage: verify.sh devices                      attached devices and AVDs on this 
        verify.sh build [--base <ref>] [--staging <patch>] | install [--base] [--staging] | install --apk <path>
        verify.sh staging-patch [--listing <attachments.json> --stories <stories.json>]   download the pinned subscriptions staging patch
        verify.sh staging-patch refresh <patch> [--base <ref>]   a staging patch that fits this branch (prints its path)
-       verify.sh staging-patch publish <patch> <asana task url>   after that task's PR merges, post the patch on the staging task
+       verify.sh staging-patch publish <patch> <PR>   after that PR merges into develop, post the patch on the staging task
        verify.sh subs state|buy [plus|pro]|upgrade|remove|restore   subscription state on the staging app (features/subscriptions.md)
        verify.sh doctor | cleanup
        verify.sh each <command>...            run a command on every selected device

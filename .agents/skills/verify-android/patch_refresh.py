@@ -4,18 +4,23 @@
   patch_refresh.py --repo <repo> --out <dir> <patch> [--base <ref>]
 
 Three rules say the pinned patch doesn't fit: it doesn't apply to the working tree, the branch removes a line
-the patch removes too, or the branch adds a URL on a host the patch points at staging. The branch is the working
-tree against <base> (default: the merge-base with origin/develop), untracked files included, agent tooling
-folders left out. With no rule fired this prints the pinned patch's path. Otherwise it applies the patch in
-Python, carries a failing hunk only when all its changes are host rewrites, points every remaining URL on a
-rewritten host at staging (in the patched files and on the branch's added lines), and writes
-<out>/subscriptions-staging-<today>.patch with a .source.json beside it. Anything unclear stops and writes nothing.
+the patch removes too, or the branch adds a URL on a host the patch points at staging, in a module the patch edits.
+Two warnings change nothing: such a URL in another module, and a URL added to a file where the patch adds
+environment=staging. The branch is the working tree against <base> (default: the merge-base with origin/develop),
+untracked files included, agent tooling folders left out. With no rule fired this prints the pinned patch's path.
+Otherwise it applies the patch in Python, carries a failing hunk only when all its changes are host rewrites, points
+every remaining URL on a rewritten host at staging (in the patched files and on the branch's added lines in the
+modules the patch edits), and writes <out>/subscriptions-staging-<today>.patch with a .source.json beside it.
+Anything unclear stops and writes nothing.
 No network: it reads the repo and runs git.
 """
 import datetime, difflib, json, os, re, subprocess, sys, tempfile
 from typing import NamedTuple
 
 RULES = ("doesn't apply", "edits a patched line", "adds a URL on a rewritten host")
+WARNINGS = ("URL on a rewritten host outside the patched modules", "URL added where the patch adds environment=staging")
+STAGING_QUERY = "environment=staging"
+URL_LIKE = re.compile(r"https://|\$\{[^}]*url[^}]*\}", re.IGNORECASE)
 EXCLUDES = [":(exclude).claude", ":(exclude).agents", ":(exclude).codex"]
 URL_HOST = re.compile(r"https://([^/\"'?:\s]+)")
 HUNK_HEADER = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
@@ -144,6 +149,16 @@ def runs(hunk):
     return out
 
 
+def modules(patch):
+    """Top-level folders the patch edits, such as app and subscriptions."""
+    return {fp.path.split("/")[0] for fp in patch}
+
+
+def staging_query_files(patch):
+    """Files where the patch adds environment=staging to web URLs."""
+    return {fp.path for fp in patch for h in fp.hunks for x in h.lines if x.tag == "+" and STAGING_QUERY in x.text}
+
+
 def pairs(hunk):
     return [p for minus, plus in runs(hunk) if len(minus) == len(plus) for p in zip(minus, plus)]
 
@@ -181,7 +196,8 @@ def branch_changes(repo, base):
 
 
 def detect(repo, patch_path, patch, hosts, removed, added):
-    findings = []
+    """(findings, warnings): findings make a new patch, warnings are for a person to check."""
+    findings, warnings, mods, query_files = [], [], modules(patch), staging_query_files(patch)
     check = git(repo, "apply", "--check", "--whitespace=nowarn", patch_path, check=False)
     if check.returncode != 0:
         failed = re.findall(r"patch failed: (\S+)", check.stderr) or [check.stderr.strip()]
@@ -195,8 +211,13 @@ def detect(repo, patch_path, patch, hosts, removed, added):
         for n, t in lines:
             for host in URL_HOST.findall(t):
                 if host in hosts:
-                    findings.append(Finding(RULES[2], f"{path}:{n} https://{host}"))
-    return findings
+                    if path.split("/")[0] in mods:
+                        findings.append(Finding(RULES[2], f"{path}:{n} https://{host}"))
+                    else:
+                        warnings.append(Finding(WARNINGS[0], f"{path}:{n} https://{host} stays as it is"))
+            if path in query_files and URL_LIKE.search(t) and STAGING_QUERY not in t:
+                warnings.append(Finding(WARNINGS[1], f"{path}:{n} {t.strip()}"))
+    return findings, warnings
 
 
 def find_block(lines, block, want):
@@ -234,7 +255,7 @@ def carry(path, lines, hunk, hosts):
 
 def make(repo, patch, hosts, added):
     """(original, patched) contents by path, carried hunks and sweep rewrites."""
-    original, patched, carried, rewrites = {}, {}, [], []
+    original, patched, carried, rewrites, mods = {}, {}, [], [], modules(patch)
     for fp in patch:
         if fp.creates or fp.deletes:
             raise Stop((fp.path, fp.hunks[0], "the patch creates or deletes this file; refresh handles edits only"))
@@ -268,7 +289,7 @@ def make(repo, patch, hosts, added):
     for path in list(patched):
         sweep(path, range(1, len(patched[path]) + 1))
     for path, lines in sorted(added.items()):
-        if path in patched or not any(h in hosts for _, t in lines for h in URL_HOST.findall(t)):
+        if path in patched or path.split("/")[0] not in mods or not any(h in hosts for _, t in lines for h in URL_HOST.findall(t)):
             continue
         original[path] = split_lines(read_text(os.path.join(repo, path)))
         patched[path] = list(original[path])
@@ -329,9 +350,11 @@ def main(args):
         die(f"{patch_path} has no file changes")
     hosts = host_map(patch)
     removed, added = branch_changes(repo, base_sha)
-    findings = detect(repo, patch_abs, patch, hosts, removed, added)
+    findings, warnings = detect(repo, patch_abs, patch, hosts, removed, added)
     for f in findings:
         print(f"staging-patch: rule fired: {f.rule}: {f.detail}", file=sys.stderr)
+    for w in warnings:
+        print(f"staging-patch: check by hand: {w.rule}: {w.detail}", file=sys.stderr)
     if not findings:
         print("staging-patch: the pinned patch fits this branch", file=sys.stderr)
         print(patch_path)
@@ -367,6 +390,7 @@ def main(args):
         "from": name,
         "from_source": json.load(open(source_path)) if os.path.isfile(source_path) else None,
         "rules": [f._asdict() for f in findings],
+        "warnings": [w._asdict() for w in warnings],
         "head": head,
         "base": base_sha,
         "carried": carried,
