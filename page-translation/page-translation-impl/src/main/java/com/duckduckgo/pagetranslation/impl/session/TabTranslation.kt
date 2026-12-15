@@ -247,7 +247,7 @@ class RealTabTranslation @Inject constructor(
         // a reload can be canceled, such as by the page's beforeunload prompt, so the session stays until a navigation starts
         val webView = attachedWebView.webView
         (tabState as? TabState.Active)?.let {
-            it.url.withoutFragment()?.let(translatedUrls::remove)
+            translatedUrls.keys.removeAll(setOf(it.url.withoutFragment(), webView?.url.withoutFragment()))
             it.stop()
             it.pendingReload = PendingReload(webView?.url)
         }
@@ -289,8 +289,9 @@ class RealTabTranslation @Inject constructor(
                     }
                     _state.value = it
                     val pair = active.pair
-                    val url = active.url.withoutFragment()
-                    if (pair != null && url != null && (it == SessionState.Translated || it == SessionState.PartlyTranslated)) {
+                    // a page can replace its URL without a navigation being reported, and going back returns to the one it shows
+                    val url = attachedWebView.webView?.url.withoutFragment()
+                    if (pair != null && url != null && it != SessionState.Idle && it !is SessionState.Downloading) {
                         translatedUrls[url] = pair
                     }
                 }

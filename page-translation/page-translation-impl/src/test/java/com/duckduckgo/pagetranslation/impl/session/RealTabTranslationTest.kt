@@ -740,6 +740,40 @@ class RealTabTranslationTest {
     }
 
     @Test
+    fun goingBackToAPageLeftWhileItWasTranslatingTranslatesItAgain() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        session.stateOnTranslate = SessionState.Translating(progress = 0.1f)
+        tabTranslation.translate(PAIR)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE, isBackForward = true)
+
+        session.offer(BANNER_OFFER)
+
+        assertEquals(listOf(PAIR), session.translated)
+    }
+
+    @Test
+    fun goingBackToAPageThatReplacedItsUrlTranslatesItAgain() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.translate(PAIR)
+        whenever(webView.url).thenReturn("https://example.es/third")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE, isBackForward = true)
+
+        session.offer(BANNER_OFFER)
+
+        assertEquals(listOf(PAIR), session.translated)
+    }
+
+    @Test
     fun goingBackToAPageShownInTheOriginalOffersItAgain() {
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
         session.offer(BANNER_OFFER)
@@ -832,9 +866,11 @@ class RealTabTranslationTest {
 
         fun offer(offer: TranslationOffer) = onOffer(offer)
 
+        var stateOnTranslate: SessionState = Translated
+
         override fun translate(pair: LanguagePair, entry: TranslationEntry) {
             translated += pair
-            onStateChanged(Translated)
+            onStateChanged(stateOnTranslate)
         }
 
         override fun end() {
