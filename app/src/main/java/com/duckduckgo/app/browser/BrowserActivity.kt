@@ -1898,7 +1898,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
                 logcat(INFO) { "Action deferred across mode-switch recreate; handling now" }
                 pendingModeSwitch = null
                 processedOriginalIntent = true
-                switchModeThen(pending.targetMode, pending.action, pending.source)
+                replayModeSwitch(pending)
                 return
             }
 
@@ -2183,6 +2183,16 @@ open class BrowserActivity : DuckDuckGoActivity() {
             pendingModeSwitch = PendingModeSwitch(targetMode, action, source)
         } else {
             onRejected()
+        }
+    }
+
+    private fun replayModeSwitch(pending: PendingModeSwitch) {
+        val action = pending.action
+        // As when it was first handled, an intent for a tab in a given mode never runs in the other mode.
+        if (action is PendingAction.ProcessIntent && action.intent.getStringExtra(LAUNCH_TARGET_MODE) != null) {
+            switchModeThen(pending.targetMode, action, pending.source, onRejected = ::skipIntent)
+        } else {
+            switchModeThen(pending.targetMode, action, pending.source)
         }
     }
 

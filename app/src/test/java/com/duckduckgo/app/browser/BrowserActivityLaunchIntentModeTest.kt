@@ -244,6 +244,28 @@ class BrowserActivityLaunchIntentModeTest {
         assertNull(BrowserActivity.restartQuery(nav.openInNewTab(host, URL, mode = FIRE)))
     }
 
+    @Test
+    fun whenReplayedIntentTargetsAModeThatIsRejectedThenNoTabOpensAndIntentIsHandled() {
+        val intent = nav.openInNewTab(host, URL, mode = FIRE)
+        whenever(viewModel.switchToMode(FIRE, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(false)
+
+        replay(PendingModeSwitch(FIRE, PendingAction.ProcessIntent(intent), BrowserModeSwitchSource.OPEN_TAB), intent)
+
+        verifyBlocking(tabManager, never()) { openNewTab(anyOrNull(), anyOrNull(), any()) }
+        verify(duckAiEntryCallback).onLaunchIntentHandled()
+    }
+
+    @Test
+    fun whenReplayedIntentRequiresRegularModeAndSwitchIsRejectedThenIntentStillRunsInCurrentMode() {
+        browser.currentBrowserMode = FIRE
+        val intent = BrowserActivity.intent(host, ExternalUrl, queryExtra = URL, interstitialScreen = true)
+        whenever(viewModel.switchToMode(REGULAR, BrowserModeSwitchSource.EXTERNAL_LAUNCH)).thenReturn(false)
+
+        replay(PendingModeSwitch(REGULAR, PendingAction.ProcessIntent(intent), BrowserModeSwitchSource.EXTERNAL_LAUNCH), intent)
+
+        verifyBlocking(tabManager) { openNewTab(anyOrNull(), anyOrNull(), any()) }
+    }
+
     private fun givenTabIn(mode: BrowserMode?) {
         tabLocator.stub { onBlocking { find(TAB) } doReturn mode?.let { TabInMode(it, URL) } }
     }
@@ -268,6 +290,12 @@ class BrowserActivityLaunchIntentModeTest {
         doReturn(intent).whenever(browser).intent
         BrowserActivity::class.java.getDeclaredMethod("launchNewSearchOrQuery", Intent::class.java).apply { isAccessible = true }
             .invoke(browser, intent)
+    }
+
+    private fun replay(pending: PendingModeSwitch, intent: Intent) {
+        doReturn(intent).whenever(browser).intent
+        BrowserActivity::class.java.getDeclaredMethod("replayModeSwitch", PendingModeSwitch::class.java).apply { isAccessible = true }
+            .invoke(browser, pending)
     }
 
     private fun setField(name: String, value: Any?) {
