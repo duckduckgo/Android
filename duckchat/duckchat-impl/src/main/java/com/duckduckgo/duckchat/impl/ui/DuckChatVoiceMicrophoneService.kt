@@ -28,9 +28,11 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.codegen.annotations.InjectWith
+import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.android.AndroidInjection
 import com.duckduckgo.di.scopes.ServiceScope
@@ -38,7 +40,6 @@ import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -61,7 +62,11 @@ class DuckChatVoiceMicrophoneService : Service() {
     @Inject
     lateinit var dispatcherProvider: DispatcherProvider
 
-    private var openChatUpdate: Job? = null
+    @Inject
+    @AppCoroutineScope
+    lateinit var appCoroutineScope: CoroutineScope
+
+    private val openChatUpdate = ConflatedJob()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -73,7 +78,7 @@ class DuckChatVoiceMicrophoneService : Service() {
     }
 
     override fun onDestroy() {
-        openChatUpdate?.cancel()
+        openChatUpdate.cancel()
         duckChatPixels.reportVoiceServiceKilled()
         super.onDestroy()
     }
@@ -100,10 +105,10 @@ class DuckChatVoiceMicrophoneService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        openChatUpdate?.cancel()
+        openChatUpdate.cancel()
         // startForeground must run before onStartCommand returns, and building the open chat intent suspends, so it's added in an update.
         if (tabId != null) {
-            openChatUpdate = CoroutineScope(dispatcherProvider.main()).launch {
+            openChatUpdate += appCoroutineScope.launch(dispatcherProvider.main()) {
                 val notification = buildNotification(tabId, openChatPendingIntent(tabId))
                 getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, notification)
             }
@@ -119,17 +124,10 @@ class DuckChatVoiceMicrophoneService : Service() {
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
 
-        if (tabId != null && openChatPendingIntent != null) {
-            builder
-                .setContentIntent(openChatPendingIntent)
-                .addAction(0, getString(R.string.duckAiVoiceNotificationActionOpenChat), openChatPendingIntent)
-                .addAction(0, getString(R.string.duckAiVoiceNotificationActionEndSession), endSessionPendingIntent(tabId))
-        } else if (tabId != null) {
-            builder
-                .setContentIntent(fallbackLaunchPendingIntent())
-                .addAction(0, getString(R.string.duckAiVoiceNotificationActionEndSession), endSessionPendingIntent(tabId))
-        } else {
-            builder.setContentIntent(fallbackLaunchPendingIntent())
+        builder.setContentIntent(openChatPendingIntent ?: fallbackLaunchPendingIntent())
+        if (tabId != null) {
+            openChatPendingIntent?.let { builder.addAction(0, getString(R.string.duckAiVoiceNotificationActionOpenChat), it) }
+            builder.addAction(0, getString(R.string.duckAiVoiceNotificationActionEndSession), endSessionPendingIntent(tabId))
         }
         return builder.build()
     }
