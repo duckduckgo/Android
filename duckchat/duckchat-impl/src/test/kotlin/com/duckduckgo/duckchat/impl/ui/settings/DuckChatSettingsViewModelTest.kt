@@ -111,6 +111,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
         }
 
@@ -196,6 +197,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -222,6 +224,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -248,6 +251,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -274,6 +278,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -300,6 +305,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -326,6 +332,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -353,6 +360,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -381,6 +389,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -450,6 +459,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.duckChatSearchAISettingsClicked()
@@ -552,6 +562,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -578,6 +589,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -602,6 +614,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -629,6 +642,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -656,6 +670,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -728,6 +743,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -796,6 +812,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -857,6 +874,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -933,6 +951,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -985,6 +1004,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1015,6 +1035,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1045,6 +1066,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1075,6 +1097,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1101,6 +1124,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1126,6 +1150,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1189,6 +1214,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1214,6 +1240,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1242,6 +1269,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1270,6 +1298,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1297,6 +1326,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1324,6 +1354,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1351,6 +1382,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1378,6 +1410,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1405,6 +1438,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1430,6 +1464,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1522,6 +1557,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1551,6 +1587,7 @@ class DuckChatSettingsViewModelTest {
                 browserToolsFeature = browserToolsFeature,
                 duckChatDataStore = mockDataStore,
                 localModels = mockLocalModels,
+                appCoroutineScope = coroutineRule.testScope,
             )
 
             testee.viewState.test {
@@ -1640,5 +1677,6 @@ class DuckChatSettingsViewModelTest {
         browserToolsFeature = browserToolsFeature,
         duckChatDataStore = mockDataStore,
         localModels = mockLocalModels,
+        appCoroutineScope = coroutineRule.testScope,
     )
 }

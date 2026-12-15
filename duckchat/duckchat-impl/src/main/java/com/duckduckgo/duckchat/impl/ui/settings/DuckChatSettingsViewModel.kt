@@ -19,6 +19,7 @@ package com.duckduckgo.duckchat.impl.ui.settings
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.duckchat.api.DuckChatNativeSettingsNoParams
@@ -50,6 +51,7 @@ import com.duckduckgo.settings.api.setSetting
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
@@ -75,6 +77,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
     private val browserToolsFeature: AiChatBrowserToolsFeature,
     private val duckChatDataStore: DuckChatDataStore,
     private val localModels: LocalModels,
+    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ViewModel() {
     private val commandChannel = Channel<Command>(capacity = 1, onBufferOverflow = DROP_OLDEST)
     val commands = commandChannel.receiveAsFlow()
@@ -244,8 +247,9 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         duckChatPixels.reportContextualSettingAutomaticPageContentToggled(checked)
     }
 
+    // Settings can close right after the switch, which would cancel a viewModelScope write and skip setUp/remove.
     fun onOnDeviceAiToggled(checked: Boolean) {
-        viewModelScope.launch {
+        appCoroutineScope.launch {
             duckChatDataStore.setOnDeviceAiEnabled(checked)
             if (checked) localModels.setUp() else localModels.remove()
         }
