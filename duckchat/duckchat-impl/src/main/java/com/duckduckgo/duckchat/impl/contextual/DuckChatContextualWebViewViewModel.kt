@@ -46,6 +46,7 @@ import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.SelectionTerminalReason
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.google.android.material.bottomsheet.BottomSheetBehavior
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.channels.Channel
@@ -54,11 +55,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -78,6 +82,7 @@ import javax.inject.Inject
  * this drops all SheetMode/QuickAction/suggestions/keyboard-driven-sheet-state logic; the sheet is
  * always in the WebView state and carries only the follow-up composer alongside the chat.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @ContributesViewModel(FragmentScope::class)
 class DuckChatContextualWebViewViewModel @Inject constructor(
     private val dispatchers: DispatcherProvider,
@@ -207,6 +212,11 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         }
         promoCampaignJSHelper.promoRecordEvents
             .onEach { event -> _subscriptionEventDataChannel.trySend(event) }
+            .launchIn(viewModelScope)
+        _viewState.map { it.tabId }
+            .distinctUntilChanged()
+            .flatMapLatest { tabId -> duckChatJSHelper.localModelEvents(tabId, contextual = true) }
+            .onEach { event -> _subscriptionEventDataChannel.send(event) }
             .launchIn(viewModelScope)
         sheetCloseRequests.tabIds
             .filter { it == _viewState.value.tabId }

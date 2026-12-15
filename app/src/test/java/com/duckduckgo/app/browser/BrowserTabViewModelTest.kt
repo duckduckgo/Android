@@ -408,6 +408,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -846,6 +847,7 @@ class BrowserTabViewModelTest {
             fakeCustomTabsFeature.handleTrustedCallersNonHttpLinks().setRawStoredState(State(enable = true))
 
             whenever(mockDuckChatJSHelper.enrichPageContextIfPossible(any(), any())).thenAnswer { it.getArgument<String>(1) }
+            whenever(mockDuckChatJSHelper.localModelEvents(any(), any())).thenReturn(emptyFlow())
             whenever(mockInlinePdfHandler.classifyPdfRequest(any(), anyOrNull(), any())).thenReturn(PdfRenderDecision.NotApplicable)
             whenever(mockPdfDownloadTooltipDataStore.canShow()).thenReturn(false)
 
@@ -2204,7 +2206,7 @@ class BrowserTabViewModelTest {
     fun whenPageStartedThenTabsWaitingClientToolCallsAreCancelled() {
         testee.pageStarted(WebViewNavigationState(mockStack), emptyList())
 
-        verify(mockDuckChatJSHelper).cancelPendingClientToolCalls("abc", contextual = false)
+        verify(mockDuckChatJSHelper).onChatPageGone("abc", contextual = false)
     }
 
     @Test

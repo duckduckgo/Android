@@ -60,6 +60,7 @@ import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.DUCK_C
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.METHOD_GET_PAGE_CONTEXT
 import com.duckduckgo.duckchat.impl.history.OpenChatRequest
 import com.duckduckgo.duckchat.impl.history.OpenChatRequestStore
+import com.duckduckgo.duckchat.impl.localmodels.LocalModelJsBridge
 import com.duckduckgo.duckchat.impl.models.UserDefaultModelRepository
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
@@ -78,11 +79,16 @@ import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.js.messaging.api.JsCallbackData
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
+import com.duckduckgo.localmodels.api.LocalModel
+import com.duckduckgo.localmodels.api.LocalModelState
+import com.duckduckgo.localmodels.api.LocalModelTask
+import com.duckduckgo.localmodels.api.LocalModels
 import com.duckduckgo.subscriptions.api.Subscriptions
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -170,6 +176,10 @@ class RealDuckChatJSHelperTest {
 
     private val pdfPageContextResolver: PdfPageContextResolver = mock()
 
+    private val localModels: LocalModels = mock {
+        on { state } doReturn MutableStateFlow(LocalModelState.Ready(LocalModel("gemini-nano", "Gemini Nano"), setOf(LocalModelTask.SUMMARIZE)))
+    }
+
     private val fakeClientTool = FakeClientTool(name = "listOpenTabs", enabled = false)
     private val allowingPermissionGate: ClientToolPermissionGate = mock {
         onBlocking { decide(any(), any(), anyOrNull()) } doReturn ClientToolPermissionDecision.Allowed(ClientToolPermissionPath.AUTO)
@@ -218,6 +228,13 @@ class RealDuckChatJSHelperTest {
         clientToolsExecutor = clientToolsExecutor,
         userDefaultModelSetting = UserDefaultModelRepository(lazy { mock() }, mockDuckChatFeature),
         openChatRequestStore = openChatRequestStore,
+        localModelJsBridge = LocalModelJsBridge(
+            localModels = localModels,
+            duckChatFeature = mockDuckChatFeature,
+            dataStore = mockDataStore,
+            appCoroutineScope = coroutineRule.testScope,
+            dispatcherProvider = coroutineRule.testDispatcherProvider,
+        ),
     )
 
     init {
@@ -568,10 +585,28 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun whenCancelPendingClientToolCallsThenTheTabsWaitingCallsAreCancelled() {
-        testee.cancelPendingClientToolCalls("tab-1", contextual = false)
+    fun whenChatPageGoneThenTheTabsWaitingClientToolCallsAreCancelled() {
+        testee.onChatPageGone("tab-1", contextual = false)
 
         verify(allowingPermissionGate).cancelPending("tab-1", false)
+    }
+
+    @Test
+    fun whenGetAIChatNativeConfigValuesWithLocalModelsOnThenItCarriesTheLocalModel() = runTest {
+        mockDuckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(mockDataStore.observeOnDeviceAiEnabled()).thenReturn(flowOf(true))
+        whenever(mockDataStore.isOnDeviceAiEnabled()).thenReturn(true)
+
+        val result = testee.processJsCallbackMessage("aiChat", "getAIChatNativeConfigValues", "1", null, tabId = "tab-1")
+
+        assertEquals("ready", result!!.params.getJSONObject("localModel").getString("state"))
+    }
+
+    @Test
+    fun whenGetAIChatNativeConfigValuesWithLocalModelsOffThenItHasNoLocalModel() = runTest {
+        val result = testee.processJsCallbackMessage("aiChat", "getAIChatNativeConfigValues", "1", null, tabId = "tab-1")
+
+        assertFalse(result!!.params.has("localModel"))
     }
 
     @Test
