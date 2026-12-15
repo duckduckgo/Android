@@ -142,5 +142,11 @@ enum class LocalModelError(
     MODEL_UNAVAILABLE("model_unavailable"),
     RATE_LIMITED("rate_limited"),
     OUT_OF_MEMORY("out_of_memory"),
+
+    /** Setup only: the model download failed for lack of a network connection. */
+    NETWORK("network"),
+
+    /** Setup only: the device has no room for the model. */
+    DISK_FULL("disk_full"),
     UNKNOWN("unknown"),
 }
