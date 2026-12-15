@@ -312,10 +312,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Pašalinti failą</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Viename pokalbyje gali pridėti tik %1$d failus (-ų)</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Failas viršija didžiausią leistiną %1$d MB dydį.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Vienas iš pridėtų failų turi daugiau puslapių, nei palaikoma. Įkelk failus, turinčius %1$d ar mažiau puslapių.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Pridėti failai viršija bendrą %1$d MB dydžio ribą.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Viename pokalbyje galite pridėti ne daugiau failų nei %1$d.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Šis failas yra per didelis. Didžiausias leidžiamas failo dydis – %1$d MB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">Vienas iš pridėtų failų turi daugiau puslapių, nei palaikome. Pridėkite failus, kuriuose yra ne daugiau kaip %1$d psl.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">Pridėtų failų bendras dydis viršija %1$d MB ribą.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Šio puslapio nepavyksta nuskaityti. Pabandyk pridėti jį dar kartą.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Įkelti failą</string>
 
     <!-- Options button -->
