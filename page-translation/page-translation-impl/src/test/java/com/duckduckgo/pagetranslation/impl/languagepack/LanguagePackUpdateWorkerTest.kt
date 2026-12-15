@@ -29,6 +29,7 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
+import com.duckduckgo.pagetranslation.impl.engine.CacheScope
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
@@ -71,7 +72,8 @@ class LanguagePackUpdateWorkerTest {
 
     private val engine = object : TranslationEngine {
         override suspend fun detectLanguage(text: String, isVisible: () -> Boolean) = error("unused")
-        override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean) = error("unused")
+        override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, cacheScope: CacheScope, isVisible: () -> Boolean) =
+            error("unused")
         override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean) = replace()
     }
 

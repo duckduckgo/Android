@@ -206,6 +206,15 @@ class DataClearingTest {
     }
 
     @Test
+    fun whenManualClearWithDataOnly_thenTellPluginsRegularBrowserDataWasCleared() = runTest {
+        configureManualOptions(setOf(FireClearOption.DATA))
+
+        testee.clearDataUsingManualFireOptions(shouldRestartIfRequired = false, wasAppUsedSinceLastClear = true, browserMode = BrowserMode.REGULAR)
+
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR)))
+    }
+
+    @Test
     fun whenManualClearWithoutTabs_thenDoNotTellPluginsRegularTabsWereCleared() = runTest {
         configureManualOptions(setOf(FireClearOption.DATA))
 
@@ -1393,6 +1402,7 @@ class DataClearingTest {
         verify(mockClearDataAction).clearBrowserDataOnly(true)
         // No Fire dispatch at all (Tabs+BrowserData would have been the FIRE set).
         verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR)))
         verifyNoMoreInteractions(mockDataClearingTrigger)
     }
 

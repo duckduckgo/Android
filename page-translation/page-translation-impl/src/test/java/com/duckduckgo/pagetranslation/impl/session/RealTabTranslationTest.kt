@@ -19,6 +19,7 @@ package com.duckduckgo.pagetranslation.impl.session
 import android.webkit.WebBackForwardList
 import android.webkit.WebView
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.error.TranslationError
@@ -65,7 +66,14 @@ class RealTabTranslationTest {
     private val declinedSites = FakeDeclinedBannerSites()
     private val tabTranslation = newTabTranslation()
 
-    private fun newTabTranslation() = RealTabTranslation(sessionFactory, attachedWebView, errors, PageTranslationPixels(pixel), declinedSites)
+    private fun newTabTranslation() = RealTabTranslation(
+        sessionFactory,
+        attachedWebView,
+        errors,
+        PageTranslationPixels(pixel),
+        declinedSites,
+        BrowserMode.REGULAR,
+    )
         .also { it.onWebViewAttached(TAB) }
 
     private val session: FakeTranslationSession
@@ -113,6 +121,46 @@ class RealTabTranslationTest {
         assertFalse(translating.isEnded)
         assertEquals(translating, session)
         assertEquals(SessionState.Translating(progress = 0.1f), tabTranslation.state.value)
+    }
+
+    @Test
+    fun aUrlThatReplacesTheEntryAPagePushedBeforeTranslatingKeepsTranslating() {
+        val loaded = historyAt(1)
+        val pushed = historyAt(2)
+        whenever(webView.copyBackForwardList()).thenReturn(loaded)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        whenever(webView.copyBackForwardList()).thenReturn(pushed)
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+        session.stateOnTranslate = SessionState.Translating(progress = 0.1f)
+        tabTranslation.translate(PAIR)
+        val translating = session
+
+        tabTranslation.onSameDocumentNavigation("https://example.es/third")
+
+        assertFalse(translating.isEnded)
+        assertEquals(translating, session)
+    }
+
+    @Test
+    fun goingBackToATranslatedPageThatReplacedItsUrlTranslatesItAgain() {
+        val loaded = historyAt(1)
+        whenever(webView.copyBackForwardList()).thenReturn(loaded)
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onSameDocumentNavigation(OTHER_URL)
+        whenever(webView.url).thenReturn("https://example.es/third")
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+        whenever(webView.url).thenReturn(OTHER_URL)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE, isBackForward = true)
+
+        session.offer(BANNER_OFFER)
+
+        assertEquals(listOf(PAIR), session.translated)
     }
 
     @Test
@@ -879,6 +927,7 @@ class RealTabTranslationTest {
 
         override fun create(
             timeOrigin: Double,
+            cachePartition: String,
             isVisible: StateFlow<Boolean>,
             onOffer: (TranslationOffer) -> Unit,
             onStateChanged: (SessionState) -> Unit,

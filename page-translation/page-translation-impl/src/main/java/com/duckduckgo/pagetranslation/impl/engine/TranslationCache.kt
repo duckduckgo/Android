@@ -27,17 +27,23 @@ import dev.zacsweers.metro.binding
 import javax.inject.Inject
 
 /**
- * Translations of units already translated, kept in memory only, so a text repeated within a page or across pages isn't
- * translated again. It's emptied when browser data or tabs are cleared.
+ * Where a page's translations are cached: [partition] keeps one site and browsing mode from seeing, through how fast its text is
+ * translated, what another one translated. [generation] is the cache's when the page's text was read.
+ */
+data class CacheScope(val partition: String, val generation: Int)
+
+/**
+ * Translations of units already translated, kept in memory only, so a text repeated within a page or across a site's pages
+ * isn't translated again. It's emptied when browser data or tabs are cleared.
  */
 interface TranslationCache {
     /** Changes whenever browser data or tabs are cleared, so translations started before that aren't put back. */
     val generation: Int
 
-    fun get(pair: LanguagePair, unit: TranslationUnit): String?
+    fun get(pair: LanguagePair, unit: TranslationUnit, scope: CacheScope): String?
 
-    /** Ignored when translations were dropped since [generation] was read. */
-    fun put(pair: LanguagePair, unit: TranslationUnit, translation: String, generation: Int)
+    /** Ignored when translations were dropped since the [scope]'s generation was read. */
+    fun put(pair: LanguagePair, unit: TranslationUnit, translation: String, scope: CacheScope)
 
     /** Drops [pair]'s translations, so a replaced pack's translations aren't mixed with the new pack's. */
     fun clear(pair: LanguagePair)
@@ -55,13 +61,13 @@ class RealTranslationCache @Inject constructor() : TranslationCache, DataClearin
         private set
 
     @Synchronized
-    override fun get(pair: LanguagePair, unit: TranslationUnit): String? = entries[Key(pair, unit)]
+    override fun get(pair: LanguagePair, unit: TranslationUnit, scope: CacheScope): String? = entries[Key(scope.partition, pair, unit)]
 
     @Synchronized
-    override fun put(pair: LanguagePair, unit: TranslationUnit, translation: String, generation: Int) {
-        if (generation != this.generation) return
+    override fun put(pair: LanguagePair, unit: TranslationUnit, translation: String, scope: CacheScope) {
+        if (scope.generation != generation) return
 
-        val key = Key(pair, unit)
+        val key = Key(scope.partition, pair, unit)
         entries.put(key, translation)?.let { characters -= key.size(it) }
         characters += key.size(translation)
 
@@ -98,7 +104,7 @@ class RealTranslationCache @Inject constructor() : TranslationCache, DataClearin
         }
     }
 
-    private data class Key(val pair: LanguagePair, val unit: TranslationUnit) {
+    private data class Key(val partition: String, val pair: LanguagePair, val unit: TranslationUnit) {
         fun size(translation: String) = unit.text.length + translation.length
     }
 

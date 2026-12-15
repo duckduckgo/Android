@@ -86,8 +86,11 @@ interface TranslationEngine {
     /** Returns null when page translation is off, translate-kit isn't loaded, or detection throws. */
     suspend fun detectLanguage(text: String, isVisible: () -> Boolean): Detection?
 
-    /** Translates [units] with [pair]'s installed language pack, replacing another pair's loaded translator. */
-    suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation
+    /**
+     * Translates [units] with [pair]'s installed language pack, replacing another pair's loaded translator, reusing and keeping
+     * translations in the cache's [cacheScope].
+     */
+    suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, cacheScope: CacheScope, isVisible: () -> Boolean): BatchTranslation
 
     /**
      * Waits until no translator of [pair] is loaded, then runs [replace] while none can be loaded, so a pack is never replaced
@@ -157,18 +160,21 @@ class RealTranslationEngine @Inject constructor(
         if (language != null && result.isReliable) Detection.Reliable(language) else Detection.Unreliable
     }
 
-    override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation {
-        // read before the call waits in the queue, so a clear while it waits keeps its translations out of the cache
-        val generation = cache.generation
+    override suspend fun translate(
+        pair: LanguagePair,
+        units: List<TranslationUnit>,
+        cacheScope: CacheScope,
+        isVisible: () -> Boolean,
+    ): BatchTranslation {
         return runCall(isVisible) {
             val previous = loadedTranslator
             val translator = getTranslator(pair) ?: return@runCall BatchTranslation.Failed
             val temperature = if (previous === loadedTranslator) EngineTemperature.Warm else EngineTemperature.Cold
 
-            val cached = units.map { cache.get(pair, it) }
+            val cached = units.map { cache.get(pair, it, cacheScope) }
             val misses = units.filterIndexed { i, _ -> cached[i] == null }.distinct()
             val translated = misses.zip(translateUnits(translator, misses)).toMap()
-            translated.forEach { (unit, translation) -> translation?.let { cache.put(pair, unit, it, generation) } }
+            translated.forEach { (unit, translation) -> translation?.let { cache.put(pair, unit, it, cacheScope) } }
 
             BatchTranslation.Translated(units.mapIndexed { i, unit -> cached[i] ?: translated[unit] }, temperature)
         }
@@ -199,14 +205,14 @@ class RealTranslationEngine @Inject constructor(
     private fun getTranslator(pair: LanguagePair): Translator? {
         val packDirectory = directories.getPackDirectory(pair)
 
-        // a loaded translator must stop translating once page translation is turned off or its pack is deleted
+        // a loaded translator must stop translating once page translation is turned off or its pack is deleted or installed again
         val canTranslate = library.init() && packDirectory.exists()
-        loadedTranslator?.takeIf { canTranslate && it.pair == pair }?.let { return it.translator }
+        val packVersion = PackVersion(pair, packDirectory.lastModified())
+        loadedTranslator?.takeIf { canTranslate && it.pair == pair && cachedPackVersions[pair] == packVersion }?.let { return it.translator }
 
         unloadTranslator()
         if (!canTranslate) return null
 
-        val packVersion = PackVersion(pair, packDirectory.lastModified())
         if (packVersion == failedPackVersion) return null
 
         return try {

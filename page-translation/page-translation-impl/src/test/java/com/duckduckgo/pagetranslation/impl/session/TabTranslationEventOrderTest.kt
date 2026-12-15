@@ -17,6 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.session
 
 import android.webkit.WebView
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
 import com.duckduckgo.pagetranslation.impl.error.TranslationError
@@ -47,7 +48,8 @@ class TabTranslationEventOrderTest {
         private val factory = RecordingSessionFactory()
         private var currentUrl = url(0)
         private val webView: WebView = mock { on { url } doAnswer { currentUrl } }
-        private val tabTranslation = RealTabTranslation(factory, AttachedWebView().also { it.attach(webView) }, mock(), mock(), mock())
+        private val tabTranslation =
+            RealTabTranslation(factory, AttachedWebView().also { it.attach(webView) }, mock(), mock(), mock(), BrowserMode.REGULAR)
         private val log = mutableListOf<String>()
         private val undeliveredStarts = ArrayDeque<Int>()
         private val reportedDocuments = mutableListOf<Int>()
@@ -162,6 +164,7 @@ class TabTranslationEventOrderTest {
 
         override fun create(
             timeOrigin: Double,
+            cachePartition: String,
             isVisible: StateFlow<Boolean>,
             onOffer: (TranslationOffer) -> Unit,
             onStateChanged: (SessionState) -> Unit,

@@ -318,7 +318,10 @@ class DataClearing @Inject constructor(
             // the legacy path clears the tabs itself, so plugins keeping their own state of Regular tabs are only told about it
             dataClearingTrigger.clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
         }
-        if (shouldClearData) clearDataAction.clearBrowserDataOnly(shouldFireDataClearPixel)
+        if (shouldClearData) {
+            clearDataAction.clearBrowserDataOnly(shouldFireDataClearPixel)
+            dataClearingTrigger.clearData(setOf(ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR)))
+        }
         if (shouldClearDuckAiChats) {
             clearDataAction.clearDuckAiChatsOnly()
             dataClearingTrigger.clearData(setOf(ClearableData.DuckChats.AllForMode(BrowserMode.REGULAR)))

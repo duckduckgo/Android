@@ -17,6 +17,7 @@
 package com.duckduckgo.pagetranslation.impl.session
 
 import androidx.annotation.MainThread
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.AttachedWebView
@@ -133,6 +134,7 @@ class RealTabTranslation @Inject constructor(
     private val errors: TranslationErrorPresenter,
     private val pixels: PageTranslationPixels,
     private val declinedSites: DeclinedBannerSites,
+    private val browserMode: BrowserMode,
 ) : TabTranslation {
     private val isVisible = MutableStateFlow(false)
     private var content = TabContent.WebPage
@@ -181,12 +183,15 @@ class RealTabTranslation @Inject constructor(
         val active = tabState as? TabState.Active ?: return
         if (active.url == url) return
         val isFragmentOnly = active.url.withoutFragment() == url.withoutFragment()
+        val previousUrl = active.url
         active.url = url
-        if (isFragmentOnly) return
         // replaceState keeps the history entry, such as a redirect that can come long after the page loaded, so it's the same page
-        val isSamePage = active.historyIndex != null && active.historyIndex == currentHistoryIndex()
-        if (!active.isTranslationRequested || active.isStopped || isSamePage) {
-            publishOffer()
+        val historyIndex = currentHistoryIndex()
+        val isSamePage = active.historyIndex != null && active.historyIndex == historyIndex
+        if (isFragmentOnly || !active.isTranslationRequested || active.isStopped || isSamePage) {
+            active.historyIndex = historyIndex
+            if (isSamePage && !isFragmentOnly) moveTranslatedUrl(from = previousUrl, to = url)
+            if (!isFragmentOnly) publishOffer()
             return
         }
 
@@ -279,6 +284,7 @@ class RealTabTranslation @Inject constructor(
         lateinit var active: TabState.Active
         val session = sessionFactory.create(
             timeOrigin = timeOrigin,
+            cachePartition = "${browserMode.name}:${siteOf(url)}",
             isVisible = isVisible,
             onOffer = {
                 if (tabState === active && !active.isStopped) {
@@ -350,6 +356,11 @@ class RealTabTranslation @Inject constructor(
         return site != null && declinedSites[tabId] == site
     }
 
+    private fun moveTranslatedUrl(from: String?, to: String) {
+        val pair = from.withoutFragment()?.let(translatedUrls::remove) ?: return
+        translatedUrls[to.substringBefore('#')] = pair
+    }
+
     private fun currentHistoryIndex(): Int? = attachedWebView.webView?.copyBackForwardList()?.currentIndex
 
     private fun String?.withoutFragment(): String? = this?.substringBefore('#')
@@ -366,9 +377,9 @@ class RealTabTranslation @Inject constructor(
             val document: Long,
             val timeOrigin: Double,
             var url: String?,
-            val historyIndex: Int?,
+            var historyIndex: Int?,
         ) : TabState {
-            val site = url?.toHttpUrlOrNull()?.let { it.topPrivateDomain() ?: it.host }
+            val site = siteOf(url)
             var isBannerSuppressed = false
             var offer: TranslationOffer = TranslationOffer.Undecided
             var isTranslationRequested = false
@@ -398,3 +409,5 @@ class RealTabTranslation @Inject constructor(
     /** A reload of the page at [url] for Show Original. */
     private class PendingReload(val url: String?)
 }
+
+private fun siteOf(url: String?): String? = url?.toHttpUrlOrNull()?.let { it.topPrivateDomain() ?: it.host }

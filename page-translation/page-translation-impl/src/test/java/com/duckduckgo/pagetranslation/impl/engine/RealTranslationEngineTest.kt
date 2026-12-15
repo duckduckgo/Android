@@ -77,6 +77,7 @@ class RealTranslationEngineTest {
     }
 
     private val pixel: Pixel = mock()
+    private val cache = RealTranslationCache()
     private val engine = RealTranslationEngine(
         context,
         library,
@@ -84,7 +85,7 @@ class RealTranslationEngineTest {
         scheduler,
         coroutineRule.testScope,
         PageTranslationPixels(pixel),
-        RealTranslationCache(),
+        cache,
         coroutineRule.testDispatcherProvider,
     )
 
@@ -123,7 +124,7 @@ class RealTranslationEngineTest {
     fun loadTheInstalledPackWithOneWorkerAndTranslateWithIt() = runEngineTest {
         install(ES_EN, sharedVocab = true)
 
-        val result = call { engine.translate(ES_EN, listOf(plain("hola"), plain("adiós")), visible) }
+        val result = call { engine.translate(ES_EN, listOf(plain("hola"), plain("adiós")), scope(), visible) }
 
         assertEquals(BatchTranslation.Translated(listOf("hola [es-en]", "adiós [es-en]"), EngineTemperature.Cold), result)
         val spec = library.loadedSpecs.single()
@@ -141,7 +142,7 @@ class RealTranslationEngineTest {
         install(ES_EN)
         directories.getPackDirectory(ES_EN).run { resolve("model.bin").renameTo(resolve("model.npz")) }
 
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
 
         assertEquals(directories.getPackDirectory(ES_EN).resolve("model.npz").path, library.loadedSpecs.single().modelPath)
     }
@@ -150,7 +151,7 @@ class RealTranslationEngineTest {
     fun loadSeparateSourceAndTargetVocabularies() = runEngineTest {
         install(ES_EN, sharedVocab = false)
 
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
 
         val packDirectory = directories.getPackDirectory(ES_EN)
         assertEquals(
@@ -163,8 +164,8 @@ class RealTranslationEngineTest {
     fun keepTheLoadedModelForTheSamePair() = runEngineTest {
         install(ES_EN)
 
-        val first = call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
-        val again = call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        val first = call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
+        val again = call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
 
         assertEquals(BatchTranslation.Translated(listOf("hola [es-en]"), EngineTemperature.Cold), first)
         assertEquals(BatchTranslation.Translated(listOf("hola [es-en]"), EngineTemperature.Warm), again)
@@ -179,8 +180,8 @@ class RealTranslationEngineTest {
         install(ES_EN)
         install(DE_EN)
 
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
-        val result = call { engine.translate(DE_EN, listOf(plain("hallo")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
+        val result = call { engine.translate(DE_EN, listOf(plain("hallo")), scope(), visible) }
 
         assertEquals(BatchTranslation.Translated(listOf("hallo [de-en]"), EngineTemperature.Cold), result)
         assertEquals(listOf(true, false), library.translators.map { it.isClosed })
@@ -189,26 +190,26 @@ class RealTranslationEngineTest {
     @Test
     fun stopTranslatingWithAPackDeletedWhileItsModelIsLoaded() = runEngineTest {
         install(ES_EN)
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
         directories.getPackDirectory(ES_EN).deleteRecursively()
 
-        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("adiós")), visible) })
+        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("adiós")), scope(), visible) })
         assertEquals(listOf(true), library.translators.map { it.isClosed })
     }
 
     @Test
     fun stopTranslatingWithALoadedModelOncePageTranslationIsOff() = runEngineTest {
         install(ES_EN)
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
         library.isLibraryAvailable = false
 
-        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("adiós")), visible) })
+        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("adiós")), scope(), visible) })
         assertEquals(listOf(true), library.translators.map { it.isClosed })
     }
 
     @Test
     fun failWithoutAnInstalledPack() = runEngineTest {
-        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), visible) })
+        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) })
         assertEquals(emptyList<ModelSpec>(), library.loadedSpecs)
         verify(scheduler, never()).removeIfCorrupted(any())
     }
@@ -218,7 +219,7 @@ class RealTranslationEngineTest {
         install(ES_EN)
         library.isLibraryAvailable = false
 
-        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), visible) })
+        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) })
     }
 
     @Test
@@ -226,7 +227,7 @@ class RealTranslationEngineTest {
         install(ES_EN)
         library.isLoadFailing = true
 
-        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), visible) })
+        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) })
         verify(scheduler).removeIfCorrupted(ES_EN)
     }
 
@@ -235,7 +236,7 @@ class RealTranslationEngineTest {
         install(ES_EN)
         library.loadException = IllegalStateException("native loader crashed")
 
-        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), visible) })
+        assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) })
         verify(scheduler, never()).removeIfCorrupted(ES_EN)
     }
 
@@ -244,7 +245,7 @@ class RealTranslationEngineTest {
         install(ES_EN)
         library.isLoadFailing = true
 
-        repeat(2) { assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), visible) }) }
+        repeat(2) { assertEquals(BatchTranslation.Failed, call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }) }
 
         assertEquals(1, library.loadedSpecs.size)
         verify(scheduler, times(1)).removeIfCorrupted(ES_EN)
@@ -254,7 +255,7 @@ class RealTranslationEngineTest {
     fun loadAPackAgainOnceItWasReplaced() = runEngineTest {
         install(ES_EN)
         library.isLoadFailing = true
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
 
         library.isLoadFailing = false
         val packDirectory = directories.getPackDirectory(ES_EN)
@@ -263,7 +264,7 @@ class RealTranslationEngineTest {
         assertEquals(
             BatchTranslation.Translated(listOf("hola [es-en]"), EngineTemperature.Cold),
             call {
-                engine.translate(ES_EN, listOf(plain("hola")), visible)
+                engine.translate(ES_EN, listOf(plain("hola")), scope(), visible)
             },
         )
     }
@@ -272,7 +273,7 @@ class RealTranslationEngineTest {
     fun translateHtmlUnitsAsJsonTreesAndKeepTheUnitsOrder() = runEngineTest {
         install(ES_EN)
 
-        val result = call { engine.translate(ES_EN, listOf(html("<b>uno</b>"), plain("dos"), html("<i>tres</i>")), visible) }
+        val result = call { engine.translate(ES_EN, listOf(html("<b>uno</b>"), plain("dos"), html("<i>tres</i>")), scope(), visible) }
 
         assertEquals(BatchTranslation.Translated(listOf("tree(<b>uno</b>)", "dos [es-en]", "tree(<i>tres</i>)"), EngineTemperature.Cold), result)
     }
@@ -281,7 +282,7 @@ class RealTranslationEngineTest {
     fun skipAUnitWhoseTranslatedHtmlIsMalformed() = runEngineTest {
         install(ES_EN)
 
-        val result = call { engine.translate(ES_EN, listOf(html(MALFORMED_OUTPUT), html("<b>uno</b>")), visible) }
+        val result = call { engine.translate(ES_EN, listOf(html(MALFORMED_OUTPUT), html("<b>uno</b>")), scope(), visible) }
 
         assertEquals(BatchTranslation.Translated(listOf(null, "tree(<b>uno</b>)"), EngineTemperature.Cold), result)
     }
@@ -290,7 +291,7 @@ class RealTranslationEngineTest {
     fun translateTheOtherUnitsWhenOneFailsTheBatch() = runEngineTest {
         install(ES_EN)
 
-        val result = call { engine.translate(ES_EN, listOf(html("<b>uno</b>"), html(FAILING_INPUT), html("<i>dos</i>")), visible) }
+        val result = call { engine.translate(ES_EN, listOf(html("<b>uno</b>"), html(FAILING_INPUT), html("<i>dos</i>")), scope(), visible) }
 
         assertEquals(BatchTranslation.Translated(listOf("tree(<b>uno</b>)", null, "tree(<i>dos</i>)"), EngineTemperature.Cold), result)
     }
@@ -298,9 +299,9 @@ class RealTranslationEngineTest {
     @Test
     fun translateARepeatedTextOnlyOnce() = runEngineTest {
         install(ES_EN)
-        call { engine.translate(ES_EN, listOf(plain("hola"), html("<b>hola</b>")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola"), html("<b>hola</b>")), scope(), visible) }
 
-        val result = call { engine.translate(ES_EN, listOf(plain("adiós"), plain("hola"), html("<b>hola</b>")), visible) }
+        val result = call { engine.translate(ES_EN, listOf(plain("adiós"), plain("hola"), html("<b>hola</b>")), scope(), visible) }
 
         assertEquals(listOf("adiós [es-en]", "hola [es-en]", "tree(<b>hola</b>)"), (result as BatchTranslation.Translated).translations)
         assertEquals(listOf("hola", "<b>hola</b>", "adiós"), library.translatedInputs)
@@ -310,7 +311,7 @@ class RealTranslationEngineTest {
     fun translateIdenticalUnitsOfABatchOnce() = runEngineTest {
         install(ES_EN)
 
-        val result = call { engine.translate(ES_EN, listOf(plain("hola"), plain("hola")), visible) }
+        val result = call { engine.translate(ES_EN, listOf(plain("hola"), plain("hola")), scope(), visible) }
 
         assertEquals(listOf("hola [es-en]", "hola [es-en]"), (result as BatchTranslation.Translated).translations)
         assertEquals(listOf("hola"), library.translatedInputs)
@@ -319,9 +320,9 @@ class RealTranslationEngineTest {
     @Test
     fun translateAUnitThatFailedAgainNextTime() = runEngineTest {
         install(ES_EN)
-        call { engine.translate(ES_EN, listOf(html(MALFORMED_OUTPUT)), visible) }
+        call { engine.translate(ES_EN, listOf(html(MALFORMED_OUTPUT)), scope(), visible) }
 
-        call { engine.translate(ES_EN, listOf(html(MALFORMED_OUTPUT)), visible) }
+        call { engine.translate(ES_EN, listOf(html(MALFORMED_OUTPUT)), scope(), visible) }
 
         assertEquals(listOf(MALFORMED_OUTPUT, MALFORMED_OUTPUT), library.translatedInputs)
     }
@@ -330,11 +331,11 @@ class RealTranslationEngineTest {
     fun translateAgainWithAReplacedPack() = runEngineTest {
         install(ES_EN)
         install(DE_EN)
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
-        call { engine.translate(DE_EN, listOf(plain("hallo")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
+        call { engine.translate(DE_EN, listOf(plain("hallo")), scope(), visible) }
         call { engine.replacePack(ES_EN) { true } }
 
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
 
         assertEquals(listOf("hola", "hallo", "hola"), library.translatedInputs)
     }
@@ -343,11 +344,11 @@ class RealTranslationEngineTest {
     fun keepTheCachedTranslationsWhenAPackFailsToBeReplaced() = runEngineTest {
         install(ES_EN)
         install(DE_EN)
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
-        call { engine.translate(DE_EN, listOf(plain("hallo")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
+        call { engine.translate(DE_EN, listOf(plain("hallo")), scope(), visible) }
         call { engine.replacePack(ES_EN) { false } }
 
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
 
         assertEquals(listOf("hola", "hallo"), library.translatedInputs)
     }
@@ -355,13 +356,26 @@ class RealTranslationEngineTest {
     @Test
     fun translateAgainWithAPackDeletedAndDownloadedAgain() = runEngineTest {
         install(ES_EN)
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
         directories.getPackDirectory(ES_EN).deleteRecursively()
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
         install(ES_EN)
         directories.getPackDirectory(ES_EN).setLastModified(0)
 
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
+
+        assertEquals(listOf("hola", "hola"), library.translatedInputs)
+    }
+
+    @Test
+    fun translateAgainWithAPackDownloadedAgainWhileItsTranslatorIsLoaded() = runEngineTest {
+        install(ES_EN)
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
+        directories.getPackDirectory(ES_EN).deleteRecursively()
+        install(ES_EN)
+        directories.getPackDirectory(ES_EN).setLastModified(0)
+
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
 
         assertEquals(listOf("hola", "hola"), library.translatedInputs)
     }
@@ -370,8 +384,8 @@ class RealTranslationEngineTest {
     fun runTheVisibleTabsCallsFirst() = runEngineTest {
         install(ES_EN)
 
-        val hiddenTabCall = async { engine.translate(ES_EN, listOf(plain("hidden")), hidden) }
-        val visibleTabCall = async { engine.translate(ES_EN, listOf(plain("visible")), visible) }
+        val hiddenTabCall = async { engine.translate(ES_EN, listOf(plain("hidden")), scope(), hidden) }
+        val visibleTabCall = async { engine.translate(ES_EN, listOf(plain("visible")), scope(), visible) }
         runCurrent()
 
         assertEquals(listOf("visible", "hidden"), library.translatedInputs)
@@ -381,7 +395,7 @@ class RealTranslationEngineTest {
     @Test
     fun unloadTheModelWhenIdle() = runEngineTest {
         install(ES_EN)
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
 
         advanceTimeBy(59.seconds)
         runCurrent()
@@ -397,7 +411,7 @@ class RealTranslationEngineTest {
         install(ES_EN)
 
         repeat(3) {
-            call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+            call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
             advanceTimeBy(50.seconds)
             runCurrent()
         }
@@ -408,7 +422,7 @@ class RealTranslationEngineTest {
     @Test
     fun unloadTheModelInTheBackground() = runEngineTest {
         install(ES_EN)
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
 
         engine.onStop(lifecycleOwner)
         runCurrent()
@@ -419,7 +433,7 @@ class RealTranslationEngineTest {
     @Test
     fun unloadTheModelWhenTheSystemTrimsMemory() = runEngineTest {
         install(ES_EN)
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
         val callbacks = argumentCaptor<ComponentCallbacks2>().also { verify(context).registerComponentCallbacks(it.capture()) }.firstValue
 
         callbacks.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
@@ -440,11 +454,11 @@ class RealTranslationEngineTest {
     @Test
     fun reloadTheModelAfterItWasUnloaded() = runEngineTest {
         install(ES_EN)
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
         engine.onStop(lifecycleOwner)
         runCurrent()
 
-        val result = call { engine.translate(ES_EN, listOf(plain("adiós")), visible) }
+        val result = call { engine.translate(ES_EN, listOf(plain("adiós")), scope(), visible) }
 
         assertEquals(BatchTranslation.Translated(listOf("adiós [es-en]"), EngineTemperature.Cold), result)
         assertEquals(listOf(true, false), library.translators.map { it.isClosed })
@@ -454,7 +468,7 @@ class RealTranslationEngineTest {
     fun replaceAPackWhoseModelIsNotLoadedAtOnce() = runEngineTest {
         install(ES_EN)
         install(DE_EN)
-        call { engine.translate(DE_EN, listOf(plain("hallo")), visible) }
+        call { engine.translate(DE_EN, listOf(plain("hallo")), scope(), visible) }
 
         assertTrue(call { engine.replacePack(ES_EN) { true } })
     }
@@ -462,7 +476,7 @@ class RealTranslationEngineTest {
     @Test
     fun replaceAPackOnlyOnceItsModelIsUnloaded() = runEngineTest {
         install(ES_EN)
-        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(ES_EN, listOf(plain("hola")), scope(), visible) }
 
         val replacement = async { engine.replacePack(ES_EN) { library.translators.all { it.isClosed } } }
         advanceTimeBy(59.seconds)
@@ -550,7 +564,10 @@ class RealTranslationEngineTest {
         }
     }
 
+    private fun scope(partition: String = SITE) = CacheScope(partition, cache.generation)
+
     private companion object {
+        const val SITE = "REGULAR:example.es"
         val ES_EN = LanguagePair("es", "en")
         val DE_EN = LanguagePair("de", "en")
         const val FAILING_INPUT = "<b>unclosed"
