@@ -16,6 +16,7 @@
 
 package com.duckduckgo.di.android
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.PendingIntent
@@ -27,8 +28,10 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Parcelable
 import android.os.Process
 import android.os.SystemClock
+import java.io.Serializable
 
 /**
  * Starts an intent again once the process that was running it is gone.
@@ -36,6 +39,7 @@ import android.os.SystemClock
  * It runs in its own process so that it survives the death of the main one. Nested intents are dropped from the extras
  * because forwarding them trips the unsafe intent launch check.
  */
+@SuppressLint("CustomSplashScreen") // relays an intent, it is not a splash screen
 class RelaunchActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -82,17 +86,22 @@ class RelaunchActivity : Activity() {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
+    // Values are copied one by one into a new Bundle: a Bundle taken out of a received Intent keeps flags that
+    // make StrictMode treat the Intent it is put into as an unsafe launch, even once the nested intents are removed.
     private fun Bundle.withoutNestedIntents(): Bundle {
-        return runCatching {
-            Bundle(this).also { copy ->
-                keySet().forEach { key ->
-                    @Suppress("DEPRECATION")
-                    when (get(key)) {
-                        is Intent, is PendingIntent, is IntentSender -> copy.remove(key)
-                    }
+        val copy = Bundle()
+        runCatching {
+            keySet().forEach { key ->
+                @Suppress("DEPRECATION")
+                when (val value = get(key)) {
+                    is Intent, is PendingIntent, is IntentSender -> Unit
+                    is Parcelable -> copy.putParcelable(key, value)
+                    is Serializable -> copy.putSerializable(key, value)
+                    is CharSequence -> copy.putCharSequence(key, value)
                 }
             }
-        }.getOrDefault(Bundle())
+        }
+        return copy
     }
 
     companion object {
