@@ -1054,7 +1054,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
         val targetMode = intent.getStringExtra(LAUNCH_TARGET_MODE)?.let { name -> BrowserMode.entries.firstOrNull { it.name == name } }
         if (targetMode != null) {
-            switchModeThen(targetMode, PendingAction.ProcessIntent(intent), BrowserModeSwitchSource.OPEN_TAB, onRejected = ::skipIntent)
+            switchModeThen(targetMode, PendingAction.ProcessIntent(intent), BrowserModeSwitchSource.OPEN_TAB)
             return
         }
 
@@ -1898,7 +1898,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
                 logcat(INFO) { "Action deferred across mode-switch recreate; handling now" }
                 pendingModeSwitch = null
                 processedOriginalIntent = true
-                replayModeSwitch(pending)
+                switchModeThen(pending.targetMode, pending.action, pending.source)
                 return
             }
 
@@ -2166,14 +2166,12 @@ open class BrowserActivity : DuckDuckGoActivity() {
      *
      * @param source The UI origin of the switch, reported on the mode-switched pixel.
      * @param animated Whether a new tab opened by [action] grows in. Only when no switch is needed: a switch recreates the activity.
-     * @param onRejected Runs when the switch is rejected (e.g. Fire mode unavailable). Runs [action] in the current mode by default.
      */
     private fun switchModeThen(
         targetMode: BrowserMode,
         action: PendingAction,
         source: BrowserModeSwitchSource,
         animated: Boolean = false,
-        onRejected: () -> Unit = { runAction(action) },
     ) {
         if (targetMode == currentBrowserMode) {
             runAction(action, animated)
@@ -2181,18 +2179,12 @@ open class BrowserActivity : DuckDuckGoActivity() {
         }
         if (viewModel.switchToMode(targetMode, source)) {
             pendingModeSwitch = PendingModeSwitch(targetMode, action, source)
+        } else if (action is PendingAction.ProcessIntent && action.intent.getStringExtra(LAUNCH_TARGET_MODE) != null) {
+            // Switch rejected (e.g. Fire mode unavailable): an intent for a tab in a given mode never runs in the other mode.
+            skipIntent()
         } else {
-            onRejected()
-        }
-    }
-
-    private fun replayModeSwitch(pending: PendingModeSwitch) {
-        val action = pending.action
-        // As when it was first handled, an intent for a tab in a given mode never runs in the other mode.
-        if (action is PendingAction.ProcessIntent && action.intent.getStringExtra(LAUNCH_TARGET_MODE) != null) {
-            switchModeThen(pending.targetMode, action, pending.source, onRejected = ::skipIntent)
-        } else {
-            switchModeThen(pending.targetMode, action, pending.source)
+            // Switch rejected (e.g. Fire mode unavailable); run the action in the current mode.
+            runAction(action)
         }
     }
 

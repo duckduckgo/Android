@@ -294,8 +294,14 @@ class BrowserActivityLaunchIntentModeTest {
 
     private fun replay(pending: PendingModeSwitch, intent: Intent) {
         doReturn(intent).whenever(browser).intent
-        BrowserActivity::class.java.getDeclaredMethod("replayModeSwitch", PendingModeSwitch::class.java).apply { isAccessible = true }
-            .invoke(browser, pending)
+        BrowserActivity::class.java.getDeclaredMethod(
+            "switchModeThen",
+            BrowserMode::class.java,
+            PendingAction::class.java,
+            BrowserModeSwitchSource::class.java,
+            Boolean::class.javaPrimitiveType,
+        ).apply { isAccessible = true }
+            .invoke(browser, pending.targetMode, pending.action, pending.source, false)
     }
 
     private fun setField(name: String, value: Any?) {
