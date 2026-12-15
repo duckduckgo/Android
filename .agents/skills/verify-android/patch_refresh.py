@@ -334,11 +334,15 @@ def pr_note(findings, warnings):
              f"**Staging patch:** this PR needs a new subscriptions staging patch ({'; '.join(fired)}). After merge, "
              f"publish the patch made on this branch with `{v} staging-patch publish \"$P\" <this PR>` so everyone's "
              "staging builds pick it up. To make it again on develop, pass `--base <the PR's merge commit>^` to refresh: "
-             "without it, develop already has this PR's changes and refresh can't see them."]
+             "without it, develop already has this PR's changes and refresh can't see them. If this PR is stacked on "
+             "another PR's branch, make it with `--base <that branch>`, or the rules fire on the other PR's changes. If "
+             "that PR needs a new patch too, publish it first and make this one from the newly pinned patch. Once this "
+             "branch is rebased onto develop, drop `--base`."]
     if warnings:
         lines += ["", "Check by hand:"] + [f"- {w.rule}: `{short(w.detail)}`" for w in warnings]
     lines += ["", "### Steps to test this PR", "", "_Staging build_",
-              f"- [ ] `P=$({v} staging-patch)`, then `P=$({v} staging-patch refresh \"$P\")`: it prints "
+              f"- [ ] `P=$({v} staging-patch)`, then `P=$({v} staging-patch refresh \"$P\")` (with `--base <the parent branch>` if this PR is "
+              f"stacked): it prints "
               f"`rule fired: {findings[0].rule}` and writes `subscriptions-staging-<date>.patch`",
               f"- [ ] `{v} build --staging \"$P\"` builds, and subscriptions work on a test account", ""]
     return "\n".join(lines)
@@ -363,6 +367,7 @@ def main(args):
     repo = git(repo, "rev-parse", "--show-toplevel").stdout.strip()
     patch_abs = os.path.abspath(patch_path)
     head = git(repo, "rev-parse", "HEAD").stdout.strip()
+    dirty = bool(git(repo, "status", "--porcelain", "--", ".", *EXCLUDES).stdout.strip())
     base_sha = git(repo, "rev-parse", f"{base}^{{commit}}").stdout.strip() if base else \
         git(repo, "merge-base", "origin/develop", "HEAD").stdout.strip()
 
@@ -416,6 +421,7 @@ def main(args):
         "rules": [f._asdict() for f in findings],
         "warnings": [w._asdict() for w in warnings],
         "head": head,
+        "dirty": dirty,
         "base": base_sha,
         "carried": carried,
         "rewrites": rewrites,

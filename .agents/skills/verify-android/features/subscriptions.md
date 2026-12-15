@@ -100,9 +100,11 @@ Two cases are printed as `check by hand` and change nothing, so no new patch com
   that page opens on production in the staging build unless someone adds `environment=staging` to the patch.
 
 The branch is this checkout against its merge-base with `origin/develop` (`--base <ref>` to change it), untracked
-files included. A hunk that no longer applies is carried only when each of its changes swaps an `https://` host.
-Then every URL left on a rewritten host, in the patched files and on the branch's added lines in the patched
-modules, points at staging;
+files included. For a PR stacked on another PR's branch, pass `--base <that branch>`, so the rules look only at this
+PR's changes. If that PR needs a new patch too, publish it first and make this one from the newly pinned patch; once
+this branch is rebased onto develop, drop `--base`. A hunk that no longer applies is carried only when each of its
+changes swaps an `https://` host. Then every URL left on a rewritten host, in the patched files and on the branch's
+added lines in the patched modules, points at staging;
 each one is printed as `rewrote`. Anything else, such as a hunk that comments a line out, stops with
 `can't carry` and writes nothing: ask the subscriptions team. Never commit the made patch.
 
@@ -113,12 +115,16 @@ reviewers how to make the same patch and build with it. It lists any `check by h
 **Publish it** only after the PR that needed it is merged into develop:
 `$V staging-patch publish "$P" <PR number or url>`. It needs the Asana token (`ASANA_ACCESS_TOKEN` or the Keychain
 item `asana-access-token`) before it shows the draft, to read which patch is pinned now. It refuses until that PR is
-merged into develop, and names the Asana task from the PR body in the comment. It also refuses a patch made on
-code that is neither one of that PR's commits nor after its merge, a patch that `refresh` didn't make, one made from
-a patch that is no longer the pinned one (another PR published first), and one that doesn't apply to a freshly
-fetched `origin/develop`. It shows the draft (file, size, sha256, PR, the comment "Updated patch
-after <task>", pinned), and uploads and pins only after you type `yes`. An agent pipes `yes` only after the
-user's explicit yes in chat.
+merged into develop, and names the Asana task from the PR body in the comment. It also refuses a patch that
+can't have seen all of that PR. Made after the merge, its base must be from before the merge (develop without `--base`
+already has the PR). Made on a branch, every line the merged PR added or removed must be changed the same way between its
+base and the commit it was made on, so an earlier commit of the PR, or a base partway through it, is refused; a stacked PR made
+with `--base <parent branch>` passes. A patch made with uncommitted changes in the checkout is refused too. It refuses
+a patch that `refresh` didn't make (when `refresh` said the pinned patch fits, there is nothing to publish), one made
+from a patch that is no longer the pinned one (another PR published first, checked again after your `yes`), and one
+that doesn't apply to a freshly fetched `origin/develop`. It shows the draft (file, size, sha256, PR, the comment
+"Updated patch after <task>", pinned), and uploads and pins only after you type `yes`. An agent pipes `yes` only after
+the user's explicit yes in chat.
 
 Publish the patch made on the PR's branch. To make it again after the merge (it's gone, or publish refused it), do it
 on develop from the commit before the merge:
