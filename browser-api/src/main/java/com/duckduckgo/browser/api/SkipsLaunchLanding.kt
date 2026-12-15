@@ -17,10 +17,8 @@
 package com.duckduckgo.browser.api
 
 /**
- * An activity that opens the app to its own destination. When this activity's start opens the app,
- * the browser skips its launch landing and doesn't add or select another tab.
- * The browser decides when the activity starts, so it skips the landing even if the activity then only brings the app forward,
- * for example through the launcher intent. The app then opens on the tab that was selected.
- * The activity must reach onStart before it finishes. If it finishes in onCreate, Android skips onStart and the browser applies the launch landing.
+ * Marks an activity that opens the app to its own destination. When its start opens the app, the browser skips the launch
+ * landing and keeps the selected tab, even if the activity then only falls back to the launcher intent.
+ * The activity must reach onStart before it finishes. Finishing in onCreate skips onStart, and the browser applies the landing.
  */
 interface SkipsLaunchLanding

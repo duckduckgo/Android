@@ -59,8 +59,8 @@ import org.robolectric.Robolectric
 import org.robolectric.annotation.Config
 
 /**
- * Runs BrowserActivity's real launch intent handling on a partial mock, as BrowserActivityNewTabTransitionTest does, to check which
- * browser mode an intent's tab opens in.
+ * Checks which browser mode an intent's tab opens in. Runs BrowserActivity's real intent handling on a partial mock,
+ * like BrowserActivityNewTabTransitionTest.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [28])

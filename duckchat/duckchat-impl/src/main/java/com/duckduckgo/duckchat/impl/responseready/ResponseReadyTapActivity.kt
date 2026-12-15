@@ -30,8 +30,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Receives the tap on the response-ready notification and opens the chat. Android 12+ forbids a service or a receiver from starting
- * an activity after a notification tap, so this has to be an activity.
+ * Opens the chat when the user taps the response-ready notification. It's an activity because Android 12+ blocks
+ * services and receivers from starting activities after a notification tap.
  */
 @InjectWith(ActivityScope::class)
 class ResponseReadyTapActivity : DuckDuckGoActivity(), SkipsLaunchLanding {
@@ -41,8 +41,8 @@ class ResponseReadyTapActivity : DuckDuckGoActivity(), SkipsLaunchLanding {
 
     private var routing: Job? = null
 
-    // Routes in onStart, not onCreate: this activity's start is what lets the browser skip its launch landing, and finishing in onCreate
-    // would skip onStart.
+    // Routes in onStart, not onCreate. Finishing in onCreate skips onStart, and the browser skips its launch landing only once this
+    // activity starts.
     override fun onStart() {
         super.onStart()
         if (routing != null) return
@@ -59,9 +59,8 @@ class ResponseReadyTapActivity : DuckDuckGoActivity(), SkipsLaunchLanding {
         private const val DATA_SCHEME = "duckai-response-ready"
 
         /**
-         * [tag] identifies the chat without revealing its ID. It goes into the intent's data, so each chat gets its own PendingIntent
-         * instead of sharing one and its extras.
-         * Built by hand, not through GlobalActivityStarter: this activity is private to the module and its PendingIntent needs the data URI.
+         * [tag] goes into the intent's data, so each chat gets its own PendingIntent. It identifies the chat without exposing its ID.
+         * Not built through GlobalActivityStarter, because this activity is private to the module and needs the data URI.
          */
         fun intent(context: Context, tabId: String, chatId: String, browserMode: BrowserMode, tag: String): Intent =
             Intent(context, ResponseReadyTapActivity::class.java)

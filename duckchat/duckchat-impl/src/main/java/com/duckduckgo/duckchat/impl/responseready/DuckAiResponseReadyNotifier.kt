@@ -107,7 +107,7 @@ class DuckAiResponseReadyNotifierImpl @Inject constructor(
         notificationManager.createNotificationChannel(channel)
     }
 
-    // FLAG_UPDATE_CURRENT: a newer response in the same chat may come from another tab, so its tab ID replaces the older one.
+    // FLAG_UPDATE_CURRENT so a newer response in the same chat, possibly from another tab, replaces the tab ID.
     private fun tapPendingIntent(tabId: String, chatId: String, browserMode: BrowserMode): PendingIntent = PendingIntent.getActivity(
         context,
         0,

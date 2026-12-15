@@ -106,7 +106,7 @@ class DuckChatVoiceMicrophoneService : Service() {
             return START_NOT_STICKY
         }
         openChatUpdate.cancel()
-        // startForeground must run before onStartCommand returns, and building the open chat intent suspends, so it's added in an update.
+        // Building the Open chat intent suspends and startForeground can't wait, so the action comes in a later update.
         if (tabId != null) {
             openChatUpdate += appCoroutineScope.launch(dispatcherProvider.main()) {
                 val notification = buildNotification(tabId, openChatPendingIntent(tabId))

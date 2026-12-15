@@ -1177,7 +1177,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
             }
             val landingId = onIntentOpening()
             lifecycleScope.launch {
-                // A clear that ran after the intent was built can have deleted the tab.
+                // A clear may have deleted the tab since the intent was built.
                 if (viewModel.hasTab(existingTabId)) {
                     onIntentLanded(existingTabId, landingId)
                     openExistingTab(existingTabId)
@@ -1729,8 +1729,8 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
     companion object {
         /**
-         * The URL to open if an automatic clear restarts the app before [intent] is handled. Every automatic clear deletes all Fire tabs
-         * and Fire chats, so an intent for a Fire tab keeps nothing: its URL would point at deleted data.
+         * The URL to reopen if an automatic clear restarts the app before [intent] is handled.
+         * Null for a Fire tab, because every automatic clear deletes all Fire tabs and Fire chats.
          */
         @VisibleForTesting
         internal fun restartQuery(intent: Intent): String? {
@@ -1823,8 +1823,8 @@ open class BrowserActivity : DuckDuckGoActivity() {
         const val LAUNCH_REQUIRES_REGULAR_MODE = "LAUNCH_REQUIRES_REGULAR_MODE"
 
         /**
-         * The [BrowserMode] name an intent's tab must open in. Unlike [LAUNCH_REQUIRES_REGULAR_MODE], the intent is dropped when that mode is
-         * unavailable, so a tab meant for one mode never opens in the other.
+         * The [BrowserMode] name the intent's tab must open in. Unlike [LAUNCH_REQUIRES_REGULAR_MODE], the intent is dropped
+         * if that mode is unavailable.
          */
         const val LAUNCH_TARGET_MODE = "LAUNCH_TARGET_MODE"
         private const val IN_APP_NAVIGATION_EXTRA = "IN_APP_NAVIGATION_EXTRA"
@@ -2180,7 +2180,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
         if (viewModel.switchToMode(targetMode, source)) {
             pendingModeSwitch = PendingModeSwitch(targetMode, action, source)
         } else if (action is PendingAction.ProcessIntent && action.intent.getStringExtra(LAUNCH_TARGET_MODE) != null) {
-            // Switch rejected (e.g. Fire mode unavailable): an intent for a tab in a given mode never runs in the other mode.
+            // Switch rejected. An intent bound to a mode never runs in the other one.
             skipIntent()
         } else {
             // Switch rejected (e.g. Fire mode unavailable); run the action in the current mode.

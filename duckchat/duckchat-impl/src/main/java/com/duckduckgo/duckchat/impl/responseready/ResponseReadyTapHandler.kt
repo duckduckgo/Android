@@ -33,8 +33,8 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
- * Turns a tap on the response-ready notification into the intent that opens the chat, and reports the tap.
- * Opens the tab the response was left in if it still shows the chat, else the chat in a new tab, else the app when the chat is gone.
+ * Reports a tap on the response-ready notification and picks the intent to start: the tab the response was left in if it
+ * still shows the chat, else the chat in a new tab, else the app.
  */
 class ResponseReadyTapHandler @Inject constructor(
     @RegularMode private val regularTabRepository: TabRepository,
@@ -59,14 +59,14 @@ class ResponseReadyTapHandler @Inject constructor(
             BrowserMode.REGULAR -> regularTabRepository to regularChatStore
             BrowserMode.FIRE -> fireTabRepository to fireChatStore
         }
-        // Other tabs that show the chat aren't searched: returning to the chat in any tab already removes the notification.
+        // Only the response's tab is checked. Returning to the chat in any other tab already removes the notification.
         return withContext(dispatchers.io()) {
             val tab = tabId?.let { tabRepository.getTab(it) }?.takeUnless { it.deletable }
             when {
                 tab != null && tab.url?.toUri()?.toChatIdOrNull(duckChat) == chatId -> browserNav.openExistingTab(context, tab.tabId)
                 chatStore.getChatById(chatId) != null -> browserNav.openInNewTab(
                     context,
-                    // The variant without attribution, so a notification tap doesn't use up the address bar picker's pending attribution.
+                    // Without attribution, so the tap doesn't consume the address bar picker's pending attribution.
                     duckChat.buildChatUrlWithoutAttribution(chatId),
                     mode = browserMode,
                 )
