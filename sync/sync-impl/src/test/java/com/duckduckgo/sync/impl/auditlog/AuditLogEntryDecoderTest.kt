@@ -16,6 +16,7 @@
 
 package com.duckduckgo.sync.impl.auditlog
 
+import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.sync.impl.AccountInfoKeyUnavailableReason
 import com.duckduckgo.sync.impl.AccountInfoPrivateKeyProvider
 import com.duckduckgo.sync.impl.AccountInfoPrivateKeyResult
@@ -28,24 +29,31 @@ import com.duckduckgo.sync.impl.auditlog.AuditLogEntrySkipReason.UNKNOWN_VERSION
 import com.duckduckgo.sync.impl.auditlog.DecodedAuditLogEntry.Decoded
 import com.duckduckgo.sync.impl.auditlog.DecodedAuditLogEntry.Skipped
 import com.duckduckgo.sync.impl.crypto.SyncJweCrypto
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.time.Instant
 
 class AuditLogEntryDecoderTest {
 
+    @get:Rule
+    val coroutineTestRule = CoroutineTestRule()
+
     private val privateKeyProvider: AccountInfoPrivateKeyProvider = mock()
     private val syncJweCrypto: SyncJweCrypto = mock()
-    private val decoder = RealAuditLogEntryDecoder(privateKeyProvider, syncJweCrypto)
+    private val auditLogPixels: AuditLogPixels = mock()
+    private val decoder = RealAuditLogEntryDecoder(privateKeyProvider, syncJweCrypto, auditLogPixels, coroutineTestRule.testDispatcherProvider)
 
     @Test
-    fun whenLoginPayloadThenDecoded() {
+    fun whenLoginPayloadThenDecoded() = runTest {
         givenKeyAvailable()
         givenPayload("jwe-1", """{"type":"login","occurred_at":"2026-09-02T14:03:11Z","device":$DEVICE_A}""")
 
@@ -58,7 +66,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenLogoutPayloadThenDecodedWithActor() {
+    fun whenLogoutPayloadThenDecodedWithActor() = runTest {
         givenKeyAvailable()
         givenPayload("jwe-1", """{"type":"logout","occurred_at":"2026-09-02T14:03:11Z","device":$DEVICE_A,"actor":$DEVICE_B}""")
 
@@ -71,7 +79,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenDeviceInfoAddedPayloadThenDecoded() {
+    fun whenDeviceInfoAddedPayloadThenDecoded() = runTest {
         givenKeyAvailable()
         givenPayload("jwe-1", """{"type":"device_info_added","occurred_at":"2026-09-02T14:03:11Z","device":$DEVICE_A}""")
 
@@ -81,7 +89,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenVersionIsNumberThenDecoded() {
+    fun whenVersionIsNumberThenDecoded() = runTest {
         givenKeyAvailable()
         givenPayload("jwe-1", LOGIN_PAYLOAD)
 
@@ -91,7 +99,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenVersionIsUnknownThenSkippedWithoutDecrypting() {
+    fun whenVersionIsUnknownThenSkippedWithoutDecrypting() = runTest {
         givenKeyAvailable()
 
         val result = decodeEntries(listOf(entry("e1", rawVersion = "2"), entry("e2", rawVersion = null)))
@@ -101,7 +109,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenKeyUnavailableThenEveryReadableEntrySkippedAsKeyNotFound() {
+    fun whenKeyUnavailableThenEveryReadableEntrySkippedAsKeyNotFound() = runTest {
         whenever(privateKeyProvider.privateKey())
             .thenReturn(AccountInfoPrivateKeyResult.Unavailable(AccountInfoKeyUnavailableReason.NO_KEY_ON_SERVER))
 
@@ -117,7 +125,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenKeyFetchIsRateLimitedThenReasonReturnedSoCallerCanRetry() {
+    fun whenKeyFetchIsRateLimitedThenReasonReturnedSoCallerCanRetry() = runTest {
         whenever(privateKeyProvider.privateKey())
             .thenReturn(AccountInfoPrivateKeyResult.Unavailable(AccountInfoKeyUnavailableReason.RATE_LIMITED))
 
@@ -125,7 +133,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenKeyAvailableThenNoKeyUnavailableReason() {
+    fun whenKeyAvailableThenNoKeyUnavailableReason() = runTest {
         givenKeyAvailable()
         givenPayload("jwe-1", LOGIN_PAYLOAD)
 
@@ -133,7 +141,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenPayloadDoesNotDecryptThenSkipped() {
+    fun whenPayloadDoesNotDecryptThenSkipped() = runTest {
         givenKeyAvailable()
         whenever(syncJweCrypto.jweDecryptRsaOaep("jwe-1", PRIVATE_KEY)).thenThrow(RuntimeException("bad tag"))
 
@@ -141,7 +149,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenPayloadIsNotJsonThenSkipped() {
+    fun whenPayloadIsNotJsonThenSkipped() = runTest {
         givenKeyAvailable()
         givenPayload("jwe-1", "{ malformed")
 
@@ -149,7 +157,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenPayloadHasNoDeviceIdThenSkipped() {
+    fun whenPayloadHasNoDeviceIdThenSkipped() = runTest {
         givenKeyAvailable()
         givenPayload("jwe-1", """{"type":"login","occurred_at":"2026-09-02T14:03:11Z","device":{"name":"n"}}""")
 
@@ -157,7 +165,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenOccurredAtIsNotATimestampThenSkipped() {
+    fun whenOccurredAtIsNotATimestampThenSkipped() = runTest {
         givenKeyAvailable()
         givenPayload("jwe-1", """{"type":"login","occurred_at":"yesterday","device":$DEVICE_A}""")
 
@@ -165,7 +173,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenTypeIsUnknownThenSkipped() {
+    fun whenTypeIsUnknownThenSkipped() = runTest {
         givenKeyAvailable()
         givenPayload("jwe-1", """{"type":"password_changed","occurred_at":"2026-09-02T14:03:11Z","device":$DEVICE_A}""")
 
@@ -173,7 +181,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenMixedEntriesThenInputOrderKept() {
+    fun whenMixedEntriesThenInputOrderKept() = runTest {
         givenKeyAvailable()
         givenPayload("jwe-1", LOGIN_PAYLOAD)
         givenPayload("jwe-3", LOGIN_PAYLOAD)
@@ -184,7 +192,7 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenManyEntriesThenPrivateKeyFetchedOnce() {
+    fun whenManyEntriesThenPrivateKeyFetchedOnce() = runTest {
         givenKeyAvailable()
         givenPayload("jwe-1", LOGIN_PAYLOAD)
         givenPayload("jwe-2", LOGIN_PAYLOAD)
@@ -195,14 +203,86 @@ class AuditLogEntryDecoderTest {
     }
 
     @Test
-    fun whenNoEntryNeedsDecryptingThenPrivateKeyNotFetched() {
+    fun whenNoEntryNeedsDecryptingThenPrivateKeyNotFetched() = runTest {
         decoder.decode(listOf(entry("e1", rawVersion = "2")))
         decoder.decode(emptyList())
 
         verify(privateKeyProvider, never()).privateKey()
     }
 
-    private fun decodeEntries(entries: List<AuditLogEntry>) = decoder.decode(entries).entries
+    @Test
+    fun whenSeveralEntriesHaveUnknownVersionThenUnknownVersionPixelFiredOnce() = runTest {
+        decoder.decode(listOf(entry("e1", rawVersion = "2"), entry("e2", rawVersion = "3"), entry("e3", rawVersion = null)))
+
+        verify(auditLogPixels, times(1)).fireUnknownVersion()
+    }
+
+    @Test
+    fun whenSeveralPayloadsDoNotDecryptThenPayloadDecryptErrorPixelFiredOnce() = runTest {
+        givenKeyAvailable()
+        whenever(syncJweCrypto.jweDecryptRsaOaep("jwe-1", PRIVATE_KEY)).thenThrow(RuntimeException("bad tag"))
+        givenPayload("jwe-2", "{ malformed")
+        givenPayload("jwe-3", """{"type":"login","occurred_at":"yesterday","device":$DEVICE_A}""")
+
+        decoder.decode(listOf(entry("e1", payload = "jwe-1"), entry("e2", payload = "jwe-2"), entry("e3", payload = "jwe-3")))
+
+        verify(auditLogPixels, times(1)).fireUndecryptable(AuditLogUndecryptableReason.PAYLOAD_DECRYPT_ERROR)
+    }
+
+    @Test
+    fun whenKeyIsMissingThenKeyNotFoundPixelFiredOnce() = runTest {
+        whenever(privateKeyProvider.privateKey())
+            .thenReturn(AccountInfoPrivateKeyResult.Unavailable(AccountInfoKeyUnavailableReason.NO_WRAP_FOR_OUR_CREDENTIAL))
+
+        decoder.decode(listOf(entry("e1"), entry("e2")))
+
+        verify(auditLogPixels, times(1)).fireUndecryptable(AuditLogUndecryptableReason.KEY_NOT_FOUND)
+        verify(auditLogPixels, never()).fireFetchError(any())
+    }
+
+    @Test
+    fun whenKeysFetchFailsThenFetchErrorPixelFiredWithKeysStatusCode() = runTest {
+        whenever(privateKeyProvider.privateKey())
+            .thenReturn(AccountInfoPrivateKeyResult.Unavailable(AccountInfoKeyUnavailableReason.KEYS_FETCH_FAILED, statusCode = 503))
+
+        decoder.decode(listOf(entry("e1"), entry("e2")))
+
+        verify(auditLogPixels, times(1)).fireFetchError(503)
+        verify(auditLogPixels, never()).fireUndecryptable(any())
+    }
+
+    @Test
+    fun whenKeysFetchIsRateLimitedThenFetchErrorPixelFiredWithKeysStatusCode() = runTest {
+        whenever(privateKeyProvider.privateKey())
+            .thenReturn(AccountInfoPrivateKeyResult.Unavailable(AccountInfoKeyUnavailableReason.RATE_LIMITED, statusCode = 429))
+
+        decoder.decode(listOf(entry("e1")))
+
+        verify(auditLogPixels).fireFetchError(429)
+    }
+
+    @Test
+    fun whenKeysFetchGetsNoResponseThenFetchErrorPixelFiredWithoutStatusCode() = runTest {
+        whenever(privateKeyProvider.privateKey())
+            .thenReturn(AccountInfoPrivateKeyResult.Unavailable(AccountInfoKeyUnavailableReason.KEYS_FETCH_FAILED))
+
+        decoder.decode(listOf(entry("e1")))
+
+        verify(auditLogPixels).fireFetchError(null)
+    }
+
+    @Test
+    fun whenEveryEntryDecodesOrHasUnknownTypeThenNoPixel() = runTest {
+        givenKeyAvailable()
+        givenPayload("jwe-1", LOGIN_PAYLOAD)
+        givenPayload("jwe-2", """{"type":"password_changed","occurred_at":"2026-09-02T14:03:11Z","device":$DEVICE_A}""")
+
+        decoder.decode(listOf(entry("e1", payload = "jwe-1"), entry("e2", payload = "jwe-2")))
+
+        verifyNoInteractions(auditLogPixels)
+    }
+
+    private suspend fun decodeEntries(entries: List<AuditLogEntry>) = decoder.decode(entries).entries
 
     private fun givenKeyAvailable() {
         whenever(privateKeyProvider.privateKey()).thenReturn(AccountInfoPrivateKeyResult.Available(PRIVATE_KEY))

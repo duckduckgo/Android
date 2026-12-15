@@ -1,7 +1,7 @@
 {
   "name": "CriminalRegistry",
   "url": "criminalregistry.org",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "addedDatetime": 1792713600000,
   "optOutUrl": "https://criminalregistry.org/remove.php",
   "steps": [
@@ -101,5 +101,5 @@
     "maintenanceScan": 120,
     "maxAttempts": -1
   },
-  "removedAt": null
+  "removedAt": 1796212838035
 }

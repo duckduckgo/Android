@@ -29,4 +29,7 @@
     <string name="crashpad_upload_plugin_subtitle">Marks all pending minidumps for immediate upload by the handler</string>
     <string name="trigger_anr_plugin_title">Trigger ANR</string>
     <string name="trigger_anr_plugin_subtitle">Block the main thread for 10 seconds to trigger an ANR</string>
+    <string name="copy_crash_anr_history">Copy all crash &amp; ANR history</string>
+    <string name="crash_anr_history_copied">Crash &amp; ANR history copied</string>
+    <string name="crash_anr_history_too_large">Crash &amp; ANR history is too large to copy</string>
 </resources>

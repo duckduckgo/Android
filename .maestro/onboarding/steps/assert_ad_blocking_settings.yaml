@@ -1,0 +1,18 @@
+appId: com.duckduckgo.mobile.android
+---
+# Opens Ad Blocking settings from the browser, checks the YouTube ad blocking switch, then returns to the browser.
+# ENABLED: true | false
+- runFlow: leave_native_input.yaml
+- runFlow: ../../shared/browser_screen/click_on_menu_button.yaml
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Ad Blocking"
+    direction: DOWN
+- tapOn: "Ad Blocking"
+- runFlow:
+    file: assert_settings_switch.yaml
+    env:
+      ROW_ID: "blockAdsToggle"
+      CHECKED: ${ENABLED}
+- back
+- back

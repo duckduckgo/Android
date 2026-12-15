@@ -18,8 +18,6 @@ package com.duckduckgo.sync.impl.ui.pairing.process
 
 import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
-import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.sync.impl.AccountErrorCodes.ALREADY_SIGNED_IN
 import com.duckduckgo.sync.impl.AccountErrorCodes.LOGIN_FAILED
 import com.duckduckgo.sync.impl.AccountInfo
@@ -37,7 +35,6 @@ import com.duckduckgo.sync.impl.SyncAccountRepository
 import com.duckduckgo.sync.impl.SyncAuthCode
 import com.duckduckgo.sync.impl.SyncCodeDispatcher
 import com.duckduckgo.sync.impl.SyncCodeType
-import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.autorestore.RestorePayload
 import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
@@ -50,7 +47,6 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPath
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
 import com.duckduckgo.sync.impl.ui.devices.ParcelableDevice
 import com.duckduckgo.sync.impl.ui.pairing.SyncPairingResult
 import com.duckduckgo.sync.impl.ui.pairing.exchangeV2AlreadyPairedError
@@ -61,6 +57,7 @@ import com.duckduckgo.sync.impl.ui.pairing.process.ProcessSyncCodeViewModel.Comm
 import com.duckduckgo.sync.impl.ui.pairing.process.ProcessSyncCodeViewModel.Command.ShowV1Error
 import com.duckduckgo.sync.impl.ui.pairing.process.ProcessSyncCodeViewModel.Command.ShowV2Error
 import com.duckduckgo.sync.impl.ui.pairing.process.ProcessSyncCodeViewModel.DialogType
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
@@ -96,25 +93,25 @@ class ProcessSyncCodeViewModelTest {
     private val thisParcelableDevice = ParcelableDevice.fromConnectedDevice(thisDevice)
 
     private val accountRepository = mock<SyncAccountRepository>()
+    private val setupEvent = mock<SyncSetupWideEvent>()
     private val codeDispatcher = mock<SyncCodeDispatcher>()
     private val syncPixels = mock<SyncPixels>()
     private val syncAutoRestoreManager = mock<SyncAutoRestoreManager>()
     private val switchedAccountDetector = mock<SwitchedAccountDetector>()
-    private val syncFeature = FakeFeatureToggleFactory.create(SyncFeature::class.java)
 
     private var accountInfo = AccountInfo()
 
     private fun createTestee(
         codeSource: SyncCodeSource = SyncCodeSource.Scanned("sync-url", SyncEntryPoint.SYNC_NEW_ACCOUNT),
-        launchSource: SyncLaunchSource = SyncLaunchSource.Other,
+        launchSource: String = "other",
     ): ProcessSyncCodeViewModel {
         whenever(accountRepository.getAccountInfo()).thenReturn(accountInfo)
         return ProcessSyncCodeViewModel(
+            setupEvent = setupEvent,
             codeSource = codeSource,
             launchSource = launchSource,
             accountRepository = accountRepository,
             codeDispatcher = codeDispatcher,
-            syncFeature = syncFeature,
             syncPixels = syncPixels,
             syncAutoRestoreManager = syncAutoRestoreManager,
             switchedAccountDetector = switchedAccountDetector,
@@ -149,6 +146,31 @@ class ProcessSyncCodeViewModelTest {
             expectNoEvents()
 
             cancel()
+        }
+    }
+
+    @Test
+    fun `login and missing device callbacks preserve their timing for every entry point`() = runTest {
+        givenLegacyCode(recoveryAuthCode)
+        givenProcessCodeSucceeds()
+
+        for (entryPoint in SyncEntryPoint.entries) {
+            org.mockito.kotlin.clearInvocations(setupEvent)
+            val testee = createTestee(codeSource = SyncCodeSource.Scanned("sync-url", entryPoint))
+
+            testee.commands.test {
+                assertIs<RunAcknowledgmentAnimation>(awaitItem())
+                verify(setupEvent).onUnifiedLoginSucceeded(entryPoint)
+                verify(setupEvent, never()).onUnifiedConnectedDeviceMissing(any())
+                expectNoEvents()
+
+                testee.onAnimationComplete()
+                assertEquals(SetPairingResult(SyncPairingResult.Failure), awaitItem())
+                assertIs<Close>(awaitItem())
+                verify(setupEvent).onUnifiedConnectedDeviceMissing(entryPoint)
+
+                cancel()
+            }
         }
     }
 
@@ -280,8 +302,7 @@ class ProcessSyncCodeViewModelTest {
     }
 
     @Test
-    fun `when processing fails on an already signed in device and seamless switching is enabled then the user is asked to switch`() = runTest {
-        givenSeamlessAccountSwitching(enabled = true)
+    fun `when processing fails on an already signed in device then the user is asked to switch`() = runTest {
         givenLegacyCode(recoveryAuthCode)
         whenever(accountRepository.processCode(any(), anyOrNull())).thenReturn(Result.Error(code = ALREADY_SIGNED_IN.code, reason = "boom"))
 
@@ -297,28 +318,7 @@ class ProcessSyncCodeViewModelTest {
     }
 
     @Test
-    fun `when processing fails on an already signed in device and seamless switching is disabled then an error is shown`() = runTest {
-        givenSeamlessAccountSwitching(enabled = false)
-        givenLegacyCode(recoveryAuthCode)
-        whenever(accountRepository.processCode(any(), anyOrNull())).thenReturn(Result.Error(code = ALREADY_SIGNED_IN.code, reason = "boom"))
-
-        val testee = createTestee()
-
-        testee.commands.test {
-            assertIs<RunAcknowledgmentAnimation>(awaitItem())
-
-            val command = awaitItem()
-            assertIs<ShowV1Error>(command)
-            assertEquals(R.string.sync_login_authenticated_device_error, command.content.message)
-            assertEquals("boom", command.content.reason)
-
-            cancel()
-        }
-    }
-
-    @Test
-    fun `when polling fails on an already signed in device and seamless switching is enabled then the user is asked to switch`() = runTest {
-        givenSeamlessAccountSwitching(enabled = true)
+    fun `when polling fails on an already signed in device then the user is asked to switch`() = runTest {
         givenLegacyCode(exchangeAuthCode)
         givenProcessCodeSucceeds()
         whenever(accountRepository.pollForRecoveryCodeAndLogin())
@@ -854,7 +854,7 @@ class ProcessSyncCodeViewModelTest {
             cancel()
         }
         verify(syncPixels).fireLoginPixel()
-        verify(syncPixels).fireSyncSetupFinishedSuccessfully(SYNC_CONNECT, SyncLaunchSource.Other, null, null, null)
+        verify(syncPixels).fireSyncSetupFinishedSuccessfully(SYNC_CONNECT, "other", null, null, null)
     }
 
     @Test
@@ -1022,7 +1022,6 @@ class ProcessSyncCodeViewModelTest {
 
     @Test
     fun `when the user is asked to switch accounts then the ask to switch pixel is fired`() = runTest {
-        givenSeamlessAccountSwitching(enabled = true)
         givenLegacyCode(recoveryAuthCode)
         whenever(accountRepository.processCode(any(), anyOrNull())).thenReturn(Result.Error(code = ALREADY_SIGNED_IN.code, reason = "boom"))
 
@@ -1077,6 +1076,7 @@ class ProcessSyncCodeViewModelTest {
             cancel()
         }
         verify(syncPixels).fireUserCancelledSwitchingAccount()
+        verify(setupEvent).onUnifiedAccountSwitchDeclined()
     }
 
     private fun givenProcessCodeSucceeds() {
@@ -1089,10 +1089,6 @@ class ProcessSyncCodeViewModelTest {
 
     private fun givenLegacyCode(authCode: SyncAuthCode) {
         whenever(codeDispatcher.route(any())).thenReturn(RouteDecision.Legacy(authCode))
-    }
-
-    private fun givenSeamlessAccountSwitching(enabled: Boolean) {
-        syncFeature.seamlessAccountSwitching().setRawStoredState(State(enabled))
     }
 
     private fun givenV2Outcomes(vararg outcomes: DispatchOutcome) {

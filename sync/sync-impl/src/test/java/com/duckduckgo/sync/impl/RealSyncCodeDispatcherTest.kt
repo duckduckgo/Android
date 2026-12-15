@@ -16,11 +16,8 @@
 
 package com.duckduckgo.sync.impl
 
-import android.annotation.SuppressLint
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
-import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.sync.impl.AccountErrorCodes.ALREADY_SIGNED_IN
 import com.duckduckgo.sync.impl.AccountErrorCodes.LOGIN_FAILED
 import com.duckduckgo.sync.impl.AccountErrorCodes.NEGOTIATION_ABORTED
@@ -43,10 +40,14 @@ import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2Runner
 import com.duckduckgo.sync.impl.exchange.v2.ExchangeV2State
 import com.duckduckgo.sync.impl.exchange.v2.LocalTrigger
 import com.duckduckgo.sync.impl.exchange.v2.PairingRole
+import com.duckduckgo.sync.impl.exchange.v2.RealExchangeV2QrCode
 import com.duckduckgo.sync.impl.exchange.v2.SessionErrorKind
+import com.duckduckgo.sync.impl.exchange.v2.SessionToken
 import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPath
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filter
@@ -70,11 +71,9 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
-@SuppressLint("DenyListedApi")
 @RunWith(AndroidJUnit4::class)
 class RealSyncCodeDispatcherTest {
 
-    private val syncFeature = FakeFeatureToggleFactory.create(SyncFeature::class.java)
     private val syncAccountRepository: SyncAccountRepository = mock()
     private val qrCode: ExchangeV2QrCode = mock()
 
@@ -89,70 +88,15 @@ class RealSyncCodeDispatcherTest {
         whenever(it.protocolVersion).thenReturn(ExchangeProtocolVersion.V2_0)
     }
 
+    private val setupEvent = mock<SyncSetupWideEvent>()
     private val dispatcher = RealSyncCodeDispatcher(
-        syncFeature = syncFeature,
         syncAccountRepository = syncAccountRepository,
         qrCode = qrCode,
         runner = runner,
+        setupEvent = setupEvent,
     )
 
-    private fun configureFeatureFlag(canUseV2Code: Boolean) {
-        syncFeature.canUseV2ConnectFlow().setRawStoredState(Toggle.State(enable = canUseV2Code))
-    }
-
-    @Test fun `v2 flag off - returns Legacy with whatever parseSyncAuthCode returned, and never touches qrCode parse`() {
-        configureFeatureFlag(canUseV2Code = false)
-        val expectedAuthCode = SyncAuthCode.Recovery(RecoveryCode(primaryKey = "pk", userId = "u"))
-        whenever(syncAccountRepository.parseSyncAuthCode("the-code")).thenReturn(expectedAuthCode)
-
-        val decision = dispatcher.route("the-code") as RouteDecision.Legacy
-
-        assertSame(expectedAuthCode, decision.authCode)
-        verify(qrCode, never()).parse(any())
-    }
-
-    @Test fun `v2 flag off - v1 Connect codes return Legacy(Connect) unchanged`() {
-        configureFeatureFlag(canUseV2Code = false)
-        val connect = SyncAuthCode.Connect(mock())
-        whenever(syncAccountRepository.parseSyncAuthCode(any())).thenReturn(connect)
-
-        val decision = dispatcher.route("connect-shape-code") as RouteDecision.Legacy
-
-        assertSame(connect, decision.authCode)
-    }
-
-    @Test fun `v2 flag off - v1 Exchange codes return Legacy(Exchange) unchanged`() {
-        configureFeatureFlag(canUseV2Code = false)
-        val exchange = SyncAuthCode.Exchange(mock())
-        whenever(syncAccountRepository.parseSyncAuthCode(any())).thenReturn(exchange)
-
-        val decision = dispatcher.route("exchange-shape-code") as RouteDecision.Legacy
-
-        assertSame(exchange, decision.authCode)
-    }
-
-    @Test fun `v2 flag off - Unknown codes still bubble back as Legacy(Unknown)`() {
-        configureFeatureFlag(canUseV2Code = false)
-        val unknown = SyncAuthCode.Unknown("garbage")
-        whenever(syncAccountRepository.parseSyncAuthCode(any())).thenReturn(unknown)
-
-        val decision = dispatcher.route("garbage") as RouteDecision.Legacy
-
-        assertSame(unknown, decision.authCode)
-    }
-
-    @Test fun `v2 flag off - even a v2-shaped code is routed via legacy parseSyncAuthCode (no v2 parser touched)`() {
-        configureFeatureFlag(canUseV2Code = false)
-        whenever(syncAccountRepository.parseSyncAuthCode(any())).thenReturn(SyncAuthCode.Unknown("v2-shaped-input"))
-
-        dispatcher.route("https://duckduckgo.com/sync/pairing/#&code2=anything")
-
-        verify(qrCode, never()).parse(any())
-        verify(syncAccountRepository).parseSyncAuthCode("https://duckduckgo.com/sync/pairing/#&code2=anything")
-    }
-
-    @Test fun `v2 flag on but v2 parser returns LinkingV1 - falls back to legacy stack`() {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 parser returns LinkingV1 - falls back to legacy stack`() {
         whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.LinkingV1)
         val connect = SyncAuthCode.Connect(mock())
         whenever(syncAccountRepository.parseSyncAuthCode(any())).thenReturn(connect)
@@ -162,8 +106,7 @@ class RealSyncCodeDispatcherTest {
         assertSame(connect, decision.authCode)
     }
 
-    @Test fun `v2 flag on but v2 parser returns Unknown - falls back to legacy stack`() {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 parser returns Unknown - falls back to legacy stack`() {
         whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.Unknown)
         val recovery = SyncAuthCode.Recovery(RecoveryCode(primaryKey = "pk", userId = "u"))
         whenever(syncAccountRepository.parseSyncAuthCode(any())).thenReturn(recovery)
@@ -173,8 +116,19 @@ class RealSyncCodeDispatcherTest {
         assertSame(recovery, decision.authCode)
     }
 
-    @Test fun `v2 flag on, v2 LinkingV2 - returns V2InProgress and does NOT call parseSyncAuthCode`() {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `newer major linking code is rejected at entry before a session is started`() {
+        val rawCode = """{"version":"3","channel_id":"channel","public_key":"key"}"""
+        val encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(rawCode.toByteArray())
+        val url = "https://duckduckgo.com/sync/pairing/#&code2=$encoded"
+        val unknown = SyncAuthCode.Unknown(url)
+        whenever(syncAccountRepository.parseSyncAuthCode(url)).thenReturn(unknown)
+        val dispatcher = RealSyncCodeDispatcher(syncAccountRepository, RealExchangeV2QrCode(), runner, setupEvent)
+
+        assertEquals(RouteDecision.Legacy(unknown), dispatcher.route(url))
+        verify(runner, never()).startScan(any())
+    }
+
+    @Test fun `v2 LinkingV2 - returns V2InProgress and does NOT call parseSyncAuthCode`() {
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(channelId = "c", publicKey = "k", version = ExchangeProtocolVersion.V2_0),
         )
@@ -197,14 +151,13 @@ class RealSyncCodeDispatcherTest {
         assertTrue(dispatcher.isV2ExchangeUnderway())
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode cid=ddg - flow emits LoggedIn after processCode succeeds`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 RecoveryCode cid=ddg - flow emits LoggedIn after processCode succeeds`() = runTest {
         val rawJson = JSONObject().apply {
             put("user_id", "u-1")
             put("secret", "s-1")
             put("cid", "ddg")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
         whenever(syncAccountRepository.processCode(any(), anyOrNull())).thenReturn(Result.Success(true))
 
         val decision = dispatcher.route("any") as RouteDecision.V2InProgress
@@ -215,9 +168,8 @@ class RealSyncCodeDispatcherTest {
         assertEquals(DispatchOutcome.LoggedIn(SetupPath.RECOVERY), outcomes.single())
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode cid=ddg - base64url secret is normalised to standard base64 for v1 login`() = runTest {
+    @Test fun `v2 RecoveryCode cid=ddg - base64url secret is normalised to standard base64 for v1 login`() = runTest {
         // Spec 1214802412121967: the v2 wire `secret` is base64url; v1 login decodes as standard base64.
-        configureFeatureFlag(canUseV2Code = true)
         val base64urlSecret = "rUzlGqLLlbonAC_zIeh1nrCmuDsDAn6UooUUDz-6x3o"
         val expectedBytes = java.util.Base64.getUrlDecoder().decode(base64urlSecret)
         val rawJson = JSONObject().apply {
@@ -225,7 +177,7 @@ class RealSyncCodeDispatcherTest {
             put("secret", base64urlSecret)
             put("cid", "ddg")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
         whenever(syncAccountRepository.processCode(any(), anyOrNull())).thenReturn(Result.Success(true))
 
         (dispatcher.route("any") as RouteDecision.V2InProgress).outcomes.toList()
@@ -238,13 +190,12 @@ class RealSyncCodeDispatcherTest {
         assertArrayEquals(expectedBytes, java.util.Base64.getDecoder().decode(primaryKey))
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode cid=ddg with missing user_id - emits Failed without calling processCode`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 RecoveryCode cid=ddg with missing user_id - emits Failed without calling processCode`() = runTest {
         val rawJson = JSONObject().apply {
             put("secret", "s-1")
             put("cid", "ddg")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
 
         val decision = dispatcher.route("any") as RouteDecision.V2InProgress
         val outcome = decision.outcomes.first()
@@ -253,14 +204,13 @@ class RealSyncCodeDispatcherTest {
         verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode cid=3party - flow calls joinAccountFromThirdPartyRecoveryCode`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 RecoveryCode cid=3party - flow calls joinAccountFromThirdPartyRecoveryCode`() = runTest {
         val rawJson = JSONObject().apply {
             put("user_id", "u-3p")
             put("secret", "s-3p")
             put("cid", "3party")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
         whenever(syncAccountRepository.joinAccountFromThirdPartyRecoveryCode(any())).thenReturn(Result.Success(true))
 
         val decision = dispatcher.route("any") as RouteDecision.V2InProgress
@@ -271,8 +221,117 @@ class RealSyncCodeDispatcherTest {
         verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode cid=3party - re-encoded code is canonical JSON without escaped slashes`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `direct recovery code with newer major is rejected before login`() = runTest {
+        val dispatcher = RealSyncCodeDispatcher(syncAccountRepository, RealExchangeV2QrCode(), runner, setupEvent)
+        for (cid in listOf("ddg", "3party")) {
+            val payload = """{"recovery":{"user_id":"user","secret":"c2VjcmV0","cid":"$cid","v":"3.0"}}"""
+            val encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(payload.toByteArray())
+
+            val outcome = (dispatcher.route(encoded) as RouteDecision.V2InProgress).outcomes.toList().single() as DispatchOutcome.Failed
+
+            assertEquals(SetupCancellationReason.CODE_REJECTED, outcome.cancellationReason)
+            assertEquals(SetupPath.RECOVERY, outcome.path)
+        }
+        verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
+        verify(syncAccountRepository, never()).joinAccountFromThirdPartyRecoveryCode(any())
+        verify(runner, never()).startScan(any())
+        verify(setupEvent, never()).onUnifiedSyncPreparationStarted()
+    }
+
+    @Test fun `direct recovery code with missing or blank required fields is rejected before login`() = runTest {
+        for (cid in listOf("ddg", "3party")) {
+            for (field in listOf("user_id", "secret")) {
+                for (invalidValue in listOf(null, JSONObject.NULL, "", " \t", 42, true, JSONObject(), org.json.JSONArray())) {
+                    val rawJson = JSONObject().apply {
+                        put("user_id", "user")
+                        put("secret", "c2VjcmV0")
+                        put("cid", cid)
+                        put(field, invalidValue)
+                    }
+                    whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
+
+                    val outcome = (dispatcher.route("code") as RouteDecision.V2InProgress).outcomes.toList().single() as DispatchOutcome.Failed
+
+                    assertEquals(SetupCancellationReason.CODE_REJECTED, outcome.cancellationReason)
+                }
+            }
+        }
+        verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
+        verify(syncAccountRepository, never()).joinAccountFromThirdPartyRecoveryCode(any())
+        verify(setupEvent, never()).onUnifiedSyncPreparationStarted()
+    }
+
+    @Test fun `valid direct recovery records preparation immediately before login`() = runTest {
+        for (cid in listOf("ddg", "3party")) {
+            val rawJson = JSONObject().apply {
+                put("user_id", "user")
+                put("secret", "c2VjcmV0")
+                put("cid", cid)
+            }
+            whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
+            whenever(syncAccountRepository.processCode(any(), anyOrNull())).thenAnswer {
+                org.mockito.kotlin.verify(setupEvent).onUnifiedSyncPreparationStarted()
+                Result.Success(true)
+            }
+            whenever(syncAccountRepository.joinAccountFromThirdPartyRecoveryCode(any())).thenAnswer {
+                org.mockito.kotlin.verify(setupEvent).onUnifiedSyncPreparationStarted()
+                Result.Success(true)
+            }
+
+            val outcome = (dispatcher.route("code") as RouteDecision.V2InProgress).outcomes.toList().single()
+
+            assertEquals(DispatchOutcome.LoggedIn(SetupPath.RECOVERY), outcome)
+            org.mockito.kotlin.clearInvocations(setupEvent)
+        }
+    }
+
+    @Test fun `direct recovery version and credential type must be strings when present`() = runTest {
+        for (field in listOf("v", "cid")) {
+            for (invalidValue in listOf(JSONObject.NULL, 2, 2.0, true, JSONObject(), org.json.JSONArray())) {
+                val rawJson = JSONObject().apply {
+                    put("user_id", "user")
+                    put("secret", "c2VjcmV0")
+                    put("cid", "ddg")
+                    put("v", "2.0")
+                    put(field, invalidValue)
+                }
+                whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
+
+                val outcome = (dispatcher.route("code") as RouteDecision.V2InProgress).outcomes.toList().single() as DispatchOutcome.Failed
+
+                assertEquals(SetupCancellationReason.CODE_REJECTED, outcome.cancellationReason)
+            }
+        }
+        verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
+        verify(syncAccountRepository, never()).joinAccountFromThirdPartyRecoveryCode(any())
+        verify(setupEvent, never()).onUnifiedSyncPreparationStarted()
+    }
+
+    @Test fun `direct recovery code accepts missing version and all supported major two versions`() = runTest {
+        val dispatcher = RealSyncCodeDispatcher(syncAccountRepository, RealExchangeV2QrCode(), runner, setupEvent)
+        whenever(syncAccountRepository.processCode(any(), anyOrNull())).thenReturn(Result.Success(true))
+        whenever(syncAccountRepository.joinAccountFromThirdPartyRecoveryCode(any())).thenReturn(Result.Success(true))
+        for (cid in listOf("ddg", "3party")) {
+            for (version in listOf(null, "2", "2.0", "2.1", "2.99")) {
+                val recovery = JSONObject().apply {
+                    put("user_id", "user")
+                    put("secret", "c2VjcmV0")
+                    put("cid", cid)
+                    put("v", version)
+                }
+                val payload = JSONObject().put("recovery", recovery).toString()
+                val encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(payload.toByteArray())
+
+                val outcome = (dispatcher.route(encoded) as RouteDecision.V2InProgress).outcomes.toList().single()
+
+                assertEquals(DispatchOutcome.LoggedIn(SetupPath.RECOVERY), outcome)
+            }
+        }
+        verify(syncAccountRepository, org.mockito.kotlin.times(5)).processCode(any(), anyOrNull())
+        verify(syncAccountRepository, org.mockito.kotlin.times(5)).joinAccountFromThirdPartyRecoveryCode(any())
+    }
+
+    @Test fun `v2 RecoveryCode cid=3party - re-encoded code is canonical JSON without escaped slashes`() = runTest {
         val secretWithSlashes = "apZ+7PAe89rDhuG4DRyi/M3zU2/D5DZNdRsR3RM6Ujw="
         val rawJson = JSONObject().apply {
             put("user_id", "u-3p")
@@ -280,7 +339,7 @@ class RealSyncCodeDispatcherTest {
             put("cid", "3party")
             put("v", "2.0")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
         whenever(syncAccountRepository.joinAccountFromThirdPartyRecoveryCode(any())).thenReturn(Result.Success(true))
 
         (dispatcher.route("any") as RouteDecision.V2InProgress).outcomes.toList()
@@ -293,18 +352,17 @@ class RealSyncCodeDispatcherTest {
         assertEquals(secretWithSlashes, recovery.getString("secret"))
         assertEquals("u-3p", recovery.getString("user_id"))
         assertEquals("3party", recovery.getString("cid"))
-        assertEquals("2.0", recovery.getString("v"))
+        assertEquals("2", recovery.getString("v"))
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode cid=ddg - ALREADY_SIGNED_IN triggers logoutAndJoinNewAccount and emits LoggedIn`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 RecoveryCode cid=ddg - ALREADY_SIGNED_IN triggers logoutAndJoinNewAccount and emits LoggedIn`() = runTest {
         val base64urlSecret = "rUzlGqLLlbonAC_zIeh1nrCmuDsDAn6UooUUDz-6x3o"
         val rawJson = JSONObject().apply {
             put("user_id", "u-other")
             put("secret", base64urlSecret)
             put("cid", "ddg")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
         whenever(syncAccountRepository.processCode(any(), anyOrNull())).thenReturn(
             Result.Error(
                 code = ALREADY_SIGNED_IN.code,
@@ -328,15 +386,14 @@ class RealSyncCodeDispatcherTest {
         assertEquals("u-other", recovery.getString("user_id"))
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode cid=ddg - account-switch code is canonical v1 JSON without escaped slashes`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 RecoveryCode cid=ddg - account-switch code is canonical v1 JSON without escaped slashes`() = runTest {
         val secretWithSlashes = "apZ+7PAe89rDhuG4DRyi/M3zU2/D5DZNdRsR3RM6Ujw="
         val rawJson = JSONObject().apply {
             put("user_id", "u-other")
             put("secret", secretWithSlashes)
             put("cid", "ddg")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
         whenever(syncAccountRepository.processCode(any(), anyOrNull())).thenReturn(
             Result.Error(
                 code = ALREADY_SIGNED_IN.code,
@@ -356,14 +413,13 @@ class RealSyncCodeDispatcherTest {
         assertEquals("u-other", recovery.getString("user_id"))
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode cid=ddg - ALREADY_SIGNED_IN then logoutAndJoinNewAccount failure surfaces as Failed`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 RecoveryCode cid=ddg - ALREADY_SIGNED_IN then logoutAndJoinNewAccount failure surfaces as Failed`() = runTest {
         val rawJson = JSONObject().apply {
             put("user_id", "u-other")
             put("secret", "s-other")
             put("cid", "ddg")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
         whenever(syncAccountRepository.processCode(any(), anyOrNull())).thenReturn(
             Result.Error(
                 code = ALREADY_SIGNED_IN.code,
@@ -382,14 +438,13 @@ class RealSyncCodeDispatcherTest {
         )
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode cid=3party - ALREADY_SIGNED_IN does NOT trigger transparent switch (fails as Failed)`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 RecoveryCode cid=3party - ALREADY_SIGNED_IN does NOT trigger transparent switch (fails as Failed)`() = runTest {
         val rawJson = JSONObject().apply {
             put("user_id", "u-3p")
             put("secret", "s-3p")
             put("cid", "3party")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
         whenever(syncAccountRepository.joinAccountFromThirdPartyRecoveryCode(any())).thenReturn(
             Result.Error(
                 code = ALREADY_SIGNED_IN.code,
@@ -404,20 +459,20 @@ class RealSyncCodeDispatcherTest {
                 "Already signed in",
                 ALREADY_SIGNED_IN.code,
                 path = SetupPath.RECOVERY,
+                cancellationReason = SetupCancellationReason.ACCOUNT_SWITCH_BLOCKED,
             ),
             outcome,
         )
         verify(syncAccountRepository, never()).logoutAndJoinNewAccount(any())
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode cid=ddg - non-ALREADY_SIGNED_IN error still becomes Failed`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 RecoveryCode cid=ddg - non-ALREADY_SIGNED_IN error still becomes Failed`() = runTest {
         val rawJson = JSONObject().apply {
             put("user_id", "u")
             put("secret", "AQID") // valid base64 so decoding succeeds and processCode is reached
             put("cid", "ddg")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
         whenever(syncAccountRepository.processCode(any(), anyOrNull())).thenReturn(
             Result.Error(code = -1, reason = "Some other error"),
         )
@@ -427,14 +482,13 @@ class RealSyncCodeDispatcherTest {
         assertEquals(DispatchOutcome.Failed("Some other error", path = SetupPath.RECOVERY), outcome)
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode cid=3party - repository error becomes Failed with reason preserved`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 RecoveryCode cid=3party - repository error becomes Failed with reason preserved`() = runTest {
         val rawJson = JSONObject().apply {
             put("user_id", "u-3p")
             put("secret", "s-3p")
             put("cid", "3party")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
         whenever(syncAccountRepository.joinAccountFromThirdPartyRecoveryCode(any())).thenReturn(
             Result.Error(reason = "BE rejected"),
         )
@@ -444,23 +498,23 @@ class RealSyncCodeDispatcherTest {
         assertEquals(DispatchOutcome.Failed("BE rejected", path = SetupPath.RECOVERY), outcome)
     }
 
-    @Test fun `v2 flag on, v2 RecoveryCode with unknown cid - emits Failed with the cid in the reason`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `v2 RecoveryCode with unknown cid - emits Failed with the cid in the reason`() = runTest {
         val rawJson = JSONObject().apply {
             put("user_id", "u")
             put("secret", "s")
             put("cid", "future-credential")
         }
-        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.RecoveryCode(rawJson))
+        whenever(qrCode.parse(any())).thenReturn(parseRecoveryCode(rawJson))
 
         val outcome = (dispatcher.route("any") as RouteDecision.V2InProgress).outcomes.first()
 
         assertTrue("expected Failed, got $outcome", outcome is DispatchOutcome.Failed)
         assertTrue((outcome as DispatchOutcome.Failed).reason.contains("future-credential"))
+        assertEquals(SetupCancellationReason.CODE_REJECTED, outcome.cancellationReason)
     }
 
     @Test fun `Legacy path - dispatcher never invokes processCode (caller owns that)`() = runTest {
-        configureFeatureFlag(canUseV2Code = false)
+        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.LinkingV1)
         whenever(syncAccountRepository.parseSyncAuthCode(any())).thenReturn(SyncAuthCode.Recovery(mock()))
 
         dispatcher.route("any")
@@ -470,7 +524,7 @@ class RealSyncCodeDispatcherTest {
     }
 
     @Test fun `Legacy path - dispatcher does not start the v2 runner`() {
-        configureFeatureFlag(canUseV2Code = false)
+        whenever(qrCode.parse(any())).thenReturn(ExchangeV2CodeParseResult.LinkingV1)
         whenever(syncAccountRepository.parseSyncAuthCode(any())).thenReturn(SyncAuthCode.Unknown("x"))
 
         dispatcher.route("any")
@@ -478,8 +532,7 @@ class RealSyncCodeDispatcherTest {
         verify(runner, never()).startScan(any())
     }
 
-    @Test fun `v2 flag on, LinkingV2 - ignores stale terminal events from prior sessions in the replay cache`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `LinkingV2 - ignores stale terminal events from prior sessions in the replay cache`() = runTest {
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(channelId = "c", publicKey = "k", version = ExchangeProtocolVersion.V2_0),
         )
@@ -507,8 +560,7 @@ class RealSyncCodeDispatcherTest {
         verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
     }
 
-    @Test fun `v2 flag on, LinkingV2 - runner_startScan deferred until Flow is collected (cold)`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `LinkingV2 - runner_startScan deferred until Flow is collected (cold)`() = runTest {
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(channelId = "c", publicKey = "k", version = ExchangeProtocolVersion.V2_0),
         )
@@ -521,9 +573,8 @@ class RealSyncCodeDispatcherTest {
         verify(runner).startScan(eq("v2-url"))
     }
 
-    @Test fun `v2 flag on, LinkingV2 exchange - base64url recovery secret is normalised to standard base64 for v1 login`() = runTest {
+    @Test fun `LinkingV2 exchange - base64url recovery secret is normalised to standard base64 for v1 login`() = runTest {
         // Spec 1214802412121967: the v2 wire `secret` is base64url; v1 login decodes as standard base64.
-        configureFeatureFlag(canUseV2Code = true)
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(channelId = "c", publicKey = "k", version = ExchangeProtocolVersion.V2_0),
         )
@@ -771,7 +822,6 @@ class RealSyncCodeDispatcherTest {
     }
 
     @Test fun `Scanner maps a version-too-new SessionError to UpgradeRequired`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(channelId = "c", publicKey = "k", version = ExchangeProtocolVersion.V2_0),
         )
@@ -789,7 +839,6 @@ class RealSyncCodeDispatcherTest {
     }
 
     @Test fun `Scanner - Host_Aborted with UserDeniedHost maps to Failed PAIRING_CANCELLED`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(channelId = "c", publicKey = "k", version = ExchangeProtocolVersion.V2_0),
         )
@@ -811,7 +860,6 @@ class RealSyncCodeDispatcherTest {
     }
 
     @Test fun `Scanner - Host_Aborted with HostUnavailable maps to Failed PAIRING_UNAVAILABLE`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(channelId = "c", publicKey = "k", version = ExchangeProtocolVersion.V2_0),
         )
@@ -1133,6 +1181,7 @@ class RealSyncCodeDispatcherTest {
                 DispatchOutcome.Failed(
                     "peer_left(cancelled)",
                     PAIRING_REJECTED.code,
+                    cancellationReason = SetupCancellationReason.PEER_LEFT,
                     path = SetupPath.PAIRING,
                     myRole = SetupRole.JOINER,
                 ),
@@ -1155,6 +1204,7 @@ class RealSyncCodeDispatcherTest {
                 DispatchOutcome.Failed(
                     "peer_left(error)",
                     PAIRING_FAILED.code,
+                    cancellationReason = SetupCancellationReason.PEER_LEFT,
                     path = SetupPath.PAIRING,
                     myRole = SetupRole.HOST,
                 ),
@@ -1177,6 +1227,7 @@ class RealSyncCodeDispatcherTest {
                 DispatchOutcome.Failed(
                     "peer_left(future_reason)",
                     PAIRING_FAILED.code,
+                    cancellationReason = SetupCancellationReason.PEER_LEFT,
                     path = SetupPath.PAIRING,
                     myRole = SetupRole.HOST,
                 ),
@@ -1224,7 +1275,12 @@ class RealSyncCodeDispatcherTest {
                 ),
             )
             assertEquals(
-                DispatchOutcome.Failed("peer_left(cancelled)", PAIRING_REJECTED.code, path = SetupPath.PAIRING),
+                DispatchOutcome.Failed(
+                    "peer_left(cancelled)",
+                    PAIRING_REJECTED.code,
+                    path = SetupPath.PAIRING,
+                    cancellationReason = SetupCancellationReason.PEER_LEFT,
+                ),
                 awaitItem(),
             )
             cancelAndIgnoreRemainingEvents()
@@ -1239,7 +1295,8 @@ class RealSyncCodeDispatcherTest {
         verify(runner).startPresent()
     }
 
-    @Test fun `Presenter cancels runner when collecting coroutine is cancelled`() = runTest {
+    @Test fun `Presenter cancels the session it started when collecting coroutine is cancelled`() = runTest {
+        whenever(runner.startPresent()).thenReturn(SessionToken(7))
         val flow = dispatcher.presentV2()
         val job = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             flow.collect { /* no-op */ }
@@ -1249,11 +1306,11 @@ class RealSyncCodeDispatcherTest {
         job.cancel()
         job.join()
 
-        verify(runner).cancel()
+        verify(runner).cancel(SessionToken(7))
     }
 
-    @Test fun `Scanner cancels runner when collecting coroutine is cancelled`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
+    @Test fun `Scanner cancels the session it started when collecting coroutine is cancelled`() = runTest {
+        whenever(runner.startScan(any())).thenReturn(SessionToken(7))
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(
                 channelId = "c",
@@ -1270,7 +1327,7 @@ class RealSyncCodeDispatcherTest {
         job.cancel()
         job.join()
 
-        verify(runner).cancel()
+        verify(runner).cancel(SessionToken(7))
     }
 
     @Test fun `Presenter terminates silently when another SessionStarted with different channel arrives`() = runTest {
@@ -1290,7 +1347,6 @@ class RealSyncCodeDispatcherTest {
     }
 
     @Test fun `Scanner terminates silently when another SessionStarted with different channel arrives`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(
                 channelId = "peer-channel",
@@ -1331,7 +1387,6 @@ class RealSyncCodeDispatcherTest {
     }
 
     @Test fun `Scanner emits Failed when runner reaches Aborted (hello during negotiating)`() = runTest {
-        configureFeatureFlag(canUseV2Code = true)
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(channelId = "c", publicKey = "k", version = ExchangeProtocolVersion.V2_0),
         )
@@ -1368,7 +1423,6 @@ class RealSyncCodeDispatcherTest {
     }
 
     private fun startLinking(): kotlinx.coroutines.flow.Flow<DispatchOutcome> {
-        configureFeatureFlag(canUseV2Code = true)
         whenever(qrCode.parse(any())).thenReturn(
             ExchangeV2CodeParseResult.LinkingV2(channelId = "c", publicKey = "k", version = ExchangeProtocolVersion.V2_0),
         )
@@ -1479,7 +1533,7 @@ class RealSyncCodeDispatcherTest {
         }
     }
 
-    @Test fun `Presenter - Joiner_AbortedByHost with RecoveryCodeDenied maps to Failed PAIRING_REJECTED`() = runTest {
+    @Test fun `Presenter - Joiner_AbortedByHost with RecoveryCodeDenied maps to Failed PAIRING_REJECTED with peer_left`() = runTest {
         dispatcher.presentV2().test {
             runnerEventsFlow.emit(
                 transition(
@@ -1488,7 +1542,9 @@ class RealSyncCodeDispatcherTest {
                     trigger = ExchangeV2Message.RecoveryCodeDenied.fromJson("{}"),
                 ),
             )
-            assertEquals(PAIRING_REJECTED.code, (awaitItem() as DispatchOutcome.Failed).code)
+            val outcome = awaitItem() as DispatchOutcome.Failed
+            assertEquals(PAIRING_REJECTED.code, outcome.code)
+            assertEquals(SetupCancellationReason.PEER_LEFT, outcome.cancellationReason)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -1501,7 +1557,7 @@ class RealSyncCodeDispatcherTest {
         }
     }
 
-    @Test fun `Scanner - Joiner_AbortedByHost with an unrecognised trigger maps to Failed PAIRING_REJECTED (peer_aborted)`() = runTest {
+    @Test fun `Scanner - Joiner_AbortedByHost with an unrecognised trigger maps to Failed PAIRING_REJECTED peer_aborted with peer_left`() = runTest {
         startLinking().test {
             runnerEventsFlow.emit(
                 transition(
@@ -1513,6 +1569,7 @@ class RealSyncCodeDispatcherTest {
             val outcome = awaitItem() as DispatchOutcome.Failed
             assertEquals(PAIRING_REJECTED.code, outcome.code)
             assertEquals("peer_aborted", outcome.reason)
+            assertEquals(SetupCancellationReason.PEER_LEFT, outcome.cancellationReason)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -1564,5 +1621,10 @@ class RealSyncCodeDispatcherTest {
         }
         verify(syncAccountRepository, never()).processCode(any(), anyOrNull())
         verify(syncAccountRepository, never()).joinAccountFromThirdPartyRecoveryCode(any())
+    }
+    private fun parseRecoveryCode(recovery: JSONObject): ExchangeV2CodeParseResult {
+        val payload = JSONObject().put("recovery", recovery).toString()
+        val encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(payload.toByteArray())
+        return RealExchangeV2QrCode().parse(encoded)
     }
 }

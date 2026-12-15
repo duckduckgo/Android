@@ -28,6 +28,9 @@ interface StatisticsUpdater {
 
     /**
      * Refreshes the DuckAI retention ATB value.
+     *
+     * Also refreshes the search retention ATB value and notifies [AtbLifecyclePlugin.onSearchRetentionAtbRefreshed]
+     * listeners, because a submitted prompt counts as a search.
      */
     fun refreshDuckAiRetentionAtb(metadata: Map<String, String?> = mapOf())
 }

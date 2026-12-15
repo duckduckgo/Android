@@ -60,10 +60,9 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     PREONBOARDING_CHOOSE_SEARCH_EXPERIENCE_IMPRESSIONS_UNIQUE("m_preonboarding_choose_search_experience_impressions_unique"),
     PREONBOARDING_AICHAT_SELECTED("m_preonboarding_aichat_selected"),
     PREONBOARDING_SEARCH_ONLY_SELECTED("m_preonboarding_search_only_selected"),
-    NEW_ADDRESS_BAR_PICKER_V2_DISPLAYED_COUNT("m_aichat_new_address_bar_picker_v2_displayed_count"),
-    NEW_ADDRESS_BAR_PICKER_V2_DISPLAYED_DAILY("m_aichat_new_address_bar_picker_v2_displayed_daily"),
-    NEW_ADDRESS_BAR_PICKER_V2_CONFIRMED_COUNT("m_aichat_new_address_bar_picker_v2_confirmed_count"),
-    NEW_ADDRESS_BAR_PICKER_V2_CONFIRMED_DAILY("m_aichat_new_address_bar_picker_v2_confirmed_daily"),
+    DUCK_AI_TOGGLE_MIGRATION_FLIPPED_COUNT("m_aichat_duckai_toggle_migration_flipped_count"),
+    DUCK_AI_TOGGLE_MIGRATION_FLIPPED_DAILY("m_aichat_duckai_toggle_migration_flipped_daily"),
+    DUCK_AI_TOGGLE_MIGRATION_REVERTED("m_aichat_duckai_toggle_migration_reverted"),
     AI_CHAT_DUCK_AI_DIRECT_NAVIGATION_COUNT("m_aichat_duck_ai_direct_navigation_count"),
     AI_CHAT_DUCK_AI_DIRECT_NAVIGATION_DAILY("m_aichat_duck_ai_direct_navigation_daily"),
     AI_CHAT_UNIFIED_INPUT_CHAT_HEADER_UPGRADE_TAPPED("m_aichat_unified_input_chat_header_upgrade_tapped"),
@@ -101,6 +100,8 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     SEARCH_WIDGET_DELETED(pixelName = "m_search_widget_deleted"),
     SEARCH_ONLY_WIDGET_ADDED(pixelName = "m_search_only_widget_added"),
     SEARCH_ONLY_WIDGET_DELETED(pixelName = "m_search_only_widget_deleted"),
+    SEARCH_BOX_WIDGET_ADDED(pixelName = "m_search_box_widget_added"),
+    SEARCH_BOX_WIDGET_DELETED(pixelName = "m_search_box_widget_deleted"),
     DUCKAI_ONLY_WIDGET_ADDED(pixelName = "m_duckai_only_widget_added"),
     DUCKAI_ONLY_WIDGET_DELETED(pixelName = "m_duckai_only_widget_deleted"),
 
@@ -131,6 +132,8 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     LONG_PRESS_SHARE("mlp_s"),
     LONG_PRESS_COPY_URL("mlp_c"),
     LONG_PRESS_COPY_LINK_TEXT("m_long_press_copy_link_text"),
+    LONG_PRESS_ASK_DUCK_AI_SHOWN("m_long_press_ask_duck_ai_shown"),
+    LONG_PRESS_ASK_DUCK_AI_CLICKED("m_long_press_ask_duck_ai_clicked"),
     LONG_PRESS_OPEN_IMAGE_IN_BACKGROUND_TAB("mlp_ibt"),
     LONG_PRESS_NEW_FIRE_TAB("m_long_press_new_fire_tab"),
     FIRE_TABS_PROMO_TAB_SWITCHER_SHOWN("m_fire_tabs_promo_tab_switcher_shown"),
@@ -187,7 +190,6 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     SETTINGS_FIREPROOF_WEBSITES_PRESSED("ms_fireproof_websites_pressed"),
     SETTINGS_AUTOMATICALLY_CLEAR_WHAT_PRESSED("ms_automatically_clear_what_pressed"),
     SETTINGS_AUTOMATICALLY_CLEAR_WHEN_PRESSED("ms_automatically_clear_when_pressed"),
-    SETTINGS_SITE_PERMISSIONS_PRESSED("ms_site_permissions_pressed"),
     SETTINGS_ABOUT_DDG_LEARN_MORE_PRESSED("ms_about_ddg_learn_more_pressed"),
     SETTINGS_ABOUT_DDG_PRIVACY_POLICY_PRESSED("ms_about_ddg_privacy_policy_pressed"),
     SETTINGS_ABOUT_DDG_VERSION_EASTER_EGG_PRESSED("ms_about_ddg_version_easter_egg_pressed"),
@@ -425,6 +427,9 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_OTHER_TABS_DAILY("m_tab_manager_select_mode_menu_close_other_tabs_daily"),
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_TABS("m_tab_manager_select_mode_menu_close_tabs"),
     TAB_MANAGER_SELECT_MODE_MENU_CLOSE_TABS_DAILY("m_tab_manager_select_mode_menu_close_tabs_daily"),
+    TAB_MANAGER_LONG_PRESS("m_tab_manager_long_press"),
+    TAB_MANAGER_LONG_PRESS_DAILY("m_tab_manager_long_press_daily"),
+    TAB_MANAGER_LONG_PRESS_MENU_ITEM_CLICKED("m_tab_manager_long_press_menu_item_clicked"),
 
     SWIPE_TABS_USED("m_swipe_tabs_used"),
     SWIPE_TABS_USED_DAILY("m_swipe_tabs_used_daily"),
@@ -522,6 +527,7 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     GET_DESKTOP_BROWSER_DISMISSED("m_get_desktop_browser_dismissed"),
 
     AICHAT_VOICE_SESSION_DIGITAL_ASSISTANT_STARTED("m_aichat_voice_session_digital-assistant_started"),
+    DUCK_CHAT_DUCKAI_DAU_TOGGLE_NEVER_ENABLED("m_aichat_duckai_dau_toggle_never_enabled"),
 
     WEBVIEW_SESSION_LARGE_BYTES("webview_session_large_bytes"),
 

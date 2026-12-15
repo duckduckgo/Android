@@ -124,6 +124,7 @@ class StatisticsRequesterJsonTest {
     fun whenAlreadyInitializedRefreshDuckAiRetentionCallWithUpdateVersionResponseUpdatesAtb() {
         statisticsStore.saveAtb(Atb("100-1"))
         queueResponseFromFile(VALID_UPDATE_RESPONSE_JSON)
+        queueResponseFromFile(VALID_UPDATE_RESPONSE_JSON)
         testee.refreshDuckAiRetentionAtb()
         assertEquals("v99-1", statisticsStore.atb?.version)
     }
@@ -265,10 +266,14 @@ class StatisticsRequesterJsonTest {
     fun whenAlreadyInitializedRefreshDuckAiCallGoesToCorrectEndpoint() {
         statisticsStore.saveAtb(Atb("100-1"))
         queueResponseFromFile(VALID_REFRESH_RESPONSE_JSON)
+        queueResponseFromFile(VALID_REFRESH_RESPONSE_JSON)
         testee.refreshDuckAiRetentionAtb()
         val refreshRequest = takeRequestImmediately()
         assertEquals("/atb.js", refreshRequest?.encodedPath())
         assertEquals("duckai", refreshRequest?.extractQueryParam("at"))
+        val searchRefreshRequest = takeRequestImmediately()
+        assertEquals("/atb.js", searchRefreshRequest?.encodedPath())
+        assertNull(searchRefreshRequest?.extractQueryParam("at"))
     }
 
     @Test
@@ -297,10 +302,11 @@ class StatisticsRequesterJsonTest {
     fun whenAlreadyInitializedRefreshDuckAiCallUpdatesDuckAiRetentionAtb() {
         statisticsStore.saveAtb(Atb("100-1"))
         queueResponseFromFile(VALID_REFRESH_RESPONSE_JSON)
+        queueResponseFromFile(VALID_REFRESH_RESPONSE_JSON)
         testee.refreshDuckAiRetentionAtb()
         assertEquals("v107-7", statisticsStore.duckaiRetentionAtb)
+        assertEquals("v107-7", statisticsStore.searchRetentionAtb)
         assertEquals("100-1", statisticsStore.atb?.version)
-        assertNull(statisticsStore.searchRetentionAtb)
         assertNull(statisticsStore.appRetentionAtb)
     }
 
@@ -327,6 +333,7 @@ class StatisticsRequesterJsonTest {
     @Test
     fun whenAlreadyInitializedRefreshDuckAiCallSendsTestParameter() {
         statisticsStore.saveAtb(Atb("100-1"))
+        queueResponseFromFile(VALID_REFRESH_RESPONSE_JSON)
         queueResponseFromFile(VALID_REFRESH_RESPONSE_JSON)
         testee.refreshDuckAiRetentionAtb()
         val refreshRequest = takeRequestImmediately()
@@ -357,6 +364,7 @@ class StatisticsRequesterJsonTest {
     @Test
     fun whenAlreadyInitializedRefreshDuckAiCallSendsCorrectAtb() {
         statisticsStore.saveAtb(Atb("100-1"))
+        queueResponseFromFile(VALID_REFRESH_RESPONSE_JSON)
         queueResponseFromFile(VALID_REFRESH_RESPONSE_JSON)
         testee.refreshDuckAiRetentionAtb()
         val refreshRequest = takeRequestImmediately()
@@ -390,6 +398,7 @@ class StatisticsRequesterJsonTest {
     fun whenAlreadyInitializedRefreshDuckAiCallSendsCorrectRetentionAtb() {
         statisticsStore.saveAtb(Atb("100-1"))
         statisticsStore.duckaiRetentionAtb = "101-3"
+        queueResponseFromFile(VALID_REFRESH_RESPONSE_JSON)
         queueResponseFromFile(VALID_REFRESH_RESPONSE_JSON)
         testee.refreshDuckAiRetentionAtb()
         val refreshRequest = takeRequestImmediately()

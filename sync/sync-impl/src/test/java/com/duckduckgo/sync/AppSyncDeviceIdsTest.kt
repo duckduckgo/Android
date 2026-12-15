@@ -127,7 +127,11 @@ class AppSyncDeviceIdsTest {
 
             override var auditLogPending: String? = null
 
+            override var auditLogLastSeenEntryId: String? = null
+
             override fun isSignedInFlow() = emptyFlow<Boolean>()
+
+            override fun cachedIsSignedIn(): Boolean? = null
 
             override fun isSignedIn(): Boolean = primaryKey != null
 
@@ -171,7 +175,11 @@ class AppSyncDeviceIdsTest {
 
             override var auditLogPending: String? = null
 
+            override var auditLogLastSeenEntryId: String? = null
+
             override fun isSignedInFlow() = emptyFlow<Boolean>()
+
+            override fun cachedIsSignedIn(): Boolean? = null
 
             override fun isSignedIn(): Boolean = false
 

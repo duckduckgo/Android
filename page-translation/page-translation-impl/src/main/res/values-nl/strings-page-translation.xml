@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright (c) 2026 DuckDuckGo
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<!-- smartling.entity_escaping = false -->
+<!-- smartling.instruction_attributes = instruction -->
+<resources>
+    <!-- Settings -->
+    <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Vertalingen</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo vertaalt pagina\'s op je apparaat in een paar talen, met behoud van je privacy. Vertalingen zijn mogelijk niet altijd nauwkeurig.</string>
+    <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Vragen om pagina\'s te vertalen</string>
+    <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Taalpakketten</string>
+    <string name="pageTranslationSettingsLanguagePacksEmpty">Nog geen taalpakketten gedownload</string>
+    <string name="pageTranslationSettingsPackOptions" instruction="Accessibility label of the button that opens the options for a downloaded language pack">Opties voor taalpakket</string>
+
+    <!-- Translate prompt -->
+    <string name="pageTranslationPromptTitle">Deze pagina vertalen?</string>
+    <string name="pageTranslationPromptTranslateButton" instruction="Button that translates the current web page">Vertalen</string>
+    <string name="pageTranslationBannerDismissAction" instruction="Accessibility action that closes the translation banner">Negeren</string>
+
+    <!-- Translation progress banner -->
+    <string name="pageTranslationProgressDownloadingTitle" instruction="Title of the translation banner while the language pack needed to translate the page downloads">Taalpakket wordt gedownload…</string>
+    <string name="pageTranslationProgressDownloadingSubtitle" instruction="Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. First placeholder is the languages, second is the size of the download">%1$s, %2$s</string>
+    <string name="pageTranslationProgressTranslatingTitle">Pagina wordt vertaald…</string>
+    <string name="pageTranslationProgressTranslatedTitle">Pagina vertaald</string>
+
+    <!-- Language pack download sheet -->
+    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Taalpakket downloaden?</string>
+    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Met deze eenmalige download kun je pagina\'s in deze taal privé op je apparaat vertalen.</string>
+    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Taal: %1$s</string>
+    <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Downloadgrootte: %1$s</string>
+    <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Downloaden en vertalen</string>
+
+    <!-- Browser menu -->
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Pagina vertalen</string>
+    <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Bezig met vertalen</string>
+    <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Originele pagina weergeven</string>
+
+    <!-- Snackbars -->
+    <string name="pageTranslationLanguagePackDeleted">Taalpakket verwijderd</string>
+    <string name="pageTranslationLanguagePackDownloadFailed">Taalpakket kan niet worden gedownload</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Opnieuw proberen</string>
+    <string name="pageTranslationLanguagePackNotEnoughStorage">Niet genoeg opslagruimte. Maak ruimte vrij en probeer het opnieuw.</string>
+    <string name="pageTranslationLanguagePackOffline">Ga online om het taalpakket te downloaden</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Pagina kan niet worden vertaald</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Pagina kan niet volledig worden vertaald</string>
+
+    <!-- Download notification -->
+    <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Downloads van taalpakketten</string>
+    <string name="pageTranslationDownloadNotificationTitle" instruction="Title of the notification shown while a language pack downloads in the background">Taalpakket wordt gedownload</string>
+</resources>

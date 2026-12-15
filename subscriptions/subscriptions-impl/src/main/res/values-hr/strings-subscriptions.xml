@@ -200,7 +200,7 @@
     <string name="subscriptionSettingWithdraw" instruction="Subscription settings option to use the legal right of withdrawal: cancel the subscription within 14 days of purchase and get a full refund">Odustani od ugovora</string>
     <string name="subscriptionSettingWithdrawDeadline" instruction="Placeholder is the last date the user can withdraw, e.g. October 15, 2026">Možeš odustati i dobiti puni povrat novca do %1$s</string>
     <string name="subscriptionWithdrawDialogTitle">Otkazati pretplatu?</string>
-    <string name="subscriptionWithdrawDialogMessage" instruction="First placeholder is the subscription tier name, e.g. Plus or Pro. Second placeholder is the refund amount with currency, e.g. €9.99">Tvoja pretplata u iznosu od %1$s odmah će završiti, a na tvoj izvorni način plaćanja bit će ti vraćen iznos od %2$s u roku od 14 dana.\n\nVPN, Personal Information Removal i napredni Duck.ai modeli prestat će raditi čim to potvrdiš.</string>
+    <string name="subscriptionWithdrawDialogMessage" instruction="First placeholder is the subscription tier name, e.g. Plus or Pro. Second placeholder is the refund amount with currency, e.g. €9.99">Tvoja pretplata u iznosu od %1$s odmah će završiti, a na tvoj izvorni način plaćanja bit će ti vraćen iznos od %2$s u roku od 14 dana.\n\nKad potvrdiš, izgubit ćeš pristup VPN-u, značajci Identity Theft Restoration i naprednim modelima Duck.ai.</string>
     <string name="subscriptionWithdrawDialogConfirm">Potvrdi povlačenje</string>
     <string name="subscriptionWithdrawDialogKeep">Zadrži pretplatu</string>
     <string name="subscriptionStatusNotSubscribed">Nije pretplaćen</string>
@@ -208,5 +208,11 @@
     <string name="subscriptionWithdrawnRefund" instruction="Placeholder is the refund amount with currency, e.g. €9.99">Tvoj povrat novca u iznosu od %1$s obrađuje se.</string>
     <string name="subscriptionWithdrawnRefundWithoutAmount">Tvoj se povrat novca obrađuje.</string>
     <string name="subscriptionWithdrawErrorAlert" instruction="Error shown when the withdrawal request fails. The text inside the annotation is a link to a help page">Nismo mogli automatski obraditi tvoje povlačenje. Za dovršavanje povlačenja posjeti <annotation type="withdrawal_help_link">ovu stranicu</annotation>.</string>
+
+    <!-- Undo subscription cancellation -->
+    <string name="subscriptionStatusExpiring">Istječe</string>
+    <string name="subscriptionExpiringIconContentDescription">Pretplata istječe</string>
+    <string name="subscriptionWillExpireOn" instruction="Placeholder is the date the subscription expires, e.g. October 22, 2026">Tvoja pretplata istječe %1$s.</string>
+    <string name="subscriptionKeepSubscription">Zadrži pretplatu</string>
 
 </resources>

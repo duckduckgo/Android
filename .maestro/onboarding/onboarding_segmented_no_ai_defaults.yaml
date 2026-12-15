@@ -1,0 +1,44 @@
+appId: com.duckduckgo.mobile.android
+name: "Onboarding: segmented No AI path, defaults applied"
+tags:
+  - onboardingTest
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow:
+          file: steps/start_segmented.yaml
+          env:
+            OPTION: NoAi
+      - runFlow: steps/default_browser_prompt.yaml
+      - assertVisible:
+          id: "preferenceSelectorTitle"
+      - tapOn: "next"
+      - runFlow: steps/widget_not_now.yaml
+      - runFlow: steps/skip_password_import.yaml
+      - assertVisible:
+          id: "duckAiStateTitle"
+      - tapOn: "Turn Duck.ai On"
+      - runFlow:
+          file: steps/address_bar.yaml
+          env:
+            POSITION: top
+      - assertVisible:
+          id: "inputScreenPreviewTitle"
+      - tapOn:
+          id: "suggestion1"
+      - assertVisible:
+          text: ".*That's DuckDuckGo Search!.*"
+      - tapOn: "Got it!"
+      - runFlow:
+          file: steps/assert_address_bar_position.yaml
+          env:
+            POSITION: top
+      - runFlow:
+          file: steps/assert_duck_ai_settings.yaml
+          env:
+            ENABLED: true
+            SEARCH_ASSIST: "Never"
+            HIDE_AI_IMAGES: "On"

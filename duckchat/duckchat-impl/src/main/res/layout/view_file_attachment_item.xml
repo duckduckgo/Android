@@ -32,8 +32,8 @@
 
     <ImageView
         android:id="@+id/fileIcon"
-        android:layout_width="@dimen/keyline_6"
-        android:layout_height="@dimen/keyline_6"
+        android:layout_width="@dimen/keyline_5"
+        android:layout_height="@dimen/keyline_5"
         android:importantForAccessibility="no"
         app:srcCompat="@drawable/document_color_24" />
 

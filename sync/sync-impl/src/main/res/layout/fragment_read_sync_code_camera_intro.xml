@@ -38,13 +38,12 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="@dimen/keyline_7"
-        android:layout_marginVertical="@dimen/keyline_5"
         app:cardBackgroundColor="?attr/daxColorSurfaceTertiary"
         app:cardCornerRadius="?attr/daxContainerRadius"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/pairingHeader"
+        app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintWidth_max="360dp">
 
         <androidx.constraintlayout.widget.ConstraintLayout

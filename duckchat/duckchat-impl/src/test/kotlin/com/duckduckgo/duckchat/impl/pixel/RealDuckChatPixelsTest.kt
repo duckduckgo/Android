@@ -21,6 +21,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.model.DuckAiTabSessionRepository
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.api.wideevents.BrowserInteractionsPlugin
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
@@ -37,6 +38,7 @@ import com.duckduckgo.duckchat.impl.ReportMetric.USER_DID_TAP_KEYBOARD_RETURN_KE
 import com.duckduckgo.duckchat.impl.helper.DuckChatTermsOfServiceHandler
 import com.duckduckgo.duckchat.impl.helper.TermsAcceptanceResult
 import com.duckduckgo.duckchat.impl.metric.DuckAiMetricCollector
+import com.duckduckgo.duckchat.impl.models.ModelSource
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHint
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_ADDRESS_BAR_MENU_ALL_CHATS_SELECTED_COUNT
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_ADDRESS_BAR_MENU_ALL_CHATS_SELECTED_DAILY
@@ -49,6 +51,7 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_AUTO_ATTACHED_COUNT
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_AUTO_ATTACHED_DAILY
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_COLLECTION_EMPTY
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_MANUALLY_ATTACHED_FRONTEND_COUNT
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_MANUALLY_ATTACHED_FRONTEND_DAILY
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_MANUALLY_ATTACHED_NATIVE_COUNT
@@ -91,6 +94,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -119,6 +123,7 @@ class RealDuckChatPixelsTest {
     private val mockBrowserInteractionsPlugin: BrowserInteractionsPlugin = mock()
     private val mockBrowserInteractionsPlugins: PluginPoint<BrowserInteractionsPlugin> = mock()
     private val mockDuckAiNewChatMetricPixelsPlugin: DuckAiNewChatMetricPixelsPlugin = mock()
+    private val mockSwipeUpNewChatUsage: SwipeUpNewChatUsage = mock()
     private val fakeMetricsPixelExtension = FakeMetricsPixelExtension()
 
     private val newChatMetric = MetricsPixel(
@@ -153,6 +158,7 @@ class RealDuckChatPixelsTest {
             browserInteractionsPlugins = mockBrowserInteractionsPlugins,
             duckAiNewChatMetricPixelsPlugin = mockDuckAiNewChatMetricPixelsPlugin,
             duckAiSessionCallback = mock(),
+            swipeUpNewChatUsage = mockSwipeUpNewChatUsage,
         )
     }
 
@@ -160,13 +166,16 @@ class RealDuckChatPixelsTest {
     fun `when sendReportMetricPixel with USER_DID_SUBMIT_PROMPT then fires correct pixel with session params`() = runTest {
         whenever(mockDuckChatFeatureRepository.sessionDeltaInMinutes()).thenReturn(5)
 
-        testee.sendReportMetricPixel(USER_DID_SUBMIT_PROMPT)
+        testee.sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
         verify(mockPixel).fire(
             DUCK_CHAT_SEND_PROMPT_ONGOING_CHAT,
-            parameters = mapOf(DuckChatPixelParameters.DELTA_TIMESTAMP_PARAMETERS to "5"),
+            parameters = mapOf(
+                DuckChatPixelParameters.DELTA_TIMESTAMP_PARAMETERS to "5",
+                Pixel.PixelParameter.BROWSER_MODE to "regular",
+            ),
         )
         verify(statisticsUpdater).refreshDuckAiRetentionAtb(mapOf("modelTier" to null))
         verify(duckAiMetricCollector).onMessageSent()
@@ -178,7 +187,7 @@ class RealDuckChatPixelsTest {
         whenever(mockDuckChatFeatureRepository.checkAndMarkFirstPromptSubmission()).thenReturn(true)
         whenever(mockDuckChatFeatureRepository.sessionDeltaInMinutes()).thenReturn(5)
 
-        testee.sendReportMetricPixel(USER_DID_SUBMIT_PROMPT)
+        testee.sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -186,6 +195,7 @@ class RealDuckChatPixelsTest {
             DUCK_CHAT_SEND_PROMPT_ONGOING_CHAT,
             parameters = mapOf(
                 DuckChatPixelParameters.DELTA_TIMESTAMP_PARAMETERS to "5",
+                Pixel.PixelParameter.BROWSER_MODE to "regular",
                 DuckChatPixelParameters.FIRST_PROMPT_NEW_INSTALL to "true",
             ),
         )
@@ -195,13 +205,16 @@ class RealDuckChatPixelsTest {
     fun `when sendReportMetricPixel with USER_DID_SUBMIT_FIRST_PROMPT then fires correct pixel with session params`() = runTest {
         whenever(mockDuckChatFeatureRepository.sessionDeltaInMinutes()).thenReturn(10)
 
-        testee.sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT)
+        testee.sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
         verify(mockPixel).fire(
             DUCK_CHAT_START_NEW_CONVERSATION,
-            parameters = mapOf(DuckChatPixelParameters.DELTA_TIMESTAMP_PARAMETERS to "10"),
+            parameters = mapOf(
+                DuckChatPixelParameters.DELTA_TIMESTAMP_PARAMETERS to "10",
+                Pixel.PixelParameter.BROWSER_MODE to "regular",
+            ),
         )
         verify(statisticsUpdater).refreshDuckAiRetentionAtb(mapOf("modelTier" to null))
         verify(duckAiMetricCollector).onMessageSent()
@@ -213,7 +226,7 @@ class RealDuckChatPixelsTest {
         whenever(mockDuckChatFeatureRepository.checkAndMarkFirstPromptSubmission()).thenReturn(true)
         whenever(mockDuckChatFeatureRepository.sessionDeltaInMinutes()).thenReturn(10)
 
-        testee.sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT)
+        testee.sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -221,8 +234,57 @@ class RealDuckChatPixelsTest {
             DUCK_CHAT_START_NEW_CONVERSATION,
             parameters = mapOf(
                 DuckChatPixelParameters.DELTA_TIMESTAMP_PARAMETERS to "10",
+                Pixel.PixelParameter.BROWSER_MODE to "regular",
                 DuckChatPixelParameters.FIRST_PROMPT_NEW_INSTALL to "true",
             ),
+        )
+    }
+
+    @Test
+    fun `when sendReportMetricPixel with USER_DID_SUBMIT_PROMPT in fire mode then params report fire browser mode`() = runTest {
+        whenever(mockDuckChatFeatureRepository.sessionDeltaInMinutes()).thenReturn(5)
+
+        testee.sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.FIRE)
+
+        advanceUntilIdle()
+
+        verify(mockPixel).fire(
+            DUCK_CHAT_SEND_PROMPT_ONGOING_CHAT,
+            parameters = mapOf(
+                DuckChatPixelParameters.DELTA_TIMESTAMP_PARAMETERS to "5",
+                Pixel.PixelParameter.BROWSER_MODE to "fire",
+            ),
+        )
+    }
+
+    @Test
+    fun `when sendReportMetricPixel with USER_DID_SUBMIT_FIRST_PROMPT in fire mode then params report fire browser mode`() = runTest {
+        whenever(mockDuckChatFeatureRepository.sessionDeltaInMinutes()).thenReturn(10)
+
+        testee.sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT, BrowserMode.FIRE)
+
+        advanceUntilIdle()
+
+        verify(mockPixel).fire(
+            DUCK_CHAT_START_NEW_CONVERSATION,
+            parameters = mapOf(
+                DuckChatPixelParameters.DELTA_TIMESTAMP_PARAMETERS to "10",
+                Pixel.PixelParameter.BROWSER_MODE to "fire",
+            ),
+        )
+    }
+
+    @Test
+    fun `when sendReportMetricPixel with USER_DID_OPEN_HISTORY in fire mode then params have no browser mode`() = runTest {
+        whenever(mockDuckChatFeatureRepository.sessionDeltaInMinutes()).thenReturn(15)
+
+        testee.sendReportMetricPixel(USER_DID_OPEN_HISTORY, BrowserMode.FIRE)
+
+        advanceUntilIdle()
+
+        verify(mockPixel).fire(
+            DUCK_CHAT_OPEN_HISTORY,
+            parameters = mapOf(DuckChatPixelParameters.DELTA_TIMESTAMP_PARAMETERS to "15"),
         )
     }
 
@@ -230,7 +292,7 @@ class RealDuckChatPixelsTest {
     fun `when sendReportMetricPixel with USER_DID_OPEN_HISTORY then fires correct pixel with session params`() = runTest {
         whenever(mockDuckChatFeatureRepository.sessionDeltaInMinutes()).thenReturn(15)
 
-        testee.sendReportMetricPixel(USER_DID_OPEN_HISTORY)
+        testee.sendReportMetricPixel(USER_DID_OPEN_HISTORY, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -245,7 +307,7 @@ class RealDuckChatPixelsTest {
     fun `when sendReportMetricPixel with USER_DID_SELECT_FIRST_HISTORY_ITEM then fires correct pixel with session params`() = runTest {
         whenever(mockDuckChatFeatureRepository.sessionDeltaInMinutes()).thenReturn(20)
 
-        testee.sendReportMetricPixel(USER_DID_SELECT_FIRST_HISTORY_ITEM)
+        testee.sendReportMetricPixel(USER_DID_SELECT_FIRST_HISTORY_ITEM, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -260,7 +322,7 @@ class RealDuckChatPixelsTest {
     fun `when sendReportMetricPixel with USER_DID_CREATE_NEW_CHAT then fires correct pixel with session params`() = runTest {
         whenever(mockDuckChatFeatureRepository.sessionDeltaInMinutes()).thenReturn(25)
 
-        testee.sendReportMetricPixel(USER_DID_CREATE_NEW_CHAT)
+        testee.sendReportMetricPixel(USER_DID_CREATE_NEW_CHAT, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -273,7 +335,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when sendReportMetricPixel with USER_DID_SUBMIT_FIRST_PROMPT then sends new chat experiment metrics`() = runTest {
-        testee.sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT)
+        testee.sendReportMetricPixel(USER_DID_SUBMIT_FIRST_PROMPT, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -282,7 +344,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when sendReportMetricPixel with another metric then sends no new chat experiment metrics`() = runTest {
-        testee.sendReportMetricPixel(USER_DID_SUBMIT_PROMPT)
+        testee.sendReportMetricPixel(USER_DID_SUBMIT_PROMPT, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -291,7 +353,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when sendReportMetricPixel with USER_DID_TAP_KEYBOARD_RETURN_KEY then fires correct pixel with empty params`() = runTest {
-        testee.sendReportMetricPixel(USER_DID_TAP_KEYBOARD_RETURN_KEY)
+        testee.sendReportMetricPixel(USER_DID_TAP_KEYBOARD_RETURN_KEY, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -455,6 +517,18 @@ class RealDuckChatPixelsTest {
     }
 
     @Test
+    fun `when reportContextualPageContextErrorShown for a timeout then fires error and outcome`() = runTest {
+        testee.reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
+        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN, mapOf("error" to "cantReadPage", "outcome" to "timeout"))
+    }
+
+    @Test
+    fun `when reportContextualPageContextErrorShown for a too large pdf then fires error without outcome`() = runTest {
+        testee.reportContextualPageContextErrorShown(PageContextErrorShown.PDF_TOO_LARGE)
+        verify(mockPixel).fire(DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN, mapOf("error" to "pdfTooLarge"))
+    }
+
+    @Test
     fun `when reportContextualSettingAutomaticPageContentToggled enabled then fires count and daily`() = runTest {
         testee.reportContextualSettingAutomaticPageContentToggled(true)
 
@@ -525,6 +599,17 @@ class RealDuckChatPixelsTest {
         advanceUntilIdle()
 
         val params = mapOf(DuckChatPixelParameters.ENTRY_SOURCE to "contextual_chat")
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_HISTORY_SCREEN_SHOWN_COUNT, params)
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_HISTORY_SCREEN_SHOWN_DAILY, params, type = Pixel.PixelType.Daily())
+    }
+
+    @Test
+    fun `when reportChatHistoryScreenShown from widget then fires count and daily with widget source`() = runTest {
+        testee.reportChatHistoryScreenShown(DuckChatHistorySource.WIDGET)
+
+        advanceUntilIdle()
+
+        val params = mapOf(DuckChatPixelParameters.ENTRY_SOURCE to "widget")
         verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_HISTORY_SCREEN_SHOWN_COUNT, params)
         verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_HISTORY_SCREEN_SHOWN_DAILY, params, type = Pixel.PixelType.Daily())
     }
@@ -652,6 +737,64 @@ class RealDuckChatPixelsTest {
     }
 
     @Test
+    fun `when swipe up new chat entry then records the swipe and adds was_used_before`() = runTest {
+        whenever(mockSwipeUpNewChatUsage.recordSwipe()).thenReturn(true)
+
+        testee.sendDuckChatEntryPixel(
+            entryPoint = DuckChatEntryPoint.SWIPE_UP_NEW_CHAT,
+            opensNewTab = true,
+            hasPrompt = false,
+            duckAiEnabled = true,
+            inputScreenEnabled = true,
+        )
+        advanceUntilIdle()
+
+        val params = mapOf(
+            "source" to "swipe_up_new_chat",
+            "voice" to "false",
+            "duck_ai_enabled" to "true",
+            "input_screen_enabled" to "true",
+            "opens_new_tab" to "true",
+            "has_prompt" to "false",
+            "was_used_before" to "1",
+        )
+        verify(mockPixel).fire(DUCK_CHAT_ENTRY_POINT_COUNT, params)
+        verify(mockPixel).fire(DUCK_CHAT_ENTRY_POINT_DAILY, params, type = Pixel.PixelType.Daily())
+    }
+
+    @Test
+    fun `when swipe up new chat usage cannot be read then was_used_before is omitted`() = runTest {
+        whenever(mockSwipeUpNewChatUsage.recordSwipe()).thenReturn(null)
+
+        testee.sendDuckChatEntryPixel(
+            DuckChatEntryPoint.SWIPE_UP_NEW_CHAT,
+            opensNewTab = true,
+            hasPrompt = false,
+            duckAiEnabled = true,
+            inputScreenEnabled = true,
+        )
+        advanceUntilIdle()
+
+        val parameters = argumentCaptor<Map<String, String>>()
+        verify(mockPixel).fire(eq(DUCK_CHAT_ENTRY_POINT_COUNT), parameters.capture(), eq(emptyMap()), eq(Pixel.PixelType.Count))
+        assertFalse(parameters.firstValue.containsKey("was_used_before"))
+    }
+
+    @Test
+    fun `when other entry then swipe usage is not recorded`() = runTest {
+        testee.sendDuckChatEntryPixel(
+            DuckChatEntryPoint.DUCK_AI_NEW_CHAT,
+            opensNewTab = true,
+            hasPrompt = false,
+            duckAiEnabled = true,
+            inputScreenEnabled = true,
+        )
+        advanceUntilIdle()
+
+        verifyNoInteractions(mockSwipeUpNewChatUsage)
+    }
+
+    @Test
     fun `every DuckChatEntryPoint maps to its lower snake case wire value`() = runTest {
         DuckChatEntryPoint.entries.forEach { entryPoint ->
             clearInvocations(mockPixel)
@@ -721,7 +864,7 @@ class RealDuckChatPixelsTest {
     fun `when sendReportMetricPixel with USER_DID_ACCEPT_TERMS_AND_CONDITIONS and duplicate with sync on then fires both pixels`() = runTest {
         whenever(mockTermsOfServiceHandler.userAcceptedTerms()).thenReturn(TermsAcceptanceResult(isDuplicate = true, isSyncEnabled = true))
 
-        testee.sendReportMetricPixel(USER_DID_ACCEPT_TERMS_AND_CONDITIONS)
+        testee.sendReportMetricPixel(USER_DID_ACCEPT_TERMS_AND_CONDITIONS, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -734,7 +877,7 @@ class RealDuckChatPixelsTest {
     fun `when sendReportMetricPixel with USER_DID_ACCEPT_TERMS_AND_CONDITIONS and duplicate with sync off then fires both pixels`() = runTest {
         whenever(mockTermsOfServiceHandler.userAcceptedTerms()).thenReturn(TermsAcceptanceResult(isDuplicate = true, isSyncEnabled = false))
 
-        testee.sendReportMetricPixel(USER_DID_ACCEPT_TERMS_AND_CONDITIONS)
+        testee.sendReportMetricPixel(USER_DID_ACCEPT_TERMS_AND_CONDITIONS, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -747,7 +890,7 @@ class RealDuckChatPixelsTest {
     fun `when sendReportMetricPixel with USER_DID_ACCEPT_TERMS_AND_CONDITIONS and not duplicate then fires only base pixel`() = runTest {
         whenever(mockTermsOfServiceHandler.userAcceptedTerms()).thenReturn(TermsAcceptanceResult(isDuplicate = false, isSyncEnabled = false))
 
-        testee.sendReportMetricPixel(USER_DID_ACCEPT_TERMS_AND_CONDITIONS)
+        testee.sendReportMetricPixel(USER_DID_ACCEPT_TERMS_AND_CONDITIONS, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -816,12 +959,33 @@ class RealDuckChatPixelsTest {
     }
 
     @Test
-    fun whenFireSentPromptInChatThenCountAndDailyFiredWithSurface() = runTest {
-        testee.fireSentPromptInChat(DuckChatPixelSurface.CONTEXTUAL_CHAT)
+    fun whenFireSentPromptInChatThenCountAndDailyFiredWithSurfaceAndBrowserMode() = runTest {
+        testee.fireSentPromptInChat(DuckChatPixelSurface.CONTEXTUAL_CHAT, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
-        val params = mapOf(DuckChatPixelParameters.SURFACE to "contextual_chat")
+        val params = mapOf(
+            DuckChatPixelParameters.SURFACE to "contextual_chat",
+            Pixel.PixelParameter.BROWSER_MODE to "regular",
+        )
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_SENT_PROMPT_IN_CHAT_COUNT, parameters = params)
+        verify(mockPixel).fire(
+            DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_SENT_PROMPT_IN_CHAT_DAILY,
+            parameters = params,
+            type = Pixel.PixelType.Daily(),
+        )
+    }
+
+    @Test
+    fun whenFireSentPromptInChatInFireModeThenParamsReportFireBrowserMode() = runTest {
+        testee.fireSentPromptInChat(DuckChatPixelSurface.DUCK_AI, BrowserMode.FIRE)
+
+        advanceUntilIdle()
+
+        val params = mapOf(
+            DuckChatPixelParameters.SURFACE to "duck_ai",
+            Pixel.PixelParameter.BROWSER_MODE to "fire",
+        )
         verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_SENT_PROMPT_IN_CHAT_COUNT, parameters = params)
         verify(mockPixel).fire(
             DuckChatPixelName.DUCK_CHAT_UNIFIED_INPUT_SENT_PROMPT_IN_CHAT_DAILY,
@@ -925,7 +1089,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when sendReportMetricPixel with website impression event then fires funnel impression pixel with android origin`() = runTest {
-        testee.sendReportMetricPixel(ReportMetric.USER_DID_VIEW_FREE_LIMIT_MESSAGE)
+        testee.sendReportMetricPixel(ReportMetric.USER_DID_VIEW_FREE_LIMIT_MESSAGE, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -937,7 +1101,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when sendReportMetricPixel with website click event then fires funnel click pixel with android origin`() = runTest {
-        testee.sendReportMetricPixel(ReportMetric.USER_DID_CLICK_FREE_LIMIT_SUBSCRIBE_LINK)
+        testee.sendReportMetricPixel(ReportMetric.USER_DID_CLICK_FREE_LIMIT_SUBSCRIBE_LINK, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -949,7 +1113,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when open subscribe modal with source then fires subscribe-modal impression with source origin`() = runTest {
-        testee.sendReportMetricPixel(ReportMetric.USER_DID_OPEN_SUBSCRIBE_MODAL, source = "disclaimerbanner")
+        testee.sendReportMetricPixel(ReportMetric.USER_DID_OPEN_SUBSCRIBE_MODAL, BrowserMode.REGULAR, source = "disclaimerbanner")
 
         advanceUntilIdle()
 
@@ -961,7 +1125,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when subscribe click on subscribe modal with source then fires subscribe-modal subscribe click`() = runTest {
-        testee.sendReportMetricPixel(ReportMetric.USER_DID_CLICK_SUBSCRIBE_ON_SUBSCRIBE_MODAL, source = "freelimit")
+        testee.sendReportMetricPixel(ReportMetric.USER_DID_CLICK_SUBSCRIBE_ON_SUBSCRIBE_MODAL, BrowserMode.REGULAR, source = "freelimit")
 
         advanceUntilIdle()
 
@@ -973,7 +1137,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when activate click on subscribe modal with source then fires subscribe-modal activate click`() = runTest {
-        testee.sendReportMetricPixel(ReportMetric.USER_DID_CLICK_ACTIVATE_ON_SUBSCRIBE_MODAL, source = "aisidebar")
+        testee.sendReportMetricPixel(ReportMetric.USER_DID_CLICK_ACTIVATE_ON_SUBSCRIBE_MODAL, BrowserMode.REGULAR, source = "aisidebar")
 
         advanceUntilIdle()
 
@@ -985,7 +1149,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when open upgrade modal with source then fires upgrade-to-pro-modal impression with source origin`() = runTest {
-        testee.sendReportMetricPixel(ReportMetric.USER_DID_OPEN_UPGRADE_TO_PRO_MODAL, source = "pluslimit")
+        testee.sendReportMetricPixel(ReportMetric.USER_DID_OPEN_UPGRADE_TO_PRO_MODAL, BrowserMode.REGULAR, source = "pluslimit")
 
         advanceUntilIdle()
 
@@ -997,7 +1161,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when upgrade click on upgrade modal with source then fires upgrade-to-pro-modal upgrade click`() = runTest {
-        testee.sendReportMetricPixel(ReportMetric.USER_DID_CLICK_UPGRADE_ON_UPGRADE_TO_PRO_MODAL, source = "disclaimerbanner")
+        testee.sendReportMetricPixel(ReportMetric.USER_DID_CLICK_UPGRADE_ON_UPGRADE_TO_PRO_MODAL, BrowserMode.REGULAR, source = "disclaimerbanner")
 
         advanceUntilIdle()
 
@@ -1009,7 +1173,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when modal event with unrecognised source then origin falls back to unknown`() = runTest {
-        testee.sendReportMetricPixel(ReportMetric.USER_DID_OPEN_SUBSCRIBE_MODAL, source = "somethingnotinthelist")
+        testee.sendReportMetricPixel(ReportMetric.USER_DID_OPEN_SUBSCRIBE_MODAL, BrowserMode.REGULAR, source = "somethingnotinthelist")
 
         advanceUntilIdle()
 
@@ -1021,7 +1185,7 @@ class RealDuckChatPixelsTest {
 
     @Test
     fun `when modal event with no source then origin falls back to unknown`() = runTest {
-        testee.sendReportMetricPixel(ReportMetric.USER_DID_OPEN_SUBSCRIBE_MODAL)
+        testee.sendReportMetricPixel(ReportMetric.USER_DID_OPEN_SUBSCRIBE_MODAL, BrowserMode.REGULAR)
 
         advanceUntilIdle()
 
@@ -1081,6 +1245,7 @@ class RealDuckChatPixelsTest {
             hasImageAttachment = true,
             hasFileAttachment = false,
             selectedTool = "web_search",
+            modelSource = null,
         )
 
         advanceUntilIdle()
@@ -1098,6 +1263,33 @@ class RealDuckChatPixelsTest {
     }
 
     @Test
+    fun whenFireNewChatFirstPromptSentWithAModelSourceThenParamsIncludeItsPixelValue() = runTest {
+        testee.fireNewChatFirstPromptSent(
+            hasNewChatHints = true,
+            hintsShown = false,
+            hintTapped = null,
+            hasImageAttachment = false,
+            hasFileAttachment = false,
+            selectedTool = "none",
+            modelSource = ModelSource.ONBOARDING,
+        )
+
+        advanceUntilIdle()
+
+        val params = mapOf(
+            DuckChatPixelParameters.NEW_CHAT_HINTS_ENABLED to "true",
+            DuckChatPixelParameters.HINTS_SHOWN to "false",
+            DuckChatPixelParameters.HINT_TAPPED to "none",
+            DuckChatPixelParameters.HAS_IMAGE_ATTACHMENT to "false",
+            DuckChatPixelParameters.HAS_FILE_ATTACHMENT to "false",
+            DuckChatPixelParameters.SELECTED_TOOL to "none",
+            DuckChatPixelParameters.MODEL_SOURCE to "onboarding",
+        )
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_NEW_CHAT_FIRST_PROMPT_SENT_COUNT, params)
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_NEW_CHAT_FIRST_PROMPT_SENT_DAILY, params, type = Pixel.PixelType.Daily())
+    }
+
+    @Test
     fun whenFireNewChatFirstPromptSentAfterATapThenHintTappedIsTheHint() = runTest {
         testee.fireNewChatFirstPromptSent(
             hasNewChatHints = true,
@@ -1106,6 +1298,7 @@ class RealDuckChatPixelsTest {
             hasImageAttachment = false,
             hasFileAttachment = false,
             selectedTool = "image_generation",
+            modelSource = null,
         )
 
         advanceUntilIdle()
@@ -1185,5 +1378,12 @@ class RealDuckChatPixelsTest {
         testee.reportRespondingServiceTimedOut()
 
         verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_RESPONDING_SERVICE_TIMED_OUT)
+    }
+
+    @Test
+    fun `when response ready wait timed out then pixel sent`() {
+        testee.reportResponseReadyWaitTimedOut()
+
+        verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_WAIT_TIMED_OUT)
     }
 }

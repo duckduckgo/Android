@@ -20,6 +20,9 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -64,9 +67,30 @@ class NewAddressBarPickerDataStoreTest {
     }
 
     @Test
-    fun `when incrementDisplayCount called repeatedly then returns the running total`() = runTest {
-        assertEquals(1, testee.incrementDisplayCount())
-        assertEquals(2, testee.incrementDisplayCount())
-        assertEquals(3, testee.incrementDisplayCount())
+    fun `when previous version stored picker history then both fields can be read`() = runTest {
+        testDataStore.edit { preferences ->
+            preferences[booleanPreferencesKey("NEW_ADDRESS_BAR_PICKER_WAS_SHOWN")] = true
+            preferences[intPreferencesKey("NEW_ADDRESS_BAR_PICKER_DISPLAY_COUNT")] = 2
+        }
+
+        assertTrue(testee.wasShown())
+        assertEquals(2, testee.displayCount())
+    }
+
+    @Test
+    fun `when never displayed then displayCount is 0`() = runTest {
+        assertEquals(0, testee.displayCount())
+    }
+
+    @Test
+    fun `when marking as shown then the previous display count is preserved`() = runTest {
+        testDataStore.edit { preferences ->
+            preferences[intPreferencesKey("NEW_ADDRESS_BAR_PICKER_DISPLAY_COUNT")] = 1
+        }
+
+        testee.setAsShown()
+
+        assertTrue(testee.wasShown())
+        assertEquals(1, testee.displayCount())
     }
 }

@@ -67,6 +67,7 @@ class CustomAiOnboardingStoreImplTest {
     @Before
     fun setup() {
         whenever(customAiOnboardingFeature.self()).thenReturn(enabledToggle)
+        whenever(customAiOnboardingFeature.useSegmentedAiPath()).thenReturn(enabledToggle)
     }
 
     @Test
@@ -139,11 +140,11 @@ class CustomAiOnboardingStoreImplTest {
     @Test
     fun `when referral arrives after resolve then isEnabled stays frozen`() = runTest {
         // Reviewer scenario: the run is chosen once by resolve(). A late-arriving referral signal must
-        // NOT flip isEnabled(), or end-of-journey CTAs would show custom-AI copy during the default plan.
+        // NOT flip isEnabled(), or end-of-journey CTAs would show custom-AI copy during the segmented plan.
         val store = store()
-        assertFalse(store.resolve()) // referral not present at decision time -> default plan
+        assertFalse(store.resolve()) // referral not present at decision time -> segmented plan
         store.process(mapOf("origin" to "funnel_playstore", "onboarding" to "ai")) // arrives too late
-        assertFalse(store.isEnabled()) // frozen: still the default-plan decision
+        assertFalse(store.isEnabled()) // frozen: still the segmented-plan decision
     }
 
     @Test
@@ -165,5 +166,44 @@ class CustomAiOnboardingStoreImplTest {
         }
         // a fresh instance backed by the same storage reads the persisted decision
         assertTrue(store().isEnabled())
+    }
+
+    @Test
+    fun `when resolve not called then isSegmentedAiPath returns false`() = runTest {
+        assertFalse(store().isSegmentedAiPath())
+    }
+
+    @Test
+    fun `when resolved true and segmented ai path enabled then isSegmentedAiPath returns true`() = runTest {
+        val store = store()
+        store.process(mapOf("origin" to "funnel_playstore", "onboarding" to "ai"))
+        store.resolve()
+        assertTrue(store.isSegmentedAiPath())
+    }
+
+    @Test
+    fun `when resolved true and segmented ai path disabled then isSegmentedAiPath returns false`() = runTest {
+        whenever(customAiOnboardingFeature.useSegmentedAiPath()).thenReturn(disabledToggle)
+        val store = store()
+        store.process(mapOf("origin" to "funnel_playstore", "onboarding" to "ai"))
+        store.resolve()
+        assertFalse(store.isSegmentedAiPath())
+    }
+
+    @Test
+    fun `when resolved false then isSegmentedAiPath returns false`() = runTest {
+        val store = store()
+        store.resolve()
+        assertFalse(store.isSegmentedAiPath())
+    }
+
+    @Test
+    fun `when segmented ai path flips after resolve then isSegmentedAiPath stays frozen`() = runTest {
+        val store = store()
+        store.process(mapOf("origin" to "funnel_playstore", "onboarding" to "ai"))
+        store.resolve()
+
+        whenever(customAiOnboardingFeature.useSegmentedAiPath()).thenReturn(disabledToggle)
+        assertTrue(store.isSegmentedAiPath())
     }
 }

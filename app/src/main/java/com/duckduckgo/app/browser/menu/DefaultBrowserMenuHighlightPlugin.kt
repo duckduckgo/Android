@@ -27,7 +27,7 @@ import javax.inject.Inject
 class DefaultBrowserMenuHighlightPlugin @Inject constructor(
     private val additionalDefaultBrowserPrompts: AdditionalDefaultBrowserPrompts,
 ) : BrowserMenuHighlightPlugin {
-    override fun isHighlighted(mode: BrowserViewMode): Flow<Boolean> {
+    override fun isHighlighted(tabId: String, mode: BrowserViewMode): Flow<Boolean> {
         if (mode != BrowserViewMode.Browser) return flowOf(false)
         return additionalDefaultBrowserPrompts.highlightPopupMenu
     }

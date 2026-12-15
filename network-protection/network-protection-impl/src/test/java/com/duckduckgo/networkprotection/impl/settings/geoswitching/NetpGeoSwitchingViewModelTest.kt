@@ -17,15 +17,22 @@
 package com.duckduckgo.networkprotection.impl.settings.geoswitching
 
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.viewModelScope
 import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.mobile.android.vpn.VpnFeaturesRegistry
+import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.networkprotection.api.NetworkProtectionState
 import com.duckduckgo.networkprotection.impl.configuration.WgServerDebugProvider
+import com.duckduckgo.networkprotection.impl.configuration.WgTunnelConfig
 import com.duckduckgo.networkprotection.impl.pixels.NetworkProtectionPixels
 import com.duckduckgo.networkprotection.impl.settings.geoswitching.NetpGeoSwitchingViewModel.CountryItem
 import com.duckduckgo.networkprotection.store.NetPGeoswitchingRepository
 import com.duckduckgo.networkprotection.store.NetPGeoswitchingRepository.UserPreferredLocation
 import com.duckduckgo.networkprotection.store.db.NetPGeoswitchingLocation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -36,6 +43,7 @@ import org.junit.Test
 import org.mockito.Mock
 import org.mockito.Mockito.mock
 import org.mockito.MockitoAnnotations
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
@@ -58,6 +66,12 @@ class NetpGeoSwitchingViewModelTest {
 
     @Mock
     private lateinit var networkProtectionPixels: NetworkProtectionPixels
+
+    @Mock
+    private lateinit var vpnFeaturesRegistry: VpnFeaturesRegistry
+
+    @Mock
+    private lateinit var wgTunnelConfig: WgTunnelConfig
     private val fakeContentProvider = FakeNetpEgressServersProvider()
     private val fakeRepository = FakeNetPGeoswitchingRepository()
 
@@ -70,7 +84,10 @@ class NetpGeoSwitchingViewModelTest {
             coroutineRule.testDispatcherProvider,
             wgServerDebugProvider,
             networkProtectionState,
+            vpnFeaturesRegistry,
+            wgTunnelConfig,
             networkProtectionPixels,
+            coroutineRule.testScope,
         )
     }
 
@@ -115,7 +132,10 @@ class NetpGeoSwitchingViewModelTest {
             coroutineRule.testDispatcherProvider,
             wgServerDebugProvider,
             networkProtectionState,
+            vpnFeaturesRegistry,
+            wgTunnelConfig,
             networkProtectionPixels,
+            coroutineRule.testScope,
         )
 
         whenever(mockProvider.getServerLocations()).thenReturn(emptyList())
@@ -176,6 +196,7 @@ class NetpGeoSwitchingViewModelTest {
 
         verify(networkProtectionState).isEnabled()
         verifyNoMoreInteractions(networkProtectionState)
+        verifyNoInteractions(wgTunnelConfig, vpnFeaturesRegistry)
     }
 
     @Test
@@ -189,6 +210,7 @@ class NetpGeoSwitchingViewModelTest {
 
         verify(networkProtectionState).isEnabled()
         verifyNoMoreInteractions(networkProtectionState)
+        verifyNoInteractions(wgTunnelConfig, vpnFeaturesRegistry)
     }
 
     @Test
@@ -199,7 +221,40 @@ class NetpGeoSwitchingViewModelTest {
         testee.onCountrySelected("us")
         testee.onStop(mockLifecycleOwner)
 
-        verify(networkProtectionState).clearVPNConfigurationAndRestart()
+        inOrder(wgTunnelConfig, vpnFeaturesRegistry) {
+            verify(wgTunnelConfig).clearWgConfig()
+            verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.USER_ACTION)
+        }
+    }
+
+    @Test
+    fun whenScreenIsLeftWhileTunnelConfigIsClearedThenVpnIsStillReconfigured() = runTest {
+        whenever(networkProtectionState.isEnabled()).thenReturn(true)
+        val reconfigurations = mutableListOf<VpnRestartTrigger>()
+        val registry = object : VpnFeaturesRegistry by vpnFeaturesRegistry {
+            override suspend fun requestReconfiguration(trigger: VpnRestartTrigger) {
+                currentCoroutineContext().ensureActive()
+                reconfigurations += trigger
+            }
+        }
+        testee = NetpGeoSwitchingViewModel(
+            fakeContentProvider,
+            fakeRepository,
+            coroutineRule.testDispatcherProvider,
+            wgServerDebugProvider,
+            networkProtectionState,
+            registry,
+            wgTunnelConfig,
+            networkProtectionPixels,
+            coroutineRule.testScope,
+        )
+        whenever(wgTunnelConfig.clearWgConfig()).thenAnswer { testee.viewModelScope.cancel() }
+
+        testee.onStart(mockLifecycleOwner)
+        testee.onCountrySelected("us")
+        testee.onStop(mockLifecycleOwner)
+
+        assertEquals(listOf(VpnRestartTrigger.USER_ACTION), reconfigurations)
     }
 
     @Test
@@ -211,7 +266,10 @@ class NetpGeoSwitchingViewModelTest {
         fakeRepository.setUserPreferredLocation(UserPreferredLocation(countryCode = "us", cityName = "Newark"))
         testee.onStop(mockLifecycleOwner)
 
-        verify(networkProtectionState).clearVPNConfigurationAndRestart()
+        inOrder(wgTunnelConfig, vpnFeaturesRegistry) {
+            verify(wgTunnelConfig).clearWgConfig()
+            verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.USER_ACTION)
+        }
     }
 
     @Test
@@ -230,7 +288,10 @@ class NetpGeoSwitchingViewModelTest {
             coroutineRule.testDispatcherProvider,
             wgServerDebugProvider,
             networkProtectionState,
+            vpnFeaturesRegistry,
+            wgTunnelConfig,
             networkProtectionPixels,
+            coroutineRule.testScope,
         )
         whenever(mockProvider.getServerLocations()).thenReturn(emptyList())
 

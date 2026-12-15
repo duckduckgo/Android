@@ -1,0 +1,12 @@
+appId: com.duckduckgo.mobile.android
+---
+# Intro and download-reason screen. OPTION: Search | AiChat | NoAi | BlockAds
+- assertVisible:
+    text: ".*Ready for a faster browser that puts you in.control.*"
+- tapOn:
+    text: "let's get started!"
+- assertVisible:
+    id: "downloadReasonTitle"
+- tapOn:
+    id: "downloadReasonOption${OPTION}"
+- tapOn: "next"

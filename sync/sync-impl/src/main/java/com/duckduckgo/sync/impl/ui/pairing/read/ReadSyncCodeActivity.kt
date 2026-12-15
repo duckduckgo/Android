@@ -22,10 +22,12 @@ import android.graphics.Outline
 import android.os.Bundle
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.widget.LinearLayout
 import androidx.activity.addCallback
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
-import androidx.core.view.isGone
+import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
@@ -41,26 +43,30 @@ import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.databinding.ActivityReadSyncCodeBinding
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
 import com.duckduckgo.sync.impl.ui.pairing.SyncPairingResult
 import com.duckduckgo.sync.impl.ui.pairing.process.ProcessSyncCodeContract
 import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeViewModel.Command
 import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeViewModel.Command.ShowMessage
 import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeViewModel.Command.StartSyncProcess
+import com.duckduckgo.sync.impl.ui.pairing.read.ReadSyncCodeViewModel.Page
 import com.duckduckgo.sync.impl.ui.pairing.read.camera.ReadSyncCodeCameraFragment
 import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeContract
+import com.duckduckgo.sync.impl.ui.pairing.show.DisplayQrCodeFragment
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
+import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
-class ReadSyncCodeActivity : DuckDuckGoActivity() {
+class ReadSyncCodeActivity : DuckDuckGoActivity(), DisplayQrCodeFragment.Host {
     private val binding by viewBinding<ActivityReadSyncCodeBinding>()
 
     private val launchSource
-        get() = requireNotNull(IntentCompat.getSerializableExtra(intent, LAUNCH_SOURCE_EXTRA_KEY, SyncLaunchSource::class.java)) {
+        get() = requireNotNull(intent.getStringExtra(LAUNCH_SOURCE_EXTRA_KEY)) {
             "Missing intent extra: '$LAUNCH_SOURCE_EXTRA_KEY'"
         }
 
@@ -78,8 +84,6 @@ class ReadSyncCodeActivity : DuckDuckGoActivity() {
     private val viewModel by viewModels<ReadSyncCodeViewModel> {
         ReadSyncCodeViewModel.Factory.Provider(vmFactory, syncEntryPoint, launchSource)
     }
-
-    private val isRecoveryFlow get() = syncEntryPoint == SyncEntryPoint.RECOVER_SYNCED_DATA
 
     private val showQrCodeLauncher = registerForActivityResult(
         DisplayQrCodeContract(),
@@ -112,6 +116,22 @@ class ReadSyncCodeActivity : DuckDuckGoActivity() {
         configureBackHandling()
 
         observeViewModel()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.onResumed()
+    }
+
+    override val isQrCodePageActive: Flow<Boolean>
+        get() = viewModel.isQrCodePageActive
+
+    override fun onPairingResult(result: SyncPairingResult) {
+        setResult(SyncPairingResult.RESULT_SYNC_COMPLETED, SyncPairingResult.resultIntent(result))
+    }
+
+    override fun onCloseRequested() {
+        finish()
     }
 
     private fun observeViewModel() {
@@ -162,7 +182,7 @@ class ReadSyncCodeActivity : DuckDuckGoActivity() {
             viewModel.onUserCanceled()
             finish()
         }
-        binding.showQrCodeButton.isGone = isRecoveryFlow
+        binding.showQrCodeButton.isVisible = viewModel.showsQrCodeButton
         binding.showQrCodeButton.setOnClickListener {
             showQrCodeLauncher.launch(
                 DisplayQrCodeContract.Input(
@@ -174,42 +194,57 @@ class ReadSyncCodeActivity : DuckDuckGoActivity() {
     }
 
     private fun configureContentAdapter() {
+        val pages = viewModel.pages
         binding.contentPager.isUserInputEnabled = false
         binding.contentPager.adapter = object : FragmentStateAdapter(this) {
-            override fun getItemCount(): Int = 2
+            override fun getItemCount(): Int = pages.size
 
             override fun createFragment(position: Int): Fragment {
-                return when (position) {
-                    SCANNER_POSITION -> ReadSyncCodeCameraFragment.instance(syncEntryPoint, launchSource)
-                    MANUAL_CODE_ENTRY_POSITION -> ReadSyncCodeManualFragment.instance(syncEntryPoint, launchSource)
-                    else -> error("Unknown position: $position")
+                return when (pages[position]) {
+                    Page.SCANNER -> ReadSyncCodeCameraFragment.instance(syncEntryPoint, launchSource)
+                    Page.MANUAL_ENTRY -> ReadSyncCodeManualFragment.instance(syncEntryPoint, launchSource)
+                    Page.QR_CODE -> DisplayQrCodeFragment.instance(syncEntryPoint, launchSource, isTabPage = true)
                 }
             }
         }
+        // Selecting the pager's own page is a sync, as after a restore, and is never refused.
+        binding.tabContainer.canSelectTab = { tab -> tab.position == binding.contentPager.currentItem || viewModel.canChangePage() }
+        val hasThreeTabs = Page.QR_CODE in pages
+        if (hasThreeTabs) stretchTabsToFullWidth()
         val mediator = TabLayoutMediator(binding.tabContainer, binding.contentPager) { tab, position ->
-            tab.text = when (position) {
-                SCANNER_POSITION -> getString(R.string.sync_simplified_scanner_camera_tab_label)
-                MANUAL_CODE_ENTRY_POSITION -> getString(R.string.sync_simplified_scanner_manual_entry_tab_label)
-                else -> error("Unknown position: $position")
-            }
+            tab.text = getString(
+                when (pages[position]) {
+                    Page.SCANNER -> when {
+                        hasThreeTabs -> R.string.sync_simplified_scanner_camera_tab_label_v2
+                        else -> R.string.sync_simplified_scanner_camera_tab_label
+                    }
+                    Page.MANUAL_ENTRY -> when {
+                        hasThreeTabs -> R.string.sync_simplified_scanner_manual_entry_tab_label_v2
+                        else -> R.string.sync_simplified_scanner_manual_entry_tab_label
+                    }
+                    Page.QR_CODE -> R.string.sync_simplified_qr_code_screen_title_v2
+                },
+            )
         }
         mediator.attach()
 
         binding.contentPager.registerOnPageChangeCallback(
             object : ViewPager2.OnPageChangeCallback() {
                 override fun onPageSelected(position: Int) {
-                    when (position) {
-                        SCANNER_POSITION -> {
-                            viewModel.onScannerScreenShown()
-                        }
-
-                        MANUAL_CODE_ENTRY_POSITION -> {
-                            viewModel.onManualEntryScreenShown()
-                        }
-                    }
+                    viewModel.onPageSelected(pages[position])
                 }
             },
         )
+    }
+
+    private fun stretchTabsToFullWidth() {
+        val margin = resources.getDimensionPixelSize(CommonR.dimen.keyline_4)
+        binding.tabContainer.updateLayoutParams<LinearLayout.LayoutParams> {
+            width = LinearLayout.LayoutParams.MATCH_PARENT
+            marginStart = margin
+            marginEnd = margin
+        }
+        binding.tabContainer.tabGravity = TabLayout.GRAVITY_FILL
     }
 
     private fun configureContentCorners() {
@@ -227,15 +262,13 @@ class ReadSyncCodeActivity : DuckDuckGoActivity() {
     }
 
     companion object {
-        private const val SCANNER_POSITION = 0
-        private const val MANUAL_CODE_ENTRY_POSITION = 1
         private const val LAUNCH_SOURCE_EXTRA_KEY = "launch_source"
         private const val ORIGINAL_FLOW_EXTRA_KEY = "original_flow"
 
         fun intent(
             context: Context,
             syncEntryPoint: SyncEntryPoint,
-            launchSource: SyncLaunchSource,
+            launchSource: String,
         ): Intent {
             return Intent(context, ReadSyncCodeActivity::class.java).apply {
                 putExtra(ORIGINAL_FLOW_EXTRA_KEY, syncEntryPoint)

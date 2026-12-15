@@ -23,6 +23,7 @@ import com.duckduckgo.app.browser.mode.AppShortcutDuckAi
 import com.duckduckgo.app.browser.mode.AppShortcutNewTab
 import com.duckduckgo.app.browser.mode.BrowserLaunchSource
 import com.duckduckgo.app.browser.mode.DuckAiPinShortcut
+import com.duckduckgo.app.browser.mode.DuckAiWidget
 import com.duckduckgo.app.browser.mode.ExternalUrl
 import com.duckduckgo.app.browser.mode.FavoritesWidget
 import com.duckduckgo.app.browser.mode.FireRestart
@@ -33,6 +34,7 @@ import com.duckduckgo.app.browser.mode.PrivacyNotification
 import com.duckduckgo.app.browser.mode.SearchWidgetDuckAi
 import com.duckduckgo.app.browser.mode.SelectedTextSearch
 import com.duckduckgo.app.browser.mode.SystemSearchExternal
+import com.duckduckgo.app.browser.mode.YouTubeShortcutNotificationLaunch
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.fire.UnsentForgetAllPixelStore
 import com.duckduckgo.app.generalsettings.showonapplaunch.IdleThresholdResolver
@@ -168,6 +170,13 @@ fun BrowserLaunchSource.toPixelLaunchSourceValue(): String = when (this) {
     AppLauncher -> LaunchSourceValues.STANDARD
     ExternalUrl -> LaunchSourceValues.URL
     AppShortcutNewTab, AppShortcutBookmarks, AppShortcutDuckAi, PinnedPageShortcut, DuckAiPinShortcut -> LaunchSourceValues.SHORTCUT
-    FavoritesWidget, SearchWidgetDuckAi -> LaunchSourceValues.WIDGET
-    SelectedTextSearch, PrivacyNotification, SystemSearchExternal, Onboarding, FireRestart, InAppNavigation -> LaunchSourceValues.OTHER
+    FavoritesWidget, SearchWidgetDuckAi, DuckAiWidget -> LaunchSourceValues.WIDGET
+    SelectedTextSearch,
+    PrivacyNotification,
+    YouTubeShortcutNotificationLaunch,
+    SystemSearchExternal,
+    Onboarding,
+    FireRestart,
+    InAppNavigation,
+    -> LaunchSourceValues.OTHER
 }

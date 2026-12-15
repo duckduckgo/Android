@@ -23,8 +23,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.browser.remotemessage.CommandActionMapper
-import com.duckduckgo.app.cta.db.DismissedCtaDao
-import com.duckduckgo.app.cta.model.CtaId
 import com.duckduckgo.app.cta.ui.CtaViewModel
 import com.duckduckgo.app.generalsettings.showonapplaunch.rmf.AfterIdleMessageTriggerProvider
 import com.duckduckgo.app.settings.db.SettingsDataStore
@@ -79,7 +77,6 @@ class NewTabPageViewModel @AssistedInject constructor(
     private val savedSitesRepository: SavedSitesRepository,
     private val syncEngine: SyncEngine,
     private val commandActionMapper: CommandActionMapper,
-    private val dismissedCtaDao: DismissedCtaDao,
     private val settingsDataStore: SettingsDataStore,
     private val lowPriorityMessagingModel: LowPriorityMessagingModel,
     private val appTrackingProtection: AppTrackingProtection,
@@ -119,6 +116,7 @@ class NewTabPageViewModel @AssistedInject constructor(
     private data class ViewStateSnapshot(
         val favourites: List<Favorite>,
         val remoteMessage: RemoteMessage?,
+        val hiddenForThisTab: Boolean,
     )
 
     sealed class Command {
@@ -169,8 +167,9 @@ class NewTabPageViewModel @AssistedInject constructor(
                 if (favorites.isNotEmpty()) {
                     syncEngine.triggerSync(FEATURE_READ)
                 }
-                val message = activeMessage.takeUnless { !nextStepsAllowed && it?.content is Content.ActionableItems }
-                ViewStateSnapshot(favorites, message)
+                val hiddenForThisTab = !nextStepsAllowed && activeMessage?.content is Content.ActionableItems
+                val message = activeMessage.takeUnless { hiddenForThisTab }
+                ViewStateSnapshot(favorites, message, hiddenForThisTab)
             }
                 .flowOn(dispatchers.io())
                 .onEach { snapshot ->
@@ -178,7 +177,9 @@ class NewTabPageViewModel @AssistedInject constructor(
                     // holding a claim, and re-checks on the next render when refused.
                     val remoteMessage = snapshot.remoteMessage
                     val message = remoteMessage?.takeIf { promptsCoordinator.tryClaim(PromptType.NTP_CARD) }
-                    if (remoteMessage == null) {
+                    // A card hidden only for this tab is still active and may be on screen in another tab,
+                    // so releasing here would start the quiet gap and hide it everywhere.
+                    if (remoteMessage == null && !snapshot.hiddenForThisTab) {
                         promptsCoordinator.onClaimDone(PromptType.NTP_CARD)
                     }
 
@@ -228,8 +229,7 @@ class NewTabPageViewModel @AssistedInject constructor(
     // https://app.asana.com/0/1157893581871903/1207769731595075/f
     private suspend fun isHomeOnboardingComplete(): Boolean {
         return ctaViewModel.areBubbleDaxDialogsCompleted() ||
-            settingsDataStore.hideTips ||
-            dismissedCtaDao.exists(CtaId.ADD_WIDGET)
+            settingsDataStore.hideTips
     }
 
     fun onMessageShown() {

@@ -41,7 +41,6 @@ import com.duckduckgo.app.survey.db.SurveyDao
 import com.duckduckgo.app.tabs.db.DuckAiTabSessionDao
 import com.duckduckgo.app.tabs.db.TabPageContextDao
 import com.duckduckgo.app.tabs.db.TabsDao
-import com.duckduckgo.app.trackerdetection.db.WebTrackersBlockedDao
 import com.duckduckgo.app.usage.app.AppDaysUsedDao
 import com.duckduckgo.app.usage.search.SearchCountDao
 import com.duckduckgo.browsermode.api.FireMode
@@ -118,9 +117,6 @@ object DaoModule {
     fun locationPermissionsDao(database: AppDatabase): LocationPermissionsDao = database.locationPermissionsDao()
 
     @Provides
-    fun webTrackersBlockedDao(database: AppDatabase): WebTrackersBlockedDao = database.webTrackersBlockedDao()
-
-    @Provides
     fun allowedDomainsDao(database: AppDatabase): AuthCookiesAllowedDomainsDao = database.authCookiesAllowedDomainsDao()
 
     @Provides
@@ -130,7 +126,12 @@ object DaoModule {
     fun syncRelationsDao(database: AppDatabase): SavedSitesRelationsDao = database.syncRelationsDao()
 
     @Provides
+    @RegularMode
     fun webViewSessionDao(database: AppDatabase): WebViewSessionDao = database.webViewSessionDao()
+
+    @Provides
+    @FireMode
+    fun fireWebViewSessionDao(database: FireModeDatabase): WebViewSessionDao = database.webViewSessionDao()
 
     @SingleIn(AppScope::class)
     @Provides

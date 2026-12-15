@@ -1,0 +1,21 @@
+appId: com.duckduckgo.mobile.android
+---
+# Comparison chart CTA. Sets DuckDuckGo as default when SET_AS_DEFAULT is 'true', cancels the system prompt otherwise.
+- assertVisible:
+    id: "comparisonChartTitle"
+- tapOn: "choose your browser"
+- runFlow:
+    when:
+      true: ${SET_AS_DEFAULT == 'true'}
+    commands:
+      - runFlow:
+          when:
+            visible: "set as default"
+          commands:
+            - tapOn: "duckduckgo"
+            - tapOn: "set as default"
+- runFlow:
+    when:
+      true: ${SET_AS_DEFAULT != 'true'}
+    commands:
+      - tapOn: "cancel"

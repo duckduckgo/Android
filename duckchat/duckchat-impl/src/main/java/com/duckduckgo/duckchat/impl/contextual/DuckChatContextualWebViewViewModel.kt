@@ -46,12 +46,16 @@ import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.SelectionTerminalReason
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.google.android.material.bottomsheet.BottomSheetBehavior
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
@@ -60,6 +64,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.logcat
 import org.json.JSONArray
 import org.json.JSONException
@@ -94,6 +99,8 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     private val entryWideEvent: DuckAiEntryWideEvent,
     promoCampaignJSHelper: PromoCampaignJSHelper,
     private val pdfPageContextResolver: PdfPageContextResolver,
+    private val attachErrors: PageContextAttachErrors,
+    sheetCloseRequests: ContextualSheetCloseRequests,
 ) : ViewModel() {
 
     private val commandChannel = Channel<Command>(capacity = 1, onBufferOverflow = DROP_OLDEST)
@@ -130,11 +137,14 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     private fun isConversationCurrent(request: PageContextRequest): Boolean =
         request.tabId == _viewState.value.tabId && request.conversation == conversationGeneration.get()
 
+    private val currentPage = MutableStateFlow("")
+
     var currentPageContext: String
         get() = pageContextState.currentPage
         set(value) {
             if (pageContextState.currentPage != value) pageContextGeneration.incrementAndGet()
             pageContextState = pageContextState.copy(currentPage = value)
+            currentPage.value = value
         }
 
     // Chat id currently shown in the contextual webview, derived from the URL query param.
@@ -157,6 +167,8 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
 
     private var hidingSheetForNewChat = false
     private var fullModeRequested = false
+    private var pageRequested = false
+    private var pageRequestTimeout: Job? = null
 
     sealed class Command {
         data class LoadUrl(val url: String) : Command()
@@ -195,6 +207,10 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         }
         promoCampaignJSHelper.promoRecordEvents
             .onEach { event -> _subscriptionEventDataChannel.trySend(event) }
+            .launchIn(viewModelScope)
+        sheetCloseRequests.tabIds
+            .filter { it == _viewState.value.tabId }
+            .onEach { onContextualClose() }
             .launchIn(viewModelScope)
     }
 
@@ -405,6 +421,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             filesJson = entry.filesJson,
             pageContextSerialized = entryPageContext,
             selectionsJson = entrySelections,
+            pastedJson = entry.pastedJson,
             carriesTermsConsent = entryCarriesTermsConsent,
         )
     }
@@ -418,10 +435,22 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         imagesJson: JSONArray? = null,
         filesJson: JSONArray? = null,
         selectionsJson: JSONArray? = null,
+        pastedJson: JSONArray? = null,
     ) {
         val attachedContext = pageContextState.attachedPage.takeIf { _viewState.value.showContext }
         selectionsJson?.length()?.takeIf { it > 0 }?.let { duckChatPixels.reportContextualPromptSubmittedWithSelections(it) }
-        submitPrompt(prompt, followUpPrefill, modelId, reasoningEffort, selectedTool, imagesJson, filesJson, attachedContext, selectionsJson)
+        submitPrompt(
+            prompt = prompt,
+            followUpPrefill = followUpPrefill,
+            modelId = modelId,
+            reasoningEffort = reasoningEffort,
+            selectedTool = selectedTool,
+            imagesJson = imagesJson,
+            filesJson = filesJson,
+            pageContextSerialized = attachedContext,
+            selectionsJson = selectionsJson,
+            pastedJson = pastedJson,
+        )
     }
 
     private fun submitPrompt(
@@ -434,6 +463,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         filesJson: JSONArray? = null,
         pageContextSerialized: String?,
         selectionsJson: JSONArray? = null,
+        pastedJson: JSONArray? = null,
         carriesTermsConsent: Boolean = true,
     ) {
         val expectedTabId = _viewState.value.tabId
@@ -451,6 +481,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                     null
                 } else if (resolved !is PdfPageContextResolver.Result.Pdf || resolved.data == null) {
                     if (_viewState.value.tabId == expectedTabId) {
+                        attachErrors.showFor(expectedTabId, (resolved as? PdfPageContextResolver.Result.Pdf)?.document?.availability)
                         _viewState.update { it.copy(showContext = false) }
                         commandChannel.trySend(Command.ChangeSheetState(BottomSheetBehavior.STATE_EXPANDED, prefillNativeInput = prompt))
                     }
@@ -476,6 +507,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                         filesJson,
                         resolvedContext.takeIf { isPageContextRequestCurrent(attachmentRequest) },
                         selectionsJson,
+                        pastedJson,
                         carriesTermsConsent,
                     )
 
@@ -556,7 +588,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             val tabId = _viewState.value.tabId
             if (tabId.isNotBlank()) {
                 viewModelScope.launch(dispatchers.io()) {
-                    contextualDataStore.persistTabChatUrl(tabId, url)
+                    contextualDataStore.persistTabChatUrl(tabId, url, browserMode)
                 }
             }
         }
@@ -571,6 +603,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         filesJson: JSONArray? = null,
         pageContext: JSONObject?,
         selectionsJson: JSONArray? = null,
+        pastedJson: JSONArray? = null,
         carriesTermsConsent: Boolean = true,
     ): SubscriptionEventData {
         // The unified input widget is the source of truth for model/reasoning/tool/attachments when it
@@ -600,6 +633,9 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                         }
                         if (filesJson != null) {
                             put("files", filesJson)
+                        }
+                        if (pastedJson != null) {
+                            put("textPasted", pastedJson)
                         }
                     },
                 )
@@ -656,6 +692,9 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     }
 
     fun onSheetClosed() {
+        pageRequested = false
+        pageRequestTimeout?.cancel()
+        pageRequestTimeout = null
         conversationGeneration.incrementAndGet()
         pageContextGeneration.incrementAndGet()
         if (hidingSheetForNewChat) {
@@ -666,20 +705,17 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
             hidingSheetForNewChat = false
             return
         }
-        entryWideEvent.onContextualSheetClosed(viewState.value.tabId)
+        val tabId = _viewState.value.tabId
+        entryWideEvent.onContextualSheetClosed(tabId)
         duckChatPixels.reportContextualSheetDismissed()
-        selectionJourney.onSurfaceDismissed(viewState.value.tabId)
-        persistTabClosed()
-        commandChannel.trySend(Command.ApplyContextualClosed(_viewState.value.tabId))
-    }
-
-    private fun persistTabClosed() {
-        viewModelScope.launch(dispatchers.io()) {
-            val tabId = _viewState.value.tabId
-            if (tabId.isNotBlank()) {
-                contextualDataStore.persistTabClosedTimestamp(tabId, timeProvider.currentTimeMillis())
+        selectionJourney.onSurfaceDismissed(tabId)
+        if (tabId.isNotBlank()) {
+            val closedAt = timeProvider.currentTimeMillis()
+            viewModelScope.launch(dispatchers.io()) {
+                contextualDataStore.persistTabClosedTimestamp(tabId, closedAt, browserMode)
             }
         }
+        commandChannel.trySend(Command.ApplyContextualClosed(tabId))
     }
 
     fun removePageContext() {
@@ -694,31 +730,37 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     fun addPageContext() {
         logcat { "Duck.ai Contextual: addPageContext" }
         viewModelScope.launch {
-            if (isContextValid(currentPageContext, reportInvalidPixels = true) && JSONObject(currentPageContext).optBoolean("attachable", true)) {
-                duckChatPixels.reportContextualPageContextManuallyAttachedNative()
-                attachCurrentPageContext()
-                if (PdfPageContextResolver.isPdf(currentPageContext)) {
-                    val request = capturePageContextRequest()
-                    val resolved = pdfPageContextResolver.resolve(
-                        _viewState.value.tabId,
-                        currentPageContext,
-                        true,
-                        PageContextTrigger.USER_REQUEST,
-                    )
-                    if (!isPageContextRequestCurrent(request) || !_viewState.value.showContext) {
-                        return@launch
-                    }
-                    if (resolved !is PdfPageContextResolver.Result.Pdf || resolved.data == null) {
-                        _viewState.update { it.copy(showContext = false) }
-                    }
-                    _subscriptionEventDataChannel.send(
-                        SubscriptionEventData(
-                            RealDuckChatJSHelper.DUCK_CHAT_FEATURE_NAME,
-                            "submitAIChatPageContext",
-                            JSONObject().put("pageContext", resolved?.toJson() ?: JSONObject.NULL),
-                        ),
-                    )
+            if (!isContextValid(currentPageContext, reportInvalidPixels = true)) return@launch
+            val tabId = _viewState.value.tabId
+            if (!JSONObject(currentPageContext).optBoolean("attachable", true)) {
+                attachErrors.showFor(tabId, pdfPageContextResolver.getMetadata(tabId)?.availability)
+                return@launch
+            }
+            attachErrors.clear(tabId)
+            duckChatPixels.reportContextualPageContextManuallyAttachedNative()
+            attachCurrentPageContext()
+            if (PdfPageContextResolver.isPdf(currentPageContext)) {
+                val request = capturePageContextRequest()
+                val resolved = pdfPageContextResolver.resolve(
+                    _viewState.value.tabId,
+                    currentPageContext,
+                    true,
+                    PageContextTrigger.USER_REQUEST,
+                )
+                if (!isPageContextRequestCurrent(request) || !_viewState.value.showContext) {
+                    return@launch
                 }
+                if (resolved !is PdfPageContextResolver.Result.Pdf || resolved.data == null) {
+                    attachErrors.showFor(tabId, (resolved as? PdfPageContextResolver.Result.Pdf)?.document?.availability)
+                    _viewState.update { it.copy(showContext = false) }
+                }
+                _subscriptionEventDataChannel.send(
+                    SubscriptionEventData(
+                        RealDuckChatJSHelper.DUCK_CHAT_FEATURE_NAME,
+                        "submitAIChatPageContext",
+                        JSONObject().put("pageContext", resolved?.toJson() ?: JSONObject.NULL),
+                    ),
+                )
             }
         }
     }
@@ -766,10 +808,21 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     }
 
     fun onAskAboutPageClicked() {
-        if (!isContextValid(currentPageContext)) {
-            // Page context not ready/valid; do nothing (and don't fire invalid-context pixels).
+        if (isContextValid(currentPageContext)) {
+            attachRequestedPage()
             return
         }
+        pageRequested = true
+        pageRequestTimeout?.cancel()
+        pageRequestTimeout = viewModelScope.launch {
+            commandChannel.trySend(Command.RequestPageContext)
+            delay(PageContextAttachErrors.REQUEST_TIMEOUT)
+            // The request stays open, so a page that loads late still attaches and clears this error.
+            attachErrors.showTimedOut(_viewState.value.tabId)
+        }
+    }
+
+    private fun attachRequestedPage() {
         addPageContext()
         commandChannel.trySend(Command.FocusInput)
     }
@@ -832,6 +885,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                 )
             }
             if (newlyAutoAttached) {
+                attachErrors.clear(tabId)
                 duckChatPixels.reportContextualPageContextAutoAttached()
             }
             if (allowsAutomaticContextAttachment || duckChatInternal.areMultipleContentAttachmentsEnabled() ||
@@ -845,7 +899,26 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
                     }
                 }
             }
+            if (pageRequested) {
+                pageRequested = false
+                pageRequestTimeout?.cancel()
+                pageRequestTimeout = null
+                // Auto-attach already added the page; adding it again would repeat the attach pixels and the PDF submit.
+                if (newlyAutoAttached) commandChannel.trySend(Command.FocusInput) else attachRequestedPage()
+            }
         }
+    }
+
+    // Like the native sheet, a user's request waits for a page still loading instead of failing at once.
+    suspend fun awaitPageForJsCall(
+        method: String,
+        data: JSONObject?,
+    ) {
+        val reason = data?.optString(RealDuckChatJSHelper.REASON) ?: RealDuckChatJSHelper.REASON_USER_ACTION
+        if (method != RealDuckChatJSHelper.METHOD_GET_PAGE_CONTEXT || reason != RealDuckChatJSHelper.REASON_USER_ACTION) return
+        if (currentPage.value.isNotEmpty()) return
+        if (pdfPageContextResolver.getMetadata(_viewState.value.tabId) != null) return
+        withTimeoutOrNull(PageContextAttachErrors.REQUEST_TIMEOUT) { currentPage.first { it.isNotEmpty() } }
     }
 
     fun handleJSCall(method: String): Boolean {
@@ -927,7 +1000,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
         viewModelScope.launch(dispatchers.io()) {
             val currentTabId = _viewState.value.tabId
             if (currentTabId.isBlank()) return@launch
-            contextualDataStore.clearTabChatUrl(currentTabId)
+            contextualDataStore.resetTabChat(currentTabId)
             textSelectionRepository.consume(currentTabId)
             withContext(dispatchers.main()) {
                 clearSheetUrl()

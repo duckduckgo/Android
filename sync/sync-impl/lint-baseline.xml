@@ -190,28 +190,6 @@
 
     <issue
         id="DenyListedApi"
-        message="If you find yourself using this API in production, you&apos;re doing something wrong!!"
-        errorLine1="        this.seamlessAccountSwitching().setRawStoredState(State(true))"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/test/java/com/duckduckgo/sync/impl/ui/EnterCodeViewModelTest.kt"
-            line="72"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="DenyListedApi"
-        message="If you find yourself using this API in production, you&apos;re doing something wrong!!"
-        errorLine1="        syncFeature.seamlessAccountSwitching().setRawStoredState(State(false))"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/test/java/com/duckduckgo/sync/impl/ui/EnterCodeViewModelTest.kt"
-            line="159"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="DenyListedApi"
         message="No one remembers what these constants map to. Use the API level integer value directly since it&apos;s self-defining."
         errorLine1="                if (appBuildConfig.sdkInt >= Build.VERSION_CODES.Q) {"
         errorLine2="                                             ~~~~~~~~~~~~~~~~~~~~~">
@@ -252,61 +230,6 @@
             file="src/main/java/com/duckduckgo/sync/impl/internal/SyncInternalEnvDataStore.kt"
             line="35"
             column="58"/>
-    </issue>
-
-    <issue
-        id="DenyListedApi"
-        message="If you find yourself using this API in production, you&apos;re doing something wrong!!"
-        errorLine1="        syncPromotionFeature.self().setRawStoredState(State(enable = false))"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/test/java/com/duckduckgo/sync/impl/promotion/SyncPromotionsImplTest.kt"
-            line="82"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="DenyListedApi"
-        message="If you find yourself using this API in production, you&apos;re doing something wrong!!"
-        errorLine1="        syncPromotionFeature.self().setRawStoredState(State(enable = false))"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/test/java/com/duckduckgo/sync/impl/promotion/SyncPromotionsImplTest.kt"
-            line="94"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="DenyListedApi"
-        message="If you find yourself using this API in production, you&apos;re doing something wrong!!"
-        errorLine1="        syncPromotionFeature.self().setRawStoredState(State(enable = true))"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/test/java/com/duckduckgo/sync/impl/promotion/SyncPromotionsImplTest.kt"
-            line="158"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="DenyListedApi"
-        message="If you find yourself using this API in production, you&apos;re doing something wrong!!"
-        errorLine1="        syncPromotionFeature.bookmarks().setRawStoredState(State(enable = true))"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/test/java/com/duckduckgo/sync/impl/promotion/SyncPromotionsImplTest.kt"
-            line="159"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="DenyListedApi"
-        message="If you find yourself using this API in production, you&apos;re doing something wrong!!"
-        errorLine1="        syncPromotionFeature.passwords().setRawStoredState(State(enable = true))"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/test/java/com/duckduckgo/sync/impl/promotion/SyncPromotionsImplTest.kt"
-            line="160"
-            column="9"/>
     </issue>
 
     <issue
@@ -1315,6 +1238,17 @@
         message="The project references RTL attributes, but does not explicitly enable or disable RTL support with `android:supportsRtl` in the manifest">
         <location
             file="src/main/AndroidManifest.xml"/>
+    </issue>
+
+    <issue
+        id="ThreadConstraint"
+        message="Call must be from `@{Main,Ui}Thread`, but super method `RecoveryCodePDF.generateAndStoreRecoveryCodePDF(…)` is allowing `@WorkerThread`"
+        errorLine1="        ViewRecoveryCodePdfBinding.inflate(inflater, null, false).apply {"
+        errorLine2="                                                                  ^">
+        <location
+            file="src/main/java/com/duckduckgo/sync/impl/RecoveryCodePDF.kt"
+            line="57"
+            column="67"/>
     </issue>
 
 </issues>

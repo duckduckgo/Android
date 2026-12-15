@@ -65,10 +65,15 @@ class SyncAuditLogDebugActivity : DuckDuckGoActivity() {
 
     private fun configureListeners() {
         binding.readServerLogButton.setOnClickListener { viewModel.onReadServerLogClicked() }
-        binding.openSyncAuditLogButton.setOnClickListener { globalActivityStarter.start(this, SyncAuditLogScreenParams) }
+        binding.openSyncAuditLogButton.setOnClickListener { globalActivityStarter.start(this, SyncAuditLogScreenParams()) }
+        binding.openSyncAuditLogSmallPagesButton.setOnClickListener {
+            globalActivityStarter.start(this, SyncAuditLogScreenParams(entriesPerPage = SMALL_PAGE_SIZE))
+        }
         binding.findUnseenAuditEntriesButton.setOnClickListener { viewModel.onFindUnseenAuditEntriesClicked() }
         binding.markAllAuditLoginsSeenButton.setOnClickListener { viewModel.onMarkAllAuditLoginsSeenClicked() }
+        binding.showTestNotificationButton.setOnClickListener { viewModel.onShowTestNotificationClicked() }
         binding.simulateLoginButton.setOnClickListener { viewModel.onSimulateLoginClicked() }
+        binding.syncNowButton.setOnClickListener { viewModel.onSyncNowClicked() }
     }
 
     private fun observeViewState() {
@@ -101,5 +106,9 @@ class SyncAuditLogDebugActivity : DuckDuckGoActivity() {
             row.otherDeviceId.text = device.deviceId
             row.logOutOtherDeviceButton.setOnClickListener { viewModel.onLogOutOtherDeviceClicked(device) }
         }
+    }
+
+    private companion object {
+        const val SMALL_PAGE_SIZE = 5
     }
 }

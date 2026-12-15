@@ -185,7 +185,7 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
         tabId = requireNotNull(requireArguments().getString(ARG_TAB_ID)) {
             "DuckChatContextualEntryDialog requires $ARG_TAB_ID argument"
         }
-        viewModel.start(tabId)
+        viewModel.start(tabId, askedAboutPage = requireArguments().getBoolean(ARG_ASK_ABOUT_PAGE))
         registerFileChooserResult()
         configureBehavior()
         configureWindowInsets()
@@ -232,6 +232,8 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
                 sharedContextualViewModel.requestShowSheet(tabId)
                 dismiss()
             }
+
+            DuckChatContextualEntryViewModel.Command.RequestPageContext -> sharedContextualViewModel.requestPageContext()
         }
     }
 
@@ -273,8 +275,14 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     private fun configureQuickAction() {
         binding.entryPromptQuickAction.setOnClickListener {
             if (viewModel.viewState.value.attachedContext == null) return@setOnClickListener
-            viewModel.onSummarizeSubmitted(NativeInputPrompt(getString(summarizePromptResource()), null, null, null, null, null))
+            viewModel.onSummarizeSubmitted(composerPrompt(getString(summarizePromptResource())))
         }
+    }
+
+    // Sent on the composer's model and effort, like a typed prompt, rather than the global selection.
+    private fun composerPrompt(text: String): NativeInputPrompt {
+        val widget = binding.entryNativeInputCard.widget
+        return NativeInputPrompt(text, widget.getSelectedModelId(), widget.getResolvedReasoningEffort(), null, null, null)
     }
 
     private fun configureWindowInsets() {
@@ -299,7 +307,7 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
 
     private fun configureSuggestions() {
         binding.entrySuggestionsView.onSuggestionSelected = { suggestion ->
-            viewModel.onSuggestionSubmitted(NativeInputPrompt(suggestion.prompt, null, null, null, null, null))
+            viewModel.onSuggestionSubmitted(composerPrompt(suggestion.prompt))
         }
 
         binding.entrySuggestionsView.onContentChanged = { updateQuickActionVisibility() }
@@ -356,6 +364,10 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
                 activity?.hideKeyboard()
                 voiceSearchLauncher.launch(requireActivity(), VoiceSearchMode.DUCK_AI)
             },
+            onDefaultModelSettingsRequested = {
+                startActivity(browserNav.openInNewTab(requireContext(), duckChat.getDuckChatSettingsUrl()))
+                dismiss()
+            },
         )
         contextualNativeInputManager.onInputMode()
         contextualNativeInputManager.onContextualReopened(tabId)
@@ -367,7 +379,8 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     ) {
         if (query.isBlank()) return
         if (isDuckAiResult) {
-            viewModel.onPromptSubmitted(NativeInputPrompt(query, null, null, null, null, null), voice = true)
+            val prompt = if (_binding != null) composerPrompt(query) else NativeInputPrompt(query, null, null, null, null, null)
+            viewModel.onPromptSubmitted(prompt, voice = true)
         } else {
             startActivity(browserNav.openInNewTab(requireContext(), query))
             dismiss()
@@ -440,11 +453,12 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     companion object {
         const val TAG = "DuckChatContextualEntryDialog"
         private const val ARG_TAB_ID = "tabId"
+        private const val ARG_ASK_ABOUT_PAGE = "askAboutPage"
         private const val REQUEST_CODE_CHOOSE_FILE = 100
 
-        fun newInstance(tabId: String): DuckChatContextualEntryDialog =
+        fun newInstance(tabId: String, askAboutPage: Boolean = false): DuckChatContextualEntryDialog =
             DuckChatContextualEntryDialog().apply {
-                arguments = bundleOf(ARG_TAB_ID to tabId)
+                arguments = bundleOf(ARG_TAB_ID to tabId, ARG_ASK_ABOUT_PAGE to askAboutPage)
             }
     }
 }

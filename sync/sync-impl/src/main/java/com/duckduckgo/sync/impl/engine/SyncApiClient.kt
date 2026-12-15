@@ -33,6 +33,7 @@ import logcat.LogPriority
 import logcat.logcat
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
 
@@ -76,6 +77,9 @@ class AppSyncApiClient @Inject constructor(
         }
         return when (result) {
             is Result.Error -> {
+                if (changes.type == DUCK_AI_CHATS && result.code == API_CODE.NOT_MODIFIED.code) {
+                    return Result.Success(acknowledgeAllChats(changes))
+                }
                 syncApiErrorRecorder.record(changes.type, result)
                 result
             }
@@ -85,6 +89,11 @@ class AppSyncApiClient @Inject constructor(
                 Result.Success(remoteChanges)
             }
         }
+    }
+
+    private fun acknowledgeAllChats(changes: SyncChangesRequest): SyncChangesResponse {
+        val entries = JSONObject().put("entries", JSONArray(changes.jsonString))
+        return SyncChangesResponse(DUCK_AI_CHATS, JSONObject().put(DUCK_AI_CHATS.field, entries).toString())
     }
 
     override fun get(

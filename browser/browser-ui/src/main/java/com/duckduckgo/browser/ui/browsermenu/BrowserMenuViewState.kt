@@ -33,7 +33,7 @@ sealed class BrowserMenuViewState {
         val canFireproofSite: Boolean = false,
         val isFireproofWebsite: Boolean = false,
         val showFireMenuItem: Boolean = false,
-        val showDownloadDot: Boolean = false,
+        val newDownloadCount: Int = 0,
         val isEmailSignedIn: Boolean = false,
         val canChangeBrowsingMode: Boolean = false,
         val isDesktopBrowsingMode: Boolean = false,
@@ -73,14 +73,15 @@ sealed class BrowserMenuViewState {
         val isEmailSignedIn: Boolean = false,
         val vpnMenuState: VpnMenuState = VpnMenuState.Hidden,
         val showAutofill: Boolean = false,
-        val showDownloadDot: Boolean = false,
+        val showFireMenuItem: Boolean = false,
+        val newDownloadCount: Int = 0,
         val showInternalFeedback: Boolean = false,
     ) : BrowserMenuViewState()
 
     data class DuckAi(
         val canPrintPage: Boolean = false,
         val showAutofill: Boolean = false,
-        val showDownloadDot: Boolean = false,
+        val newDownloadCount: Int = 0,
         val showDuckChatHistoryOption: Boolean = false,
         val showDuckAiSection: Boolean = false,
         val showDuckChatVoiceOption: Boolean = false,

@@ -47,6 +47,8 @@ data object SelectedTextSearch : ExternalLaunchSource
 /** Privacy protection notification tap. */
 data object PrivacyNotification : ExternalLaunchSource
 
+data object YouTubeShortcutNotificationLaunch : ExternalLaunchSource
+
 /** ACTION_ASSIST, NEW_SEARCH, or widget-routed launches through `SystemSearchActivity`. */
 data object SystemSearchExternal : ExternalLaunchSource
 
@@ -55,6 +57,9 @@ data object FavoritesWidget : ExternalLaunchSource
 
 /** Search widget Duck.ai button. */
 data object SearchWidgetDuckAi : ExternalLaunchSource
+
+/** Duck.ai home-screen widget. */
+data object DuckAiWidget : ExternalLaunchSource
 
 /** App long-press shortcut: "New Tab". */
 data object AppShortcutNewTab : ExternalLaunchSource

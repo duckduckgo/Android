@@ -20,8 +20,6 @@ import android.content.SharedPreferences
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.api.InMemorySharedPreferences
 import com.duckduckgo.common.utils.formatters.time.DatabaseDateFormatter
-import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.sync.api.engine.SyncableType
 import com.duckduckgo.sync.impl.API_CODE
 import com.duckduckgo.sync.impl.AccountErrorCodes
@@ -31,7 +29,6 @@ import com.duckduckgo.sync.impl.DeviceInfoReadFailureReason
 import com.duckduckgo.sync.impl.DispatchOutcome
 import com.duckduckgo.sync.impl.Result.Error
 import com.duckduckgo.sync.impl.SyncCodeType
-import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AnotherDevicePromptOption
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationResult
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
@@ -45,11 +42,9 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TurnOffOption
 import com.duckduckgo.sync.impl.stats.DailyStats
 import com.duckduckgo.sync.impl.stats.SyncStatsRepository
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
 import com.duckduckgo.sync.store.SharedPrefsProvider
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -70,7 +65,6 @@ class RealSyncPixelsTest {
     private var pixel: Pixel = mock()
     private var syncStatsRepository: SyncStatsRepository = mock()
     private var sharedPrefsProv: SharedPrefsProvider = mock()
-    private val syncFeature = FakeFeatureToggleFactory.create(SyncFeature::class.java)
 
     private lateinit var sharedPreferences: SharedPreferences
     private lateinit var testee: RealSyncPixels
@@ -86,7 +80,6 @@ class RealSyncPixelsTest {
             pixel,
             syncStatsRepository,
             sharedPrefsProv,
-            syncFeature,
         )
     }
 
@@ -164,49 +157,36 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when signup direct pixel is called with other source then fired pixel includes other source`() {
-        testee.fireSignupDirectPixel(launchSource = SyncLaunchSource.Other)
+        testee.fireSignupDirectPixel(launchSource = "other")
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SIGNUP_DIRECT,
             mapOf(
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to "other",
+            ),
+        )
+    }
+
+    @Test
+    fun `when signup direct pixel is called with typed pairing url source then fired pixel includes source`() {
+        testee.fireSignupDirectPixel(launchSource = "typed_url_duck_com")
+
+        verify(pixel).fire(
+            SyncPixelName.SYNC_SIGNUP_DIRECT,
+            mapOf(
+                SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
+                SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to "typed_url_duck_com",
             ),
         )
     }
 
     @Test
     fun `when signup direct pixel is called with source then fired pixel includes source`() {
-        testee.fireSignupDirectPixel(launchSource = SyncLaunchSource.PromotionBookmarks)
+        testee.fireSignupDirectPixel(launchSource = "promotion_bookmarks")
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SIGNUP_DIRECT,
-            mapOf(
-                SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
-                SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to "promotion_bookmarks",
-            ),
-        )
-    }
-
-    @Test
-    fun `when signup connect pixel is called with other source then fired pixel includes other source`() {
-        testee.fireSignupConnectPixel(launchSource = SyncLaunchSource.Other)
-
-        verify(pixel).fire(
-            SyncPixelName.SYNC_SIGNUP_CONNECT,
-            mapOf(
-                SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
-                SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to "other",
-            ),
-        )
-    }
-
-    @Test
-    fun `when signup connect pixel is called with source then fired pixel includes source`() {
-        testee.fireSignupConnectPixel(launchSource = SyncLaunchSource.PromotionBookmarks)
-
-        verify(pixel).fire(
-            SyncPixelName.SYNC_SIGNUP_CONNECT,
             mapOf(
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to "promotion_bookmarks",
@@ -216,17 +196,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when barcode screen is shown the pixel is fired`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSyncBarcodeScreenShown(screenType)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_BARCODE_SCREEN_SHOWN,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_MY_KIND to "ddg",
@@ -236,17 +213,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when scan code screen is shown the pixel is fired`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireScanCodeScreenShown(screenType)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_SCAN_QR_SCREEN_SHOWN,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_MY_KIND to "ddg",
@@ -285,17 +259,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when manual code entry screen is shown the pixel is fired`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSyncSetupManualCodeScreenShown(screenType)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_MANUAL_CODE_ENTRY_SCREEN_SHOWN,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_MY_KIND to "ddg",
@@ -305,17 +276,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when barcode scanner parses a v1 code then the success pixel carries no code type`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireBarcodeScannerParseSuccess(screenType, CodeVersion.V1)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_BARCODE_SCANNER_SUCCESS,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_CODE_VERSION to "v1",
@@ -326,17 +294,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when barcode scanner parses a v2 recovery code then the success pixel carries the code metadata`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireBarcodeScannerParseSuccess(screenType, CodeVersion.V2, SyncCodeType.RECOVERY)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_BARCODE_SCANNER_SUCCESS,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_CODE_VERSION to "v2",
@@ -348,17 +313,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when a v2 linking code is entered manually then the success pixel carries the code metadata`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSyncSetupCodePastedParseSuccess(screenType, CodeVersion.V2, SyncCodeType.LINKING)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_MANUAL_CODE_ENTERED_SUCCESS,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_CODE_VERSION to "v2",
@@ -370,17 +332,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when a v1 code is entered manually then the success pixel carries no code type`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSyncSetupCodePastedParseSuccess(screenType, CodeVersion.V1)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_MANUAL_CODE_ENTERED_SUCCESS,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_CODE_VERSION to "v1",
@@ -391,17 +350,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when barcode scanner parse fails without a reason then the pixel is fired`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireBarcodeScannerParseError(screenType)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_BARCODE_SCANNER_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_MY_KIND to "ddg",
@@ -411,17 +367,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when barcode scanner parse fails with a reason then the pixel carries the reason`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireBarcodeScannerParseError(screenType, reason = SetupFailureReason.UNRECOGNIZED_CODE)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_BARCODE_SCANNER_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_REASON to "unrecognized_code",
@@ -432,17 +385,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when manual code entry fails without a reason then the pixel is fired`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSyncSetupCodePastedParseFailure(screenType)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_MANUAL_CODE_ENTERED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_MY_KIND to "ddg",
@@ -452,17 +402,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when manual code entry fails with a reason then the pixel carries the reason`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSyncSetupCodePastedParseFailure(screenType, reason = SetupFailureReason.UNRECOGNIZED_CODE)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_MANUAL_CODE_ENTERED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_REASON to "unrecognized_code",
@@ -473,17 +420,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup finished without a path then the pixel is fired`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
-        testee.fireSyncSetupFinishedSuccessfully(screenType, SyncLaunchSource.Other)
+        testee.fireSyncSetupFinishedSuccessfully(screenType, "other", path = null, myRole = null, peerKind = null)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_SUCCESS,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -494,48 +438,72 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup finished then the pixel carries the launch source`(
-        @TestParameter launchSource: SyncLaunchSource,
+        @TestParameter(
+            "promotion_bookmarks",
+            "promotion_bookmarks_multi_device",
+            "promotion_passwords",
+            "promotion_passwords_multi_device",
+            "promotion_bookmark_added_dialog",
+            "promotion_bookmark_multi_device_added_dialog",
+            "promotion_ai_chat",
+            "promotion_passwords_import",
+            "promotion_bookmarks_import",
+            "other",
+        ) launchSource: String,
     ) {
-        ProtocolVersion.ProtocolV1.configure(syncFeature)
-
-        testee.fireSyncSetupFinishedSuccessfully(ScreenType.SYNC_CONNECT, launchSource)
+        testee.fireSyncSetupFinishedSuccessfully(ScreenType.SYNC_CONNECT, launchSource, path = null, myRole = null, peerKind = null)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_SUCCESS,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v1",
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to ScreenType.SYNC_CONNECT.value,
-                SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to launchSource.value,
+                SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to launchSource,
                 SyncPixelParameters.SYNC_SETUP_MY_KIND to "ddg",
             ),
         )
     }
 
     @Test
-    fun `when launch source is not a known promotion then it maps to other`() {
-        assertEquals(SyncLaunchSource.Other, SyncLaunchSource.from("duckai_card"))
-        assertEquals(SyncLaunchSource.Other, SyncLaunchSource.from(null))
-    }
-
-    @Test
-    fun `when launch source is a known promotion then it maps to that promotion`() {
-        assertEquals(SyncLaunchSource.PromotionPasswordsImport, SyncLaunchSource.from("promotion_passwords_import"))
-    }
-
-    @Test
-    fun `when setup finished for a recovery path then the pixel carries the path`(
-        @TestParameter protocol: ProtocolVersion,
-        @TestParameter screenType: ScreenType,
-    ) {
-        protocol.configure(syncFeature)
-
-        testee.fireSyncSetupFinishedSuccessfully(screenType, SyncLaunchSource.Other, SetupPath.RECOVERY)
+    fun `when setup finished with an unknown launch source then the pixel carries other`() {
+        testee.fireSyncSetupFinishedSuccessfully(ScreenType.SYNC_CONNECT, "duckai_card", path = null, myRole = null, peerKind = null)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_SUCCESS,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
+                SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
+                SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to ScreenType.SYNC_CONNECT.value,
+                SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
+                SyncPixelParameters.SYNC_SETUP_MY_KIND to "ddg",
+            ),
+        )
+    }
+
+    @Test
+    fun `when signup direct pixel is called with an unknown source then fired pixel includes other source`() {
+        testee.fireSignupDirectPixel(launchSource = "duckai_card")
+
+        verify(pixel).fire(
+            SyncPixelName.SYNC_SIGNUP_DIRECT,
+            mapOf(
+                SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
+                SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to "other",
+            ),
+        )
+    }
+
+    @Test
+    fun `when setup finished for a recovery path then the pixel carries the path`(
+        @TestParameter screenType: ScreenType,
+    ) {
+        testee.fireSyncSetupFinishedSuccessfully(screenType, "other", SetupPath.RECOVERY, myRole = null, peerKind = null)
+
+        verify(pixel).fire(
+            SyncPixelName.SYNC_SETUP_ENDED_SUCCESS,
+            mapOf(
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -547,14 +515,11 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup finished for a pairing path then the pixel carries the path role and peer`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSyncSetupFinishedSuccessfully(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             SetupPath.PAIRING,
             SetupRole.HOST,
             PeerKind.THIRD_PARTY,
@@ -563,7 +528,7 @@ class RealSyncPixelsTest {
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_SUCCESS,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -577,14 +542,11 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup failed with path role and peer then all are included in the pixel`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSyncSetupFailed(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             SetupFailureReason.TRANSPORT_FAILURE,
             SetupPath.PAIRING,
             SetupRole.JOINER,
@@ -594,7 +556,7 @@ class RealSyncPixelsTest {
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -609,17 +571,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup failed without path role and peer then those params are omitted`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
-        testee.fireSyncSetupFailed(screenType, SyncLaunchSource.Other, SetupFailureReason.UNEXPECTED_FAILURE)
+        testee.fireSyncSetupFailed(screenType, "other", SetupFailureReason.UNEXPECTED_FAILURE)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -631,21 +590,18 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup failed for an upgrade required outcome then needs upgrade reason is used`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSetupFailed(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.UpgradeRequired(codeMajor = 3, path = SetupPath.PAIRING, myRole = SetupRole.HOST),
         )
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -659,14 +615,11 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup failed for a failed outcome then the reason is mapped and the path forwarded`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSetupFailed(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(
                 reason = "boom",
                 code = AccountErrorCodes.INVALID_CODE.code,
@@ -677,7 +630,7 @@ class RealSyncPixelsTest {
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -692,12 +645,12 @@ class RealSyncPixelsTest {
     fun `when setup failed for cancellation codes then pixel is not fired`() {
         testee.fireSetupFailed(
             ScreenType.SYNC_CONNECT,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(reason = "user", code = AccountErrorCodes.PAIRING_CANCELLED.code),
         )
         testee.fireSetupFailed(
             ScreenType.SYNC_CONNECT,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(reason = "peer", code = AccountErrorCodes.PAIRING_REJECTED.code),
         )
 
@@ -706,21 +659,18 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup failed for a session timeout code then session timeout reason is used`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSetupFailed(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(reason = "Session timed out", code = AccountErrorCodes.SESSION_TIMEOUT.code),
         )
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -732,21 +682,18 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup failed for a create account failed code then account creation failed reason is used`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSetupFailed(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(reason = "create_account_failed", code = AccountErrorCodes.CREATE_ACCOUNT_FAILED.code),
         )
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -758,21 +705,18 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup failed for an account upgrade failed code then account upgrade failed reason is used`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSetupFailed(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(reason = "upgrade_failed", code = AccountErrorCodes.ACCOUNT_UPGRADE_FAILED.code),
         )
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -784,21 +728,18 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup failed for an already paired code then already paired reason is used`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSetupFailed(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(reason = "same_account", code = AccountErrorCodes.ALREADY_PAIRED.code),
         )
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -810,18 +751,15 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup failed for an already connected outcome then already paired reason with pairing path`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         // v2 same-account case: both peers exchange intros and discover a matching user_id
-        testee.fireSetupFailed(screenType, SyncLaunchSource.Other, DispatchOutcome.AlreadyConnected)
+        testee.fireSetupFailed(screenType, "other", DispatchOutcome.AlreadyConnected)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -834,14 +772,11 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup failed with a timeout stage then the pixel includes the timeout stage param`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSetupFailed(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(
                 reason = "Session timed out",
                 code = AccountErrorCodes.SESSION_TIMEOUT.code,
@@ -852,7 +787,7 @@ class RealSyncPixelsTest {
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -865,21 +800,18 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup failed for a pairing unavailable code then protocol error reason is used`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSetupFailed(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(reason = "pairing_unavailable", code = AccountErrorCodes.PAIRING_UNAVAILABLE.code),
         )
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_FAILED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -891,17 +823,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup abandoned with a reason then the pixel carries the reason`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
-        testee.fireSyncSetupAbandoned(screenType, SyncLaunchSource.Other, CancellationReason.CANCELLED_BEFORE_FINISHED)
+        testee.fireSyncSetupAbandoned(screenType, "other", CancellationReason.CANCELLED_BEFORE_FINISHED)
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_ABANDONED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -913,17 +842,14 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup abandoned without a reason then the reason is omitted`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
-        testee.fireSyncSetupAbandoned(screenType, SyncLaunchSource.Other)
+        testee.fireSyncSetupAbandoned(screenType, "other")
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_ABANDONED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -934,21 +860,18 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup cancelled if denied for a pairing cancelled code then abandoned pixel fired`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSetupCancelledIfDenied(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(reason = "user_denied", code = AccountErrorCodes.PAIRING_CANCELLED.code),
         )
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_ABANDONED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -960,21 +883,18 @@ class RealSyncPixelsTest {
 
     @Test
     fun `when setup cancelled if denied for a peer rejection code then abandoned pixel fired`(
-        @TestParameter protocol: ProtocolVersion,
         @TestParameter screenType: ScreenType,
     ) {
-        protocol.configure(syncFeature)
-
         testee.fireSetupCancelledIfDenied(
             screenType,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(reason = "peer", code = AccountErrorCodes.PAIRING_REJECTED.code),
         )
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETUP_ENDED_ABANDONED,
             mapOf(
-                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to protocol.value,
+                SyncPixelParameters.SYNC_SETUP_FLOW_VERSION to "v2.1",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
                 SyncPixelParameters.SYNC_SETUP_SCREEN_TYPE to screenType.value,
                 SyncPixelParameters.SYNC_SETUP_LAUNCH_SOURCE to "other",
@@ -988,7 +908,7 @@ class RealSyncPixelsTest {
     fun `when setup cancelled if denied for a non cancellation outcome then pixel is not fired`() {
         testee.fireSetupCancelledIfDenied(
             ScreenType.SYNC_CONNECT,
-            SyncLaunchSource.Other,
+            "other",
             DispatchOutcome.Failed(reason = "boom", code = AccountErrorCodes.PAIRING_FAILED.code),
         )
 
@@ -1093,12 +1013,26 @@ class RealSyncPixelsTest {
     }
 
     @Test
-    fun `when sync settings shown then the pixel is fired`() {
-        testee.fireSyncSettingsShown()
+    fun `when sync settings shown then the pixel is fired with the launch source`() {
+        testee.fireSyncSettingsShown(launchSource = "typed_url_duck_ai")
 
         verify(pixel).fire(
             SyncPixelName.SYNC_SETTINGS_SCREEN_SHOWN,
             mapOf(
+                SyncPixelParameters.SYNC_FEATURE_PROMOTION_SOURCE to "typed_url_duck_ai",
+                SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
+            ),
+        )
+    }
+
+    @Test
+    fun `when sync settings shown from unknown source then the pixel is fired with other`() {
+        testee.fireSyncSettingsShown(launchSource = "unknown")
+
+        verify(pixel).fire(
+            SyncPixelName.SYNC_SETTINGS_SCREEN_SHOWN,
+            mapOf(
+                SyncPixelParameters.SYNC_FEATURE_PROMOTION_SOURCE to "other",
                 SyncPixelParameters.SYNC_SETUP_UI_VERSION to "v2",
             ),
         )
@@ -1318,17 +1252,4 @@ class RealSyncPixelsTest {
     private fun utcToday(): String = LocalDate.now(ZoneOffset.UTC).format(DateTimeFormatter.ISO_LOCAL_DATE)
 
     private fun utcYesterday(): String = LocalDate.now(ZoneOffset.UTC).minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE)
-
-    enum class ProtocolVersion(
-        val value: String,
-    ) {
-        ProtocolV1("v1"),
-        ProtocolV2Point1("v2.1"),
-        ;
-
-        fun configure(syncFeature: SyncFeature) {
-            val v2Enabled = this != ProtocolV1
-            syncFeature.canUseV2ConnectFlow().setRawStoredState(State(v2Enabled))
-        }
-    }
 }

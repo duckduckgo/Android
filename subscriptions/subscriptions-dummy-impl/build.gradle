@@ -23,14 +23,27 @@ plugins {
 apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
 dependencies {
-    ksp project(':codegen-ksp')
+    implementation project(':app-build-config-api')
     implementation project(':codegen-annotations')
-    implementation project(':di')
-    implementation project(':subscriptions-api')
-    implementation project(':js-messaging-api')
     implementation project(':common-utils')
-
+    implementation project(':di')
+    implementation project(':feature-toggles-api')
+    implementation project(':js-messaging-api')
+    implementation(project(':privacy-config-api')) {
+        because 'remote feature flag'
+    }
+    implementation project(':statistics-api')
+    implementation project(':subscriptions-api')
+    implementation AndroidX.lifecycle.commonJava8
     implementation KotlinX.coroutines.android
+
+    testImplementation project(':common-test')
+    testImplementation project(':feature-toggles-test')
+    testImplementation "org.mockito.kotlin:mockito-kotlin:_"
+    testImplementation KotlinX.coroutines.test
+    testImplementation Testing.junit4
+
+    ksp project(':codegen-ksp')
 }
 
 android {

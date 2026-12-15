@@ -16,6 +16,7 @@
 
 package com.duckduckgo.downloads.impl
 
+import com.duckduckgo.common.utils.extensions.takeIfValidHeaderValue
 import com.duckduckgo.downloads.api.DownloadFailReason.ConnectionRefused
 import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
 import logcat.logcat
@@ -46,7 +47,10 @@ class NetworkFileDownloader @Inject constructor(
         logcat { "Make a HEAD request for ${pendingDownload.url} as there are no values for Content-Disposition or Content-Type." }
 
         runCatching {
-            fileService.getFileDetails(pendingDownload.url)?.execute()?.let { response ->
+            fileService.getFileDetails(
+                userAgent = pendingDownload.userAgent?.takeIfValidHeaderValue(),
+                urlString = pendingDownload.url,
+            )?.execute()?.let { response ->
                 var updatedPendingDownload = pendingDownload.copy()
 
                 if (response.isSuccessful) {

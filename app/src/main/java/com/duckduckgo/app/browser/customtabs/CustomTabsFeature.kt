@@ -31,14 +31,6 @@ interface CustomTabsFeature {
     fun self(): Toggle
 
     /**
-     * When enabled, app links in a custom tab honor the "Open Links in Apps" setting except when the link
-     * returns to the app that opened the tab (a trusted caller) or is an always-trigger domain. When disabled,
-     * the legacy behavior applies: every app link in a custom tab opens directly, without prompting.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
-    fun handleTrustedCallers(): Toggle
-
-    /**
      * When enabled, a custom tab is closed after handing off a trusted-caller navigation (e.g. an
      * OAuth/login flow returning to the app that opened the tab), so the user doesn't return to a stale tab.
      */
@@ -46,14 +38,14 @@ interface CustomTabsFeature {
     fun closeTabAfterTrustedCallerNavigation(): Toggle
 
     /**
-     * When enabled together with [handleTrustedCallers], non-HTTP app links (intent:// and custom schemes) that return
+     * When enabled, non-HTTP app links (intent:// and custom schemes) that return
      * to the app that opened the tab launch without the external app confirmation prompt.
      */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun handleTrustedCallersNonHttpLinks(): Toggle
 
     /**
-     * When enabled together with [handleTrustedCallers] (and [handleTrustedCallersNonHttpLinks] for non-HTTP links),
+     * When enabled (together with [handleTrustedCallersNonHttpLinks] for non-HTTP links),
      * links that return to the verified custom tab caller can open even when "Open Links in Apps" is set to "Never".
      */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)

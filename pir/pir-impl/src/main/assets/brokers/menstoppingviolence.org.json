@@ -1,0 +1,225 @@
+{
+  "name": "Men Stopping Violence",
+  "url": "menstoppingviolence.org",
+  "version": "0.1.1",
+  "addedDatetime": 1795884565000,
+  "optOutUrl": "https://www.menstoppingviolence.org/opt-out/",
+  "steps": [
+    {
+      "stepType": "scan",
+      "scanType": "templatedUrl",
+      "actions": [
+        {
+          "actionType": "navigate",
+          "url": "https://www.menstoppingviolence.org/people/${firstName|downcase|hyphenated}-${lastName|downcase|hyphenated}/?state=${state|downcase}&city=${city}",
+          "id": "ce5695c4-f1d2-408a-8a59-ebc5b85da9c4"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//body[not(.//script[contains(., '_cf_chl_opt')]) and not(//title[contains(., 'Just a moment') or contains(., 'Attention Required')])]"
+            }
+          ],
+          "id": "cfc-09011015-fb2b-4d2e-ba3c-d91ffed0244b"
+        },
+        {
+          "_comment": "A name or city with no listings returns HTTP 404 with .error-content; that is the normal no-results page.",
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//div[contains(@class, 'name-cards-block') and .//span[contains(@class, 'person-location')]] | //div[contains(@class, 'error-content')]"
+            }
+          ],
+          "id": "a9ffa2c4-6c10-4c34-b4b0-959091dc1fec"
+        },
+        {
+          "_comment": "Cards without span.person-location are criminal-record adverts, not listings.",
+          "actionType": "extract",
+          "selector": "//div[contains(@class, 'name-cards-block') and .//span[contains(@class, 'person-location')]]",
+          "noResultsSelector": "//div[contains(@class, 'error-content')]",
+          "profile": {
+            "name": {
+              "selector": ".name-cards-head h2 a",
+              "beforeText": ","
+            },
+            "age": {
+              "selector": ".name-cards-head h2 a",
+              "afterText": ","
+            },
+            "addressCityState": {
+              "selector": ".name-cards-head .person-location"
+            },
+            "relativesList": {
+              "selector": ".//div[contains(@class, 'rel-icon')]/following-sibling::div[contains(@class, 'name-cards-block__text')]//a",
+              "findElements": true
+            },
+            "profileUrl": {
+              "selector": ".//a[contains(@class, 'like-button')]"
+            }
+          },
+          "id": "51a318dd-a6ce-4d6a-a56f-9f88d32da8b0"
+        }
+      ]
+    },
+    {
+      "stepType": "optOut",
+      "optOutType": "formOptOut",
+      "actions": [
+        {
+          "actionType": "navigate",
+          "url": "https://www.menstoppingviolence.org/opt-out/",
+          "id": "f159b136-cedc-4982-8701-88cf94ad59fd"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//body[not(.//script[contains(., '_cf_chl_opt')]) and not(//title[contains(., 'Just a moment') or contains(., 'Attention Required')])]"
+            }
+          ],
+          "id": "cfc-678288b2-0ec9-45a2-aca4-631eaaaecc51"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "#removebylink-link"
+            }
+          ],
+          "id": "acdfbb57-a121-4c52-aca3-c1e4eb4df349"
+        },
+        {
+          "actionType": "fillForm",
+          "selector": ".opt-out-form form",
+          "dataSource": "extractedProfile",
+          "elements": [
+            {
+              "type": "profileUrl",
+              "selector": "#removebylink-link"
+            }
+          ],
+          "id": "86b34f64-280f-41f8-b61f-dc9c12f2e197"
+        },
+        {
+          "actionType": "click",
+          "elements": [
+            {
+              "type": "button",
+              "selector": ".opt-out-form input[type='submit']"
+            }
+          ],
+          "id": "3c27b080-3893-48f1-8a29-dba7709ba65f"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//body[not(.//script[contains(., '_cf_chl_opt')]) and not(//title[contains(., 'Just a moment') or contains(., 'Attention Required')])]"
+            }
+          ],
+          "id": "cfc-15b9dc9a-1374-4173-ad00-cc1d02c19b6d"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "#removebylink-email"
+            }
+          ],
+          "id": "fd1d3742-430c-4a5f-bff4-dcdd74199abe"
+        },
+        {
+          "actionType": "generateEmail",
+          "id": "1f9b9c77-5c2b-43b2-97d9-8ba91c0f6a3f"
+        },
+        {
+          "actionType": "fillForm",
+          "selector": ".opt-out-form form",
+          "dataSource": "fetchedEmail",
+          "elements": [
+            {
+              "type": "email",
+              "selector": "#removebylink-email"
+            }
+          ],
+          "id": "54ac8bc8-06ff-429e-a500-09bb71d691a8"
+        },
+        {
+          "actionType": "click",
+          "elements": [
+            {
+              "type": "button",
+              "selector": ".opt-out-form button[type='submit']"
+            }
+          ],
+          "id": "bc7a0d01-8356-4b77-8a26-9e4fc732aba7"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//body[not(.//script[contains(., '_cf_chl_opt')]) and not(//title[contains(., 'Just a moment') or contains(., 'Attention Required')])]"
+            }
+          ],
+          "id": "cfc-e64e7d79-0da7-48d1-b787-9f046aafa70f"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//div[contains(@class, 'opt-out-text')]/div[contains(@class, 'like-h4')][contains(., 'Almost Done')]"
+            },
+            {
+              "type": "text",
+              "selector": ".opt-out-text",
+              "expect": "click the link in the email we just sent you"
+            }
+          ],
+          "id": "482e1b73-ae55-48ba-bf73-868f368a4993"
+        },
+        {
+          "actionType": "emailConfirmation",
+          "pollingTime": 30,
+          "id": "8c2b9ebf-4674-451e-be2f-ce9924e15ff6"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//body[not(.//script[contains(., '_cf_chl_opt')]) and not(//title[contains(., 'Just a moment') or contains(., 'Attention Required')])]"
+            }
+          ],
+          "id": "cfc-81fe89fd-7a85-44ff-b851-70900f60e36e"
+        },
+        {
+          "actionType": "expectation",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//body[contains(., 'Your Removal Request is Confirmed') or contains(., 'now processing the deletion of your information')]"
+            }
+          ],
+          "id": "ac0e60ed-a8fe-437d-bef1-48094f32e559",
+          "_comment": "The confirmation page has shown two wordings: 'Your Removal Request is Confirmed' (2026-11-27) and 'We're now processing the deletion of your information' (2026-12-04)."
+        }
+      ]
+    }
+  ],
+  "schedulingConfig": {
+    "retryError": 48,
+    "confirmOptOutScan": 72,
+    "maintenanceScan": 120,
+    "maxAttempts": -1
+  },
+  "removedAt": null
+}

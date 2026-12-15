@@ -25,29 +25,50 @@ import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.SyncCodeDispatcher
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.CancellationReason
+import com.duckduckgo.sync.impl.pixels.SyncPixels.ConnectMethod
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType.SYNC_CONNECT
 import com.duckduckgo.sync.impl.pixels.SyncPixels.ScreenType.SYNC_EXCHANGE
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupFailureReason
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
 import com.duckduckgo.sync.impl.ui.pairing.process.SyncCodeSource
+import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 class ReadSyncCodeViewModel @AssistedInject constructor(
     @Assisted val entryPoint: SyncEntryPoint,
-    @Assisted private val launchSource: SyncLaunchSource,
+    @Assisted private val launchSource: String,
     private val clipboard: Clipboard,
     private val syncPixels: SyncPixels,
     private val codeDispatcher: SyncCodeDispatcher,
+    private val setupEvent: SyncSetupWideEvent,
+    qrCodeTabFeature: QrCodeTabFeature,
 ) : ViewModel() {
     private val _commands = Channel<Command>(Channel.BUFFERED)
     val commands = _commands.receiveAsFlow()
+
+    val pages: List<Page> = when {
+        entryPoint == SyncEntryPoint.RECOVER_SYNCED_DATA -> listOf(Page.SCANNER, Page.MANUAL_ENTRY)
+        qrCodeTabFeature.isEnabled -> listOf(Page.SCANNER, Page.MANUAL_ENTRY, Page.QR_CODE)
+        else -> listOf(Page.SCANNER, Page.MANUAL_ENTRY)
+    }
+
+    val showsQrCodeButton: Boolean = entryPoint != SyncEntryPoint.RECOVER_SYNCED_DATA && Page.QR_CODE !in pages
+
+    private val selectedPage = MutableStateFlow<Page?>(null)
+
+    val isQrCodePageActive: Flow<Boolean> = selectedPage
+        .map { it == Page.QR_CODE }
+        .distinctUntilChanged()
 
     private val screenType: ScreenType
         get() = when (entryPoint) {
@@ -56,13 +77,31 @@ class ReadSyncCodeViewModel @AssistedInject constructor(
             SyncEntryPoint.RECOVER_SYNCED_DATA -> SYNC_EXCHANGE
         }
 
-    fun onScannerScreenShown() {
-        syncPixels.fireScanCodeScreenShown(screenType)
+    fun onResumed() {
+        if (selectedPage.value != Page.QR_CODE) setupEvent.onUnifiedCodeEntryShown()
     }
 
-    fun onManualEntryScreenShown() {
-        syncPixels.fireSyncSetupManualCodeScreenShown(screenType)
+    fun onPageSelected(page: Page) {
+        selectedPage.value = page
+        when (page) {
+            Page.SCANNER -> {
+                setupEvent.onUnifiedCodeEntryShown()
+                syncPixels.fireScanCodeScreenShown(screenType)
+            }
+
+            Page.MANUAL_ENTRY -> {
+                setupEvent.onUnifiedCodeEntryShown()
+                syncPixels.fireSyncSetupManualCodeScreenShown(screenType)
+            }
+
+            Page.QR_CODE -> Unit
+        }
     }
+
+    /**
+     * Leaving a page mid-exchange would abandon the pairing the other device has already joined.
+     */
+    fun canChangePage(): Boolean = !codeDispatcher.isV2ExchangeUnderway()
 
     fun onUserCanceled() {
         val reason = if (codeDispatcher.isV2ExchangeUnderway()) {
@@ -77,6 +116,8 @@ class ReadSyncCodeViewModel @AssistedInject constructor(
         val code = clipboard.pasteFromClipboard()
         viewModelScope.launch {
             if (code.isBlank()) {
+                setupEvent.onUnifiedPairingSessionReset()
+                setupEvent.onUnifiedCodeInputStarted(ConnectMethod.PASTE_CODE)
                 syncPixels.fireSyncSetupCodePastedParseFailure(screenType, SetupFailureReason.UNRECOGNIZED_CODE)
                 _commands.send(Command.ShowMessage(R.string.sync_simplified_scanner_manual_entry_invalid_code_message))
             } else {
@@ -90,6 +131,8 @@ class ReadSyncCodeViewModel @AssistedInject constructor(
             _commands.send(Command.StartSyncProcess(SyncCodeSource.Scanned(code, entryPoint)))
         }
     }
+
+    enum class Page { SCANNER, MANUAL_ENTRY, QR_CODE }
 
     sealed interface Command {
         data class ShowMessage(
@@ -105,13 +148,13 @@ class ReadSyncCodeViewModel @AssistedInject constructor(
     interface Factory {
         fun create(
             entryPoint: SyncEntryPoint,
-            launchSource: SyncLaunchSource,
+            launchSource: String,
         ): ReadSyncCodeViewModel
 
         class Provider(
             private val assistedFactory: Factory,
             private val entryPoint: SyncEntryPoint,
-            private val launchSource: SyncLaunchSource,
+            private val launchSource: String,
         ) : ViewModelProvider.Factory {
 
             @Suppress("UNCHECKED_CAST")

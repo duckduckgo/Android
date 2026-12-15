@@ -28,6 +28,7 @@ import com.duckduckgo.navigation.api.GlobalActivityStarter.ActivityParams
 import com.duckduckgo.sync.api.DeviceSyncState
 import com.duckduckgo.sync.api.DeviceSyncState.SyncAccountState.SignedIn
 import com.duckduckgo.sync.api.SyncActivityWithEmptyParams
+import com.duckduckgo.sync.api.SyncActivityWithSource
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -190,7 +191,7 @@ class SetUpSyncHandlerTest {
     }
 
     @Test
-    fun `when sendToSetupSync method is called then activity is started`() {
+    fun `when sendToSetupSync method is called then Sync settings open with the AI chat source`() {
         configureSyncEnabled()
         configureSignedOut()
         val intent = Intent()
@@ -199,7 +200,7 @@ class SetUpSyncHandlerTest {
 
         handler.getJsMessageHandler().process(jsMessage, mockJsMessaging, null)
 
-        verify(mockGlobalActivityStarter).startIntent(mockContext, SyncActivityWithEmptyParams)
+        verify(mockGlobalActivityStarter).startIntent(mockContext, SyncActivityWithSource(source = "ai_chat"))
         verify(mockContext).startActivity(intent)
         verifyNoInteractions(mockJsMessaging)
     }

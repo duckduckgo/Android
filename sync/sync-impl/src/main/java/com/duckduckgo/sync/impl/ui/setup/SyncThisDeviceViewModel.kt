@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.sync.impl.AccountErrorCodes.ALREADY_SIGNED_IN
 import com.duckduckgo.sync.impl.ConnectedDevice
 import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.Result
@@ -33,7 +34,7 @@ import com.duckduckgo.sync.impl.auth.SyncDeviceAuthenticator
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AnotherDevicePromptOption
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupMode
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -70,13 +71,14 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
 
     init {
         syncPixels.fireSyncAnotherDevicePromptShown()
-        viewModelScope.launch {
-            syncSetupWideEvent.onIntroScreenShown()
-        }
+        syncSetupWideEvent.onIntroScreenShown()
+        syncSetupWideEvent.onUnifiedChoiceScreenShown()
     }
 
-    fun syncThisDevice(launchSource: SyncLaunchSource) {
+    fun syncThisDevice(launchSource: String) {
         if (syncThisDeviceJob?.isActive == true) return
+        syncSetupWideEvent.onUnifiedPairingSessionReset()
+        syncSetupWideEvent.onUnifiedSetupModeSelected(SetupMode.SINGLE_DEVICE)
         syncPixels.fireSyncAnotherDevicePromptOptionTapped(AnotherDevicePromptOption.THIS_DEVICE_ONLY)
 
         syncThisDeviceJob = viewModelScope.launch(dispatchers.io()) {
@@ -84,6 +86,7 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
 
             _viewState.update { it.copy(isSyncing = true) }
             syncSetupWideEvent.onSyncEnabled()
+            syncSetupWideEvent.onUnifiedSyncPreparationStarted()
 
             suspend fun getDeviceAndFinish() {
                 val device = syncAccountRepository.getThisConnectedDevice()
@@ -91,6 +94,7 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
                     _commands.send(Command.FinishSyncing(device))
                 } else {
                     syncSetupWideEvent.onAccountCreationFailed()
+                    syncSetupWideEvent.onUnifiedAccountCreationFailed()
                     _commands.send(
                         Command.ShowError(R.string.sync_simplified_error_dialog_create_account_body),
                     )
@@ -98,6 +102,8 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
             }
 
             if (syncAccountRepository.isSignedIn()) {
+                // We still show the recovery code, but this backup created nothing, so we end the attempt as already_signed_in.
+                syncSetupWideEvent.onUnifiedAlreadySignedIn()
                 getDeviceAndFinish()
             } else {
                 when (val result = syncAccountRepository.createAccount()) {
@@ -109,6 +115,11 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
 
                     is Result.Error -> {
                         syncSetupWideEvent.onAccountCreationFailed()
+                        if (result.code == ALREADY_SIGNED_IN.code) {
+                            syncSetupWideEvent.onUnifiedAlreadySignedIn()
+                        } else {
+                            syncSetupWideEvent.onUnifiedAccountCreationFailed()
+                        }
                         _commands.send(
                             Command.ShowError(
                                 R.string.sync_simplified_error_dialog_create_account_body,
@@ -125,6 +136,7 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
 
     fun onSyncWithAnotherDeviceClicked() {
         if (syncThisDeviceJob?.isActive == true) return
+        syncSetupWideEvent.onUnifiedSetupModeSelected(SetupMode.MULTI_DEVICE)
         syncPixels.fireSyncAnotherDevicePromptOptionTapped(AnotherDevicePromptOption.WITH_ANOTHER_DEVICE)
         viewModelScope.launch {
             if (authenticate()) {
@@ -133,8 +145,15 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
         }
     }
 
+    fun onPairingDismissed() {
+        syncSetupWideEvent.onUnifiedPairingSessionReset()
+        syncSetupWideEvent.onUnifiedSetupModeSelected(SetupMode.SINGLE_DEVICE)
+        syncSetupWideEvent.onUnifiedChoiceScreenShown()
+    }
+
     fun onCloseClicked() {
         viewModelScope.launch {
+            syncSetupWideEvent.onUnifiedUserClosed()
             _commands.send(Command.AbortSyncing)
         }
     }
@@ -148,12 +167,10 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
     private suspend fun authenticate(): Boolean {
         if (!isAuthRequired) return true
         val response = deviceAuthenticator.authenticate(AuthenticationSource.THIS_DEVICE, Request()) { event ->
-            viewModelScope.launch {
-                when (event) {
-                    Event.EnrollmentNeeded -> syncSetupWideEvent.onDeviceAuthNotEnrolled()
-                    Event.EnrollmentShown -> Unit
-                    Event.VerificationShown -> Unit
-                }
+            when (event) {
+                Event.EnrollmentNeeded -> syncSetupWideEvent.onDeviceAuthNotEnrolled()
+                Event.EnrollmentShown -> Unit
+                Event.VerificationShown -> Unit
             }
         }
         return when (response) {

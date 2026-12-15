@@ -4,15 +4,19 @@ import android.app.Activity
 import androidx.lifecycle.Lifecycle.State.CREATED
 import androidx.lifecycle.Lifecycle.State.INITIALIZED
 import androidx.lifecycle.Lifecycle.State.RESUMED
+import androidx.lifecycle.Lifecycle.State.STARTED
 import androidx.lifecycle.testing.TestLifecycleOwner
 import app.cash.turbine.test
 import com.android.billingclient.api.ProductDetails
 import com.android.billingclient.api.Purchase
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
+import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.BASIC_SUBSCRIPTION
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.LIST_OF_PRODUCTS
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.MONTHLY_PLAN_US
 import com.duckduckgo.subscriptions.impl.SubscriptionsConstants.YEARLY_PLAN_US
+import com.duckduckgo.subscriptions.impl.SubscriptionsFeature
 import com.duckduckgo.subscriptions.impl.billing.BillingError.BILLING_UNAVAILABLE
 import com.duckduckgo.subscriptions.impl.billing.BillingError.NETWORK_ERROR
 import com.duckduckgo.subscriptions.impl.billing.BillingError.SERVICE_UNAVAILABLE
@@ -29,9 +33,12 @@ import com.duckduckgo.subscriptions.impl.wideevents.SubscriptionPurchaseWideEven
 import com.duckduckgo.subscriptions.impl.wideevents.SubscriptionSwitchWideEvent
 import com.duckduckgo.subscriptions.impl.wideevents.SubscriptionUndoCancellationWideEvent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -43,6 +50,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -55,21 +63,15 @@ class RealPlayBillingManagerTest {
     private val billingClientAdapter = FakeBillingClientAdapter()
     private val subscriptionPurchaseWideEvent: SubscriptionPurchaseWideEvent = mock()
     private val pixelSender: SubscriptionPixelSender = mock()
+    private val subscriptionsFeature: SubscriptionsFeature = FakeFeatureToggleFactory.create(SubscriptionsFeature::class.java)
+    private val playProductsUnavailableReporter: PlayProductsUnavailableReporter = mock()
 
     private lateinit var processLifecycleOwner: TestLifecycleOwner
 
     private val subscriptionSwitchWideEvent: SubscriptionSwitchWideEvent = mock()
     private val subscriptionUndoCancellationWideEvent: SubscriptionUndoCancellationWideEvent = mock()
 
-    private val subject = RealPlayBillingManager(
-        coroutineScope = coroutineRule.testScope,
-        pixelSender = pixelSender,
-        billingClient = billingClientAdapter,
-        dispatcherProvider = coroutineRule.testDispatcherProvider,
-        subscriptionPurchaseWideEvent = subscriptionPurchaseWideEvent,
-        subscriptionSwitchWideEvent = subscriptionSwitchWideEvent,
-        subscriptionUndoCancellationWideEvent = subscriptionUndoCancellationWideEvent,
-    )
+    private val subject = createSubject(isMainProcess = true)
 
     @Before
     fun setUp() {
@@ -251,6 +253,106 @@ class RealPlayBillingManagerTest {
             advanceTimeBy(incrementalDelays.next())
             runCurrent()
         }
+    }
+
+    @Test
+    fun `when products load then does not report products unavailable`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+
+        verify(playProductsUnavailableReporter, never()).report(any())
+    }
+
+    @Test
+    fun `when connect fails with billing unavailable then reports billing unavailable`() = runTest {
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(BILLING_UNAVAILABLE)
+
+        processLifecycleOwner.currentState = CREATED
+
+        verify(playProductsUnavailableReporter).report(PlayProductsUnavailableReason.BILLING_UNAVAILABLE)
+    }
+
+    @Test
+    fun `when connect fails with other error that is not retried then reports connect failed`() = runTest {
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(BillingError.DEVELOPER_ERROR)
+
+        processLifecycleOwner.currentState = CREATED
+
+        verify(playProductsUnavailableReporter).report(PlayProductsUnavailableReason.CONNECT_FAILED)
+    }
+
+    @Test
+    fun `when connect retries run out then reports connect failed only after the last attempt`() = runTest {
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(NETWORK_ERROR)
+
+        processLifecycleOwner.currentState = CREATED
+
+        val delays = generateSequence(1.seconds) { (it * 4).coerceAtMost(5.minutes) }.take(5).toList()
+        delays.forEach { delay ->
+            verify(playProductsUnavailableReporter, never()).report(any())
+            advanceTimeBy(delay)
+            runCurrent()
+        }
+
+        billingClientAdapter.verifyConnectInvoked(times = 6)
+        verify(playProductsUnavailableReporter).report(PlayProductsUnavailableReason.CONNECT_FAILED)
+    }
+
+    @Test
+    fun `when connect succeeds after a retry then does not report products unavailable`() = runTest {
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(NETWORK_ERROR)
+        processLifecycleOwner.currentState = CREATED
+
+        billingClientAdapter.billingInitResult = BillingInitResult.Success
+        advanceTimeBy(1.seconds)
+        runCurrent()
+
+        verify(playProductsUnavailableReporter, never()).report(any())
+    }
+
+    @Test
+    fun `when product query fails then reports query failed`() = runTest {
+        billingClientAdapter.getSubscriptionsFailure = SubscriptionsResult.Failure()
+
+        processLifecycleOwner.currentState = CREATED
+
+        verify(playProductsUnavailableReporter).report(PlayProductsUnavailableReason.QUERY_FAILED)
+    }
+
+    @Test
+    fun `when products loaded and a later refresh fails then does not report products unavailable`() = runTest {
+        processLifecycleOwner.currentState = RESUMED
+
+        billingClientAdapter.getSubscriptionsFailure = SubscriptionsResult.Failure()
+        processLifecycleOwner.currentState = STARTED
+        processLifecycleOwner.currentState = RESUMED
+
+        billingClientAdapter.verifyGetSubscriptionsInvoked(times = 2)
+        assertEquals(1, subject.products.size)
+        verify(playProductsUnavailableReporter, never()).report(any())
+    }
+
+    @Test
+    fun `when another caller connects during a retry delay then the retry does not report connect failed`() = runTest {
+        billingClientAdapter.subscriptions = emptyList()
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(NETWORK_ERROR)
+        processLifecycleOwner.currentState = CREATED
+
+        billingClientAdapter.billingInitResult = BillingInitResult.Success
+        subject.launchBillingFlow(activity = mock(), planId = MONTHLY_PLAN_US, externalId = "external_id", offerId = null)
+        advanceTimeBy(1.seconds)
+        runCurrent()
+
+        billingClientAdapter.verifyConnectInvoked(times = 2)
+        verify(playProductsUnavailableReporter, never()).report(PlayProductsUnavailableReason.CONNECT_FAILED)
+    }
+
+    @Test
+    fun `when product query returns no products then reports no products`() = runTest {
+        billingClientAdapter.subscriptions = emptyList()
+
+        processLifecycleOwner.currentState = CREATED
+
+        verify(playProductsUnavailableReporter).report(PlayProductsUnavailableReason.NO_PRODUCTS)
     }
 
     @Test
@@ -602,7 +704,7 @@ class RealPlayBillingManagerTest {
         billingClientAdapter.activePurchases = listOf(activePurchase)
         processLifecycleOwner.currentState = RESUMED
 
-        val result = subject.getLatestPurchase()
+        val result = subject.getLatestPurchase().result
 
         assertEquals(LatestPurchaseResult.Present(activePurchase), result)
     }
@@ -622,7 +724,7 @@ class RealPlayBillingManagerTest {
         billingClientAdapter.activePurchases = listOf(older, newer)
         processLifecycleOwner.currentState = RESUMED
 
-        val result = subject.getLatestPurchase()
+        val result = subject.getLatestPurchase().result
 
         assertEquals(LatestPurchaseResult.Present(newer), result)
     }
@@ -637,7 +739,7 @@ class RealPlayBillingManagerTest {
         billingClientAdapter.activePurchases = listOf(pendingPurchase)
         processLifecycleOwner.currentState = RESUMED
 
-        val result = subject.getLatestPurchase()
+        val result = subject.getLatestPurchase().result
 
         assertEquals(LatestPurchaseResult.Absent, result)
     }
@@ -652,7 +754,7 @@ class RealPlayBillingManagerTest {
         billingClientAdapter.activePurchases = listOf(otherProductPurchase)
         processLifecycleOwner.currentState = RESUMED
 
-        val result = subject.getLatestPurchase()
+        val result = subject.getLatestPurchase().result
 
         assertEquals(LatestPurchaseResult.Absent, result)
     }
@@ -662,18 +764,152 @@ class RealPlayBillingManagerTest {
         billingClientAdapter.activePurchases = emptyList()
         processLifecycleOwner.currentState = RESUMED
 
-        val result = subject.getLatestPurchase()
+        val result = subject.getLatestPurchase().result
 
         assertEquals(LatestPurchaseResult.Absent, result)
     }
 
     @Test
-    fun `getLatestPurchase returns Unknown when billing client is not ready`() = runTest {
-        // do not connect the billing client (no lifecycle transition to CREATED/RESUMED)
+    fun `getLatestPurchase returns Unknown without connecting when billing client is not ready and flag is off`() = runTest {
+        givenConnectBeforeQueryingEnabled(enabled = false)
+
         val result = subject.getLatestPurchase()
 
-        assertEquals(LatestPurchaseResult.Unknown(cause = "billing_client_not_ready"), result)
+        assertEquals(
+            LatestPurchaseLookup(result = LatestPurchaseResult.Unknown(cause = "billing_client_not_ready"), billingConnect = BillingConnect.FLAG_OFF),
+            result,
+        )
+        billingClientAdapter.verifyConnectInvoked(times = 0)
     }
+
+    @Test
+    fun `getLatestPurchase reports flag off when billing client is already connected and flag is off`() = runTest {
+        givenConnectBeforeQueryingEnabled(enabled = false)
+        billingClientAdapter.activePurchases = emptyList()
+        processLifecycleOwner.currentState = RESUMED
+
+        val result = subject.getLatestPurchase()
+
+        assertEquals(LatestPurchaseLookup(result = LatestPurchaseResult.Absent, billingConnect = BillingConnect.FLAG_OFF), result)
+    }
+
+    @Test
+    fun `getLatestPurchase reports already connected without connecting again when billing client is connected and flag is on`() = runTest {
+        givenConnectBeforeQueryingEnabled(enabled = true)
+        billingClientAdapter.activePurchases = emptyList()
+        processLifecycleOwner.currentState = RESUMED
+
+        val result = subject.getLatestPurchase()
+
+        assertEquals(LatestPurchaseLookup(result = LatestPurchaseResult.Absent, billingConnect = BillingConnect.ALREADY_CONNECTED), result)
+        billingClientAdapter.verifyConnectInvoked(times = 1)
+    }
+
+    @Test
+    fun `getLatestPurchase connects then returns the purchase when billing client is not ready and flag is on`() = runTest {
+        givenConnectBeforeQueryingEnabled(enabled = true)
+        val activePurchase = mock<Purchase> {
+            whenever(it.products).thenReturn(listOf(BASIC_SUBSCRIPTION))
+            whenever(it.purchaseState).thenReturn(Purchase.PurchaseState.PURCHASED)
+            whenever(it.purchaseTime).thenReturn(1000L)
+        }
+        billingClientAdapter.activePurchases = listOf(activePurchase)
+
+        val result = subject.getLatestPurchase()
+
+        assertEquals(LatestPurchaseLookup(result = LatestPurchaseResult.Present(activePurchase), billingConnect = BillingConnect.CONNECTED), result)
+        billingClientAdapter.verifyConnectInvoked()
+    }
+
+    @Test
+    fun `getLatestPurchase returns Absent after connecting when Play has no purchase and flag is on`() = runTest {
+        givenConnectBeforeQueryingEnabled(enabled = true)
+        billingClientAdapter.activePurchases = emptyList()
+
+        val result = subject.getLatestPurchase()
+
+        assertEquals(LatestPurchaseLookup(result = LatestPurchaseResult.Absent, billingConnect = BillingConnect.CONNECTED), result)
+    }
+
+    @Test
+    fun `getLatestPurchase returns Unknown when connecting fails and flag is on`() = runTest {
+        givenConnectBeforeQueryingEnabled(enabled = true)
+        billingClientAdapter.billingInitResult = BillingInitResult.Failure(BILLING_UNAVAILABLE)
+
+        val result = subject.getLatestPurchase()
+
+        assertEquals(LatestPurchaseLookup(result = LatestPurchaseResult.Unknown(cause = "billing_connect_failed"), billingConnect = null), result)
+        billingClientAdapter.verifyConnectInvoked()
+    }
+
+    @Test
+    fun `getLatestPurchase returns Unknown when connecting does not finish in time and flag is on`() = runTest {
+        givenConnectBeforeQueryingEnabled(enabled = true)
+        billingClientAdapter.connectDuration = 1.minutes
+
+        val result = subject.getLatestPurchase()
+
+        assertEquals(LatestPurchaseLookup(result = LatestPurchaseResult.Unknown(cause = "billing_connect_timeout"), billingConnect = null), result)
+    }
+
+    @Test
+    fun `getLatestPurchase queries purchases when connected but loading products outlasts the timeout and flag is on`() = runTest {
+        givenConnectBeforeQueryingEnabled(enabled = true)
+        billingClientAdapter.getSubscriptionsDuration = 1.minutes
+        billingClientAdapter.activePurchases = emptyList()
+
+        val result = subject.getLatestPurchase()
+
+        assertEquals(LatestPurchaseLookup(result = LatestPurchaseResult.Absent, billingConnect = BillingConnect.CONNECTED), result)
+    }
+
+    @Test
+    fun `getLatestPurchase returns Unknown when connecting throws and flag is on`() = runTest {
+        givenConnectBeforeQueryingEnabled(enabled = true)
+        billingClientAdapter.connectException = IllegalStateException()
+
+        val result = subject.getLatestPurchase()
+
+        assertEquals(LatestPurchaseLookup(result = LatestPurchaseResult.Unknown(cause = "billing_connect_error"), billingConnect = null), result)
+    }
+
+    @Test
+    fun `getLatestPurchase queries purchases when connected but loading products throws and flag is on`() = runTest {
+        givenConnectBeforeQueryingEnabled(enabled = true)
+        billingClientAdapter.getSubscriptionsException = IllegalStateException()
+        billingClientAdapter.activePurchases = emptyList()
+
+        val result = subject.getLatestPurchase()
+
+        assertEquals(LatestPurchaseLookup(result = LatestPurchaseResult.Absent, billingConnect = BillingConnect.CONNECTED), result)
+    }
+
+    @Test
+    fun `getLatestPurchase returns Unknown without connecting outside the main process when flag is on`() = runTest {
+        givenConnectBeforeQueryingEnabled(enabled = true)
+
+        val result = createSubject(isMainProcess = false).getLatestPurchase()
+
+        assertEquals(LatestPurchaseLookup(result = LatestPurchaseResult.Unknown(cause = "billing_client_not_ready"), billingConnect = null), result)
+        billingClientAdapter.verifyConnectInvoked(times = 0)
+    }
+
+    private fun givenConnectBeforeQueryingEnabled(enabled: Boolean) {
+        subscriptionsFeature.connectBillingBeforeQueryingPurchases().setRawStoredState(Toggle.State(remoteEnableState = enabled))
+    }
+
+    private fun createSubject(isMainProcess: Boolean) = RealPlayBillingManager(
+        coroutineScope = coroutineRule.testScope,
+        pixelSender = pixelSender,
+        billingClient = billingClientAdapter,
+        dispatcherProvider = coroutineRule.testDispatcherProvider,
+        subscriptionPurchaseWideEvent = subscriptionPurchaseWideEvent,
+        subscriptionSwitchWideEvent = subscriptionSwitchWideEvent,
+        subscriptionUndoCancellationWideEvent = subscriptionUndoCancellationWideEvent,
+        subscriptionsFeature = lazy { subscriptionsFeature },
+        isMainProcess = isMainProcess,
+        playProductsUnavailableReporter = playProductsUnavailableReporter,
+    )
 }
 
 class FakeBillingClientAdapter : BillingClientAdapter {
@@ -702,6 +938,11 @@ class FakeBillingClientAdapter : BillingClientAdapter {
     var activePurchases: List<Purchase> = emptyList()
     var launchBillingFlowResult: LaunchBillingFlowResult = LaunchBillingFlowResult.Failure(error = SERVICE_UNAVAILABLE)
     var billingInitResult: BillingInitResult = BillingInitResult.Success
+    var connectDuration: Duration = Duration.ZERO
+    var connectException: Exception? = null
+    var getSubscriptionsDuration: Duration = Duration.ZERO
+    var getSubscriptionsException: Exception? = null
+    var getSubscriptionsFailure: SubscriptionsResult.Failure? = null
 
     var purchasesListener: ((PurchasesUpdateResult) -> Unit)? = null
     var disconnectionListener: (() -> Unit)? = null
@@ -714,6 +955,8 @@ class FakeBillingClientAdapter : BillingClientAdapter {
         disconnectionListener: () -> Unit,
     ): BillingInitResult {
         methodInvocations.add(Connect)
+        withContext(NonCancellable) { delay(connectDuration) }
+        connectException?.let { throw it }
 
         when (billingInitResult) {
             BillingInitResult.Success -> {
@@ -732,7 +975,10 @@ class FakeBillingClientAdapter : BillingClientAdapter {
     }
 
     override suspend fun getSubscriptions(productIds: List<String>): SubscriptionsResult {
+        delay(getSubscriptionsDuration)
         methodInvocations.add(GetSubscriptions(productIds))
+        getSubscriptionsException?.let { throw it }
+        getSubscriptionsFailure?.let { return it }
         return if (ready) {
             SubscriptionsResult.Success(subscriptions)
         } else {

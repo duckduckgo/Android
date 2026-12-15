@@ -20,10 +20,12 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
-import androidx.room.Room
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.data.store.api.DatabaseProvider
+import com.duckduckgo.data.store.api.DestructiveMigration
+import com.duckduckgo.data.store.api.RoomDatabaseConfig
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.sync.api.favicons.FaviconsFetchingPrompt
 import com.duckduckgo.sync.api.favicons.FaviconsFetchingStore
@@ -104,10 +106,14 @@ object SyncStoreModule {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun provideSyncDatabase(context: Context): SyncDatabase {
-        return Room.databaseBuilder(context, SyncDatabase::class.java, "sync.db")
-            .fallbackToDestructiveMigration()
-            .build()
+    fun provideSyncDatabase(databaseProvider: DatabaseProvider): SyncDatabase {
+        return databaseProvider.buildRoomDatabase(
+            SyncDatabase::class.java,
+            "sync.db",
+            config = RoomDatabaseConfig(
+                destructiveMigration = DestructiveMigration.Always(),
+            ),
+        )
     }
 
     @Provides

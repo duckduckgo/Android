@@ -222,6 +222,21 @@ internal class SyncApiClientTest {
     }
 
     @Test
+    fun whenPatchDuckAiChatsAndApiReturnsNotModifiedThenSentEntriesAreAcknowledged() {
+        val json = """[{"id":"chat1","deleted":"true"},{"id":"chat2","client_last_modified":"2026-01-01T00:00:00Z","pinned":"pinned"}]"""
+        val changes = SyncChangesRequest(DUCK_AI_CHATS, json, ModifiedSince.Timestamp("2026-01-01T00:00:00Z"))
+        whenever(syncStore.token).thenReturn(TestSyncFixtures.token)
+        whenever(syncApi.patchChats(any(), any(), anyOrNull())).thenReturn(Result.Error(API_CODE.NOT_MODIFIED.code, ""))
+
+        val result = apiClient.patch(changes)
+
+        assertTrue(result is Result.Success)
+        val entries = JSONObject((result as Result.Success).data.jsonString).getJSONObject("ai_chats").getJSONArray("entries")
+        assertEquals(listOf("chat1", "chat2"), (0 until entries.length()).map { entries.getJSONObject(it).getString("id") })
+        verifyNoInteractions(syncApiErrorRecorder)
+    }
+
+    @Test
     fun whenPatchDuckAiChatsAndApiFailsThenReturnErrorAndRecordError() {
         val json = """[{"id":"chat1","deleted":"2026-01-01T00:00:00Z"}]"""
         val changes = SyncChangesRequest(DUCK_AI_CHATS, json, FirstSync)

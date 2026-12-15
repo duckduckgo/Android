@@ -48,6 +48,7 @@ import logcat.logcat
 import org.json.JSONObject
 import java.util.Base64
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -124,7 +125,7 @@ interface ExchangeV2Runner {
      * Starts in [ExchangeV2State.Negotiating]: the code already identifies the peer, so unlike the
      * Presenter this side has no hello to wait for.
      */
-    fun startScan(pastedUrl: String)
+    fun startScan(pastedUrl: String): SessionToken
 
     /**
      * Open a session for a peer to scan and publish a linking code for it. Returns immediately; the
@@ -133,13 +134,14 @@ interface ExchangeV2Runner {
      *
      * Starts in [ExchangeV2State.Bootstrapped], waiting for the peer's hello.
      */
-    fun startPresent()
+    fun startPresent(): SessionToken
 
     /**
-     * Tear down the active session. Suspends until done, so callers can sequence work after it
-     * (e.g. sign-out, which invalidates the recovery code).
+     * Tear down the session [token] was returned for, or drop its start if it has not run yet. A no-op
+     * once a later start or cancel was called, so a caller that is late to clean up can't end a
+     * session someone else started. Suspends until the teardown is done.
      */
-    suspend fun cancel()
+    suspend fun cancel(token: SessionToken)
 
     /**
      * Drive the state machine with something that didn't come off the wire, such as the user
@@ -177,6 +179,9 @@ class RealExchangeV2Runner @Inject constructor(
 
     // Mutex serialises SM mutations + peer-state writes across the poll loop + user clicks.
     private val mutex = Mutex()
+
+    // Bumped by every start and by [cancel]; a start runs only if no bump happened while it waited for [mutex].
+    private val startGeneration = AtomicLong()
 
     @Volatile private var session: ExchangeV2StateMachine? = null
 
@@ -219,16 +224,18 @@ class RealExchangeV2Runner @Inject constructor(
     // Entry points
     // -----------------------------------------------------------------------
 
-    override fun startScan(pastedUrl: String) {
+    override fun startScan(pastedUrl: String): SessionToken {
+        val generation = startGeneration.incrementAndGet()
         appScope.launch(dispatchers.io()) {
-            logcat { "Sync-ExchangeV2: startScan (parsing pasted URL)" }
-            val parsed = qrCode.parse(pastedUrl)
-            if (parsed !is ExchangeV2CodeParseResult.LinkingV2) {
-                emitSessionError("Pasted code is not a v2 linking code: $parsed")
-                return@launch
-            }
             mutex.withLock {
+                if (isSupersededLocked(generation)) return@launch
                 cancelLocked(ExchangeV2Message.Bye.Reason.Cancelled) // abandon any prior session
+                logcat { "Sync-ExchangeV2: startScan (parsing pasted URL)" }
+                val parsed = qrCode.parse(pastedUrl)
+                if (parsed !is ExchangeV2CodeParseResult.LinkingV2) {
+                    emitSessionError("Pasted code is not a v2 linking code: $parsed")
+                    return@launch
+                }
                 ownData = OwnData(PairingRole.Scanner, linkingCode = null)
                 peerChannel = PeerChannelData(parsed.channelId, parsed.publicKey)
                 bootstrapLocked(PairingRole.Scanner)
@@ -243,25 +250,28 @@ class RealExchangeV2Runner @Inject constructor(
                     localUserId = syncStore.userId,
                     initialState = ExchangeV2State.Negotiating,
                 )
+                emitSessionStarted()
+                if (!sendHello()) {
+                    // sendHello already emitted a SessionError (incomplete state or HTTP status)
+                    cancelLocked(ExchangeV2Message.Bye.Reason.Error)
+                    return@launch
+                }
+                sendOwnAvailability()
+                startPolling()
+                startSessionTimer()
             }
-            emitSessionStarted()
-            if (!sendHello()) {
-                // sendHello already emitted a SessionError (incomplete state or HTTP status)
-                cancel(ExchangeV2Message.Bye.Reason.Error)
-                return@launch
-            }
-            sendOwnAvailability()
-            startPolling()
-            startSessionTimer()
         }
+        return SessionToken(generation)
     }
 
-    override fun startPresent() {
+    override fun startPresent(): SessionToken {
+        val generation = startGeneration.incrementAndGet()
         appScope.launch(dispatchers.io()) {
-            logcat { "Sync-ExchangeV2: startPresent (signedIn=${syncStore.userId != null})" }
             // No pre-flight account check: per spec §"Exchange Share Recovery Code" a Host without
             // an account creates one mid-flow ([sendRecoveryCodeResponse] at Host.Sending).
             mutex.withLock {
+                if (isSupersededLocked(generation)) return@launch
+                logcat { "Sync-ExchangeV2: startPresent (signedIn=${syncStore.userId != null})" }
                 cancelLocked(ExchangeV2Message.Bye.Reason.Cancelled) // abandon any prior session
                 bootstrapLocked(PairingRole.Presenter)
                 val own = ownChannel ?: run {
@@ -280,11 +290,22 @@ class RealExchangeV2Runner @Inject constructor(
                     localUserId = syncStore.userId,
                     initialState = ExchangeV2State.Bootstrapped,
                 )
+                emitSessionStarted()
+                startPolling()
+                startSessionTimer()
             }
-            emitSessionStarted()
-            startPolling()
-            startSessionTimer()
         }
+        return SessionToken(generation)
+    }
+
+    /**
+     * Caller must hold [mutex]. A start is superseded when a later start or [cancel] was called
+     * before it got the lock; it must then do nothing, or it would open a session no caller owns.
+     */
+    private fun isSupersededLocked(generation: Long): Boolean {
+        val superseded = generation != startGeneration.get()
+        if (superseded) logcat { "Sync-ExchangeV2: start superseded before it ran; skipping" }
+        return superseded
     }
 
     /**
@@ -321,12 +342,14 @@ class RealExchangeV2Runner @Inject constructor(
         return
     }
 
-    override suspend fun cancel() = cancel(ExchangeV2Message.Bye.Reason.Cancelled)
-
-    private suspend fun cancel(byeReason: ExchangeV2Message.Bye.Reason) {
-        // NonCancellable: teardown must finish even when the caller's coroutine is itself being
-        // cancelled (e.g. the dispatcher cancels this from a flow's onCompletion).
-        withContext(NonCancellable) { mutex.withLock { cancelLocked(byeReason) } }
+    override suspend fun cancel(token: SessionToken) {
+        val cancelGeneration = token.generation + 1
+        if (!startGeneration.compareAndSet(token.generation, cancelGeneration)) return
+        withContext(NonCancellable) {
+            mutex.withLock {
+                if (startGeneration.get() == cancelGeneration) cancelLocked(ExchangeV2Message.Bye.Reason.Cancelled)
+            }
+        }
     }
 
     /**
@@ -1118,6 +1141,9 @@ class RealExchangeV2Runner @Inject constructor(
         )
     }
 }
+
+@JvmInline
+value class SessionToken internal constructor(internal val generation: Long)
 
 private data class OwnChannelData(
     val id: String,

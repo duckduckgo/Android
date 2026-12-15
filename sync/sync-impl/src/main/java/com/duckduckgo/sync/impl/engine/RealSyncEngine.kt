@@ -37,7 +37,6 @@ import com.duckduckgo.sync.impl.API_CODE
 import com.duckduckgo.sync.impl.ConnectedDevicesRepository
 import com.duckduckgo.sync.impl.Result.Error
 import com.duckduckgo.sync.impl.Result.Success
-import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.auditlog.AuditLogSyncHook
 import com.duckduckgo.sync.impl.engine.SyncOperation.DISCARD
 import com.duckduckgo.sync.impl.engine.SyncOperation.EXECUTE
@@ -67,7 +66,6 @@ class RealSyncEngine @Inject constructor(
     private val connectedDevicesRepository: ConnectedDevicesRepository,
     private val syncPixels: SyncPixels,
     private val syncStore: SyncStore,
-    private val syncFeature: SyncFeature,
     private val syncOperationErrorRecorder: SyncOperationErrorRecorder,
     private val providerPlugins: PluginPoint<SyncableDataProvider>,
     private val persisterPlugins: PluginPoint<SyncableDataPersister>,
@@ -194,8 +192,7 @@ class RealSyncEngine @Inject constructor(
 
     private fun refreshConnectedDevices(trigger: SyncTrigger) {
         val shouldRefresh = when (trigger) {
-            ACCOUNT_CREATION, ACCOUNT_LOGIN -> true
-            APP_OPEN, BACKGROUND_SYNC -> syncFeature.refreshConnectedDevicesOnSync().isEnabled()
+            ACCOUNT_CREATION, ACCOUNT_LOGIN, APP_OPEN, BACKGROUND_SYNC -> true
             DATA_CHANGE, FEATURE_READ -> false
         }
         if (!shouldRefresh) return

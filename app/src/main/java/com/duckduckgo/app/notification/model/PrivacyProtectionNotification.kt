@@ -28,6 +28,7 @@ import com.duckduckgo.app.notification.db.NotificationDao
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.privacy.db.PrivacyProtectionCountDao
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.youtubeshortcut.YouTubeShortcutExperimentManager
 import com.duckduckgo.common.ui.view.getColorFromAttr
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
@@ -41,12 +42,13 @@ class PrivacyProtectionNotification(
     private val context: Context,
     private val notificationDao: NotificationDao,
     private val privacyProtectionCountDao: PrivacyProtectionCountDao,
+    private val youTubeShortcutExperimentManager: YouTubeShortcutExperimentManager,
 ) : SchedulableNotification {
 
     override val id = "com.duckduckgo.privacy.privacyprotection"
 
     override suspend fun canShow(): Boolean {
-        return !notificationDao.exists(id)
+        return !notificationDao.exists(id) && !youTubeShortcutExperimentManager.isTreatment()
     }
 
     override suspend fun buildSpecification(): NotificationSpec {

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright (c) 2026 DuckDuckGo
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<!-- smartling.entity_escaping = false -->
+<!-- smartling.instruction_attributes = instruction -->
+<resources>
+    <!-- Settings -->
+    <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Tulkojumi</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo privāti tulko lapas tavā ierīcē dažās valodās. Tulkojumi var ne vienmēr būt precīzi.</string>
+    <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Jautāt, vai tulkot lapas</string>
+    <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Valodu pakotnes</string>
+    <string name="pageTranslationSettingsLanguagePacksEmpty">Vēl nav lejupielādēta neviena valodas pakotne</string>
+    <string name="pageTranslationSettingsPackOptions" instruction="Accessibility label of the button that opens the options for a downloaded language pack">Valodas pakotnes opcijas</string>
+
+    <!-- Translate prompt -->
+    <string name="pageTranslationPromptTitle">Iztulkot šo lapu?</string>
+    <string name="pageTranslationPromptTranslateButton" instruction="Button that translates the current web page">Tulkot</string>
+    <string name="pageTranslationBannerDismissAction" instruction="Accessibility action that closes the translation banner">Aizvērt</string>
+
+    <!-- Translation progress banner -->
+    <string name="pageTranslationProgressDownloadingTitle" instruction="Title of the translation banner while the language pack needed to translate the page downloads">Notiek valodas pakotnes lejupielāde…</string>
+    <string name="pageTranslationProgressDownloadingSubtitle" instruction="Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. First placeholder is the languages, second is the size of the download">%1$s, %2$s</string>
+    <string name="pageTranslationProgressTranslatingTitle">Notiek lapas tulkošana…</string>
+    <string name="pageTranslationProgressTranslatedTitle">Lapa ir iztulkota</string>
+
+    <!-- Language pack download sheet -->
+    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Vai lejupielādēt valodas pakotni?</string>
+    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Lai savā ierīcē privāti tulkotu lapas šajā valodā, pakotne jālejupielādē tikai vienreiz.</string>
+    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Valodas: %1$s</string>
+    <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Lejupielādes lielums: %1$s</string>
+    <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Lejupielādēt un tulkot</string>
+
+    <!-- Browser menu -->
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Tulkot lapu</string>
+    <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Notiek tulkošana</string>
+    <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Rādīt sākotnējo lapu</string>
+
+    <!-- Snackbars -->
+    <string name="pageTranslationLanguagePackDeleted">Valodas pakotne izdzēsta</string>
+    <string name="pageTranslationLanguagePackDownloadFailed">Valodas pakotni neizdevās lejupielādēt</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that tries again after a language pack download or a web page translation failed">Mēģināt vēlreiz</string>
+    <string name="pageTranslationLanguagePackNotEnoughStorage">Nepietiek vietas. Atbrīvo vietu un mēģini vēlreiz.</string>
+    <string name="pageTranslationLanguagePackOffline">Pieslēdzies internetam, lai lejupielādētu valodas pakotni</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Lapu neizdevās iztulkot</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Lapu neizdevās iztulkot pilnībā</string>
+
+    <!-- Download notification -->
+    <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Valodu pakotņu lejupielāde</string>
+    <string name="pageTranslationDownloadNotificationTitle" instruction="Title of the notification shown while a language pack downloads in the background">Notiek valodas pakotnes lejupielāde</string>
+</resources>

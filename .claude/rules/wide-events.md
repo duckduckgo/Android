@@ -7,9 +7,7 @@ paths:
 
 Wide events measure a user's complete journey through a multi-step flow, sending a single event when the journey concludes. Use them when a flow has multiple steps that can succeed or fail independently and you need to understand drop-off and errors across the whole journey.
 
-**Use a wide event when:** a user journey has multiple steps, the outcome of earlier steps affects the interpretation of later ones, or you need to understand where users drop off.
-
-**Use a pixel when:** recording a single discrete action with no multi-step flow.
+Choosing between a pixel and a wide event: `.claude/docs/pixels.md`.
 
 Cross-platform design guidance on naming, status, data selection and latency bucketing lives in the
 `windows-browser` repository, not here — ask the user for it if you need it.
@@ -56,6 +54,20 @@ wideEventClient.flowFinish(
 // Or abort silently (no event sent)
 wideEventClient.flowAbort(wideEventId = flowId)
 ```
+
+### Recording the path
+
+`flowStep` records each step's outcome once, as `step.<name>`. To record where the flow went, in order and with returns
+to earlier steps, use `flowAppendToPath` instead of keeping `last_step` in metadata by hand:
+
+```kotlin
+wideEventClient.flowAppendToPath(wideEventId = flowId, step = "code_screen")
+```
+
+It sends `steps` (comma-separated, at most 20 entries, ending with `truncated` when longer) and `last_step`. A step equal
+to the previous one isn't added again, so re-renders and rotations are safe to report. The path is stored with the
+event, so a flow finished by its `CleanupPolicy` still sends it. A step that is empty, contains a comma or equals
+`truncated` is rejected with a failure.
 
 ### FlowStatus
 

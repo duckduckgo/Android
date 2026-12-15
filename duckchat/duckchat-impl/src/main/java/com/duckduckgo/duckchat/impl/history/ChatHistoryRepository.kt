@@ -25,8 +25,8 @@ import com.duckduckgo.duckchat.impl.models.ModelDisplay
 import com.duckduckgo.duckchat.impl.models.toChatType
 import com.duckduckgo.duckchat.impl.sync.DuckChatSyncRepository
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
-import com.duckduckgo.duckchat.store.impl.DuckAiChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
+import com.duckduckgo.duckchat.store.impl.DuckAiNativeStorageDeletionListener
 import com.duckduckgo.sync.api.engine.SyncEngine
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
@@ -34,7 +34,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.time.Instant
 import javax.inject.Inject
 
 data class ChatExportRequest(val chatId: String, val modelDisplay: ModelDisplay?)
@@ -63,6 +62,7 @@ class RealChatHistoryRepository @Inject constructor(
     private val chatExportWriter: ChatExportWriter,
     private val browserMode: BrowserMode,
     private val entryWideEvent: Lazy<DuckAiEntryWideEvent>,
+    private val deletionListener: DuckAiNativeStorageDeletionListener,
 ) : ChatHistoryRepository {
 
     private val chatExporter = ChatExporter()
@@ -71,11 +71,14 @@ class RealChatHistoryRepository @Inject constructor(
 
     override fun observeChats(): Flow<List<ChatHistoryItem>> =
         chatStore.getChatsFlow()
-            .map { chats -> chats.map(::toChatHistoryItem) }
+            .map { chats -> chats.toChatHistoryItems(fallbackTitle) }
 
     override suspend fun deleteChat(chatId: String) {
         withContext(dispatchers.io()) {
-            if (chatStore.deleteChat(chatId)) entryWideEvent.value.onChatsDeleted(setOf(chatId))
+            if (chatStore.deleteChat(chatId)) {
+                entryWideEvent.value.onChatsDeleted(setOf(chatId))
+                deletionListener.onChatDeleted(chatId, browserMode)
+            }
         }
     }
 
@@ -84,6 +87,7 @@ class RealChatHistoryRepository @Inject constructor(
             val chatIds = chatStore.getChats().map { it.chatId }.toSet()
             chatStore.deleteAllChats()
             entryWideEvent.value.onChatsDeleted(chatIds)
+            deletionListener.onAllChatsDeleted(browserMode)
         }
     }
 
@@ -129,20 +133,5 @@ class RealChatHistoryRepository @Inject constructor(
                 },
             )
         }
-    }
-
-    private fun toChatHistoryItem(chat: DuckAiChat): ChatHistoryItem = ChatHistoryItem(
-        chatId = chat.chatId,
-        displayTitle = chat.title.takeIf { it.isNotBlank() && it != UPSTREAM_UNTITLED } ?: fallbackTitle,
-        type = chat.toChatType(),
-        model = chat.model,
-        pinned = chat.pinned,
-        lastEditMillis = chat.lastEdit.parseIsoMillis(),
-    )
-
-    private fun String.parseIsoMillis(): Long = runCatching { Instant.parse(this).toEpochMilli() }.getOrDefault(0L)
-
-    private companion object {
-        const val UPSTREAM_UNTITLED = "Untitled Chat"
     }
 }

@@ -5,6 +5,7 @@ import com.duckduckgo.autofill.impl.importing.RealInBrowserImportPromo.Companion
 import com.duckduckgo.autofill.impl.importing.capability.PasswordImportAvailability
 import com.duckduckgo.autofill.impl.store.InternalAutofillStore
 import com.duckduckgo.autofill.impl.store.NeverSavedSiteRepository
+import com.duckduckgo.autofill.impl.time.TimeProvider
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -20,6 +21,7 @@ import org.junit.runners.Parameterized
 import org.mockito.Mockito.mock
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.whenever
+import java.util.concurrent.TimeUnit
 
 @RunWith(Parameterized::class)
 class RealInBrowserImportPromoParameterizedTest(
@@ -42,6 +44,9 @@ class RealInBrowserImportPromoParameterizedTest(
         autofillFeature = autofillFeature,
         passwordImportAvailability = passwordImportAvailability,
         inBrowserPromoPreviousPromptsStore = inBrowserPromoPreviousPromptsStore,
+        timeProvider = object : TimeProvider {
+            override fun currentTimeMillis(): Long = NOW
+        },
     )
 
     @Before
@@ -50,6 +55,7 @@ class RealInBrowserImportPromoParameterizedTest(
         whenever(autofillStore.hasDeclinedInBrowserPasswordImportPromo).thenReturn(testCase.hasDeclinedPromo)
         whenever(autofillStore.getCredentialCount()).thenReturn(flowOf(testCase.credentialCount))
         whenever(autofillStore.inBrowserImportPromoShownCount).thenReturn(testCase.promoShownCount)
+        whenever(autofillStore.inBrowserImportPromoLastShownTimestamp).thenReturn(testCase.promoLastShownTimestamp)
         whenever(neverSavedSiteRepository.isInNeverSaveList(EXAMPLE_URL)).thenReturn(false)
         whenever(neverSavedSiteRepository.isInNeverSaveList(NEVER_SAVE_URL)).thenReturn(true)
         autofillFeature.canPromoteImportGooglePasswordsInBrowser().setRawStoredState(State(enable = testCase.inBrowserPromoFeatureEnabled))
@@ -330,11 +336,103 @@ class RealInBrowserImportPromoParameterizedTest(
                     expected = false,
                     description = "ineligible: fire mode active",
                 ),
+                CanShowPromoTestCase(
+                    credentialsAvailableForCurrentPage = false,
+                    url = EXAMPLE_URL,
+                    inBrowserPromoFeatureEnabled = true,
+                    autofillFeatureEnabled = true,
+                    hasEverImportedPasswords = false,
+                    hasDeclinedPromo = false,
+                    credentialCount = Result.success(0),
+                    promoShownCount = 3,
+                    promoLastShownTimestamp = null,
+                    expected = true,
+                    description = "eligible: shown 3 times",
+                ),
+                CanShowPromoTestCase(
+                    credentialsAvailableForCurrentPage = false,
+                    url = EXAMPLE_URL,
+                    inBrowserPromoFeatureEnabled = true,
+                    autofillFeatureEnabled = true,
+                    hasEverImportedPasswords = false,
+                    hasDeclinedPromo = false,
+                    credentialCount = Result.success(0),
+                    promoShownCount = 4,
+                    promoLastShownTimestamp = null,
+                    expected = false,
+                    description = "ineligible: shown 4 times",
+                ),
+                CanShowPromoTestCase(
+                    credentialsAvailableForCurrentPage = false,
+                    url = EXAMPLE_URL,
+                    inBrowserPromoFeatureEnabled = true,
+                    autofillFeatureEnabled = true,
+                    hasEverImportedPasswords = false,
+                    hasDeclinedPromo = false,
+                    credentialCount = Result.success(0),
+                    promoShownCount = 1,
+                    promoLastShownTimestamp = null,
+                    expected = true,
+                    description = "eligible: shown before but no last shown time saved",
+                ),
+                CanShowPromoTestCase(
+                    credentialsAvailableForCurrentPage = false,
+                    url = EXAMPLE_URL,
+                    inBrowserPromoFeatureEnabled = true,
+                    autofillFeatureEnabled = true,
+                    hasEverImportedPasswords = false,
+                    hasDeclinedPromo = false,
+                    credentialCount = Result.success(0),
+                    promoShownCount = 1,
+                    promoLastShownTimestamp = NOW - TimeUnit.DAYS.toMillis(1),
+                    expected = false,
+                    description = "ineligible: last shown 1 day ago",
+                ),
+                CanShowPromoTestCase(
+                    credentialsAvailableForCurrentPage = false,
+                    url = EXAMPLE_URL,
+                    inBrowserPromoFeatureEnabled = true,
+                    autofillFeatureEnabled = true,
+                    hasEverImportedPasswords = false,
+                    hasDeclinedPromo = false,
+                    credentialCount = Result.success(0),
+                    promoShownCount = 1,
+                    promoLastShownTimestamp = NOW - TimeUnit.DAYS.toMillis(2) + 1,
+                    expected = false,
+                    description = "ineligible: last shown just under 2 days ago",
+                ),
+                CanShowPromoTestCase(
+                    credentialsAvailableForCurrentPage = false,
+                    url = EXAMPLE_URL,
+                    inBrowserPromoFeatureEnabled = true,
+                    autofillFeatureEnabled = true,
+                    hasEverImportedPasswords = false,
+                    hasDeclinedPromo = false,
+                    credentialCount = Result.success(0),
+                    promoShownCount = 1,
+                    promoLastShownTimestamp = NOW - TimeUnit.DAYS.toMillis(2),
+                    expected = true,
+                    description = "eligible: last shown exactly 2 days ago",
+                ),
+                CanShowPromoTestCase(
+                    credentialsAvailableForCurrentPage = false,
+                    url = EXAMPLE_URL,
+                    inBrowserPromoFeatureEnabled = true,
+                    autofillFeatureEnabled = true,
+                    hasEverImportedPasswords = false,
+                    hasDeclinedPromo = false,
+                    credentialCount = Result.success(0),
+                    promoShownCount = 1,
+                    promoLastShownTimestamp = NOW - TimeUnit.DAYS.toMillis(3),
+                    expected = true,
+                    description = "eligible: last shown 3 days ago",
+                ),
             )
         }
 
         private const val EXAMPLE_URL = "https://example.com"
         private const val NEVER_SAVE_URL = "https://neversave.example.com"
+        private val NOW = TimeUnit.DAYS.toMillis(100)
     }
 
     override fun toString(): String {
@@ -351,6 +449,7 @@ data class CanShowPromoTestCase(
     val hasDeclinedPromo: Boolean,
     val credentialCount: Result<Int>,
     val promoShownCount: Int,
+    val promoLastShownTimestamp: Long? = null,
     val webViewSupportsImportingPasswords: Boolean = true,
     val promoPreviouslyShownForUrl: Boolean = false,
     val browserMode: BrowserMode = BrowserMode.REGULAR,

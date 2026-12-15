@@ -17,12 +17,14 @@
 package com.duckduckgo.remote.messaging.impl.di
 
 import android.content.Context
-import androidx.room.Room
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.api.AppProperties
 import com.duckduckgo.browser.api.UserBrowserProperties
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.data.store.api.DatabaseProvider
+import com.duckduckgo.data.store.api.DestructiveMigration
+import com.duckduckgo.data.store.api.RoomDatabaseConfig
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.remote.messaging.api.AttributeMatcherPlugin
 import com.duckduckgo.remote.messaging.api.JsonToMatchingAttributeMapper
@@ -177,11 +179,15 @@ object DataSourceModule {
 
     @Provides
     @SingleIn(AppScope::class)
-    fun providesRemoteMessagingDatabase(context: Context): RemoteMessagingDatabase {
-        return Room.databaseBuilder(context, RemoteMessagingDatabase::class.java, "remote_messaging.db")
-            .fallbackToDestructiveMigration()
-            .addMigrations(*ALL_MIGRATIONS)
-            .build()
+    fun providesRemoteMessagingDatabase(databaseProvider: DatabaseProvider): RemoteMessagingDatabase {
+        return databaseProvider.buildRoomDatabase(
+            RemoteMessagingDatabase::class.java,
+            "remote_messaging.db",
+            config = RoomDatabaseConfig(
+                migrations = ALL_MIGRATIONS.toList(),
+                destructiveMigration = DestructiveMigration.Always(),
+            ),
+        )
     }
 
     @Provides

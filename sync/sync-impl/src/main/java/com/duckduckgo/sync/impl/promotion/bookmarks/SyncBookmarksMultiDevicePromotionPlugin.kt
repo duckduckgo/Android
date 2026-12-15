@@ -17,9 +17,9 @@
 package com.duckduckgo.sync.impl.promotion.bookmarks
 
 import android.content.Context
-import android.util.AttributeSet
 import android.view.View
 import android.widget.FrameLayout
+import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.findViewTreeLifecycleOwner
@@ -29,6 +29,7 @@ import androidx.lifecycle.viewModelScope
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.codegen.annotations.InjectWith
+import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.ViewViewModelFactory
@@ -38,6 +39,7 @@ import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.savedsites.api.promotion.BookmarksScreenPromotionPlugin
 import com.duckduckgo.savedsites.api.promotion.BookmarksScreenPromotionPlugin.Callback
+import com.duckduckgo.sync.api.SyncActivityStartSyncFlow
 import com.duckduckgo.sync.impl.ConnectedDevicesRepository
 import com.duckduckgo.sync.impl.databinding.ViewSyncBookmarksMultiDevicePromotionBinding
 import com.duckduckgo.sync.impl.pixels.SyncPixelName
@@ -50,8 +52,6 @@ import com.duckduckgo.sync.impl.promotion.bookmarks.SyncBookmarksMultiDeviceProm
 import com.duckduckgo.sync.impl.promotion.bookmarks.SyncBookmarksMultiDevicePromotionViewModel.Command.DismissPromotion
 import com.duckduckgo.sync.impl.promotion.bookmarks.SyncBookmarksMultiDevicePromotionViewModel.Command.LaunchGetDesktopApp
 import com.duckduckgo.sync.impl.promotion.bookmarks.SyncBookmarksMultiDevicePromotionViewModel.Command.LaunchSyncSettings
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
-import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityStartSyncFlow
 import dev.zacsweers.metro.ContributesIntoSet
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -65,11 +65,12 @@ import javax.inject.Inject
 @ContributesIntoSet(scope = AppScope::class)
 class SyncBookmarksMultiDevicePromotionPlugin @Inject constructor(
     private val promotion: SyncBookmarksMultiDevicePromotion,
+    private val brandDesign: AppBrandDesignUpdateToggles,
 ) : BookmarksScreenPromotionPlugin {
 
     override suspend fun getView(context: Context, numberSavedBookmarks: Int): View? {
         return if (promotion.canShowPromotion(numberSavedBookmarks)) {
-            SyncBookmarksMultiDevicePromotionView(context)
+            SyncBookmarksMultiDevicePromotionView(context, brandDesign.miniMessage().isEnabled())
         } else {
             null
         }
@@ -77,11 +78,10 @@ class SyncBookmarksMultiDevicePromotionPlugin @Inject constructor(
 }
 
 @InjectWith(ViewScope::class)
-class SyncBookmarksMultiDevicePromotionView @JvmOverloads constructor(
+class SyncBookmarksMultiDevicePromotionView(
     context: Context,
-    attrs: AttributeSet? = null,
-    defStyle: Int = 0,
-) : FrameLayout(context, attrs, defStyle) {
+    useMiniMessage: Boolean,
+) : FrameLayout(context) {
 
     @Inject
     lateinit var viewModelFactory: ViewViewModelFactory
@@ -101,10 +101,24 @@ class SyncBookmarksMultiDevicePromotionView @JvmOverloads constructor(
     private var job: ConflatedJob = ConflatedJob()
 
     init {
-        binding.promoMessage.apply {
-            onPrimaryButtonClicked { viewModel.syncBookmarks() }
-            onSecondaryButtonClicked { viewModel.getDesktopApp() }
-            onCloseButtonClicked { viewModel.dismissPromotion() }
+        val connect = { viewModel.syncBookmarks() }
+        val getApp = { viewModel.getDesktopApp() }
+        val dismiss = { viewModel.dismissPromotion() }
+
+        if (useMiniMessage) {
+            binding.promoMessage.isVisible = false
+            binding.miniMessage.apply {
+                isVisible = true
+                onPrimaryButtonClicked(connect)
+                onSecondaryButtonClicked(getApp)
+                onCloseButtonClicked(dismiss)
+            }
+        } else {
+            binding.promoMessage.apply {
+                onPrimaryButtonClicked(connect)
+                onSecondaryButtonClicked(getApp)
+                onCloseButtonClicked(dismiss)
+            }
         }
     }
 
@@ -133,7 +147,10 @@ class SyncBookmarksMultiDevicePromotionView @JvmOverloads constructor(
     }
 
     private fun launchSyncSettings() {
-        globalActivityStarter.start(context, SyncActivityStartSyncFlow(source = SyncLaunchSource.PromotionBookmarksMultiDevice))
+        globalActivityStarter.start(
+            context,
+            SyncActivityStartSyncFlow(source = "promotion_bookmarks_multi_device"),
+        )
     }
 
     private suspend fun launchGetDesktopApp() {

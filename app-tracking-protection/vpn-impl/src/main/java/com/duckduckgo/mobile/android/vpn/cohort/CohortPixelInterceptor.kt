@@ -20,6 +20,12 @@ import androidx.annotation.VisibleForTesting
 import com.duckduckgo.common.utils.plugins.pixel.PixelInterceptorPlugin
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.mobile.android.vpn.pixels.DeviceShieldPixelNames.ATP_REPORT_BLOCKLIST_STATS_DAILY
+import com.duckduckgo.mobile.android.vpn.pixels.DeviceShieldPixelNames.ATP_REPORT_CONNECTIVITY_LOSS_RESTART
+import com.duckduckgo.mobile.android.vpn.pixels.DeviceShieldPixelNames.ATP_REPORT_CONNECTIVITY_LOSS_RESTART_DAILY
+import com.duckduckgo.mobile.android.vpn.pixels.DeviceShieldPixelNames.ATP_REPORT_CONNECTIVITY_LOSS_STOP
+import com.duckduckgo.mobile.android.vpn.pixels.DeviceShieldPixelNames.ATP_REPORT_CONNECTIVITY_LOSS_STOP_DAILY
+import com.duckduckgo.mobile.android.vpn.pixels.DeviceShieldPixelNames.ATP_REPORT_TUNNEL_THREAD_JOIN_BOUND_EXCEEDED
+import com.duckduckgo.mobile.android.vpn.pixels.DeviceShieldPixelNames.ATP_REPORT_TUNNEL_THREAD_JOIN_BOUND_EXCEEDED_DAILY
 import com.duckduckgo.mobile.android.vpn.pixels.DeviceShieldPixelNames.ATP_TDS_EXPERIMENT_DOWNLOAD_FAILED
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
@@ -85,6 +91,12 @@ class CohortPixelInterceptor @Inject constructor(
             "m_atp_breakage_report",
             ATP_REPORT_BLOCKLIST_STATS_DAILY.pixelName,
             ATP_TDS_EXPERIMENT_DOWNLOAD_FAILED.pixelName,
+            ATP_REPORT_CONNECTIVITY_LOSS_RESTART.pixelName,
+            ATP_REPORT_CONNECTIVITY_LOSS_RESTART_DAILY.pixelName,
+            ATP_REPORT_CONNECTIVITY_LOSS_STOP.pixelName,
+            ATP_REPORT_CONNECTIVITY_LOSS_STOP_DAILY.pixelName,
+            ATP_REPORT_TUNNEL_THREAD_JOIN_BOUND_EXCEEDED.pixelName,
+            ATP_REPORT_TUNNEL_THREAD_JOIN_BOUND_EXCEEDED_DAILY.pixelName,
         )
     }
 }

@@ -19,22 +19,22 @@ package com.duckduckgo.downloads.api
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Tracks whether there is a completed download that the user has not yet seen, so the browser menu
- * can surface a "new download" indicator until the user opens the downloads screen.
+ * Tracks how many downloads have completed since the user last viewed them, so the browser menu
+ * can surface a count of new downloads until the user opens the downloads screen.
  *
  * The state is owned entirely by the downloads feature (persisted in downloads-impl), so no consumer
  * has to reach back into :app to read or mutate it.
  */
 interface NewDownloadState {
     /**
-     * Reactive flow indicating whether there is a new download that has not been viewed by the user yet.
+     * Reactive flow of the number of completed downloads the user has not viewed yet. 0 when there are none.
      */
-    val hasNewDownloadFlow: Flow<Boolean>
+    val newDownloadCountFlow: Flow<Int>
 
     /**
-     * Indicates whether there is a new download that has not been viewed by the user yet.
+     * The number of completed downloads the user has not viewed yet. 0 when there are none.
      */
-    fun hasNewDownload(): Boolean
+    fun newDownloadCount(): Int
 
     /**
      * Indicates that a new download has completed, and the user should be notified about it until they view the downloads screen.

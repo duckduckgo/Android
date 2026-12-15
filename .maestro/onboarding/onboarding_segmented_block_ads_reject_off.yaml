@@ -1,0 +1,46 @@
+appId: com.duckduckgo.mobile.android
+name: "Onboarding: segmented Block ads path, optional cookies not rejected"
+tags:
+  - onboardingTest
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow:
+          file: steps/start_segmented.yaml
+          env:
+            OPTION: BlockAds
+      - runFlow: steps/default_browser_prompt.yaml
+      - assertVisible:
+          id: "preferenceSelectorTitle"
+      - assertVisible: "Accept some cookies"
+      - runFlow:
+          file: steps/toggle_preference.yaml
+          env:
+            LABEL: "Reject optional cookies"
+            CHECKED: false
+      # Accepting non-opt-out cookies only applies while optional cookies are rejected.
+      - assertNotVisible: "Accept some cookies"
+      - tapOn: "next"
+      - runFlow: steps/widget_not_now.yaml
+      - runFlow: steps/skip_password_import.yaml
+      - assertVisible:
+          id: "inputScreenTitle"
+      - tapOn: "next"
+      - runFlow:
+          file: steps/address_bar.yaml
+          env:
+            POSITION: top
+      - assertVisible:
+          id: "inputScreenPreviewTitle"
+      - tapOn:
+          id: "suggestion1"
+      - assertVisible:
+          text: ".*That's DuckDuckGo Search!.*"
+      - tapOn: "Got it!"
+      - runFlow:
+          file: steps/assert_cookie_settings.yaml
+          env:
+            REJECT: false

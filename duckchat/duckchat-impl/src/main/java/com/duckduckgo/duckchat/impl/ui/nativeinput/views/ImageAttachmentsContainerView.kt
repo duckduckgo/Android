@@ -22,8 +22,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
+import androidx.core.view.isVisible
 import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.ImageAttachment
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PendingImageAttachment
 
 class ImageAttachmentsContainerView @JvmOverloads constructor(
     context: Context,
@@ -32,7 +34,9 @@ class ImageAttachmentsContainerView @JvmOverloads constructor(
 ) : LinearLayout(context, attrs, defStyleAttr) {
 
     private val attachments = mutableListOf<ImageAttachment>()
+    private var pendingView: View? = null
     var onAttachmentRemoved: ((id: String) -> Unit)? = null
+    var onPendingRemoved: (() -> Unit)? = null
 
     init {
         orientation = HORIZONTAL
@@ -53,9 +57,23 @@ class ImageAttachmentsContainerView @JvmOverloads constructor(
 
     fun getAttachmentIds(): List<String> = attachments.map { it.id }
 
+    fun showPending(pending: PendingImageAttachment?) {
+        if (pendingView?.tag == pending?.id) return
+        pendingView?.let(::removeView)
+        pendingView = pending?.let(::addPendingView)
+    }
+
+    private fun addPendingView(pending: PendingImageAttachment): View {
+        val pendingView = inflateThumbnail(pending.id)
+        pendingView.findViewById<View>(R.id.thumbnailLoading).isVisible = true
+        pendingView.contentDescription = context.getString(R.string.duckChatImageAttachmentLoadingContentDescription)
+        pendingView.setOnClickListener { onPendingRemoved?.invoke() }
+        addView(pendingView)
+        return pendingView
+    }
+
     private fun addThumbnailView(attachment: ImageAttachment) {
-        val thumbnailView = LayoutInflater.from(context).inflate(R.layout.view_image_attachment_thumbnail, this, false)
-        thumbnailView.tag = attachment.id
+        val thumbnailView = inflateThumbnail(attachment.id)
         val image = thumbnailView.findViewById<ImageView>(R.id.thumbnailImage)
         image.setImageBitmap(attachment.bitmap)
         thumbnailView.setOnClickListener {
@@ -65,4 +83,7 @@ class ImageAttachmentsContainerView @JvmOverloads constructor(
         }
         addView(thumbnailView)
     }
+
+    private fun inflateThumbnail(id: String): View =
+        LayoutInflater.from(context).inflate(R.layout.view_image_attachment_thumbnail, this, false).apply { tag = id }
 }

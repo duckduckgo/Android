@@ -17,10 +17,14 @@
 package com.duckduckgo.duckchat.impl.contextual
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.duckchat.impl.DuckChatConstants.PDF_MIME_TYPE
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
+import com.duckduckgo.duckchat.impl.models.modelSourceFor
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
@@ -29,13 +33,16 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPa
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import javax.inject.Inject
 
@@ -54,6 +61,10 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     private val selectionJourney: DuckAiSelectionJourneyWideEvent,
     private val inputOutcomeTracker: InputOutcomeTracker,
     private val entryWideEvent: DuckAiEntryWideEvent,
+    private val duckChatFeature: DuckChatFeature,
+    private val browserMode: BrowserMode,
+    private val pdfPageContextResolver: PdfPageContextResolver,
+    private val attachErrors: PageContextAttachErrors,
 ) : ViewModel() {
 
     data class ViewState(
@@ -71,6 +82,8 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     sealed class Command {
         /** The prompt is parked in the store; the host should open the sheet and the dialog should close. */
         data object HandOffToSheet : Command()
+
+        data object RequestPageContext : Command()
     }
 
     private val _viewState = MutableStateFlow(ViewState())
@@ -87,9 +100,13 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     // Set once the user explicitly removes the context, so a later context update doesn't silently re-attach.
     private var userRemovedContext: Boolean = false
 
-    fun start(tabId: String) {
+    private var requestedAttach: Job? = null
+
+    fun start(tabId: String, askedAboutPage: Boolean = false) {
+        val firstStart = this.tabId.isEmpty()
         this.tabId = tabId
         duckChatPixels.reportContextualFloatingInputShown()
+        if (firstStart && askedAboutPage) awaitRequestedPage()
     }
 
     fun onPageContextReceived(serializedPageContext: String) {
@@ -97,9 +114,14 @@ class DuckChatContextualEntryViewModel @Inject constructor(
             if (PdfPageContextResolver.isPdf(serializedPageContext)) {
                 latestValidPageContext = null
                 _viewState.update { it.copy(attachedContext = null, latestPageContext = serializedPageContext) }
+                if (requestedAttach != null) {
+                    stopAwaitingRequestedPage()
+                    showPdfError()
+                }
             }
             return
         }
+        stopAwaitingRequestedPage()
         latestValidPageContext = serializedPageContext
         _viewState.update { it.copy(latestPageContext = serializedPageContext) }
         // The dialog is only shown from "Ask about page", so attach regardless of the auto-attach feature
@@ -109,9 +131,37 @@ class DuckChatContextualEntryViewModel @Inject constructor(
 
     /** The composer's "attach page context" affordance (shown when nothing is attached). */
     fun onAttachContextRequested() {
-        latestValidPageContext?.let {
-            duckChatPixels.reportContextualPageContextManuallyAttachedNative()
-            attach(it)
+        val pageContext = latestValidPageContext
+        when {
+            pageContext != null -> {
+                duckChatPixels.reportContextualPageContextManuallyAttachedNative()
+                attach(pageContext)
+            }
+            _viewState.value.latestPageContext?.let { PdfPageContextResolver.isPdf(it) } == true -> showPdfError()
+            else -> {
+                commandChannel.trySend(Command.RequestPageContext)
+                awaitRequestedPage()
+            }
+        }
+    }
+
+    private fun awaitRequestedPage() {
+        requestedAttach?.cancel()
+        requestedAttach = viewModelScope.launch {
+            delay(PageContextAttachErrors.REQUEST_TIMEOUT)
+            requestedAttach = null
+            attachErrors.showTimedOut(tabId)
+        }
+    }
+
+    private fun stopAwaitingRequestedPage() {
+        requestedAttach?.cancel()
+        requestedAttach = null
+    }
+
+    private fun showPdfError() {
+        viewModelScope.launch {
+            attachErrors.showFor(tabId, pdfPageContextResolver.getMetadata(tabId)?.availability)
         }
     }
 
@@ -124,13 +174,13 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     /** A suggested prompt was picked; suggestions are page-specific, so attach the context before submit. */
     fun onSuggestionSubmitted(prompt: NativeInputPrompt) {
         if (_viewState.value.attachedContext == null && !hasTextSelections()) latestValidPageContext?.let { attach(it) }
-        fireUnifiedInputPromptSubmitted()
+        fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
         submit(prompt, carriesTermsConsent = false)
     }
 
     fun onSummarizeSubmitted(prompt: NativeInputPrompt) {
-        fireUnifiedInputPromptSubmitted()
+        fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
         submit(prompt, carriesTermsConsent = false)
     }
@@ -139,19 +189,34 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         submit(prompt, voice = voice)
     }
 
-    private fun fireUnifiedInputPromptSubmitted() {
+    // Falls back to the global selection exactly like the sheet does for the request, so the pixels report what is sent.
+    // These are only offered on the entry, so each one starts a new chat; the sheet drops the tab's pick on open, so there
+    // is never an onboarding model.
+    private fun fireUnifiedInputPromptSubmitted(prompt: NativeInputPrompt) {
+        val sentModelId = prompt.modelId ?: modelManager.getSelectedModelId()
+        val sentReasoningEffort = prompt.reasoningEffort ?: modelManager.getResolvedReasoningEffort()
+        val modelSource = modelSourceFor(
+            isResetEnabled = duckChatFeature.resetModelForNewChats().isEnabled(),
+            global = modelManager.modelState.value,
+            onboardingModelId = null,
+            sentModelId = sentModelId,
+            sentReasoningEffort = sentReasoningEffort,
+        )
         duckChatPixels.firePromptSubmitted(
             selectedTool = "none",
-            modelId = modelManager.getSelectedModelId(),
-            reasoningEffort = modelManager.getResolvedReasoningEffort(),
+            modelId = sentModelId,
+            reasoningEffort = sentReasoningEffort,
             hasImageAttachment = false,
             hasFileAttachment = false,
+            hasPastedText = (prompt.pastedJson?.length() ?: 0) > 0,
             hasText = true,
             surface = DuckChatPixelSurface.CONTEXTUAL_CHAT,
             defaultMode = null,
             tabId = tabId,
             pageType = DuckChatPixelPageType.CONTEXTUAL,
             addressBarEntryPoint = null,
+            modelSource = modelSource,
+            browserMode = browserMode,
         )
     }
 
@@ -184,6 +249,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     private fun attach(serializedPageContext: String) {
         val json = runCatching { JSONObject(serializedPageContext) }.getOrNull() ?: return
         userRemovedContext = false
+        attachErrors.clear(tabId)
         _viewState.update {
             it.copy(
                 attachedContext = AttachedPageContext(

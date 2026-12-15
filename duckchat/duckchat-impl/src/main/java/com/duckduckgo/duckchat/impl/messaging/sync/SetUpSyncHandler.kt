@@ -31,6 +31,7 @@ import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.sync.api.DeviceSyncState
 import com.duckduckgo.sync.api.DeviceSyncState.SyncAccountState.SignedIn
 import com.duckduckgo.sync.api.SyncActivityWithEmptyParams
+import com.duckduckgo.sync.api.SyncActivityWithSource
 import dev.zacsweers.metro.ContributesIntoSet
 import logcat.logcat
 import javax.inject.Inject
@@ -61,7 +62,11 @@ class SetUpSyncHandler @Inject constructor(
                     return
                 }
 
-                globalActivityStarter.startIntent(context, SyncActivityWithEmptyParams)?.apply {
+                val params = when (jsMessage.method) {
+                    METHOD_SETUP_SYNC -> SyncActivityWithSource(source = SYNC_SETUP_SOURCE)
+                    else -> SyncActivityWithEmptyParams
+                }
+                globalActivityStarter.startIntent(context, params)?.apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }?.let { context.startActivity(it) }
             }
@@ -91,5 +96,6 @@ class SetUpSyncHandler @Inject constructor(
         private const val METHOD_SETUP_SYNC = "sendToSetupSync"
         private const val ERROR_SETUP_UNAVAILABLE = "setup unavailable"
         private const val ERROR_SYNC_ALREADY_ON = "sync already on"
+        private const val SYNC_SETUP_SOURCE = "ai_chat"
     }
 }

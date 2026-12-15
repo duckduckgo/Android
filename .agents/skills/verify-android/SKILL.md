@@ -1,6 +1,6 @@
 ---
 name: verify-android
-description: Verifies DuckDuckGo Android changes on the attached device (or an emulator the user picks). Builds this checkout's internal debug app, drives real user paths with the android CLI and adb (plus DevTools for WebView content), records a video and screenshots per feature, and runs Python proofs with a pass/fail verdict, before and after a change. Use to verify an app change works on device, reproduce a UI bug, or prove a feature end to end before a PR. Not for unit tests (./gradlew jvm_tests) or Maestro CI suites (.maestro/).
+description: Verifies DuckDuckGo Android changes on the attached device (or an emulator the user picks). Builds this checkout's internal debug app (or the subscriptions staging app, to verify Plus/Pro tiers, VPN, PIR, ITR and tier-dependent Duck.ai behaviour), drives real user paths with the android CLI and adb (plus DevTools for WebView content), records a video and screenshots per feature, and runs Python proofs with a pass/fail verdict, before and after a change. Use to verify an app change works on device, reproduce a UI bug, or prove a feature end to end before a PR. Not for unit tests (./gradlew jvm_tests) or Maestro CI suites (.maestro/).
 ---
 
 # Verify the DuckDuckGo Android app
@@ -11,15 +11,19 @@ One entry point, `.agents/skills/verify-android/verify.sh` (`V` below, run from 
 V=.agents/skills/verify-android/verify.sh
 ```
 
-Driving and evidence use the `android` CLI and `adb`, as the `android-cli` skill's
-`references/interact.md` describes: `android layout` for the element tree, `adb shell input` to act,
+Driving and evidence use the `android` CLI and `adb`: `android layout` for the element tree, `adb shell input` to act,
 `screencap` and `screenrecord` for evidence, and Chrome DevTools inside WebViews. Every state a recipe
 needs is reached through the UI, the way a user gets there.
 
-Prerequisites: the `android` CLI (`~/.local/bin/android`), JDK 21 at `/opt/homebrew/opt/openjdk@21` (override
-with `JAVA_HOME_21`), the Android SDK, `node` 22+, `jq`, `python3`, `local.properties` with `sdk.dir`, and
-submodules (`git submodule update --init --recursive`). The fallback AVD needs
-`system-images;android-34;google_apis_playstore;arm64-v8a`.
+Prerequisites (macOS or Linux): the `android` CLI on `PATH` (`verify.sh` adds `~/.local/bin`; see Gotchas), JDK 21,
+the Android SDK, `node` 22+, `jq`, `python3`, `local.properties` with `sdk.dir`, and submodules
+(`git submodule update --init --recursive`).
+`verify.sh` finds the SDK through `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `sdk.dir`, `~/Android/Sdk`,
+`~/Library/Android/sdk` or `adb` on `PATH`, and JDK 21 through `JAVA_HOME_21`, `JAVA_HOME`, `/usr/lib/jvm/*21*`,
+`/usr/libexec/java_home` or Homebrew's `openjdk@21`. The fallback AVD needs
+`system-images;android-34;google_apis_playstore;arm64-v8a` (`x86_64` on an x86_64 host). The PR images are drawn by
+`Compose.java` with that same JDK, so they need nothing more; `ffmpeg` is optional and makes the poster the video's
+last frame instead of the last screenshot.
 
 ## Choose the device
 
@@ -48,6 +52,26 @@ $V install   # installs that build, refusing it if the source changed since, and
 $V install --apk <path>   # an APK this skill didn't build, such as one from CI
 $V doctor
 ```
+
+### Subscriptions staging app
+
+Subscribed states (Plus, Pro) and anything that differs by tier need the staging app, a separate install
+(`com.duckduckgo.dev.android`, gold icon) built from this checkout plus the subscriptions team's staging patch,
+which points subscriptions, auth and the VPN at staging and swaps in Play sandbox products:
+
+```bash
+P=$($V staging-patch [--listing <attachments.json> --stories <stories.json>])  # pinned patch on Asana task 1210448620621729 (subscriptions.md)
+$V build --staging "$P"
+$V install --staging                                 # beside the debug app; later commands drive it on this device
+```
+
+It builds in `build/verify/staging-worktree` (the checkout is never patched) and is stale like `build` when the
+source changes. Buying a plan needs a Play license-tester account on the device; how to buy, restore and read
+the tier is in [features/subscriptions.md](features/subscriptions.md). `$V subs state|buy [plus|pro]|upgrade|remove|restore` sets
+the subscription state on the staging app in under half a minute, for proofs that need one tier or the other. `$V build` and `$V install` put the
+debug app back in charge on that device. For before and after as a subscriber,
+`$V build --base <ref> --staging <patch>` builds the base's staging app and `$P compare --staging <proof>`
+runs the proof on it and on `build --staging`'s.
 
 `install --apk` records only the APK's sha256, marked external, with no source. `doctor` passes it, the
 way it passes a base build, and says the app isn't a build of this source; proofs run against it and the
@@ -83,48 +107,109 @@ prints the branch, commit and dirty file count so the evidence names the code un
 ## Prove
 
 A proof is a Python file with a docstring stating the claim and `run(android)`, which drives the app
-through this skill's commands and records `android.check(...)` results. Every recipe has one in
-`proofs/` (shared paths in `proofs/steps.py`); for a change, write a proof of what it changes.
+through this skill's commands and records `android.check(...)` results. A proof is throwaway: write one in
+`proofs/` to verify what one PR changes, and only that, using the shared paths in `proofs/steps.py`. Never
+commit it (`.gitignore` keeps it out): `pr-summary` puts its source in the PR, and what it taught you about
+the app goes into the recipe.
 
 ```bash
 P=.agents/skills/verify-android/prove.py
-$P .agents/skills/verify-android/proofs/<name>.py           # exit 0 PASS, 1 FAIL (a check failed), 2 ERROR
+$P [--evidence-dir <dir>] .agents/skills/verify-android/proofs/<name>.py   # exit 0 PASS, 1 FAIL (a check failed), 2 ERROR
 $V build --base origin/develop                     # the "before" build (git fetch first for the latest)
-$P compare .agents/skills/verify-android/proofs/<name>.py   # runs it on the base build, then on this checkout's
-$P pr-summary [<before>] <after>                   # Markdown for the PR, from runs' proof-<name>.json (or the evidence folder)
+$P compare [--evidence-dir <dir>] .agents/skills/verify-android/proofs/<name>.py   # base build, then this checkout's
+                                                    # (--staging: the subscriptions staging apps of both)
+$P publish <attempt or compare folder> [--into <dir>]   # uploads it to dstack's evidence store; prints the Evidence URL
+$P pr-summary <attempt or compare folder>          # the PR's Verification scenario (or <before> <after> folders)
 $P selftest                                        # after changing prove.py: the harness still tells pass from fail
-$P selftest --offline                              # only the cases that need no device (pr-summary)
+$P selftest --offline                              # only the cases that need no device
 ```
 
 A run refuses to start unless `doctor` passes, stops with ERROR at the first step that can't be done
-(so a broken path never reads as failed checks), and needs at least one check to pass. Each run writes
-`proof-<name>.md`, `.json` and its video (in 160 s segments) to the evidence folder, and appends every
-`verify.sh` command, with the `adb` and `android` calls it made and their exit codes, to `ui.log`. When a
-step fails it also saves `layout-at-failure.json` (the element tree) and `at-failure.png`; the error names
-them.
+(so a broken path never reads as failed checks), and needs at least one check to pass. Each run writes its
+own attempt folder (see Evidence and report): the video (in 160 s segments), every screenshot the proof took,
+and a `ui.log` of every `verify.sh` command with the `adb` and `android` calls it made and their exit codes.
+When a step fails it also saves `layout-at-failure.json` (the element tree) and `at-failure.png`; the error
+names them.
 
 The `android` handle a proof gets:
 
-- **Act:** `tap`, `type`, `key`, `scroll`, `open`, `launch`, `reset`, `shot(name)`; a step that fails raises `Error` (ERROR).
+- **Act:** `tap`, `type`, `key`, `scroll`, `swipe(selector, direction, ms)`, `open`, `launch`, `reset`, `shot(name)`, `subs("state"|"buy plus"|"buy pro"|"upgrade"|"remove"|"restore")` (staging app); a step that fails raises `Error` (ERROR).
 - **Read:** `where`, `text`, `lines`, `checked`, `rows(label_id, control_id)` (each list row's label with the control in that same row, for a switch beside an app's name), `windows`, `ui`, `web_targets`, `visible`, `wait`, `web_eval`, `poll(read, until, timeout)`.
 - **Check:** `check(what, ok, detail)`; `mark()` right before the action under test, then `expect_pixel(name)` / `expect_no_pixel(name)` (the pixels the debug build logs, independently of the screen) and `expect_log(what, pattern)` (a logcat line matching the regex since the mark).
 - **Report:** `note(text)`, `section(title, markdown)`, and `unverified(what, why)` for something the proof couldn't check: listed in the report and `pr-summary`, never a pass and never a fail (a proof with only those is FAIL, as with no checks).
 - A module-level `LIVE = ["Duck.ai chat"]` names the live services the proof depends on; the report and `pr-summary` list them.
 
-`pr-summary` prints Markdown for a PR's verification section: a verdict line, the device and builds
-(commit, base or branch or external APK), live services, the checks that changed between the runs, every
-check result in a collapsed `<details>`, the proof's source when it isn't committed unchanged, and the
-commands to rerun it. It carries no local paths, logs, screenshots or device serials, so it's safe for
-a public PR. Given one run with a `-base` run of the same proof beside it (as `compare` leaves them), it
-summarises both. A run that stopped at `doctor` never read the device or the build, so its summary leaves
-those lines out rather than guessing them.
-
 `build --base <ref>` builds the ref in `build/verify/base-worktree`, a worktree this skill owns and moves
 between base commits, and keeps the APK per commit, so the same base is built once. `compare` installs
-it, runs the proof, installs this checkout's build and runs it again (base runs' files are labelled
-`-base`, external APK runs' `-external`), then writes `compare-<name>.md` with every check side by side. The strongest evidence for a
-fix is FAIL before and PASS after; for a refactor or a removal, PASS on both is the expectation, so say
-which one you expect. Its exit code is the after run's.
+it, runs the proof, installs this checkout's build and runs it again, each run in its own attempt folder
+(`before/` and `after/`) inside one compare folder. The strongest evidence for a fix is FAIL before and PASS
+after; for a refactor or a removal, PASS on both is the expectation, so say which one you expect. Its exit
+code is the after run's.
+
+## Evidence and report
+
+Each run writes a fresh attempt folder, `<evidence dir>/<stamp>-<proof name>-<id>/`, and never reuses one:
+
+```
+<stamp>-<name>-<id>/
+  proof.py  proof.json  report.md  index.html
+  <device model>/            recording-1.mp4 (more segments after 160 s), the proof's screenshots (each with the
+                             .layout.json and .json that `shot` writes), ui.log, key-frames.png, poster.png,
+                             and on an error layout-at-failure.json and at-failure.png
+```
+
+`compare` writes `<stamp>-<name>-vs-base-<id>/` holding `before/` and `after/` (each an attempt folder as above)
+and its own `compare.json`, `report.md`, `index.html` and `before-after.png`. Every link in these files is
+relative to the folder, so it works wherever the whole folder is copied or published.
+
+**Where evidence goes.** A caller that has an evidence directory passes it in: `--evidence-dir <dir>` to
+`prove.py`, or `VERIFY_EVIDENCE_DIR=<dir>` in the environment of `verify.sh` commands driven by hand.
+`--decision-log <decisions.tsv>` puts attempt folders in `proofs/` beside that decision log, so the log can link
+them. Without either, they go in `~/.cache/ddg-verify-android/evidence/` (`VERIFY_EVIDENCE_ROOT` moves it), and
+each run prints its folder. A directory inside the checkout is refused: evidence there could be committed.
+
+**`report.md`** is one verification scenario, in the order a PR presents it: **Verified** (the proof's
+docstring, whose first line is the title and the claim a reviewer reads), **Evidence** (relative links per
+device: video, key frames, poster, screenshots, logs), **Outcome** (every check with its result and detail,
+the error, problems, notes), **Details** (revision and uncommitted file count, build, device model and API,
+live services, the proof, where the poster came from, the rerun command), then **Unverified**. Report to the
+user from it.
+
+**Images.** `key-frames.png` is the proof's screenshots side by side in the order taken, each captioned with
+its name; `poster.png` is the video's last frame with a play badge (the last screenshot without `ffmpeg`);
+`before-after.png` pairs the base run's screenshots above this checkout's by name, with "not taken" where one
+side has none. An image that can't be drawn (no JDK, an unreadable frame) is listed under Problems in the
+report and `pr-summary` and never changes the verdict: the checks are the proof, the images only show it.
+
+**`index.html`** is the entry page a reviewer opens: the claim and verdict, the video playing inline with its
+poster, the key frames and screenshots, the checks with failures first, problems, unverified items, and the
+details. For a compare it shows both runs side by side, `before-after.png`, and the checks with the changed
+ones first. It loads nothing from elsewhere and runs no script. The artifacts viewer renders `report.md`
+without `<video>`, so link `index.html` when a video matters.
+
+**Publishing it in a PR.** When dstack's auto skill opens the PR, it runs the proof with `--evidence-dir` set to
+the evidence directory it allocated, uploads that directory and writes `## Verification` from the attempt or
+compare folder, so neither `publish` nor `pr-summary` is needed. The PR body's header lines follow `AGENTS.md` (PR body header), with
+`Evidence URL` set to the run's served `index.html`.
+
+For a PR opened by hand, `$P publish` the run, then paste `$P pr-summary` of it under the template's Description.
+`publish` needs `VERIFY_DSTACK_EVIDENCE_SCRIPTS` set to the scripts directory of dstack's show-me-your-work skill,
+signed in to its store. It copies the attempt or compare folder into a fresh evidence folder from that skill
+(`--into <folder>` uses that folder instead, and everything already in it goes up too), records each
+`index.html`'s served URL as `evidence_url` in `proof.json` and `compare.json` (in the copy and the original),
+uploads, and prints the URLs, ending with `Evidence URL:`. The store never replaces a file, so publish a folder
+once and rerun the proof for new evidence. The URLs need DuckDuckGo sign-in and point at internal storage only.
+Look at a run's screenshots and video before publishing it. `shot` collapses the notification shade first, but
+on the user's phone a notification can still appear in the video, so turn on Do Not Disturb there.
+
+`pr-summary <attempt or compare folder>` prints the scenario: `### <claim>`, **Verified**, an evidence table
+(Before | After for a compare, else the run's own column) with a 200 px thumbnail per screenshot and the poster
+linking the video, `[▶ Watch video]` links, the key frames, then **Outcome**, **Details** with a `[Full report]`
+link to `index.html`, **Unverified**, and collapsed tables of every check, the proof source, and the rerun
+commands. Published runs link their served URLs; an unpublished one links local relative paths and says so on
+stderr. It carries no local paths, logs or device serials, so it's safe for a public PR. A run that stopped at
+`doctor` never read the device or the build, so its summary leaves those out rather than guessing. Images behind
+DuckDuckGo sign-in don't load on github.com, so drag them into the PR in the browser.
 
 ## Drive
 
@@ -139,9 +224,11 @@ screen with its text, interactions and state (checked, focused, selected), tappa
 | `$V key back\|home\|enter\|tab` / `$V scroll up\|down [times]` | Keys; a slow swipe (up shows content further down) |
 | `$V assert visible\|not-visible <selector>`, `assert text <selector> <expected>`, `assert where <Activity>` | Exit code 15 when false |
 | `$V wait <selector> [secs]` | Polls until the element is on screen |
+| `$V swipe <selector> left\|right [ms]` | A horizontal fling across the element's width, 80 ms by default (a quick swipe on a banner or a card) |
 | `$V where` | The resumed activity, for example `SettingsActivity`; `-` when the app is not in front |
 | `$V ui` | Tappable elements, one per line: top, id, text, description, interactions and state |
 | `$V layout` | The raw element tree from `android layout`, as JSON |
+| `$V android <command>` | Any other android CLI command, run with `--no-metrics` so it sends no usage data to Google. Never call `android` directly: `doctor` fails on a bare call in this skill |
 | `$V windows` | Text in every window with its centre (`x y`, tab, text), including popups such as the Duck.ai model and reasoning pickers, which `android layout` does not list; tap a row with `adb -s <serial> shell input tap x y` |
 | `$V text [<resource-id>]` | Every element with text, with its state; with an id, that element's text or exit 15 |
 | `$V checked <resource-id> [index]` | `true`/`false` for a switch, checkbox or radio |
@@ -152,8 +239,8 @@ screen with its text, interactions and state (checked, focused, selected), tappa
 
 Recipes reach their starting point through the Common paths in [features/README.md](features/README.md):
 the browser menu, Settings, AI Features, the developer screens, the tab switcher, a Duck.ai chat. When an
-element has no usable id, text or description, `android screen capture --annotate` and
-`android screen resolve` (interact.md) find it by its label.
+element has no usable id, text or description, `$V android screen capture --annotate` and
+`$V android screen resolve` (`$V android screen --help`) find it by its label.
 
 ### Web content
 
@@ -176,10 +263,11 @@ $V tap id:trailingSwitch --index 3
 $V checked trailingSwitch 2          # "Start-up tracing" must stay false
 ```
 
-## Evidence
+## Evidence by hand
 
-Each feature recipe is one video plus screenshots of its key states, all in
-`build/verify/evidence/<run-id>/<device>/` (`doctor` prints it):
+Driving a recipe by hand, each feature is one video plus screenshots of its key states, all in
+`<evidence root>/<run-id>/<device>/` (`doctor` prints it), or in `VERIFY_EVIDENCE_DIR` when the caller set it.
+A proof's captures go to its attempt folder instead (Evidence and report).
 
 ```bash
 $V record start search-url.mp4   # screenrecord, before the first step under test; stops by itself at 170 s
@@ -197,7 +285,7 @@ Proof standards:
 - Capture the action and the resulting state: a shot before the step that matters and one after.
 - Verify side effects through a second view (the tab switcher after opening a tab, the New Tab Page after changing a setting).
 - Look at every PNG you cite; for web content pair it with a `web eval` read of the same state.
-- Report the commit from `doctor` with the evidence path. For a PR, paste the output of `$P pr-summary`, not paths or screenshots. An entry point you could not drive is reported as not verified, with the failing command and its exit code.
+- Report the commit from `doctor` with the evidence path. For a PR, follow Publishing it in a PR; never paste local paths or screenshots. An entry point you could not drive is reported as not verified, with the failing command and its exit code.
 - Use synthetic data only and keep captures on this machine.
 
 ## Cleanup
@@ -208,22 +296,23 @@ $V cleanup
 
 Undoes only what the run did: stops recordings (keeping the videos), removes the adb forwards it created,
 stops emulators it booted, and deletes `build/verify/state`. The user's phone and emulators they started
-keep running, with the verified build still installed. Evidence stays in `build/verify/evidence/` and
-builds in `build/verify/builds/` until you delete them. Never `adb emu kill` or `pkill` devices the run
+keep running, with the verified build still installed. Evidence stays in its evidence folder (Where evidence goes) and builds in `build/verify/builds/` until you delete them. Never `adb emu kill` or `pkill` devices the run
 did not boot. Run `$V cleanup` after a failed run too, before retrying.
 
 ## Gotchas
 
+- If `which android` is the legacy SDK `tools/android`, `android layout` returns nothing and every selector fails.
+  Put the android CLI's directory first on `PATH`.
 - An app installed from Android Studio or plain Gradle has no install record, so `doctor` fails. `$V build` and `$V install` fix it.
 - `doctor` fails on a device set to another language. Switching the user's phone to English changes their settings, so ask first.
 - `doctor` fails as stale after any change to app source, committed or not. Changes inside `.claude`, `.agents` and `.codex` don't count. Run `$V build` and `$V install`.
-- `android layout` can come back empty during an animation or on some WebView screens; the helpers retry once and then stop with an error. Take a shot, or use `android screen capture --annotate` and `android screen resolve` (interact.md) to find the element by its label.
+- `android layout` can come back empty during an animation or on some WebView screens; the helpers retry once and then stop with an error. Take a shot, or use `$V android screen capture --annotate` and `$V android screen resolve` to find the element by its label.
 - A page hides its toolbar once it scrolls, so `id:browserMenu` and `id:tabsMenu` vanish from the layout; `$V scroll down` brings them back.
 - `$V key back` on the New Tab Page leaves the app: `$V where` then prints `-` and every tap misses. `$V launch` brings it back.
 - Debug builds have a second launcher entry (LeakCanary's "Leaks"). `$V launch` opens the browser's own one by name; tapping the wrong icon or `adb shell monkey` can land in LeakCanary (`$V where` prints `LeakLauncherActivity`).
 - `--index` is 1-based. An off-by-one taps the neighbour, so read state with `$V checked` or a screenshot after tapping.
 - Text selectors match the element that carries the text, often a child of the row; tapping it taps the row.
-- android CLI 1.1 returns `android layout` as windows (status bar, keyboard, app) with nested children; `layout.py` reads every `APPLICATION` window (the app's, its dialogs, and another app's activity on top, such as Android's VPN consent), so the notification shade, status bar and keyboard stay out of selectors, but a dialog's text matches alongside the screen under it. Off-screen elements aren't listed (`--full` would mark them `"off-screen": true`). Its on-device server (`com.android.cli.interact.instrumentation`, listed as "Android CLI Instrumentation Server") is a UI-automation client, so `uiautomator dump` is killed (exit 137) and `$V windows` fails while it runs; read popups with `android layout --device <serial> --flat` instead.
+- android CLI 1.1 returns `android layout` as windows (status bar, keyboard, app) with nested children; `layout.py` reads every `APPLICATION` window (the app's, its dialogs, and another app's activity on top, such as Android's VPN consent), so the notification shade, status bar and keyboard stay out of selectors, but a dialog's text matches alongside the screen under it. Off-screen elements aren't listed (`--full` would mark them `"off-screen": true`). Its on-device server (`com.android.cli.interact.instrumentation`, listed as "Android CLI Instrumentation Server") is a UI-automation client, so `uiautomator dump` is killed (exit 137) and `$V windows` fails while it runs; read popups with `$V android layout --device <serial> --flat` instead.
 - `$V web tap` reads the WebView's position with `uiautomator dump`, which is killed while another UI-automation client runs on the device, such as a leftover Maestro driver (`dev.mobile.maestro`). On the user's device, ask before stopping it.
 - WebView debugging can appear to work with the switch off: `UrlExtractingWebView` enables it process-wide when created. Still switch it on in the baseline so `web` commands do not depend on that.
 - Booting a wiped Play Store image and launching straight away gets the app killed ("depends on provider ... in dying proc com.google.android.gms") or crashed inside the system WebView. That is why the fallback AVD settles on its first boot (marker file `verify-settled` in its AVD folder). Don't add `fastboot.forceColdBoot` or snapshot flags to its config; snapshots went stale under cold boots and failed to load.
@@ -231,3 +320,6 @@ did not boot. Run `$V cleanup` after a failed run too, before retrying.
 - `$V web type` escapes spaces only; avoid `&`, quotes and parentheses.
 - An AVD can run once at a time. If the user's chosen AVD is already running, it shows up in `devices` as attached; select it with `use` rather than booting it again.
 - Selection lives in `build/verify/state/devices` per checkout. Two checkouts driving the same device at once will fight over it; finish one run first.
+- OnePlus OxygenOS denies the shell user `screenrecord` ("inaccessible or not found", exit 127). `$V record` then films the screen from the host with `scrcpy --record` (needs `scrcpy` on the Mac; stopped with SIGTERM, since a background job ignores SIGINT); every other device keeps `screenrecord`. The same phone also refuses `settings put secure ...` (`WRITE_SECURE_SETTINGS`), so accessibility timeouts can't be changed from adb.
+- `prove.py --evidence-dir` refuses any directory inside the checkout, git-ignored or not (`specs/` included): run into a directory outside it and copy the attempt folders where they are wanted.
+- On a slow device `android layout` takes about 4 s, so a UI that lives for seconds (a banner, a snackbar) is gone by the time a selector-based `tap` or `wait` reads the layout; detect it with a single layout read or a screencap pixel and tap by coordinates.

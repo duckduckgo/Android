@@ -90,6 +90,10 @@ sealed class Command {
 
     data object LaunchSyncSetup : Command()
 
+    data class LaunchSyncPairing(
+        val launchSource: String?,
+    ) : Command()
+
     class DialNumber(
         val telephoneNumber: String,
     ) : Command()
@@ -245,6 +249,8 @@ sealed class Command {
     class LoadExtractedUrl(
         val extractedUrl: String,
     ) : Command()
+
+    data object ShowYouTubeShortcutPrompt : Command()
 
     class AddHomeShortcut(
         val title: String,
@@ -488,6 +494,10 @@ sealed class Command {
         val tabId: String,
     ) : Command()
 
+    data class FocusEmptyDuckAiChat(
+        val tabId: String,
+    ) : Command()
+
     data object CloseCustomTab : Command()
 
     /**
@@ -546,6 +556,8 @@ sealed class Command {
     }
 
     data class ShowToast(@param:StringRes val textResId: Int) : Command()
+
+    data class ShowSnackbar(@param:StringRes val textResId: Int) : Command()
 
     data class ShowPdfInTab(
         val url: String,

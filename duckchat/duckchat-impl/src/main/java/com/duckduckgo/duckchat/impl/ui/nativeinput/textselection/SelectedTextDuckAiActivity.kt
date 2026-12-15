@@ -19,6 +19,7 @@ package com.duckduckgo.duckchat.impl.ui.nativeinput.textselection
 import android.content.Intent
 import android.os.Bundle
 import com.duckduckgo.app.tabs.BrowserNav
+import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.di.scopes.ActivityScope
@@ -47,8 +48,12 @@ class SelectedTextDuckAiActivity : DuckDuckGoActivity() {
                 browserNav.openDuckChat(
                     this,
                     duckChatUrl = duckChatInternal.getDuckChatUrl(query = "", autoPrompt = false),
-                    forceLaunchContextual = !isExternalSelection(),
-                    textSelection = selection,
+                    launch =
+                    if (isExternalSelection()) {
+                        DuckChatLaunch.TextSelection(selection)
+                    } else {
+                        DuckChatLaunch.ContextualChat(selection)
+                    },
                 ),
             )
         }
@@ -58,7 +63,7 @@ class SelectedTextDuckAiActivity : DuckDuckGoActivity() {
     private fun extractSelection(intent: Intent?): String? {
         if (intent == null) return null
 
-        val textSelection = intent.getStringExtra(Intent.EXTRA_PROCESS_TEXT)
+        val textSelection = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
         if (!textSelection.isNullOrBlank()) return textSelection
 
         logcat(LogPriority.WARN) { "SelectedTextDuckAiActivity launched with unexpected intent format" }

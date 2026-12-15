@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright (c) 2026 DuckDuckGo
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<!-- smartling.entity_escaping = false -->
+<!-- smartling.instruction_attributes = instruction -->
+<resources>
+    <!-- Settings -->
+    <string name="pageTranslationSettingsTitle" instruction="Title of the settings screen and its entry in the main Settings list, for the feature that translates web pages">Перевод</string>
+    <string name="pageTranslationSettingsDescriptionAccuracy">DuckDuckGo конфиденциально переводит страницы на вашем устройстве на несколько языков. Переводы не всегда бывают точными.</string>
+    <string name="pageTranslationSettingsAskToTranslateToggle" instruction="Toggle: when on, the browser offers to translate pages written in a foreign language">Предлагать перевод страниц</string>
+    <string name="pageTranslationSettingsLanguagePacksHeader" instruction="Section header for the list of downloaded language packs (offline translation models)">Языковые пакеты</string>
+    <string name="pageTranslationSettingsLanguagePacksEmpty">Пока языковые пакеты не загружены</string>
+    <string name="pageTranslationSettingsPackOptions" instruction="Accessibility label of the button that opens the options for a downloaded language pack">Параметры языкового пакета</string>
+
+    <!-- Translate prompt -->
+    <string name="pageTranslationPromptTitle">Перевести эту страницу?</string>
+    <string name="pageTranslationPromptTranslateButton" instruction="Button that translates the current web page">Перевести</string>
+    <string name="pageTranslationBannerDismissAction" instruction="Accessibility action that closes the translation banner">Закрыть</string>
+
+    <!-- Translation progress banner -->
+    <string name="pageTranslationProgressDownloadingTitle" instruction="Title of the translation banner while the language pack needed to translate the page downloads">Загрузка языкового пакета…</string>
+    <string name="pageTranslationProgressDownloadingSubtitle" instruction="Subtitle of the translation banner while the language pack downloads, e.g. Spanish → English, 23 MB. First placeholder is the languages, second is the size of the download">%1$s, %2$s</string>
+    <string name="pageTranslationProgressTranslatingTitle">Перевод страницы…</string>
+    <string name="pageTranslationProgressTranslatedTitle">Страница переведена</string>
+
+    <!-- Language pack download sheet -->
+    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Загрузить языковой пакет?</string>
+    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Эта разовая загрузка позволит конфиденциально переводить страницы на этом языке на вашем устройстве.</string>
+    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Язык: %1$s</string>
+    <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Размер загрузки: %1$s</string>
+    <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Загрузить и перевести</string>
+    <string name="pageTranslationMenuTranslatePage" instruction="Browser menu item that translates the current web page into the language shown next to it">Перевести страницу</string>
+
+    <!-- Browser menu -->
+    <string name="pageTranslationMenuTranslating" instruction="Disabled browser menu item shown while the current web page is being translated">Перевод</string>
+    <string name="pageTranslationMenuShowOriginalPage" instruction="Browser menu item shown on a translated page; reverts it to its original language">Показать исходную страницу</string>
+
+    <!-- Snackbars -->
+    <string name="pageTranslationLanguagePackDeleted">Языковой пакет удалён</string>
+    <string name="pageTranslationLanguagePackDownloadFailed">Не удалось загрузить языковой пакет</string>
+    <string name="pageTranslationLanguagePackDownloadRetry" instruction="Snackbar action that retries a failed language pack download">Повторить попытку</string>
+    <string name="pageTranslationLanguagePackNotEnoughStorage">Недостаточно места. Освободи место и попробуй снова.</string>
+    <string name="pageTranslationLanguagePackOffline">Подключись к интернету, чтобы загрузить языковой пакет</string>
+    <string name="pageTranslationFailed" instruction="Snackbar shown when translating a web page failed and nothing on it was translated">Не удалось перевести страницу</string>
+    <string name="pageTranslationPartlyTranslated" instruction="Snackbar shown when translating a web page stopped after part of it was translated">Не удалось полностью перевести страницу</string>
+
+    <!-- Download notification -->
+    <string name="pageTranslationDownloadNotificationChannel" instruction="Name of the Android notification channel for language pack downloads, shown in the system notification settings">Загрузка языковых пакетов</string>
+    <string name="pageTranslationDownloadNotificationTitle" instruction="Title of the notification shown while a language pack downloads in the background">Загрузка языкового пакета</string>
+</resources>

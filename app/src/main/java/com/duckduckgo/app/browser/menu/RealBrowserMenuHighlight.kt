@@ -22,6 +22,7 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 
@@ -30,11 +31,11 @@ import javax.inject.Inject
 class RealBrowserMenuHighlight @Inject constructor(
     private val plugins: PluginPoint<BrowserMenuHighlightPlugin>,
 ) : BrowserMenuHighlight {
-    override fun shouldShowHighlightForMode(mode: BrowserViewMode): Flow<Boolean> {
+    override fun shouldShowHighlight(tabId: String, mode: BrowserViewMode): Flow<Boolean> {
         val pluginList = plugins.getPlugins()
         if (pluginList.isEmpty()) return flowOf(false)
-        return combine(pluginList.map { it.isHighlighted(mode) }) { highlights ->
+        return combine(pluginList.map { it.isHighlighted(tabId, mode) }) { highlights ->
             highlights.any { it }
-        }
+        }.distinctUntilChanged()
     }
 }

@@ -32,6 +32,7 @@ import com.duckduckgo.fingerprintprotection.api.FingerprintProtectionManager
 import com.duckduckgo.privacy.config.api.UnprotectedTemporary
 import junit.framework.TestCase.assertEquals
 import junit.framework.TestCase.assertFalse
+import junit.framework.TestCase.assertSame
 import junit.framework.TestCase.assertTrue
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
@@ -69,6 +70,35 @@ class RealContentScopeScriptsTest {
         whenever(mockUnprotectedTemporary.unprotectedTemporaryExceptions)
             .thenReturn(listOf(unprotectedTemporaryException, unprotectedTemporaryException2))
         whenever(mockFingerprintProtectionManager.getSeed()).thenReturn(sessionKey)
+    }
+
+    @Test
+    fun whenGetScriptThenTransportCapturesTheBridgeAdapter() {
+        val script = testee.getScript(null, emptyList())
+        val config = contentScopeRegex.find(script.substringAfterLast('\n'))!!
+        val transportInterface = config.groupValues[3]
+
+        assertTrue(script.startsWith("javascript:\"use strict\";"))
+        assertTrue(script.contains("""const name = "${testee.javascriptInterface}""""))
+        assertTrue(script.contains("""Object.defineProperty(globalThis, "$transportInterface","""))
+        assertTrue(testee.javascriptInterface != transportInterface)
+    }
+
+    @Test
+    fun whenInputsAreUnchangedThenLegacyPathReturnsTheSameCachedInstance() {
+        val first = testee.getScript(null, listOf())
+
+        assertTrue(first.startsWith("javascript:"))
+        assertSame(first, testee.getScript(null, listOf()))
+    }
+
+    @Test
+    fun whenInputsAreUnchangedThenOptimizedPathReturnsTheSameCachedInstance() {
+        contentScopeScriptsFeature.optimizeContentScopeInjection().setRawStoredState(State(enable = true))
+        val first = testee.getScript(null, listOf())
+
+        assertTrue(first.startsWith("javascript:"))
+        assertSame(first, testee.getScript(null, listOf()))
     }
 
     @Test
@@ -857,7 +887,7 @@ class RealContentScopeScriptsTest {
     )
 
     private fun verifyJsScript(js: String, regex: Regex = contentScopeRegex) {
-        val matchResult = regex.find(js)
+        val matchResult = regex.find(js.substringAfterLast('\n'))
         val messageSecret = matchResult!!.groupValues[1]
         val messageCallback = matchResult.groupValues[2]
         val messageInterface = matchResult.groupValues[3]

@@ -24,6 +24,7 @@ import android.util.AttributeSet
 import android.util.SparseArray
 import android.view.ActionMode
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.autofill.AutofillValue
 import android.view.inputmethod.EditorInfo
@@ -45,11 +46,13 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewCompat.WebMessageListener
 import com.duckduckgo.app.browser.navigation.safeCopyBackForwardList
 import com.duckduckgo.app.browser.uilock.BrowserUiLockFeature
+import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.android.support.AndroidSupportInjection
 import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.duckchat.api.DuckAiTextSelectionDecorator
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.ERROR
@@ -60,7 +63,7 @@ import javax.inject.Inject
 /**
  * WebView subclass which allows the WebView to
  *   - hide the toolbar when placed in a CoordinatorLayout
- *   - add the flag so that users' typing isn't used for personalisation
+ *   - add the flag so that users' typing isn't used for personalisation, while the incognito keyboard is enabled
  *
  * Originally based on https://github.com/takahirom/webview-in-coordinatorlayout for scrolling behaviour
  */
@@ -74,6 +77,12 @@ class DuckDuckGoWebView :
     private var hasGestureFinished = true
     private var canSwipeToRefresh = true
     private var systemAutofillCallback: (() -> Unit)? = null
+    private var bottomPullListener: BottomPullListener? = null
+    private var pullPointerId = MotionEvent.INVALID_POINTER_ID
+    private val bottomPull = BottomPullTracker(
+        touchSlopPx = ViewConfiguration.get(context).scaledTouchSlop,
+        longPressTimeoutMs = ViewConfiguration.getLongPressTimeout().toLong(),
+    )
 
     private var lastY: Int = 0
     private var lastDeltaY: Int = 0
@@ -95,6 +104,12 @@ class DuckDuckGoWebView :
 
     @Inject
     lateinit var duckAiTextSelectionDecorator: DuckAiTextSelectionDecorator
+
+    @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
+
+    @Inject
+    lateinit var browserMode: BrowserMode
 
     constructor(context: Context) : this(context, null)
     constructor(
@@ -298,13 +313,17 @@ class DuckDuckGoWebView :
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
         val inputConnection = super.onCreateInputConnection(outAttrs) ?: return null
 
-        addNoPersonalisedFlag(outAttrs)
+        if (isIncognitoKeyboardEnabled()) {
+            outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        }
 
         return inputConnection
     }
 
-    private fun addNoPersonalisedFlag(outAttrs: EditorInfo) {
-        outAttrs.imeOptions = outAttrs.imeOptions or IME_FLAG_NO_PERSONALIZED_LEARNING
+    // The keyboard only connects to an attached view, so injection has run; if it somehow hasn't, keep the safe default.
+    private fun isIncognitoKeyboardEnabled(): Boolean {
+        if (!::incognitoKeyboard.isInitialized || !::browserMode.isInitialized) return true
+        return incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -318,8 +337,11 @@ class DuckDuckGoWebView :
         if (action == MotionEvent.ACTION_DOWN) {
             nestedOffsetY = 0
         }
-        val eventY = event.y.toInt()
-        event.offsetLocation(0f, nestedOffsetY.toFloat())
+        val viewTop = (event.rawY - event.y).toInt()
+        trackBottomPull(event, viewTop)
+        val pullOffset = bottomPull.touchOffset(viewTop)
+        val eventY = event.y.toInt() + pullOffset
+        event.offsetLocation(0f, (nestedOffsetY + pullOffset).toFloat())
 
         when (action) {
             MotionEvent.ACTION_UP -> {
@@ -369,6 +391,38 @@ class DuckDuckGoWebView :
 
         return returnValue
     }
+
+    private fun trackBottomPull(event: MotionEvent, viewTop: Int) {
+        val wasPulling = bottomPull.isPulling
+        val timeMs = event.eventTime
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                pullPointerId = event.getPointerId(0)
+                bottomPull.onDown(event.screenY(0), timeMs)
+            }
+            MotionEvent.ACTION_MOVE -> if (bottomPull.onMove(event.pullPointerScreenY(), timeMs, viewTop)) {
+                bottomPullListener?.onPull(bottomPull.distance)
+            }
+            MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(event.actionIndex) == pullPointerId) {
+                val nextIndex = if (event.actionIndex == 0) 1 else 0
+                pullPointerId = event.getPointerId(nextIndex)
+                bottomPull.onPointerChanged(event.screenY(nextIndex), timeMs)
+            }
+            MotionEvent.ACTION_UP -> if (wasPulling) {
+                bottomPull.onUp(event.pullPointerScreenY(), timeMs)
+                bottomPullListener?.onPullReleased(bottomPull.releaseVelocity())
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                bottomPull.freeze()
+                if (wasPulling) bottomPullListener?.onPullCancelled()
+            }
+        }
+    }
+
+    private fun MotionEvent.pullPointerScreenY(): Int = screenY(findPointerIndex(pullPointerId).coerceAtLeast(0))
+
+    // every pointer shares the view's offset on screen.
+    private fun MotionEvent.screenY(pointerIndex: Int): Int = (getY(pointerIndex) + rawY - y).toInt()
 
     override fun setNestedScrollingEnabled(enabled: Boolean) {
         nestedScrollHelper.isNestedScrollingEnabled = enabled
@@ -468,7 +522,16 @@ class DuckDuckGoWebView :
         }
 
         enableSwipeRefresh(canSwipeToRefresh && clampedY && scrollY == 0 && (lastDeltaY <= 0 || nestedOffsetY == 0))
+        bottomPull.onOverScrolled(clampedY, canScrollDown = canScrollVertically(1)) { bottomPullListener?.canStartPull() == true }
         super.onOverScrolled(scrollX, scrollY, clampedX, clampedY)
+    }
+
+    fun setBottomPullListener(listener: BottomPullListener) {
+        bottomPullListener = listener
+    }
+
+    fun removeBottomPullListener() {
+        bottomPullListener = null
     }
 
     fun setEnableSwipeRefreshCallback(callback: (Boolean) -> Unit) {
@@ -584,13 +647,5 @@ class DuckDuckGoWebView :
         }.getOrElse { e ->
             logcat(ERROR) { "Error calling addDocumentStartJavaScript: ${e.asLog()}" }
         }
-    }
-
-    companion object {
-        /*
-         * Taken from EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
-         * We can't use that value directly as it was only added on Oreo, but we can apply the value anyway.
-         */
-        private const val IME_FLAG_NO_PERSONALIZED_LEARNING = 0x1000000
     }
 }

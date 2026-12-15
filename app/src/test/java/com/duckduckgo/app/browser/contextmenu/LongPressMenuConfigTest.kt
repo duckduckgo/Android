@@ -28,7 +28,7 @@ class LongPressMenuConfigTest {
 
     @Test
     fun whenLinkInRegularModeThenDedicatedFireRowShownAndPrimaryIsNewTab() {
-        val config = longPressMenuConfigFor(SRC_ANCHOR_TYPE, isFireMode = false)!!
+        val config = longPressMenuConfigFor(SRC_ANCHOR_TYPE, isFireMode = false, canAskAboutImage = false)!!
         assertEquals(LongPressMenuShape.LINK, config.shape)
         assertEquals(false, config.primaryRowIsFireTab)
         assertEquals(true, config.showDedicatedFireTabRow)
@@ -36,7 +36,7 @@ class LongPressMenuConfigTest {
 
     @Test
     fun whenLinkInFireModeThenPrimaryIsFireTabAndDedicatedRowHidden() {
-        val config = longPressMenuConfigFor(SRC_ANCHOR_TYPE, isFireMode = true)!!
+        val config = longPressMenuConfigFor(SRC_ANCHOR_TYPE, isFireMode = true, canAskAboutImage = false)!!
         assertEquals(LongPressMenuShape.LINK, config.shape)
         assertEquals(true, config.primaryRowIsFireTab)
         assertEquals(false, config.showDedicatedFireTabRow)
@@ -44,7 +44,7 @@ class LongPressMenuConfigTest {
 
     @Test
     fun whenImageThenImageShapeWithNoFireRows() {
-        val config = longPressMenuConfigFor(IMAGE_TYPE, isFireMode = false)!!
+        val config = longPressMenuConfigFor(IMAGE_TYPE, isFireMode = false, canAskAboutImage = false)!!
         assertEquals(LongPressMenuShape.IMAGE, config.shape)
         assertEquals(false, config.primaryRowIsFireTab)
         assertEquals(false, config.showDedicatedFireTabRow)
@@ -52,7 +52,7 @@ class LongPressMenuConfigTest {
 
     @Test
     fun whenImageLinkInFireModeThenImageLinkShapeWithPrimaryFireTab() {
-        val config = longPressMenuConfigFor(SRC_IMAGE_ANCHOR_TYPE, isFireMode = true)!!
+        val config = longPressMenuConfigFor(SRC_IMAGE_ANCHOR_TYPE, isFireMode = true, canAskAboutImage = false)!!
         assertEquals(LongPressMenuShape.IMAGE_LINK, config.shape)
         assertEquals(true, config.primaryRowIsFireTab)
         assertEquals(false, config.showDedicatedFireTabRow)
@@ -60,14 +60,50 @@ class LongPressMenuConfigTest {
 
     @Test
     fun whenImageLinkInRegularModeThenImageLinkShapeWithDedicatedFireRow() {
-        val config = longPressMenuConfigFor(SRC_IMAGE_ANCHOR_TYPE, isFireMode = false)!!
+        val config = longPressMenuConfigFor(SRC_IMAGE_ANCHOR_TYPE, isFireMode = false, canAskAboutImage = false)!!
         assertEquals(LongPressMenuShape.IMAGE_LINK, config.shape)
         assertEquals(false, config.primaryRowIsFireTab)
         assertEquals(true, config.showDedicatedFireTabRow)
     }
 
     @Test
+    fun whenImageAndDuckAiCanTakeItThenAskDuckAiShownForAnImage() {
+        val config = longPressMenuConfigFor(IMAGE_TYPE, isFireMode = false, canAskAboutImage = true)!!
+        assertEquals(AskDuckAiTarget.IMAGE, config.askDuckAiTarget)
+    }
+
+    @Test
+    fun whenImageLinkAndDuckAiCanTakeItThenAskDuckAiShownForAnImageLink() {
+        val config = longPressMenuConfigFor(SRC_IMAGE_ANCHOR_TYPE, isFireMode = true, canAskAboutImage = true)!!
+        assertEquals(AskDuckAiTarget.IMAGE_LINK, config.askDuckAiTarget)
+    }
+
+    @Test
+    fun whenLinkThenAskDuckAiHidden() {
+        val config = longPressMenuConfigFor(SRC_ANCHOR_TYPE, isFireMode = false, canAskAboutImage = true)!!
+        assertNull(config.askDuckAiTarget)
+    }
+
+    @Test
+    fun whenImageAndDuckAiCannotTakeItThenAskDuckAiHidden() {
+        val config = longPressMenuConfigFor(IMAGE_TYPE, isFireMode = false, canAskAboutImage = false)!!
+        assertNull(config.askDuckAiTarget)
+    }
+
+    @Test
+    fun whenImageLinkAndDuckAiCannotTakeItThenAskDuckAiHidden() {
+        val config = longPressMenuConfigFor(SRC_IMAGE_ANCHOR_TYPE, isFireMode = false, canAskAboutImage = false)!!
+        assertNull(config.askDuckAiTarget)
+    }
+
+    @Test
+    fun whenAskDuckAiTargetReportedThenPixelValueIsStable() {
+        assertEquals(mapOf("target" to "image"), AskDuckAiTarget.IMAGE.pixelParams())
+        assertEquals(mapOf("target" to "image_link"), AskDuckAiTarget.IMAGE_LINK.pixelParams())
+    }
+
+    @Test
     fun whenUnsupportedTypeThenNull() {
-        assertNull(longPressMenuConfigFor(UNKNOWN_TYPE, isFireMode = false))
+        assertNull(longPressMenuConfigFor(UNKNOWN_TYPE, isFireMode = false, canAskAboutImage = false))
     }
 }

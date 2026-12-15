@@ -30,7 +30,6 @@ import com.duckduckgo.di.android.support.AndroidSupportInjection
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.downloads.api.DownloadConfirmationDialogListener
 import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
-import com.duckduckgo.downloads.impl.DataUriParser.ParseResult
 import com.duckduckgo.downloads.impl.RealDownloadConfirmation.Companion.PENDING_DOWNLOAD_KEY
 import com.duckduckgo.downloads.impl.databinding.DownloadConfirmationBinding
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -101,10 +100,7 @@ class DownloadConfirmationFragment : BottomSheetDialogFragment() {
                 is FilenameExtractor.FilenameExtractionResult.Extracted -> File(download.directory, filenameExtraction.filename)
             }
         } else {
-            when (val parsed = dataUriParser.generate(download.url, download.fileName)) {
-                is ParseResult.ParsedDataUri -> File(download.directory, parsed.filename.toString())
-                else -> null
-            }
+            dataUriParser.generateFilename(download.url, download.fileName)?.let { File(download.directory, it.toString()) }
         }
     }
 

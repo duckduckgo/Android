@@ -352,7 +352,7 @@ class BrowserMenuBottomSheet(
         renderPageContextHeader(viewState.pageContextHeader)
         renderVpnMenu(viewState.vpnMenuState)
         fireMenuItem.isVisible = viewState.showFireMenuItem
-        downloadsMenuItem.showDotIndicator = viewState.showDownloadDot
+        downloadsMenuItem.badgeCount = viewState.newDownloadCount
         renderInternalFeedbackSection(viewState.showInternalFeedback)
 
         binding.urlPageActionsSectionDivider.isVisible = true
@@ -377,7 +377,7 @@ class BrowserMenuBottomSheet(
         refreshMenuItem.isVisible = false
         autofillMenuItem.isVisible = viewState.showAutofill
         downloadsMenuItem.isVisible = true
-        downloadsMenuItem.showDotIndicator = viewState.showDownloadDot
+        downloadsMenuItem.badgeCount = viewState.newDownloadCount
         renderDuckAiSection(
             showShortcuts = viewState.showDuckAiSection,
             showVoiceChat = viewState.showDuckChatVoiceOption,
@@ -386,11 +386,13 @@ class BrowserMenuBottomSheet(
         )
         renderVpnMenu(viewState.vpnMenuState)
         createAliasMenuItem.isVisible = viewState.isEmailSignedIn
+        fireMenuItem.isVisible = viewState.showFireMenuItem
         renderInternalFeedbackSection(viewState.showInternalFeedback)
 
         binding.urlPageActionsSectionDivider.isVisible = false
         binding.librarySectionDivider.isVisible = true
-        binding.privacyToolsSectionDivider.isVisible = viewState.isEmailSignedIn || viewState.vpnMenuState != VpnMenuState.Hidden
+        binding.privacyToolsSectionDivider.isVisible =
+            viewState.showFireMenuItem || viewState.isEmailSignedIn || viewState.vpnMenuState != VpnMenuState.Hidden
         binding.utilitiesSectionDivider.isVisible = false
         binding.customTabsMenuDivider.isVisible = false
     }
@@ -460,7 +462,7 @@ class BrowserMenuBottomSheet(
         printPageMenuItem.isVisible = viewState.canPrintPage
         autofillMenuItem.isVisible = viewState.showAutofill
         downloadsMenuItem.isVisible = true
-        downloadsMenuItem.showDotIndicator = viewState.showDownloadDot
+        downloadsMenuItem.badgeCount = viewState.newDownloadCount
         renderPageContextHeader(viewState.pageContextHeader)
 
         renderDuckAiSection(

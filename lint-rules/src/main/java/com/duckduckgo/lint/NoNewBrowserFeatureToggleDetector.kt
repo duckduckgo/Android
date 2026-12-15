@@ -127,7 +127,6 @@ class NoNewBrowserFeatureToggleDetector : Detector(), SourceCodeScanner {
             "AndroidBrowserConfigFeature#redirectDuckAiLinksFromCustomTab",
             "AndroidBrowserConfigFeature#webViewSessionPersistence",
             "AndroidBrowserConfigFeature#recreateAwareLifecycle",
-            "AndroidBrowserConfigFeature#useFireAppShortcutTrampoline",
             "AndroidBrowserConfigFeature#customTabEndlessLoopFix",
             "AndroidBrowserConfigFeature#preserveCertificateOnSameOrigin",
         )

@@ -60,6 +60,9 @@ interface SyncStore {
     /** JSON list of logins by other devices that the user has not seen yet. Its format belongs to the caller. */
     var auditLogPending: String?
 
+    /** Id of the newest audit log entry loaded the last time Device Activity opened with no error. */
+    var auditLogLastSeenEntryId: String?
+
     /**
      * Emits [connectedDevicesCount] now and again whenever it changes.
      */
@@ -68,6 +71,12 @@ interface SyncStore {
     fun isEncryptionSupported(): Boolean
 
     fun isSignedInFlow(): Flow<Boolean>
+
+    /**
+     * The last known sign-in state, kept in memory so it can be read on the main thread without touching disk.
+     * Null until the store has read it once after the process started.
+     */
+    fun cachedIsSignedIn(): Boolean?
 
     fun isSignedIn(): Boolean
 
@@ -250,6 +259,14 @@ constructor(
             }
         }
 
+    override var auditLogLastSeenEntryId: String?
+        get() = encryptedPreferences?.getString(KEY_AUDIT_LOG_LAST_SEEN_ENTRY_ID, null)
+        set(value) {
+            encryptedPreferences?.edit(commit = true) {
+                if (value == null) remove(KEY_AUDIT_LOG_LAST_SEEN_ENTRY_ID) else putString(KEY_AUDIT_LOG_LAST_SEEN_ENTRY_ID, value)
+            }
+        }
+
     override fun connectedDevicesCountFlow(): Flow<Int> {
         val flow = callbackFlow {
             val preferences = encryptedPreferences
@@ -276,6 +293,8 @@ constructor(
     override fun isEncryptionSupported(): Boolean = encryptedPreferences != null
 
     override fun isSignedInFlow(): Flow<Boolean> = isSignedInStateFlow
+
+    override fun cachedIsSignedIn(): Boolean? = isSignedInStateFlow.replayCache.firstOrNull()
 
     override fun isSignedIn() = !primaryKey.isNullOrEmpty() && !userId.isNullOrEmpty()
 
@@ -327,5 +346,6 @@ constructor(
         private const val KEY_CONNECTED_DEVICES_COUNT = "KEY_CONNECTED_DEVICES_COUNT"
         private const val KEY_AUDIT_LOG_CURSOR = "KEY_AUDIT_LOG_CURSOR"
         private const val KEY_AUDIT_LOG_PENDING = "KEY_AUDIT_LOG_PENDING"
+        private const val KEY_AUDIT_LOG_LAST_SEEN_ENTRY_ID = "KEY_AUDIT_LOG_LAST_SEEN_ENTRY_ID"
     }
 }

@@ -70,6 +70,9 @@ interface PirRemoteFeatures {
     @DefaultValue(DefaultFeatureValue.TRUE)
     fun workQueueScheduling(): Toggle
 
+    @DefaultValue(DefaultFeatureValue.FALSE)
+    fun rendererGoneRecovery(): Toggle
+
     /**
      * Enables Freemium PIR: an activated, unauthenticated user may run scans, but never
      * opt-outs or maintenance scans.
@@ -97,6 +100,27 @@ interface PirRemoteFeatures {
      */
     @DefaultValue(DefaultFeatureValue.TRUE)
     fun customWebViewUserAgentClientHints(): Toggle
+
+    /**
+     * When enabled, detached scan WebViews are laid out 1024 CSS px wide at the screen's aspect ratio instead of 0×0,
+     * so responsive broker pages render the content that extraction reads.
+     */
+    @DefaultValue(DefaultFeatureValue.FALSE)
+    fun scanWebViewSize(): Toggle
+
+    /**
+     * Kill-switch for email confirmation follow-ups. When disabled, an opt-out whose broker sets `emailExpiry` schedules
+     * no early checks, and its confirmation link is opened only by the periodic email confirmation worker.
+     */
+    @DefaultValue(DefaultFeatureValue.TRUE)
+    fun emailConfirmationFollowUps(): Toggle
+
+    /**
+     * Kill-switch for per-run WebView profiles. When disabled, PIR WebViews stay in the default profile and every run's
+     * cleanup clears the shared store, as before.
+     */
+    @DefaultValue(DefaultFeatureValue.TRUE)
+    fun webViewProfiles(): Toggle
 }
 
 @SingleIn(AppScope::class)

@@ -32,36 +32,11 @@ interface WidgetUpdater {
 class WidgetUpdaterImpl @Inject constructor() : WidgetUpdater {
 
     override fun updateWidgets(context: Context) {
-        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, SearchWidget::class.java))?.also {
-            broadcastUpdate(
-                it,
-                context,
-                SearchWidget::class.java,
-            )
-        }
-
-        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, SearchWidgetLight::class.java))?.also {
-            broadcastUpdate(
-                it,
-                context,
-                SearchWidgetLight::class.java,
-            )
-        }
-
-        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, SearchOnlyWidget::class.java))?.also {
-            broadcastUpdate(
-                it,
-                context,
-                SearchOnlyWidget::class.java,
-            )
-        }
-
-        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, SearchAndFavoritesWidget::class.java))?.also {
-            broadcastUpdate(
-                it,
-                context,
-                SearchAndFavoritesWidget::class.java,
-            )
+        val appWidgetManager = AppWidgetManager.getInstance(context)
+        PROVIDERS.forEach { provider ->
+            appWidgetManager.getAppWidgetIds(ComponentName(context, provider))?.also {
+                broadcastUpdate(it, context, provider)
+            }
         }
     }
 
@@ -74,5 +49,15 @@ class WidgetUpdaterImpl @Inject constructor() : WidgetUpdater {
         intent.action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
         intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, id)
         context.sendBroadcast(intent)
+    }
+
+    private companion object {
+        val PROVIDERS = listOf(
+            SearchWidget::class.java,
+            SearchWidgetLight::class.java,
+            SearchOnlyWidget::class.java,
+            SearchAndFavoritesWidget::class.java,
+            SearchBoxWidget::class.java,
+        )
     }
 }

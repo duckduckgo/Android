@@ -30,7 +30,7 @@ import com.duckduckgo.dataclearing.api.plugin.DataClearingTrigger
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
-import com.duckduckgo.duckchat.api.toChatIdOrNull
+import com.duckduckgo.duckchat.api.isDuckAiConversation
 import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.history.ChatHistoryUiState.Loaded
 import com.duckduckgo.duckchat.impl.history.ChatHistoryUiState.Mode
@@ -160,7 +160,7 @@ class ChatHistoryViewModel @Inject constructor(
 
     private suspend fun findEmptyChatTabId(): String? {
         val emptyChats = tabRepository.getTabs().filter { tab ->
-            tab.url?.toUri()?.let { duckChat.isDuckChatUrl(it) && it.toChatIdOrNull(duckChat) == null } == true
+            tab.url?.toUri()?.let { duckChat.isDuckChatUrl(it) && !it.isDuckAiConversation(duckChat) } == true
         }
         val selectedTabId = tabRepository.getSelectedTab()?.tabId
         return (emptyChats.firstOrNull { it.tabId == selectedTabId } ?: emptyChats.firstOrNull())?.tabId
@@ -207,9 +207,19 @@ class ChatHistoryViewModel @Inject constructor(
         }
     }
 
-    /** Per-row overflow Delete — fires immediately, no confirmation. */
+    /** Per-row Fire Button or overflow Delete — asks for confirmation before deleting. */
     fun onDeleteSingleChat(chatId: String) {
-        dispatchSelectedClear(setOf(chatId))
+        if (!duckAiFeatureState.showClearDuckAIChatHistory.value) return
+        // A second tap before the first sheet shows would retarget state while the sheet still deletes the first chat.
+        if (controls.value.confirmation != null) return
+        controls.update { it.copy(confirmation = PendingConfirmation.DeleteSingle(chatId = chatId)) }
+    }
+
+    /** The dialog drives the actual deletion of the single chat surfaced by [chatUrlsForDialog]. */
+    fun onDeleteSingleConfirmed() {
+        if (controls.value.confirmation !is PendingConfirmation.DeleteSingle) return
+        pixel.fireCountAndDaily(DuckChatPixelName.DUCK_CHAT_HISTORY_CHAT_DELETED_COUNT, DuckChatPixelName.DUCK_CHAT_HISTORY_CHAT_DELETED_DAILY)
+        controls.update { it.copy(confirmation = null) }
     }
 
     fun onRenameRequested(chatId: String, currentTitle: String) {

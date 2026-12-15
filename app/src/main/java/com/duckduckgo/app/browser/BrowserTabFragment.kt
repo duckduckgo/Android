@@ -18,6 +18,7 @@ package com.duckduckgo.app.browser
 
 import android.Manifest
 import android.animation.LayoutTransition
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity.RESULT_OK
 import android.content.ActivityNotFoundException
@@ -29,6 +30,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
@@ -134,7 +136,9 @@ import com.duckduckgo.app.browser.commands.Command.OpenBrokenSiteLearnMore
 import com.duckduckgo.app.browser.commands.Command.ReportBrokenSiteError
 import com.duckduckgo.app.browser.commands.Command.ShowBackNavigationHistory
 import com.duckduckgo.app.browser.commands.NavigationCommand
+import com.duckduckgo.app.browser.contextmenu.AskDuckAiTarget
 import com.duckduckgo.app.browser.contextmenu.LongPressPopupMenu
+import com.duckduckgo.app.browser.contextmenu.canAskDuckAiAboutImageAt
 import com.duckduckgo.app.browser.contextmenu.longPressMenuConfigFor
 import com.duckduckgo.app.browser.cookies.ThirdPartyCookieManager
 import com.duckduckgo.app.browser.customtabs.CustomTabActivity
@@ -143,6 +147,7 @@ import com.duckduckgo.app.browser.customtabs.CustomTabViewModel.Companion.CUSTOM
 import com.duckduckgo.app.browser.databinding.FragmentBrowserTabBinding
 import com.duckduckgo.app.browser.databinding.HttpAuthenticationBinding
 import com.duckduckgo.app.browser.downloader.BlobConverterInjector
+import com.duckduckgo.app.browser.duckchat.SwipeUpNewChatFeature
 import com.duckduckgo.app.browser.favicon.FaviconManager
 import com.duckduckgo.app.browser.filechooser.FileChooserIntentBuilder
 import com.duckduckgo.app.browser.filechooser.capture.launcher.UploadFromExternalMediaAppLauncher
@@ -155,17 +160,18 @@ import com.duckduckgo.app.browser.history.NavigationHistorySheet.NavigationHisto
 import com.duckduckgo.app.browser.httpauth.WebViewHttpAuthStore
 import com.duckduckgo.app.browser.logindetection.DOMLoginDetector
 import com.duckduckgo.app.browser.menu.BrowserMenuViewStateFactory
+import com.duckduckgo.app.browser.menu.BrowserViewMode
 import com.duckduckgo.app.browser.menu.TopInContextSection
 import com.duckduckgo.app.browser.menu.VpnMenuStore
 import com.duckduckgo.app.browser.model.BasicAuthenticationCredentials
 import com.duckduckgo.app.browser.model.BasicAuthenticationRequest
 import com.duckduckgo.app.browser.model.LongPressTarget
 import com.duckduckgo.app.browser.nativeinput.NativeInputCallbacks
+import com.duckduckgo.app.browser.nativeinput.NativeInputLaunch
 import com.duckduckgo.app.browser.nativeinput.NativeInputManager
 import com.duckduckgo.app.browser.navigation.bar.BrowserNavigationBarViewIntegration
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarObserver
 import com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarView
-import com.duckduckgo.app.browser.newaddressbaroption.NewAddressBarPickerManager
 import com.duckduckgo.app.browser.newtab.TabNextStepsState
 import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.Omnibar.FindInPageListener
@@ -176,8 +182,8 @@ import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode.*
 import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.browser.omnibar.QueryOrigin
+import com.duckduckgo.app.browser.omnibar.toBrowserViewMode
 import com.duckduckgo.app.browser.pdf.BubbleTooltipDrawable
-import com.duckduckgo.app.browser.pdf.DdgPdfViewerFragment
 import com.duckduckgo.app.browser.pdf.PdfDownloadTooltipPopup
 import com.duckduckgo.app.browser.pdf.PdfPixelName
 import com.duckduckgo.app.browser.pdf.PdfPreviewGenerator
@@ -185,11 +191,13 @@ import com.duckduckgo.app.browser.print.CachedPdfPrintDocumentAdapter
 import com.duckduckgo.app.browser.print.PrintDocumentAdapterFactory
 import com.duckduckgo.app.browser.print.PrintInjector
 import com.duckduckgo.app.browser.progressbar.MainFrameCommitNavigationClient
-import com.duckduckgo.app.browser.session.WebViewSessionStorage
 import com.duckduckgo.app.browser.shortcut.ShortcutBuilder
 import com.duckduckgo.app.browser.suggestredirect.RedirectSuggestion
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewGenerator
 import com.duckduckgo.app.browser.tabpreview.WebViewPreviewPersister
+import com.duckduckgo.app.browser.tabs.transition.NewTabTransitionConfigProvider
+import com.duckduckgo.app.browser.tabs.transition.SwitcherOpenCapturer
+import com.duckduckgo.app.browser.tabs.transition.SwitcherOpenMotion
 import com.duckduckgo.app.browser.ui.dialogs.AutomaticFireproofDialogOptions
 import com.duckduckgo.app.browser.ui.dialogs.LaunchInExternalAppOptions
 import com.duckduckgo.app.browser.urlextraction.DOMUrlExtractor
@@ -239,9 +247,11 @@ import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Unique
+import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.TabManagerFeatureFlags
 import com.duckduckgo.app.tabs.ui.GridViewColumnCalculator
 import com.duckduckgo.app.tabs.ui.TabSwitcherActivity
+import com.duckduckgo.app.youtubeshortcut.ui.YouTubeShortcutBottomSheetDialog
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.autoconsent.api.Autoconsent
 import com.duckduckgo.autoconsent.api.AutoconsentCallback
@@ -295,16 +305,19 @@ import com.duckduckgo.browsermode.api.WebViewModeInitializer
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.DuckDuckGoFragment
+import com.duckduckgo.common.ui.isRebrandAreaEnabled
 import com.duckduckgo.common.ui.menu.PopupMenu
 import com.duckduckgo.common.ui.store.BrowserAppTheme
 import com.duckduckgo.common.ui.tabs.SwipingTabsFeatureProvider
 import com.duckduckgo.common.ui.view.DaxDialog
 import com.duckduckgo.common.ui.view.PopupMenuItemView
 import com.duckduckgo.common.ui.view.addClickableLink
+import com.duckduckgo.common.ui.view.button.ButtonType.SECONDARY
 import com.duckduckgo.common.ui.view.dialog.ActionBottomSheetDialog
 import com.duckduckgo.common.ui.view.dialog.CustomAlertDialogBuilder
 import com.duckduckgo.common.ui.view.dialog.DaxAlertDialog
 import com.duckduckgo.common.ui.view.dialog.StackedAlertDialogBuilder
+import com.duckduckgo.common.ui.view.dialog.StackedButton
 import com.duckduckgo.common.ui.view.dialog.TextAlertDialogBuilder
 import com.duckduckgo.common.ui.view.fadeTransitionConfig
 import com.duckduckgo.common.ui.view.getColorFromAttr
@@ -341,15 +354,19 @@ import com.duckduckgo.downloads.api.DownloadConfirmationDialogListener
 import com.duckduckgo.downloads.api.DownloadsFileActions
 import com.duckduckgo.downloads.api.FileDownloader
 import com.duckduckgo.downloads.api.FileDownloader.PendingFileDownload
+import com.duckduckgo.duckchat.api.DuckAiAskActions
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiTermsConsent
+import com.duckduckgo.duckchat.api.DuckAiToolPermissionPrompts
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.api.DuckChatContextual
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.duckchat.api.DuckChatHistoryParams
 import com.duckduckgo.duckchat.api.DuckChatHistorySource
 import com.duckduckgo.duckchat.api.InputMode
+import com.duckduckgo.duckchat.api.isDuckAiConversation
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState.InteractionLock
+import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
 import com.duckduckgo.duckchat.impl.contextual.DuckChatContextualSharedViewModel
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName
 import com.duckduckgo.js.messaging.api.JsCallbackData
@@ -363,6 +380,9 @@ import com.duckduckgo.navigation.api.GlobalActivityStarter.DeeplinkActivityParam
 import com.duckduckgo.networkprotection.api.NetworkProtectionScreens.NetworkProtectionManagementScreenNoParams
 import com.duckduckgo.newtabpage.api.NewTabPageProvider
 import com.duckduckgo.newtabpage.api.NtpAfterIdleManager
+import com.duckduckgo.pagetranslation.api.PageTranslation
+import com.duckduckgo.pagetranslation.api.TabContent
+import com.duckduckgo.pdfviewer.api.PdfViewer
 import com.duckduckgo.privacy.dashboard.api.ui.DashboardOpener
 import com.duckduckgo.privacy.dashboard.api.ui.PrivacyDashboardHybridScreenParams.BrokenSiteForm
 import com.duckduckgo.privacy.dashboard.api.ui.PrivacyDashboardHybridScreenParams.BrokenSiteForm.BrokenSiteFormReportFlow
@@ -378,11 +398,12 @@ import com.duckduckgo.savedsites.impl.dialogs.EditSavedSiteDialogFragment
 import com.duckduckgo.serp.logos.api.SerpLogo
 import com.duckduckgo.serp.logos.api.SerpLogoScreens.EasterEggLogoScreen
 import com.duckduckgo.serp.logos.api.SerpLogos
+import com.duckduckgo.settings.api.IncognitoKeyboard
 import com.duckduckgo.site.permissions.api.SitePermissionsDialogLauncher
 import com.duckduckgo.site.permissions.api.SitePermissionsGrantedListener
 import com.duckduckgo.site.permissions.api.SitePermissionsManager.SitePermissions
 import com.duckduckgo.subscriptions.api.Subscriptions
-import com.duckduckgo.sync.api.SyncActivityStartSetupFlow
+import com.duckduckgo.sync.api.SyncActivityStartSyncFlow
 import com.duckduckgo.user.agent.api.ClientBrandHintProvider
 import com.duckduckgo.user.agent.api.UserAgentProvider
 import com.duckduckgo.voice.api.VoiceSearchLauncher
@@ -422,6 +443,8 @@ import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.CoroutineContext
 import kotlin.getValue
+import kotlin.time.Duration.Companion.seconds
+import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(FragmentScope::class)
 class BrowserTabFragment :
@@ -451,6 +474,9 @@ class BrowserTabFragment :
     @Inject
     lateinit var fireDialogProvider: FireDialogProvider
 
+    @Inject
+    lateinit var pageTranslation: PageTranslation
+
     override val coroutineContext: CoroutineContext
         get() = supervisorJob + dispatchers.main()
 
@@ -476,9 +502,6 @@ class BrowserTabFragment :
     lateinit var fileDownloader: FileDownloader
 
     @Inject
-    lateinit var webViewSessionStorage: WebViewSessionStorage
-
-    @Inject
     lateinit var shortcutBuilder: ShortcutBuilder
 
     @Inject
@@ -501,6 +524,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var pdfPreviewGenerator: PdfPreviewGenerator
+
+    @Inject
+    lateinit var pdfViewer: PdfViewer
 
     @Inject
     lateinit var internalFeedbackScreenshotCapturer: InternalFeedbackScreenshotCapturer
@@ -531,6 +557,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var browserMode: BrowserMode
+
+    @Inject
+    lateinit var incognitoKeyboard: IncognitoKeyboard
 
     @Inject
     lateinit var userAgentProvider: UserAgentProvider
@@ -573,6 +602,12 @@ class BrowserTabFragment :
     lateinit var appCoroutineScope: CoroutineScope
 
     @Inject
+    lateinit var switcherOpenCapturer: SwitcherOpenCapturer
+
+    @Inject
+    lateinit var newTabTransitionConfigProvider: NewTabTransitionConfigProvider
+
+    @Inject
     lateinit var appBuildConfig: AppBuildConfig
 
     @Inject
@@ -610,6 +645,9 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var sitePermissionsDialogLauncher: SitePermissionsDialogLauncher
+
+    @Inject
+    lateinit var duckAiToolPermissionPrompts: DuckAiToolPermissionPrompts
 
     @Inject
     lateinit var globalActivityStarter: GlobalActivityStarter
@@ -674,10 +712,10 @@ class BrowserTabFragment :
     lateinit var duckAiFeatureState: DuckAiFeatureState
 
     @Inject
-    lateinit var newAddressBarPickerManager: NewAddressBarPickerManager
+    lateinit var fireModeAvailability: FireModeAvailability
 
     @Inject
-    lateinit var fireModeAvailability: FireModeAvailability
+    lateinit var duckAiAskActions: DuckAiAskActions
 
     @Inject
     lateinit var tabManagerFeatureFlags: TabManagerFeatureFlags
@@ -731,6 +769,10 @@ class BrowserTabFragment :
     // tab's initial launch within this process.
     var inputModeTarget: InputMode? = null
 
+    // One-shot native input instructions for this tab's first Duck.ai show (e.g. from a home-screen widget).
+    // Not persisted, for the same reason as inputModeTarget.
+    var nativeInputLaunch: NativeInputLaunch? = null
+
     private val initialUrl get() = requireArguments().getString(URL_EXTRA_ARG)
 
     private val skipHome get() = requireArguments().getBoolean(SKIP_HOME_ARG)
@@ -767,6 +809,12 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var sharePromoLinkIntentFactory: SharePromoLinkIntentFactory
+
+    @Inject
+    lateinit var swipeUpNewChatFeature: SwipeUpNewChatFeature
+
+    @Inject
+    lateinit var nativeInputStateProvider: NativeInputStateProvider
 
     private var isActiveTab: Boolean = false
 
@@ -821,6 +869,7 @@ class BrowserTabFragment :
 
     // Optimization to prevent against excessive work generating WebView previews; an existing job will be cancelled if a new one is launched
     private var bitmapGeneratorJob: Job? = null
+    private var tabSwitcherPreviewSaveJob: Job? = null
 
     private val browserActivity
         get() = activity as? BrowserActivity
@@ -865,17 +914,21 @@ class BrowserTabFragment :
 
     private var webView: DuckDuckGoWebView? = null
     private var isWebViewGestureInProgress = false
+    private val webViewListenerRegistration = WebViewListenerRegistration()
     private var lastTouchX: Float = 0f
     private var lastTouchY: Float = 0f
     private var lastLongPressUrl: String? = null
     private var hideNativeInputForTabSwitcher = false
+    private var switcherOpenMotion: SwitcherOpenMotion? = null
+    private var tabSwitcherLaunchJob: Job? = null
+    private var isTabSwitcherOpen = false
 
     private val tabSwitcherActivityResult =
         registerForActivityResult(StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
                 // Handle any result data if needed
                 result.data?.let { intent ->
-                    intent.getStringExtra(TabSwitcherActivity.EXTRA_KEY_SELECTED_TAB_ID)?.let { browserActivity?.onTabSelectedFromSwitcher(it) }
+                    intent.getStringExtra(TabSwitcherActivity.EXTRA_KEY_SELECTED_TAB_ID)?.let { browserActivity?.requestNativeInputFocus(it) }
                     intent.extras?.let { extras ->
                         val deletedTabIds = extras.getStringArrayList(TabSwitcherActivity.EXTRA_KEY_DELETED_TAB_IDS)
                         if (!deletedTabIds.isNullOrEmpty()) {
@@ -1083,6 +1136,38 @@ class BrowserTabFragment :
     // see discussion in https://github.com/duckduckgo/Android/pull/4027#discussion_r1433373625
     private val jsOrientationHandler = JsOrientationHandler()
 
+    private var isSwipeUpNewChatEnabled: Boolean = false
+
+    private val swipeUpNewChatListener = object : BottomPullListener {
+        override fun canStartPull(): Boolean = isSwipeUpNewChatEnabled &&
+            omnibar.viewMode == DuckAI &&
+            !voiceActiveOnThisTab &&
+            !nativeInputStateProvider.stateForTab(tabId).value.isChatStreaming &&
+            // The frontend hides the input for screens that take over the chat.
+            binding.rootView.findViewById<View?>(R.id.inputModeRoot)?.isShown != false &&
+            webView?.url?.toUri()?.isDuckAiConversation(duckChat) == true
+
+        override fun onPull(distancePx: Int) {
+            binding.swipeUpNewChatIndicator.onPull(distancePx)
+        }
+
+        override fun onPullReleased(velocityPxPerSec: Float) {
+            val releasedOnUrl = webView?.url
+            binding.swipeUpNewChatIndicator.onRelease(velocityPxPerSec) {
+                if (!isAdded) return@onRelease
+                if (webView?.url == releasedOnUrl) {
+                    viewModel.openNewDuckChatFromSwipeUp()
+                } else {
+                    binding.swipeUpNewChatIndicator.reset()
+                }
+            }
+        }
+
+        override fun onPullCancelled() {
+            binding.swipeUpNewChatIndicator.springBack()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         logcat { "onCreate called for tabId=$tabId" }
@@ -1115,6 +1200,7 @@ class BrowserTabFragment :
             }
         }
         sitePermissionsDialogLauncher.registerPermissionLauncher(this)
+        duckAiToolPermissionPrompts.register(this, tabId)
         externalCameraLauncher.registerForResult(this) {
             when (it) {
                 is MediaCaptured -> pendingUploadTask?.onReceiveValue(arrayOf(Uri.fromFile(it.file)))
@@ -1208,6 +1294,12 @@ class BrowserTabFragment :
             omnibarType = omnibarType,
             binding = binding,
         )
+        omnibar.viewModeFlow
+            .onEach {
+                viewModel.onBrowserMenuViewModeChanged(if (tabDisplayedInCustomTabScreen) BrowserViewMode.CustomTab else it.toBrowserViewMode())
+                reportTranslationTabState(isTabVisible())
+            }
+            .launchIn(viewLifecycleOwner.lifecycleScope)
 
         nativeInputManager.init(omnibar, binding.rootView, viewLifecycleOwner)
 
@@ -1216,12 +1308,14 @@ class BrowserTabFragment :
         viewModel.registerWebViewListener(webViewClient, webChromeClient)
         configureWebView()
         configureSwipeRefresh()
+        configureSwipeUpNewChat()
         configureAutoComplete()
         configureNewTab()
         createBrowserMenu()
 
         configureNavigationBar()
         configureOmnibar()
+        configureTranslationBanner()
         configureBrowserTabKeyboardListener()
 
         disableViewStateSaving()
@@ -1252,11 +1346,12 @@ class BrowserTabFragment :
             @SuppressLint("NoLifecycleObserver") // we don't observe app lifecycle
             object : DefaultLifecycleObserver {
                 override fun onStop(owner: LifecycleOwner) {
-                    if (isVisible) {
+                    if (isVisible && !isTabSwitcherOpen) {
                         if (viewModel.browserViewState.value?.maliciousSiteBlocked != true) {
                             updateOrDeleteWebViewPreview()
                         }
                     }
+                    isTabSwitcherOpen = false
                 }
             },
         )
@@ -1271,6 +1366,29 @@ class BrowserTabFragment :
         }
 
         launchDownloadMessagesJob()
+    }
+
+    private fun configureTranslationBanner() {
+        val container = if (omnibar.omnibarType == OmnibarType.SINGLE_BOTTOM) binding.translationBannerBottom else binding.translationBannerTop
+        container.removeAllViews()
+        container.addView(pageTranslation.getBannerView(requireContext()))
+
+        val updateVisibility = {
+            container.isVisible = !omnibar.omnibarTextInput.isFocused && !nativeInputManager.isNativeInputShown()
+        }
+        omnibar.omnibarTextInput.setOnFocusChangeListener { _, _ -> container.post(updateVisibility) }
+        // The native input is added to and removed from rootView without moving the omnibar focus.
+        binding.rootView.setOnHierarchyChangeListener(
+            object : ViewGroup.OnHierarchyChangeListener {
+                override fun onChildViewAdded(parent: View?, child: View?) {
+                    container.post(updateVisibility)
+                }
+
+                override fun onChildViewRemoved(parent: View?, child: View?) {
+                    container.post(updateVisibility)
+                }
+            },
+        )
     }
 
     private fun disableViewStateSaving() {
@@ -1323,6 +1441,7 @@ class BrowserTabFragment :
         val url = viewModel.url
         logcat { "Updating or deleting WebView preview for $url" }
         if (url == null) {
+            tabSwitcherPreviewSaveJob?.cancel()
             viewModel.deleteTabPreview(tabId)
         } else {
             generateWebViewPreviewImage()
@@ -1371,7 +1490,13 @@ class BrowserTabFragment :
         }
     }
 
-    private fun showNativeInput(query: String = "", forceImageGeneration: Boolean = false, textSelection: String? = null) {
+    private fun showNativeInput(
+        query: String = "",
+        launch: DuckChatLaunch = DuckChatLaunch.Open(),
+        textSelection: String? = null,
+        files: List<Uri> = emptyList(),
+    ) {
+        viewModel.onSearchInputOpened(prefill = query.ifEmpty { omnibar.getText() })
         nativeInputManager.showNativeInput(
             tabId = tabId,
             layoutInflater = layoutInflater,
@@ -1379,9 +1504,11 @@ class BrowserTabFragment :
             tabs = viewModel.tabs,
             currentTabUrl = viewModel.siteLiveData.asFlow().map { it?.url },
             query = query,
+            onSearchResultsPage = viewModel.isOnSearchResultsPage(),
             initialInputMode = viewModel.consumeInitialInputMode(),
-            forceImageGeneration = forceImageGeneration,
+            launch = launch,
             textSelection = textSelection,
+            files = files,
             callbacks = NativeInputCallbacks(
                 onSearchTextChanged = { text -> onUserEnteredText(text) },
                 onClearAutocomplete = {
@@ -1397,7 +1524,7 @@ class BrowserTabFragment :
                     }
                 },
                 onSearchSubmitted = { query -> onUserSubmittedText(query) },
-                onDuckAiChatSubmitted = { query, modelId, reasoningEffort, selectedTool, imagesJson, filesJson, selectionsJson ->
+                onDuckAiChatSubmitted = { query, modelId, reasoningEffort, selectedTool, imagesJson, filesJson, selectionsJson, pastedJson ->
                     viewModel.onDuckAiChatPromptSubmitted()
                     contentScopeScripts.sendSubscriptionEvent(
                         SubscriptionEventData(
@@ -1425,6 +1552,9 @@ class BrowserTabFragment :
                                         }
                                         if (filesJson != null) {
                                             put("files", filesJson)
+                                        }
+                                        if (pastedJson != null) {
+                                            put("textPasted", pastedJson)
                                         }
                                     },
                                 )
@@ -1489,6 +1619,7 @@ class BrowserTabFragment :
                         ),
                     )
                 },
+                onDefaultModelSettingsRequested = { viewModel.onDefaultModelSettingsRequested() },
                 onCustomizeResponsesClicked = { viewModel.onCustomizeResponsesClicked() },
                 onFireButtonPressed = { onFireButtonPressed() },
                 onTabSwitcherPressed = { onTabsButtonPressed() },
@@ -1713,9 +1844,6 @@ class BrowserTabFragment :
             serpLogoUrl = serpLogoUrl,
         )
         logcat { "BrowserMenu: viewMode ${omnibar.viewMode} render browseMenuState $browseMenuState" }
-        val resId = com.duckduckgo.mobile.android.R.drawable.ic_menu_hamburger_24
-        omnibar.configureBrowserMenuIcon(resId)
-        browserNavigationBarIntegration.configureBrowserMenuIcon(resId)
         bottomSheetMenu?.render(viewState = browseMenuState)
     }
 
@@ -1848,7 +1976,7 @@ class BrowserTabFragment :
             }
             onMenuItemClicked(vpnMenuItem) {
                 pixel.fire(AppPixelName.SHEET_MENU_VPN)
-                viewModel.onVpnMenuClicked()
+                viewModel.onVpnMenuClicked(omnibar.viewMode)
             }
             onMenuItemClicked(newDuckChatMenuItem) {
                 pixel.fire(AppPixelName.SHEET_MENU_AICHAT)
@@ -2011,10 +2139,48 @@ class BrowserTabFragment :
 
     private fun launchTabSwitcher() {
         val activity = activity ?: return
+        if (tabSwitcherLaunchJob != null) return
         // Dismissed once the switcher covers this tab, so the input doesn't collapse on screen just before it opens.
         hideNativeInputForTabSwitcher = true
         val intent = TabSwitcherActivity.intent(activity)
-        tabSwitcherActivityResult.launch(intent)
+        val webView = webView
+        if (webView == null || !canZoomIntoTabSwitcher(webView)) {
+            tabSwitcherActivityResult.launch(intent)
+            return
+        }
+        tabSwitcherLaunchJob = launch {
+            val capture = switcherOpenCapturer.capture(activity.window, webView, tabId, isInputCoveringPage())
+            isTabSwitcherOpen = capture?.cardPreview != null
+            val options = if (capture != null) ActivityOptionsCompat.makeCustomAnimation(activity, 0, 0) else null
+            tabSwitcherActivityResult.launch(intent, options)
+            capture?.cardPreview?.let { saveTabPreviewLater(it) }
+        }
+    }
+
+    private fun canZoomIntoTabSwitcher(webView: DuckDuckGoWebView): Boolean =
+        switcherOpenMotion != null &&
+            ValueAnimator.areAnimatorsEnabled() &&
+            viewModel.url != null &&
+            !isPdfVisible() &&
+            omnibar.viewMode != ViewMode.DuckAI &&
+            viewModel.browserViewState.value?.maliciousSiteBlocked != true &&
+            webView.isShown
+
+    private fun isInputCoveringPage(): Boolean = binding.focusedView.isVisible || binding.autoCompleteSuggestionsList.isVisible
+
+    private fun saveTabPreviewLater(preview: Bitmap) {
+        val tabId = tabId
+        val viewModel = viewModel
+        tabSwitcherPreviewSaveJob?.cancel()
+        tabSwitcherPreviewSaveJob = appCoroutineScope.launch(dispatchers.main()) {
+            delay(TAB_SWITCHER_PREVIEW_SAVE_DELAY)
+            try {
+                val fileName = previewPersister.save(preview, tabId)
+                viewModel.updateTabPreview(tabId, fileName)
+            } catch (e: Exception) {
+                logcat { "Failed to save tab switcher preview: ${e.asLog()}" }
+            }
+        }
     }
 
     /**
@@ -2039,6 +2205,8 @@ class BrowserTabFragment :
         super.onResume()
         // Normally done in onStop. This covers the edge case where we come back from the tab switcher before onStop had a chance to run.
         hideNativeInputLeftForTabSwitcher()
+        isTabSwitcherOpen = false
+        launch { switcherOpenMotion = newTabTransitionConfigProvider.switcherOpenMotion() }
 
         // we need to prevent new tab initialization while clearing data, because it can mess up onboarding state after the process is restarted
         if (swipingTabsFeature.isEnabled && (requireActivity() as? BrowserActivity)?.isDataClearingInProgress == true) {
@@ -2070,8 +2238,15 @@ class BrowserTabFragment :
 
     override fun onPause() {
         // With swiping tabs, a tab is paused when another one shows.
+        if (tabSwitcherLaunchJob?.isActive == true) {
+            tabSwitcherLaunchJob?.cancel()
+            hideNativeInputForTabSwitcher = false
+        }
+        tabSwitcherLaunchJob = null
         removeContextualSheetIfWaitingForHide()
+        if (view != null) binding.swipeUpNewChatIndicator.reset()
         nativeInputManager.onTabVisibilityChanged(false)
+        reportTranslationTabState(false)
         pdfDownloadTooltipPopup?.dismiss()
         pdfDownloadTooltipPopup = null
         dismissDownloadFragment()
@@ -2090,6 +2265,7 @@ class BrowserTabFragment :
         binding.swipeRefreshContainer.removeCanChildScrollUpCallback()
         binding.autoCompleteSuggestionsList.removeOnScrollListener(autoCompleteKeyboardDismissScrollListener)
         webView?.removeEnableSwipeRefreshCallback()
+        webView?.removeBottomPullListener()
         webView?.stopNestedScroll()
         webView?.stopLoading()
         hidePdf()
@@ -2108,6 +2284,11 @@ class BrowserTabFragment :
     private fun dismissDownloadFragment() {
         val fragment = fragmentManager?.findFragmentByTag(DOWNLOAD_CONFIRMATION_TAG) as? BottomSheetDialogFragment
         fragment?.dismiss()
+    }
+
+    private fun showYouTubeShortcutPrompt() {
+        val context = context ?: return
+        YouTubeShortcutBottomSheetDialog(context) { viewModel.onYouTubeShortcutAddClicked() }.show()
     }
 
     private fun addHomeShortcut(
@@ -2283,7 +2464,14 @@ class BrowserTabFragment :
     // The platform keeps only the first call, so later tabs and content changes are no-ops.
     private fun reportFullyDrawnIfSelected() {
         if (isFullyDrawnReported()) return
-        if (viewModel.liveSelectedTab.value?.tabId == tabId) activity?.reportFullyDrawn()
+        if (viewModel.liveSelectedTab.value?.tabId != tabId) return
+        try {
+            activity?.reportFullyDrawn()
+        } catch (e: SecurityException) {
+            // Some Android 9 OEM builds broadcast to all users from inside reportFullyDrawn without the
+            // required permission and throw back into the app. The report is diagnostic only, so drop it.
+            logcat(WARN) { "reportFullyDrawn rejected by the platform: ${e.asLog()}" }
+        }
     }
 
     private fun isFullyDrawnReported(): Boolean = (activity as? ComponentActivity)?.fullyDrawnReporter?.isFullyDrawnReported == true
@@ -2313,9 +2501,6 @@ class BrowserTabFragment :
         hidePdf()
 
         browserNavigationBarIntegration.configureNewTabViewMode()
-        viewLifecycleOwner.lifecycleScope.launch {
-            newAddressBarPickerManager.showChoiceScreen(requireActivity() as DuckDuckGoActivity)
-        }
     }
 
     private fun showBrowser() {
@@ -2367,18 +2552,9 @@ class BrowserTabFragment :
         maliciousWarningView.gone()
 
         binding.pdfViewerContainer.show()
-        val pdfFragment = DdgPdfViewerFragment()
-        pdfFragment.listener = object : DdgPdfViewerFragment.Listener {
-            override fun onLoadDocumentError(throwable: Throwable) {
-                viewModel.onPdfRenderFailure(throwable)
-            }
-        }
         childFragmentManager.beginTransaction()
-            .replace(R.id.pdfViewerContainer, pdfFragment, PDF_VIEWER_FRAGMENT_TAG)
+            .replace(R.id.pdfViewerContainer, pdfViewer.createFragment(cachedFileUri), PDF_VIEWER_FRAGMENT_TAG)
             .commitNowAllowingStateLoss()
-        // documentUri must be set AFTER the fragment is attached — PdfViewerFragmentV2's setter
-        // resolves a viewModels() delegate, which throws IllegalStateException if detached.
-        pdfFragment.documentUri(cachedFileUri)
 
         binding.swipeRefreshContainer.isEnabled = false
         omnibar.setViewMode(ViewMode.Pdf(url))
@@ -2400,7 +2576,7 @@ class BrowserTabFragment :
             currentWebViewTitle = webView?.title,
             currentWebViewCertificate = webView?.certificate,
         )
-        // PdfViewerFragmentV2 dispatches window insets to handle edge-to-edge, which can
+        // The PDF viewer dispatches window insets to handle edge-to-edge, which can
         // leave a bottom padding on the WebView. Re-dispatch so siblings recompute insets.
         ViewCompat.requestApplyInsets(binding.root)
     }
@@ -2460,7 +2636,18 @@ class BrowserTabFragment :
         browserNavigationBarIntegration.configureDuckAIViewMode()
         val forceImageGeneration = !nativeInputManager.isNativeInputShown() &&
             (browserActivity?.consumeDuckChatForceImageGeneration() ?: false)
-        showNativeInput(forceImageGeneration = forceImageGeneration, textSelection = browserActivity?.consumePendingDuckChatTextSelection())
+        val pendingLaunch = nativeInputLaunch.also { nativeInputLaunch = null }
+        val (textSelection, files) = browserActivity?.consumeDuckChatAttachmentsForTab(tabId) ?: (null to emptyList())
+        val overrideModelId = if (nativeInputManager.isNativeInputShown()) null else browserActivity?.consumeDuckChatOverrideModelId()
+        val attachments = browserActivity?.consumeDuckChatAttachmentsLaunchForTab(tabId)
+        showNativeInput(
+            launch = when {
+                forceImageGeneration -> DuckChatLaunch.ImageGeneration()
+                else -> pendingLaunch?.toDuckChatLaunch() ?: attachments ?: DuckChatLaunch.Open(overrideModelId = overrideModelId)
+            },
+            textSelection = textSelection,
+            files = files,
+        )
     }
 
     private fun showMaliciousWarning(
@@ -2483,6 +2670,7 @@ class BrowserTabFragment :
         maliciousWarningView.bind(feed) { action ->
             viewModel.onMaliciousSiteUserAction(action, siteUrl, feed, isActiveCustomTab())
         }
+        tabSwitcherPreviewSaveJob?.cancel()
         viewModel.deleteTabPreview(tabId)
         lifecycleScope.launch(dispatchers.main()) {
             viewModel.updateTabTitle(tabId, newTitle = SITE_SECURITY_WARNING)
@@ -2604,6 +2792,19 @@ class BrowserTabFragment :
 
     fun openSavedSite(url: String) {
         viewModel.onUserSubmittedQuery(url, QueryOrigin.FromBookmark)
+    }
+
+    /** Makes the next input this tab opens land on [target], for a tab that is already loaded. */
+    fun armInputModeTarget(target: InputMode) {
+        viewModel.armInputModeTarget(target)
+    }
+
+    fun applyNativeInputLaunch(launch: NativeInputLaunch) {
+        if (nativeInputManager.isNativeInputShown()) {
+            nativeInputManager.applyLaunch(tabId = tabId, launch = launch.toDuckChatLaunch())
+        } else {
+            nativeInputLaunch = launch
+        }
     }
 
     fun submitQuery(query: String) {
@@ -2815,7 +3016,7 @@ class BrowserTabFragment :
             is NavigationCommand.Navigate -> {
                 dismissAppLinkSnackBar()
                 if (isPdfVisible()) showBrowser()
-                navigate(it.url, it.headers)
+                webViewListenerRegistration.whenRegistered(lifecycleScope) { navigate(it.url, it.headers) }
             }
 
             is NavigationCommand.NavigateBack -> {
@@ -2853,7 +3054,14 @@ class BrowserTabFragment :
             }
 
             is Command.LaunchSyncSetup -> {
-                globalActivityStarter.start(requireContext(), SyncActivityStartSetupFlow(source = null))
+                globalActivityStarter.start(requireContext(), SyncActivityStartSyncFlow(source = "promotion_device_transfer"))
+            }
+
+            is Command.LaunchSyncPairing -> {
+                globalActivityStarter.start(
+                    requireContext(),
+                    SyncActivityStartSyncFlow(source = it.launchSource, joinExistingAccount = true),
+                )
             }
 
             is Command.DialNumber -> {
@@ -2883,6 +3091,11 @@ class BrowserTabFragment :
                 // top-only check re-opened UTI on every swipe and stacked NTP content insets.
                 if (!nativeInputManager.isNativeInputShown()) {
                     showNativeInput()
+                } else {
+                    // A hidden tab can keep its input from the way back through the tab switcher. Apply a target armed
+                    // since then here, once the tab is showing: switching while it is off screen cuts the mode animation
+                    // short, and rebuilding the input leaves its enter morph stuck.
+                    viewModel.consumeInputModeTarget()?.let(nativeInputManager::selectInputMode)
                 }
             }
 
@@ -2896,6 +3109,10 @@ class BrowserTabFragment :
 
             is Command.ShowToast -> {
                 Toast.makeText(requireActivity(), it.textResId, Toast.LENGTH_LONG).show()
+            }
+
+            is Command.ShowSnackbar -> {
+                binding.rootView.makeSnackbarWithNoBottomInset(it.textResId, Snackbar.LENGTH_LONG).show()
             }
 
             is Command.HideKeyboardForChat -> {
@@ -2931,6 +3148,8 @@ class BrowserTabFragment :
             is Command.ShowImageCamera -> launchCameraCapture(it.filePathCallback, it.fileChooserParams, MediaStore.ACTION_IMAGE_CAPTURE)
             is Command.ShowVideoCamera -> launchCameraCapture(it.filePathCallback, it.fileChooserParams, MediaStore.ACTION_VIDEO_CAPTURE)
             is Command.ShowSoundRecorder -> launchCameraCapture(it.filePathCallback, it.fileChooserParams, MediaStore.Audio.Media.RECORD_SOUND_ACTION)
+
+            is Command.ShowYouTubeShortcutPrompt -> showYouTubeShortcutPrompt()
 
             is Command.AddHomeShortcut -> {
                 context?.let { context ->
@@ -3106,6 +3325,11 @@ class BrowserTabFragment :
                 browserActivity?.openExistingTab(it.tabId)
             }
 
+            is Command.FocusEmptyDuckAiChat -> {
+                if (it.tabId != tabId) browserActivity?.openExistingTab(it.tabId)
+                browserActivity?.requestNativeInputFocus(it.tabId)
+            }
+
             is Command.ShowAutoconsentAnimation -> showAutoconsentAnimation(it.isCosmetic)
 
             is Command.LaunchPopupMenu -> {
@@ -3139,7 +3363,7 @@ class BrowserTabFragment :
                 if (omnibar.viewMode == DuckAI) {
                     nativeInputManager.hideNativeInput()
                 }
-                omnibar.setViewMode(Browser(it.url))
+                omnibar.setViewMode(omnibar.viewMode.afterDuckAiFullScreenDisabled(it.url))
                 sharedContextualViewModel.onMainBrowserPageFinished(it.url, androidBrowserConfigFeature.storePageContext().isEnabled())
             }
 
@@ -3474,6 +3698,7 @@ class BrowserTabFragment :
         viewToCapture?.let { view ->
             // if there's an existing job for generating a preview, cancel that in favor of the new request
             bitmapGeneratorJob?.cancel()
+            tabSwitcherPreviewSaveJob?.cancel()
 
             bitmapGeneratorJob =
                 launch {
@@ -3483,6 +3708,10 @@ class BrowserTabFragment :
                             previewGenerator.generatePreview(view)
                         } else {
                             pdfPreviewGenerator.generatePreview(view)
+                        }
+                        if (preview == null) {
+                            logcat { "No preview captured, keeping the previous one" }
+                            return@launch
                         }
                         val fileName = previewPersister.save(preview, tabId)
                         viewModel.updateTabPreview(tabId, fileName)
@@ -3711,7 +3940,13 @@ class BrowserTabFragment :
                 StackedAlertDialogBuilder(context)
                     .setTitle(R.string.automaticFireproofWebsiteLoginDialogTitle)
                     .setMessage(getString(R.string.automaticFireproofWebsiteLoginDialogDescription))
-                    .setStackedButtons(AutomaticFireproofDialogOptions.asOptions())
+                    .apply {
+                        if (context.isRebrandAreaEnabled(CommonR.attr.daxRebrandDialogButtons)) {
+                            setStackedButtons(AutomaticFireproofDialogOptions.asOptions().map { StackedButton(it, SECONDARY) })
+                        } else {
+                            setStackedButtons(AutomaticFireproofDialogOptions.asOptions())
+                        }
+                    }
                     .addEventListener(
                         object : StackedAlertDialogBuilder.EventListener() {
                             override fun onButtonClicked(position: Int) {
@@ -3773,7 +4008,14 @@ class BrowserTabFragment :
                 StackedAlertDialogBuilder(context)
                     .setTitle(R.string.launchingExternalApp)
                     .setMessage(getString(R.string.confirmOpenExternalApp))
-                    .setStackedButtons(LaunchInExternalAppOptions.asOptions())
+                    .apply {
+                        val options = LaunchInExternalAppOptions.asOptions()
+                        if (context.isRebrandAreaEnabled(CommonR.attr.daxRebrandDialogButtons)) {
+                            setStackedButtons(options.map { StackedButton(it, SECONDARY) })
+                        } else {
+                            setStackedButtons(options)
+                        }
+                    }
                     .addEventListener(
                         object : StackedAlertDialogBuilder.EventListener() {
                             override fun onButtonClicked(position: Int) {
@@ -4003,6 +4245,7 @@ class BrowserTabFragment :
                     onFindInPageInputChanged(query)
                 }
             },
+            isIncognitoKeyboardEnabled = { incognitoKeyboard.shouldRequestIncognitoKeyboard(browserMode) },
         )
     }
 
@@ -4102,6 +4345,10 @@ class BrowserTabFragment :
                 override fun onDuckAISidebarButtonPressed() {
                     pixel.fire(DuckChatPixelName.DUCK_CHAT_OMNIBAR_SIDEBAR_TAPPED)
                     viewModel.onDuckChatSidebarButtonPressed()
+                }
+
+                override fun onDuckAiBackButtonPressed() {
+                    browserActivity?.openSearchNewTabPage()
                 }
             },
         )
@@ -4277,6 +4524,8 @@ class BrowserTabFragment :
                 }
             }
 
+            pageTranslation.attach(tabId, it)
+
             it.webViewClient = webViewClient
             it.webChromeClient = webChromeClient
             MainFrameCommitNavigationClient.install(it, viewModel::onMainFrameCommitted)
@@ -4343,6 +4592,7 @@ class BrowserTabFragment :
             it.setEnableSwipeRefreshCallback { enable ->
                 binding.swipeRefreshContainer?.isEnabled = enable
             }
+            it.setBottomPullListener(swipeUpNewChatListener)
 
             registerForContextMenu(it)
 
@@ -4357,14 +4607,16 @@ class BrowserTabFragment :
                 onSignedInEmailProtectionPromptShown = { viewModel.showEmailProtectionChooseEmailPrompt() },
                 onInContextEmailProtectionSignupPromptShown = { showNativeInContextEmailProtectionSignupPrompt() },
             )
-            configureWebViewForBlobDownload(it)
-            configureWebViewForClipboard(it)
-            lifecycleScope.launch {
-                webViewCompatTestHelper.configureWebViewForWebViewCompatTest(
-                    it,
-                    isBlobDownloadWebViewFeatureEnabled(it),
-                )
-            }
+            webViewListenerRegistration.track(
+                configureWebViewForBlobDownload(it),
+                configureWebViewForClipboard(it),
+                lifecycleScope.launch {
+                    webViewCompatTestHelper.configureWebViewForWebViewCompatTest(
+                        it,
+                        isBlobDownloadWebViewFeatureEnabled(it),
+                    )
+                },
+            )
             configureWebViewForAutofill(it)
             printInjector.addJsInterface(it) { viewModel.printFromWebView() }
             autoconsent.addJsInterface(it, autoconsentCallback)
@@ -4482,8 +4734,8 @@ class BrowserTabFragment :
     }
 
     @SuppressLint("AddDocumentStartJavaScriptUsage")
-    private fun configureWebViewForBlobDownload(webView: DuckDuckGoWebView) {
-        lifecycleScope.launch(dispatchers.main()) {
+    private fun configureWebViewForBlobDownload(webView: DuckDuckGoWebView): Job {
+        return lifecycleScope.launch(dispatchers.main()) {
             if (isBlobDownloadWebViewFeatureEnabled(webView)) {
                 val webViewCompatUsesBlobDownloadsMessageListener = webViewCompatTestHelper.useBlobDownloadsMessageListener()
 
@@ -4595,8 +4847,8 @@ class BrowserTabFragment :
             webViewCapabilityChecker.isSupported(WebViewCapability.WebMessageListener) &&
             webViewCapabilityChecker.isSupported(WebViewCapability.DocumentStartJavaScript)
 
-    private fun configureWebViewForClipboard(webView: DuckDuckGoWebView) {
-        lifecycleScope.launch(dispatchers.main()) {
+    private fun configureWebViewForClipboard(webView: DuckDuckGoWebView): Job {
+        return lifecycleScope.launch(dispatchers.main()) {
             clipboardImageInjector.configureWebViewForClipboard(webView)
         }
     }
@@ -4786,6 +5038,13 @@ class BrowserTabFragment :
             .launchIn(viewLifecycleOwner.lifecycleScope)
     }
 
+    private fun configureSwipeUpNewChat() {
+        binding.swipeUpNewChatIndicator.content = binding.webViewContainer
+        viewLifecycleOwner.lifecycleScope.launch {
+            isSwipeUpNewChatEnabled = withContext(dispatchers.io()) { swipeUpNewChatFeature.self().isEnabled() }
+        }
+    }
+
     @Suppress("NewApi") // This API and the behaviour described only apply to apps with targetSdkVersion ≥ TIRAMISU.
     private fun setAlgorithmicDarkeningAllowed(settings: WebSettings) {
         // https://developer.android.com/reference/androidx/webkit/WebSettingsCompat#setAlgorithmicDarkeningAllowed(android.webkit.WebSettings,boolean)
@@ -4892,7 +5151,8 @@ class BrowserTabFragment :
         // Mirror WebViewLongPressHandler.isLinkSupported: only network/data URLs get a menu, so
         // tel:/mailto:/javascript: anchors fall through to native handling (which shows nothing) as before.
         if (!URLUtil.isNetworkUrl(target.url) && !URLUtil.isDataUrl(target.url)) return false
-        if (longPressMenuConfigFor(target.type, browserMode == BrowserMode.FIRE) == null) return false
+        val canAskAboutImage = canAskDuckAiAboutImageAt(target.imageUrl) && duckAiAskActions.canAskAboutImage()
+        val config = longPressMenuConfigFor(target.type, browserMode == BrowserMode.FIRE, canAskAboutImage) ?: return false
 
         lastLongPressUrl = target.url
 
@@ -4905,11 +5165,13 @@ class BrowserTabFragment :
             layoutInflater = layoutInflater,
             target = target,
             isFireMode = browserMode == BrowserMode.FIRE,
+            canAskAboutImage = canAskAboutImage,
             listener = longPressMenuListener,
         ).show(binding.rootView, screenX, screenY)
         if (shown) {
             // Parity with the native long-press menu, which fires LONG_PRESS when the menu is shown.
             pixel.fire(AppPixelName.LONG_PRESS, mapOf(PixelParameter.BROWSER_MODE to browserMode.name.lowercase()))
+            config.askDuckAiTarget?.let { pixel.fire(AppPixelName.LONG_PRESS_ASK_DUCK_AI_SHOWN, it.pixelParams()) }
         }
         return shown
     }
@@ -4929,6 +5191,9 @@ class BrowserTabFragment :
         override fun onOpenImageInNewTab(imageUrl: String) =
             dispatchLongPress(AppPixelName.LONG_PRESS_OPEN_IMAGE_IN_BACKGROUND_TAB, RequiredAction.OpenInNewBackgroundTab(imageUrl))
 
+        override fun onAskDuckAi(imageUrl: String, target: AskDuckAiTarget) =
+            dispatchLongPress(AppPixelName.LONG_PRESS_ASK_DUCK_AI_CLICKED, RequiredAction.AskDuckAiAboutImage(imageUrl), target.pixelParams())
+
         override fun onCopyLinkText() = copyLinkTextFromLongPress()
     }
 
@@ -4942,13 +5207,14 @@ class BrowserTabFragment :
     private fun dispatchLongPress(
         pixelName: AppPixelName,
         action: RequiredAction,
+        rowParams: Map<String, String> = emptyMap(),
     ) {
         val params = when (pixelName) {
             AppPixelName.LONG_PRESS_NEW_TAB, AppPixelName.LONG_PRESS_NEW_FIRE_TAB, AppPixelName.LONG_PRESS_NEW_BACKGROUND_TAB ->
                 mapOf(PixelParameter.BROWSER_MODE to browserMode.name.lowercase())
             else -> emptyMap()
         }
-        pixel.fire(pixelName, params)
+        pixel.fire(pixelName, params + rowParams)
         val actionUrl = when (action) {
             is RequiredAction.OpenInNewTab -> action.url
             is RequiredAction.OpenInFireTab -> action.url
@@ -4956,6 +5222,7 @@ class BrowserTabFragment :
             is RequiredAction.CopyLink -> action.url
             is RequiredAction.ShareLink -> action.url
             is RequiredAction.DownloadFile -> action.url
+            is RequiredAction.AskDuckAiAboutImage -> action.url
             RequiredAction.None -> null
         }
         val target = LongPressTarget(url = actionUrl ?: lastLongPressUrl, type = HitTestResult.SRC_ANCHOR_TYPE)
@@ -5213,6 +5480,7 @@ class BrowserTabFragment :
 
     override fun onViewStateRestored(bundle: Bundle?) {
         viewLifecycleOwner.lifecycleScope.launch {
+            webViewListenerRegistration.awaitRegistered()
             viewModel.restoreWebViewState(webView, omnibar.getText())
             val pdfUrl = bundle?.getString("pdfContextUrl")
             if (pdfUrl != null) {
@@ -5236,14 +5504,21 @@ class BrowserTabFragment :
     }
 
     private fun updateNativeInputTabVisibility() {
-        nativeInputManager.onTabVisibilityChanged(
-            isNativeInputTabVisible(
-                isResumed = isResumed,
-                isHidden = isHidden,
-                isSelected = viewModel.liveSelectedTab.value?.tabId == tabId,
-                isCustomTab = isActiveCustomTab(),
-            ),
-        )
+        val isVisible = isTabVisible()
+        nativeInputManager.onTabVisibilityChanged(isVisible)
+        reportTranslationTabState(isVisible)
+    }
+
+    private fun isTabVisible() = isNativeInputTabVisible(
+        isResumed = isResumed,
+        isHidden = isHidden,
+        isSelected = viewModel.liveSelectedTab.value?.tabId == tabId,
+        isCustomTab = isActiveCustomTab(),
+    )
+
+    private fun reportTranslationTabState(isVisible: Boolean) {
+        val content = if (::omnibar.isInitialized) omnibar.viewMode.toTabContent() else TabContent.Other
+        pageTranslation.onTabStateChanged(isVisible, content)
     }
 
     fun requestNativeInputFocus() {
@@ -5253,7 +5528,9 @@ class BrowserTabFragment :
     private fun onTabHidden() {
         if (!isAdded) return
         removeContextualSheetIfWaitingForHide()
+        if (view != null) binding.swipeUpNewChatIndicator.reset()
         nativeInputManager.onTabVisibilityChanged(false)
+        reportTranslationTabState(false)
         viewModel.onViewHidden()
         webViewClient.onTabBackgrounded()
         downloadMessagesJob.cancel()
@@ -5354,6 +5631,7 @@ class BrowserTabFragment :
     private fun destroyWebView() {
         if (::webViewContainer.isInitialized) webViewContainer.removeAllViews()
         webView?.let {
+            pageTranslation.detach(it)
             it.removeSystemAutofillCallback()
             it.destroy()
         }
@@ -5379,6 +5657,7 @@ class BrowserTabFragment :
                 mimeType = mimeType,
                 subfolder = Environment.DIRECTORY_DOWNLOADS,
                 browserMode = browserMode,
+                userAgent = webView?.safeSettings?.userAgentString,
             )
 
         if (hasWriteStoragePermission()) {
@@ -5397,6 +5676,7 @@ class BrowserTabFragment :
                 url = url,
                 subfolder = Environment.DIRECTORY_DOWNLOADS,
                 browserMode = browserMode,
+                userAgent = webView?.safeSettings?.userAgentString,
             )
 
         if (hasWriteStoragePermission()) {
@@ -5642,6 +5922,7 @@ class BrowserTabFragment :
 
         const val ADD_SAVED_SITE_FRAGMENT_TAG = "ADD_SAVED_SITE"
         private const val PDF_VIEWER_FRAGMENT_TAG = "PDF_VIEWER"
+        private val TAB_SWITCHER_PREVIEW_SAVE_DELAY = 1.seconds
         const val KEYBOARD_DELAY = 200L
         private const val NAVIGATION_DELAY = 100L
         private const val BOTTOM_SHEET_MENU_DELAY = 300L
@@ -6249,7 +6530,7 @@ class BrowserTabFragment :
                 if (browserShowingChanged) {
                     if (browserShowing) {
                         showBrowser()
-                    } else {
+                    } else if (viewModel.isNewTabPageShowing(viewState)) {
                         showHome()
                     }
                 } else if (errorChanged) {
@@ -6258,7 +6539,7 @@ class BrowserTabFragment :
                     } else {
                         if (browserShowing) {
                             showBrowser()
-                        } else {
+                        } else if (viewModel.isNewTabPageShowing(viewState)) {
                             showHome()
                         }
                     }
@@ -6266,7 +6547,7 @@ class BrowserTabFragment :
                     if (viewState.sslError == NONE) {
                         if (browserShowing) {
                             showBrowser()
-                        } else {
+                        } else if (viewModel.isNewTabPageShowing(viewState)) {
                             showHome()
                         }
                     }
@@ -6280,6 +6561,8 @@ class BrowserTabFragment :
                 }
 
                 browserNavigationBarIntegration.configureFireButtonHighlight(highlighted = viewState.fireButton.isHighlighted())
+                browserNavigationBarIntegration.configureMenuHighlight(highlighted = viewState.showBrowserMenuHighlight)
+                omnibar.setMenuHighlighted(viewState.showBrowserMenuHighlight)
                 browserNavigationBarIntegration.configureLockForOnboarding(locked = viewState.isOmnibarLockedForOnboarding)
                 nativeInputManager.setInteractionLock(
                     when {
@@ -6725,7 +7008,6 @@ class BrowserTabFragment :
     }
 
     override fun continueDownload(pendingFileDownload: PendingFileDownload) {
-        logcat(INFO) { "Continuing to download ${pendingFileDownload.url}" }
         viewModel.download(pendingFileDownload)
     }
 
@@ -6914,3 +7196,18 @@ private class JsOrientationHandler {
 
 internal fun isNativeInputTabVisible(isResumed: Boolean, isHidden: Boolean, isSelected: Boolean, isCustomTab: Boolean): Boolean =
     isResumed && !isHidden && (isSelected || isCustomTab)
+
+internal fun ViewMode.toTabContent(): TabContent = when (this) {
+    is Pdf -> TabContent.Pdf
+    ViewMode.NewTab, ViewMode.DuckAI, ViewMode.Error, ViewMode.SSLWarning, ViewMode.MaliciousSiteWarning -> TabContent.Other
+    is Browser, is CustomTab -> TabContent.WebPage
+}
+
+/**
+ * The mode after the tab navigated to a non Duck.ai url. This runs on every such navigation, so it must not turn
+ * a mode that is not a web page (error, warning, new tab, PDF) into [Browser].
+ */
+internal fun ViewMode.afterDuckAiFullScreenDisabled(url: String): ViewMode = when (this) {
+    ViewMode.Error, ViewMode.SSLWarning, ViewMode.MaliciousSiteWarning, ViewMode.NewTab, is Pdf -> this
+    is Browser, is CustomTab, ViewMode.DuckAI -> Browser(url)
+}

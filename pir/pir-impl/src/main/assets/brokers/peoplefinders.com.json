@@ -1,7 +1,7 @@
 {
   "name": "PeopleFinders",
   "url": "peoplefinders.com",
-  "version": "0.17.0",
+  "version": "0.18.3",
   "addedDatetime": 1677132000000,
   "optOutUrl": "https://www.peoplefinders.com/opt-out",
   "mirrorSites": [
@@ -16,6 +16,13 @@
       "name": "PublicRecordsNow",
       "url": "publicrecordsnow.com",
       "addedAt": 1791417600000,
+      "removedAt": null,
+      "optOutUrl": "https://www.peoplefinders.com/opt-out"
+    },
+    {
+      "name": "FindMugshots",
+      "url": "findmugshots.com",
+      "addedAt": 1794960000000,
       "removedAt": null,
       "optOutUrl": "https://www.peoplefinders.com/opt-out"
     }
@@ -152,6 +159,37 @@
           "id": "5ec1e28f-c179-424d-a50c-8808040668c3"
         },
         {
+          "actionType": "executeScript",
+          "_comment": "If Turnstile gives no token within 3s (most Android opt-outs on the VPN), arm it for the solve below. On Android it also makes turnstile.getResponse fall back to the hidden input's token, which the form's validate() otherwise finds empty on some attempts and then never submits.",
+          "script": "// Arms peoplefinders.com's Turnstile widget for getCaptchaInfo and solveCaptcha\n// when it gives no token by itself, which is most Android opt-outs on the VPN.\n// On desktop it first waits up to WAIT_MS for the widget's own token, and where\n// that arrives nothing changes and the condition that follows does not solve.\n// On Android it checks once and does not wait, since timers can stall in its\n// background WebView. iOS is left alone, as on kidslivesafe.com.\n//\n// The site renders Turnstile explicitly from a Vue component (.v-turnstile), so\n// the container has neither the data-sitekey nor the data-callback solveCaptcha\n// needs, and the form reads the token only from the component's own callback\n// (setKey), never from the hidden input. Before submitting, the form's validate()\n// re-reads the token with turnstile.getResponse(widget), which is empty when the\n// widget itself never completed, and would clear the solved one. Arming finds\n// that component through the page's Vue apps, copies its site key onto the\n// container, routes turnstile.getResponse to the solved token, and points\n// data-callback at a function that hands the token to setKey and writes it into\n// the input's value attribute, which the Turnstile check reads. Both run\n// from a script element because executeScript runs in an isolated world on\n// macOS and iOS, where the page's Vue apps are not reachable.\n// iPadOS reports a Mac user agent, so a Mac with a touchscreen is an iPad.\nconst IOS =\n  /iPhone|iPad/.test(navigator.userAgent) ||\n  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);\nconst ANDROID = /Android/.test(navigator.userAgent);\nconst WAIT_MS = ANDROID ? 0 : 3000;\n\n// On Android, turnstile.getResponse() can return nothing at the Submit click while\n// the hidden input holds the widget's unexpired token, and validate() then stops the\n// submit without an error. Falling back to the input's token lets the form submit.\n// It runs on every Android attempt, before the arming below, so the solved token\n// still takes precedence when the widget is armed.\nfunction installInputFallback() {\n  const script = root.createElement(\"script\");\n  script.textContent = `(() => {\n    const t = window.turnstile;\n    if (!t || t.__pirInputFallback || typeof t.getResponse !== \"function\") return;\n    const getResponse = t.getResponse;\n    t.getResponse = function () {\n      const token = getResponse.apply(this, arguments);\n      if (token) return token;\n      const el = document.querySelector(\".v-turnstile input[name='cf-turnstile-response']\");\n      return (el && el.value) || token;\n    };\n    t.__pirInputFallback = true;\n  })();`;\n  (root.head || root.documentElement).appendChild(script);\n  script.remove();\n}\n\nreturn (async () => {\n  if (IOS) return;\n  const container = root.querySelector(\".v-turnstile\");\n  const input =\n    container && container.querySelector(\"input[name='cf-turnstile-response']\");\n  if (!input) return;\n  if (ANDROID) installInputFallback();\n  for (let waited = 0; !input.value && waited < WAIT_MS; waited += 500) {\n    await new Promise((resolve) => setTimeout(resolve, 500));\n  }\n  if (input.value) return;\n\n  const script = root.createElement(\"script\");\n  script.textContent = `(() => {\n    const find = () => {\n      const seen = new Set();\n      let hit = null;\n      const walk = (vn) => {\n        if (!vn || hit || seen.has(vn)) return;\n        seen.add(vn);\n        const c = vn.component;\n        if (c) {\n          if (c.proxy && typeof c.proxy.setKey === \"function\" && c.proxy.$refs && c.proxy.$refs.turnstile) { hit = c.proxy; return; }\n          walk(c.subTree);\n        }\n        if (vn.suspense) walk(vn.suspense.activeBranch);\n        if (Array.isArray(vn.children)) vn.children.forEach((x) => x && typeof x === \"object\" && walk(x));\n        if (vn.dynamicChildren) vn.dynamicChildren.forEach(walk);\n      };\n      document.querySelectorAll(\"*\").forEach((e) => { if (e._vnode) walk(e._vnode); });\n      return hit;\n    };\n    const widget = find();\n    if (!widget || !widget.apiKeys || !widget.apiKeys.cloudflareTurnstileSiteKey) return;\n    const t = window.turnstile;\n    if (t && !t.__pirPatched) {\n      const getResponse = t.getResponse;\n      t.getResponse = function () { return window.__pirTurnstileToken || getResponse.apply(this, arguments); };\n      const reset = t.reset;\n      t.reset = function () { window.__pirTurnstileToken = null; return reset.apply(this, arguments); };\n      t.__pirPatched = true;\n    }\n    window.pirPeopleFindersTurnstile = (token) => {\n      window.__pirTurnstileToken = token;\n      const w = find() || widget;\n      w.setKey(token);\n      const el = document.querySelector(\".v-turnstile input[name='cf-turnstile-response']\");\n      if (el) el.setAttribute(\"value\", token);\n    };\n    const box = widget.$refs.turnstile;\n    box.setAttribute(\"data-sitekey\", widget.apiKeys.cloudflareTurnstileSiteKey);\n    box.setAttribute(\"data-callback\", \"pirPeopleFindersTurnstile\");\n  })();`;\n  (root.head || root.documentElement).appendChild(script);\n  script.remove();\n})();\n",
+          "id": "177dc9cc-bd3b-41ed-abe4-6c4fe8c7cfc5"
+        },
+        {
+          "actionType": "condition",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//div[contains(@class, 'v-turnstile') and @data-callback]",
+              "failSilently": true
+            }
+          ],
+          "actions": [
+            {
+              "actionType": "getCaptchaInfo",
+              "captchaType": "cloudFlareTurnstile",
+              "selector": "//div[contains(@class, 'v-turnstile') and @data-callback]",
+              "id": "28ab3014-dc15-4ca8-a05c-4fe4a92843ad"
+            },
+            {
+              "actionType": "solveCaptcha",
+              "captchaType": "cloudFlareTurnstile",
+              "selector": "//div[contains(@class, 'v-turnstile') and @data-callback]",
+              "id": "0f73dc0d-9da6-4d12-81ab-4c92f4a031b6"
+            }
+          ],
+          "id": "ec71ca75-31f8-42f7-80ab-c7665d654b01"
+        },
+        {
           "_comment": "PeopleFinders swapped reCAPTCHA for an explicitly rendered Cloudflare Turnstile on 2026-10-14. It has no data-sitekey for solveCaptcha and completes on its own, so wait for its token inside v-out-out-form.",
           "actionType": "expectation",
           "expectations": [
@@ -243,6 +281,37 @@
             }
           ],
           "id": "3a6a98ff-0ad6-4d0e-9537-a0844ced4598"
+        },
+        {
+          "actionType": "executeScript",
+          "_comment": "If Turnstile gives no token within 3s (most Android opt-outs on the VPN), arm it for the solve below. On Android it also makes turnstile.getResponse fall back to the hidden input's token, which the form's validate() otherwise finds empty on some attempts and then never submits.",
+          "script": "// Arms peoplefinders.com's Turnstile widget for getCaptchaInfo and solveCaptcha\n// when it gives no token by itself, which is most Android opt-outs on the VPN.\n// On desktop it first waits up to WAIT_MS for the widget's own token, and where\n// that arrives nothing changes and the condition that follows does not solve.\n// On Android it checks once and does not wait, since timers can stall in its\n// background WebView. iOS is left alone, as on kidslivesafe.com.\n//\n// The site renders Turnstile explicitly from a Vue component (.v-turnstile), so\n// the container has neither the data-sitekey nor the data-callback solveCaptcha\n// needs, and the form reads the token only from the component's own callback\n// (setKey), never from the hidden input. Before submitting, the form's validate()\n// re-reads the token with turnstile.getResponse(widget), which is empty when the\n// widget itself never completed, and would clear the solved one. Arming finds\n// that component through the page's Vue apps, copies its site key onto the\n// container, routes turnstile.getResponse to the solved token, and points\n// data-callback at a function that hands the token to setKey and writes it into\n// the input's value attribute, which the Turnstile check reads. Both run\n// from a script element because executeScript runs in an isolated world on\n// macOS and iOS, where the page's Vue apps are not reachable.\n// iPadOS reports a Mac user agent, so a Mac with a touchscreen is an iPad.\nconst IOS =\n  /iPhone|iPad/.test(navigator.userAgent) ||\n  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);\nconst ANDROID = /Android/.test(navigator.userAgent);\nconst WAIT_MS = ANDROID ? 0 : 3000;\n\n// On Android, turnstile.getResponse() can return nothing at the Submit click while\n// the hidden input holds the widget's unexpired token, and validate() then stops the\n// submit without an error. Falling back to the input's token lets the form submit.\n// It runs on every Android attempt, before the arming below, so the solved token\n// still takes precedence when the widget is armed.\nfunction installInputFallback() {\n  const script = root.createElement(\"script\");\n  script.textContent = `(() => {\n    const t = window.turnstile;\n    if (!t || t.__pirInputFallback || typeof t.getResponse !== \"function\") return;\n    const getResponse = t.getResponse;\n    t.getResponse = function () {\n      const token = getResponse.apply(this, arguments);\n      if (token) return token;\n      const el = document.querySelector(\".v-turnstile input[name='cf-turnstile-response']\");\n      return (el && el.value) || token;\n    };\n    t.__pirInputFallback = true;\n  })();`;\n  (root.head || root.documentElement).appendChild(script);\n  script.remove();\n}\n\nreturn (async () => {\n  if (IOS) return;\n  const container = root.querySelector(\".v-turnstile\");\n  const input =\n    container && container.querySelector(\"input[name='cf-turnstile-response']\");\n  if (!input) return;\n  if (ANDROID) installInputFallback();\n  for (let waited = 0; !input.value && waited < WAIT_MS; waited += 500) {\n    await new Promise((resolve) => setTimeout(resolve, 500));\n  }\n  if (input.value) return;\n\n  const script = root.createElement(\"script\");\n  script.textContent = `(() => {\n    const find = () => {\n      const seen = new Set();\n      let hit = null;\n      const walk = (vn) => {\n        if (!vn || hit || seen.has(vn)) return;\n        seen.add(vn);\n        const c = vn.component;\n        if (c) {\n          if (c.proxy && typeof c.proxy.setKey === \"function\" && c.proxy.$refs && c.proxy.$refs.turnstile) { hit = c.proxy; return; }\n          walk(c.subTree);\n        }\n        if (vn.suspense) walk(vn.suspense.activeBranch);\n        if (Array.isArray(vn.children)) vn.children.forEach((x) => x && typeof x === \"object\" && walk(x));\n        if (vn.dynamicChildren) vn.dynamicChildren.forEach(walk);\n      };\n      document.querySelectorAll(\"*\").forEach((e) => { if (e._vnode) walk(e._vnode); });\n      return hit;\n    };\n    const widget = find();\n    if (!widget || !widget.apiKeys || !widget.apiKeys.cloudflareTurnstileSiteKey) return;\n    const t = window.turnstile;\n    if (t && !t.__pirPatched) {\n      const getResponse = t.getResponse;\n      t.getResponse = function () { return window.__pirTurnstileToken || getResponse.apply(this, arguments); };\n      const reset = t.reset;\n      t.reset = function () { window.__pirTurnstileToken = null; return reset.apply(this, arguments); };\n      t.__pirPatched = true;\n    }\n    window.pirPeopleFindersTurnstile = (token) => {\n      window.__pirTurnstileToken = token;\n      const w = find() || widget;\n      w.setKey(token);\n      const el = document.querySelector(\".v-turnstile input[name='cf-turnstile-response']\");\n      if (el) el.setAttribute(\"value\", token);\n    };\n    const box = widget.$refs.turnstile;\n    box.setAttribute(\"data-sitekey\", widget.apiKeys.cloudflareTurnstileSiteKey);\n    box.setAttribute(\"data-callback\", \"pirPeopleFindersTurnstile\");\n  })();`;\n  (root.head || root.documentElement).appendChild(script);\n  script.remove();\n})();\n",
+          "id": "a9da4fe6-f211-4735-964b-3825cc5554e1"
+        },
+        {
+          "actionType": "condition",
+          "expectations": [
+            {
+              "type": "element",
+              "selector": "//div[contains(@class, 'v-turnstile') and @data-callback]",
+              "failSilently": true
+            }
+          ],
+          "actions": [
+            {
+              "actionType": "getCaptchaInfo",
+              "captchaType": "cloudFlareTurnstile",
+              "selector": "//div[contains(@class, 'v-turnstile') and @data-callback]",
+              "id": "16348d01-4180-4c73-9afa-27b29c633f95"
+            },
+            {
+              "actionType": "solveCaptcha",
+              "captchaType": "cloudFlareTurnstile",
+              "selector": "//div[contains(@class, 'v-turnstile') and @data-callback]",
+              "id": "e0ae69ab-ddf9-4aa2-9c8d-0839b2d3ea23"
+            }
+          ],
+          "id": "305cf957-3249-4e53-ad0c-cb7345b69b07"
         },
         {
           "_comment": "PeopleFinders swapped reCAPTCHA for an explicitly rendered Cloudflare Turnstile on 2026-10-14. It has no data-sitekey for solveCaptcha and completes on its own, so wait for its token inside v-out-out-record-removal-form.",

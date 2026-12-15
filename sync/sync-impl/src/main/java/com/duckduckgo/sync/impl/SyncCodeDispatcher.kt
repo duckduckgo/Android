@@ -18,15 +18,14 @@ package com.duckduckgo.sync.impl
 
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.pixels.SyncPixels.PeerKind
+import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupCancellationReason
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupPath
 import com.duckduckgo.sync.impl.pixels.SyncPixels.SetupRole
 import com.duckduckgo.sync.impl.pixels.SyncPixels.TimeoutStage
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Routes a pasted/scanned sync code to either the v1 stack or the v2 exchange protocol, gated by
- * [SyncFeature.canUseV2ConnectFlow]. With the flag off, [route] behaves identically to
- * [SyncAccountRepository.parseSyncAuthCode]; v2 work is exposed via [RouteDecision.V2InProgress].
+ * Routes a pasted/scanned sync code to either the v1 stack or the v2 exchange protocol.
  */
 interface SyncCodeDispatcher {
 
@@ -77,7 +76,7 @@ interface SyncCodeDispatcher {
 }
 
 sealed interface RouteDecision {
-    /** Caller MUST process [authCode] as it would have today — no behaviour change from FF off. */
+    /** Caller MUST process [authCode] through the v1 stack. */
     data class Legacy(val authCode: SyncAuthCode) : RouteDecision
 
     /**
@@ -204,5 +203,10 @@ sealed interface DispatchOutcome {
          * `reason=session_timeout` by user-facing stage.
          */
         val timeoutStage: TimeoutStage? = null,
+        /**
+         * Classifies this outcome as a cancellation in the Sync setup wide event.
+         * When null, telemetry falls back to [code] to distinguish cancellation from failure.
+         */
+        val cancellationReason: SetupCancellationReason? = null,
     ) : DispatchOutcome
 }

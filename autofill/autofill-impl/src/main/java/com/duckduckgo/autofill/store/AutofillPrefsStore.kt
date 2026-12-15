@@ -42,6 +42,7 @@ interface AutofillPrefsStore {
     var timestampUserLastPromptedToDisableAutofill: Long?
     var domainTargetDatasetVersion: Long
     var inBrowserImportPromoShownCount: Int
+    var inBrowserImportPromoLastShownTimestamp: Long?
     var dataLastAutofilledDate: String?
 
     /**
@@ -155,6 +156,16 @@ class RealAutofillPrefsStore(
             }
         }
 
+    override var inBrowserImportPromoLastShownTimestamp: Long?
+        get() {
+            val timestamp = prefs.getLong(BROWSER_IMPORT_PROMO_LAST_SHOWN_TIMESTAMP, -1)
+            if (timestamp == -1L) {
+                return null
+            }
+            return timestamp
+        }
+        set(value) = prefs.edit { putLong(BROWSER_IMPORT_PROMO_LAST_SHOWN_TIMESTAMP, value ?: -1) }
+
     /**
      * Returns if Autofill was enabled by default. Note, this is not necessarily the same as the current state of Autofill.
      */
@@ -213,6 +224,7 @@ class RealAutofillPrefsStore(
         const val HAS_DECLINED_IN_BROWSER_IMPORT_PASSWORDS_PROMO = "autofill_declined_in_browser_import_passwords_promo"
         const val HAS_DECLINED_PASSWORD_MANAGEMENT_IMPORT_PASSWORDS_PROMO = "autofill_dismissed_import_passwords_promo"
         const val BROWSER_IMPORT_PROMO_SHOWN_COUNT = "autofill_in_browser_import_promo_shown_count"
+        const val BROWSER_IMPORT_PROMO_LAST_SHOWN_TIMESTAMP = "autofill_in_browser_import_promo_last_shown_timestamp"
         const val HAS_DISMISSED_MAIN_APP_SETTINGS_PROMO = "autofill_dismissed_main_app_settings_import_passwords_promo"
         const val TIMESTAMP_WHEN_USER_LAST_PROMPTED_TO_DISABLE_AUTOFILL = "timestamp_when_user_last_prompted_to_disable_autofill"
         const val AUTOFILL_DECLINE_COUNT = "autofill_decline_count"

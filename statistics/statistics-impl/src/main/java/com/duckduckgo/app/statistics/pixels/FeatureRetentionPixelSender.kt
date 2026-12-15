@@ -29,6 +29,7 @@ import com.duckduckgo.common.utils.extensions.toSanitizedLanguageTag
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -37,6 +38,7 @@ import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 @ContributesIntoSet(AppScope::class)
+@SingleIn(AppScope::class)
 class FeatureRetentionPixelSender @Inject constructor(
     private val context: Context,
     private val pixel: Pixel,
@@ -45,6 +47,8 @@ class FeatureRetentionPixelSender @Inject constructor(
     private val plugins: PluginPoint<BrowserFeatureStateReporterPlugin>,
     private val appBuildConfig: AppBuildConfig,
 ) : AtbLifecyclePlugin {
+
+    private val dailyPixelLock = Any()
 
     private val preferences: SharedPreferences by lazy { context.getSharedPreferences(PIXELS_PREF_FILE, Context.MODE_PRIVATE) }
 
@@ -63,8 +67,7 @@ class FeatureRetentionPixelSender @Inject constructor(
     private fun tryToFireDailyPixel(
         pixelName: String,
     ) {
-        val now = getUtcIsoLocalDate()
-        val timestamp = preferences.getString(pixelName.appendTimestampSuffix(), null)
+        if (sentToday(pixelName)) return
 
         val parameters = mutableMapOf<String, String>()
         plugins.getPlugins().forEach { plugin ->
@@ -73,11 +76,22 @@ class FeatureRetentionPixelSender @Inject constructor(
 
         parameters[LOCALE] = getLocale()
 
-        // check if pixel was already sent in the current day
-        if (timestamp == null || now > timestamp) {
-            pixel.fire(pixelName, parameters, emptyMap())
-                .also { preferences.edit { putString(pixelName.appendTimestampSuffix(), now) } }
-        }
+        // Claim only once the parameters are built, so a plugin that throws doesn't use up the day.
+        if (!claimToday(pixelName)) return
+        pixel.fire(pixelName, parameters, emptyMap())
+    }
+
+    private fun sentToday(pixelName: String): Boolean {
+        val timestamp = preferences.getString(pixelName.appendTimestampSuffix(), null) ?: return false
+        return getUtcIsoLocalDate() <= timestamp
+    }
+
+    private fun claimToday(pixelName: String): Boolean = synchronized(dailyPixelLock) {
+        val now = getUtcIsoLocalDate()
+        val timestamp = preferences.getString(pixelName.appendTimestampSuffix(), null)
+        if (timestamp != null && now <= timestamp) return false
+        preferences.edit { putString(pixelName.appendTimestampSuffix(), now) }
+        return true
     }
 
     private fun getUtcIsoLocalDate(): String {

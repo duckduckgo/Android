@@ -107,8 +107,8 @@ class NativeInputFooterDockLayout @JvmOverloads constructor(
     ): Int = footerFirstChildDrawingOrder(childCount, drawingPosition)
 
     /**
-     * Sets the footer margins so it spans exactly the card's visible width and overlaps its visible
-     * bottom edge by [footerOverlap]. Reads the first measure pass, so siblings beside the card (fire
+     * Sets the footer margins so it spans exactly the card's visible width, overlaps its visible
+     * bottom edge by [footerOverlap], and leaves below itself the gap the card leaves below its surface. Reads the first measure pass, so siblings beside the card (fire
      * icon, inline nav buttons) and compat shadow padding are all accounted for.
      */
     private fun alignFooterToInputCard(): Boolean {
@@ -118,12 +118,17 @@ class NativeInputFooterDockLayout @JvmOverloads constructor(
 
         val start = card.offsetWithin(this, Edge.START) + card.paddingStart
         val end = card.offsetWithin(this, Edge.END) + card.paddingEnd
-        val top = -(card.offsetWithin(this, Edge.BOTTOM) + card.paddingBottom + footerOverlap)
-        if (params.marginStart == start && params.marginEnd == end && params.topMargin == top) return false
+        val gapBelowCard = card.offsetWithin(this, Edge.BOTTOM) + card.paddingBottom
+        val top = -(gapBelowCard + footerOverlap)
+        if (params.marginStart == start && params.marginEnd == end && params.topMargin == top && params.bottomMargin == gapBelowCard) {
+            return false
+        }
 
         params.marginStart = start
         params.marginEnd = end
         params.topMargin = top
+        // The footer takes over the card's place at the dock's bottom, so it keeps the gap the card had there.
+        params.bottomMargin = gapBelowCard
         // Start/end margins only reach leftMargin/rightMargin through resolution, which the footer's own
         // measure pass already ran before these values were set.
         params.resolveLayoutDirection(layoutDirection)

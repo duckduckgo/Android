@@ -36,6 +36,21 @@
         app:typography="body1"
         tools:text="Text label" />
 
+    <com.duckduckgo.common.ui.view.text.DaxTextView
+        android:id="@+id/trailingText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="@dimen/keyline_2"
+        android:ellipsize="end"
+        android:importantForAccessibility="no"
+        android:maxLines="1"
+        android:visibility="gone"
+        app:textType="secondary"
+        app:typography="body1"
+        tools:text="English"
+        tools:visibility="visible" />
+
     <View
         android:id="@+id/dotIndicator"
         android:layout_width="8dp"
@@ -43,6 +58,24 @@
         android:layout_gravity="center_vertical"
         android:background="@drawable/ic_dot_indicator"
         android:visibility="gone"
+        tools:visibility="visible" />
+
+    <com.duckduckgo.common.ui.view.text.DaxTextView
+        android:id="@+id/countBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:layout_marginStart="@dimen/keyline_2"
+        android:background="@drawable/background_menu_item_count_badge"
+        android:gravity="center"
+        android:minWidth="@dimen/rebrandPillMinHeight"
+        android:minHeight="@dimen/rebrandPillMinHeight"
+        android:paddingHorizontal="@dimen/keyline_1"
+        android:paddingBottom="0.5dp"
+        android:textColor="?attr/daxColorAccentContentPrimary"
+        android:visibility="gone"
+        app:typography="caption"
+        tools:text="2"
         tools:visibility="visible" />
 
 </merge>

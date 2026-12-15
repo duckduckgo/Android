@@ -108,6 +108,7 @@ class NativeInputFooterDockLayoutTest {
         assertEquals(cardVisibleLeft, footer.left)
         assertEquals(cardVisibleRight, footer.right)
         assertEquals(cardVisibleBottom - overlap, footer.top)
+        assertEquals(card.paddingBottom + PADDING_PX, hierarchy.dock.height - footer.bottom)
     }
 
     private fun footerOf(view: View): NativeInputFooter = object : NativeInputFooter {

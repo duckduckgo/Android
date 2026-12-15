@@ -83,6 +83,7 @@
         <item name="daxButtonGhostDestructive">@style/Widget.DuckDuckGo.DaxButton.DestructiveGhost</item>
         <item name="daxButtonGhostAlt">@style/Widget.DuckDuckGo.DaxButton.DestructiveGhostAlt</item>
         <item name="daxButtonBrand">@style/Widget.DuckDuckGo.DaxButton.Rebrand.Brand</item>
+        <item name="daxRmfCardButtonTheme">@null</item>
         <item name="daxButtonSmallHeight">@dimen/buttonSmallHeight</item>
         <item name="daxButtonLargeHeight">@dimen/buttonLargeHeight</item>
         <item name="daxButtonSmallSidePadding">@dimen/buttonSmallSidePadding</item>
@@ -604,6 +605,11 @@
     <style name="ShapeAppearance.DuckDuckGo.LargeComponent" parent="ShapeAppearance.MaterialComponents.LargeComponent">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">@dimen/largeShapeCornerRadius</item>
+    </style>
+
+    <style name="ShapeAppearance.DuckDuckGo.Menu" parent="ShapeAppearance.MaterialComponents">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">?attr/daxMenuRadius</item>
     </style>
 
     <style name="TabSwitcher.Widget.Toolbar" parent="Widget.DuckDuckGo.ToolbarTheme">

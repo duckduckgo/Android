@@ -19,6 +19,7 @@ package com.duckduckgo.pir.impl.common
 import com.duckduckgo.common.utils.CurrentTimeProvider
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.pir.impl.PirRemoteFeatures
 import com.duckduckgo.pir.impl.common.PirJob.RunType
 import com.duckduckgo.pir.impl.common.PirRunStateHandler.PirRunState
 import com.duckduckgo.pir.impl.common.PirRunStateHandler.PirRunState.BrokerOptOutActionSucceeded
@@ -52,6 +53,7 @@ import com.duckduckgo.pir.impl.models.ExtractedProfile
 import com.duckduckgo.pir.impl.models.scheduling.JobRecord.OptOutJobRecord
 import com.duckduckgo.pir.impl.pixels.PirPixelSender
 import com.duckduckgo.pir.impl.pixels.PirStage
+import com.duckduckgo.pir.impl.scan.PirScanScheduler
 import com.duckduckgo.pir.impl.scheduling.JobRecordUpdater
 import com.duckduckgo.pir.impl.scripts.models.BrokerAction
 import com.duckduckgo.pir.impl.scripts.models.PirSuccessResponse
@@ -71,6 +73,7 @@ import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Named
+import kotlin.time.Duration
 
 interface PirRunStateHandler {
     suspend fun handleState(pirRunState: PirRunState)
@@ -81,6 +84,7 @@ interface PirRunStateHandler {
         data class BrokerScanStarted(
             override val broker: Broker,
             val eventTimeInMillis: Long,
+            val isFreeScan: Boolean,
         ) : PirRunState(broker)
 
         data class BrokerScanSuccess(
@@ -129,6 +133,7 @@ interface PirRunStateHandler {
             val durationMs: Long,
             val currentActionAttemptCount: Int,
             val generatedEmail: String? = null,
+            val emailExpiry: Duration? = null,
         ) : PirRunState(broker)
 
         data class BrokerRecordEmailConfirmationStarted(
@@ -296,6 +301,8 @@ class RealPirRunStateHandler @Inject constructor(
     private val pirSchedulingRepository: PirSchedulingRepository,
     private val currentTimeProvider: CurrentTimeProvider,
     @Named("pir") private val moshi: Moshi,
+    private val pirScanScheduler: PirScanScheduler,
+    private val pirRemoteFeatures: PirRemoteFeatures,
 ) : PirRunStateHandler {
     private val pirSuccessAdapter by lazy { moshi.adapter(PirSuccessResponse::class.java) }
 
@@ -478,7 +485,7 @@ class RealPirRunStateHandler @Inject constructor(
     }
 
     private suspend fun handleBrokerScanStarted(state: BrokerScanStarted) {
-        pixelSender.reportScanStarted(brokerUrl = state.broker.url)
+        pixelSender.reportScanStarted(brokerUrl = state.broker.url, isFreeScan = state.isFreeScan)
         eventsRepository.saveBrokerScanLog(
             PirBrokerScanLog(
                 eventTimeInMillis = state.eventTimeInMillis,
@@ -647,6 +654,9 @@ class RealPirRunStateHandler @Inject constructor(
             email = email,
             attemptId = pirRunState.attemptId,
         )
+        if (pirRunState.emailExpiry != null && pirRemoteFeatures.emailConfirmationFollowUps().isEnabled()) {
+            pirScanScheduler.scheduleEmailConfirmationFollowUps(pirRunState.extractedProfile.dbId, pirRunState.emailExpiry)
+        }
         pixelSender.reportStagePendingEmailConfirmation(
             brokerUrl = pirRunState.broker.url,
             brokerVersion = pirRunState.broker.version,
@@ -695,7 +705,7 @@ class RealPirRunStateHandler @Inject constructor(
                          * - We store the new extracted profiles (if profile query is not deprecated) and refresh the ones we already have.
                          * - Update the corresponding ScanJobRecord
                          * For every stored extractedProfile that reappears in the results and whose opt-out was previously
-                         * REMOVED, we revert it back to REQUESTED and report a reappearance pixel.
+                         * REMOVED, we revert it back to NOT_EXECUTED so the opt-out runs again, and report a reappearance pixel.
                          * For every stored extractedProfile marked REMOVED although a profile with the same identifier was
                          * found, we report a pixel: other platforms match on the identifier alone and would have kept it.
                          */

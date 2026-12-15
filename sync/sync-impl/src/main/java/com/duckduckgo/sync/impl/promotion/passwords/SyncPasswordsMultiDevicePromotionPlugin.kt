@@ -17,9 +17,9 @@
 package com.duckduckgo.sync.impl.promotion.passwords
 
 import android.content.Context
-import android.util.AttributeSet
 import android.view.View
 import android.widget.FrameLayout
+import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.findViewTreeLifecycleOwner
@@ -33,6 +33,7 @@ import com.duckduckgo.autofill.api.promotion.PasswordsScreenPromotionPlugin.Comp
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.codegen.annotations.PriorityKey
+import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.ViewViewModelFactory
@@ -40,6 +41,7 @@ import com.duckduckgo.di.android.support.AndroidSupportInjection
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.di.scopes.ViewScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
+import com.duckduckgo.sync.api.SyncActivityStartSyncFlow
 import com.duckduckgo.sync.impl.ConnectedDevicesRepository
 import com.duckduckgo.sync.impl.databinding.ViewSyncPasswordsMultiDevicePromotionBinding
 import com.duckduckgo.sync.impl.pixels.SyncPixelName
@@ -52,8 +54,6 @@ import com.duckduckgo.sync.impl.promotion.passwords.SyncPasswordsMultiDeviceProm
 import com.duckduckgo.sync.impl.promotion.passwords.SyncPasswordsMultiDevicePromotionViewModel.Command.DismissPromotion
 import com.duckduckgo.sync.impl.promotion.passwords.SyncPasswordsMultiDevicePromotionViewModel.Command.LaunchGetDesktopApp
 import com.duckduckgo.sync.impl.promotion.passwords.SyncPasswordsMultiDevicePromotionViewModel.Command.LaunchSyncSettings
-import com.duckduckgo.sync.impl.ui.SyncLaunchSource
-import com.duckduckgo.sync.impl.ui.dashboard.SyncActivityStartSyncFlow
 import dev.zacsweers.metro.ContributesIntoMap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -68,11 +68,12 @@ import javax.inject.Inject
 @PriorityKey(PRIORITY_KEY_SYNC_MULTI_DEVICE_PROMO)
 class SyncPasswordsMultiDevicePromotionPlugin @Inject constructor(
     private val promotion: SyncPasswordsMultiDevicePromotion,
+    private val brandDesign: AppBrandDesignUpdateToggles,
 ) : PasswordsScreenPromotionPlugin {
 
     override suspend fun getView(context: Context, numberSavedPasswords: Int): View? {
         return if (promotion.canShowPromotion(numberSavedPasswords)) {
-            SyncPasswordsMultiDevicePromotionView(context)
+            SyncPasswordsMultiDevicePromotionView(context, brandDesign.miniMessage().isEnabled())
         } else {
             null
         }
@@ -80,11 +81,10 @@ class SyncPasswordsMultiDevicePromotionPlugin @Inject constructor(
 }
 
 @InjectWith(ViewScope::class)
-class SyncPasswordsMultiDevicePromotionView @JvmOverloads constructor(
+class SyncPasswordsMultiDevicePromotionView(
     context: Context,
-    attrs: AttributeSet? = null,
-    defStyle: Int = 0,
-) : FrameLayout(context, attrs, defStyle) {
+    useMiniMessage: Boolean,
+) : FrameLayout(context) {
 
     @Inject
     lateinit var viewModelFactory: ViewViewModelFactory
@@ -104,10 +104,24 @@ class SyncPasswordsMultiDevicePromotionView @JvmOverloads constructor(
     private var job: ConflatedJob = ConflatedJob()
 
     init {
-        binding.promoMessage.apply {
-            onPrimaryButtonClicked { viewModel.syncPasswords() }
-            onSecondaryButtonClicked { viewModel.getDesktopApp() }
-            onCloseButtonClicked { viewModel.dismissPromotion() }
+        val connect = { viewModel.syncPasswords() }
+        val getApp = { viewModel.getDesktopApp() }
+        val dismiss = { viewModel.dismissPromotion() }
+
+        if (useMiniMessage) {
+            binding.promoMessage.isVisible = false
+            binding.miniMessage.apply {
+                isVisible = true
+                onPrimaryButtonClicked(connect)
+                onSecondaryButtonClicked(getApp)
+                onCloseButtonClicked(dismiss)
+            }
+        } else {
+            binding.promoMessage.apply {
+                onPrimaryButtonClicked(connect)
+                onSecondaryButtonClicked(getApp)
+                onCloseButtonClicked(dismiss)
+            }
         }
     }
 
@@ -136,7 +150,10 @@ class SyncPasswordsMultiDevicePromotionView @JvmOverloads constructor(
     }
 
     private fun launchSyncSettings() {
-        globalActivityStarter.start(context, SyncActivityStartSyncFlow(source = SyncLaunchSource.PromotionPasswordsMultiDevice))
+        globalActivityStarter.start(
+            context,
+            SyncActivityStartSyncFlow(source = "promotion_passwords_multi_device"),
+        )
     }
 
     private suspend fun launchGetDesktopApp() {

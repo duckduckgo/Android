@@ -17,6 +17,7 @@
 package com.duckduckgo.downloads.impl
 
 import androidx.annotation.WorkerThread
+import com.duckduckgo.common.utils.extensions.takeIfValidHeaderValue
 import com.duckduckgo.common.utils.formatters.time.DatabaseDateFormatter
 import com.duckduckgo.downloads.api.DownloadFailReason.ConnectionRefused
 import com.duckduckgo.downloads.api.DownloadFailReason.Other
@@ -53,6 +54,7 @@ class UrlFileDownloader @Inject constructor(
         val call = downloadFileService.downloadFile(
             urlString = url,
             cookie = cookieManagerWrapper.getCookie(url, pendingFileDownload.browserMode).handleNull(),
+            userAgent = pendingFileDownload.userAgent?.takeIfValidHeaderValue(),
         )
         val downloadId = Random.nextLong()
         urlFileDownloadCallManager.add(downloadId, call)

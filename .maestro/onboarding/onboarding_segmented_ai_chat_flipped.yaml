@@ -1,0 +1,51 @@
+appId: com.duckduckgo.mobile.android
+name: "Onboarding: segmented AI Chat path, changed choices applied"
+tags:
+  - onboardingTest
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow:
+          file: steps/start_segmented.yaml
+          env:
+            OPTION: AiChat
+      - runFlow: steps/default_browser_prompt.yaml
+      - runFlow:
+          file: steps/pick_model.yaml
+          env:
+            INDEX: 1
+      - assertVisible:
+          id: "togglePositionTitle"
+      - tapOn: "Not Now"
+      - runFlow: steps/widget_not_now.yaml
+      - runFlow: steps/skip_password_import.yaml
+      - runFlow:
+          file: steps/address_bar.yaml
+          env:
+            POSITION: bottom
+      - assertVisible:
+          id: "inputScreenPreviewTitle"
+      - tapOn:
+          id: "inputText"
+      - inputText: "Name three ducks"
+      - tapOn:
+          id: "inputModeDemoActionIcon"
+      - extendedWaitUntil:
+          visible: "Name three ducks"
+          timeout: 30000
+      - extendedWaitUntil:
+          visible: ".*${output.modelMatcher}.*"
+          timeout: 30000
+      - runFlow: steps/finish_duck_ai_demo.yaml
+      - runFlow:
+          file: steps/assert_address_bar_position.yaml
+          env:
+            POSITION: bottom
+      - runFlow:
+          file: steps/assert_duck_ai_settings.yaml
+          env:
+            ENABLED: true
+            TOGGLE_POSITION: "Last Used"
