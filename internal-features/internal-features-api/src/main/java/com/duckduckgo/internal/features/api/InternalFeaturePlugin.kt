@@ -47,6 +47,8 @@ interface InternalFeaturePlugin {
         const val ADS_SETTINGS_PRIO_KEY = 800
         const val CRASH_ANR_SETTINGS_PRIO_KEY = 900
         const val DUCK_AI_SETTINGS_PRIO_KEY = 950
+
+        /** Position of the on-device (local) models screen in the internal settings list, right after Duck.ai. */
         const val LOCAL_MODELS_SETTINGS_PRIO_KEY = 960
         const val WEB_VIEW_DEV_SETTINGS_PRIO_KEY = 1_000
         const val SAVED_SITES_SETTINGS_PRIO_KEY = 1_100
