@@ -112,7 +112,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenExistingTabIsInCurrentModeThenItIsSelectedWithoutModeSwitch() {
+    fun `when existing tab is in current mode then it is selected without mode switch`() {
         givenTabIn(REGULAR)
         givenTabStillExists(true)
 
@@ -124,7 +124,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenExistingTabIsInOtherModeThenModeSwitchesAndIntentWaitsForTheRecreatedBrowser() {
+    fun `when existing tab is in other mode then mode switches and intent waits for the recreated browser`() {
         givenTabIn(FIRE)
         whenever(viewModel.switchToMode(FIRE, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(true)
 
@@ -139,7 +139,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenExistingTabWasDeletedBeforeTheIntentIsHandledThenItsUrlOpensInANewTab() {
+    fun `when existing tab was deleted before the intent is handled then its URL opens in a new tab`() {
         givenTabIn(REGULAR)
         givenTabStillExists(false)
         givenFirstFrameHeldForIntent()
@@ -152,7 +152,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenNoModeHasTheExistingTabThenNothingOpensAndIntentIsHandled() {
+    fun `when no mode has the existing tab then nothing opens and intent is handled`() {
         givenTabIn(null)
         givenFirstFrameHeldForIntent()
 
@@ -167,7 +167,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenExistingTabIsInAnUnavailableModeThenNothingOpensAndIntentIsHandled() {
+    fun `when existing tab is in an unavailable mode then nothing opens and intent is handled`() {
         givenTabIn(FIRE)
         whenever(viewModel.switchToMode(FIRE, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(false)
 
@@ -178,7 +178,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenNewTabTargetsOtherModeThenModeSwitchesBeforeTheTabOpens() {
+    fun `when new tab targets other mode then mode switches before the tab opens`() {
         browser.currentBrowserMode = FIRE
         whenever(viewModel.switchToMode(REGULAR, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(true)
 
@@ -189,7 +189,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenNewTabTargetsCurrentModeThenTabOpensWithoutModeSwitch() {
+    fun `when new tab targets current mode then tab opens without mode switch`() {
         launch(nav.openInNewTab(host, URL, mode = REGULAR))
 
         verify(viewModel, never()).switchToMode(any(), any())
@@ -197,7 +197,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenNewTabTargetsAnUnavailableModeThenNoTabOpensAndIntentIsHandled() {
+    fun `when new tab targets an unavailable mode then no tab opens and intent is handled`() {
         whenever(viewModel.switchToMode(FIRE, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(false)
         givenFirstFrameHeldForIntent()
 
@@ -210,7 +210,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenNewTabHasNoTargetModeThenTabOpensInCurrentMode() {
+    fun `when new tab has no target mode then tab opens in current mode`() {
         browser.currentBrowserMode = FIRE
 
         launch(nav.openInNewTab(host, URL))
@@ -220,7 +220,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenRegularModeIsRequiredAndSwitchIsRejectedThenIntentStillRunsInCurrentMode() {
+    fun `when Regular mode is required and switch is rejected then intent still runs in current mode`() {
         browser.currentBrowserMode = FIRE
         whenever(viewModel.switchToMode(REGULAR, BrowserModeSwitchSource.EXTERNAL_LAUNCH)).thenReturn(false)
 
@@ -230,19 +230,19 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenRestartedBeforeAnExistingRegularTabIsOpenedThenItsUrlOpensAfterTheRestart() {
+    fun `when restarted before an existing Regular tab is opened then its URL opens after the restart`() {
         givenTabIn(REGULAR)
 
         assertEquals(URL, BrowserActivity.restartQuery(openExistingTab()))
     }
 
     @Test
-    fun whenRestartedBeforeANewRegularTabIsOpenedThenItsUrlOpensAfterTheRestart() {
+    fun `when restarted before a new Regular tab is opened then its URL opens after the restart`() {
         assertEquals(URL, BrowserActivity.restartQuery(nav.openInNewTab(host, URL, mode = REGULAR)))
     }
 
     @Test
-    fun whenRestartedBeforeAFireTabIsOpenedThenNothingOpensAfterTheRestart() {
+    fun `when restarted before a Fire tab is opened then nothing opens after the restart`() {
         givenTabIn(FIRE)
 
         assertNull(BrowserActivity.restartQuery(openExistingTab()))
@@ -250,7 +250,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenReplayedIntentTargetsAModeThatIsRejectedThenNoTabOpensAndIntentIsHandled() {
+    fun `when replayed intent targets a mode that is rejected then no tab opens and intent is handled`() {
         val intent = nav.openInNewTab(host, URL, mode = FIRE)
         whenever(viewModel.switchToMode(FIRE, BrowserModeSwitchSource.OPEN_TAB)).thenReturn(false)
 
@@ -261,7 +261,7 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun whenReplayedIntentRequiresRegularModeAndSwitchIsRejectedThenIntentStillRunsInCurrentMode() {
+    fun `when replayed intent requires Regular mode and switch is rejected then intent still runs in current mode`() {
         browser.currentBrowserMode = FIRE
         val intent = BrowserActivity.intent(host, ExternalUrl, queryExtra = URL, interstitialScreen = true)
         whenever(viewModel.switchToMode(REGULAR, BrowserModeSwitchSource.EXTERNAL_LAUNCH)).thenReturn(false)

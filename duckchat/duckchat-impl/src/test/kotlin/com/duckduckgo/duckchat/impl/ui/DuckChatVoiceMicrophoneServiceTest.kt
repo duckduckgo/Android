@@ -61,7 +61,7 @@ class DuckChatVoiceMicrophoneServiceTest {
     }
 
     @Test
-    fun whenStartedForATabThenTheNotificationGainsOpenChatOnceItsIntentIsBuilt() {
+    fun `when started for a tab then the notification gains open chat once its intent is built`() {
         service.onStartCommand(startIntent(), 0, 1)
 
         assertEquals(listOf(endSession), shadowOf(service).lastForegroundNotification.actionTitles())
@@ -73,7 +73,7 @@ class DuckChatVoiceMicrophoneServiceTest {
     }
 
     @Test
-    fun whenDestroyedBeforeTheOpenChatIntentIsBuiltThenTheNotificationIsNotPostedAgain() {
+    fun `when destroyed before the open chat intent is built then the notification is not posted again`() {
         service.onStartCommand(startIntent(), 0, 1)
 
         service.onDestroy()
@@ -83,7 +83,7 @@ class DuckChatVoiceMicrophoneServiceTest {
     }
 
     @Test
-    fun whenStartedWithoutATabThenNoOpenChatUpdateIsPosted() {
+    fun `when started without a tab then no open chat update is posted`() {
         service.onStartCommand(Intent(), 0, 1)
         coroutineRule.testScope.testScheduler.advanceUntilIdle()
 
