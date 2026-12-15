@@ -23,7 +23,6 @@ import androidx.browser.customtabs.CustomTabsService
 import androidx.browser.customtabs.CustomTabsSessionToken
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.di.android.AndroidInjection
-import com.duckduckgo.di.android.HasInjector
 import com.duckduckgo.di.scopes.ServiceScope
 import logcat.logcat
 import javax.inject.Inject
@@ -36,10 +35,7 @@ class DuckDuckGoCustomTabService : CustomTabsService() {
 
     override fun onCreate() {
         super.onCreate()
-        // The system starts the process with the base Application, not ours, while it is running a backup or restore.
-        if (application is HasInjector) {
-            AndroidInjection.inject(this)
-        }
+        AndroidInjection.inject(this)
     }
 
     override fun warmup(flags: Long): Boolean {
@@ -48,7 +44,6 @@ class DuckDuckGoCustomTabService : CustomTabsService() {
     }
 
     override fun newSession(sessionToken: CustomTabsSessionToken): Boolean {
-        if (!::sessionRegistry.isInitialized) return false
         val uid = Binder.getCallingUid()
         val packageName = packageManager.getPackagesForUid(uid)?.singleOrNull()
         logcat { "newSession called with sessionToken=$sessionToken; uid=$uid and packageName=$packageName" }
@@ -60,9 +55,7 @@ class DuckDuckGoCustomTabService : CustomTabsService() {
 
     override fun cleanUpSession(sessionToken: CustomTabsSessionToken): Boolean {
         logcat { "cleanUpSession called with sessionToken=$sessionToken" }
-        if (::sessionRegistry.isInitialized) {
-            sessionRegistry.clearSession(sessionToken)
-        }
+        sessionRegistry.clearSession(sessionToken)
         return super.cleanUpSession(sessionToken)
     }
 

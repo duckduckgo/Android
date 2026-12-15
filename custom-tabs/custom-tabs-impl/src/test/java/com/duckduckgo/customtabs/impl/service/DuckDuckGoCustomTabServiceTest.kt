@@ -20,6 +20,7 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import android.os.IBinder
+import android.os.Process
 import android.support.customtabs.ICustomTabsCallback
 import android.support.customtabs.ICustomTabsService
 import androidx.browser.customtabs.CustomTabsService
@@ -30,7 +31,6 @@ import com.duckduckgo.di.android.AndroidInjector
 import com.duckduckgo.di.android.HasInjector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -43,6 +43,7 @@ import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowProcess
 
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
@@ -51,42 +52,10 @@ class DuckDuckGoCustomTabServiceTest {
     // Restricted mode: the process runs with the base Application, e.g. during backup or restore.
 
     @Test
-    fun whenApplicationCannotInjectThenServiceIsStillCreated() {
-        val controller = Robolectric.buildService(DuckDuckGoCustomTabService::class.java).create()
+    fun whenApplicationCannotInjectThenCreatingTheServiceKillsTheProcess() {
+        Robolectric.buildService(DuckDuckGoCustomTabService::class.java).create()
 
-        assertNotNull(controller.get())
-    }
-
-    @Test
-    fun whenApplicationCannotInjectThenNewSessionIsRejected() {
-        val client = bindClient()
-
-        assertFalse(client.service.newSession(client.callback))
-    }
-
-    @Test
-    fun whenApplicationCannotInjectThenClientDisconnectingDoesNotThrow() {
-        val client = bindClient()
-        client.service.newSession(client.callback)
-
-        client.disconnect()
-    }
-
-    @Test
-    fun whenApplicationCannotInjectThenOtherCallsKeepTheirResults() {
-        val client = bindClient()
-        val service = client.service
-        val callback = client.callback
-
-        assertTrue(service.warmup(0L))
-        assertTrue(service.mayLaunchUrl(callback, Uri.parse("https://example.com"), null, null))
-        assertNull(service.extraCommand("command", null))
-        assertFalse(service.updateVisuals(callback, null))
-        assertFalse(service.requestPostMessageChannel(callback, Uri.parse("https://example.com")))
-        assertEquals(CustomTabsService.RESULT_FAILURE_DISALLOWED, service.postMessage(callback, "message", null))
-        assertTrue(service.validateRelationship(callback, CustomTabsService.RELATION_HANDLE_ALL_URLS, Uri.parse("https://example.com"), null))
-        val purpose = CustomTabsService.FILE_PURPOSE_TRUSTED_WEB_ACTIVITY_SPLASH_IMAGE
-        assertFalse(service.receiveFile(callback, Uri.parse("content://example/file"), purpose, null))
+        assertTrue(ShadowProcess.wasKilled(Process.myPid()))
     }
 
     // Normal mode: the Application provides the injector.
