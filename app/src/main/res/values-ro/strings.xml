@@ -1012,7 +1012,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Alege un model de IA pe care să-l încerci mai întâi</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">Cu Duck.ai, poți schimba oricând.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Vrei ca filele noi să se deschidă cu chatul IA?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Poți comuta la „Caută” cu o singură atingere</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Poți comuta la „Caută” cu o singură atingere.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Începe un chat privat cu IA folosind Duck.ai sau comută la „Caută” pentru navigare protejată.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Te afli în locul potrivit!<br/>Funcțiile de IA sunt dezactivate.]]></string>
