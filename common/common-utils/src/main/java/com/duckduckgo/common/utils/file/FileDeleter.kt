@@ -54,7 +54,7 @@ interface FileDeleter {
 }
 
 /**
- * Exception thrown when a file could not be deleted. A [false] result returned from File.deleteRecursively() is mapped to this exception.
+ * Exception thrown when a file could not be deleted. A file that could not be deleted is mapped to this exception.
  */
 class FileDeleteException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
@@ -68,7 +68,7 @@ class AndroidFileDeleter(private val dispatchers: DispatcherProvider) : FileDele
             runCatching {
                 val files = parentDirectory.listFiles() ?: return@withContext Result.success(Unit)
                 val filesToDelete = files.filterNot { excludedFiles.contains(it.name) }
-                val allDeleted = filesToDelete.map { it.deleteRecursively() }.all { it }
+                val allDeleted = filesToDelete.map { it.deleteTree() }.all { it }
                 if (!allDeleted) {
                     throw FileDeleteException("Some files in $parentDirectory could not be deleted")
                 }
@@ -81,7 +81,7 @@ class AndroidFileDeleter(private val dispatchers: DispatcherProvider) : FileDele
     override suspend fun deleteDirectory(directoryToDelete: File) {
         logcat(INFO) { "Deleting directory: $directoryToDelete" }
         withContext(dispatchers.io()) {
-            directoryToDelete.deleteRecursively()
+            directoryToDelete.deleteTree()
         }
     }
 
@@ -93,7 +93,16 @@ class AndroidFileDeleter(private val dispatchers: DispatcherProvider) : FileDele
         withContext(dispatchers.io()) {
             val allFiles = parentDirectory.listFiles() ?: return@withContext
             val filesToDelete = allFiles.filter { files.contains(it.name) }
-            filesToDelete.forEach { it.deleteRecursively() }
+            filesToDelete.forEach { it.deleteTree() }
         }
     }
+}
+
+/**
+ * Another caller may delete the same tree at the same time, so anything that is already gone counts as deleted.
+ * Kotlin's [File.deleteRecursively] can't be used: it throws an AssertionError when a folder disappears mid-walk.
+ */
+private fun File.deleteTree(): Boolean {
+    listFiles()?.forEach { it.deleteTree() }
+    return delete() || !exists()
 }
