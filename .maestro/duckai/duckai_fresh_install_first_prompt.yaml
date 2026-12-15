@@ -1,0 +1,37 @@
+appId: com.duckduckgo.mobile.android
+name: "Duck.ai: first native-input prompt reaches the chat on fresh install"
+tags:
+  - duckAiFreshInstallTest
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - launchApp:
+          clearState: true
+          stopApp: true
+          arguments:
+            isMaestro: "true"
+            nativeInputToggle: "true"
+            inputWithAiToggle: "true"
+      - runFlow: ../unified_input_screen/shared/launch_and_skip_onboarding.yaml
+      - extendedWaitUntil:
+          visible:
+            id: "inputModeWidget"
+          timeout: 15000
+      - tapOn: "Duck.ai"
+      - extendedWaitUntil:
+          visible:
+            id: "inputField"
+          timeout: 10000
+      - tapOn:
+          id: "inputField"
+      - inputText: "What is the capital of Portugal"
+      - tapOn:
+          id: "nativeInputSubmitButton|nativeInputAskButton"
+      - runFlow: ../shared/accept_duckai_agreement.yaml
+      - runFlow: ../unified_input_screen/shared/reload_duckai_if_needed.yaml
+      # The first prompt must reach the chat whether or not the ToS step appears, not be dropped into an empty chat.
+      - extendedWaitUntil:
+          visible:
+            text: ".*What is the capital of Portugal.*"
+          timeout: 30000
