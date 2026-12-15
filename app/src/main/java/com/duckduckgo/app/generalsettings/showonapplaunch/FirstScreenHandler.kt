@@ -87,15 +87,8 @@ class FirstScreenHandlerImpl @Inject constructor(
     private val tabRepository: TabRepository
         get() = tabRepositoryProvider.forMode(browserModeStateHolder.currentMode.value)
 
-    override fun onOpen(isFreshLaunch: Boolean) {
-        handleOpen(isFreshLaunch, skipLanding = false)
-    }
-
     override fun onOpen(isFreshLaunch: Boolean, openedBy: Class<out Activity>) {
-        handleOpen(isFreshLaunch, skipLanding = SkipsLaunchLanding::class.java.isAssignableFrom(openedBy))
-    }
-
-    private fun handleOpen(isFreshLaunch: Boolean, skipLanding: Boolean) {
+        val skipLanding = SkipsLaunchLanding::class.java.isAssignableFrom(openedBy)
         // A programmatic mode switch recreates BrowserActivity, which fires onClose+onOpen as if the
         // app reopened. Skip launch handling for that recreate so it doesn't add a spurious NTP that
         // clobbers the action carried across the switch (e.g. the escape hatch's OpenExistingTab).

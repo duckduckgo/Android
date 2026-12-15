@@ -160,7 +160,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(0L)
         whenever(appBuildConfig.isNewInstall()).thenReturn(true)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         assertEquals(NewTabPage, showOnAppLaunchOptionDataStore.optionFlow.firstOrNull())
@@ -172,7 +172,7 @@ class FirstScreenHandlerImplTest {
         whenever(showOnAppLaunchToggle.isEnabled()).thenReturn(true)
         whenever(appBuildConfig.isNewInstall()).thenReturn(true)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         assertFalse(showOnAppLaunchOptionDataStore.hasOptionSelected())
@@ -185,7 +185,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(0L)
         whenever(appBuildConfig.isNewInstall()).thenReturn(false)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         assertFalse(showOnAppLaunchOptionDataStore.hasOptionSelected())
@@ -199,7 +199,7 @@ class FirstScreenHandlerImplTest {
         whenever(appBuildConfig.isNewInstall()).thenReturn(true)
         showOnAppLaunchOptionDataStore.setShowOnAppLaunchOption(LastOpenedTab)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         assertEquals(LastOpenedTab, showOnAppLaunchOptionDataStore.optionFlow.firstOrNull())
@@ -214,7 +214,7 @@ class FirstScreenHandlerImplTest {
         val sixMinutesAgo = System.currentTimeMillis() - (6 * 60 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -226,7 +226,7 @@ class FirstScreenHandlerImplTest {
         whenever(showOnAppLaunchOptionHandler.handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR))
             .doSuspendableAnswer { awaitCancellation() }
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
 
         assertEquals(IdleReturnLandingGate.State.Pending, idleReturnLandingGate.state)
     }
@@ -238,7 +238,7 @@ class FirstScreenHandlerImplTest {
         whenever(showOnAppLaunchOptionHandler.handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR))
             .doSuspendableAnswer { awaitCancellation() }
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
 
         assertEquals(IdleReturnLandingGate.State.Open, idleReturnLandingGate.state)
     }
@@ -249,7 +249,7 @@ class FirstScreenHandlerImplTest {
         whenever(showOnAppLaunchOptionHandler.handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR))
             .thenReturn(ShowOnAppLaunchResult(destinationUrl = null, treatment = AfterIdleTreatment.NTP, landingTabId = "ntp"))
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         assertEquals(IdleReturnLandingGate.State.AwaitingTab("ntp", awaitHatch = true), idleReturnLandingGate.state)
@@ -261,7 +261,7 @@ class FirstScreenHandlerImplTest {
         whenever(showOnAppLaunchOptionHandler.handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR))
             .thenReturn(ShowOnAppLaunchResult(destinationUrl = "https://example.com", treatment = null, landingTabId = "page"))
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         assertEquals(IdleReturnLandingGate.State.AwaitingTab("page", awaitHatch = false), idleReturnLandingGate.state)
@@ -273,7 +273,7 @@ class FirstScreenHandlerImplTest {
         liveSelectedTab.value = TabEntity(tabId = "restored", url = null)
         whenever(tabRepository.getSelectedTab()).thenReturn(TabEntity(tabId = "restored", url = null))
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         assertEquals(IdleReturnLandingGate.State.AwaitingTab("restored", awaitHatch = true), idleReturnLandingGate.state)
@@ -285,7 +285,7 @@ class FirstScreenHandlerImplTest {
         whenever(showOnAppLaunchOptionHandler.handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR))
             .thenReturn(ShowOnAppLaunchResult(destinationUrl = "https://example.com", treatment = AfterIdleTreatment.LUT))
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         assertEquals(IdleReturnLandingGate.State.Open, idleReturnLandingGate.state)
@@ -296,7 +296,7 @@ class FirstScreenHandlerImplTest {
         givenIdleReturn()
         whenever(customTabDetector.isCustomTab()).thenReturn(true)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         assertEquals(IdleReturnLandingGate.State.Open, idleReturnLandingGate.state)
@@ -310,7 +310,7 @@ class FirstScreenHandlerImplTest {
         val scope = CoroutineScope(coroutineTestRule.testDispatcher + CoroutineExceptionHandler { _, _ -> })
 
         testee = createTestee(appCoroutineScope = scope)
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         assertEquals(IdleReturnLandingGate.State.Open, idleReturnLandingGate.state)
@@ -324,7 +324,7 @@ class FirstScreenHandlerImplTest {
         whenever(idleReturnToggle.getSettings()).thenReturn("""{"defaultIdleThresholdSeconds": 300}""")
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(System.currentTimeMillis() - 1000)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
 
         assertEquals(IdleReturnLandingGate.State.Open, idleReturnLandingGate.state)
     }
@@ -335,7 +335,7 @@ class FirstScreenHandlerImplTest {
         whenever(idleReturnToggle.getSettings()).thenReturn("""{"defaultIdleThresholdSeconds": 300}""")
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(System.currentTimeMillis() - 1000)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
 
         assertEquals(IdleReturnLandingGate.State.Open, idleReturnLandingGate.state)
     }
@@ -359,7 +359,7 @@ class FirstScreenHandlerImplTest {
                 ),
             )
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(returnSessionLandingListener).onReturnLandingResolved(
@@ -384,7 +384,7 @@ class FirstScreenHandlerImplTest {
             )
         whenever(tabRepository.getSelectedTab()).thenReturn(TabEntity(tabId = "duckai-tab", url = "https://duck.ai/chat"))
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(duckAiSessionCallback).onLaunchLandingResolved(null, null)
@@ -397,7 +397,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(System.currentTimeMillis() - (6 * 60 * 1000))
         liveSelectedTab.value = TabEntity(tabId = "ntp", url = null)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(returnSessionLandingListener).onReturnLandingResolved(
@@ -422,7 +422,7 @@ class FirstScreenHandlerImplTest {
                 ),
             )
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(returnSessionLandingListener).onReturnLandingResolved(
@@ -447,7 +447,7 @@ class FirstScreenHandlerImplTest {
             )
         whenever(duckChat.isDuckChatUrl(any())).thenReturn(true)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(returnSessionLandingListener).onReturnLandingResolved(
@@ -473,7 +473,7 @@ class FirstScreenHandlerImplTest {
         whenever(duckChat.isDuckChatUrl(any())).thenReturn(true)
         whenever(tabRepository.getSelectedTab()).thenReturn(TabEntity(tabId = "tab-1", url = "https://duck.ai/chat?chatID=chat-a"))
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(duckAiSessionCallback).onLaunchLandingResolved("tab-1", "https://duck.ai/chat?chatID=chat-a")
@@ -496,7 +496,7 @@ class FirstScreenHandlerImplTest {
         whenever(duckChat.isDuckChatUrl(any())).thenReturn(false)
         whenever(tabRepository.getSelectedTab()).thenReturn(TabEntity(tabId = "tab-1", url = "https://example.com"))
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(duckAiSessionCallback).onLaunchLandingResolved(null, null)
@@ -511,7 +511,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(System.currentTimeMillis() - (6 * 60 * 1000))
         whenever(tabRepository.getSelectedTab()).thenReturn(null)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(duckAiSessionCallback).onLaunchLandingResolved(null, null)
@@ -531,7 +531,7 @@ class FirstScreenHandlerImplTest {
             )
         whenever(duckDuckGoUrlDetector.isDuckDuckGoQueryUrl(any())).thenReturn(true)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(returnSessionLandingListener).onReturnLandingResolved(
@@ -549,7 +549,7 @@ class FirstScreenHandlerImplTest {
         val sixMinutesAgo = System.currentTimeMillis() - (6 * 60 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -562,7 +562,7 @@ class FirstScreenHandlerImplTest {
         val thirtySecondsAgo = System.currentTimeMillis() - (30 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(thirtySecondsAgo)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verifyNoInteractions(showOnAppLaunchOptionHandler)
@@ -581,7 +581,7 @@ class FirstScreenHandlerImplTest {
         val thirtySecondsAgo = System.currentTimeMillis() - (30 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(thirtySecondsAgo)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verifyNoInteractions(showOnAppLaunchOptionHandler)
@@ -593,7 +593,7 @@ class FirstScreenHandlerImplTest {
         whenever(idleReturnToggle.getSettings()).thenReturn("""{"defaultIdleThresholdSeconds": 300}""")
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(0L)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = false, currentMode = BrowserMode.REGULAR)
@@ -612,7 +612,7 @@ class FirstScreenHandlerImplTest {
         val exactlyFiveMinutesAgo = System.currentTimeMillis() - (5 * 60 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(exactlyFiveMinutesAgo)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -625,7 +625,7 @@ class FirstScreenHandlerImplTest {
         val sixMinutesAgo = System.currentTimeMillis() - (6 * 60 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -638,7 +638,7 @@ class FirstScreenHandlerImplTest {
         val thirtySecondsAgo = System.currentTimeMillis() - (30 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(thirtySecondsAgo)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verifyNoInteractions(showOnAppLaunchOptionHandler)
@@ -657,7 +657,7 @@ class FirstScreenHandlerImplTest {
         val sixMinutesAgo = System.currentTimeMillis() - (6 * 60 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -670,7 +670,7 @@ class FirstScreenHandlerImplTest {
         val sixMinutesAgo = System.currentTimeMillis() - (6 * 60 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -683,7 +683,7 @@ class FirstScreenHandlerImplTest {
         val sixMinutesAgo = System.currentTimeMillis() - (6 * 60 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchToggle, never()).isEnabled()
@@ -696,7 +696,7 @@ class FirstScreenHandlerImplTest {
         whenever(idleReturnToggle.isEnabled()).thenReturn(false)
         whenever(showOnAppLaunchToggle.isEnabled()).thenReturn(true)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAppLaunchOption(BrowserMode.REGULAR)
@@ -707,7 +707,7 @@ class FirstScreenHandlerImplTest {
         whenever(idleReturnToggle.isEnabled()).thenReturn(false)
         whenever(showOnAppLaunchToggle.isEnabled()).thenReturn(false)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verifyNoInteractions(showOnAppLaunchOptionHandler)
@@ -717,7 +717,7 @@ class FirstScreenHandlerImplTest {
     fun whenIdleReturnDisabledAndNotFreshLaunchThenDoesNothing() = runTest {
         whenever(idleReturnToggle.isEnabled()).thenReturn(false)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verifyNoInteractions(showOnAppLaunchOptionHandler)
@@ -797,7 +797,7 @@ class FirstScreenHandlerImplTest {
         val duckAiTab = TabEntity(tabId = "tab1", url = "https://duck.ai/?mode=voice-mode")
         whenever(tabRepository.getSelectedTab()).thenReturn(duckAiTab)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verifyNoInteractions(showOnAppLaunchOptionHandler)
@@ -820,7 +820,7 @@ class FirstScreenHandlerImplTest {
         val selectedTab = TabEntity(tabId = "tab1", url = "https://example.com")
         whenever(tabRepository.getSelectedTab()).thenReturn(selectedTab)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -834,7 +834,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
         whenever(duckChat.isVoiceChatSessionActive(any())).thenReturn(false)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -851,7 +851,7 @@ class FirstScreenHandlerImplTest {
         val duckAiTab = TabEntity(tabId = "tab1", url = "https://duck.ai/?mode=voice-mode")
         whenever(tabRepository.getSelectedTab()).thenReturn(duckAiTab)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verifyNoInteractions(showOnAppLaunchOptionHandler)
@@ -866,7 +866,7 @@ class FirstScreenHandlerImplTest {
         val selectedTab = TabEntity(tabId = "tab1", url = "https://example.com")
         whenever(tabRepository.getSelectedTab()).thenReturn(selectedTab)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAppLaunchOption(BrowserMode.REGULAR)
@@ -878,7 +878,7 @@ class FirstScreenHandlerImplTest {
         whenever(showOnAppLaunchToggle.isEnabled()).thenReturn(true)
         whenever(duckChat.isVoiceChatSessionActive(any())).thenReturn(false)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAppLaunchOption(BrowserMode.REGULAR)
@@ -894,7 +894,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
         liveSelectedTab.value = TabEntity(tabId = "ntp", url = null)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
 
         // Called synchronously from onOpen, before any coroutine advances.
         verify(ntpAfterIdleManager).onIdleReturnTriggered()
@@ -918,7 +918,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
         liveSelectedTab.value = TabEntity(tabId = "ntp", url = null)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
 
         verify(ntpAfterIdleManager, never()).onIdleReturnTriggered()
     }
@@ -931,7 +931,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
         liveSelectedTab.value = TabEntity(tabId = "web", url = "https://example.com")
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
 
         verify(ntpAfterIdleManager, never()).onIdleReturnTriggered()
     }
@@ -944,7 +944,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(thirtySecondsAgo)
         liveSelectedTab.value = TabEntity(tabId = "ntp", url = null)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
 
         verify(ntpAfterIdleManager, never()).onIdleReturnTriggered()
     }
@@ -956,7 +956,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(0L)
         liveSelectedTab.value = TabEntity(tabId = "ntp", url = null)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
 
         verify(ntpAfterIdleManager, never()).onIdleReturnTriggered()
     }
@@ -968,7 +968,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
         liveSelectedTab.value = TabEntity(tabId = "ntp", url = null)
 
-        testee.onOpen(isFreshLaunch = true)
+        testee.onOpen(isFreshLaunch = true, openedBy = Activity::class.java)
 
         verify(ntpAfterIdleManager, never()).onIdleReturnTriggered()
     }
@@ -977,7 +977,7 @@ class FirstScreenHandlerImplTest {
 
     @Test
     fun whenOnCloseThenWritesTimestamp() {
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testee.onClose()
 
         verify(settingsDataStore).lastSessionBackgroundTimestamp = org.mockito.kotlin.any()
@@ -1004,7 +1004,7 @@ class FirstScreenHandlerImplTest {
         val sixtyOneSecondsAgo = System.currentTimeMillis() - (61 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixtyOneSecondsAgo)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -1021,7 +1021,7 @@ class FirstScreenHandlerImplTest {
         val thirtySecondsAgo = System.currentTimeMillis() - (30 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(thirtySecondsAgo)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verifyNoInteractions(showOnAppLaunchOptionHandler)
@@ -1040,7 +1040,7 @@ class FirstScreenHandlerImplTest {
         val sixtyOneSecondsAgo = System.currentTimeMillis() - (61 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixtyOneSecondsAgo)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -1057,7 +1057,7 @@ class FirstScreenHandlerImplTest {
         val sixtySecondsAgo = System.currentTimeMillis() - (60 * 1000)
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixtySecondsAgo)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verifyNoInteractions(showOnAppLaunchOptionHandler)
@@ -1071,7 +1071,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
         whenever(customTabDetector.isCustomTab()).thenReturn(true)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler, never()).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -1090,7 +1090,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(0L)
         whenever(customTabDetector.isCustomTab()).thenReturn(true)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler, never()).handleAfterInactivityOption(wasIdle = false, currentMode = BrowserMode.REGULAR)
@@ -1104,7 +1104,7 @@ class FirstScreenHandlerImplTest {
         whenever(settingsDataStore.lastSessionBackgroundTimestamp).thenReturn(sixMinutesAgo)
         whenever(customTabDetector.isCustomTab()).thenReturn(false)
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(showOnAppLaunchOptionHandler).handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR)
@@ -1124,7 +1124,7 @@ class FirstScreenHandlerImplTest {
                 ),
             )
 
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(returnSessionLandingListener).onReturnLandingResolved(
@@ -1146,7 +1146,7 @@ class FirstScreenHandlerImplTest {
         liveSelectedTab.value = TabEntity(tabId = "ntp", url = null)
 
         modeSwitchRecreateSignal.markPending()
-        testee.onOpen(isFreshLaunch = false)
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(ntpAfterIdleManager, never()).onIdleReturnTriggered()
