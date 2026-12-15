@@ -113,7 +113,6 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.PRODUCT_TELEMETRY_SU
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.SERP_SETTINGS_OPEN_HIDE_AI_GENERATED_IMAGES
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responding.RespondingServiceStartFailure
-import com.duckduckgo.duckchat.impl.responseready.ResponseReadyTapDestination
 import com.duckduckgo.feature.toggles.api.send
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoSet
@@ -254,7 +253,7 @@ interface DuckChatPixels {
     fun reportRespondingServiceTimedOut()
     fun reportResponseReadyWaitTimedOut()
     fun reportResponseReadyNotificationPosted()
-    fun reportResponseReadyNotificationTapped(destination: ResponseReadyTapDestination)
+    fun reportResponseReadyNotificationTapped()
 
     fun fireImageGenerationSelected(surface: DuckChatPixelSurface)
     fun fireImageGenerationDeselected(surface: DuckChatPixelSurface)
@@ -1074,11 +1073,10 @@ class RealDuckChatPixels @Inject constructor(
         )
     }
 
-    override fun reportResponseReadyNotificationTapped(destination: ResponseReadyTapDestination) {
+    override fun reportResponseReadyNotificationTapped() {
         fireCountAndDaily(
             DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_COUNT,
             DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_NOTIFICATION_TAPPED_DAILY,
-            mapOf(DuckChatPixelParameters.DESTINATION to destination.pixelValue),
         )
     }
 
@@ -2043,7 +2041,6 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
 object DuckChatPixelParameters {
     const val RESTRICTED = "restricted"
     const val REASON = "reason"
-    const val DESTINATION = "destination"
     const val ENTRY_SOURCE = "source"
     const val DUCK_AI_ENABLED = "duck_ai_enabled"
     const val INPUT_SCREEN_ENABLED = "input_screen_enabled"

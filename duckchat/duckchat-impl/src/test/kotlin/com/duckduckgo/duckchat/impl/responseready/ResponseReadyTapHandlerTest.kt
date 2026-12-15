@@ -65,7 +65,7 @@ class ResponseReadyTapHandlerTest {
         whenever(browserNav.openExistingTab(context, TAB_ID)).thenReturn(existingTabIntent)
 
         assertSame(existingTabIntent, testee.destinationIntent(context, tap()))
-        verify(pixels).reportResponseReadyNotificationTapped(EXISTING_TAB)
+        verify(pixels).reportResponseReadyNotificationTapped()
     }
 
     @Test
@@ -76,7 +76,7 @@ class ResponseReadyTapHandlerTest {
         whenever(browserNav.openInNewTab(context, CHAT_URL, mode = FIRE)).thenReturn(newTabIntent)
 
         assertSame(newTabIntent, testee.destinationIntent(context, tap(browserMode = FIRE.name)))
-        verify(pixels).reportResponseReadyNotificationTapped(NEW_TAB)
+        verify(pixels).reportResponseReadyNotificationTapped()
     }
 
     @Test
@@ -84,7 +84,7 @@ class ResponseReadyTapHandlerTest {
         whenever(router.destination(TAB_ID, CHAT_ID, REGULAR)).thenReturn(CHAT_MISSING)
 
         assertSame(launcherIntent, testee.destinationIntent(context, tap()))
-        verify(pixels).reportResponseReadyNotificationTapped(CHAT_MISSING)
+        verify(pixels).reportResponseReadyNotificationTapped()
         verifyNoInteractions(browserNav)
     }
 

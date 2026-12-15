@@ -31,15 +31,15 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /** Where a tap on the response-ready notification takes the user. */
-enum class ResponseReadyTapDestination(val pixelValue: String) {
+enum class ResponseReadyTapDestination {
     /** The tab the response was left in still shows the chat. */
-    EXISTING_TAB("existing_tab"),
+    EXISTING_TAB,
 
     /** The chat still exists, but no longer in that tab. */
-    NEW_TAB("new_tab"),
+    NEW_TAB,
 
     /** The chat is gone, for example deleted on another device. */
-    CHAT_MISSING("chat_missing"),
+    CHAT_MISSING,
 }
 
 interface ResponseReadyTapRouter {

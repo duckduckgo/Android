@@ -24,7 +24,7 @@ import com.duckduckgo.duckchat.impl.DuckChatInternal
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import javax.inject.Inject
 
-/** Turns a tap on the response-ready notification into the intent that opens the chat, and reports where the tap goes. */
+/** Turns a tap on the response-ready notification into the intent that opens the chat, and reports the tap. */
 class ResponseReadyTapHandler @Inject constructor(
     private val router: ResponseReadyTapRouter,
     private val browserNav: BrowserNav,
@@ -39,9 +39,8 @@ class ResponseReadyTapHandler @Inject constructor(
         val browserMode = BrowserMode.entries.firstOrNull { it.name == tap.getStringExtra(ResponseReadyTapActivity.BROWSER_MODE_EXTRA) }
         if (tabId == null || chatId == null || browserMode == null) return launcherIntent(context)
 
-        val destination = router.destination(tabId, chatId, browserMode)
-        pixels.reportResponseReadyNotificationTapped(destination)
-        return when (destination) {
+        pixels.reportResponseReadyNotificationTapped()
+        return when (router.destination(tabId, chatId, browserMode)) {
             ResponseReadyTapDestination.EXISTING_TAB -> browserNav.openExistingTab(context, tabId)
             ResponseReadyTapDestination.NEW_TAB -> browserNav.openInNewTab(
                 context,
