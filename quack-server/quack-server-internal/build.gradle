@@ -27,7 +27,7 @@ def localPropertiesFile = rootProject.file('local.properties')
 if (localPropertiesFile.exists()) {
     localPropertiesFile.withInputStream { localProperties.load(it) }
 }
-def enableQuackServer = findProperty('enable-quack-server') ?: localProperties.getProperty('enable-quack-server')
+def enableQuackServer = hasProperty('enable-quack-server') ? findProperty('enable-quack-server') : localProperties.getProperty('enable-quack-server')
 def serverInRelease = Boolean.parseBoolean(enableQuackServer?.toString())
 
 android {

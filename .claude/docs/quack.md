@@ -10,7 +10,7 @@ The server runs only in internal builds: always in debug, and in release only wh
 ./gradlew installInternalRelease -Penable-quack-server=true
 ```
 
-The `:quack-server-internal` module starts the server. In a release build without the property, the module compiles no server code and removes the Quack receiver and service from the manifest.
+The `:quack-server-internal` module starts the server. In a release build without the property, the module leaves out the code that starts the server and removes the Quack receiver and service from the manifest. The actions and the Quack library are still compiled in.
 
 ## Add an action
 
