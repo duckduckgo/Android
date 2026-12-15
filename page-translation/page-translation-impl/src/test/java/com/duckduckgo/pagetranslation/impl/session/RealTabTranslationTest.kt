@@ -776,6 +776,10 @@ class RealTabTranslationTest {
         assertEquals(listOf(PAIR), session.translated)
         assertNull(tabTranslation.bannerOffer.value)
         assertEquals(Translated, tabTranslation.state.value)
+        assertTrue(tabTranslation.isSilent.value)
+
+        tabTranslation.endSession()
+        assertFalse(tabTranslation.isSilent.value)
     }
 
     @Test

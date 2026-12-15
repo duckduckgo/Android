@@ -41,6 +41,9 @@ interface TabTranslation {
 
     val unseenTranslation: StateFlow<Long?>
 
+    /** The current document's translation started from going back or forward to it, so the banner doesn't show it. */
+    val isSilent: StateFlow<Boolean>
+
     @MainThread
     fun acknowledgeTranslation(id: Long)
 
@@ -138,6 +141,8 @@ class RealTabTranslation @Inject constructor(
     private val _unseenTranslation = MutableStateFlow<Long?>(null)
     override val unseenTranslation: StateFlow<Long?> = _unseenTranslation
     private var translationCount = 0L
+    private val _isSilent = MutableStateFlow(false)
+    override val isSilent: StateFlow<Boolean> = _isSilent
     private val _offer = MutableStateFlow<TranslationOffer>(TranslationOffer.Undecided)
     override val offer: StateFlow<TranslationOffer> = _offer
     private val _bannerOffer = MutableStateFlow<BannerOffer?>(null)
@@ -244,6 +249,7 @@ class RealTabTranslation @Inject constructor(
         active.failure = null
         active.isTranslationRequested = true
         active.pair = pair
+        _isSilent.value = entry == TranslationEntry.BackNavigation
         tabId?.let { declinedSites[it] = null }
         publishOffer()
         active.session.translate(pair, entry)
@@ -329,6 +335,7 @@ class RealTabTranslation @Inject constructor(
         tabState = next
         _state.value = SessionState.Idle
         _unseenTranslation.value = null
+        _isSilent.value = false
         publishOffer()
     }
 
