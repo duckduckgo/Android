@@ -23,8 +23,6 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.codegen.annotations.ContributesRemoteFeature
 import com.duckduckgo.common.utils.DispatcherProvider
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.feature.toggles.api.Toggle.DefaultFeatureValue
@@ -65,10 +63,4 @@ class FdroidPlayProductsUnavailablePixelSender @Inject constructor(
     companion object {
         const val PIXEL_NAME = "m_subscription_play_products_unavailable_d"
     }
-}
-
-@ContributesIntoSet(AppScope::class)
-class FdroidPlayProductsUnavailablePixelParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin {
-    override fun names(): List<Pair<String, Set<PixelParameter>>> =
-        listOf(FdroidPlayProductsUnavailablePixelSender.PIXEL_NAME to PixelParameter.removeAtb())
 }

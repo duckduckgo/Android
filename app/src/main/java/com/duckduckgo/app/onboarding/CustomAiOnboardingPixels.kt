@@ -21,8 +21,6 @@ import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.app.onboarding.store.AppStage
 import com.duckduckgo.app.onboarding.store.AppUserStageStore
 import com.duckduckgo.app.statistics.pixels.Pixel
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
@@ -55,17 +53,5 @@ class CustomAiOnboardingPixels @Inject constructor(
                 pixel.fire(CustomAiOnboardingPixelName.PLAN_FINISHED, type = Pixel.PixelType.Unique())
             }
         }.launchIn(coroutineScope)
-    }
-}
-
-@ContributesIntoSet(AppScope::class)
-class CustomAiOnboardingPixelRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin {
-    override fun names(): List<Pair<String, Set<PixelParameter>>> {
-        return listOf(
-            CustomAiOnboardingPixelName.PLAN_STARTED.pixelName to PixelParameter.removeAtb(),
-            CustomAiOnboardingPixelName.PLAN_FINISHED.pixelName to PixelParameter.removeAtb(),
-            CustomAiOnboardingPixelName.AI_COMPARISON_SCREEN_SHOW.pixelName to PixelParameter.removeAtb(),
-            CustomAiOnboardingPixelName.RETURNING_SYNC_USER_IGNORED.pixelName to PixelParameter.removeAtb(),
-        )
     }
 }

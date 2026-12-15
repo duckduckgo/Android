@@ -45,15 +45,4 @@ object SubscriptionOnboardingStepPixels {
     }
 
     fun baseName(action: Action, step: Step): String = "${PREFIX}_${action.wireName}_${step.wireName}"
-
-    // Every pixel name this class can send.
-    fun allBaseNames(): List<String> = buildList {
-        Step.entries.forEach { step ->
-            add(baseName(Action.SHOWN, step))
-            if (step.supportsOutcome) {
-                add(baseName(Action.COMPLETED, step))
-                add(baseName(Action.SKIPPED, step))
-            }
-        }
-    }
 }

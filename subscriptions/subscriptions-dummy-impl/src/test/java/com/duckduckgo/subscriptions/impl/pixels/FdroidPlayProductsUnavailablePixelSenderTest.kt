@@ -3,10 +3,8 @@ package com.duckduckgo.subscriptions.impl.pixels
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.common.test.CoroutineTestRule
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
@@ -47,12 +45,5 @@ class FdroidPlayProductsUnavailablePixelSenderTest {
         testee.onResume(mock())
 
         verify(pixel, never()).fire(any<String>(), any(), any(), any())
-    }
-
-    @Test
-    fun `param removal drops atb and keeps app version`() {
-        val names = FdroidPlayProductsUnavailablePixelParamRemovalPlugin().names()
-
-        assertEquals(listOf("m_subscription_play_products_unavailable_d" to setOf(PixelParameter.ATB)), names)
     }
 }

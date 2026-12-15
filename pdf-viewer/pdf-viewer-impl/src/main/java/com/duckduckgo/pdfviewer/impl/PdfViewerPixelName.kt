@@ -16,11 +16,6 @@
 package com.duckduckgo.pdfviewer.impl
 
 import com.duckduckgo.app.statistics.pixels.Pixel
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
-import com.duckduckgo.di.scopes.AppScope
-import dev.zacsweers.metro.ContributesIntoSet
-import javax.inject.Inject
 
 internal enum class PdfViewerPixelName(override val pixelName: String) : Pixel.PixelName {
     PDF_RENDER_FAILURE("m_pdf_render_failure"),
@@ -28,11 +23,4 @@ internal enum class PdfViewerPixelName(override val pixelName: String) : Pixel.P
     PDF_EXTERNAL_OPENED_DAILY("m_pdf_external_opened_daily"),
     PDF_EXTERNAL_OPENED_UNIQUE("m_pdf_external_opened_unique"),
     PDF_EXTERNAL_RENDERED("m_pdf_external_rendered"),
-}
-
-@ContributesIntoSet(AppScope::class)
-class PdfViewerPixelParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin {
-    override fun names(): List<Pair<String, Set<PixelParameter>>> {
-        return PdfViewerPixelName.entries.map { it.pixelName to PixelParameter.removeAtb() }
-    }
 }

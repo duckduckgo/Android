@@ -1013,16 +1013,6 @@
             column="1"/>
     </issue>
 
-    <issue
-        id="NoImplImportsInAppModule"
-        message="Modules should not import from :*-impl modules.&#xA;Consider using the public API instead: com.duckduckgo.adclick.impl.pixels.AdClickPixelName&#xA;If the API doesn&apos;t expose what you need, extend the API module first."
-        errorLine1="import com.duckduckgo.adclick.impl.pixels.AdClickPixelName"
-        errorLine2="~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/app/global/api/PixelAdClickAttributionRemovalInterceptor.kt"
-            line="19"
-            column="1"/>
-    </issue>
 
     <issue
         id="NoImplImportsInAppModule"
@@ -1035,38 +1025,8 @@
             column="1"/>
     </issue>
 
-    <issue
-        id="NoImplImportsInAppModule"
-        message="Modules should not import from :*-impl modules.&#xA;Consider using the public API instead: com.duckduckgo.autofill.impl.pixel.AutofillPixelNames&#xA;If the API doesn&apos;t expose what you need, extend the API module first."
-        errorLine1="import com.duckduckgo.autofill.impl.pixel.AutofillPixelNames"
-        errorLine2="~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/app/global/api/PixelParamRemovalInterceptor.kt"
-            line="26"
-            column="1"/>
-    </issue>
 
-    <issue
-        id="NoImplImportsInAppModule"
-        message="Modules should not import from :*-impl modules.&#xA;Consider using the public API instead: com.duckduckgo.newtabpage.impl.pixels.NewTabPixelNames&#xA;If the API doesn&apos;t expose what you need, extend the API module first."
-        errorLine1="import com.duckduckgo.newtabpage.impl.pixels.NewTabPixelNames"
-        errorLine2="~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/app/global/api/PixelParamRemovalInterceptor.kt"
-            line="36"
-            column="1"/>
-    </issue>
 
-    <issue
-        id="NoImplImportsInAppModule"
-        message="Modules should not import from :*-impl modules.&#xA;Consider using the public API instead: com.duckduckgo.savedsites.impl.SavedSitesPixelName&#xA;If the API doesn&apos;t expose what you need, extend the API module first."
-        errorLine1="import com.duckduckgo.savedsites.impl.SavedSitesPixelName"
-        errorLine2="~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/java/com/duckduckgo/app/global/api/PixelParamRemovalInterceptor.kt"
-            line="38"
-            column="1"/>
-    </issue>
 
     <issue
         id="NoImplImportsInAppModule"
