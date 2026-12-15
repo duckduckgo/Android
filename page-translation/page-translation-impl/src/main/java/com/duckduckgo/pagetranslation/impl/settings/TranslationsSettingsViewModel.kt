@@ -25,6 +25,7 @@ import com.duckduckgo.pagetranslation.impl.language.DeviceLanguages
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
 import com.duckduckgo.pagetranslation.impl.manifest.ModelsManifestStore
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.pagetranslation.impl.settings.TranslationsSettingsViewState.PackRow
 import com.duckduckgo.pagetranslation.impl.store.TranslationPreferencesStore
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +44,7 @@ class TranslationsSettingsViewModel @Inject constructor(
     private val manifestStore: ModelsManifestStore,
     private val deviceLanguages: DeviceLanguages,
     private val dispatchers: DispatcherProvider,
+    private val pixels: PageTranslationPixels,
 ) : ViewModel() {
 
     /**
@@ -79,11 +81,12 @@ class TranslationsSettingsViewModel @Inject constructor(
     }.flowOn(dispatchers.io()).distinctUntilChanged()
 
     fun onAskToTranslateToggled(enabled: Boolean) {
+        pixels.settingsAskToggled(enabled)
         viewModelScope.launch { preferencesStore.setAskToTranslatePages(enabled) }
     }
 
     fun onDeleteClicked(pair: LanguagePair) {
-        pendingUndo.value?.let { scheduler.confirmDelete(it) }
+        pendingUndo.value?.let(::confirmDelete)
         scheduler.delete(pair)
         hiddenPairs.update { it + pair }
         pendingUndo.value = pair
@@ -93,15 +96,21 @@ class TranslationsSettingsViewModel @Inject constructor(
         if (!pendingUndo.compareAndSet(pair, null)) return
         hiddenPairs.update { it - pair }
         scheduler.undoDelete(pair)
+        pixels.settingsPackDeleteUndone(pair)
     }
 
     fun onUndoExpired(pair: LanguagePair) {
         if (!pendingUndo.compareAndSet(pair, null)) return
+        confirmDelete(pair)
+    }
+
+    private fun confirmDelete(pair: LanguagePair) {
         scheduler.confirmDelete(pair)
+        pixels.settingsPackDeleted(pair)
     }
 
     override fun onCleared() {
-        pendingUndo.value?.let { scheduler.confirmDelete(it) }
+        pendingUndo.value?.let(::confirmDelete)
         pendingUndo.value = null
     }
 }

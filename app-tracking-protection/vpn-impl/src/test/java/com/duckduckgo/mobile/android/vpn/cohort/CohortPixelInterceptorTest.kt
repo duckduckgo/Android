@@ -108,6 +108,25 @@ class CohortPixelInterceptorTest {
         Assert.assertEquals(null, result.body)
     }
 
+    @Test
+    fun whenCohortSetPixelsWithDefinitionsWithoutCohortFiredWithoutCohort() {
+        cohortStore.setCohortLocalDate(LocalDate.now().plusDays(3))
+
+        listOf(
+            "m_atp_ev_apptp_connectivity_loss_restart_c",
+            "m_atp_ev_apptp_connectivity_loss_restart_d",
+            "m_atp_ev_apptp_connectivity_loss_stop_c",
+            "m_atp_ev_apptp_connectivity_loss_stop_d",
+            "m_atp_ev_apptp_tunnel_thread_join_bound_exceeded_c",
+            "m_atp_ev_apptp_tunnel_thread_join_bound_exceeded_d",
+        ).forEach { pixel ->
+            val result = cohortPixelInterceptor.intercept(FakeChain(String.format(PIXEL_TEMPLATE, pixel)))
+
+            Assert.assertEquals(pixel, null, result.request.url.queryParameter(CohortPixelInterceptor.COHORT_PARAM))
+            Assert.assertEquals(pixel, "", result.message)
+        }
+    }
+
     companion object {
         private const val PIXEL_TEMPLATE = "https://improving.duckduckgo.com/t/%s_android_phone?appVersion=5.135.0&test=1"
     }

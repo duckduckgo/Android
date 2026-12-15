@@ -63,11 +63,10 @@ class LanguagePackSheetFragmentTest {
     }
 
     @Test
-    fun whenSheetShownThenTitleNamesTheSourceLanguage() {
+    fun whenSheetShownThenLanguageLineNamesBothLanguages() {
         val view = showSheet(sizeBytes = null)
 
-        val title = view.findViewById<TextView>(R.id.languagePackSheetTitle).text.toString()
-        assertTrue(title, title.contains("Spanish"))
+        assertEquals("Language: Spanish → English", view.findViewById<TextView>(R.id.languagePackSheetLanguage).text.toString())
     }
 
     @Test

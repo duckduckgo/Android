@@ -1,0 +1,411 @@
+{
+    "m_page_translation_offer_banner_shown": {
+        "description": "The browser displays the page translation offer banner. Sent at most once a day per device, not on every page load.",
+        "owners": ["0nko"],
+        "triggers": ["impression"],
+        "suffixes": ["daily_short", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_page_translation_offer_not_offered": {
+        "description": "Language detection finds no reliable language or finds a language without a supported pair. Sent at most once a day per device and parameter value, not on every page load.",
+        "owners": ["0nko"],
+        "triggers": ["page_load"],
+        "suffixes": ["daily_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "Reason the page received no translation offer.",
+                "enum": ["missing-language", "unreliable"]
+            },
+            {
+                "key": "source_language",
+                "type": "string",
+                "description": "Detected source language code, included for missing-language.",
+                "pattern": "^[a-z]{2,3}$"
+            }
+        ]
+    },
+    "m_page_translation_translate_started": {
+        "description": "The user starts a translation using an installed pack or confirms its download.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "entry",
+                "type": "string",
+                "description": "Where the user starts the translation.",
+                "enum": ["banner", "menu", "retry"]
+            },
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "downloaded",
+                "type": "boolean",
+                "description": "Whether the language pack must download first."
+            }
+        ]
+    },
+    "m_page_translation_download_sheet_shown": {
+        "description": "The browser presents the language pack download sheet.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_page_translation_show_original": {
+        "description": "The user selects Show Original Page.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_page_translation_settings_ask_toggled": {
+        "description": "The user changes Ask to Translate Pages in Settings.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "enabled",
+                "type": "boolean",
+                "description": "New state of Ask to Translate Pages."
+            }
+        ]
+    },
+    "m_page_translation_translation_failed": {
+        "description": "A translation run fails after its language pack is ready.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "stage",
+                "type": "string",
+                "description": "Step where the run failed.",
+                "enum": ["extract", "translate", "apply"]
+            },
+            {
+                "key": "partial",
+                "type": "boolean",
+                "description": "Whether the page is already partly translated."
+            },
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            }
+        ]
+    },
+    "m_page_translation_download_failed": {
+        "description": "The browser cannot queue, download, or install a language pack.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "Reason the download failed.",
+                "enum": ["offline", "storage", "http", "hash", "queue", "other"]
+            },
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Simple class name of the exception when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            },
+            {
+                "key": "cause",
+                "type": "string",
+                "description": "Simple class name of the underlying cause when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            }
+        ]
+    },
+    "m_page_translation_setup_failed": {
+        "description": "Translate-kit fails to initialize in this process.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "component",
+                "type": "string",
+                "description": "Component that failed to initialize.",
+                "enum": ["translate-kit"]
+            },
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Simple class name of the exception when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            },
+            {
+                "key": "cause",
+                "type": "string",
+                "description": "Simple class name of the underlying cause when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            }
+        ]
+    },
+    "m_page_translation_language_detection_failed": {
+        "description": "Translate-kit throws while detecting the language of a page.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Simple class name of the exception when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            },
+            {
+                "key": "cause",
+                "type": "string",
+                "description": "Simple class name of the underlying cause when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            }
+        ]
+    },
+    "m_page_translation_manifest_unavailable_daily": {
+        "description": "A manifest fetch attempt fails while the device has no stored manifest.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "Step where obtaining the manifest failed.",
+                "enum": ["fetch", "save", "rejected"]
+            },
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Simple class name of the exception when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            },
+            {
+                "key": "cause",
+                "type": "string",
+                "description": "Simple class name of the underlying cause when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            }
+        ]
+    },
+    "m_page_translation_download_completed": {
+        "description": "The download worker installs a language pack.",
+        "owners": ["0nko"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "duration",
+                "type": "string",
+                "description": "Elapsed seconds including installation, bucketed.",
+                "enum": ["0-2", "2-5", "5-10", "10-30", "30-60", "60+"]
+            }
+        ]
+    },
+    "m_page_translation_viewport_translated": {
+        "description": "All viewport batches finish and the page confirms at least one write.",
+        "owners": ["0nko"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "duration",
+                "type": "string",
+                "description": "Seconds since the pack was ready, bucketed.",
+                "enum": ["0-1", "1-2", "2-3", "3-5", "5-10", "10+"]
+            },
+            {
+                "key": "engine",
+                "type": "string",
+                "description": "Whether the first batch loaded the translator.",
+                "enum": ["cold", "warm"]
+            },
+            {
+                "key": "units",
+                "type": "string",
+                "description": "Number of text blocks, bucketed.",
+                "enum": ["0-100", "100-500", "500-2000", "2000+"]
+            }
+        ]
+    },
+    "m_page_translation_page_translated": {
+        "description": "The page finishes translating and confirms at least one write.",
+        "owners": ["0nko"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "duration",
+                "type": "string",
+                "description": "Seconds since the pack was ready, bucketed.",
+                "enum": ["0-5", "5-10", "10-20", "20-30", "30-60", "60+"]
+            },
+            {
+                "key": "engine",
+                "type": "string",
+                "description": "Whether the first batch loaded the translator.",
+                "enum": ["cold", "warm"]
+            },
+            {
+                "key": "units",
+                "type": "string",
+                "description": "Number of text blocks, bucketed.",
+                "enum": ["0-100", "100-500", "500-2000", "2000+"]
+            },
+            {
+                "key": "coverage",
+                "type": "string",
+                "description": "Share of blocks written, as a percentage bucket.",
+                "enum": ["0-90", "90-100", "100"]
+            }
+        ]
+    },
+    "m_page_translation_offer_banner_dismissed": {
+        "description": "The offer banner is dismissed by a gesture, accessibility action, or timeout.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction", "scheduled"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "How the offer banner was dismissed.",
+                "enum": ["swipe", "timeout", "accessibility"]
+            }
+        ]
+    },
+    "m_page_translation_settings_pack_deleted": {
+        "description": "A delete in Settings is finalized.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction", "scheduled"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            }
+        ]
+    },
+    "m_page_translation_settings_pack_delete_undone": {
+        "description": "The user undoes a language pack delete in Settings.",
+        "owners": ["0nko"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            }
+        ]
+    },
+    "m_page_translation_translated_u": {
+        "description": "The first page translation to write text on this installation.",
+        "owners": ["0nko"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": ["appVersion"]
+    },
+    "m_page_translation_model_loaded": {
+        "description": "Translate-kit loads a translator for a language pair.",
+        "owners": ["0nko"],
+        "triggers": ["feature_lifecycle"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "duration_ms",
+                "type": "string",
+                "description": "Elapsed milliseconds to load the translator, bucketed.",
+                "enum": ["0-250", "250-500", "500-1000", "1000-2000", "2000+"]
+            }
+        ]
+    },
+    "m_page_translation_model_update_failed": {
+        "description": "A background language pack update exhausts its retries.",
+        "owners": ["0nko"],
+        "triggers": ["exception"],
+        "suffixes": ["daily_count_short", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "pair",
+                "type": "string",
+                "description": "Source and target language codes in the manifest pair ID.",
+                "pattern": "^[a-z]{2,3}-[a-z]{2,3}$"
+            },
+            {
+                "key": "error",
+                "type": "string",
+                "description": "Simple class name of the exception when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            },
+            {
+                "key": "cause",
+                "type": "string",
+                "description": "Simple class name of the underlying cause when present.",
+                "pattern": "^[A-Za-z_$][A-Za-z0-9_$]{0,119}$"
+            }
+        ]
+    }
+}

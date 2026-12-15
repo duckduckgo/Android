@@ -37,7 +37,6 @@ import com.duckduckgo.site.permissions.impl.drm.DrmPolicyDecision
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyManager
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyReason
 import com.duckduckgo.site.permissions.impl.drm.DrmSessionStore
-import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.impl.feature.SitePermissionsSystemRecoveryFeature
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.withContext
@@ -56,7 +55,6 @@ class SitePermissionsManagerImpl @Inject constructor(
     private val drmPolicyManager: DrmPolicyManager,
     private val drmSessionStore: DrmSessionStore,
     private val pixel: Pixel,
-    private val sitePermissionsDialogRedesignFeature: SitePermissionsDialogRedesignFeature,
 ) : SitePermissionsManager {
 
     private suspend fun getSitePermissionsGranted(
@@ -148,7 +146,6 @@ class SitePermissionsManagerImpl @Inject constructor(
     }
 
     override suspend fun clearForDomainsButFireproof(domains: Set<String>, fireproofDomains: List<String>) {
-        if (!withContext(dispatcherProvider.io()) { sitePermissionsDialogRedesignFeature.singleTabBurnClearing().isEnabled() }) return
         sitePermissionsRepository.domainsWithPermissions().forEach { domain ->
             if (domain.toTldPlusOneOrSelf() in domains && domain !in fireproofDomains) {
                 sitePermissionsRepository.deletePermissionsForSite(domain)

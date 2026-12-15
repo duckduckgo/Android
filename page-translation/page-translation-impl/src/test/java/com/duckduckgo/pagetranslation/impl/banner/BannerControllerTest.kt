@@ -16,8 +16,13 @@
 
 package com.duckduckgo.pagetranslation.impl.banner
 
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.offer.BannerOffer
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
+import com.duckduckgo.pagetranslation.impl.pixels.verifyDailyOnly
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +32,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
@@ -47,9 +53,68 @@ class BannerControllerTest {
         override val phase = phases
         override val progress = progresses
     }
-    private val tabTranslation: TabTranslation = mock { on { bannerOffer } doReturn offers }
+    private val tabTranslation: TabTranslation = mock {
+        on { bannerOffer } doReturn offers
+        on { isCurrentBannerOffer(any()) } doReturn true
+    }
 
-    private val testee = BannerController(progressSource, tabTranslation, TIMEOUT, TRANSLATED, FILL)
+    private val pixel: Pixel = mock()
+    private val testee =
+        BannerController(progressSource, tabTranslation, PageTranslationPixels(pixel), TIMEOUT, TRANSLATED, FILL, offerDelayMillis = 0)
+
+    @Test
+    fun onlyShowTheCurrentOfferOnceItsPageHasBeenLoadedForTheConfiguredDelay() = runTest {
+        val controller = BannerController(
+            progressSource,
+            tabTranslation,
+            PageTranslationPixels(pixel),
+            timeoutMillis = 800,
+            offerDelayMillis = 500,
+        )
+        backgroundScope.launch { controller.run() }
+        controller.setOnScreen(true)
+
+        offers.value = first.copy(loadedAt = testScheduler.timeSource.markNow())
+        runCurrent()
+        advanceTimeBy(300)
+        assertTrue(controller.state.value is BannerState.Hidden)
+
+        offers.value = null
+        runCurrent()
+        advanceTimeBy(300)
+        assertTrue(controller.state.value is BannerState.Hidden)
+
+        val loadedAt = testScheduler.timeSource.markNow()
+        advanceTimeBy(200)
+        val current = second.copy(loadedAt = loadedAt)
+        offers.value = current
+        runCurrent()
+        advanceTimeBy(299)
+        assertTrue(controller.state.value is BannerState.Hidden)
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(BannerState.Showing(BannerContent.Offer(current)), controller.state.value)
+
+        advanceTimeBy(799)
+        assertTrue(controller.state.value is BannerState.Showing)
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(controller.state.value is BannerState.Hidden)
+    }
+
+    @Test
+    fun reportAnOfferOnceWhenItBecomesVisible() = runTest {
+        start(onScreen = false)
+        offers.value = first
+        runCurrent()
+        org.mockito.kotlin.verifyNoInteractions(pixel)
+
+        testee.setOnScreen(true)
+        testee.setOnScreen(false)
+        testee.setOnScreen(true)
+
+        pixel.verifyDailyOnly("offer_banner_shown", "")
+    }
 
     private fun TestScope.showFirst() {
         start()
@@ -92,6 +157,33 @@ class BannerControllerTest {
         advanceTimeBy(2)
 
         assertEquals(BannerState.Hidden(HiddenReason.Dismissed(1, Dismissal.Timeout)), testee.state.value)
+        pixel.verifyCountAndDaily("offer_banner_dismissed", mapOf("reason" to "timeout"))
+        verify(tabTranslation).onBannerDeclined(first)
+    }
+
+    @Test
+    fun aSwipedOfferIsDeclinedButATranslatedOneIsNot() = runTest {
+        showFirst()
+        testee.onDismiss(Dismissal.Swipe)
+        verify(tabTranslation).onBannerDeclined(first)
+
+        offers.value = second
+        runCurrent()
+        testee.onTranslate()
+        verify(tabTranslation, never()).onBannerDeclined(second)
+    }
+
+    @Test
+    fun reportDismissalBySwipeOrAccessibility() = runTest {
+        showFirst()
+        testee.onDismiss(Dismissal.Swipe)
+        testee.onDismiss(Dismissal.Swipe)
+        pixel.verifyCountAndDaily("offer_banner_dismissed", mapOf("reason" to "swipe"))
+
+        offers.value = second
+        runCurrent()
+        testee.onDismiss(Dismissal.AccessibilityAction)
+        pixel.verifyCountAndDaily("offer_banner_dismissed", mapOf("reason" to "accessibility"))
     }
 
     @Test
@@ -158,7 +250,9 @@ class BannerControllerTest {
             BannerController(
                 progressSource,
                 tabTranslation,
+                PageTranslationPixels(pixel),
                 Long.MAX_VALUE,
+                offerDelayMillis = 0,
             )
         backgroundScope.launch { noAutoDismiss.run() }
         noAutoDismiss.setOnScreen(true)
@@ -216,7 +310,7 @@ class BannerControllerTest {
 
         testee.onTranslate()
 
-        verify(tabTranslation).translate(pair)
+        verify(tabTranslation).translate(pair, TranslationEntry.Banner)
     }
 
     @Test
@@ -338,6 +432,7 @@ class BannerControllerTest {
         advanceTimeBy(TIMEOUT + 1)
 
         assertEquals(BannerState.Hidden(HiddenReason.Dismissed(1, Dismissal.Timeout)), testee.state.value)
+        pixel.verifyCountAndDaily("offer_banner_dismissed", mapOf("reason" to "timeout"))
     }
 
     @Test
@@ -387,7 +482,7 @@ class BannerControllerTest {
 
         testee.onTranslate()
 
-        verify(tabTranslation, never()).translate(any())
+        verify(tabTranslation, never()).translate(any(), any())
     }
 
     @Test

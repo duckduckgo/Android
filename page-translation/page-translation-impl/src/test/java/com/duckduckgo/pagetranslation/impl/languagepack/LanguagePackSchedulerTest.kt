@@ -67,6 +67,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -161,7 +162,7 @@ class LanguagePackSchedulerTest {
         doThrow(IllegalStateException("database is locked")).whenever(workManager)
             .enqueueUniqueWork(any<String>(), any<ExistingWorkPolicy>(), any<OneTimeWorkRequest>())
 
-        assertEquals(DownloadRequest.Failed, scheduler.download(PAIR))
+        assertTrue(scheduler.download(PAIR) is DownloadRequest.Failed)
     }
 
     @Test

@@ -20,6 +20,7 @@ import android.content.Context
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.pagetranslation.impl.PageTranslationDeviceSupport
 import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
 import com.duckduckgo.translatekit.LanguageResult
 import com.duckduckgo.translatekit.ModelSpec
 import com.duckduckgo.translatekit.TranslateKit
@@ -27,7 +28,6 @@ import com.duckduckgo.translatekit.TranslationModel
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import logcat.LogPriority.ERROR
-import logcat.asLog
 import logcat.logcat
 import java.io.File
 import java.io.IOException
@@ -69,26 +69,45 @@ interface Translator {
 @Suppress("DenyListedApi", "unused")
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class)
-class RealTranslateKitLibrary @Inject constructor(
+class RealTranslateKitLibrary internal constructor(
+    private val pixels: PageTranslationPixels,
     private val context: Context,
     private val feature: PageTranslationFeature,
     private val deviceSupport: PageTranslationDeviceSupport,
+    private val initialize: (Context) -> Boolean,
 ) : TranslateKitLibrary {
+    @Inject
+    constructor(
+        context: Context,
+        feature: PageTranslationFeature,
+        deviceSupport: PageTranslationDeviceSupport,
+        pixels: PageTranslationPixels,
+    ) : this(pixels, context, feature, deviceSupport, {
+        TranslateKit.init(it)
+        TranslateKit.isInitialized()
+    })
+
     // translate-kit doesn't remember a failed native init, so it would try again, and fail again, on every call
-    @Volatile
     private var hasInitFailed = false
 
+    @Synchronized
     override fun init(): Boolean {
         if (!feature.translation().isEnabled() || !deviceSupport.isSupported() || hasInitFailed) return false
 
         return try {
-            TranslateKit.init(context)
-            TranslateKit.isInitialized()
+            initialize(context) || failInitialization()
         } catch (e: IllegalStateException) {
-            hasInitFailed = true
-            logcat(ERROR) { "TranslateKit failed to initialize: ${e.asLog()}" }
-            false
+            failInitialization(e)
+        } catch (e: LinkageError) {
+            failInitialization(e)
         }
+    }
+
+    private fun failInitialization(exception: Throwable? = null): Boolean {
+        hasInitFailed = true
+        pixels.translateKitSetupFailed(exception)
+        logcat(ERROR) { "TranslateKit failed to initialize" }
+        return false
     }
 
     override fun decompressZstd(compressedFile: File, outputFile: File) = TranslateKit.decompressZstd(compressedFile.path, outputFile.path)

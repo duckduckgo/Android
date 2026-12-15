@@ -216,7 +216,13 @@ class RealSearchBoxWidgetRendererTest {
     }
 
     @Test
-    fun whenSlotIsShortThenPillFillsIt() {
+    fun whenSlotIsBelowPillHeightThenPillFillsIt() {
+        assertEquals(R.layout.search_box_widget_compact, variantAt(width = 390f, height = 40f))
+        assertEquals(R.layout.search_box_widget_compact, variantAt(width = 153f, height = 51f))
+    }
+
+    @Test
+    fun whenSlotFitsPillThenPillHasFixedHeight() {
         assertEquals(R.layout.search_box_widget, variantAt(width = 390f, height = 63f))
         assertEquals(R.layout.search_box_widget, variantAt(width = 153f, height = 63f))
     }

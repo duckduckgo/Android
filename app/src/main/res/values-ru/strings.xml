@@ -980,6 +980,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Попробуйте наш виджет для главного экрана.</string>
     <string name="preOnboardingWidgetPromptBody">Добавьте наш поисковый виджет на домашний экран для быстрого и удобного доступа.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Добавьте наш виджет поиска и Duck.ai на домашний экран для быстрого и удобного доступа.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Добавить виджет</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Пропустить</string>
 
@@ -1029,7 +1030,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Выберите, какой ИИ попробовать первым</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">С Duck.ai модель можно сменить в любое время.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Хотите, чтобы в новых вкладках открывался чат с ИИ?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Переключайтесь в режим поиска одним касанием</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Переключайтесь в режим поиска одним касанием.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Начните приватный чат с ИИ через Duck.ai или переключитесь на поиск для защищенного просмотра веб-страниц.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Ты в нужном месте!<br/>Функции ИИ отключены.]]></string>

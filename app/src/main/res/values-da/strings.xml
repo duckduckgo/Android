@@ -944,6 +944,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Prøv vores widget til startskærmen.</string>
     <string name="preOnboardingWidgetPromptBody">Tilføj vores søgewidget på startskærmbilledet for hurtig og nem adgang.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Tilføj vores widget til søgning og Duck.ai på startskærmbilledet for hurtig og nem adgang.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Tilføj widget</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Spring over</string>
 
@@ -993,7 +994,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Vælg en AI, du vil prøve først</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">Med Duck.ai kan du skifte når som helst.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Vil du have, at nye faner åbner med AI-chat?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Du kan skifte til Søg med ét klik</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Du kan skifte til Søg med ét klik.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Start en privat AI-chat med Duck.ai, eller skift til Søg med beskyttet browsing.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Du er kommet til det rette sted!<br/>AI-funktioner deaktiveret.]]></string>

@@ -25,7 +25,6 @@ import com.duckduckgo.site.permissions.api.SitePermissionsManager.LocationPermis
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyAction
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyManager
 import com.duckduckgo.site.permissions.impl.drm.DrmSessionStore
-import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.store.SitePermissionsPreferences
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionAskSettingType
 import com.duckduckgo.site.permissions.store.sitepermissions.SitePermissionsDao
@@ -73,7 +72,6 @@ class SitePermissionsRepositoryImpl @Inject constructor(
     private val dispatcherProvider: DispatcherProvider,
     private val drmSessionStore: DrmSessionStore,
     private val drmPolicyManager: Lazy<DrmPolicyManager>,
-    private val sitePermissionsDialogRedesignFeature: SitePermissionsDialogRedesignFeature,
 ) : SitePermissionsRepository {
 
     override var askCameraEnabled: Boolean
@@ -173,25 +171,15 @@ class SitePermissionsRepositoryImpl @Inject constructor(
     override fun sitePermissionGranted(url: String, tabId: String, permission: String) {
         appCoroutineScope.launch(dispatcherProvider.io()) {
             val domain = url.extractDomain() ?: url
-            val explicitPermissionsOnly = sitePermissionsDialogRedesignFeature.explicitPermissionsOnly().isEnabled()
-            if (!explicitPermissionsOnly && sitePermissionsDao.getSitePermissionsByDomain(domain) == null) {
-                sitePermissionsDao.insert(SitePermissionsEntity(domain = domain))
-            }
             val now = System.currentTimeMillis()
-            if (explicitPermissionsOnly) {
-                sitePermissionsAllowedDao.deleteAllowedBefore(now - SitePermissionAllowedEntity.EXPIRY_MILLIS)
-            }
+            sitePermissionsAllowedDao.deleteAllowedBefore(now - SitePermissionAllowedEntity.EXPIRY_MILLIS)
             sitePermissionsAllowedDao.insert(SitePermissionAllowedEntity(domain, tabId, permission, now))
         }
     }
 
     override fun sitePermissionsWebsitesFlow(): Flow<List<SitePermissionsEntity>> {
         return sitePermissionsDao.getAllSitesPermissionsAsFlow().map { sites ->
-            if (sitePermissionsDialogRedesignFeature.explicitPermissionsOnly().isEnabled()) {
-                sites.filterNot { it.hasNoSettings() }
-            } else {
-                sites
-            }
+            sites.filterNot { it.hasNoSettings() }
         }.flowOn(dispatcherProvider.io())
     }
 

@@ -962,6 +962,7 @@
     <!-- Pre-onboarding: widget prompt -->
     <string name="preOnboardingWidgetPromptTitle">Pamēģini mūsu sākuma ekrāna logrīku.</string>
     <string name="preOnboardingWidgetPromptBody">Pievieno mūsu meklēšanas logrīku savam sākuma ekrānam ātrai un vienkāršai piekļuvei.</string>
+    <string name="preOnboardingWidgetPromptBodyCustomAi">Pievieno mūsu meklēšanas un Duck.ai logrīku savam sākuma ekrānam ātrai un vienkāršai piekļuvei.</string>
     <string name="preOnboardingWidgetPromptPrimaryCta">Pievienot logrīku</string>
     <string name="preOnboardingWidgetPromptSecondaryCta">Izlaist</string>
 
@@ -1011,7 +1012,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Izvēlies, kuru MI modeli izmēģināt vispirms</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">Pakalpojumā Duck.ai jebkurā brīdī vari izvēlēties citu modeli.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Vai vēlies, lai jaunas cilnes atvērtos MI tērzēšanas režīmā?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Ar vienu pieskārienu vari pārslēgties uz režīmu “Meklēšana”</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Vari ar vienu pieskārienu pārslēgties uz režīmu “Meklēšana”.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Sāc privātu sarunu ar MI pakalpojumā Duck.ai vai pārslēdzies uz režīmu “Meklēšana”, lai droši pārlūkotu tīmekli.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Tu esi īstajā vietā!<br/>MI funkcijas atspējotas.]]></string>

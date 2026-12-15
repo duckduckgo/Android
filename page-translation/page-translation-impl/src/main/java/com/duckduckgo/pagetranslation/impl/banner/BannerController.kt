@@ -16,6 +16,8 @@
 
 package com.duckduckgo.pagetranslation.impl.banner
 
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.TranslationEntry
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -25,7 +27,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -37,9 +38,11 @@ import kotlin.time.Duration.Companion.milliseconds
 class BannerController(
     private val progressSource: BannerProgressSource,
     private val tabTranslation: TabTranslation,
-    private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+    private val pixels: PageTranslationPixels,
+    private val timeoutMillis: Long,
     private val translatedMillis: Long = DEFAULT_TRANSLATED_MILLIS,
     private val fillMillis: Long = DEFAULT_FILL_MILLIS,
+    private val offerDelayMillis: Long,
 ) {
     private val _state = MutableStateFlow<BannerState>(BannerState.Hidden(HiddenReason.NoOffer()))
     val state: StateFlow<BannerState> = _state
@@ -51,12 +54,22 @@ class BannerController(
 
     private val interacting = MutableStateFlow(false)
 
+    private var lastShownDocument: Long? = null
+
     private var filling = false
 
     private var sourceProgress = 0f
 
     fun setOnScreen(value: Boolean) {
         onScreen.value = value
+        recordOfferImpression()
+    }
+
+    private fun recordOfferImpression() {
+        val offer = ((state.value as? BannerState.Showing)?.content as? BannerContent.Offer)?.offer ?: return
+        if (!onScreen.value || offer.document == lastShownDocument) return
+        lastShownDocument = offer.document
+        pixels.offerBannerShown()
     }
 
     /**
@@ -68,7 +81,14 @@ class BannerController(
 
     suspend fun run() = coroutineScope {
         launch {
-            tabTranslation.bannerOffer.collect { offer -> reduce(BannerEvent.OfferChanged(offer)) }
+            tabTranslation.bannerOffer.collectLatest { offer ->
+                if (offer != null) {
+                    reduce(BannerEvent.OfferChanged(null))
+                    delay(offerDelayMillis.milliseconds - offer.loadedAt.elapsedNow())
+                    if (!tabTranslation.isCurrentBannerOffer(offer)) return@collectLatest
+                }
+                reduce(BannerEvent.OfferChanged(offer))
+            }
         }
         launch {
             progressSource.phase.collect { phase ->
@@ -112,7 +132,7 @@ class BannerController(
     fun onTranslate() {
         val content = (state.value as? BannerState.Showing)?.content as? BannerContent.Offer ?: return
         reduce(BannerEvent.Dismiss(Dismissal.Translate))
-        tabTranslation.translate(content.pair)
+        tabTranslation.translate(content.pair, TranslationEntry.Banner)
     }
 
     fun onDismiss(by: Dismissal) {
@@ -126,11 +146,19 @@ class BannerController(
     }
 
     private fun reduce(event: BannerEvent) {
-        _state.update { BannerStateMachine.reduce(it, event) }
+        val previous = state.value
+        val next = BannerStateMachine.reduce(previous, event)
+        _state.value = next
+        recordOfferImpression()
+        val dismissed = (next as? BannerState.Hidden)?.reason as? HiddenReason.Dismissed
+        if (previous != next && dismissed != null) {
+            pixels.offerBannerDismissed(dismissed.by)
+            val declined = (previous as? BannerState.Showing)?.content as? BannerContent.Offer
+            if (declined != null && dismissed.by != Dismissal.Translate) tabTranslation.onBannerDeclined(declined.offer)
+        }
     }
 
     private companion object {
-        const val DEFAULT_TIMEOUT_MILLIS = 5_000L
         const val DEFAULT_TRANSLATED_MILLIS = 2_000L
         const val DEFAULT_FILL_MILLIS = 600L
     }

@@ -19,11 +19,15 @@ package com.duckduckgo.pagetranslation.impl.engine
 import android.content.ComponentCallbacks2
 import android.content.Context
 import androidx.lifecycle.LifecycleOwner
+import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackDirectories
 import com.duckduckgo.pagetranslation.impl.languagepack.LanguagePackScheduler
 import com.duckduckgo.pagetranslation.impl.offer.Detection
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixelNames
+import com.duckduckgo.pagetranslation.impl.pixels.PageTranslationPixels
+import com.duckduckgo.pagetranslation.impl.pixels.verifyCountAndDaily
 import com.duckduckgo.pagetranslation.impl.translatekit.TranslateKitLibrary
 import com.duckduckgo.pagetranslation.impl.translatekit.Translator
 import com.duckduckgo.translatekit.LanguageResult
@@ -72,12 +76,14 @@ class RealTranslationEngineTest {
         override fun getPairsWithReplacedDirectory() = error("unused")
     }
 
+    private val pixel: Pixel = mock()
     private val engine = RealTranslationEngine(
         context,
         library,
         directories,
         scheduler,
         coroutineRule.testScope,
+        PageTranslationPixels(pixel),
         coroutineRule.testDispatcherProvider,
     )
 
@@ -85,7 +91,7 @@ class RealTranslationEngineTest {
     fun detectTheLanguageOfTheText() = runEngineTest {
         library.detection = LanguageResult(language = "es", isReliable = true, topLanguages = emptyList())
 
-        assertEquals(Detection("es", isReliable = true), call { engine.detectLanguage("hola", visible) })
+        assertEquals(Detection.Reliable("es"), call { engine.detectLanguage("hola", visible) })
         assertEquals(listOf("hola"), library.detectedTexts)
     }
 
@@ -93,7 +99,7 @@ class RealTranslationEngineTest {
     fun detectNothingWhenNoLanguageIsFound() = runEngineTest {
         library.detection = LanguageResult(language = null, isReliable = false, topLanguages = emptyList())
 
-        assertNull(call { engine.detectLanguage("1234", visible) })
+        assertEquals(Detection.Unreliable, call { engine.detectLanguage("1234", visible) })
     }
 
     @Test
@@ -101,6 +107,7 @@ class RealTranslationEngineTest {
         library.detectionException = IllegalStateException("translate-kit detectLanguage failed")
 
         assertNull(call { engine.detectLanguage("hola", visible) })
+        pixel.verifyCountAndDaily("language_detection_failed", mapOf("error" to "IllegalStateException"))
     }
 
     @Test
@@ -117,7 +124,7 @@ class RealTranslationEngineTest {
 
         val result = call { engine.translate(ES_EN, listOf(plain("hola"), plain("adiós")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf("hola [es-en]", "adiós [es-en]")), result)
+        assertEquals(BatchTranslation.Translated(listOf("hola [es-en]", "adiós [es-en]"), EngineTemperature.Cold), result)
         val spec = library.loadedSpecs.single()
         val packDirectory = directories.getPackDirectory(ES_EN)
         assertEquals("es", spec.sourceLang)
@@ -155,7 +162,12 @@ class RealTranslationEngineTest {
     fun keepTheLoadedModelForTheSamePair() = runEngineTest {
         install(ES_EN)
 
-        repeat(3) { call { engine.translate(ES_EN, listOf(plain("hola")), visible) } }
+        val first = call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        val again = call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+
+        assertEquals(BatchTranslation.Translated(listOf("hola [es-en]"), EngineTemperature.Cold), first)
+        assertEquals(BatchTranslation.Translated(listOf("hola [es-en]"), EngineTemperature.Warm), again)
+        verify(pixel).enqueueFire(PageTranslationPixelNames.MODEL_LOADED, mapOf("pair" to ES_EN.key, "duration_ms" to "0-250"))
 
         assertEquals(1, library.loadedSpecs.size)
         assertEquals(listOf(false), library.translators.map { it.isClosed })
@@ -169,7 +181,7 @@ class RealTranslationEngineTest {
         call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
         val result = call { engine.translate(DE_EN, listOf(plain("hallo")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf("hallo [de-en]")), result)
+        assertEquals(BatchTranslation.Translated(listOf("hallo [de-en]"), EngineTemperature.Cold), result)
         assertEquals(listOf(true, false), library.translators.map { it.isClosed })
     }
 
@@ -247,7 +259,12 @@ class RealTranslationEngineTest {
         val packDirectory = directories.getPackDirectory(ES_EN)
         packDirectory.setLastModified(packDirectory.lastModified() + 1000)
 
-        assertEquals(BatchTranslation.Translated(listOf("hola [es-en]")), call { engine.translate(ES_EN, listOf(plain("hola")), visible) })
+        assertEquals(
+            BatchTranslation.Translated(listOf("hola [es-en]"), EngineTemperature.Cold),
+            call {
+                engine.translate(ES_EN, listOf(plain("hola")), visible)
+            },
+        )
     }
 
     @Test
@@ -256,7 +273,7 @@ class RealTranslationEngineTest {
 
         val result = call { engine.translate(ES_EN, listOf(html("<b>uno</b>"), plain("dos"), html("<i>tres</i>")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf("tree(<b>uno</b>)", "dos [es-en]", "tree(<i>tres</i>)")), result)
+        assertEquals(BatchTranslation.Translated(listOf("tree(<b>uno</b>)", "dos [es-en]", "tree(<i>tres</i>)"), EngineTemperature.Cold), result)
     }
 
     @Test
@@ -265,7 +282,7 @@ class RealTranslationEngineTest {
 
         val result = call { engine.translate(ES_EN, listOf(html(MALFORMED_OUTPUT), html("<b>uno</b>")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf(null, "tree(<b>uno</b>)")), result)
+        assertEquals(BatchTranslation.Translated(listOf(null, "tree(<b>uno</b>)"), EngineTemperature.Cold), result)
     }
 
     @Test
@@ -274,7 +291,7 @@ class RealTranslationEngineTest {
 
         val result = call { engine.translate(ES_EN, listOf(html("<b>uno</b>"), html(FAILING_INPUT), html("<i>dos</i>")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf("tree(<b>uno</b>)", null, "tree(<i>dos</i>)")), result)
+        assertEquals(BatchTranslation.Translated(listOf("tree(<b>uno</b>)", null, "tree(<i>dos</i>)"), EngineTemperature.Cold), result)
     }
 
     @Test
@@ -357,7 +374,7 @@ class RealTranslationEngineTest {
 
         val result = call { engine.translate(ES_EN, listOf(plain("adiós")), visible) }
 
-        assertEquals(BatchTranslation.Translated(listOf("adiós [es-en]")), result)
+        assertEquals(BatchTranslation.Translated(listOf("adiós [es-en]"), EngineTemperature.Cold), result)
         assertEquals(listOf(true, false), library.translators.map { it.isClosed })
     }
 

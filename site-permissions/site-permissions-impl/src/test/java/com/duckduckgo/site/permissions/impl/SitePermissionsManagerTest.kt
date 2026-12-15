@@ -34,7 +34,6 @@ import com.duckduckgo.site.permissions.impl.drm.DrmPolicyDecision
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyManager
 import com.duckduckgo.site.permissions.impl.drm.DrmPolicyReason
 import com.duckduckgo.site.permissions.impl.drm.DrmSessionStore
-import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.impl.feature.SitePermissionsSystemRecoveryFeature
 import com.nhaarman.mockitokotlin2.any
 import com.nhaarman.mockitokotlin2.eq
@@ -69,7 +68,6 @@ class SitePermissionsManagerTest {
     private val mockDrmPolicyManager: DrmPolicyManager = mock()
     private val drmSessionStore = DrmSessionStore()
     private val mockPixel: Pixel = mock()
-    private val sitePermissionsDialogRedesignFeature = FakeFeatureToggleFactory.create(SitePermissionsDialogRedesignFeature::class.java)
 
     private val testee by lazy {
         SitePermissionsManagerImpl(
@@ -82,7 +80,6 @@ class SitePermissionsManagerTest {
             mockDrmPolicyManager,
             drmSessionStore,
             mockPixel,
-            sitePermissionsDialogRedesignFeature,
         )
     }
 
@@ -342,8 +339,6 @@ class SitePermissionsManagerTest {
 
     @Test
     fun whenClearForDomainsButFireproofThenDeleteOnlyNonFireproofHostsUnderThoseDomains() = runTest {
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(true))
-        sitePermissionsDialogRedesignFeature.singleTabBurnClearing().setRawStoredState(Toggle.State(true))
         whenever(mockSitePermissionsRepository.domainsWithPermissions()).thenReturn(
             setOf("maps.example.com", "www.example.com", "other.com", "192.168.1.1"),
         )
@@ -354,17 +349,6 @@ class SitePermissionsManagerTest {
         verify(mockSitePermissionsRepository).deletePermissionsForSite("192.168.1.1")
         verify(mockSitePermissionsRepository, never()).deletePermissionsForSite("www.example.com")
         verify(mockSitePermissionsRepository, never()).deletePermissionsForSite("other.com")
-    }
-
-    @Test
-    fun whenClearForDomainsButFireproofAndSingleTabBurnClearingDisabledThenNothingDeleted() = runTest {
-        sitePermissionsDialogRedesignFeature.self().setRawStoredState(Toggle.State(true))
-        sitePermissionsDialogRedesignFeature.singleTabBurnClearing().setRawStoredState(Toggle.State(false))
-
-        testee.clearForDomainsButFireproof(setOf("example.com"), emptyList())
-
-        verify(mockSitePermissionsRepository, never()).domainsWithPermissions()
-        verify(mockSitePermissionsRepository, never()).deletePermissionsForSite(any())
     }
 
     @Test
