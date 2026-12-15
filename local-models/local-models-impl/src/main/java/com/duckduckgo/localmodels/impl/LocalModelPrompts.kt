@@ -40,11 +40,12 @@ object LocalModelPrompts {
         "event-details" to EVENT_DETAILS,
     )
 
-    fun forRequest(request: LocalModelRequest): LocalModelPrompt? = when (request.task) {
+    fun forRequest(request: LocalModelRequest): LocalModelPrompt = when (request.task) {
         LocalModelTask.TITLE -> LocalModelPrompt(systemInstruction = null, maxOutputTokens = TITLE_MAX_OUTPUT_TOKENS)
-        LocalModelTask.SUMMARIZE -> summaryPrompts[request.action]?.let {
-            LocalModelPrompt(systemInstruction = it, maxOutputTokens = SUMMARY_MAX_OUTPUT_TOKENS)
-        }
+        LocalModelTask.SUMMARIZE -> LocalModelPrompt(
+            systemInstruction = summaryPrompts[request.action] ?: SUMMARIZE,
+            maxOutputTokens = SUMMARY_MAX_OUTPUT_TOKENS,
+        )
     }
 
     fun userMessage(instruction: String, content: String): String = "$instruction\n\n$content"

@@ -19,7 +19,6 @@ package com.duckduckgo.localmodels.impl
 import com.duckduckgo.localmodels.api.LocalModelRequest
 import com.duckduckgo.localmodels.api.LocalModelTask
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,17 +31,17 @@ class LocalModelPromptsTest {
         val prompts = chips.map { LocalModelPrompts.forRequest(summary(action = it)) }
 
         prompts.forEach {
-            assertEquals(512, it!!.maxOutputTokens)
+            assertEquals(512, it.maxOutputTokens)
             assertTrue(it.systemInstruction!!.isNotBlank())
         }
-        assertEquals(chips.size, prompts.map { it!!.systemInstruction }.toSet().size)
+        assertEquals(chips.size, prompts.map { it.systemInstruction }.toSet().size)
     }
 
     @Test
     fun whenSummarizePageThenSummarizePrompt() {
         val prompt = LocalModelPrompts.forRequest(summary(action = "summarize-page"))
 
-        assertTrue(prompt!!.systemInstruction!!.startsWith("Summarize the page the user shares clearly and objectively"))
+        assertTrue(prompt.systemInstruction!!.startsWith("Summarize the page the user shares clearly and objectively"))
     }
 
     @Test
@@ -53,9 +52,11 @@ class LocalModelPromptsTest {
     }
 
     @Test
-    fun whenActionHasNoEvaluatedPromptThenNull() {
-        listOf("summarize-video", "summarize-book", "summarize-selection", "unknown", null).forEach {
-            assertNull(LocalModelPrompts.forRequest(summary(action = it)))
+    fun whenActionIsMissingOrUnknownThenSummarizePrompt() {
+        val summarize = LocalModelPrompts.forRequest(summary(action = "summarize-page"))
+
+        listOf("unknown", null).forEach {
+            assertEquals(summarize, LocalModelPrompts.forRequest(summary(action = it)))
         }
     }
 
