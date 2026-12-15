@@ -26,6 +26,7 @@ import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ModelState
+import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.RealLimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.RealTextSelectionRepository
 import com.duckduckgo.duckchat.store.impl.DuckAiChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
@@ -64,6 +65,7 @@ class EffectiveModelProviderTest {
         browserModeStateHolder,
         RealTextSelectionRepository(lazy { mock() }, mock()),
         ChatStateStore(),
+        RealLimitsHandler(),
     )
     private val modelStateFlow = MutableStateFlow(
         ModelState(
