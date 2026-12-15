@@ -40,6 +40,7 @@ import com.duckduckgo.duckchat.impl.R
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.PendingChatAttachment
 import com.duckduckgo.duckchat.impl.helper.PendingChatAttachmentsStore
+import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
 import com.duckduckgo.duckchat.impl.models.AIChatModel
 import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
 import com.duckduckgo.duckchat.impl.models.ImageLimits
@@ -76,6 +77,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.views.fireToolSelected
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.modelFor
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -84,6 +86,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -187,6 +191,13 @@ class AttachmentViewModel @Inject constructor(
     private val pastedTextEnabled: StateFlow<Boolean> = duckChatFeature.nativeInputPastedText().enabled()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    private val conversationKey = MutableStateFlow<String?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val conversationUsage: StateFlow<AIChatAttachmentUsage> = conversationKey
+        .flatMapLatest { key -> key?.let(limitsHandler::usageFor) ?: flowOf(AIChatAttachmentUsage()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AIChatAttachmentUsage())
+
     private val isDuckAiModeFlow: StateFlow<Boolean> = nativeInputStateProvider.state
         .map { it.inputContext != NativeInputState.InputContext.BROWSER }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -237,27 +248,25 @@ class AttachmentViewModel @Inject constructor(
             AttachmentLists(images, pending, files, pageContext, selections, limitReached)
         },
         attachmentModelState,
-        combine(limitsHandler.conversationImagesSent, limitsHandler.conversationFilesUsed) { imgSent, filesUsed -> Pair(imgSent, filesUsed) },
+        conversationUsage,
         isDuckAiModeFlow,
         combine(_pastedTexts, typedLength, pastedTextEnabled, ::Triple),
     ) {
             (images, pending, files, pageContext, selections, selectionLimitReached),
             modelState,
-            (conversationImagesSent, conversationFilesUsed),
+            conversationUsage,
             isDuckAiMode,
             (pastes, typed, pasteEnabled),
         ->
-        val conversationFilesSent = conversationFilesUsed.count
-        val conversationFileSizeSentBytes = conversationFilesUsed.sizeBytes
         val model = modelState.models.find { it.id == modelState.selectedModelId }
         val supportsImageUpload = modelState.supportsImageUpload(duckChatInternal.isImageUploadEnabled())
         val supportedFileTypes = model?.supportedFileTypes.orEmpty()
         val imageLimits = modelState.attachmentLimits.images
         val fileLimits = modelState.attachmentLimits.files
         val currentImageCount = images.size
-        val totalImages = currentImageCount + if (isDuckAiMode) conversationImagesSent else 0
-        val totalFiles = files.size + if (isDuckAiMode) conversationFilesSent else 0
-        val totalFileSizeBytes = files.sumOf { it.sizeBytes } + if (isDuckAiMode) conversationFileSizeSentBytes else 0L
+        val totalImages = currentImageCount + if (isDuckAiMode) conversationUsage.imagesUsed else 0
+        val totalFiles = files.size + if (isDuckAiMode) conversationUsage.filesUsed else 0
+        val totalFileSizeBytes = files.sumOf { it.sizeBytes } + if (isDuckAiMode) conversationUsage.fileSizeBytesUsed else 0L
         val promptLength = if (pasteEnabled) {
             PromptLimits.evaluate(typed, pastes, hasImage = images.isNotEmpty(), maxCharactersWithImage = imageLimits.maxInputCharsWithAttachments)
         } else {
@@ -445,7 +454,7 @@ class AttachmentViewModel @Inject constructor(
         val imageLimits = modelManager.modelState.value.attachmentLimits.images
         val isDuckAiMode = isDuckAiModeFlow.value
         val currentImageCount = imageAttachments.value.size
-        val totalImages = currentImageCount + if (isDuckAiMode) limitsHandler.conversationImagesSent.value else 0
+        val totalImages = currentImageCount + if (isDuckAiMode) conversationUsage.value.imagesUsed else 0
         return when {
             currentImageCount > imageLimits.maxPerTurn -> IMAGE_VALIDATION_COUNT_EXCEEDED
             totalImages > imageLimits.maxPerConversation -> IMAGE_VALIDATION_COUNT_EXCEEDED
@@ -457,9 +466,9 @@ class AttachmentViewModel @Inject constructor(
         val fileLimits = modelManager.modelState.value.attachmentLimits.files
         val isDuckAiMode = isDuckAiModeFlow.value
         val files = _fileAttachments.value
-        val conversationFilesUsed = limitsHandler.conversationFilesUsed.value
-        val totalFiles = files.size + if (isDuckAiMode) conversationFilesUsed.count else 0
-        val totalFileSizeBytes = files.sumOf { it.sizeBytes } + if (isDuckAiMode) conversationFilesUsed.sizeBytes else 0L
+        val conversationFilesUsed = conversationUsage.value
+        val totalFiles = files.size + if (isDuckAiMode) conversationFilesUsed.filesUsed else 0
+        val totalFileSizeBytes = files.sumOf { it.sizeBytes } + if (isDuckAiMode) conversationFilesUsed.fileSizeBytesUsed else 0L
         return when {
             added.sizeBytes > fileLimits.maxFileSizeBytes -> FILE_VALIDATION_SIZE_EXCEEDED
             totalFileSizeBytes > fileLimits.maxTotalFileSizeBytes -> FILE_VALIDATION_SIZE_EXCEEDED
@@ -721,10 +730,14 @@ class AttachmentViewModel @Inject constructor(
         super.onCleared()
     }
 
+    /** Counts the attachments already used in the chat on [key] (a tab id or its contextual key) against the limits. */
+    fun bindConversation(key: String) {
+        conversationKey.value = key
+    }
+
     fun clearAttachmentsForNewChat() {
         clearAttachments()
-        limitsHandler.setConversationImagesUsed(0)
-        limitsHandler.setConversationFilesUsed(0, 0L)
+        conversationKey.value?.let(limitsHandler::reset)
     }
 
     fun getImageAttachments(): List<ImageAttachment> = imageAttachments.value

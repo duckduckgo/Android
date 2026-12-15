@@ -301,14 +301,13 @@ class RealDuckChatJSHelper @Inject constructor(
                     responseWaitWideEvent.onResponseState(tabId, status)
                     pendingResponseTracker.onResponseState(tabId, status, browserMode)
                 }
-                data?.optJSONObject("attachments")?.let { attachments ->
+                data?.optJSONObject("attachments")?.takeIf { tabId.isNotEmpty() }?.let { attachments ->
                     val usage = AIChatAttachmentUsage(
                         imagesUsed = attachments.optInt("imagesUsed", 0),
                         filesUsed = attachments.optInt("filesUsed", 0),
                         fileSizeBytesUsed = attachments.optLong("fileSizeBytesUsed", 0L),
                     )
-                    limitsHandler.setConversationImagesUsed(usage.imagesUsed)
-                    limitsHandler.setConversationFilesUsed(usage.filesUsed, usage.fileSizeBytesUsed)
+                    limitsHandler.setUsage(chatStateKey(tabId, mode), usage)
                 }
                 null
             }
@@ -409,8 +408,9 @@ class RealDuckChatJSHelper @Inject constructor(
                             entryWideEvent.value.onPromptSubmitted(tabId)
                         }
                     }
-                    if (it == ReportMetric.USER_DID_CREATE_NEW_CHAT && mode == Mode.FULL && tabId.isNotEmpty()) {
-                        duckAiSessionCallback.onNewChatCreated(tabId)
+                    if (it == ReportMetric.USER_DID_CREATE_NEW_CHAT && tabId.isNotEmpty()) {
+                        limitsHandler.reset(chatStateKey(tabId, mode))
+                        if (mode == Mode.FULL) duckAiSessionCallback.onNewChatCreated(tabId)
                     }
                 }
                 null
