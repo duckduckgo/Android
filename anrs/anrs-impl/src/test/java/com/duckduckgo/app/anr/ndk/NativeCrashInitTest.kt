@@ -24,11 +24,15 @@ import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.appbuildconfig.api.BuildFlavor
 import com.duckduckgo.browser.api.WebViewVersionProvider
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.feature.toggles.api.Toggle
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -47,6 +51,17 @@ class NativeCrashInitTest {
 
     @get:Rule
     val coroutineRule = CoroutineTestRule(StandardTestDispatcher())
+
+    private val ioScheduler = TestCoroutineScheduler()
+    private val ioDispatcher = StandardTestDispatcher(ioScheduler)
+
+    // io() has its own scheduler, so work launched on any other dispatcher cannot be mistaken for io work.
+    private val dispatcherProvider = object : DispatcherProvider {
+        override fun main(): CoroutineDispatcher = coroutineRule.testDispatcher
+        override fun computation(): CoroutineDispatcher = coroutineRule.testDispatcher
+        override fun io(): CoroutineDispatcher = ioDispatcher
+        override fun unconfined(): CoroutineDispatcher = coroutineRule.testDispatcher
+    }
 
     private val mockCustomTabDetector: CustomTabDetector = mock()
     private val mockAppBuildConfig: AppBuildConfig = mock()
@@ -164,7 +179,7 @@ class NativeCrashInitTest {
     fun `onCrash lambda fires APPLICATION_CRASH_NATIVE pixel`() {
         val onCrash = captureOnCrash()
         onCrash?.invoke()
-        coroutineRule.testScope.advanceUntilIdle()
+        ioScheduler.advanceUntilIdle()
         verify(mockPixel).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any(), any(), any())
     }
 
@@ -176,7 +191,7 @@ class NativeCrashInitTest {
 
         val onCrash = captureOnCrash(processName = "com.example:vpn")
         onCrash?.invoke()
-        coroutineRule.testScope.advanceUntilIdle()
+        ioScheduler.advanceUntilIdle()
 
         verify(mockPixel).enqueueFire(
             eq(APPLICATION_CRASH_NATIVE),
@@ -205,6 +220,7 @@ class NativeCrashInitTest {
     @Test
     fun `onCreate does not query the WebView package on the calling thread`() {
         buildNativeCrashInit().onCreate(mockLifecycleOwner)
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
 
         verify(mockWebViewVersionProvider, never()).getPackageName()
         verify(mockWebViewVersionProvider, never()).getMajorVersion()
@@ -233,7 +249,10 @@ class NativeCrashInitTest {
 
         verify(mockCrashpadInitializer, never()).setAnnotation(any(), any())
 
-        coroutineRule.testScope.advanceUntilIdle()
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+        verify(mockCrashpadInitializer, never()).setAnnotation(any(), any())
+
+        ioScheduler.advanceUntilIdle()
 
         inOrder(mockCrashpadInitializer).apply {
             verify(mockCrashpadInitializer).setAnnotation("webViewPackage", "com.google.android.webview")
@@ -246,7 +265,8 @@ class NativeCrashInitTest {
         whenever(mockCrashpadInitializer.initialize(any(), any(), anyOrNull())).thenReturn(false)
 
         buildNativeCrashInit().onCreate(mockLifecycleOwner)
-        coroutineRule.testScope.advanceUntilIdle()
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+        ioScheduler.advanceUntilIdle()
 
         verify(mockCrashpadInitializer, never()).setAnnotation(any(), any())
     }
@@ -256,9 +276,16 @@ class NativeCrashInitTest {
         val onCrash = captureOnCrash()
 
         onCrash?.invoke()
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
 
         verify(mockWebViewVersionProvider, never()).getPackageName()
         verify(mockWebViewVersionProvider, never()).getMajorVersion()
+        verify(mockPixel, never()).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any(), any(), any())
+
+        ioScheduler.advanceUntilIdle()
+
+        verify(mockWebViewVersionProvider).getPackageName()
+        verify(mockWebViewVersionProvider).getMajorVersion()
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
@@ -285,7 +312,7 @@ class NativeCrashInitTest {
         pixel = mockPixel,
         processName = processName,
         crashpadInitializer = mockCrashpadInitializer,
-        dispatcherProvider = coroutineRule.testDispatcherProvider,
-        appCoroutineScope = coroutineRule.testScope,
+        dispatcherProvider = dispatcherProvider,
+        appCoroutineScope = CoroutineScope(SupervisorJob()),
     )
 }
