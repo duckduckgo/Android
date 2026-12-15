@@ -128,7 +128,7 @@ class AppBrowserNav @Inject constructor(
             context = context,
             launchSource = InAppNavigation,
             openExistingTabId = tabId,
-            openExistingTabFallbackUrl = tab.url,
+            openExistingTabFallbackUrl = tab.url?.takeUnless { it.isBlank() },
             targetMode = tab.mode,
         )
     }
