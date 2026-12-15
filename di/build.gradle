@@ -23,6 +23,11 @@ apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
 android {
     namespace 'com.duckduckgo.di'
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+        }
+    }
 }
 
 dependencies {
@@ -30,4 +35,8 @@ dependencies {
 
     implementation AndroidX.appCompat
     implementation AndroidX.fragment.ktx
+
+    testImplementation AndroidX.test.ext.junit
+    testImplementation Testing.junit4
+    testImplementation Testing.robolectric
 }

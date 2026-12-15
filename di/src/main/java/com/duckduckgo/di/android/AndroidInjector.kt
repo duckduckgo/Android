@@ -26,7 +26,6 @@ import android.view.View
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.findFragment
 import dev.zacsweers.metro.Provides
-import java.lang.RuntimeException
 
 interface HasInjector {
     /**
@@ -76,7 +75,7 @@ interface AndroidInjector<T> {
                         javaClass.getMethod("inject", instance!!::class.java).invoke(this, instance)
                     }
             } else {
-                throw RuntimeException("${injector.javaClass.canonicalName} class does not extend ${HasInjector::class.simpleName}")
+                ProcessWithoutInjector.terminate(instance)
             }
         }
     }
