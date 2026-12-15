@@ -733,7 +733,7 @@ class FirstScreenHandlerImplTest {
         val chatTab = TabEntity(tabId = "tab-1", url = "https://duck.ai/chat?chatID=chat-a")
         whenever(tabRepository.getSelectedTab()).thenReturn(chatTab)
 
-        testee.onOpen(isFreshLaunch = false, openedBy = LandingSkippingActivity())
+        testee.onOpen(isFreshLaunch = false, openedBy = LandingSkippingActivity::class.java)
 
         assertEquals(IdleReturnLandingGate.State.Open, idleReturnLandingGate.state)
         testScope.testScheduler.advanceUntilIdle()
@@ -750,7 +750,7 @@ class FirstScreenHandlerImplTest {
         givenIdleReturn()
         liveSelectedTab.value = TabEntity(tabId = "ntp", url = null)
 
-        testee.onOpen(isFreshLaunch = true, openedBy = LandingSkippingActivity())
+        testee.onOpen(isFreshLaunch = true, openedBy = LandingSkippingActivity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verify(ntpAfterIdleManager, never()).onIdleReturnTriggered()
@@ -762,7 +762,7 @@ class FirstScreenHandlerImplTest {
         whenever(idleReturnToggle.isEnabled()).thenReturn(false)
         whenever(showOnAppLaunchToggle.isEnabled()).thenReturn(true)
 
-        testee.onOpen(isFreshLaunch = true, openedBy = LandingSkippingActivity())
+        testee.onOpen(isFreshLaunch = true, openedBy = LandingSkippingActivity::class.java)
         testScope.testScheduler.advanceUntilIdle()
 
         verifyNoInteractions(showOnAppLaunchOptionHandler)
@@ -775,7 +775,7 @@ class FirstScreenHandlerImplTest {
         whenever(showOnAppLaunchOptionHandler.handleAfterInactivityOption(wasIdle = true, currentMode = BrowserMode.REGULAR))
             .doSuspendableAnswer { awaitCancellation() }
 
-        testee.onOpen(isFreshLaunch = false, openedBy = Activity())
+        testee.onOpen(isFreshLaunch = false, openedBy = Activity::class.java)
 
         assertEquals(IdleReturnLandingGate.State.Pending, idleReturnLandingGate.state)
         testScope.testScheduler.runCurrent()

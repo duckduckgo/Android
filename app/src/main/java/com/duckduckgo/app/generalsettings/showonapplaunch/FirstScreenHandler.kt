@@ -91,8 +91,8 @@ class FirstScreenHandlerImpl @Inject constructor(
         handleOpen(isFreshLaunch, skipLanding = false)
     }
 
-    override fun onOpen(isFreshLaunch: Boolean, openedBy: Activity) {
-        handleOpen(isFreshLaunch, skipLanding = openedBy is SkipsLaunchLanding)
+    override fun onOpen(isFreshLaunch: Boolean, openedBy: Class<out Activity>) {
+        handleOpen(isFreshLaunch, skipLanding = SkipsLaunchLanding::class.java.isAssignableFrom(openedBy))
     }
 
     private fun handleOpen(isFreshLaunch: Boolean, skipLanding: Boolean) {

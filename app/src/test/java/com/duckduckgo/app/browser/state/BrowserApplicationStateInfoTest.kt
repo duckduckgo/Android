@@ -65,21 +65,23 @@ class BrowserApplicationStateInfoTest {
 
         browserApplicationStateInfo.onActivityStarted(activity)
 
-        verify(observer).onOpen(true, activity)
+        verify(observer).onOpen(true, FakeBrowserActivity::class.java)
     }
 
     @Test
     fun whenAnotherActivityStartOpensTheAppThenItIsPassedAsOpenedBy() {
-        val trampoline: Activity = mock()
+        val trampoline = TrampolineActivity()
         browserApplicationStateInfo.onActivityCreated(trampoline, null)
 
         browserApplicationStateInfo.onActivityStarted(trampoline)
         browserApplicationStateInfo.onActivityCreated(activity, null)
         browserApplicationStateInfo.onActivityStarted(activity)
 
-        verify(observer).onOpen(true, trampoline)
-        verify(observer, never()).onOpen(any(), eq(activity))
+        verify(observer).onOpen(true, TrampolineActivity::class.java)
+        verify(observer, never()).onOpen(any(), eq(FakeBrowserActivity::class.java))
     }
+
+    private class TrampolineActivity : Activity()
 
     @Test
     fun whenAllActivitiesStopAndRestartThenNotifyAppOpen() {
@@ -89,7 +91,7 @@ class BrowserApplicationStateInfoTest {
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
 
-        verify(observer).onOpen(true, activity)
+        verify(observer).onOpen(true, FakeBrowserActivity::class.java)
 
         browserApplicationStateInfo.onActivityStopped(activity)
         browserApplicationStateInfo.onActivityStopped(activity)
@@ -98,7 +100,7 @@ class BrowserApplicationStateInfoTest {
 
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(false, activity)
+        verify(observer).onOpen(false, FakeBrowserActivity::class.java)
     }
 
     @Test
@@ -109,7 +111,7 @@ class BrowserApplicationStateInfoTest {
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
 
-        verify(observer).onOpen(true, activity)
+        verify(observer).onOpen(true, FakeBrowserActivity::class.java)
 
         browserApplicationStateInfo.onActivityStopped(activity)
         browserApplicationStateInfo.onActivityStopped(activity)
@@ -122,7 +124,7 @@ class BrowserApplicationStateInfoTest {
 
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(true, activity)
+        verify(observer).onOpen(true, FakeBrowserActivity::class.java)
     }
 
     @Test
@@ -135,7 +137,7 @@ class BrowserApplicationStateInfoTest {
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
 
-        verify(observer).onOpen(true, activity)
+        verify(observer).onOpen(true, FakeBrowserActivity::class.java)
 
         browserApplicationStateInfo.onActivityStopped(activity)
         browserApplicationStateInfo.onActivityStopped(activity)
@@ -148,7 +150,7 @@ class BrowserApplicationStateInfoTest {
 
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(false, activity)
+        verify(observer).onOpen(false, FakeBrowserActivity::class.java)
     }
 
     @Test
@@ -161,7 +163,7 @@ class BrowserApplicationStateInfoTest {
         browserApplicationStateInfo.onActivityStarted(activity)
         browserApplicationStateInfo.onActivityStarted(activity)
 
-        verify(observer).onOpen(true, activity)
+        verify(observer).onOpen(true, FakeBrowserActivity::class.java)
 
         // A config-change recreate stops then restarts the activities, but it is not a real
         // background->foreground, so neither onClose() nor onOpen() should fire again.
@@ -183,7 +185,7 @@ class BrowserApplicationStateInfoTest {
     fun whenConfigChangeRecreateThenSubsequentRealBackgroundThenNotifyClose() {
         browserApplicationStateInfo.onActivityCreated(activity, null)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(true, activity)
+        verify(observer).onOpen(true, FakeBrowserActivity::class.java)
 
         // Config-change recreate: stop + restart must not fire onClose()/onOpen().
         activity.isConfigChange = true
@@ -202,7 +204,7 @@ class BrowserApplicationStateInfoTest {
     fun whenConfigChangeRecreateThenRealBackgroundAndForegroundThenNotifyOpen() {
         browserApplicationStateInfo.onActivityCreated(activity, null)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(true, activity)
+        verify(observer).onOpen(true, FakeBrowserActivity::class.java)
 
         // Config-change recreate (no onClose()/onOpen()), then a genuine background.
         activity.isConfigChange = true
@@ -214,7 +216,7 @@ class BrowserApplicationStateInfoTest {
 
         // A genuine foreground afterwards must fire onOpen() again (recreate flag not stuck).
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(false, activity)
+        verify(observer).onOpen(false, FakeBrowserActivity::class.java)
     }
 
     @Test
@@ -224,13 +226,13 @@ class BrowserApplicationStateInfoTest {
 
         browserApplicationStateInfo.onActivityCreated(activity, null)
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(true, activity)
+        verify(observer).onOpen(true, FakeBrowserActivity::class.java)
 
         activity.isConfigChange = true
         browserApplicationStateInfo.onActivityStopped(activity)
         verify(observer).onClose()
 
         browserApplicationStateInfo.onActivityStarted(activity)
-        verify(observer).onOpen(false, activity)
+        verify(observer).onOpen(false, FakeBrowserActivity::class.java)
     }
 }

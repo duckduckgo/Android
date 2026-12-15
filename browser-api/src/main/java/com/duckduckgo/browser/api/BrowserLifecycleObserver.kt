@@ -30,10 +30,10 @@ interface BrowserLifecycleObserver {
     fun onOpen(isFreshLaunch: Boolean) {}
 
     /**
-     * Called once when the application is opened. [openedBy] is the activity whose start opened it.
+     * Called once when the application is opened. [openedBy] is the class of the activity whose start opened it.
      * The default calls [onOpen] without [openedBy], so observers that don't need it can keep overriding that one.
      */
-    fun onOpen(isFreshLaunch: Boolean, openedBy: Activity) = onOpen(isFreshLaunch)
+    fun onOpen(isFreshLaunch: Boolean, openedBy: Class<out Activity>) = onOpen(isFreshLaunch)
 
     /**
      * Called every time the application is foregrounded
