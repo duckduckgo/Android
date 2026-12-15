@@ -24,10 +24,12 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import androidx.core.text.HtmlCompat
 import androidx.core.text.toSpannable
+import androidx.core.view.ScrollingView
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.findViewTreeLifecycleOwner
@@ -137,6 +139,15 @@ class FavouritesNewTabSectionView @JvmOverloads constructor(
     private val conflatedStateJob = ConflatedJob()
     private val conflatedCommandJob = ConflatedJob()
 
+    private var progressiveFavourites: List<Favorite> = emptyList()
+    private var progressivePageSize = 0
+    private var progressiveRenderedCount = 0
+
+    private val renderMoreOnScroll = ViewTreeObserver.OnScrollChangedListener {
+        if (scrollContainerScrollY() > 0) renderMoreFavouritesIfGridEndsWithin(screens = 2)
+    }
+    private val renderMoreOnLayout = ViewTreeObserver.OnGlobalLayoutListener { renderMoreFavouritesIfGridEndsWithin(screens = 1) }
+
     init {
         context.obtainStyledAttributes(
             attrs,
@@ -178,9 +189,16 @@ class FavouritesNewTabSectionView @JvmOverloads constructor(
         conflatedCommandJob += viewModel.commands()
             .onEach { processCommands(it) }
             .launchIn(coroutineScope!!)
+
+        if (!isExpandable) {
+            viewTreeObserver.addOnScrollChangedListener(renderMoreOnScroll)
+            viewTreeObserver.addOnGlobalLayoutListener(renderMoreOnLayout)
+        }
     }
 
     override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnScrollChangedListener(renderMoreOnScroll)
+        viewTreeObserver.removeOnGlobalLayoutListener(renderMoreOnLayout)
         conflatedStateJob.cancel()
         conflatedCommandJob.cancel()
         super.onDetachedFromWindow()
@@ -270,7 +288,8 @@ class FavouritesNewTabSectionView @JvmOverloads constructor(
                 object : QuickAccessDragTouchItemListener.DragDropListener {
                     override fun onListChanged(listElements: List<FavouriteNewTabSectionsItem>) {
                         val favouriteItems = listElements.filterIsInstance<FavouriteNewTabSectionsItem.FavouriteItemFavourite>()
-                        viewModel.onQuickAccessListChanged(favouriteItems.map { it.favorite })
+                        val notRendered = progressiveFavourites.drop(favouriteItems.size)
+                        viewModel.onQuickAccessListChanged(favouriteItems.map { it.favorite } + notRendered)
                         recyclerView.disableAnimation()
                     }
                 },
@@ -355,9 +374,37 @@ class FavouritesNewTabSectionView @JvmOverloads constructor(
                 }
             } else {
                 binding.newTabFavoritesToggleLayout.gone()
-                adapter.submitList(viewState.favourites.map { FavouriteItemFavourite(it) })
+                submitProgressively(viewState.favourites, numOfColumns)
             }
             viewModel.onNewTabFavouritesShown()
+        }
+    }
+
+    private fun submitProgressively(favourites: List<Favorite>, numOfColumns: Int) {
+        progressiveFavourites = favourites
+        progressivePageSize = numOfColumns * PROGRESSIVE_ROWS_PER_PAGE
+        progressiveRenderedCount = progressiveRenderedCount.coerceAtLeast(progressivePageSize).coerceAtMost(favourites.size)
+        adapter.submitList(favourites.take(progressiveRenderedCount).map { FavouriteItemFavourite(it) })
+    }
+
+    private fun scrollContainerScrollY(): Int {
+        var ancestor = parent
+        while (ancestor != null) {
+            if (ancestor is ScrollingView && ancestor is View) return ancestor.scrollY
+            ancestor = ancestor.parent
+        }
+        return 0
+    }
+
+    private fun renderMoreFavouritesIfGridEndsWithin(screens: Int) {
+        val grid = binding.quickAccessRecyclerView
+        if (progressiveRenderedCount >= progressiveFavourites.size || !isShown || !grid.isLaidOut || grid.isLayoutRequested) return
+        val location = IntArray(2)
+        grid.getLocationOnScreen(location)
+        val gridBottomOnScreen = location[1] + grid.height
+        if (gridBottomOnScreen < resources.displayMetrics.heightPixels * screens) {
+            progressiveRenderedCount = (progressiveRenderedCount + progressivePageSize).coerceAtMost(progressiveFavourites.size)
+            adapter.submitList(progressiveFavourites.take(progressiveRenderedCount).map { FavouriteItemFavourite(it) })
         }
     }
 
@@ -449,6 +496,7 @@ class FavouritesNewTabSectionView @JvmOverloads constructor(
 
     private companion object {
         const val ADD_SAVED_SITE_FRAGMENT_TAG = "ADD_SAVED_SITE"
+        const val PROGRESSIVE_ROWS_PER_PAGE = 8
     }
 }
 

@@ -409,6 +409,51 @@ class RealFavoritesDelegateTest {
         Assert.assertEquals(0, lastState.first().position)
     }
 
+    @Test
+    fun whenFavoritesReorderedThenFlowEmitsThemInNewOrder() = runTest {
+        givenFavoriteDelegate(syncDisabledFavoritesSettings)
+        val favoriteone = Favorite("favorite1", "Favorite", "http://favexample.com", "timestamp", 0)
+        val favoritetwo = Favorite("favorite2", "Favorite2", "http://favexample.com", "timestamp", 1)
+        val favoritethree = Favorite("favorite3", "Favorite3", "http://favexample.com", "timestamp", 2)
+        givenFavoriteStored(favoriteone, favoritetwo, favoritethree, favoriteFolderId = SavedSitesNames.FAVORITES_ROOT)
+
+        testee.updateWithPosition(listOf(favoritethree, favoriteone, favoritetwo))
+
+        testee.getFavorites().test {
+            val favorites = awaitItem()
+            assertEquals(listOf("favorite3", "favorite1", "favorite2"), favorites.map { it.id })
+            assertEquals(listOf(0, 1, 2), favorites.map { it.position })
+        }
+    }
+
+    @Test
+    fun whenFavoritesReorderedThenObservableEmitsThemInNewOrder() {
+        givenFavoriteDelegate(syncDisabledFavoritesSettings)
+        val favoriteone = Favorite("favorite1", "Favorite", "http://favexample.com", "timestamp", 0)
+        val favoritetwo = Favorite("favorite2", "Favorite2", "http://favexample.com", "timestamp", 1)
+        val favoritethree = Favorite("favorite3", "Favorite3", "http://favexample.com", "timestamp", 2)
+        givenFavoriteStored(favoriteone, favoritetwo, favoritethree, favoriteFolderId = SavedSitesNames.FAVORITES_ROOT)
+
+        testee.updateWithPosition(listOf(favoritetwo, favoritethree, favoriteone))
+
+        val favorites = testee.getFavoritesObservable().test().awaitCount(1).assertNoErrors().values().last()
+        assertEquals(listOf("favorite2", "favorite3", "favorite1"), favorites.map { it.id })
+    }
+
+    @Test
+    fun whenFavoriteDeletedBySyncThenFlowOmitsIt() = runTest {
+        givenFavoriteDelegate(syncDisabledFavoritesSettings)
+        val favoriteone = Favorite("favorite1", "Favorite", "http://favexample.com", "timestamp", 0)
+        val favoritetwo = Favorite("favorite2", "Favorite2", "http://favexample.com", "timestamp", 1)
+        givenFavoriteStored(favoriteone, favoritetwo, favoriteFolderId = SavedSitesNames.FAVORITES_ROOT)
+
+        savedSitesEntitiesDao.delete(favoriteone.id, "timestamp")
+
+        testee.getFavorites().test {
+            assertEquals(listOf("favorite2"), awaitItem().map { it.id })
+        }
+    }
+
     private fun givenFavoriteDelegate(displayModeSettingsRepository: FavoritesDisplayModeSettingsRepository) {
         testee = RealFavoritesDelegate(
             savedSitesEntitiesDao,

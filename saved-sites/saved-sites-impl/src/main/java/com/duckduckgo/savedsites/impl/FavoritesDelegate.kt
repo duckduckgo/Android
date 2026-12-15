@@ -57,19 +57,20 @@ class RealFavoritesDelegate @Inject constructor(
         return favoritesDisplayModeSetting.getFavoriteFolderFlow().flatMapLatest { viewMode ->
             val favoriteFolder = favoritesDisplayModeSetting.getQueryFolder()
             savedSitesRelationsDao.relations(favoriteFolder).distinctUntilChanged().map { relations ->
-                relations.mapIndexedNotNull { index, relation ->
-                    savedSitesEntitiesDao.entityById(relation.entityId)?.mapToFavorite(index)
-                }
+                relations.toFavorites(favoriteFolder)
             }.flowOn(dispatcherProvider.io())
         }
     }
 
     override fun getFavoritesObservable(): Single<List<SavedSite.Favorite>> {
         return savedSitesRelationsDao.relationsObservable(SavedSitesNames.FAVORITES_ROOT).map { relations ->
-            relations.mapIndexedNotNull { index, relation ->
-                savedSitesEntitiesDao.entityById(relation.entityId)?.mapToFavorite(index)
-            }
+            relations.toFavorites(SavedSitesNames.FAVORITES_ROOT)
         }
+    }
+
+    private fun List<Relation>.toFavorites(folderId: String): List<SavedSite.Favorite> {
+        val entitiesById = savedSitesEntitiesDao.entitiesInFolderSync(folderId).associateBy { it.entityId }
+        return mapIndexedNotNull { index, relation -> entitiesById[relation.entityId]?.mapToFavorite(index) }
     }
 
     override fun getFavoritesSync(): List<SavedSite.Favorite> {
