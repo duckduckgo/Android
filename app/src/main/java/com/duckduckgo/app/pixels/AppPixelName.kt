@@ -535,4 +535,7 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
     DEVICE_MIGRATION_ALL_SET_PROMPT_BUTTON_CLICKED("m_device_migration_all_set_prompt_button_clicked"),
     DEVICE_MIGRATION_SYNC_PROMPT_SHOWN("m_device_migration_sync_prompt_shown"),
     DEVICE_MIGRATION_SYNC_PROMPT_CLICKED("m_device_migration_sync_prompt_clicked"),
+
+    WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT("m_work_manager_job_limit_exceeded_count"),
+    WORK_MANAGER_JOB_LIMIT_EXCEEDED_DAILY("m_work_manager_job_limit_exceeded_daily"),
 }

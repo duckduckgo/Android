@@ -1,0 +1,29 @@
+{
+    "m_work_manager_job_limit_exceeded": {
+        "description": "Fired when WorkManager fails to schedule work because the app already holds the maximum number of JobScheduler jobs. The app then cancels the WorkManager jobs that no longer belong to any tracked work and reports how many it found.",
+        "owners": ["GerardPaligot"],
+        "triggers": ["exception"],
+        "suffixes": ["first_daily_count", "form_factor"],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "orphaned_jobs",
+                "description": "Bucketed number of scheduled WorkManager jobs whose work no longer exists or is finished.",
+                "type": "string",
+                "enum": ["none", "1_to_50", "51_to_80", "over_80"]
+            },
+            {
+                "key": "scan",
+                "description": "Whether the list of scheduled jobs could be read. When it could not, no job is cancelled.",
+                "type": "string",
+                "enum": ["ok", "pending_jobs_unavailable"]
+            },
+            {
+                "key": "process_name",
+                "description": "Name of the process that hit the limit.",
+                "type": "string",
+                "enum": ["main", ":vpn", ":pir", ":autofill", ":fire", "UNKNOWN", "ERROR"]
+            }
+        ]
+    }
+}
