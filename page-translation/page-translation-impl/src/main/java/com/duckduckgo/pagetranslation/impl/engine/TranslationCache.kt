@@ -31,7 +31,7 @@ import javax.inject.Inject
  * translated again. It's emptied when browser data or tabs are cleared.
  */
 interface TranslationCache {
-    /** Changes whenever translations are dropped, so translations started before that aren't put back. */
+    /** Changes whenever browser data or tabs are cleared, so translations started before that aren't put back. */
     val generation: Int
 
     fun get(pair: LanguagePair, unit: TranslationUnit): String?
@@ -82,10 +82,12 @@ class RealTranslationCache @Inject constructor() : TranslationCache, DataClearin
     }
 
     @Synchronized
-    private fun clearAll() = removeAll { true }
+    private fun clearAll() {
+        generation++
+        removeAll { true }
+    }
 
     private fun removeAll(predicate: (Key) -> Boolean) {
-        generation++
         val iterator = entries.entries.iterator()
         while (iterator.hasNext()) {
             val (key, translation) = iterator.next()

@@ -157,13 +157,14 @@ class RealTranslationEngine @Inject constructor(
         if (language != null && result.isReliable) Detection.Reliable(language) else Detection.Unreliable
     }
 
-    override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation =
-        runCall(isVisible) {
+    override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation {
+        // read before the call waits in the queue, so a clear while it waits keeps its translations out of the cache
+        val generation = cache.generation
+        return runCall(isVisible) {
             val previous = loadedTranslator
             val translator = getTranslator(pair) ?: return@runCall BatchTranslation.Failed
             val temperature = if (previous === loadedTranslator) EngineTemperature.Warm else EngineTemperature.Cold
 
-            val generation = cache.generation
             val cached = units.map { cache.get(pair, it) }
             val misses = units.filterIndexed { i, _ -> cached[i] == null }.distinct()
             val translated = misses.zip(translateUnits(translator, misses)).toMap()
@@ -171,13 +172,14 @@ class RealTranslationEngine @Inject constructor(
 
             BatchTranslation.Translated(units.mapIndexed { i, unit -> cached[i] ?: translated[unit] }, temperature)
         }
+    }
 
     override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean): Boolean {
         while (true) {
             loadedPair.first { it != pair }
             // a call can load the pair's translator again before this runs on the engine's thread
             withContext(engineDispatcher) {
-                if (loadedTranslator?.pair == pair) null else replace().also { cache.clear(pair) }
+                if (loadedTranslator?.pair == pair) null else replace().also { if (it) cache.clear(pair) }
             }?.let { return it }
         }
     }

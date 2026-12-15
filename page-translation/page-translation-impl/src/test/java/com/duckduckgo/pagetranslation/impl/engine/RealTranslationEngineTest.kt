@@ -340,6 +340,19 @@ class RealTranslationEngineTest {
     }
 
     @Test
+    fun keepTheCachedTranslationsWhenAPackFailsToBeReplaced() = runEngineTest {
+        install(ES_EN)
+        install(DE_EN)
+        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+        call { engine.translate(DE_EN, listOf(plain("hallo")), visible) }
+        call { engine.replacePack(ES_EN) { false } }
+
+        call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
+
+        assertEquals(listOf("hola", "hallo"), library.translatedInputs)
+    }
+
+    @Test
     fun translateAgainWithAPackDeletedAndDownloadedAgain() = runEngineTest {
         install(ES_EN)
         call { engine.translate(ES_EN, listOf(plain("hola")), visible) }
