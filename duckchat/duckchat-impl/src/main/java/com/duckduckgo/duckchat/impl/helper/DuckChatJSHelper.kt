@@ -517,7 +517,9 @@ class RealDuckChatJSHelper @Inject constructor(
         openChatRequestStore.requestsFor(tabId).collectLatest { request ->
             if (openChat(request.chatId, push) == OpenChatOutcome.OPENED) {
                 // No page load may follow (e.g. the chat was already open), so claim the pick's entry point here.
-                tabSessions.tryClaimEntryPointSource(tabId, request.fallbackUrl)
+                withContext(dispatcherProvider.io()) {
+                    tabSessions.tryClaimEntryPointSource(tabId, request.fallbackUrl)
+                }
             } else {
                 loadUrl(request.fallbackUrl)
             }
