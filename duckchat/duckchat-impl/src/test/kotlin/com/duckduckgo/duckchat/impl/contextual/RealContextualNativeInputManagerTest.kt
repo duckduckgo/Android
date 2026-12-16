@@ -150,6 +150,56 @@ class RealContextualNativeInputManagerTest {
     }
 
     @Test
+    fun `when an image waits before the input is set up then it keeps waiting`() {
+        val pendingImages = RealContextualPendingImages()
+        val manager = RealContextualNativeInputManager(duckChatInternal, publisher, duckAiFeatureState, voiceSearchAvailability, pendingImages)
+        pendingImages.put("tab", "token")
+
+        assertFalse(manager.attachPendingImage("tab", startsNewChat = false))
+        assertTrue(pendingImages.has("tab"))
+    }
+
+    @Test
+    fun `when an image waits and the input is set up then it goes to the widget`() {
+        whenever(duckChatInternal.observeNativeChatInputEnabled()).thenReturn(MutableStateFlow(true))
+        whenever(duckChatInternal.isContextualNativeInputEnabled()).thenReturn(true)
+        val pendingImages = RealContextualPendingImages()
+        val manager = RealContextualNativeInputManager(duckChatInternal, publisher, duckAiFeatureState, voiceSearchAvailability, pendingImages)
+        val widget = mock<NativeInputModeWidget>()
+        manager.init(
+            tabId = "tab",
+            inputLayout = mockCard().withWidget(widget),
+            jsMessaging = mock<JsMessaging>(),
+            lifecycleOwner = lifecycleOwner(),
+            chatIdFlow = emptyFlow(),
+            onSearchSubmitted = {},
+        )
+        pendingImages.put("tab", "token", startsNewChat = true)
+
+        assertTrue(manager.attachPendingImage("tab", startsNewChat = true))
+        verify(widget).addPendingImage("token", true)
+        assertFalse(pendingImages.has("tab"))
+    }
+
+    @Test
+    fun `when no image waits then nothing is attached`() {
+        whenever(duckChatInternal.observeNativeChatInputEnabled()).thenReturn(MutableStateFlow(true))
+        whenever(duckChatInternal.isContextualNativeInputEnabled()).thenReturn(true)
+        val widget = mock<NativeInputModeWidget>()
+        testee.init(
+            tabId = "tab",
+            inputLayout = mockCard().withWidget(widget),
+            jsMessaging = mock<JsMessaging>(),
+            lifecycleOwner = lifecycleOwner(),
+            chatIdFlow = emptyFlow(),
+            onSearchSubmitted = {},
+        )
+
+        assertFalse(testee.attachPendingImage("tab", startsNewChat = false))
+        verify(widget, never()).addPendingImage(any(), any())
+    }
+
+    @Test
     fun `when webview mode then input mode modelPickerEnabled emits false then true`() = runTest {
         val enabled = MutableStateFlow(true)
         whenever(duckChatInternal.observeNativeChatInputEnabled()).thenReturn(enabled)

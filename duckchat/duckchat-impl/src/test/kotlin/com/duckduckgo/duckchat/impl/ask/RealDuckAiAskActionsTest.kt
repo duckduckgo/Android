@@ -331,12 +331,12 @@ class RealDuckAiAskActionsTest {
     }
 
     @Test
-    fun whenAskedInTheContextualSheetThenTheEntryIsReportedWithoutANewTab() = runTest {
+    fun whenAskedInTheContextualSheetThenNoDuckAiTabEntryIsReported() = runTest {
         enableContextualSheet()
 
         testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID)
 
-        verify(duckChat).reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = false, hasPrompt = false)
+        verify(duckChat, never()).reportDuckChatEntry(any(), any(), any(), any())
     }
 
     @Test

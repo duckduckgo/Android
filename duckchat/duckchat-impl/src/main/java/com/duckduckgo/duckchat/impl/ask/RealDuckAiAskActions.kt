@@ -87,10 +87,10 @@ class RealDuckAiAskActions @Inject constructor(
         }
         val inContextualChat = contextualChat != null && contextualChat != ContextualChat.CANNOT_READ_IMAGES
         withContext(dispatchers.main()) {
-            duckChat.reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = !inContextualChat, hasPrompt = false)
             if (inContextualChat) {
                 contextualPendingImages.put(tabId, token, startsNewChat = contextualChat == ContextualChat.DELETED)
             } else {
+                duckChat.reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = true, hasPrompt = false)
                 browserNav
                     .openDuckChat(context, launch = DuckChatLaunch.Attachments(token))
                     .apply {
