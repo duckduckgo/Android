@@ -190,7 +190,8 @@ class RealTabTranslation @Inject constructor(
         val isSamePage = active.historyIndex != null && active.historyIndex == historyIndex
         if (isFragmentOnly || !active.isTranslationRequested || active.isStopped || isSamePage) {
             active.historyIndex = historyIndex
-            if (isSamePage && !isFragmentOnly) moveTranslatedUrl(from = previousUrl, to = url)
+            if (!isFragmentOnly && !isSamePage) active.restoredPair = null
+            if (isSamePage && !isFragmentOnly && active.isTranslationRequested) moveTranslatedUrl(from = previousUrl, to = url)
             if (!isFragmentOnly) publishOffer()
             return
         }
@@ -213,7 +214,7 @@ class RealTabTranslation @Inject constructor(
         val url = attachedWebView.webView?.url
         val isReloaded = reload?.url != null && reload.url == url
         val active = createSession(timeOrigin, url)
-        active.restoredPair = url.withoutFragment()?.let { translatedUrls[it] }
+        if (reload == null) active.restoredPair = url.withoutFragment()?.let { translatedUrls[it] }
         tabId?.let { if (declinedSites[it] != active.site) declinedSites[it] = null }
         moveTo(active)
         active.session.detect(text, content, isBannerSuppressed = isReloaded)
@@ -307,8 +308,10 @@ class RealTabTranslation @Inject constructor(
                     }
                     _state.value = it
                     val pair = active.pair
-                    // a page can replace its URL without a navigation being reported, and going back returns to the one it shows
-                    val url = attachedWebView.webView?.url.withoutFragment()
+                    // a page can replace its URL without a navigation being reported, and going back returns to the one it shows, but
+                    // once the WebView is on another history entry its URL belongs to the next page
+                    val shown = attachedWebView.webView?.url.takeIf { currentHistoryIndex() == active.historyIndex }
+                    val url = (shown ?: active.url).withoutFragment()
                     if (pair != null && url != null && it != SessionState.Idle && it !is SessionState.Downloading) {
                         translatedUrls[url] = pair
                     }

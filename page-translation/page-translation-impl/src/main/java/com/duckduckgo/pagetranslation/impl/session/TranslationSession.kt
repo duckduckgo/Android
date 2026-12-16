@@ -208,10 +208,12 @@ class RealTranslationSession(
         val canContinue = state == SessionState.PartlyTranslated && unfinished?.pair == pair
         if ((state != SessionState.Idle && !canContinue) || job?.isActive == true) return
 
+        // read before the page's text, so a clear from now on keeps all of it out of the cache
+        val cacheScope = cacheScope()
         job = scope.launch {
             if (isInstalled(pair)) {
                 pixels.translateStarted(pair, entry, downloaded = false)
-                translatePage(pair)
+                translatePage(pair, cacheScope)
                 return@launch
             }
 
@@ -227,7 +229,11 @@ class RealTranslationSession(
 
             pixels.translateStarted(pair, entry, downloaded = true)
             val downloaded = download(pair)
-            if (downloaded) translatePage(pair) else reportState(if (unfinished != null) SessionState.PartlyTranslated else SessionState.Idle)
+            if (downloaded) {
+                translatePage(pair, cacheScope)
+            } else {
+                reportState(if (unfinished != null) SessionState.PartlyTranslated else SessionState.Idle)
+            }
         }
     }
 
@@ -270,10 +276,10 @@ class RealTranslationSession(
     private fun LanguagePackDownloadState.hasEnded() =
         this is LanguagePackDownloadState.Downloaded || this is LanguagePackDownloadState.Failed || this is LanguagePackDownloadState.Idle
 
-    private suspend fun translatePage(pair: LanguagePair) {
+    private suspend fun translatePage(pair: LanguagePair, cacheScope: CacheScope) {
         val packReady = timeSource.markNow()
         var temperature: EngineTemperature? = null
-        val queue = unfinished ?: extract(pair) ?: return
+        val queue = unfinished ?: extract(pair, cacheScope) ?: return
         unfinished = null
         if (queue.total == 0) {
             reportState(SessionState.Idle)
@@ -317,11 +323,9 @@ class RealTranslationSession(
         }
     }
 
-    private suspend fun extract(pair: LanguagePair): PageQueue? {
+    private suspend fun extract(pair: LanguagePair, scope: CacheScope): PageQueue? {
         reportState(SessionState.Translating(progress = 0f))
         isVisible.first { it }
-        // read before the page's text, so a clear while it's translated keeps all of it out of the cache
-        val scope = cacheScope()
         messaging.inject(timeOrigin)
         val reply = messaging.extract()
         if (reply !is PageReply.Replied) {

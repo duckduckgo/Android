@@ -491,6 +491,20 @@ class RealTranslationSessionTest {
     }
 
     @Test
+    fun cacheUnderTheScopeReadWhenTheTranslationStarted() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+        isVisible.value = false
+        session.translate(PAIR)
+        runCurrent()
+        cacheGeneration = 7
+
+        isVisible.value = true
+        runCurrent()
+
+        assertEquals(listOf(CacheScope("site", 0)), engine.cacheScopes)
+    }
+
+    @Test
     fun startNothingWhileTheTabIsHidden() = runSessionTest {
         messaging.units = listOf(createPlainUnit(0, "a", vp = true))
         isVisible.value = false
