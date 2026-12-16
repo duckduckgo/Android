@@ -22,7 +22,6 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
 import com.duckduckgo.duckchat.impl.messaging.fakes.FakeJsMessaging
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
-import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.js.messaging.api.JsMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -34,9 +33,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
@@ -47,11 +44,8 @@ class SetAIChatHistoryEnabledHandlerTest {
     @get:Rule
     val coroutineTestRule: CoroutineTestRule = CoroutineTestRule(StandardTestDispatcher())
 
-    private val mockDuckChatFeatureRepository: DuckChatFeatureRepository = mock {
-        onBlocking { isAIChatHistoryEnabled() } doReturn false
-    }
+    private val mockDuckChatFeatureRepository: DuckChatFeatureRepository = mock()
     private val mockDuckAiHostProvider: DuckAiHostProvider = mock()
-    private val mockResponseNotificationsUserSettings: ResponseReadyNotificationsUserSettings = mock()
     private val dispatchers: DispatcherProvider = coroutineTestRule.testDispatcherProvider
     private val appCoroutineScope: CoroutineScope = coroutineTestRule.testScope
     private val fakeJsMessaging = FakeJsMessaging()
@@ -64,7 +58,6 @@ class SetAIChatHistoryEnabledHandlerTest {
         handler = SetAIChatHistoryEnabledHandler(
             duckChatFeatureRepository = mockDuckChatFeatureRepository,
             duckAiHostProvider = mockDuckAiHostProvider,
-            responseNotificationsUserSettings = mockResponseNotificationsUserSettings,
             dispatchers = dispatchers,
             appCoroutineScope = appCoroutineScope,
         )
@@ -114,13 +107,10 @@ class SetAIChatHistoryEnabledHandlerTest {
     }
 
     @Test
-    fun `when history turns off then notifications turn off and the page is told`() = runTest {
-        whenever(mockDuckChatFeatureRepository.isAIChatHistoryEnabled()).thenReturn(true)
-
+    fun `when history is turned off then the page is told notifications are off`() = runTest {
         handler.getJsMessageHandler().process(createJsMessage(JSONObject().put("enabled", false)), fakeJsMessaging, null)
         advanceUntilIdle()
 
-        verify(mockResponseNotificationsUserSettings).disable()
         val event = fakeJsMessaging.getSubscriptionEvents().single()
         assertEquals("aiChat", event.featureName)
         assertEquals("responseNotificationsStateChanged", event.subscriptionName)
@@ -128,24 +118,10 @@ class SetAIChatHistoryEnabledHandlerTest {
     }
 
     @Test
-    fun `when history is already off then notifications are left alone`() = runTest {
-        whenever(mockDuckChatFeatureRepository.isAIChatHistoryEnabled()).thenReturn(false)
-
-        handler.getJsMessageHandler().process(createJsMessage(JSONObject().put("enabled", false)), fakeJsMessaging, null)
-        advanceUntilIdle()
-
-        verify(mockResponseNotificationsUserSettings, never()).disable()
-        assertEquals(emptyList<Any>(), fakeJsMessaging.getSubscriptionEvents())
-    }
-
-    @Test
-    fun `when history turns on then notifications are left alone`() = runTest {
-        whenever(mockDuckChatFeatureRepository.isAIChatHistoryEnabled()).thenReturn(false)
-
+    fun `when history is turned on then the page is told nothing`() = runTest {
         handler.getJsMessageHandler().process(createJsMessage(JSONObject().put("enabled", true)), fakeJsMessaging, null)
         advanceUntilIdle()
 
-        verify(mockResponseNotificationsUserSettings, never()).disable()
         assertEquals(emptyList<Any>(), fakeJsMessaging.getSubscriptionEvents())
     }
 

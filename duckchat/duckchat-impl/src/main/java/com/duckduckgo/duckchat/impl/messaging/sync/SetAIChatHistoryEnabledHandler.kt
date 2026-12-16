@@ -25,7 +25,6 @@ import com.duckduckgo.duckchat.api.DuckAiHostProvider
 import com.duckduckgo.duckchat.impl.DuckChatConstants
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responseready.ResponseNotificationsStateChangedPlugin
-import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.js.messaging.api.JsMessage
 import com.duckduckgo.js.messaging.api.JsMessageCallback
 import com.duckduckgo.js.messaging.api.JsMessageHandler
@@ -41,7 +40,6 @@ import javax.inject.Inject
 class SetAIChatHistoryEnabledHandler @Inject constructor(
     private val duckChatFeatureRepository: DuckChatFeatureRepository,
     private val duckAiHostProvider: DuckAiHostProvider,
-    private val responseNotificationsUserSettings: ResponseReadyNotificationsUserSettings,
     dispatchers: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ContentScopeJsMessageHandlersPlugin {
@@ -70,12 +68,8 @@ class SetAIChatHistoryEnabledHandler @Inject constructor(
                 logcat { "DuckChat-Sync: ${jsMessage.method} processing with enabled=$enabled" }
 
                 appCoroutineScope.launch(serialIo) {
-                    val wasEnabled = duckChatFeatureRepository.isAIChatHistoryEnabled()
                     duckChatFeatureRepository.setAIChatHistoryEnabled(enabled)
-                    if (wasEnabled && !enabled) {
-                        responseNotificationsUserSettings.disable()
-                        jsMessaging.sendSubscriptionEvent(ResponseNotificationsStateChangedPlugin.eventData(enabled = false))
-                    }
+                    if (!enabled) jsMessaging.sendSubscriptionEvent(ResponseNotificationsStateChangedPlugin.eventData(enabled = false))
                 }
             }
 

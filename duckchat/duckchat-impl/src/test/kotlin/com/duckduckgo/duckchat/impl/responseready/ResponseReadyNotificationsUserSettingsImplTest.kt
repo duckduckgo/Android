@@ -237,6 +237,41 @@ class ResponseReadyNotificationsUserSettingsImplTest {
         verify(notifier, never()).cancelAll(any())
     }
 
+    // --- Chat History ---
+
+    @Test
+    fun `when Chat History turns off then the setting turns off and notifications are removed`() = runTest {
+        repository.userEnabled = true
+        assertEquals(State.ON, testee.state.value)
+
+        repository.historyEnabled.value = false
+
+        assertFalse(repository.userEnabled)
+        assertEquals(State.NEEDS_CHAT_HISTORY, testee.state.value)
+        verify(notifier).cancelAll(browserMode = null)
+    }
+
+    @Test
+    fun `when Chat History comes back on then the setting stays off`() = runTest {
+        repository.userEnabled = true
+        assertEquals(State.ON, testee.state.value)
+        repository.historyEnabled.value = false
+
+        repository.historyEnabled.value = true
+
+        assertEquals(State.OFF, testee.state.value)
+    }
+
+    @Test
+    fun `when Chat History is already off at start then the setting is not turned off`() = runTest {
+        repository.userEnabled = true
+        repository.historyEnabled.value = false
+
+        assertEquals(State.NEEDS_CHAT_HISTORY, testee.state.value)
+        assertTrue(repository.userEnabled)
+        verify(notifier, never()).cancelAll(any())
+    }
+
     private fun assertUnavailableWhen(setup: suspend () -> Unit) = runTest {
         setup()
 

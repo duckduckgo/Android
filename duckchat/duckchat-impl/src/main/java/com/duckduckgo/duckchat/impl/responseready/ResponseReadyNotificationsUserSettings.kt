@@ -112,10 +112,12 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
         duckChatFeatureRepository.observeDuckChatUserEnabled()
             .onEach { refreshAvailability() }
             .launchIn(appCoroutineScope)
+        // Turning Chat History off turns the setting off, and turning history back on doesn't restore it.
         duckChatFeatureRepository.observeAIChatHistoryEnabled()
-            .onEach {
-                isHistoryEnabled = it
-                update()
+            .onEach { enabled ->
+                val turnedOff = isHistoryEnabled && !enabled
+                isHistoryEnabled = enabled
+                if (turnedOff) disable() else update()
             }
             .launchIn(appCoroutineScope)
     }
