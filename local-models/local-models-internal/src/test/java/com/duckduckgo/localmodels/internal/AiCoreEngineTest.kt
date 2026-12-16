@@ -70,10 +70,20 @@ class AiCoreEngineTest {
             client.status = status
             val testee = testee()
 
-            testee.onStart(lifecycleOwner)
+            testee.refresh()
 
             assertEquals(state, testee.state.value)
         }
+    }
+
+    @Test
+    fun whenNotRefreshedThenAiCoreIsNotChecked() = runTest(UnconfinedTestDispatcher()) {
+        client.status = FeatureStatus.AVAILABLE
+
+        val testee = testee()
+
+        assertEquals(0, client.statusCalls)
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
     }
 
     @Test
@@ -81,18 +91,18 @@ class AiCoreEngineTest {
         client.statusError = GenAiException("unavailable", null, ErrorCode.NOT_AVAILABLE)
         val testee = testee()
 
-        testee.onStart(lifecycleOwner)
+        testee.refresh()
 
         assertEquals(LocalModelState.Unsupported, testee.state.value)
     }
 
     @Test
-    fun whenUnavailableBecomesAvailableThenNextForegroundReportsReady() = runTest(UnconfinedTestDispatcher()) {
+    fun whenUnavailableBecomesAvailableThenNextRefreshReportsReady() = runTest(UnconfinedTestDispatcher()) {
         val testee = testee()
-        testee.onStart(lifecycleOwner)
+        testee.refresh()
 
         client.status = FeatureStatus.AVAILABLE
-        testee.onStart(lifecycleOwner)
+        testee.refresh()
 
         assertEquals(ready, testee.state.value)
     }
@@ -101,7 +111,7 @@ class AiCoreEngineTest {
     fun whenDownloadingWithoutOwnDownloadThenStatusIsPolledUntilReady() = runTest(UnconfinedTestDispatcher()) {
         client.status = FeatureStatus.DOWNLOADING
         val testee = testee()
-        testee.onStart(lifecycleOwner)
+        testee.refresh()
         assertEquals(LocalModelState.Downloading, testee.state.value)
 
         client.status = FeatureStatus.AVAILABLE
@@ -111,17 +121,17 @@ class AiCoreEngineTest {
     }
 
     @Test
-    fun whenStoppedWhileDownloadingThenPollingStopsUntilNextStart() = runTest(UnconfinedTestDispatcher()) {
+    fun whenStoppedWhileDownloadingThenPollingStopsUntilNextRefresh() = runTest(UnconfinedTestDispatcher()) {
         client.status = FeatureStatus.DOWNLOADING
         val testee = testee()
-        testee.onStart(lifecycleOwner)
+        testee.refresh()
 
         testee.onStop(lifecycleOwner)
         client.status = FeatureStatus.AVAILABLE
         advanceTimeBy(10_001)
         assertEquals(LocalModelState.Downloading, testee.state.value)
 
-        testee.onStart(lifecycleOwner)
+        testee.refresh()
         assertEquals(ready, testee.state.value)
     }
 
@@ -207,7 +217,7 @@ class AiCoreEngineTest {
     fun whenNotReadyThenRunFailsWithModelUnavailable() = runTest(UnconfinedTestDispatcher()) {
         client.status = FeatureStatus.DOWNLOADING
         val testee = testee()
-        testee.onStart(lifecycleOwner)
+        testee.refresh()
 
         assertEquals(listOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE)), testee.run(request).toList())
         assertEquals(0, client.generateCalls)
@@ -327,7 +337,7 @@ class AiCoreEngineTest {
 
     private fun TestScope.readyTestee(): AiCoreEngine {
         client.status = FeatureStatus.AVAILABLE
-        return testee().also { it.onStart(lifecycleOwner) }
+        return testee().also { it.refresh() }
     }
 
     private fun TestScope.testee(): AiCoreEngine {
@@ -348,6 +358,7 @@ class AiCoreEngineTest {
     private class FakeAiCoreClient : AiCoreClient {
         var status = FeatureStatus.UNAVAILABLE
         var statusError: Exception? = null
+        var statusCalls = 0
         var downloadFlow: Flow<DownloadStatus> = flowOf(DownloadStatus.DownloadCompleted)
         var tokenLimit = 4_000
         var tokensFor: (String) -> Int = { it.length / 4 }
@@ -357,7 +368,10 @@ class AiCoreEngineTest {
         var lastUserMessage: String? = null
         var lastPrompt: LocalModelPrompt? = null
 
-        override suspend fun status(): Int = statusError?.let { throw it } ?: status
+        override suspend fun status(): Int {
+            statusCalls++
+            return statusError?.let { throw it } ?: status
+        }
 
         override fun download(): Flow<DownloadStatus> {
             downloadCalls++

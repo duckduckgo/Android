@@ -79,10 +79,6 @@ class AiCoreEngine @Inject constructor(
     @Volatile
     private var lastSetupError: LocalModelError? = null
 
-    override fun onStart(owner: LifecycleOwner) {
-        refresh()
-    }
-
     override fun onStop(owner: LifecycleOwner) {
         refreshJob.cancel()
     }
@@ -177,7 +173,7 @@ class AiCoreEngine @Inject constructor(
         setState(LocalModelState.NotSetUp(error))
     }
 
-    private fun refresh() {
+    override fun refresh() {
         refreshJob += appCoroutineScope.launch(dispatcherProvider.io()) {
             while (true) {
                 val status = statusOrUnavailable()

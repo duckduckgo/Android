@@ -75,6 +75,7 @@ class LocalModelsDevActivity : DuckDuckGoActivity() {
         binding.download.setOnClickListener { localModels.setUp() }
         binding.runTestSummary.setOnClickListener { runTestSummary() }
 
+        localModels.refresh()
         combine(devSettings.forcedEngineId(), localModels.state) { forcedId, state -> forcedId to state }
             .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
             .onEach { (forcedId, state) -> render(forcedId, state) }
