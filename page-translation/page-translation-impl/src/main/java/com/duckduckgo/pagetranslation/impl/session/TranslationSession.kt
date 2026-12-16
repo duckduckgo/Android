@@ -72,14 +72,14 @@ interface TranslationSession {
     /**
      * Translates the document into [pair] while the session is [SessionState.Idle], reporting the share of units done as it goes.
      * When the language pack isn't installed, asks the user to download it first, unless the tab is hidden or the translation
-     * starts from loading a translated page again, and a declined,
+     * starts from loading a translated page again, which is then reported to [onSkipped]. A declined,
      * failed or canceled download leaves the session Idle. Offline, or a download that
      * fails, is reported to the `onError` of [TranslationSessionFactory.create] instead of asking. A viewport that fails with
      * nothing written goes back to Idle, so translating again retries it. Once part of the page is written, a failure ends the
      * session as partly translated, and translating it into the same pair again continues from the batch that failed.
      */
     @MainThread
-    fun translate(pair: LanguagePair, entry: TranslationEntry = TranslationEntry.Menu)
+    fun translate(pair: LanguagePair, entry: TranslationEntry = TranslationEntry.Menu, onSkipped: () -> Unit = {})
 
     /**
      * Stops detecting and translating and drops the request in flight. A download keeps running, and results that arrive later
@@ -204,7 +204,7 @@ class RealTranslationSession(
         }
     }
 
-    override fun translate(pair: LanguagePair, entry: TranslationEntry) {
+    override fun translate(pair: LanguagePair, entry: TranslationEntry, onSkipped: () -> Unit) {
         val canContinue = state == SessionState.PartlyTranslated && unfinished?.pair == pair
         if ((state != SessionState.Idle && !canContinue) || job?.isActive == true) return
 
@@ -219,7 +219,11 @@ class RealTranslationSession(
 
             // a hidden tab's fragment is still resumed, so its sheet would open over the tab the user switched to, and going back
             // to a page doesn't ask to download a pack the user deleted
-            if (!isVisible.value || entry == TranslationEntry.Revisit) return@launch
+            if (entry == TranslationEntry.Revisit) {
+                onSkipped()
+                return@launch
+            }
+            if (!isVisible.value) return@launch
             if (!connectivity.isOnline()) {
                 pixels.downloadFailedOffline(pair)
                 onError(TranslationError.OFFLINE, pair)

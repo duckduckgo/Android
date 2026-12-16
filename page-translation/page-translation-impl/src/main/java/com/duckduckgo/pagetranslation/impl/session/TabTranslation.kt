@@ -255,10 +255,19 @@ class RealTabTranslation @Inject constructor(
         active.failure = null
         active.isTranslationRequested = true
         active.pair = pair
-        _isSilent.value = entry == TranslationEntry.Revisit
-        tabId?.let { declinedSites[it] = null }
+        val isRevisit = entry == TranslationEntry.Revisit
+        _isSilent.value = isRevisit
+        // translating automatically isn't the user accepting the banner, so a site they declined stays declined
+        if (!isRevisit) tabId?.let { declinedSites[it] = null }
         publishOffer()
-        active.session.translate(pair, entry)
+        active.session.translate(pair, entry) {
+            if (tabState === active && !active.isStopped) {
+                active.isTranslationRequested = false
+                active.pair = null
+                _isSilent.value = false
+                publishOffer()
+            }
+        }
     }
 
     override fun showOriginal() {
@@ -291,7 +300,7 @@ class RealTabTranslation @Inject constructor(
                 if (tabState === active && !active.isStopped) {
                     active.offer = it
                     val restored = active.restoredPair
-                    if (restored != null && (it as? TranslationOffer.Translate)?.pair?.source == restored.source) {
+                    if (restored != null && (it as? TranslationOffer.Translate)?.pair == restored) {
                         translate(restored, TranslationEntry.Revisit)
                     } else {
                         publishOffer()
@@ -308,10 +317,8 @@ class RealTabTranslation @Inject constructor(
                     }
                     _state.value = it
                     val pair = active.pair
-                    // a page can replace its URL without a navigation being reported, and going back returns to the one it shows, but
-                    // once the WebView is on another history entry its URL belongs to the next page
-                    val shown = attachedWebView.webView?.url.takeIf { currentHistoryIndex() == active.historyIndex }
-                    val url = (shown ?: active.url).withoutFragment()
+                    // the WebView's URL can already be the next page's once a load starts, while active.url follows replaceState
+                    val url = active.url.withoutFragment()
                     if (pair != null && url != null && it != SessionState.Idle && it !is SessionState.Downloading) {
                         translatedUrls[url] = pair
                     }

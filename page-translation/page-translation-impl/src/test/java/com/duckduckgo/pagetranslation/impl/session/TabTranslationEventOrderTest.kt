@@ -183,7 +183,7 @@ class TabTranslationEventOrderTest {
 
         override fun detect(text: String, content: TabContent, isBannerSuppressed: Boolean) = Unit
 
-        override fun translate(pair: LanguagePair, entry: TranslationEntry) {
+        override fun translate(pair: LanguagePair, entry: TranslationEntry, onSkipped: () -> Unit) {
             translated += pair
             onStateChanged(SessionState.Translating(progress = 0f))
         }
