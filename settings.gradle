@@ -109,7 +109,14 @@ buildCache {
 
     remote(develocity.buildCache) {
         enabled = true
+        push = isCI && providers.of(DevelocityAccessKeyPresent) {}.get()
+    }
+}
+
+abstract class DevelocityAccessKeyPresent implements ValueSource<Boolean, org.gradle.api.provider.ValueSourceParameters.None> {
+    @Override
+    Boolean obtain() {
         def accessKey = System.getenv("DEVELOCITY_ACCESS_KEY")
-        push = isCI && accessKey != null && !accessKey.isEmpty()
+        return accessKey != null && !accessKey.isEmpty()
     }
 }
