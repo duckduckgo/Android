@@ -92,7 +92,10 @@ open class DuckDuckGoApplication : HasInjector, MultiProcessApplication() {
         setupActivityLifecycleCallbacks()
         configureUncaughtExceptionHandler()
 
-        // Deprecated, we need to move all these into AppLifecycleEventObserver
+        startMainProcessObservers()
+    }
+
+    protected open fun startMainProcessObservers() {
         ProcessLifecycleOwner.get().lifecycle.apply {
             primaryLifecycleObserverPluginPoint.getPlugins().forEach {
                 addObserver(it)

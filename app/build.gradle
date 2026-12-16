@@ -175,6 +175,10 @@ android {
             dimension "store"
         }
     }
+    // A component starting during restore can still write to files that Android is replacing.
+    if (project.findProperty('experimentalBackup') == 'true') {
+        sourceSets.maybeCreate('internalDebug').manifest.srcFile('src/internalDebug/AndroidManifest.backup.xml')
+    }
     variantFilter { variant ->
         def names = variant.flavors*.name
         if (names.contains("fdroid") && variant.buildType.name == "debug") {
