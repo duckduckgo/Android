@@ -50,8 +50,13 @@ tags:
       - assertVisible:
           text: "running in duckduckgo"
       - action: back
-      - tapOn:
-          text: "[Ad 1] SERP Ad (heuristic)"
+      - retry:
+          maxRetries: 2
+          commands:
+            - tapOn:
+                text: "[Ad 1] SERP Ad (heuristic)"
+            - assertVisible:
+                text: "Publisher site"
       - action: back
       - tapOn:
           text: "[Ad 1] SERP Ad (heuristic)"
