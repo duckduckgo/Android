@@ -25,6 +25,8 @@ import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.js.messaging.api.JsMessage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -44,7 +46,7 @@ import org.mockito.kotlin.whenever
 class SetAIChatHistoryEnabledHandlerTest {
 
     @get:Rule
-    val coroutineTestRule: CoroutineTestRule = CoroutineTestRule()
+    val coroutineTestRule: CoroutineTestRule = CoroutineTestRule(StandardTestDispatcher())
 
     private val mockDuckChatFeatureRepository: DuckChatFeatureRepository = mock {
         onBlocking { isAIChatHistoryEnabled() } doReturn false
@@ -100,6 +102,7 @@ class SetAIChatHistoryEnabledHandlerTest {
     fun `when enabled parameter is true then repository is called with true`() = runTest {
         val jsMessage = createJsMessage(JSONObject().apply { put("enabled", true) })
         handler.getJsMessageHandler().process(jsMessage, fakeJsMessaging, null)
+        advanceUntilIdle()
         verify(mockDuckChatFeatureRepository).setAIChatHistoryEnabled(true)
     }
 
@@ -107,6 +110,7 @@ class SetAIChatHistoryEnabledHandlerTest {
     fun `when enabled parameter is false then repository is called with false`() = runTest {
         val jsMessage = createJsMessage(JSONObject().apply { put("enabled", false) })
         handler.getJsMessageHandler().process(jsMessage, fakeJsMessaging, null)
+        advanceUntilIdle()
         verify(mockDuckChatFeatureRepository).setAIChatHistoryEnabled(false)
     }
 
@@ -115,6 +119,7 @@ class SetAIChatHistoryEnabledHandlerTest {
         whenever(mockDuckChatFeatureRepository.isAIChatHistoryEnabled()).thenReturn(true)
 
         handler.getJsMessageHandler().process(createJsMessage(JSONObject().put("enabled", false)), fakeJsMessaging, null)
+        advanceUntilIdle()
 
         verify(mockResponseNotificationsUserSettings).setEnabled(false)
         val event = fakeJsMessaging.getSubscriptionEvents().single()
@@ -128,6 +133,7 @@ class SetAIChatHistoryEnabledHandlerTest {
         whenever(mockDuckChatFeatureRepository.isAIChatHistoryEnabled()).thenReturn(false)
 
         handler.getJsMessageHandler().process(createJsMessage(JSONObject().put("enabled", false)), fakeJsMessaging, null)
+        advanceUntilIdle()
 
         verify(mockResponseNotificationsUserSettings, never()).setEnabled(any())
         assertEquals(emptyList<Any>(), fakeJsMessaging.getSubscriptionEvents())
@@ -138,6 +144,7 @@ class SetAIChatHistoryEnabledHandlerTest {
         whenever(mockDuckChatFeatureRepository.isAIChatHistoryEnabled()).thenReturn(false)
 
         handler.getJsMessageHandler().process(createJsMessage(JSONObject().put("enabled", true)), fakeJsMessaging, null)
+        advanceUntilIdle()
 
         verify(mockResponseNotificationsUserSettings, never()).setEnabled(any())
         assertEquals(emptyList<Any>(), fakeJsMessaging.getSubscriptionEvents())

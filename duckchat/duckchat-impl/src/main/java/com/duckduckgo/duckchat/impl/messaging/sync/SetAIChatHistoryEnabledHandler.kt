@@ -42,9 +42,11 @@ class SetAIChatHistoryEnabledHandler @Inject constructor(
     private val duckChatFeatureRepository: DuckChatFeatureRepository,
     private val duckAiHostProvider: DuckAiHostProvider,
     private val responseNotificationsUserSettings: ResponseReadyNotificationsUserSettings,
-    private val dispatchers: DispatcherProvider,
+    dispatchers: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ContentScopeJsMessageHandlersPlugin {
+    private val serialIo = dispatchers.io().limitedParallelism(1)
+
     override fun getJsMessageHandler(): JsMessageHandler =
         object : JsMessageHandler {
             override fun process(
@@ -67,11 +69,9 @@ class SetAIChatHistoryEnabledHandler @Inject constructor(
 
                 logcat { "DuckChat-Sync: ${jsMessage.method} processing with enabled=$enabled" }
 
-                appCoroutineScope.launch(dispatchers.io()) {
+                appCoroutineScope.launch(serialIo) {
                     val wasEnabled = duckChatFeatureRepository.isAIChatHistoryEnabled()
                     duckChatFeatureRepository.setAIChatHistoryEnabled(enabled)
-                    // The page sends its value on every load, so only a real change turns the notification setting off.
-                    // The page keeps showing its last notification value while history is off, so it is told right away.
                     if (wasEnabled && !enabled) {
                         responseNotificationsUserSettings.setEnabled(false)
                         jsMessaging.sendSubscriptionEvent(ResponseNotificationsStateChangedPlugin.eventData(enabled = false))
