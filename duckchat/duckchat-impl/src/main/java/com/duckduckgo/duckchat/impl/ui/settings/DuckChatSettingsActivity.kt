@@ -154,11 +154,6 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
         inputScreenDiscoveryFunnel.onDuckAiSettingsSeen()
     }
 
-    override fun onResume() {
-        super.onResume()
-        viewModel.onResume()
-    }
-
     // A separate row, since a list item's click listener can't be removed once set and the toggle row must stay a plain switch row.
     // The link styling is visual only. The list item's text takes no taps, so the whole row opens the Duck.ai settings.
     private fun configureResponseNotificationsRequiresHistoryRow() {

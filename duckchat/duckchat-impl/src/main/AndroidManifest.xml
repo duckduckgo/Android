@@ -66,7 +66,7 @@
         <activity
             android:name=".responseready.ResponseNotificationsPermissionActivity"
             android:exported="false"
-            android:theme="@style/Theme.DuckAi.Translucent" />
+            android:theme="@style/Theme.AppCompat.Transparent.NoActionBar" />
 
         <!--
           Adds "Ask Duck.ai" to the text selection menu (in this app and other apps).

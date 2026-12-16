@@ -199,7 +199,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
                 hideAiGeneratedImages = hideAiGeneratedImages,
                 isUseWithoutAiActionEnabled = !isAlreadyWithoutAi,
                 isDuckAiWebSettingsVisible = isDuckChatUserEnabled,
-                responseNotificationsRow = featureState.responseNotifications.toRow(isDuckChatUserEnabled),
+                responseNotificationsRow = featureState.responseNotifications.toRow(),
                 isResponseNotificationsEnabled = featureState.responseNotifications.run { isHistoryEnabled && isEnabled },
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ViewState())
@@ -238,15 +238,10 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         data class ShowResponseNotificationsEnabled(val enabled: Boolean) : Command()
     }
 
-    private fun ResponseNotificationsState.toRow(isDuckChatUserEnabled: Boolean): ResponseNotificationsRow = when {
-        !isDuckChatUserEnabled || !isAvailable -> ResponseNotificationsRow.HIDDEN
+    private fun ResponseNotificationsState.toRow(): ResponseNotificationsRow = when {
+        !isAvailable -> ResponseNotificationsRow.HIDDEN
         isHistoryEnabled -> ResponseNotificationsRow.TOGGLE
         else -> ResponseNotificationsRow.REQUIRES_HISTORY
-    }
-
-    // The app's notification permission may have changed in system settings while this screen was in the background.
-    fun onResume() {
-        viewModelScope.launch { responseNotificationsUserSettings.isEnabled() }
     }
 
     fun onResponseNotificationsToggled(checked: Boolean) {

@@ -1606,31 +1606,6 @@ class DuckChatSettingsViewModelTest {
         }
 
     @Test
-    fun `when Duck ai disabled by the user then no response notifications row shows`() =
-        runTest {
-            whenever(duckChat.observeEnableDuckChatUserSetting()).thenReturn(flowOf(false))
-            testee = DuckChatSettingsViewModel(
-                duckChatActivityParams = DuckChatSettingsNoParams,
-                duckChat = duckChat,
-                pixel = mockPixel,
-                inputScreenDiscoveryFunnel = mockInputScreenDiscoveryFunnel,
-                settingsPageFeature = settingsPageFeature,
-                duckChatPixels = mockDuckChatPixels,
-                dispatcherProvider = coroutineRule.testDispatcherProvider,
-                duckChatFeature = duckChatFeature,
-                serpSettingsDataProvider = serpSettingsDataProvider,
-                subscriptionOnboardingExperimentMetrics = subscriptionOnboardingExperimentMetrics,
-                browserToolsFeature = browserToolsFeature,
-                duckChatFeatureRepository = duckChatFeatureRepository,
-                responseNotificationsUserSettings = responseNotificationsUserSettings,
-            )
-
-            testee.viewState.test {
-                assertEquals(DuckChatSettingsViewModel.ResponseNotificationsRow.HIDDEN, expectMostRecentItem().responseNotificationsRow)
-            }
-        }
-
-    @Test
     fun `when Duck ai is turned on on this screen then the response notifications row appears`() =
         runTest {
             val duckChatUserEnabled = MutableStateFlow(false)
@@ -1675,27 +1650,15 @@ class DuckChatSettingsViewModelTest {
             assertEquals(listOf(true), responseNotificationsUserSettings.setEnabledCalls)
         }
 
-    @Test
-    fun `when resumed then the response notifications setting is re-read`() =
-        runTest {
-            testee.onResume()
-
-            assertEquals(1, responseNotificationsUserSettings.isEnabledCalls)
-        }
-
     private class FakeResponseNotificationsUserSettings : ResponseReadyNotificationsUserSettings {
         var available = true
         var setEnabledResult: Boolean? = null
         val setEnabledCalls = mutableListOf<Boolean>()
-        var isEnabledCalls = 0
         override val enabled = MutableStateFlow(false)
 
         override suspend fun isAvailable(): Boolean = available
 
-        override suspend fun isEnabled(): Boolean {
-            isEnabledCalls++
-            return enabled.value
-        }
+        override suspend fun isEnabled(): Boolean = enabled.value
 
         override suspend fun setEnabled(enabled: Boolean): Boolean {
             setEnabledCalls += enabled
