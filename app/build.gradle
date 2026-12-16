@@ -196,6 +196,7 @@ android {
             jvmArgs '-XX:+TieredCompilation', '-XX:TieredStopAtLevel=1', '-XX:ReservedCodeCacheSize=256m'
             maxHeapSize = "2g"
             forkEvery = 100
+            maxParallelForks = 4
         }
     }
 
