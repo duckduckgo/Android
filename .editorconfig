@@ -99,3 +99,6 @@ ktlint_standard_kdoc-wrapping = disabled
 
 [android-design-system/**/ui/compose/**/*.kt]
 ktlint_standard_enum-entry-name-case = disabled
+
+[.quack/**]
+max_line_length = 150
