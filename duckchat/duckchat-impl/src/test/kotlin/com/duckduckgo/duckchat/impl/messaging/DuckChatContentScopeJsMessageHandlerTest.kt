@@ -69,6 +69,8 @@ class DuckChatContentScopeJsMessageHandlerTest {
             "getAIChats",
             "aiChatPromoVisibility",
             "executeClientTool",
+            "getResponseNotificationsState",
+            "setResponseNotificationsEnabled",
         )
         // assert exact membership (size guards against accidental add/remove).
         assertEquals(expected.size, handler.methods.size)

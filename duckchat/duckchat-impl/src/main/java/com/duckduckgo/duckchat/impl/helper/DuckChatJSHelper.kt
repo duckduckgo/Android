@@ -60,6 +60,7 @@ import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
 import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiPendingResponseTracker
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.LimitsHandler
 import com.duckduckgo.duckchat.impl.ui.nativeinput.edit.SubmittedFile
@@ -87,6 +88,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.regex.Pattern
 import javax.inject.Inject
 import com.duckduckgo.duckchat.api.PageContextTrigger as Trigger
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State as ResponseNotificationsState
 
 interface DuckChatJSHelper {
     suspend fun processJsCallbackMessage(
@@ -180,6 +182,7 @@ class RealDuckChatJSHelper @Inject constructor(
     private val newChatHintsUsage: NewChatHintsUsage,
     private val clientToolsExecutor: ClientToolsExecutor,
     private val userDefaultModelSetting: DuckAiUserDefaultModelSetting,
+    private val responseNotificationsUserSettings: ResponseReadyNotificationsUserSettings,
 ) : DuckChatJSHelper {
 
     private val registerOpenedJob = ConflatedJob()
@@ -329,6 +332,28 @@ class RealDuckChatJSHelper @Inject constructor(
 
             METHOD_EDIT_PROMPT ->
                 id?.let { editPrompt(featureName, method, it, data, mode, tabId) }
+
+            METHOD_GET_RESPONSE_NOTIFICATIONS_STATE ->
+                id?.let {
+                    responseNotificationsReply(
+                        featureName,
+                        method,
+                        it,
+                        responseNotificationsUserSettings.state.value == ResponseNotificationsState.ON,
+                    )
+                }
+
+            // The reply stays open while the permission flow runs, which may include a visit to system settings.
+            METHOD_SET_RESPONSE_NOTIFICATIONS_ENABLED ->
+                id?.let {
+                    val requested = data?.opt(RESPONSE_NOTIFICATIONS_ENABLED) as? Boolean
+                    val enabled = when (requested) {
+                        true -> responseNotificationsUserSettings.tryEnable()
+                        false -> responseNotificationsUserSettings.disable().let { false }
+                        null -> responseNotificationsUserSettings.state.value == ResponseNotificationsState.ON
+                    }
+                    responseNotificationsReply(featureName, method, it, enabled)
+                }
 
             METHOD_CANCEL_EDIT -> {
                 activeEditSessionId.get()?.let { editPromptSessionStore.resolve(it, EditPromptResult.Cancelled) }
@@ -597,6 +622,7 @@ class RealDuckChatJSHelper @Inject constructor(
             usageWarnings to defaultModelSetting
         }
         val supportsHomePageChatSuggestions = supportsHomePageChatSuggestions(browserMode)
+        val supportsResponseNotifications = responseNotificationsUserSettings.state.value != ResponseNotificationsState.HIDDEN
         val jsonPayload =
             JSONObject().apply {
                 put(PLATFORM, ANDROID)
@@ -627,6 +653,7 @@ class RealDuckChatJSHelper @Inject constructor(
                 put(SUPPORTS_HOMEPAGE_CHAT_SUGGESTIONS, supportsHomePageChatSuggestions)
                 put(SUPPORTS_BONUS_OFFER, duckChatFeature.duckAiPromoCampaigns().isEnabled())
                 put(SUPPORTS_PROMO_CARDS, duckChatFeature.duckAiPromoCards().isEnabled())
+                put(SUPPORTS_RESPONSE_NOTIFICATIONS, supportsResponseNotifications)
                 // Omitted rather than false when off, matching iOS.
                 if (duckChatFeature.unifiedToggleInputSimplifiedPromptBox().isEnabled()) {
                     put(SUPPORTS_CUSTOMIZE_RESPONSES_IN_SETTINGS, true)
@@ -784,6 +811,9 @@ class RealDuckChatJSHelper @Inject constructor(
      * frontend applies the edit through its existing path. The FE owns the timeout and falls back to
      * `cancelEdit`.
      */
+    private fun responseNotificationsReply(featureName: String, method: String, id: String, enabled: Boolean): JsCallbackData =
+        JsCallbackData(JSONObject().put(RESPONSE_NOTIFICATIONS_ENABLED, enabled), featureName, method, id)
+
     private suspend fun editPrompt(
         featureName: String,
         method: String,
@@ -978,6 +1008,9 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val METHOD_EXECUTE_CLIENT_TOOL = "executeClientTool"
         private const val METHOD_CANCEL_EDIT = "cancelEdit"
         private const val METHOD_AI_CHAT_PROMO_VISIBILITY = "aiChatPromoVisibility"
+        private const val METHOD_GET_RESPONSE_NOTIFICATIONS_STATE = "getResponseNotificationsState"
+        private const val METHOD_SET_RESPONSE_NOTIFICATIONS_ENABLED = "setResponseNotificationsEnabled"
+        private const val RESPONSE_NOTIFICATIONS_ENABLED = "enabled"
 
         // Backstop only: the FE owns the primary timeout and sends cancelEdit if it fires. This is long
         // enough to never interrupt a real edit, just to reclaim a session abandoned before the FE's own
@@ -1020,6 +1053,7 @@ class RealDuckChatJSHelper @Inject constructor(
         private const val SUPPORTS_HOMEPAGE_CHAT_SUGGESTIONS = "supportsHomePageChatSuggestions"
         private const val SUPPORTS_BONUS_OFFER = "supportsBonusOffer"
         private const val SUPPORTS_PROMO_CARDS = "supportsPromoCards"
+        private const val SUPPORTS_RESPONSE_NOTIFICATIONS = "supportsResponseNotifications"
         private const val INSTALL_TYPE = "installType"
         private const val INSTALL_TYPE_NEW = "new"
         private const val INSTALL_TYPE_RETURNING = "returning"
