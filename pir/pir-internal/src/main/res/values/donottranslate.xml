@@ -20,6 +20,7 @@
     <string name="pirDevOpenDashboard">Open PIR Dashboard</string>
     <string name="pirDevScanTitle">PIR Dev Scan</string>
     <string name="pirDevOptOutTitle">PIR Dev Opt-out</string>
+    <string name="pirDevVpnBypassPrototype">VPN bypass prototype (:pir)</string>
     <string name="pirDevDebugOptOutTitle">PIR Dev Debug Opt-out</string>
     <string name="pirDevSettingsOptOut">PIR Opt-out</string>
     <string name="pirDevRunSimpleScan">Run all pending jobs</string>

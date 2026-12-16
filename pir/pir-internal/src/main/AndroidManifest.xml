@@ -24,6 +24,11 @@
             android:process=":pir" />
 
         <activity
+            android:name=".settings.PirDevVpnBypassActivity"
+            android:label="@string/pirDevVpnBypassPrototype"
+            android:process=":pir" />
+
+        <activity
             android:name=".settings.PirDevBrokerConfigActivity"
             android:label="@string/pirDevBrokerConfigTitle" />
 
