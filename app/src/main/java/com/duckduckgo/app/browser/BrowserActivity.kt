@@ -505,7 +505,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
         viewModel.awaitClearDataFinishedNotification()
         if (savedInstanceState == null && !intent.launchedFromRecents && dataClearer.dataClearerState.value != ApplicationClearDataState.FINISHED) {
-            deferForRestart(intent)
+            dataClearer.deferredQuery = restartQuery(intent)
         }
         initializeServiceWorker()
 
@@ -856,7 +856,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
         } else {
             logcat(INFO) { "Automatic data clearer not yet finished, so deferring processing of intent" }
             lastIntent = intent
-            deferForRestart(intent)
+            dataClearer.deferredQuery = restartQuery(intent)
         }
     }
 
@@ -1059,11 +1059,6 @@ open class BrowserActivity : DuckDuckGoActivity() {
         }
 
         processIntent(intent)
-    }
-
-    private fun deferForRestart(intent: Intent) {
-        dataClearer.deferredQuery = restartQuery(intent)
-        dataClearer.deferredExistingTabUrl = restartExistingTabUrl(intent)
     }
 
     private fun skipIntent() {
@@ -1734,22 +1729,15 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
     companion object {
         /**
-         * The query to reopen if an automatic clear restarts the app before [intent] is handled.
+         * The URL to reopen if an automatic clear restarts the app before [intent] is handled.
          * Null for a Fire tab, because every automatic clear deletes all Fire tabs and Fire chats.
          */
         @VisibleForTesting
-        internal fun restartQuery(intent: Intent): String? = intent.intentText.takeUnless { intent.targetsFireMode() }
-
-        /**
-         * The URL of the existing tab [intent] opens, to reopen if an automatic clear deletes that tab and restarts the app
-         * before [intent] is handled. Null for a Fire tab, for the same reason as [restartQuery].
-         */
-        @VisibleForTesting
-        internal fun restartExistingTabUrl(intent: Intent): String? =
-            intent.getStringExtra(OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA).takeUnless { intent.targetsFireMode() }
-
-        private fun Intent.targetsFireMode(): Boolean =
-            getStringExtra(LAUNCH_TARGET_MODE).let { it != null && it != BrowserMode.REGULAR.name }
+        internal fun restartQuery(intent: Intent): String? {
+            val targetMode = intent.getStringExtra(LAUNCH_TARGET_MODE)
+            if (targetMode != null && targetMode != BrowserMode.REGULAR.name) return null
+            return intent.intentText ?: intent.getStringExtra(OPEN_EXISTING_TAB_FALLBACK_URL_EXTRA)
+        }
 
         fun intent(
             context: Context,

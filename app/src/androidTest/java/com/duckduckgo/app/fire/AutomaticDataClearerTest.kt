@@ -424,40 +424,6 @@ class AutomaticDataClearerTest {
     }
 
     @Test
-    fun whenAutomaticClearDeletesTabsThenDeferredExistingTabUrlIsPassedToRestart() = runTest {
-        whenever(fireDataStore.getAutomaticClearOptions()).thenReturn(setOf(FireClearOption.TABS, FireClearOption.DATA))
-        whenever(settingsDataStore.appUsedSinceLastClear).thenReturn(true)
-        whenever(dataClearing.shouldClearDataAutomatically(false, true, false)).thenReturn(true)
-        whenever(dataClearing.clearDataUsingAutomaticFireOptions(false)).thenReturn(true)
-
-        testee.isFreshAppLaunch = false
-        testee.deferredExistingTabUrl = "https://example.com"
-        testee.onBrowserOpenedAsync()
-        Thread.sleep(200)
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-
-        verify(clearDataAction).killAndRestartProcess(notifyDataCleared = true, query = "https://example.com")
-        assertNull(testee.deferredExistingTabUrl)
-    }
-
-    @Test
-    fun whenAutomaticClearKeepsTabsThenDeferredExistingTabUrlIsNotPassedToRestart() = runTest {
-        whenever(fireDataStore.getAutomaticClearOptions()).thenReturn(setOf(FireClearOption.DATA))
-        whenever(settingsDataStore.appUsedSinceLastClear).thenReturn(true)
-        whenever(dataClearing.shouldClearDataAutomatically(false, true, false)).thenReturn(true)
-        whenever(dataClearing.clearDataUsingAutomaticFireOptions(false)).thenReturn(true)
-
-        testee.isFreshAppLaunch = false
-        testee.deferredExistingTabUrl = "https://example.com"
-        testee.onBrowserOpenedAsync()
-        Thread.sleep(200)
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-
-        verify(clearDataAction).killAndRestartProcess(notifyDataCleared = true, query = null)
-        assertNull(testee.deferredExistingTabUrl)
-    }
-
-    @Test
     fun whenAutomaticOptionsSelectedOnExitThenProcessIsKilled() = runTest {
         whenever(dataClearing.isAutomaticDataClearingOptionSelected()).thenReturn(true)
 

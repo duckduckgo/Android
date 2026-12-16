@@ -59,7 +59,7 @@ interface BrowserNav {
      * opens that URL in a new tab in that mode.
      *
      * If an automatic data clear restarts the app before the intent is handled:
-     * - If the requested tab belongs to Regular mode and the clear deleted it, its URL opens in a new tab instead.
+     * - If the requested tab belongs to Regular mode, it's opened in a new tab instead.
      * - If the requested tab belongs to Fire mode, the intent just brings the browser forward, since all Fire tabs are removed during a clear.
      *
      * If no tab with [tabId] exists when this is called, the intent only brings the browser forward.
