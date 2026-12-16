@@ -432,7 +432,6 @@ class RealDuckChatJSHelperTest {
             put("supportsNativePromptEditing", false)
             put("supportsURLChatIDRestoration", false)
             put("supportsImageUpload", false)
-            put("supportsStandaloneMigration", false)
             put("supportsCanonicalChatFormat", true)
             put("supportsAIChatFullMode", false)
             put("supportsAIChatContextualMode", false)
@@ -1325,7 +1324,6 @@ class RealDuckChatJSHelperTest {
             put("supportsNativePromptEditing", false)
             put("supportsURLChatIDRestoration", false)
             put("supportsImageUpload", false)
-            put("supportsStandaloneMigration", false)
             put("supportsCanonicalChatFormat", true)
             put("supportsAIChatFullMode", false)
             put("supportsAIChatContextualMode", false)
@@ -1429,7 +1427,6 @@ class RealDuckChatJSHelperTest {
             put("supportsNativePromptEditing", false)
             put("supportsURLChatIDRestoration", true)
             put("supportsImageUpload", false)
-            put("supportsStandaloneMigration", false)
             put("supportsCanonicalChatFormat", true)
             put("supportsAIChatFullMode", true)
             put("supportsAIChatContextualMode", false)
@@ -1595,7 +1592,6 @@ class RealDuckChatJSHelperTest {
             put("supportsNativePromptEditing", false)
             put("supportsURLChatIDRestoration", false)
             put("supportsImageUpload", false)
-            put("supportsStandaloneMigration", false)
             put("supportsCanonicalChatFormat", true)
             put("supportsAIChatFullMode", false)
             put("supportsAIChatContextualMode", true)
@@ -1701,7 +1697,6 @@ class RealDuckChatJSHelperTest {
             put("supportsNativePromptEditing", false)
             put("supportsURLChatIDRestoration", false)
             put("supportsImageUpload", false)
-            put("supportsStandaloneMigration", false)
             put("supportsCanonicalChatFormat", true)
             put("supportsAIChatFullMode", false)
             put("supportsAIChatContextualMode", true)
@@ -1711,58 +1706,6 @@ class RealDuckChatJSHelperTest {
             put("supportsNativeUsageWarnings", false)
             put("supportsMultipleContexts", true)
             put("supportsSuggestions", true)
-            put("supportsSubscription", false)
-            put("supportsHomePageChatSuggestions", false)
-            put("supportsBonusOffer", false)
-            put("supportsPromoCards", false)
-            put("installType", "new")
-            put("installAge", 0)
-        }
-
-        val expected = JsCallbackData(jsonPayload, featureName, method, id)
-
-        assertEquals(expected.id, result!!.id)
-        assertEquals(expected.method, result.method)
-        assertEquals(expected.featureName, result.featureName)
-        assertEquals(expected.params.toString(), result.params.toString())
-    }
-
-    @Test
-    fun whenGetAIChatNativeConfigValuesAnStandaloneMigrationEnabledThenReturnJsCallbackDataWithCorrectData() = runTest {
-        val featureName = "aiChat"
-        val method = "getAIChatNativeConfigValues"
-        val id = "123"
-
-        whenever(mockDuckChat.isStandaloneMigrationEnabled()).thenReturn(true)
-
-        val result = testee.processJsCallbackMessage(
-            featureName,
-            method,
-            id,
-            null,
-            pageContext = viewModel.updatedPageContext,
-        )
-
-        val jsonPayload = JSONObject().apply {
-            put("platform", "android")
-            put("isAIChatHandoffEnabled", false)
-            put("supportsClosingAIChat", true)
-            put("supportsOpeningSettings", true)
-            put("supportsNativeChatInput", false)
-            put("supportsNativePrompt", false)
-            put("supportsNativePromptEditing", false)
-            put("supportsURLChatIDRestoration", false)
-            put("supportsImageUpload", false)
-            put("supportsStandaloneMigration", true)
-            put("supportsCanonicalChatFormat", true)
-            put("supportsAIChatFullMode", false)
-            put("supportsAIChatContextualMode", false)
-            put("supportsAIChatSync", false)
-            put("supportsPageContext", false)
-            put("supportsNativeStorage", false)
-            put("supportsNativeUsageWarnings", false)
-            put("supportsMultipleContexts", false)
-            put("supportsSuggestions", false)
             put("supportsSubscription", false)
             put("supportsHomePageChatSuggestions", false)
             put("supportsBonusOffer", false)
@@ -1805,7 +1748,6 @@ class RealDuckChatJSHelperTest {
             put("supportsNativePromptEditing", false)
             put("supportsURLChatIDRestoration", false)
             put("supportsImageUpload", false)
-            put("supportsStandaloneMigration", false)
             put("supportsCanonicalChatFormat", true)
             put("supportsAIChatFullMode", false)
             put("supportsAIChatContextualMode", false)
@@ -2484,7 +2426,6 @@ class RealDuckChatJSHelperTest {
             put("supportsNativePromptEditing", false)
             put("supportsURLChatIDRestoration", false)
             put("supportsImageUpload", true)
-            put("supportsStandaloneMigration", false)
             put("supportsCanonicalChatFormat", true)
             put("supportsAIChatFullMode", false)
             put("supportsAIChatContextualMode", false)
@@ -2533,7 +2474,6 @@ class RealDuckChatJSHelperTest {
             put("supportsNativePromptEditing", false)
             put("supportsURLChatIDRestoration", false)
             put("supportsImageUpload", false)
-            put("supportsStandaloneMigration", false)
             put("supportsCanonicalChatFormat", true)
             put("supportsAIChatFullMode", false)
             put("supportsAIChatContextualMode", false)
@@ -2582,7 +2522,6 @@ class RealDuckChatJSHelperTest {
             put("supportsNativePromptEditing", false)
             put("supportsURLChatIDRestoration", false)
             put("supportsImageUpload", false)
-            put("supportsStandaloneMigration", false)
             put("supportsCanonicalChatFormat", true)
             put("supportsAIChatFullMode", false)
             put("supportsAIChatContextualMode", false)
@@ -2632,7 +2571,6 @@ class RealDuckChatJSHelperTest {
             put("supportsNativePromptEditing", false)
             put("supportsURLChatIDRestoration", false)
             put("supportsImageUpload", false)
-            put("supportsStandaloneMigration", false)
             put("supportsCanonicalChatFormat", true)
             put("supportsAIChatFullMode", false)
             put("supportsAIChatContextualMode", false)

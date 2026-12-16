@@ -26,12 +26,4 @@ object DuckChatConstants {
         const val REASON = "reason"
         const val PAYLOAD = "payload"
     }
-
-    object StandaloneConstants {
-        const val SERIALIZED_MIGRATION_FILE = "serializedMigrationFile"
-        const val COUNT = "count"
-        const val INDEX = "index"
-        const val OK = "ok"
-        const val REASON = "reason"
-    }
 }

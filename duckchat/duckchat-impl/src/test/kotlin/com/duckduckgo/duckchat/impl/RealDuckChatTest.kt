@@ -19,7 +19,6 @@ package com.duckduckgo.duckchat.impl
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.webkit.CookieManager
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.Lifecycle.State.CREATED
@@ -30,10 +29,7 @@ import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.model.DuckAiTabSessionRepository
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
-import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.common.test.CoroutineTestRule
-import com.duckduckgo.common.utils.AppUrl
-import com.duckduckgo.cookies.api.CookieManagerProvider
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
 import com.duckduckgo.duckchat.api.DuckChatEntryPoint
 import com.duckduckgo.duckchat.api.DuckChatSettingsNoParams
@@ -107,7 +103,6 @@ class RealDuckChatTest {
     private val mockBrowserNav: BrowserNav = mock()
     private val imageUploadFeature: AIChatImageUploadFeature = FakeFeatureToggleFactory.create(AIChatImageUploadFeature::class.java)
     private val mockDeviceSyncState: DeviceSyncState = mock()
-    private val cookiesManager: CookieManagerProvider = mock()
     private val mockDuckAiHostProvider: DuckAiHostProvider = mock()
     private val mockAppBuildConfig: AppBuildConfig = mock()
     private val mockVoiceSessionStateManager: VoiceSessionStateManager = mock()
@@ -152,7 +147,6 @@ class RealDuckChatTest {
                 imageUploadFeature,
                 mockBrowserNav,
                 mockDeviceSyncState,
-                cookiesManager,
                 mockDuckAiHostProvider,
                 mockAppBuildConfig,
                 mockVoiceSessionStateManager,
@@ -188,7 +182,6 @@ class RealDuckChatTest {
             imageUploadFeature,
             mockBrowserNav,
             mockDeviceSyncState,
-            cookiesManager,
             mockDuckAiHostProvider,
             mockAppBuildConfig,
             mockVoiceSessionStateManager,
@@ -1706,6 +1699,15 @@ class RealDuckChatTest {
     }
 
     @Test
+    fun `when contextual mode kill switch is off, isDuckChatContextualModeEnabled returns false`() = runTest {
+        duckChatFeature.contextualMode().setRawStoredState(State(enable = true))
+        duckChatFeature.contextualModeKillSwitch().setRawStoredState(State(enable = false))
+        testee.onPrivacyConfigDownloaded()
+
+        assertFalse(testee.isDuckChatContextualModeEnabled())
+    }
+
+    @Test
     fun `when multiple context attachments enabled, areMultipleContentAttachmentsEnabled returns true`() = runTest {
         duckChatFeature.contextualMode().setRawStoredState(State(enable = true))
         duckChatFeature.supportsMultipleContexts().setRawStoredState(State(enable = true))
@@ -1773,44 +1775,6 @@ class RealDuckChatTest {
         testee.onPrivacyConfigDownloaded()
 
         assertFalse(testee.isNativeStorageEnabled())
-    }
-
-    @Test
-    fun `when migration cookie present and kill switch enabled then isDuckChatContextualModeEnabled returns true`() = runTest {
-        val cookieManager = mock<CookieManager>()
-        whenever(cookiesManager.forMode(BrowserMode.REGULAR)).thenReturn(cookieManager)
-        whenever(cookieManager.getCookie(AppUrl.Url.COOKIES)).thenReturn("migration_status_dev_01=migrated_dev_01")
-        duckChatFeature.contextualMode().setRawStoredState(State(enable = false))
-        duckChatFeature.contextualModeKillSwitch().setRawStoredState(State(enable = true))
-
-        testee.onPrivacyConfigDownloaded()
-
-        assertTrue(testee.isDuckChatContextualModeEnabled())
-    }
-
-    @Test
-    fun `when migration cookie present then isStandaloneMigrationCompleted returns true`() = runTest {
-        val cookieManager = mock<CookieManager>()
-        whenever(cookiesManager.forMode(BrowserMode.REGULAR)).thenReturn(cookieManager)
-        whenever(cookieManager.getCookie(AppUrl.Url.COOKIES)).thenReturn("a=b;migration_status_dev_01=migrated_dev_01;c=d")
-
-        assertTrue(testee.isStandaloneMigrationCompleted())
-    }
-
-    @Test
-    fun `when migration cookie missing then isStandaloneMigrationCompleted returns false`() = runTest {
-        val cookieManager = mock<CookieManager>()
-        whenever(cookiesManager.forMode(BrowserMode.REGULAR)).thenReturn(cookieManager)
-        whenever(cookieManager.getCookie(AppUrl.Url.COOKIES)).thenReturn("a=b; c=d")
-
-        assertFalse(testee.isStandaloneMigrationCompleted())
-    }
-
-    @Test
-    fun `when cookie manager is null then isStandaloneMigrationCompleted returns false`() = runTest {
-        whenever(cookiesManager.forMode(BrowserMode.REGULAR)).thenReturn(null)
-
-        assertFalse(testee.isStandaloneMigrationCompleted())
     }
 
     companion object {

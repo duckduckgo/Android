@@ -134,8 +134,6 @@ interface DuckChat {
      */
     fun observeNativeInputNavBarEnabled(): Flow<Boolean>
 
-    suspend fun isStandaloneMigrationCompleted(): Boolean
-
     /**
      * Set user preference for whether chat suggestions are shown in the input screen.
      */

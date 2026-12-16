@@ -40,7 +40,6 @@ class FakeDuckChat(
     private val nativeChatInputEnabled = MutableStateFlow(false)
     private val nativeInputNavBarEnabled = MutableStateFlow(false)
     private val chatSuggestionsUserSettingEnabled = MutableStateFlow(true)
-    var standaloneMigrationCompleted: Boolean = false
 
     override fun isEnabled(): Boolean = enabled
 
@@ -104,10 +103,6 @@ class FakeDuckChat(
 
     override fun observeNativeInputNavBarEnabled(): Flow<Boolean> {
         return nativeInputNavBarEnabled
-    }
-
-    override suspend fun isStandaloneMigrationCompleted(): Boolean {
-        return standaloneMigrationCompleted
     }
 
     override suspend fun setChatSuggestionsUserSetting(enabled: Boolean) {

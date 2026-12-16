@@ -30,11 +30,8 @@ import com.duckduckgo.app.tabs.BrowserNav
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.model.DuckAiTabSessionRepository
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
-import com.duckduckgo.browsermode.api.BrowserMode
-import com.duckduckgo.common.utils.AppUrl
 import com.duckduckgo.common.utils.AppUrl.ParamKey.QUERY
 import com.duckduckgo.common.utils.DispatcherProvider
-import com.duckduckgo.cookies.api.CookieManagerProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
 import com.duckduckgo.duckchat.api.DuckAiHostProvider
@@ -261,11 +258,6 @@ interface DuckChatInternal : DuckChat {
     fun isImageUploadEnabled(): Boolean
 
     /**
-     * Returns whether standalone migration is supported.
-     */
-    fun isStandaloneMigrationEnabled(): Boolean
-
-    /**
      * Returns the time a Duck Chat session should be kept alive
      */
     fun keepSessionIntervalInMinutes(): Int
@@ -480,7 +472,6 @@ class RealDuckChat @Inject constructor(
     private val imageUploadFeature: AIChatImageUploadFeature,
     private val browserNav: BrowserNav,
     private val deviceSyncState: DeviceSyncState,
-    private val cookiesManager: CookieManagerProvider,
     private val duckAiHostProvider: DuckAiHostProvider,
     private val appBuildConfig: AppBuildConfig,
     private val voiceSessionStateManager: VoiceSessionStateManager,
@@ -528,7 +519,6 @@ class RealDuckChat @Inject constructor(
     private var isAddressBarEntryPointEnabled: Boolean = false
     private var isVoiceSearchEntryPointEnabled: Boolean = false
     private var isImageUploadEnabled: Boolean = false
-    private var isStandaloneMigrationEnabled: Boolean = false
     private var keepSessionAliveInMinutes: Int = DEFAULT_SESSION_ALIVE
     private var clearChatHistory: Boolean = true
     private var isContextualModeEnabled: Boolean = false
@@ -726,8 +716,6 @@ class RealDuckChat @Inject constructor(
     override val nativeDuckAiSidebar: StateFlow<Boolean> = _nativeDuckAiSidebar.asStateFlow()
 
     override fun isImageUploadEnabled(): Boolean = isImageUploadEnabled
-
-    override fun isStandaloneMigrationEnabled(): Boolean = isStandaloneMigrationEnabled
 
     override fun keepSessionIntervalInMinutes() = keepSessionAliveInMinutes
 
@@ -945,13 +933,6 @@ class RealDuckChat @Inject constructor(
 
     override suspend fun wasOpenedBefore(): Boolean = duckChatFeatureRepository.wasOpenedBefore()
 
-    override suspend fun isStandaloneMigrationCompleted(): Boolean {
-        val cookieManager = cookiesManager.forMode(BrowserMode.REGULAR)
-        val ddgCookies = cookieManager?.getCookie(AppUrl.Url.COOKIES)?.split(";").orEmpty()
-        val isMigrationCompleted = ddgCookies.contains("migration_status_dev_01=migrated_dev_01")
-        return isMigrationCompleted
-    }
-
     override suspend fun setChatSuggestionsUserSetting(enabled: Boolean) {
         duckChatFeatureRepository.setChatSuggestionsUserSetting(enabled)
     }
@@ -1086,7 +1067,6 @@ class RealDuckChat @Inject constructor(
             isVoiceSearchEntryPointEnabled = duckChatFeature.duckAiVoiceSearch().isEnabled()
             _allowDuckAiAsDigitalAssistant.emit(featureEnabled && duckChatFeature.digitalAssistantDuckAi().isEnabled())
             isImageUploadEnabled = imageUploadFeature.self().isEnabled()
-            isStandaloneMigrationEnabled = duckChatFeature.standaloneMigration().isEnabled()
             _nativeDuckAiSidebar.value = duckChatFeature.nativeDuckAiSidebar().isEnabled()
 
             keepSessionAliveInMinutes = settingsJson?.sessionTimeoutMinutes ?: DEFAULT_SESSION_ALIVE
@@ -1143,13 +1123,10 @@ class RealDuckChat @Inject constructor(
                     isDuckChatFeatureEnabled && isDuckChatUserEnabled
             _showVoiceChatEntry.emit(showVoiceChatEntry)
 
-            val isContextualModeKillSwitch = duckChatFeature.contextualModeKillSwitch().isEnabled()
-
-            val showContextualMode = (isDuckChatFeatureEnabled && isDuckChatUserEnabled && isStandaloneMigrationCompleted()) || (
-                isDuckChatFeatureEnabled && isDuckChatUserEnabled && duckChatFeature.contextualMode().isEnabled()
-                )
-
-            isContextualModeEnabled = showContextualMode && isContextualModeKillSwitch
+            isContextualModeEnabled = isDuckChatFeatureEnabled &&
+                isDuckChatUserEnabled &&
+                duckChatFeature.contextualMode().isEnabled() &&
+                duckChatFeature.contextualModeKillSwitch().isEnabled()
             _showContextualMode.emit(isContextualModeEnabled)
 
             contextualMenuAllChatsEnabled = isContextualModeEnabled && duckChatFeature.contextualMenuAllChats().isEnabled()

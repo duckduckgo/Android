@@ -78,13 +78,6 @@ interface DuckChatFeature {
     fun duckAiVoiceSearch(): Toggle
 
     /**
-     * @return `true` when standalone migration is supported
-     * If the remote feature is not present defaults to `false`
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
-    fun standaloneMigration(): Toggle
-
-    /**
      * @return `true` when Duck.ai should use the native chat input integration
      * (the `native-input` URL param plus the `supportsNativeChatInput` /
      * `supportsNativePrompt` JS flags). When disabled, Duck.ai contextual and full modes fall
@@ -131,8 +124,7 @@ interface DuckChatFeature {
     fun sendInputScreenOnboardingWideEvent(): Toggle
 
     /**
-     * @return `true` when the contextual mode killswitch is enabled
-     * This overrules contextualMode and standaloneMigration
+     * @return `true` when contextual mode is allowed
      */
     @Toggle.DefaultValue(DefaultFeatureValue.TRUE)
     fun contextualModeKillSwitch(): Toggle

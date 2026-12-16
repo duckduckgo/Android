@@ -53,7 +53,6 @@ class FakeDuckChatInternal(
     private val automaticContextAttachmentUserSettingEnabled = MutableStateFlow<Boolean>(false)
     private val areMultipleContentAttachmentsEnabled = MutableStateFlow<Boolean>(false)
     private val chatSuggestionsUserSettingEnabled = MutableStateFlow(true)
-    private val standaloneMigrationCompleted = MutableStateFlow(false)
 
     // DuckChat interface methods
     override fun isEnabled(): Boolean = enabled
@@ -101,8 +100,6 @@ class FakeDuckChatInternal(
     override fun observeAutomaticContextAttachmentUserSettingEnabled(): Flow<Boolean> = automaticContextAttachmentUserSettingEnabled
     override fun observeNativeChatInputEnabled(): Flow<Boolean> = nativeChatInputEnabled
     override fun observeNativeInputNavBarEnabled(): Flow<Boolean> = nativeInputNavBarEnabled
-
-    override suspend fun isStandaloneMigrationCompleted(): Boolean = standaloneMigrationCompleted.value
 
     override fun isAutomaticContextAttachmentEnabled(): Boolean = automaticContextAttachmentUserSettingEnabled.value
 
@@ -179,7 +176,6 @@ class FakeDuckChatInternal(
 
     override fun isImageUploadEnabled(): Boolean = false
 
-    override fun isStandaloneMigrationEnabled(): Boolean = false
     override fun isNativeStorageEnabled(): Boolean = false
     override fun isNativeChatInputEnabled(): Boolean = false
 
