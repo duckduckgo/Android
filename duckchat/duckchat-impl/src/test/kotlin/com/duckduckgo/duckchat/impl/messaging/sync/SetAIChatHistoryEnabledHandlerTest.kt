@@ -24,6 +24,8 @@ import com.duckduckgo.duckchat.impl.messaging.fakes.FakeJsMessaging
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.js.messaging.api.JsMessage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -40,7 +42,7 @@ import org.mockito.kotlin.whenever
 class SetAIChatHistoryEnabledHandlerTest {
 
     @get:Rule
-    val coroutineTestRule: CoroutineTestRule = CoroutineTestRule()
+    val coroutineTestRule: CoroutineTestRule = CoroutineTestRule(StandardTestDispatcher())
 
     private val mockDuckChatFeatureRepository: DuckChatFeatureRepository = mock()
     private val mockDuckAiHostProvider: DuckAiHostProvider = mock()
@@ -92,6 +94,7 @@ class SetAIChatHistoryEnabledHandlerTest {
     fun `when enabled parameter is true then repository is called with true`() = runTest {
         val jsMessage = createJsMessage(JSONObject().apply { put("enabled", true) })
         handler.getJsMessageHandler().process(jsMessage, fakeJsMessaging, null)
+        advanceUntilIdle()
         verify(mockDuckChatFeatureRepository).setAIChatHistoryEnabled(true)
     }
 
@@ -99,6 +102,7 @@ class SetAIChatHistoryEnabledHandlerTest {
     fun `when enabled parameter is false then repository is called with false`() = runTest {
         val jsMessage = createJsMessage(JSONObject().apply { put("enabled", false) })
         handler.getJsMessageHandler().process(jsMessage, fakeJsMessaging, null)
+        advanceUntilIdle()
         verify(mockDuckChatFeatureRepository).setAIChatHistoryEnabled(false)
     }
 
