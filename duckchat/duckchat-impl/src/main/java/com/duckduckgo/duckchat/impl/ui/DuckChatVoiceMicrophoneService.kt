@@ -126,7 +126,9 @@ class DuckChatVoiceMicrophoneService : Service() {
 
         builder.setContentIntent(openChatPendingIntent ?: fallbackLaunchPendingIntent())
         if (tabId != null) {
-            openChatPendingIntent?.let { builder.addAction(0, getString(R.string.duckAiVoiceNotificationActionOpenChat), it) }
+            openChatPendingIntent?.let {
+                builder.addAction(0, getString(R.string.duckAiVoiceNotificationActionOpenChat), it)
+            }
             builder.addAction(0, getString(R.string.duckAiVoiceNotificationActionEndSession), endSessionPendingIntent(tabId))
         }
         return builder.build()

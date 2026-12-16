@@ -59,7 +59,6 @@ class ResponseReadyTapHandler @Inject constructor(
             BrowserMode.REGULAR -> regularTabRepository to regularChatStore
             BrowserMode.FIRE -> fireTabRepository to fireChatStore
         }
-        // Only the response's tab is checked. Returning to the chat in any other tab already removes the notification.
         return withContext(dispatchers.io()) {
             val tab = tabId?.let { tabRepository.getTab(it) }?.takeUnless { it.deletable }
             when {
