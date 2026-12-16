@@ -82,68 +82,31 @@ one and print a warning. Any name is accepted (the `.apk` files on the task are 
 
 ### When the patch doesn't fit
 
-Run `P=$($V staging-patch refresh "$P")` before `$V build --staging "$P"`. It prints the pinned patch unchanged
-when it fits, and otherwise makes `build/verify/staging-patches/subscriptions-staging-<today>.patch` with a
-`.source.json` beside it. Three rules say it doesn't fit, each printed as `rule fired`:
+| When | Run | What it does |
+|---|---|---|
+| Before every `build --staging` | `P=$($V staging-patch refresh "$P")` | Prints the pinned patch if it fits, else makes `subscriptions-staging-<today>.patch` plus a `.pr-note.md` to paste into the PR |
+| Once the PR is open, if refresh made a patch | `$V staging-patch remind "$P" <PR>` | Adds an Asana subtask under the PR's task, blocked by it, saying when and how to publish |
+| After the PR merges into develop | `$V staging-patch publish "$P" <PR>` | Uploads the patch to the staging task and pins it, then completes the subtask |
 
-- **doesn't apply**: `git apply --check` fails on this checkout.
-- **edits a patched line**: the branch removes a line the patch removes too.
-- **adds a URL on a rewritten host**: the branch adds an `https://` URL on a host the patch points at staging
-  (today quack, subscriptions and controller.netp), in a module the patch edits (today app, subscriptions and
-  network-protection). Bare host strings don't count.
+The patch doesn't fit when it **doesn't apply**, the branch **edits a patched line**, or the branch **adds a URL on a
+rewritten host** (quack, subscriptions, controller.netp) in a module the patch edits (app, subscriptions,
+network-protection). Refresh prints `check by hand` for such a URL in another module, and for a URL added without
+`environment=staging` where the patch adds it. Anything it can't carry stops with `can't carry`: ask the
+subscriptions team. Never commit the made patch.
 
-Two cases are printed as `check by hand` and change nothing, so no new patch comes of them alone:
-
-- such a URL in another module, for example a quack URL in `autofill-impl`: it stays on production;
-- a URL added to a file where the patch adds `environment=staging` (`SubscriptionsConstants.kt`,
-  `SubscriptionsUrlProvider.kt`) without it, for example `"${subscriptionsBaseUrl.subscriptionsBaseUrl}/new-flow"`:
-  that page opens on production in the staging build unless someone adds `environment=staging` to the patch.
-
-The branch is this checkout against its merge-base with `origin/develop` (`--base <ref>` to change it), untracked
-files included. For a PR stacked on another PR's branch, pass `--base <that branch>`, so the rules look only at this
-PR's changes. If that PR needs a new patch too, publish it first and make this one from the newly pinned patch; once
-this branch is rebased onto develop, drop `--base`. A hunk that no longer applies is carried only when each of its
-changes swaps an `https://` host. Then every URL left on a rewritten host, in the patched files and on the branch's
-added lines in the patched modules, points at staging;
-each one is printed as `rewrote`. Anything else, such as a hunk that comments a line out, stops with
-`can't carry` and writes nothing: ask the subscriptions team. Never commit the made patch.
-
-When it makes a patch it also writes `<patch>.pr-note.md`. Paste it into the PR: its Description part (or Scope, in a
-PR that has one) says the PR needs a new patch and how to publish it after merge, and its Steps to test part tells
-reviewers how to make the same patch and build with it. It lists any `check by hand` warnings too.
-
-**Remind** once the PR is open, so publishing isn't forgotten: `$V staging-patch remind "$P" <PR number or url>`. It
-adds the subtask "Publish the subscriptions staging patch after #<PR> merges" under the PR's Asana task (the one in
-its body), assigned to whoever runs it and blocked by the PR's task, so Asana notifies them when that task is
-completed. Its notes say how to publish: the patch made on the branch, or one made again with `--base`. It needs the Asana token, shows a draft and writes only after
-you type `yes`; an agent pipes `yes` only after the user's explicit yes in chat. Run again, it finds the open subtask
-and adds nothing. A task can be completed before or after the merge: publish still refuses until the PR is merged.
-If the PR is closed without merging, complete the subtask by hand. A stacked PR (one based on another PR's branch) is fine: when the PR below
-merges, GitHub moves it to develop, and publishing with it once it merges there completes its subtask. If it was
-merged into the other branch instead, publish with the PR that took it to develop, which completes only that PR's
-subtask, and complete the stacked PR's subtask by hand.
-
-**Publish it** only after the PR that needed it is merged into develop:
-`$V staging-patch publish "$P" <PR number or url>`. It needs the Asana token (`ASANA_ACCESS_TOKEN` or the Keychain
-item `asana-access-token`) before it shows the draft, to read which patch is pinned now. It refuses until that PR is
-merged into develop, and names the Asana task from the PR body in the comment. It also refuses a patch that can't have
-seen all of that PR. Made after the merge, its base must be from before the merge (develop without `--base` already
-has the PR). Made on a branch, every line the merged PR added or removed must be changed the same way between its base
-and the commit it was made on, so an earlier commit of the PR, or a base partway through it, is refused; a stacked PR
-made with `--base <parent branch>` passes. A patch made with uncommitted changes in the checkout is refused too. It
-refuses a patch that `refresh` didn't make (when `refresh` said the pinned patch fits, there is nothing to publish),
-one made from a patch that is no longer the pinned one (another PR published first, checked again after your `yes`),
-and one that doesn't apply to a freshly fetched `origin/develop`. It shows the draft (file, size, sha256, PR, the
-comment "Updated patch after <task>", pinned), and uploads and pins only after you type `yes`. After posting, it
-completes the PR task's publish subtask if there is one. An agent pipes `yes` only after the user's explicit yes in
-chat.
-
-Publish the patch made on the PR's branch. To make it again after the merge (it's gone, or publish refused it), do it
-on develop from the commit before the merge:
-`P=$($V staging-patch) && P=$($V staging-patch refresh "$P" --base "$(gh pr view <PR> --repo duckduckgo/Android --json mergeCommit -q .mergeCommit.oid)^")`.
-Without `--base`, develop already has the PR's changes, so refresh finds nothing to compare: a PR that only added an
-endpoint gets "the pinned patch fits" and the pinned patch back, which publish then refuses. Publish's refusals print
-this command with the merge commit filled in.
+- **Stacked PR:** pass `--base <parent branch>` to refresh. If the parent needs a new patch too, publish it first.
+  Once this branch is rebased onto develop, drop `--base`.
+- **Remaking after the merge:** on develop, `P=$($V staging-patch) && P=$($V staging-patch refresh "$P" --base
+  "$(gh pr view <PR> --repo duckduckgo/Android --json mergeCommit -q .mergeCommit.oid)^")`. Without `--base`, develop
+  already has the PR's changes. Publish's refusals print this command filled in.
+- **Remind and publish** need the Asana token (`ASANA_ACCESS_TOKEN` or the Keychain item `asana-access-token`), show a
+  draft and write only after you type `yes`. An agent pipes `yes` only after the user's explicit yes in chat. Both can
+  be run again after a failure: remind adds a missing block, and publish uploads the patch again (delete the earlier
+  copy if you like). Publish refuses a file whose name is already on the task with other content, and says how to
+  rename it. If its pin marks another file, publish unpins its comment.
+- **Publish refuses** a patch that can't have seen all of the merged PR (even one already published), wasn't made
+  by refresh, came from a patch that is no longer pinned, or doesn't apply to `origin/develop`. It says why.
+- **Changing these scripts:** run `python3 -I .agents/skills/verify-android/tests/test_staging_patch.py` (or pytest).
 
 In CI, the patch is code anyone who can attach to that task controls: build it in a job with no secrets but the
 read token, and never ship the APK. CI emulators have no license-tester account, so CI covers the staging build

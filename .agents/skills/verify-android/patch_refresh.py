@@ -18,11 +18,14 @@ No network: it reads the repo and runs git.
 import datetime, difflib, json, os, re, subprocess, sys, tempfile
 from typing import NamedTuple
 
+# python3 -I leaves this folder off sys.path.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from staging_common import EXCLUDES, die, short  # noqa: E402
+
 RULES = ("doesn't apply", "edits a patched line", "adds a URL on a rewritten host")
 WARNINGS = ("URL on a rewritten host outside the patched modules", "URL added where the patch adds environment=staging")
 STAGING_QUERY = "environment=staging"
 URL_LIKE = re.compile(r"https://|\$\{[^}]*url[^}]*\}", re.IGNORECASE)
-EXCLUDES = [":(exclude).claude", ":(exclude).agents", ":(exclude).codex"]
 URL_HOST = re.compile(r"https://([^/\"'?:\s]+)")
 HUNK_HEADER = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
@@ -52,11 +55,6 @@ class Finding(NamedTuple):
 
 class Stop(Exception):
     pass
-
-
-def die(msg):
-    print(f"staging-patch: {msg}", file=sys.stderr)
-    sys.exit(1)
 
 
 def split_lines(text):
@@ -319,11 +317,6 @@ def render(original, patched, order, title):
                 for tag, t in body:
                     out.append(tag + t if t.endswith("\n") else f"{tag}{t}\n\\ No newline at end of file\n")
     return "".join(out)
-
-
-def short(detail):
-    """A finding's detail with its leading path cut to the file name, for the PR note."""
-    return re.sub(r"^\S*/", "", detail)
 
 
 def pr_note(findings, warnings):
