@@ -22,7 +22,7 @@ import com.duckduckgo.di.scopes.AppScope
 /**
  * A plugin point for pixels that require ATB.
  * Pixels whose name starts with any returned prefix will have ATB attached; all other
- * pixels are sent without ATB when the ATB opt-in feature is enabled.
+ * pixels are always sent without ATB.
  */
 @ContributesPluginPoint(AppScope::class)
 interface PixelRequiringAtbPlugin {

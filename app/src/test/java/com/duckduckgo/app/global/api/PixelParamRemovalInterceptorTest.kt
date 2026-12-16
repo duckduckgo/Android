@@ -20,6 +20,7 @@ import com.duckduckgo.common.test.api.FakeChain
 import com.duckduckgo.common.utils.plugins.PluginPoint
 import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin
 import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -46,42 +47,32 @@ class PixelParamRemovalInterceptorTest {
     }
 
     @Test
-    fun whenSendPixelRedactAppVersion() {
-        testPixels.filter { it.second == PixelParameter.removeVersion() }.map { it.first }.forEach { pixelName ->
-            val pixelUrl = String.format(PIXEL_TEMPLATE, pixelName)
-            val interceptedUrl = pixelRemovalInterceptor.intercept(FakeChain(pixelUrl)).request.url
-            assertNotNull(interceptedUrl.queryParameter("atb"))
-            assertNull(interceptedUrl.queryParameter("appVersion"))
-        }
+    fun whenPixelIsListedThenAppVersionIsRemovedAndAtbIsKept() {
+        val interceptedUrl = pixelRemovalInterceptor.intercept(FakeChain(String.format(PIXEL_TEMPLATE, "version_redacted"))).request.url
+
+        assertNotNull(interceptedUrl.queryParameter("atb"))
+        assertNull(interceptedUrl.queryParameter("appVersion"))
     }
 
     @Test
-    fun whenSendPixelRedactAtb() {
-        testPixels.filter { it.second == PixelParameter.removeAtb() }.map { it.first }.forEach { pixelName ->
-            val pixelUrl = String.format(PIXEL_TEMPLATE, pixelName)
-            val interceptedUrl = pixelRemovalInterceptor.intercept(FakeChain(pixelUrl)).request.url
-            assertNull(interceptedUrl.queryParameter("atb"))
-            assertNotNull(interceptedUrl.queryParameter("appVersion"))
-        }
+    fun whenPixelStartsWithListedPrefixThenAppVersionIsRemoved() {
+        val interceptedUrl = pixelRemovalInterceptor.intercept(FakeChain(String.format(PIXEL_TEMPLATE, "version_redacted_daily"))).request.url
+
+        assertNull(interceptedUrl.queryParameter("appVersion"))
     }
 
     @Test
-    fun whenSendPixelRedactAtbAndAppVersion() {
-        testPixels.filter { it.second.containsAll(PixelParameter.removeAll()) }
-            .map { it.first }
-            .forEach { pixelName ->
-                val pixelUrl = String.format(PIXEL_TEMPLATE, pixelName)
-                val interceptedUrl = pixelRemovalInterceptor.intercept(FakeChain(pixelUrl)).request.url
-                assertNull(interceptedUrl.queryParameter("atb"))
-                assertNull(interceptedUrl.queryParameter("appVersion"))
-            }
+    fun whenPixelIsNotListedThenUrlIsUnchanged() {
+        val pixelUrl = String.format(PIXEL_TEMPLATE, "not_listed")
+
+        val interceptedUrl = pixelRemovalInterceptor.intercept(FakeChain(pixelUrl)).request.url
+
+        assertEquals(pixelUrl, interceptedUrl.toString())
     }
 
     companion object {
         private const val PIXEL_TEMPLATE = "https://improving.duckduckgo.com/t/%s_android_phone?atb=v255-7zu&appVersion=5.74.0&os_version=1.0&test=1"
         private val testPixels = listOf(
-            "atb_and_version_redacted" to PixelParameter.removeAll(),
-            "atb_redacted" to PixelParameter.removeAtb(),
             "version_redacted" to PixelParameter.removeVersion(),
         )
     }

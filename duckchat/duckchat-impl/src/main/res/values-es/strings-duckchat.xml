@@ -310,10 +310,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Eliminar archivo</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Solo puedes adjuntar %1$d archivos por conversación.</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">El archivo supera el tamaño máximo de %1$d MB.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Uno de los archivos adjuntos tiene más páginas de las que admitimos. Sube archivos con %1$d páginas o menos.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Los archivos adjuntos superan el límite total de tamaño de %1$d MB.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Solo puedes añadir %1$d archivos por conversación.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Este archivo es demasiado grande. El tamaño máximo del archivo es de %1$d MB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">Uno de los archivos añadidos tiene más páginas de las que admitimos. Añade archivos con %1$d páginas o menos.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">Los archivos añadidos superan el límite total de tamaño de %1$dMB.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Esta página no se puede leer. Prueba a añadirla de nuevo.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Sube un archivo</string>
 
     <!-- Options button -->
@@ -423,7 +424,7 @@
     <string name="duckChatModelProviderOpenAi" translatable="false">ChatGPT</string>
     <string name="duckChatModelProviderAnthropic" translatable="false">Claude</string>
     <string name="duckChatModelGemma" translatable="false">Gemma</string>
-    <string name="duckChatOnboardingNewTabTogglePositionDuckAi" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Abrir pestañas con chat de IA</string>
+    <string name="duckChatOnboardingNewTabTogglePositionDuckAiV2" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Abrir pestañas con chat de IA</string>
     <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Ahora no</string>
     <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Activar Duck.ai</string>
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Mantener Duck.ai desactivado</string>

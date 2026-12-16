@@ -60,15 +60,15 @@ object DaxPromptBrowserComparisonPixelParameter {
 object DaxPromptBrowserComparisonPixelParamRemoval : PixelParamRemovalPlugin {
     override fun names(): List<Pair<String, Set<PixelParameter>>> {
         return listOf(
-            REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_SHOWN.pixelName to PixelParameter.removeAll(),
-            REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_CLOSED.pixelName to PixelParameter.removeAll(),
-            REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_PRIMARY_BUTTON_CLICKED.pixelName to PixelParameter.removeAll(),
-            REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_DEFAULT_BROWSER_SET.pixelName to PixelParameter.removeAll(),
-            WIN_BACK_PROMPT_SHOWN.pixelName to PixelParameter.removeAll(),
-            WIN_BACK_PROMPT_DISMISSED.pixelName to PixelParameter.removeAll(),
-            WIN_BACK_PROMPT_PRIMARY_BUTTON_CLICKED.pixelName to PixelParameter.removeAll(),
-            WIN_BACK_PROMPT_DEFAULT_BROWSER_SET.pixelName to PixelParameter.removeAll(),
-            WIN_BACK_PROMPT_DEFAULT_BROWSER_NOT_SET.pixelName to PixelParameter.removeAll(),
+            REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_SHOWN.pixelName to PixelParameter.removeVersion(),
+            REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_CLOSED.pixelName to PixelParameter.removeVersion(),
+            REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_PRIMARY_BUTTON_CLICKED.pixelName to PixelParameter.removeVersion(),
+            REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_DEFAULT_BROWSER_SET.pixelName to PixelParameter.removeVersion(),
+            WIN_BACK_PROMPT_SHOWN.pixelName to PixelParameter.removeVersion(),
+            WIN_BACK_PROMPT_DISMISSED.pixelName to PixelParameter.removeVersion(),
+            WIN_BACK_PROMPT_PRIMARY_BUTTON_CLICKED.pixelName to PixelParameter.removeVersion(),
+            WIN_BACK_PROMPT_DEFAULT_BROWSER_SET.pixelName to PixelParameter.removeVersion(),
+            WIN_BACK_PROMPT_DEFAULT_BROWSER_NOT_SET.pixelName to PixelParameter.removeVersion(),
         )
     }
 }

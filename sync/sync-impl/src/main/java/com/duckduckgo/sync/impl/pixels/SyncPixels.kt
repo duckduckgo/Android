@@ -20,9 +20,6 @@ import android.content.SharedPreferences
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelName
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter.Companion.removeAtb
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.sync.api.engine.DeletableType
 import com.duckduckgo.sync.api.engine.SyncFeatureType
@@ -90,9 +87,7 @@ import com.duckduckgo.sync.impl.pixels.SyncPixels.TurnOffOption
 import com.duckduckgo.sync.impl.stats.SyncStatsRepository
 import com.duckduckgo.sync.store.SharedPrefsProvider
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.binding
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -1374,21 +1369,6 @@ object SyncPixelParameters {
     const val AUTO_RESTORE_SOURCE_RECOVER = "sync_recover"
     const val AUTO_RESTORE_SOURCE_ONBOARDING = "onboarding"
     const val AUTO_RESTORE_SOURCE_SETTINGS = "settings"
-}
-
-@ContributesIntoSet(
-    scope = AppScope::class,
-    binding = binding<PixelParamRemovalPlugin>(),
-)
-object SyncPixelsRequiringDataCleaning : PixelParamRemovalPlugin {
-    override fun names(): List<Pair<String, Set<PixelParameter>>> {
-        return listOf(
-            SyncPixelName.SYNC_USER_CONFIRMED_TO_TURN_OFF_SYNC.pixelName to removeAtb(),
-            SyncPixelName.SYNC_USER_CONFIRMED_TO_TURN_OFF_SYNC_AND_DELETE.pixelName to removeAtb(),
-            SyncPixelName.SYNC_RESCOPE_TOKEN_FAILURE.pixelName to removeAtb(),
-            SyncPixelName.SYNC_AI_CHAT_ACTIVE.pixelName to removeAtb(),
-        )
-    }
 }
 
 internal fun Int.toSetupFailureReason(): SetupFailureReason = when (this) {

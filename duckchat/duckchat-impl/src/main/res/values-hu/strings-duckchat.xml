@@ -310,10 +310,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Fájl eltávolítása</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Beszélgetésenként csak %1$d fájlt csatolhatsz.</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">A fájl mérete meghaladja a maximálisan megengedett %1$d MB-ot.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Az egyik csatolt fájlnak az általunk támogatottnál több oldala van. Legfeljebb %1$d oldalas fájlokat tölts fel.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">A csatolt fájlok összmérete meghaladja a maximálisan megengedett %1$d MB-ot.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Beszélgetésenként csak %1$d fájlt adhatsz hozzá.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">A fájl túl nagy. Maximális fájlméret: %1$d MB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">Az egyik hozzáadott fájlnak az általunk támogatottnál több oldala van. Legfeljebb %1$d oldalas fájlokat adj hozzá.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">A hozzáadott fájlok összmérete meghaladja a maximálisan megengedett %1$d MB-ot.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Ez az oldal nem olvasható. Próbáld meg újra hozzáadni.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Fájl feltöltése</string>
 
     <!-- Options button -->
@@ -423,7 +424,7 @@
     <string name="duckChatModelProviderOpenAi" translatable="false">ChatGPT</string>
     <string name="duckChatModelProviderAnthropic" translatable="false">Claude</string>
     <string name="duckChatModelGemma" translatable="false">Gemma</string>
-    <string name="duckChatOnboardingNewTabTogglePositionDuckAi" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Lapok megnyitása AI-csevegéssel</string>
+    <string name="duckChatOnboardingNewTabTogglePositionDuckAiV2" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Lapok megnyitása AI-csevegésre</string>
     <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Most nem</string>
     <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Duck.ai bekapcsolása</string>
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">A Duck.ai maradjon kikapcsolva</string>

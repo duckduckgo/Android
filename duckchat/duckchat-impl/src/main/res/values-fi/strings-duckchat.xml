@@ -310,10 +310,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Poista tiedosto</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Voit liittää vain %1$d tiedostoa keskustelua kohti.</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Tiedosto ylittää %1$d Mt:n enimmäiskoon.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Yhdessä liitetiedostossa on enemmän sivuja kuin järjestelmämme tukee. Lataa palvelimeen tiedostoja, joissa on enintään %1$d sivua.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Liitettyjen tiedostojen kokonaiskoko ylittää %1$d Mt:n rajoituksen.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Voit lisätä keskusteluun enintään %1$d tiedostoa.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Tämä tiedosto on liian suuri. Tiedoston suurin sallittu koko on %1$d Mt.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">Yhdessä lisätyistä tiedostoista on enemmän sivuja kuin järjestelmämme tukee. Lisää tiedostoja, joissa on enintään %1$d sivua.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">Lisättyjen tiedostojen kokonaiskoko ylittää %1$dMt:n rajoituksen.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Tätä sivua ei voi lukea. Yritä lisätä se uudelleen.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Lataa tiedosto</string>
 
     <!-- Options button -->
@@ -423,7 +424,7 @@
     <string name="duckChatModelProviderOpenAi" translatable="false">ChatGPT</string>
     <string name="duckChatModelProviderAnthropic" translatable="false">Claude</string>
     <string name="duckChatModelGemma" translatable="false">Gemma</string>
-    <string name="duckChatOnboardingNewTabTogglePositionDuckAi" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Avaa välilehtiä tekoälykeskustelulla</string>
+    <string name="duckChatOnboardingNewTabTogglePositionDuckAiV2" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Avaa välilehtiä tekoälykeskustelulla</string>
     <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Ei nyt</string>
     <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Ota Duck.ai käyttöön</string>
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Pidä Duck.ai pois päältä</string>

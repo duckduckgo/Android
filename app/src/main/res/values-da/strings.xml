@@ -994,7 +994,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Vælg en AI, du vil prøve først</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">Med Duck.ai kan du skifte når som helst.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Vil du have, at nye faner åbner med AI-chat?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Du kan skifte til Søg med ét klik</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Du kan skifte til Søg med ét klik.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Start en privat AI-chat med Duck.ai, eller skift til Søg med beskyttet browsing.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Du er kommet til det rette sted!<br/>AI-funktioner deaktiveret.]]></string>
@@ -1045,4 +1045,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Certifikatet for denne server er ugyldigt. Du opretter muligvis forbindelse til en server, der foregiver at være <b>%1$s</b>, hvilket kan bringe dine fortrolige oplysninger i fare.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Mente du <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Det tager for lang tid at indlæse denne side.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Tilføj en genvej til YouTube uden annoncer</string>
+    <string name="youTubeShortcutPromptDescription">Vores genvej til startskærmen sender dig direkte til YouTube, så du kan se videoer uden annoncer i DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Tilføj genvej til startskærmen</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Nej tak</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Træt af YouTube-annoncer?</string>
+    <string name="youTubeShortcutNotificationDescription">Tilføj en genvej til startskærmen, så du kan se YouTube uden annoncer i DuckDuckGo.</string>
 </resources>

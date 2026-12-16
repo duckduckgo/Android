@@ -1012,7 +1012,7 @@
     <string name="aiPathModelChoiceTitle" instruction="Title above a list of AI models such as ChatGPT and Claude">Alege un model de IA pe care să-l încerci mai întâi</string>
     <string name="aiPathModelChoiceBody" instruction="Swap means switching to a different AI model. Duck.ai is the name of the AI chat feature">Cu Duck.ai, poți schimba oricând.</string>
     <string name="aiPathTogglePositionTitle" instruction="Asks whether new tabs should open in AI chat mode instead of search mode">Vrei ca filele noi să se deschidă cu chatul IA?</string>
-    <string name="aiPathTogglePositionPictogramCaption" instruction="Search is the name of the search mode of a toggle in the address bar">Poți comuta la „Caută” cu o singură atingere</string>
+    <string name="aiPathTogglePositionPictogramCaptionV2" instruction="Search is the name of the search mode of a toggle in the address bar">Poți comuta la „Caută” cu o singură atingere.</string>
     <string name="aiPathWithToggleEnabledContextualEndDescription" instruction="Search is the name of the search mode of a toggle in the address bar">Începe un chat privat cu IA folosind Duck.ai sau comută la „Caută” pentru navigare protejată.</string>
 
     <string name="noAiPathComparisonChartTitle" instruction="Title above a chart comparing DuckDuckGo with other browsers"><![CDATA[Te afli în locul potrivit!<br/>Funcțiile de IA sunt dezactivate.]]></string>
@@ -1063,4 +1063,12 @@
     <string name="webViewErrorSslProtocol" instruction="Message shown when the website&apos;s SSL certificate is invalid. Placeholder is the website&apos;s address"><![CDATA[Certificatul pentru acest server este incorect. S-ar putea să te conectezi la un server care pretinde a fi <b>%1$s</b>, ceea ce ar putea pune în pericol informațiile tale confidențiale.]]></string>
     <string name="webViewErrorRedirectSuggestionMessage" instruction="Shown when a domain fails to load, offering a link to the www. version of the address. Placeholder is a tappable link to the suggested address.">Voiai să scrii <annotation type="redirect_link">^1</annotation>?</string>
     <string name="webViewErrorTimeout" instruction="Message shown when a website is taking too long to load">Încărcarea acestei pagini durează prea mult.</string>
+
+    <!-- YouTube shortcut prompt and notification -->
+    <string name="youTubeShortcutPromptTitle" instruction="Title of a bottom sheet asking the user to add a Home screen shortcut that opens YouTube in the DuckDuckGo browser, where YouTube ads are blocked">Adaugă o comandă rapidă pentru a beneficia de YouTube fără reclame</string>
+    <string name="youTubeShortcutPromptDescription">Comanda rapidă de pe ecranul de pornire te duce direct pe YouTube, ca să vizionezi fără reclame în DuckDuckGo.</string>
+    <string name="youTubeShortcutPromptAddButton" instruction="Button that adds a shortcut to the device&apos;s Home screen. The shortcut opens YouTube in DuckDuckGo">Adaugă o comandă rapidă pe ecranul de pornire</string>
+    <string name="youTubeShortcutPromptNoThanks" instruction="Button that closes the YouTube shortcut prompt without adding a shortcut">Nu, mulțumesc</string>
+    <string name="youTubeShortcutNotificationTitle" instruction="Title of a push notification offering a Home screen shortcut that opens YouTube in DuckDuckGo, where YouTube ads are blocked">Te-ai săturat de reclamele de pe YouTube?</string>
+    <string name="youTubeShortcutNotificationDescription">Adaugă o comandă rapidă pe ecranul de pornire ca să vizionezi YouTube fără reclame în DuckDuckGo.</string>
 </resources>

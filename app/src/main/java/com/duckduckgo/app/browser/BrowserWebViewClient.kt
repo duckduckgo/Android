@@ -64,6 +64,7 @@ import com.duckduckgo.app.browser.logindetection.WebNavigationEvent
 import com.duckduckgo.app.browser.mediaplayback.MediaPlayback
 import com.duckduckgo.app.browser.model.BasicAuthenticationRequest
 import com.duckduckgo.app.browser.navigation.safeCopyBackForwardList
+import com.duckduckgo.app.browser.pageload.NavigationPixel
 import com.duckduckgo.app.browser.pageload.PageLoadFeature
 import com.duckduckgo.app.browser.pageload.PageLoadTimeoutPixels
 import com.duckduckgo.app.browser.pageload.PageLoadTimeoutWatchdog.Event
@@ -156,6 +157,7 @@ class BrowserWebViewClient @Inject constructor(
     private val pageLoadFeature: PageLoadFeature,
     private val appLinkFeature: AppLinkFeature,
     private val renderProcessGoneReporter: RenderProcessGoneReporter,
+    private val navigationPixel: NavigationPixel,
 ) : WebViewClient() {
     var webViewClientListener: WebViewClientListener? = null
     var clientProvider: ClientBrandHintProvider? = null
@@ -677,6 +679,7 @@ class BrowserWebViewClient @Inject constructor(
         url?.let {
             pageLoadTraceMarker.onPageStarted(it)
             if (it != ABOUT_BLANK) {
+                navigationPixel.onMainFrameNavigationStarted()
                 if (start == null) {
                     start = currentTimeProvider.elapsedRealtime()
                     incrementAndTrackLoad() // increment the request counter
@@ -1250,6 +1253,7 @@ enum class WebViewPixelName(override val pixelName: String) : Pixel.PixelName {
     WEB_VIEW_FORCED_RECOMPOSITE("m_web_view_forced_recomposite"),
     WEB_PAGE_LOAD_TIMEOUT_SHOWN("m_page_load_timeout_shown"),
     WEB_PAGE_LOAD_TIMEOUT_RECOVERED("m_page_load_timeout_recovered"),
+    WEB_NAVIGATION("m_navigation_sample${NavigationPixel.SAMPLE_PERCENTAGE}"),
 }
 
 enum class WebViewErrorResponse(

@@ -158,8 +158,6 @@ import com.duckduckgo.feedback.api.FeedbackScreenNoParams
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.navigation.api.getActivityParams
 import com.duckduckgo.savedsites.impl.bookmarks.BookmarksActivity.Companion.SAVED_SITE_URL_EXTRA
-import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
-import com.duckduckgo.site.permissions.impl.ui.SitePermissionScreenNoParams
 import com.duckduckgo.sync.api.SyncActivityFromSetupUrl
 import com.duckduckgo.sync.api.setup.SyncUrlIdentifier
 import dev.zacsweers.metro.HasMemberInjections
@@ -223,9 +221,6 @@ open class BrowserActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var globalActivityStarter: GlobalActivityStarter
-
-    @Inject
-    lateinit var sitePermissionsDialogRedesignFeature: SitePermissionsDialogRedesignFeature
 
     @Inject
     @AppCoroutineScope
@@ -1431,12 +1426,7 @@ open class BrowserActivity : DuckDuckGoActivity() {
     }
 
     fun launchSitePermissionsSettings() {
-        val screen = if (sitePermissionsDialogRedesignFeature.permissionSettingsRedesign().isEnabled()) {
-            PermissionsScreenNoParams
-        } else {
-            SitePermissionScreenNoParams
-        }
-        globalActivityStarter.start(this, screen)
+        globalActivityStarter.start(this, PermissionsScreenNoParams)
     }
 
     fun launchBookmarks() {

@@ -47,6 +47,8 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority.WARN
 import logcat.logcat
 import javax.inject.Inject
@@ -83,6 +85,10 @@ class DataClearing @Inject constructor(
     private val fireModeDataClearingState: FireModeDataClearingState,
     private val customTabsFeature: CustomTabsFeature,
 ) : ManualDataClearing, AutomaticDataClearing {
+
+    // The background job may already be running when the foreground clear starts: cancelling it only takes effect at its next
+    // suspension point. Both delete the same files, so the foreground clear waits for the job.
+    private val automaticClearMutex = Mutex()
 
     override suspend fun clearSingleTabData(tabId: String, replaceCurrentTab: Boolean, browserMode: BrowserMode): ClearDataResult {
         logcat { "Performing single tab clear for tab: $tabId in mode: $browserMode" }
@@ -201,7 +207,7 @@ class DataClearing @Inject constructor(
         }
     }
 
-    override suspend fun clearDataUsingAutomaticFireOptions(killProcessIfNeeded: Boolean): Boolean {
+    override suspend fun clearDataUsingAutomaticFireOptions(killProcessIfNeeded: Boolean): Boolean = automaticClearMutex.withLock {
         val options = fireDataStore.getAutomaticClearOptions()
         performRegularModeGranularClear(
             options = options,
@@ -222,9 +228,9 @@ class DataClearing @Inject constructor(
         if (killProcessIfNeeded && wasDataCleared) {
             dataClearingWideEvent.finishSuccess()
             clearDataAction.killProcess()
-            return false
+            false
         } else {
-            return wasDataCleared
+            wasDataCleared
         }
     }
 
