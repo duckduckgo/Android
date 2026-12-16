@@ -59,11 +59,12 @@ class RealBannerProgressSource @Inject constructor(
             (it as? TranslationOffer.Translate)?.pair
         },
         tabTranslation.state,
+        tabTranslation.isSilent,
         ::Inputs,
     )
 
     override val phase: Flow<BannerPhase> = inputs
-        .distinctUntilChanged { old, new -> old.pair == new.pair && old.session::class == new.session::class }
+        .distinctUntilChanged { old, new -> old.pair == new.pair && old.session::class == new.session::class && old.isSilent == new.isSilent }
         .mapLatest { it.toPhase() }
         .distinctUntilChanged()
 
@@ -72,13 +73,14 @@ class RealBannerProgressSource @Inject constructor(
         .distinctUntilChanged()
 
     private fun Inputs.fraction(): Float = when {
-        pair == null -> 0f
+        pair == null || isSilent -> 0f
         session is SessionState.Downloading -> session.progress
         session is SessionState.Translating -> session.progress
         else -> 0f
     }
 
     private suspend fun Inputs.toPhase(): BannerPhase = when {
+        isSilent -> BannerPhase.Idle
         pair != null && session is SessionState.Translating -> BannerPhase.Translating(pair)
         pair != null && session is SessionState.Downloading -> BannerPhase.Downloading(pair, sizeBytes(pair))
         pair != null && session is SessionState.Translated -> BannerPhase.Translated(pair)
@@ -87,5 +89,5 @@ class RealBannerProgressSource @Inject constructor(
 
     private suspend fun sizeBytes(pair: LanguagePair) = manifestStore.readManifest()?.getModel(pair)?.totalBytes
 
-    private class Inputs(val pair: LanguagePair?, val session: SessionState)
+    private class Inputs(val pair: LanguagePair?, val session: SessionState, val isSilent: Boolean)
 }

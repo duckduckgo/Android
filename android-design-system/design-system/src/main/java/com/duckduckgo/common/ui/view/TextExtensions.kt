@@ -169,7 +169,7 @@ fun Context.appendIconToText(text: CharSequence, iconResId: Int): SpannableStrin
 
 // Builds an ImageSpan that vertically centers the drawable.
 // ImageSpan.ALIGN_CENTER is API 29+ and doesn't center correctly, so we override draw().
-private fun Context.verticallyCenteredImageSpan(iconResId: Int): ImageSpan? {
+fun Context.verticallyCenteredImageSpan(iconResId: Int): ImageSpan? {
     val icon = ContextCompat.getDrawable(this, iconResId) ?: return null
     icon.setBounds(0, 0, icon.intrinsicWidth, icon.intrinsicHeight)
     return object : ImageSpan(icon) {
