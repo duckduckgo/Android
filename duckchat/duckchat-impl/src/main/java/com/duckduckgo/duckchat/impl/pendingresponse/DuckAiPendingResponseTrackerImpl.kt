@@ -33,13 +33,13 @@ import com.duckduckgo.duckchat.impl.RealDuckChat
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.pendingresponse.PendingResponse.ScreenChange
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
-import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responding.DuckAiRespondingServiceController
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyMonitor
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifier
 import com.duckduckgo.duckchat.impl.responseready.PageSignal
 import com.duckduckgo.duckchat.impl.responseready.PageSignals
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State
 import com.duckduckgo.duckchat.impl.responseready.WaitResult
 import com.duckduckgo.duckchat.impl.responseready.responseReadyRemoteSettings
 import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
@@ -73,7 +73,6 @@ import javax.inject.Inject
 class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private val duckChat: DuckChat,
     private val duckChatFeature: Lazy<DuckChatFeature>,
-    private val duckChatFeatureRepository: DuckChatFeatureRepository,
     @param:FireMode private val fireTabRepository: Lazy<TabRepository>,
     private val voiceSessionStateManager: VoiceSessionStateManager,
     private val userSettings: ResponseReadyNotificationsUserSettings,
@@ -96,7 +95,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private var keepAlive = false
 
     init {
-        userSettings.enabled
+        userSettings.state
             .onEach { channel.send(Action.NotificationsSettingChanged) }
             .launchIn(coroutineScope)
         coroutineScope.launch {
@@ -376,7 +375,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
 
     private suspend fun cancelNotification(response: TrackedPendingResponse) {
         val chatId = response.chatId
-        if (notifies(response) && chatId != null) cancelNotification(chatId)
+        if (response.canNotify && chatId != null) cancelNotification(chatId)
     }
 
     private fun updateKeepAlive() {
@@ -395,11 +394,10 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         }
     }
 
-    private suspend fun isTrackingEnabled(): Boolean =
-        userSettings.isAvailable() && duckChatFeatureRepository.isAIChatHistoryEnabled()
+    private fun isTrackingEnabled(): Boolean = userSettings.state.value.let { it == State.OFF || it == State.ON }
 
     // Reads the current setting, not the change action, so a wait that finishes before the change action is handled doesn't notify.
-    private fun notifies(response: TrackedPendingResponse): Boolean = response.canNotify && userSettings.enabled.value
+    private fun notifies(response: TrackedPendingResponse): Boolean = response.canNotify && userSettings.state.value == State.ON
 
     private fun canNotify(tabId: String, browserMode: BrowserMode): Boolean {
         return browserMode == BrowserMode.REGULAR &&

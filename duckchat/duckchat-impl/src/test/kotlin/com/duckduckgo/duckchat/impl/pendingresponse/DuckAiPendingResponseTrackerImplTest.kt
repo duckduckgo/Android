@@ -26,13 +26,13 @@ import com.duckduckgo.dataclearing.api.plugin.ClearableData
 import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
-import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responding.DuckAiRespondingServiceController
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyMonitor
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifier
 import com.duckduckgo.duckchat.impl.responseready.PageSignal
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsRemoteSettings
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State
 import com.duckduckgo.duckchat.impl.responseready.WaitResult
 import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
@@ -71,7 +71,6 @@ class DuckAiPendingResponseTrackerImplTest {
 
     private val duckChat: DuckChat = mock()
     private val duckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
-    private val duckChatFeatureRepository: DuckChatFeatureRepository = mock()
     private val fireTabRepository: TabRepository = mock()
     private val voiceSessionStateManager: VoiceSessionStateManager = mock()
     private val pixels: DuckChatPixels = mock()
@@ -89,14 +88,12 @@ class DuckAiPendingResponseTrackerImplTest {
 
     @Before
     fun setup() = runTest {
-        whenever(duckChatFeatureRepository.isAIChatHistoryEnabled()).thenReturn(true)
         whenever(duckChat.isDuckChatUrl(any())).thenAnswer { invocation ->
             (invocation.arguments[0] as Uri).toString().startsWith(DUCK_AI_URL)
         }
         testee = DuckAiPendingResponseTrackerImpl(
             duckChat = duckChat,
             duckChatFeature = lazy { duckChatFeature },
-            duckChatFeatureRepository = duckChatFeatureRepository,
             fireTabRepository = lazy { fireTabRepository },
             voiceSessionStateManager = voiceSessionStateManager,
             userSettings = userSettings,
@@ -113,7 +110,7 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     private fun setNotifications(enabled: Boolean) {
-        userSettings.enabled.value = enabled
+        userSettings.enabled = enabled
         idle()
     }
 
@@ -430,7 +427,7 @@ class DuckAiPendingResponseTrackerImplTest {
 
     @Test
     fun `when history off then left response is not awaited`() = assertNotTrackedWhen {
-        runTest { whenever(duckChatFeatureRepository.isAIChatHistoryEnabled()).thenReturn(false) }
+        userSettings.historyEnabled = false
     }
 
     @Test
@@ -481,7 +478,7 @@ class DuckAiPendingResponseTrackerImplTest {
         promptInChat()
         switchToOtherSite()
 
-        userSettings.enabled.value = false
+        userSettings.enabled = false
         readyMonitor.finish(WaitResult.Ready)
         idle()
 
@@ -1305,16 +1302,38 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     private class FakeUserSettings : ResponseReadyNotificationsUserSettings {
+        override val state = MutableStateFlow(State.ON)
         var available = true
-        override val enabled = MutableStateFlow(true)
+            set(value) {
+                field = value
+                update()
+            }
+        var historyEnabled = true
+            set(value) {
+                field = value
+                update()
+            }
+        var enabled = true
+            set(value) {
+                field = value
+                update()
+            }
 
-        override suspend fun isAvailable(): Boolean = available
         override suspend fun tryEnable(): Boolean {
-            enabled.value = true
-            return true
+            enabled = true
+            return state.value == State.ON
         }
         override suspend fun disable() {
-            enabled.value = false
+            enabled = false
+        }
+
+        private fun update() {
+            state.value = when {
+                !available -> State.HIDDEN
+                !historyEnabled -> State.NEEDS_CHAT_HISTORY
+                enabled -> State.ON
+                else -> State.OFF
+            }
         }
     }
 

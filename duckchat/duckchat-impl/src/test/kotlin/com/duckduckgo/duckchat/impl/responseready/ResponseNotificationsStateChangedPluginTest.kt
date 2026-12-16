@@ -27,15 +27,15 @@ import org.mockito.kotlin.mock
 @RunWith(AndroidJUnit4::class)
 class ResponseNotificationsStateChangedPluginTest {
 
-    private val enabled = MutableStateFlow(false)
+    private val state = MutableStateFlow(ResponseReadyNotificationsUserSettings.State.OFF)
     private val userSettings: ResponseReadyNotificationsUserSettings = mock {
-        on { enabled } doReturn this@ResponseNotificationsStateChangedPluginTest.enabled
+        on { state } doReturn this@ResponseNotificationsStateChangedPluginTest.state
     }
     private val testee = ResponseNotificationsStateChangedPlugin(userSettings)
 
     @Test
-    fun `when sent then the event carries the cached setting`() {
-        enabled.value = true
+    fun `when the setting is on then the event says so`() {
+        state.value = ResponseReadyNotificationsUserSettings.State.ON
 
         val event = testee.getSubscriptionEventData()
 

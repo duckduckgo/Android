@@ -63,7 +63,6 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelName.DUCK_CHAT_SETTINGS_D
 import com.duckduckgo.duckchat.impl.store.DefaultTogglePosition
 import com.duckduckgo.duckchat.impl.store.getDefaultTogglePositionForIndex
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.DuckChatSettingsViewModelFactory
-import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.ResponseNotificationsRow
 import com.duckduckgo.duckchat.impl.ui.settings.DuckChatSettingsViewModel.ViewState
 import com.duckduckgo.feedback.api.FeedbackScreenNoParams
 import com.duckduckgo.navigation.api.GlobalActivityStarter
@@ -75,6 +74,7 @@ import com.duckduckgo.settings.api.SettingsWebViewScreenWithParams
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State as ResponseNotificationsState
 import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
@@ -230,13 +230,14 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
             userEnabledAutomaticPageContextToggleListener,
         )
 
-        inputScreenSettingsBinding.duckAiResponseNotifications.isVisible = viewState.responseNotificationsRow == ResponseNotificationsRow.TOGGLE
+        inputScreenSettingsBinding.duckAiResponseNotifications.isVisible =
+            viewState.responseNotifications == ResponseNotificationsState.OFF || viewState.responseNotifications == ResponseNotificationsState.ON
         inputScreenSettingsBinding.duckAiResponseNotifications.quietlySetIsChecked(
-            viewState.isResponseNotificationsEnabled,
+            viewState.responseNotifications == ResponseNotificationsState.ON,
             responseNotificationsToggleListener,
         )
         inputScreenSettingsBinding.duckAiResponseNotificationsRequiresHistory.isVisible =
-            viewState.responseNotificationsRow == ResponseNotificationsRow.REQUIRES_HISTORY
+            viewState.responseNotifications == ResponseNotificationsState.NEEDS_CHAT_HISTORY
 
         // align content with the main Duck.ai toggle's text
         val offset =

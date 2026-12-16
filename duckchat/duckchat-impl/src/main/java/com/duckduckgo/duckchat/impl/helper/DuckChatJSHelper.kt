@@ -88,6 +88,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.regex.Pattern
 import javax.inject.Inject
 import com.duckduckgo.duckchat.api.PageContextTrigger as Trigger
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State as ResponseNotificationsState
 
 interface DuckChatJSHelper {
     suspend fun processJsCallbackMessage(
@@ -333,7 +334,14 @@ class RealDuckChatJSHelper @Inject constructor(
                 id?.let { editPrompt(featureName, method, it, data, mode, tabId) }
 
             METHOD_GET_RESPONSE_NOTIFICATIONS_STATE ->
-                id?.let { responseNotificationsReply(featureName, method, it, responseNotificationsUserSettings.enabled.value) }
+                id?.let {
+                    responseNotificationsReply(
+                        featureName,
+                        method,
+                        it,
+                        responseNotificationsUserSettings.state.value == ResponseNotificationsState.ON,
+                    )
+                }
 
             // The reply stays open while the permission flow runs, which may include a visit to system settings.
             METHOD_SET_RESPONSE_NOTIFICATIONS_ENABLED ->
@@ -342,7 +350,7 @@ class RealDuckChatJSHelper @Inject constructor(
                     val enabled = when (requested) {
                         true -> responseNotificationsUserSettings.tryEnable()
                         false -> responseNotificationsUserSettings.disable().let { false }
-                        null -> responseNotificationsUserSettings.enabled.value
+                        null -> responseNotificationsUserSettings.state.value == ResponseNotificationsState.ON
                     }
                     responseNotificationsReply(featureName, method, it, enabled)
                 }
@@ -614,7 +622,7 @@ class RealDuckChatJSHelper @Inject constructor(
             usageWarnings to defaultModelSetting
         }
         val supportsHomePageChatSuggestions = supportsHomePageChatSuggestions(browserMode)
-        val supportsResponseNotifications = responseNotificationsUserSettings.isAvailable()
+        val supportsResponseNotifications = responseNotificationsUserSettings.state.value != ResponseNotificationsState.HIDDEN
         val jsonPayload =
             JSONObject().apply {
                 put(PLATFORM, ANDROID)

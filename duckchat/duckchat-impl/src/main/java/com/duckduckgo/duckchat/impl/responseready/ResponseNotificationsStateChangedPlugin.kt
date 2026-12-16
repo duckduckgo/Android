@@ -33,7 +33,9 @@ class ResponseNotificationsStateChangedPlugin @Inject constructor(
     private val userSettings: ResponseReadyNotificationsUserSettings,
 ) : ContentScopeScriptsSubscriptionEventPlugin {
 
-    override fun getSubscriptionEventData(): SubscriptionEventData = eventData(userSettings.enabled.value)
+    override fun getSubscriptionEventData(): SubscriptionEventData = eventData(
+        userSettings.state.value == ResponseReadyNotificationsUserSettings.State.ON,
+    )
 
     companion object {
         fun eventData(enabled: Boolean): SubscriptionEventData = SubscriptionEventData(

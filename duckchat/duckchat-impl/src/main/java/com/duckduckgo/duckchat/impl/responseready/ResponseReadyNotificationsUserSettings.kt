@@ -22,6 +22,8 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State
+import com.duckduckgo.privacy.config.api.PrivacyConfigCallbackPlugin
 import com.duckduckgo.sync.api.DeviceSyncState
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.ContributesIntoSet
@@ -32,6 +34,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
@@ -40,27 +44,39 @@ import javax.inject.Inject
 /** The user's choice to get a notification when a Duck.ai response they left is ready. Off until the user turns it on. */
 interface ResponseReadyNotificationsUserSettings {
     /**
-     * True when the user turned the setting on and the app can post notifications. Updates on every write and when the app opens,
-     * which is when a change made in system settings shows up.
+     * Whether the setting is offered and whether it is on. Updates on every write, on remote config and Duck.ai or Chat History
+     * changes, and when the app opens, which is when a change made in system settings shows up.
      */
-    val enabled: StateFlow<Boolean>
-
-    /** Whether the setting can be offered. It doesn't check Chat History. With history off, the setting shows as disabled. */
-    suspend fun isAvailable(): Boolean
+    val state: StateFlow<State>
 
     /**
      * Runs the permission flow when the app can't post notifications yet, and stores the setting as on only if the app can post
-     * afterwards. Returns when that flow ends, which may be after the user comes back from system settings. Returns the new [enabled].
+     * afterwards. Returns when that flow ends, which may be after the user comes back from system settings. Returns whether [state]
+     * is [State.ON] afterwards.
      */
     suspend fun tryEnable(): Boolean
 
     /** Stores the setting as off and removes posted response-ready notifications. */
     suspend fun disable()
+
+    enum class State {
+        /** Not offered: a feature flag is off, the user turned Duck.ai off, or Duck.ai sync is off. */
+        HIDDEN,
+
+        /** Offered, but Chat History is off, so the setting can't be on. */
+        NEEDS_CHAT_HISTORY,
+
+        OFF,
+
+        /** The user turned it on and the app can post notifications. */
+        ON,
+    }
 }
 
 @SingleIn(AppScope::class)
 @ContributesBinding(AppScope::class, binding = binding<ResponseReadyNotificationsUserSettings>())
 @ContributesIntoSet(AppScope::class, binding = binding<BrowserLifecycleObserver>())
+@ContributesIntoSet(AppScope::class, binding = binding<PrivacyConfigCallbackPlugin>())
 class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
     private val duckChatFeature: Lazy<DuckChatFeature>,
     private val duckChatFeatureRepository: DuckChatFeatureRepository,
@@ -70,14 +86,21 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
     private val notifier: DuckAiResponseReadyNotifier,
     private val dispatchers: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
-) : ResponseReadyNotificationsUserSettings, BrowserLifecycleObserver {
+) : ResponseReadyNotificationsUserSettings, BrowserLifecycleObserver, PrivacyConfigCallbackPlugin {
 
     private val writes = AtomicInteger()
 
     @Volatile
     private var userChoice = false
-    private val _enabled = MutableStateFlow(false)
-    override val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
+
+    @Volatile
+    private var isAvailable = false
+
+    @Volatile
+    private var isHistoryEnabled = false
+
+    private val _state = MutableStateFlow(State.HIDDEN)
+    override val state: StateFlow<State> = _state.asStateFlow()
 
     init {
         appCoroutineScope.launch(dispatchers.io()) {
@@ -86,6 +109,15 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
             if (writes.get() == write) userChoice = stored
             update()
         }
+        duckChatFeatureRepository.observeDuckChatUserEnabled()
+            .onEach { refreshAvailability() }
+            .launchIn(appCoroutineScope)
+        duckChatFeatureRepository.observeAIChatHistoryEnabled()
+            .onEach {
+                isHistoryEnabled = it
+                update()
+            }
+            .launchIn(appCoroutineScope)
     }
 
     // Synchronous, so a tab resuming right after sees the new value.
@@ -93,18 +125,11 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
         update()
     }
 
-    // Toggles are read directly, not through RealDuckChat's caches, which can lag behind a remote config change.
-    // Without Duck.ai sync the page never reports Chat History changes, so the setting couldn't follow them.
-    override suspend fun isAvailable(): Boolean = withContext(dispatchers.io()) {
-        val feature = duckChatFeature.value
-        feature.self().isEnabled() &&
-            feature.nativeChatInput().isEnabled() &&
-            feature.nativeDuckAiSidebar().isEnabled() &&
-            feature.useNativeStorageChatData().isEnabled() &&
-            feature.duckAiNativeStorage().isEnabled() &&
-            duckChatFeatureRepository.isDuckChatUserEnabled() &&
-            feature.responseReadyNotifications().isEnabled() &&
-            deviceSyncState.isDuckChatSyncFeatureEnabled()
+    override fun onPrivacyConfigDownloaded() = Unit
+
+    // Called once the new feature flags are stored, so they can be read here.
+    override fun onPrivacyConfigPersisted() {
+        appCoroutineScope.launch { refreshAvailability() }
     }
 
     // Writes run in the app scope so they complete even if the caller goes away while they run.
@@ -113,7 +138,7 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
         if (!permission.canPost()) permissionBroker.runPermissionFlow()
         // A write that came while the permission flow ran, such as Chat History turning off, wins.
         if (writes.get() == write) store(permission.canPost())
-        update()
+        update() == State.ON
     }.await()
 
     override suspend fun disable() = appCoroutineScope.async(dispatchers.io()) {
@@ -130,5 +155,33 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
         userChoice = enabled
     }
 
-    private fun update(): Boolean = (userChoice && permission.canPost()).also { _enabled.value = it }
+    // Toggles are read directly, not through RealDuckChat's caches, which can lag behind a remote config change.
+    // Without Duck.ai sync the page never reports Chat History changes, so the setting couldn't follow them.
+    private suspend fun refreshAvailability() {
+        isAvailable = withContext(dispatchers.io()) {
+            val feature = duckChatFeature.value
+            feature.self().isEnabled() &&
+                feature.nativeChatInput().isEnabled() &&
+                feature.nativeDuckAiSidebar().isEnabled() &&
+                feature.useNativeStorageChatData().isEnabled() &&
+                feature.duckAiNativeStorage().isEnabled() &&
+                duckChatFeatureRepository.isDuckChatUserEnabled() &&
+                feature.responseReadyNotifications().isEnabled() &&
+                deviceSyncState.isDuckChatSyncFeatureEnabled()
+        }
+        update()
+    }
+
+    // Synchronized so that the last caller, which sees every earlier field write, sets the final value.
+    @Synchronized
+    private fun update(): State {
+        val newState = when {
+            !isAvailable -> State.HIDDEN
+            !isHistoryEnabled -> State.NEEDS_CHAT_HISTORY
+            userChoice && permission.canPost() -> State.ON
+            else -> State.OFF
+        }
+        _state.value = newState
+        return newState
+    }
 }

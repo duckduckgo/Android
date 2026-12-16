@@ -156,10 +156,9 @@ class RealDuckChatJSHelperTest {
     private val chatStateStore = ChatStateStore()
     private val mockResponseWaitWideEvent: DuckAiResponseWaitWideEvent = mock()
     private val mockPendingResponseTracker: DuckAiPendingResponseTracker = mock()
-    private val responseNotificationsEnabled = MutableStateFlow(false)
+    private val responseNotificationsState = MutableStateFlow(ResponseReadyNotificationsUserSettings.State.HIDDEN)
     private val mockResponseNotificationsUserSettings: ResponseReadyNotificationsUserSettings = mock {
-        onBlocking { isAvailable() } doReturn false
-        on { enabled } doReturn responseNotificationsEnabled
+        on { state } doReturn responseNotificationsState
     }
 
     private val mockDuckDuckGoUrlDetector: DuckDuckGoUrlDetector = mock {
@@ -3988,21 +3987,21 @@ class RealDuckChatJSHelperTest {
 
     @Test
     fun whenResponseNotificationsAvailableThenSupported() = runTest {
-        whenever(mockResponseNotificationsUserSettings.isAvailable()).thenReturn(true)
+        responseNotificationsState.value = ResponseReadyNotificationsUserSettings.State.OFF
 
         assertTrue(supportsResponseNotifications())
     }
 
     @Test
     fun whenResponseNotificationsUnavailableThenNotSupported() = runTest {
-        whenever(mockResponseNotificationsUserSettings.isAvailable()).thenReturn(false)
+        responseNotificationsState.value = ResponseReadyNotificationsUserSettings.State.HIDDEN
 
         assertFalse(supportsResponseNotifications())
     }
 
     @Test
     fun whenGetResponseNotificationsStateThenRepliesWithEnabled() = runTest {
-        responseNotificationsEnabled.value = true
+        responseNotificationsState.value = ResponseReadyNotificationsUserSettings.State.ON
 
         val result = testee.processJsCallbackMessage("aiChat", "getResponseNotificationsState", "123", null, pageContext = "")
 
@@ -4043,7 +4042,7 @@ class RealDuckChatJSHelperTest {
 
     @Test
     fun whenSetResponseNotificationsWithoutABooleanThenRepliesWithTheCurrentValueAndChangesNothing() = runTest {
-        responseNotificationsEnabled.value = true
+        responseNotificationsState.value = ResponseReadyNotificationsUserSettings.State.ON
 
         val result = testee.processJsCallbackMessage(
             "aiChat",

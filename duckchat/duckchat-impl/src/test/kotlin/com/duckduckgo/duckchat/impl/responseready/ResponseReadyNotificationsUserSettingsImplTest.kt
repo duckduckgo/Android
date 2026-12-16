@@ -19,9 +19,11 @@ package com.duckduckgo.duckchat.impl.responseready
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.sync.api.DeviceSyncState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +32,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -76,8 +79,8 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     // --- Availability ---
 
     @Test
-    fun `when every gate is on then available`() = runTest {
-        assertTrue(testee.isAvailable())
+    fun `when every gate is on then offered`() = runTest {
+        assertEquals(State.OFF, testee.state.value)
     }
 
     @Test
@@ -109,7 +112,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     }
 
     @Test
-    fun `when user disabled Duck ai then unavailable`() = assertUnavailableWhen { repository.duckChatUserEnabled = false }
+    fun `when user disabled Duck ai then unavailable`() = assertUnavailableWhen { repository.duckChatUserEnabled.value = false }
 
     @Test
     fun `when Duck ai sync feature off then unavailable`() = assertUnavailableWhen {
@@ -117,10 +120,29 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     }
 
     @Test
-    fun `when Chat History off then still available`() = runTest {
-        repository.historyEnabled = false
+    fun `when Chat History off then it needs Chat History`() = runTest {
+        repository.historyEnabled.value = false
 
-        assertTrue(testee.isAvailable())
+        assertEquals(State.NEEDS_CHAT_HISTORY, testee.state.value)
+    }
+
+    @Test
+    fun `when a stored config turns a flag off then hidden`() = runTest {
+        assertEquals(State.OFF, testee.state.value)
+        feature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
+
+        testee.onPrivacyConfigPersisted()
+
+        assertEquals(State.HIDDEN, testee.state.value)
+    }
+
+    @Test
+    fun `when the user turns Duck ai off then hidden`() = runTest {
+        assertEquals(State.OFF, testee.state.value)
+
+        repository.duckChatUserEnabled.value = false
+
+        assertEquals(State.HIDDEN, testee.state.value)
     }
 
     // --- Shown value ---
@@ -129,7 +151,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     fun `when stored on and can post then enabled`() = runTest {
         repository.userEnabled = true
 
-        assertTrue(testee.enabled.value)
+        assertEquals(State.ON, testee.state.value)
     }
 
     @Test
@@ -137,24 +159,24 @@ class ResponseReadyNotificationsUserSettingsImplTest {
         repository.userEnabled = true
         whenever(permission.canPost()).thenReturn(false)
 
-        assertFalse(testee.enabled.value)
+        assertEquals(State.OFF, testee.state.value)
     }
 
     @Test
     fun `when stored off and can post then not enabled`() = runTest {
-        assertFalse(testee.enabled.value)
+        assertEquals(State.OFF, testee.state.value)
     }
 
     @Test
     fun `when the app opens then a change in system settings shows up`() = runTest {
         repository.userEnabled = true
         whenever(permission.canPost()).thenReturn(false)
-        assertFalse(testee.enabled.value)
+        assertEquals(State.OFF, testee.state.value)
         whenever(permission.canPost()).thenReturn(true)
 
         testee.onOpen(isFreshLaunch = false)
 
-        assertTrue(testee.enabled.value)
+        assertEquals(State.ON, testee.state.value)
     }
 
     // --- Writes ---
@@ -163,7 +185,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     fun `when turned on and can post then stored on without asking`() = runTest {
         assertTrue(testee.tryEnable())
         assertTrue(repository.userEnabled)
-        assertTrue(testee.enabled.value)
+        assertEquals(State.ON, testee.state.value)
         verify(permissionBroker, never()).runPermissionFlow()
     }
 
@@ -199,12 +221,12 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     @Test
     fun `when turned off then stored off and every notification is removed`() = runTest {
         repository.userEnabled = true
-        assertTrue(testee.enabled.value)
+        assertEquals(State.ON, testee.state.value)
 
         testee.disable()
 
         assertFalse(repository.userEnabled)
-        assertFalse(testee.enabled.value)
+        assertEquals(State.OFF, testee.state.value)
         verify(notifier).cancelAll(browserMode = null)
     }
 
@@ -218,13 +240,13 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     private fun assertUnavailableWhen(setup: suspend () -> Unit) = runTest {
         setup()
 
-        assertEquals(false, testee.isAvailable())
+        assertEquals(State.HIDDEN, testee.state.value)
     }
 
     private class FakeRepository {
         var userEnabled = false
-        var duckChatUserEnabled = true
-        var historyEnabled = true
+        val duckChatUserEnabled = MutableStateFlow(true)
+        val historyEnabled = MutableStateFlow(true)
 
         val mock: DuckChatFeatureRepository = mock {
             onBlocking { isResponseNotificationsUserEnabled() }.thenAnswer { userEnabled }
@@ -232,8 +254,9 @@ class ResponseReadyNotificationsUserSettingsImplTest {
                 userEnabled = it.arguments[0] as Boolean
                 Unit
             }
-            onBlocking { isDuckChatUserEnabled() }.thenAnswer { duckChatUserEnabled }
-            onBlocking { isAIChatHistoryEnabled() }.thenAnswer { historyEnabled }
+            onBlocking { isDuckChatUserEnabled() }.thenAnswer { duckChatUserEnabled.value }
+            on { observeDuckChatUserEnabled() } doReturn duckChatUserEnabled
+            on { observeAIChatHistoryEnabled() } doReturn historyEnabled
         }
     }
 }
