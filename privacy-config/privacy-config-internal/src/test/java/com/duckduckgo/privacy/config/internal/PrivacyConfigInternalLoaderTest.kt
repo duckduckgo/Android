@@ -42,7 +42,7 @@ class PrivacyConfigInternalLoaderTest {
     }
     private val versionCheckOverride = InternalPrivacyConfigVersionCheckOverride()
     private var downloads = 0
-    private var downloadResult: ConfigDownloadResult = Success
+    private var downloadResult: ConfigDownloadResult = Success(1)
     private var downloadException: Exception? = null
     private val downloader = object : PrivacyConfigDownloader {
         override suspend fun download(): ConfigDownloadResult {
@@ -132,7 +132,7 @@ class PrivacyConfigInternalLoaderTest {
 
     @Test
     fun whenManualLoadThenForceDownloadWithoutResultLine() = runTest {
-        assertEquals(Success, testee.load())
+        assertEquals(Success(1), testee.load())
         assertFalse(versionCheckOverride.skipVersionCheck())
         assertEquals(1, downloads)
         assertEquals(emptyList<String>(), lines)

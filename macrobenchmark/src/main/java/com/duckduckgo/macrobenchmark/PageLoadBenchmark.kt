@@ -19,21 +19,21 @@ package com.duckduckgo.macrobenchmark
 import android.content.ComponentName
 import android.content.Intent
 import android.os.SystemClock
+import android.util.Log
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.TraceSectionMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import com.duckduckgo.testseeder.api.TestSeederKey
 import org.junit.FixMethodOrder
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
+import java.util.Locale
 
 /**
  * Page-load benchmark: drives N sequential navigations to a deterministic test page inside a SINGLE
@@ -118,11 +118,15 @@ class PageLoadBenchmark {
      * A plain launcher intent adds no page-load slice; the app must report ready before any navigation.
      */
     private fun startMeasuredProcessAndAwaitMockEnvironment(seedingPid: Int?, fixtureServer: PageLoadFixtureServer?) {
-        device.executeShellCommand("logcat -c")
+        val since = logCursor()
         instrumentation.context.startActivity(
             instrumentation.context.packageManager.getLaunchIntentForPackage(TARGET_PACKAGE)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
-        if (seedingPid != null) awaitMockEnvironmentState("ready", excludePid = seedingPid)
+        if (seedingPid != null) {
+            val pid = awaitProcess()
+            check(pid != seedingPid) { "Measured process did not restart" }
+            awaitReadiness(pid, since, mockState = "ready")
+        }
         fixtureServer?.startCounting()
     }
 
@@ -131,7 +135,7 @@ class PageLoadBenchmark {
      */
     private fun clearMockEnvironment() {
         device.executeShellCommand("am force-stop $TARGET_PACKAGE")
-        device.executeShellCommand("pm clear $TARGET_PACKAGE")
+        check(device.executeShellCommand("pm clear $TARGET_PACKAGE").trim() == "Success") { "Failed to clear benchmark app data" }
     }
 
     private fun navigateTo(url: String, pageSettleMs: Long) {
@@ -151,63 +155,66 @@ class PageLoadBenchmark {
      */
     private fun launchAndVerifyProtectionState(protectionsEnabled: Boolean, fixturePort: Int?): Int? {
         val userAllowListValue = if (protectionsEnabled) "" else PageLoadFixtureServer.HOST
-        // Seeding only runs from the intent that creates LaunchBridgeActivity, so a warm process
-        // resumes the existing task and skips seeding; force-stop also makes the app's allow-list
-        // repository re-read its cache-at-init.
-        device.executeShellCommand("am force-stop $TARGET_PACKAGE")
-        device.executeShellCommand("pm clear $TARGET_PACKAGE")
-        device.executeShellCommand("logcat -c")
-        device.executeShellCommand("pm grant $TARGET_PACKAGE android.permission.POST_NOTIFICATIONS")
-        val launch = instrumentation.context.packageManager
-            .getLaunchIntentForPackage(TARGET_PACKAGE)
-            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            ?.putExtra(TestSeederKey.IS_MACROBENCHMARK.key, "true")
-            ?.apply { if (fixturePort != null) putExtra(TestSeederKey.MOCK_ENVIRONMENT.key, fixturePort.toString()) }
-            ?.putExtra(TestSeederKey.USER_ALLOW_LIST.key, userAllowListValue)
-        instrumentation.context.startActivity(launch)
-        val skipButton = By.res(TARGET_PACKAGE, "skipOnboardingButton")
-        // The skip button only appears once the live privacy config is downloaded, so this also gates on that download.
-        check(device.wait(Until.hasObject(skipButton), SKIP_ONBOARDING_TIMEOUT_MS)) {
-            "Onboarding skip button not shown within ${SKIP_ONBOARDING_TIMEOUT_MS}ms: the privacy config download was too slow or failed"
+        val launch = seededLaunchIntent(instrumentation)
+            .apply { if (fixturePort != null) putExtra(TestSeederKey.MOCK_ENVIRONMENT.key, fixturePort.toString()) }
+            .putExtra(TestSeederKey.USER_ALLOW_LIST.key, userAllowListValue)
+
+        // WorkManager's backoff exceeds the setup deadline. A fresh launch gives a transient request one more chance.
+        repeat(2) { attempt ->
+            clearMockEnvironment()
+            device.executeShellCommand("pm grant $TARGET_PACKAGE android.permission.POST_NOTIFICATIONS")
+            val since = logCursor()
+            instrumentation.context.startActivity(launch)
+            val pid = awaitProcess()
+            val ready = awaitReadiness(pid, since, mockState = fixturePort?.let { "seeded" }, expectedAllowList = userAllowListValue)
+            if (ready) return pid.takeIf { fixturePort != null }
+            check(attempt == 0) { "privacyConfig=transientRequestFailed after retry" }
+            Log.i("PageLoadBenchmark", "privacyConfig=transientRequestFailed, retrying setup")
         }
-        device.findObject(skipButton).click()
-        device.waitForIdle()
-        val seedingPid = if (fixturePort != null) awaitMockEnvironmentState("seeded", excludePid = null) else null
-        verifyProtectionState(userAllowListValue)
-        return seedingPid
+        error("Setup attempts exhausted")
     }
 
-    /**
-     * Polls slowly so shell spawns don't perturb a measured window. The app gives up after 45 s and logs why, so this
-     * longer timeout sees the app's failure reason first; only a hung app reaches the timeout.
-     */
-    private fun awaitMockEnvironmentState(state: String, excludePid: Int?): Int {
-        val deadline = SystemClock.elapsedRealtime() + READY_TIMEOUT_MS
-        while (true) {
-            val lines = device.executeShellCommand("logcat -d -s DdgTestSeeder").lineSequence()
-                .mapNotNull { MOCK_ENVIRONMENT_LINE.find(it) }
-                .map { Triple(it.groupValues[1], it.groupValues[2].trim(), it.groupValues[3].toInt()) }
-                .filter { it.third != excludePid }
-                .toList()
-            lines.firstOrNull { it.first == "failed" }?.let { (_, detail, pid) ->
-                error("Mock environment failed in process $pid: $detail")
-            }
-            lines.firstOrNull { it.first == state }?.let { return it.third }
-            if (SystemClock.elapsedRealtime() >= deadline) break
+    private fun logCursor(): String {
+        val now = System.currentTimeMillis()
+        return String.format(Locale.US, "%d.%03d", now / 1000, now % 1000)
+    }
+
+    private fun currentPid(): Int? = device.executeShellCommand("pidof $TARGET_PACKAGE").trim().toIntOrNull()
+
+    private fun awaitProcess(): Int {
+        repeat(10) {
+            currentPid()?.let { return it }
             SystemClock.sleep(READY_POLL_MS)
         }
-        error("The app never reported ready: no \"$state\" line within ${READY_TIMEOUT_MS}ms (excluding pid $excludePid)")
+        error("processDied before readiness")
     }
 
-    /**
-     * Seeding awaits the allow-list Flow before onboarding is shown, so the DdgTestSeeder line is final past the skip button.
-     */
-    private fun verifyProtectionState(expectedUserAllowList: String) {
-        val log = device.executeShellCommand("logcat -d -s DdgTestSeeder")
-        val observed = log.lineSequence().lastOrNull { it.contains("userAllowList=") }
-            ?.substringAfter("userAllowList=")?.trim()
-        check(observed == expectedUserAllowList) {
-            "userAllowList seeding did not settle on \"$expectedUserAllowList\"; observed: ${observed ?: "<none>"}"
+    /** Returns false only for a transient request failure in a still-running seeding process. */
+    private fun awaitReadiness(pid: Int, since: String, mockState: String?, expectedAllowList: String? = null): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + READY_TIMEOUT_MS
+        while (true) {
+            val lines = device.executeShellCommand("logcat -d -T $since --pid=$pid -v raw -s DdgTestSeeder").lines()
+            check(lines.none { it.startsWith("mockEnvironment=failed ") }) { "Mock environment failed" }
+            val mockReady = mockState == null || lines.any { it.startsWith("mockEnvironment=$mockState ") }
+            val observed = lines.lastOrNull { it.startsWith("userAllowList=") }
+            val config = lines.firstOrNull { it.startsWith("privacyConfig=") }
+            val browserReady = expectedAllowList != null && observed != null && device.hasObject(BROWSER_TAB)
+            val current = currentPid() ?: error("processDied before readiness")
+            check(current == pid) { "processChanged before readiness" }
+            val pending = when {
+                !mockReady -> "Mock environment never reported $mockState"
+                expectedAllowList == null -> return true
+                observed != null && observed != "userAllowList=$expectedAllowList" -> error("User allow list mismatch")
+                config == "privacyConfig=requestFailed" || config == "privacyConfig=persistenceFailed" -> error(config)
+                config == null -> "privacyConfig=readinessTimeout"
+                observed == null -> "User allow list did not settle"
+                !browserReady -> "Browser tab was not shown after onboarding"
+                config == "privacyConfig=transientRequestFailed" -> return false
+                config == "privacyConfig=ready" -> return true
+                else -> error("Unexpected privacy config status")
+            }
+            check(SystemClock.elapsedRealtime() < deadline) { pending }
+            SystemClock.sleep(READY_POLL_MS)
         }
     }
 
@@ -215,8 +222,6 @@ class PageLoadBenchmark {
         private const val NAV_COUNT = 10
         private const val READY_TIMEOUT_MS = 60_000L
         private const val READY_POLL_MS = 500L
-        private const val SKIP_ONBOARDING_TIMEOUT_MS = 60_000L
-        private val MOCK_ENVIRONMENT_LINE = Regex("mockEnvironment=(seeded|ready|failed) (.*) pid=(\\d+)\\s*$")
         private const val PAGE_SETTLE_MS_PROTECTED = 8_000L
 
         // Trackers only hit the real network when protections are off, so the ~25 third-party
