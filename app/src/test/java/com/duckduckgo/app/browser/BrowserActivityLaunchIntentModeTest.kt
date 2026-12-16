@@ -221,21 +221,39 @@ class BrowserActivityLaunchIntentModeTest {
     @Test
     fun `when restarted before an existing Regular tab is opened then its URL opens after the restart`() {
         givenTabIn(REGULAR)
+        val intent = openExistingTab()
 
-        assertEquals(URL, BrowserActivity.restartQuery(openExistingTab()))
+        val query = BrowserActivity.restartQuery(intent)
+
+        assertEquals(URL, query)
     }
 
     @Test
     fun `when restarted before a new Regular tab is opened then its URL opens after the restart`() {
-        assertEquals(URL, BrowserActivity.restartQuery(nav.openInNewTab(host, URL, mode = REGULAR)))
+        val intent = nav.openInNewTab(host, URL, mode = REGULAR)
+
+        val query = BrowserActivity.restartQuery(intent)
+
+        assertEquals(URL, query)
     }
 
     @Test
-    fun `when restarted before a Fire tab is opened then nothing opens after the restart`() {
+    fun `when restarted before an existing Fire tab is opened then nothing opens after the restart`() {
         givenTabIn(FIRE)
+        val intent = openExistingTab()
 
-        assertNull(BrowserActivity.restartQuery(openExistingTab()))
-        assertNull(BrowserActivity.restartQuery(nav.openInNewTab(host, URL, mode = FIRE)))
+        val query = BrowserActivity.restartQuery(intent)
+
+        assertNull(query)
+    }
+
+    @Test
+    fun `when restarted before a new Fire tab is opened then nothing opens after the restart`() {
+        val intent = nav.openInNewTab(host, URL, mode = FIRE)
+
+        val query = BrowserActivity.restartQuery(intent)
+
+        assertNull(query)
     }
 
     @Test
