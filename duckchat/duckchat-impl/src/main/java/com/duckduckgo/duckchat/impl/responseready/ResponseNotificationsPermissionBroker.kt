@@ -18,63 +18,62 @@ package com.duckduckgo.duckchat.impl.responseready
 
 import android.content.Context
 import android.content.Intent
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.logcat
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Runs the notification permission flow in [ResponseNotificationsPermissionActivity] for callers that have no Activity of their own,
- * such as a page message. At most one flow runs at a time. A caller that asks while a flow runs waits for that flow to end.
+ * Runs the notification permission flow in [ResponseNotificationsPermissionActivity].
+ * At most one flow runs at a time. A caller that asks while a flow runs waits for that flow to end.
  */
 @SingleIn(AppScope::class)
 class ResponseNotificationsPermissionBroker @Inject constructor(
     private val context: Context,
+    private val dispatchers: DispatcherProvider,
 ) {
     private class Request {
         val started = CompletableDeferred<Unit>()
         val finished = CompletableDeferred<Unit>()
     }
 
-    private val lock = Any()
+    // Touched only on the main thread, where the activity's callbacks also run.
     private var pending: Request? = null
 
     /** Returns once the flow ended, however it ended. The caller checks the permission state itself. */
-    suspend fun runPermissionFlow() {
-        var startsFlow = false
-        val request = synchronized(lock) {
-            pending ?: Request().also {
-                pending = it
-                startsFlow = true
-            }
-        }
-        if (startsFlow) {
-            try {
-                context.startActivity(ResponseNotificationsPermissionActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (e: Exception) {
-                logcat { "Duck.ai notification permission flow failed to start: ${e::class.simpleName}" }
-            }
-            // Android can drop an activity start without an error, which would leave every later caller waiting on this request.
-            if (withTimeoutOrNull(START_TIMEOUT) { request.started.await() } == null) finish(request)
+    suspend fun runPermissionFlow() = withContext(dispatchers.main()) {
+        val request = pending ?: Request().also {
+            pending = it
+            start(it)
         }
         request.finished.await()
     }
 
+    private suspend fun start(request: Request) {
+        try {
+            context.startActivity(ResponseNotificationsPermissionActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            logcat { "Duck.ai notification permission flow failed to start: ${e::class.simpleName}" }
+        }
+        // Android can drop an activity start without an error, which would leave every later caller waiting on this request.
+        if (withTimeoutOrNull(START_TIMEOUT) { request.started.await() } == null) finish(request)
+    }
+
     fun onFlowStarted() {
-        synchronized(lock) { pending?.started?.complete(Unit) }
+        pending?.started?.complete(Unit)
     }
 
     fun onFlowFinished() {
-        synchronized(lock) { pending?.let { finish(it) } }
+        pending?.let { finish(it) }
     }
 
     private fun finish(request: Request) {
-        synchronized(lock) {
-            if (pending === request) pending = null
-        }
+        if (pending === request) pending = null
         request.finished.complete(Unit)
     }
 

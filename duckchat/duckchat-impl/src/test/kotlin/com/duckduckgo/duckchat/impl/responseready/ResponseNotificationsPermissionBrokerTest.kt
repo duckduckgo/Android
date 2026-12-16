@@ -20,13 +20,16 @@ import android.content.Context
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.duckduckgo.common.test.CoroutineTestRule
 import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
@@ -41,10 +44,13 @@ import org.mockito.kotlin.whenever
 @RunWith(AndroidJUnit4::class)
 class ResponseNotificationsPermissionBrokerTest {
 
+    @get:Rule
+    val coroutineTestRule = CoroutineTestRule(StandardTestDispatcher())
+
     private val context: Context = mock {
         on { packageName } doReturn InstrumentationRegistry.getInstrumentation().targetContext.packageName
     }
-    private val testee = ResponseNotificationsPermissionBroker(context)
+    private val testee = ResponseNotificationsPermissionBroker(context, coroutineTestRule.testDispatcherProvider)
 
     @Test
     fun `when a flow is requested then the permission activity starts in a new task`() = runTest {
