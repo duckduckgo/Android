@@ -38,6 +38,7 @@ import com.duckduckgo.app.global.ApplicationClearDataState.FINISHED
 import com.duckduckgo.app.global.ApplicationClearDataState.INITIALIZING
 import com.duckduckgo.app.global.view.ClearDataAction
 import com.duckduckgo.app.settings.clear.ClearWhenOption
+import com.duckduckgo.app.settings.clear.FireClearOption
 import com.duckduckgo.app.settings.db.SettingsDataStore
 import com.duckduckgo.browser.api.ActivityLifecycleCallbacks
 import com.duckduckgo.browser.api.BrowserLifecycleObserver
@@ -61,6 +62,7 @@ interface DataClearer {
     val dataClearerState: LiveData<ApplicationClearDataState>
     var isFreshAppLaunch: Boolean
     var deferredQuery: String?
+    var deferredExistingTabUrl: String?
 }
 
 @ContributesBinding(
@@ -102,6 +104,10 @@ class AutomaticDataClearer @Inject constructor(
     // Reopened after the restart so the link isn't lost. Reset after every clear.
     @Volatile
     override var deferredQuery: String? = null
+
+    // Reopened after the restart only if the clear deleted the tab, so a kept tab isn't duplicated. Reset after every clear.
+    @Volatile
+    override var deferredExistingTabUrl: String? = null
 
     // Opening a custom tab from another app must not run the automatic clear, because the clear would close that tab.
     // The clear waits until the user opens the browser itself. To tell the two apart, these count what is open:
@@ -195,6 +201,7 @@ class AutomaticDataClearer @Inject constructor(
 
             clearDataIfNeeded(appUsedSinceLastClear, appIconChanged)
             deferredQuery = null
+            deferredExistingTabUrl = null
 
             isFreshAppLaunch = false
             settingsDataStore.clearAppBackgroundTimestamp()
@@ -294,7 +301,7 @@ class AutomaticDataClearer @Inject constructor(
                     dataClearerForegroundAppRestartPixel.incrementCount()
                 }
 
-                val query = deferredQuery
+                val query = deferredQuery ?: deferredExistingTabUrl.takeIf { FireClearOption.TABS in clearOptions }
                 // need a moment to draw background color (reduces flickering UX)
                 Handler(Looper.getMainLooper()).postDelayed(100) {
                     clearDataAction.killAndRestartProcess(notifyDataCleared = true, query = query)

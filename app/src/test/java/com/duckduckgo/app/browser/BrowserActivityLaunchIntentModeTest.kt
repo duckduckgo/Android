@@ -219,13 +219,15 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun `when restarted before an existing Regular tab is opened then its URL opens after the restart`() {
+    fun `when restarted before an existing Regular tab is opened then its URL is kept as the existing tab URL, not as a query`() {
         givenTabIn(REGULAR)
         val intent = openExistingTab()
 
         val query = BrowserActivity.restartQuery(intent)
+        val existingTabUrl = BrowserActivity.restartExistingTabUrl(intent)
 
-        assertEquals(URL, query)
+        assertNull(query)
+        assertEquals(URL, existingTabUrl)
     }
 
     @Test
@@ -243,8 +245,10 @@ class BrowserActivityLaunchIntentModeTest {
         val intent = openExistingTab()
 
         val query = BrowserActivity.restartQuery(intent)
+        val existingTabUrl = BrowserActivity.restartExistingTabUrl(intent)
 
         assertNull(query)
+        assertNull(existingTabUrl)
     }
 
     @Test
