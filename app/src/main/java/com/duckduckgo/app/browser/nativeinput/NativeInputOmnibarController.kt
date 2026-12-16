@@ -21,7 +21,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.widget.TextView
 import androidx.annotation.VisibleForTesting
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.updateLayoutParams
@@ -61,7 +60,7 @@ interface NativeInputOmnibarController : OmnibarState {
     fun forceToTop()
     fun updateTierTitle(tier: DuckAiTier, onUpgradeClicked: () -> Unit, onUpgradeShown: () -> Unit)
 
-    /** Hide/show the subscription-tier indicator (Free pill / paid title) in the Duck.ai header. */
+    /** Hide/show the subscription-tier indicator (Free pill / paid logo and title) in the Duck.ai header. */
     fun setTierVisible(visible: Boolean)
 }
 
@@ -161,6 +160,7 @@ class RealNativeInputOmnibarController(
     private fun showDuckAiTitle(omnibarView: View) {
         val header = omnibarView.findViewById<android.widget.LinearLayout?>(R.id.duckAIHeader)
         omnibarView.findViewById<View?>(R.id.aiIcon)?.gone()
+        omnibarView.findViewById<View?>(R.id.aiTitle)?.gone()
         header?.show()
         header?.gravity = Gravity.CENTER_VERTICAL or Gravity.START
         header?.setBackgroundColor(Color.TRANSPARENT)
@@ -190,24 +190,25 @@ class RealNativeInputOmnibarController(
         if (upgradeablePillVisible && !upgradePillShown) onUpgradeShown?.invoke()
         upgradePillShown = upgradeablePillVisible
 
-        val aiTitle = omnibarView.findViewById<TextView?>(R.id.aiTitle)
+        val paidTitle = omnibarView.findViewById<View?>(R.id.duckAIPaidTitle)
         val freePill = omnibarView.findViewById<View?>(R.id.duckAIFreePill)
         val freePillUpgrade = omnibarView.findViewById<View?>(R.id.duckAIFreePillUpgrade)
         val freePillChevron = omnibarView.findViewById<View?>(R.id.duckAIFreePillChevron)
         if (!tierVisible) {
-            aiTitle?.gone()
+            paidTitle?.gone()
             freePill?.gone()
             freePill?.setOnClickListener(null)
             return
         }
         if (pillSuppressedByKillSwitch) {
+            paidTitle?.gone()
             freePill?.gone()
             freePill?.setOnClickListener(null)
             return
         }
         when (currentTier) {
             is DuckAiTier.Free -> {
-                aiTitle?.gone()
+                paidTitle?.gone()
                 freePill?.show()
                 freePillUpgrade?.show()
                 freePillChevron?.show()
@@ -215,7 +216,7 @@ class RealNativeInputOmnibarController(
                 freePill?.setOnClickListener { currentUpgradeClick?.invoke() }
             }
             is DuckAiTier.FreeNoUpgrade -> {
-                aiTitle?.gone()
+                paidTitle?.gone()
                 freePill?.show()
                 freePillUpgrade?.gone()
                 freePillChevron?.gone()
@@ -225,24 +226,15 @@ class RealNativeInputOmnibarController(
             is DuckAiTier.Paid -> {
                 freePill?.gone()
                 freePill?.setOnClickListener(null)
-                aiTitle?.show()
-                aiTitle?.setTextIfChanged(aiTitle.context.getString(R.string.duckAiHeaderPaidTitle))
-                aiTitle?.textSize = 16f
+                paidTitle?.show()
             }
             // Empty until the plan loads, so free users don't see the paid title before their pill.
             is DuckAiTier.Unknown -> {
-                aiTitle?.gone()
+                paidTitle?.gone()
                 freePill?.gone()
                 freePill?.setOnClickListener(null)
             }
         }
-    }
-
-    // Runs from the omnibar's OnLayoutChangeListener. setText on a wrap_content TextView always requests
-    // a layout, even for identical text, so an unconditional set re-triggers the listener on every frame
-    // and the queued traversal holds back the keyboard's InputConnection calls.
-    private fun TextView.setTextIfChanged(value: String) {
-        if (text.toString() != value) text = value
     }
 
     private fun applyOnLayout(omnibarView: View, block: () -> Unit) {
@@ -307,6 +299,7 @@ class RealNativeInputOmnibarController(
         omnibarView.findViewById<View?>(R.id.omnibarTextInput)?.show()
         omnibarView.findViewById<View?>(R.id.duckAIHeader)?.gone()
         omnibarView.findViewById<View?>(R.id.duckAIFreePill)?.gone()
+        omnibarView.findViewById<View?>(R.id.duckAIPaidTitle)?.gone()
         if (isSplitMode()) {
             hideOmnibarButtons(omnibarView)
         }
