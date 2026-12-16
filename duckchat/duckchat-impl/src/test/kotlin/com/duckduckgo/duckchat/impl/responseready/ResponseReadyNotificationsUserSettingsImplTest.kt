@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -221,6 +222,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
         whenever(permission.canPost()).thenReturn(false, true)
         whenever(permissionBroker.runPermissionFlow()).doSuspendableAnswer {
             repository.historyEnabled.value = false
+            yield()
         }
 
         assertFalse(testee.tryEnable())

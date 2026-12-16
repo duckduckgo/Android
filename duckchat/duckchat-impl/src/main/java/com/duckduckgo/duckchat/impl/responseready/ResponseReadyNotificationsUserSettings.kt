@@ -86,29 +86,26 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ResponseReadyNotificationsUserSettings, BrowserLifecycleObserver, PrivacyConfigCallbackPlugin {
 
-    // Loads and writes of the choice run in order, so the startup load never overwrites a later write.
-    private val serialIo = dispatchers.io().limitedParallelism(1)
+    // Every field is read and written on the main thread, so none of them needs locking.
+    private val mainScope = CoroutineScope(appCoroutineScope.coroutineContext + dispatchers.main())
 
-    @Volatile
     private var userChoice = false
-
-    @Volatile
     private var isAvailable = false
-
-    @Volatile
     private var isHistoryEnabled = false
 
     private val _state = MutableStateFlow(State.HIDDEN)
     override val state: StateFlow<State> = _state.asStateFlow()
 
+    // Writes wait for this, so the stored value can't overwrite a newer choice.
+    private val loaded = mainScope.async {
+        userChoice = duckChatFeatureRepository.isResponseNotificationsUserEnabled()
+        update()
+    }
+
     init {
-        appCoroutineScope.launch(serialIo) {
-            userChoice = duckChatFeatureRepository.isResponseNotificationsUserEnabled()
-            update()
-        }
         duckChatFeatureRepository.observeDuckChatUserEnabled()
             .onEach { refreshAvailability() }
-            .launchIn(appCoroutineScope)
+            .launchIn(mainScope)
         // Turning Chat History off turns the setting off, and turning history back on doesn't restore it.
         duckChatFeatureRepository.observeAIChatHistoryEnabled()
             .onEach { enabled ->
@@ -116,7 +113,7 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
                 isHistoryEnabled = enabled
                 if (turnedOff) disable() else update()
             }
-            .launchIn(appCoroutineScope)
+            .launchIn(mainScope)
     }
 
     // Synchronous, so a tab resuming right after sees the new value.
@@ -128,28 +125,29 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
 
     // Called once the new feature flags are stored, so they can be read here.
     override fun onPrivacyConfigPersisted() {
-        appCoroutineScope.launch { refreshAvailability() }
+        mainScope.launch { refreshAvailability() }
     }
 
     // Writes run in the app scope so they complete even if the caller goes away while they run.
-    override suspend fun tryEnable(): Boolean = appCoroutineScope.async(dispatchers.io()) {
+    override suspend fun tryEnable(): Boolean = mainScope.async {
         if (!permission.canPost()) permissionBroker.runPermissionFlow()
         // Chat History may have turned off while the permission flow ran.
-        withContext(serialIo) { if (isHistoryEnabled) store(permission.canPost()) }
+        if (isHistoryEnabled) store(permission.canPost())
         update() == State.ON
     }.await()
 
-    override suspend fun disable() = appCoroutineScope.async(serialIo) {
+    override suspend fun disable() = mainScope.async {
         store(false)
-        // Updated before cancelling, so the tracker posts nothing after the cancel.
+        // Updated before cancelling, so the notifier posts nothing after the cancel.
         update()
         runCatching { notifier.cancelAll(browserMode = null) }
         Unit
     }.await()
 
     private suspend fun store(enabled: Boolean) {
-        duckChatFeatureRepository.setResponseNotificationsUserEnabled(enabled)
+        loaded.await()
         userChoice = enabled
+        duckChatFeatureRepository.setResponseNotificationsUserEnabled(enabled)
     }
 
     // Toggles are read directly, not through RealDuckChat's caches, which can lag behind a remote config change.
@@ -169,8 +167,6 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
         update()
     }
 
-    // Synchronized so that the last caller, which sees every earlier field write, sets the final value.
-    @Synchronized
     private fun update(): State {
         val newState = when {
             !isAvailable -> State.HIDDEN
