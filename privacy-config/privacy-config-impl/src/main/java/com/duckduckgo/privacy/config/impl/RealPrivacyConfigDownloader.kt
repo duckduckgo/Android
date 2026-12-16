@@ -24,10 +24,12 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.privacy.config.api.PrivacyConfigCallbackPlugin
 import com.duckduckgo.privacy.config.impl.PrivacyConfigDownloader.ConfigDownloadResult.Error
 import com.duckduckgo.privacy.config.impl.PrivacyConfigDownloader.ConfigDownloadResult.Success
+import com.duckduckgo.privacy.config.impl.PrivacyConfigDownloader.Failure
 import com.duckduckgo.privacy.config.impl.RealPrivacyConfigDownloader.DownloadError.DOWNLOAD_ERROR
 import com.duckduckgo.privacy.config.impl.RealPrivacyConfigDownloader.DownloadError.EMPTY_CONFIG_ERROR
 import com.duckduckgo.privacy.config.impl.RealPrivacyConfigDownloader.DownloadError.STORE_ERROR
 import com.duckduckgo.privacy.config.impl.network.PrivacyConfigService
+import com.squareup.moshi.JsonEncodingException
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
@@ -35,7 +37,11 @@ import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority.WARN
 import logcat.logcat
 import retrofit2.HttpException
+import java.io.IOException
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateException
 import javax.inject.Inject
+import javax.net.ssl.SSLPeerUnverifiedException
 
 /** Public interface for download remote privacy config */
 interface PrivacyConfigDownloader {
@@ -46,9 +52,11 @@ interface PrivacyConfigDownloader {
      */
     suspend fun download(): ConfigDownloadResult
 
+    enum class Failure { TRANSIENT_REQUEST, REQUEST, PERSISTENCE }
+
     sealed class ConfigDownloadResult {
-        data object Success : ConfigDownloadResult()
-        data class Error(val error: String?) : ConfigDownloadResult()
+        data class Success(val version: Long) : ConfigDownloadResult()
+        data class Error(val error: String?, val reason: Failure = Failure.REQUEST) : ConfigDownloadResult()
     }
 }
 
@@ -86,12 +94,12 @@ class RealPrivacyConfigDownloader @Inject constructor(
                 }.onFailure {
                     // error parsing remote config
                     notifyErrorToCallbacks(STORE_ERROR)
-                    return Error(it.localizedMessage)
+                    return Error(it.localizedMessage, Failure.PERSISTENCE)
                 }
             } ?: run {
                 // empty response
                 notifyErrorToCallbacks(EMPTY_CONFIG_ERROR)
-                return Error(null)
+                return Error(null, requestFailure(response.code()))
             }
         }.onFailure {
             // error downloading remote config
@@ -109,13 +117,28 @@ class RealPrivacyConfigDownloader @Inject constructor(
             notifyErrorToCallbacks(DOWNLOAD_ERROR, params)
         }
 
-        return if (response.isFailure) {
-            // error downloading remote config
-            Error(response.exceptionOrNull()?.localizedMessage)
-        } else {
-            Success
-        }
+        return response.fold(
+            onSuccess = { Success(checkNotNull(it.body()).version) },
+            onFailure = {
+                val reason = when (it) {
+                    is IOException -> requestFailure(it)
+                    is HttpException -> requestFailure(it.code())
+                    else -> Failure.REQUEST
+                }
+                Error(it.localizedMessage, reason)
+            },
+        )
     }
+
+    private fun requestFailure(error: IOException): Failure {
+        val permanent = generateSequence<Throwable>(error) { it.cause }.any {
+            it is JsonEncodingException || it is SSLPeerUnverifiedException || it is CertificateException || it is CertPathValidatorException
+        }
+        return if (permanent) Failure.REQUEST else Failure.TRANSIENT_REQUEST
+    }
+
+    private fun requestFailure(code: Int): Failure =
+        if (code == 408 || code == 429 || code in 500..599) Failure.TRANSIENT_REQUEST else Failure.REQUEST
 
     private fun notifyErrorToCallbacks(reason: DownloadError, params: Map<String, String> = emptyMap()) {
         pixel.fire(reason.pixelName, params)

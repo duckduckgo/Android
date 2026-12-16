@@ -312,10 +312,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Odstranit soubor</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Počet souborů, které můžeš v jedné konverzaci přiložit: %1$d</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Soubor překračuje maximální velikost %1$d MB.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">Jeden z přiložených souborů má více stránek, než kolik podporujeme. Maximální počet stránek v souboru: %1$d.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">Přiložené soubory překračují celkovou hranici velikosti %1$d MB.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Počet souborů, které můžeš přidat do jedné konverzace: %1$d.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Soubor je moc velký. Maximální velikost souboru je %1$d MB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">Jeden z přidaných souborů má víc stránek, než podporujeme. Maximální počet stránek v souboru: %1$d.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">Přidané soubory překračují celkový limit velikosti %1$dMB.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Stránku nelze přečíst. Zkus ji přidat znovu.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Nahraj soubor</string>
 
     <!-- Options button -->
@@ -431,7 +432,7 @@
     <string name="duckChatModelProviderOpenAi" translatable="false">ChatGPT</string>
     <string name="duckChatModelProviderAnthropic" translatable="false">Claude</string>
     <string name="duckChatModelGemma" translatable="false">Gemma</string>
-    <string name="duckChatOnboardingNewTabTogglePositionDuckAi" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Otevřít karty s AI chatem</string>
+    <string name="duckChatOnboardingNewTabTogglePositionDuckAiV2" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Otevírat karty s AI chatem</string>
     <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Teď ne</string>
     <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Zapni Duck.ai</string>
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Nechat Duck.ai vypnutý</string>

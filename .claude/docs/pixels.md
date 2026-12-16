@@ -58,6 +58,15 @@ pixel: "burn_error_delete_IOException"
 "duration_ms": "237841"
 ```
 
+### ATB is opt-in
+
+Pixels go out without `atb` by default. `RxPixelSender` attaches it only to pixels whose name starts
+with a prefix from a `PixelRequiringAtbPlugin`, today the ANR and crash pixels in `anrs-impl`.
+Don't strip `atb` from a pixel: it isn't there. To send it, opt the pixel in and get privacy triage
+first. `PixelParamRemovalPlugin` removes only the app version. Removal matches by prefix, so check that
+a new removal prefix doesn't also match an opted-in pixel.
+Breakage reports are the one exception: `BrokenSiteSender` adds `atb` as a parameter, with the user's consent.
+
 ## Privacy Pitfalls
 
 Pixels that look harmless in a diff can still single out a user or reveal what they did. Check every

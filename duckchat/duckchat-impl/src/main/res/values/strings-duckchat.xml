@@ -309,10 +309,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Remove file</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">You can only attach %1$d files per conversation.</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">File exceeds the maximum size of %1$d MB.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">One of the files attached has more pages than we support. Please upload files with %1$d pages or fewer.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">The attached files exceed the total size limit of %1$dMB.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">You can only add %1$d files per conversation.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">This file is too large. The maximum file size is %1$dMB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">One of the files added has more pages than we support. Please add files with %1$d pages or fewer.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">The added files exceed the total size limit of %1$dMB.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">This page can\'t be read. Try adding it again.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Upload a file</string>
 
     <!-- Options button -->
@@ -422,7 +423,7 @@
     <string name="duckChatModelProviderOpenAi" translatable="false">ChatGPT</string>
     <string name="duckChatModelProviderAnthropic" translatable="false">Claude</string>
     <string name="duckChatModelGemma" translatable="false">Gemma</string>
-    <string name="duckChatOnboardingNewTabTogglePositionDuckAi" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Open tabs with AI chat</string>
+    <string name="duckChatOnboardingNewTabTogglePositionDuckAiV2" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Open Tabs With AI Chat</string>
     <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Not Now</string>
     <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Turn Duck.ai On</string>
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Keep Duck.ai Off</string>

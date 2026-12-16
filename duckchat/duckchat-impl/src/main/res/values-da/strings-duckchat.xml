@@ -310,10 +310,11 @@
 
     <!-- File attachment -->
     <string name="duckChatFileAttachmentRemoveContentDescription">Fjern fil</string>
-    <string name="duckChatFileAttachmentLimitPerConversation" instruction="%1$d is the maximum number of files allowed in a single conversation.">Du kan kun vedhæfte %1$d filer pr. samtale.</string>
-    <string name="duckChatFileAttachmentTooLarge" instruction="%1$d is the maximum file size in MB.">Filen overstiger den maksimale størrelse på %1$d MB.</string>
-    <string name="duckChatFileAttachmentTooManyPages" instruction="%1$d is the maximum number of pages per file.">En af de vedhæftede filer har flere sider, end vi understøtter. Upload filer med højst %1$d sider.</string>
-    <string name="duckChatFileAttachmentTotalSizeLimitExceeded" instruction="%1$d is the total size limit in MB.">De vedhæftede filer overstiger grænsen for den samlede størrelse på %1$d MB.</string>
+    <string name="duckChatFileAttachmentLimitPerConversationError" instruction="%1$d is the maximum number of files allowed in a single conversation.">Du kan kun tilføje %1$d filer pr. samtale.</string>
+    <string name="duckChatFileAttachmentTooLargeError" instruction="%1$d is the maximum file size in MB.">Denne fil er for stor. Den maksimale filstørrelse er %1$d MB.</string>
+    <string name="duckChatFileAttachmentTooManyPagesError" instruction="%1$d is the maximum number of pages per file.">En af de tilføjede filer har flere sider, end vi understøtter. Tilføj filer med højst %1$d sider.</string>
+    <string name="duckChatFileAttachmentTotalSizeLimitExceededError" instruction="%1$d is the total size limit in MB.">De tilføjede filer overstiger grænsen for den samlede størrelse på %1$dMB.</string>
+    <string name="duckChatPageContextUnreadable" instruction="Temporary error shown under the Duck.ai message box when the current web page could not be read and added to the chat as context.">Denne side kan ikke læses. Prøv at tilføje den igen.</string>
     <string name="fileCaptureBrowseDisambiguationTitle">Upload en fil</string>
 
     <!-- Options button -->
@@ -423,7 +424,7 @@
     <string name="duckChatModelProviderOpenAi" translatable="false">ChatGPT</string>
     <string name="duckChatModelProviderAnthropic" translatable="false">Claude</string>
     <string name="duckChatModelGemma" translatable="false">Gemma</string>
-    <string name="duckChatOnboardingNewTabTogglePositionDuckAi" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Åbn faner med AI-chat</string>
+    <string name="duckChatOnboardingNewTabTogglePositionDuckAiV2" instruction="Onboarding button. Makes new tabs open in Duck.ai chat mode instead of search">Åbn faner med AI-chat</string>
     <string name="duckChatOnboardingNewTabTogglePositionLastUsed" instruction="Onboarding button. Declines opening new tabs in Duck.ai chat mode">Ikke nu</string>
     <string name="duckChatOnboardingDuckAiStateOn" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Slå Duck.ai til</string>
     <string name="duckChatOnboardingDuckAiStateOff" instruction="Onboarding button. Duck.ai is the name of the AI chat feature">Hold Duck.ai slået fra</string>

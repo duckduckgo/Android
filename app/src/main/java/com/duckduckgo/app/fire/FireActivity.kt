@@ -24,6 +24,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AppCompatActivity
 import com.duckduckgo.app.browser.BrowserActivity
 import com.duckduckgo.app.browser.mode.FireRestart
+import com.duckduckgo.app.systemsearch.SystemSearchActivity
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.view.fadeTransitionConfig
 import com.duckduckgo.common.ui.view.noAnimationConfig
@@ -47,9 +48,10 @@ class FireActivity : AppCompatActivity() {
         val notifyDataCleared = intent.getBooleanExtra(KEY_NOTIFY_DATA_CLEARED, false)
         val deletedTabCount = intent.getIntExtra(KEY_DELETED_TAB_COUNT, 0)
         val query = intent.getStringExtra(KEY_QUERY)
-        startActivity(getRestartIntent(this, notifyDataCleared, deletedTabCount, query), fadeTransitionConfig())
+        val restartTarget = RestartTarget.entries.firstOrNull { it.name == intent.getStringExtra(KEY_RESTART_TARGET) } ?: RestartTarget.BROWSER
+        startActivity(getRestartIntent(this, notifyDataCleared, deletedTabCount, query, restartTarget), fadeTransitionConfig())
         overridePendingTransition(0, 0)
-        finish()
+        if (restartTarget == RestartTarget.SYSTEM_SEARCH) finishAndRemoveTask() else finish()
         killProcess()
     }
 
@@ -57,6 +59,7 @@ class FireActivity : AppCompatActivity() {
         private const val KEY_NOTIFY_DATA_CLEARED = "KEY_NOTIFY_DATA_CLEARED"
         private const val KEY_DELETED_TAB_COUNT = "KEY_DELETED_TAB_COUNT"
         private const val KEY_QUERY = "KEY_QUERY"
+        private const val KEY_RESTART_TARGET = "KEY_RESTART_TARGET"
 
         fun triggerRestart(
             context: Context,
@@ -64,8 +67,9 @@ class FireActivity : AppCompatActivity() {
             enableTransitionAnimation: Boolean = true,
             deletedTabCount: Int = 0,
             query: String? = null,
+            restartTarget: RestartTarget = RestartTarget.BROWSER,
         ) {
-            val intent = fireActivityIntent(context, notifyDataCleared, deletedTabCount, query)
+            val intent = fireActivityIntent(context, notifyDataCleared, deletedTabCount, query, restartTarget)
 
             val transitionAnimationConfig = if (enableTransitionAnimation) {
                 context.fadeTransitionConfig()
@@ -93,12 +97,14 @@ class FireActivity : AppCompatActivity() {
             notifyDataCleared: Boolean,
             deletedTabCount: Int,
             query: String? = null,
+            restartTarget: RestartTarget = RestartTarget.BROWSER,
         ): Intent {
             return Intent(context, FireActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 putExtra(KEY_NOTIFY_DATA_CLEARED, notifyDataCleared)
                 putExtra(KEY_DELETED_TAB_COUNT, deletedTabCount)
                 putExtra(KEY_QUERY, query)
+                putExtra(KEY_RESTART_TARGET, restartTarget.name)
             }
         }
 
@@ -107,7 +113,11 @@ class FireActivity : AppCompatActivity() {
             notifyDataCleared: Boolean = false,
             deletedTabCount: Int = 0,
             query: String? = null,
+            restartTarget: RestartTarget = RestartTarget.BROWSER,
         ): Intent {
+            if (restartTarget == RestartTarget.SYSTEM_SEARCH) {
+                return Intent(context, SystemSearchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            }
             val intent = BrowserActivity.intent(
                 context,
                 launchSource = FireRestart,

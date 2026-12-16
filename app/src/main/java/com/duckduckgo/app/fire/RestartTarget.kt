@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2024 DuckDuckGo
+ * Copyright (c) 2026 DuckDuckGo
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,11 +14,9 @@
  * limitations under the License.
  */
 
-package com.duckduckgo.site.permissions.impl.ui
+package com.duckduckgo.app.fire
 
-import com.duckduckgo.navigation.api.GlobalActivityStarter.ActivityParams
-
-/**
- * Use this model to launch the Site Permissions
- */
-object SitePermissionScreenNoParams : ActivityParams
+enum class RestartTarget {
+    BROWSER,
+    SYSTEM_SEARCH,
+}

@@ -19,8 +19,6 @@ package com.duckduckgo.duckchat.impl.nativeinput.footer.usagewarnings
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.utils.DispatcherProvider
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin
-import com.duckduckgo.common.utils.plugins.pixel.PixelParamRemovalPlugin.PixelParameter
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.impl.nativeinput.footer.usagewarnings.UsageWarningExposureKind.APPROACHING
 import com.duckduckgo.duckchat.impl.nativeinput.footer.usagewarnings.UsageWarningExposureKind.HIGH_USAGE_MODEL_NOTICE
@@ -45,7 +43,6 @@ import com.duckduckgo.duckchat.impl.nativeinput.footer.usagewarnings.UsageWarnin
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelParameters
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.ContributesIntoSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -140,15 +137,4 @@ class RealUsageWarningPixelSender @Inject constructor(
             pixel.fire(name.daily, parameters = parameters, type = Pixel.PixelType.Daily())
         }
     }
-}
-
-@ContributesIntoSet(AppScope::class)
-class UsageWarningPixelParamRemovalPlugin @Inject constructor() : PixelParamRemovalPlugin {
-    override fun names(): List<Pair<String, Set<PixelParameter>>> =
-        UsageWarningPixelName.entries.flatMap { name ->
-            listOf(
-                name.count.pixelName to PixelParameter.removeAtb(),
-                name.daily.pixelName to PixelParameter.removeAtb(),
-            )
-        }
 }

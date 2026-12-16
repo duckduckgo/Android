@@ -29,7 +29,7 @@ import dev.zacsweers.metro.binding
 object AttributedMetricPixelRemovalInterceptor : PixelParamRemovalPlugin {
     override fun names(): List<Pair<String, Set<PixelParameter>>> {
         return listOf(
-            ATTRIBUTED_METRICS_PIXEL_PREFIX to PixelParameter.removeAll(),
+            ATTRIBUTED_METRICS_PIXEL_PREFIX to PixelParameter.removeVersion(),
         )
     }
 

@@ -32,7 +32,7 @@ class UserAllowListSeederPluginTest {
 
     private val dao: UserAllowListDao = mock()
     private val repository: UserAllowListRepository = mock()
-    private val plugin = UserAllowListSeederPlugin(repository, dao)
+    private val plugin = UserAllowListSeederPlugin(repository, dao, mock())
 
     @Test
     fun whenDbAlreadyContainsDomainAndMirrorIsStaleEmptyThenClearingEmptyRequestClearsDb() = runTest {

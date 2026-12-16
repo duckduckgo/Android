@@ -18,13 +18,9 @@ package com.duckduckgo.site.permissions.impl.ui.sitepermissions
 
 import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
-import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
-import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.site.permissions.impl.R
 import com.duckduckgo.site.permissions.impl.SitePermissionsRepository
-import com.duckduckgo.site.permissions.impl.feature.SitePermissionsDialogRedesignFeature
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.PermissionsPerWebsiteViewModel
-import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.PermissionsPerWebsiteViewModel.Command.GoBackToSitePermissions
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.PermissionsPerWebsiteViewModel.Command.ShowPermissionSettingSelectionDialog
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.WebsitePermissionSetting
 import com.duckduckgo.site.permissions.impl.ui.permissionsperwebsite.WebsitePermissionSettingOption
@@ -48,12 +44,8 @@ class PermissionsPerWebsiteViewModelTest {
 
     private val mockSitePermissionsRepository: SitePermissionsRepository = mock()
 
-    private val sitePermissionsDialogRedesignFeature = FakeFeatureToggleFactory.create(SitePermissionsDialogRedesignFeature::class.java)
-
     private val viewModel = PermissionsPerWebsiteViewModel(
         sitePermissionsRepository = mockSitePermissionsRepository,
-        sitePermissionsDialogRedesignFeature = sitePermissionsDialogRedesignFeature,
-        dispatcherProvider = coroutineRule.testDispatcherProvider,
     )
 
     private val domain = "domain.com"
@@ -72,8 +64,7 @@ class PermissionsPerWebsiteViewModelTest {
     }
 
     @Test
-    fun whenExplicitPermissionsOnlyThenOnlyPermissionsWithASettingAreShown() = runTest {
-        sitePermissionsDialogRedesignFeature.explicitPermissionsOnly().setRawStoredState(Toggle.State(true))
+    fun whenPermissionsAreUnsetThenOnlyExplicitPermissionsAreShown() = runTest {
         loadAskForPermissionsPrefs()
         loadWebsitePermissionsSettings(
             cameraSetting = SitePermissionAskSettingType.ALLOW_ALWAYS.name,
@@ -87,18 +78,6 @@ class PermissionsPerWebsiteViewModelTest {
         viewModel.viewState.test {
             val permissions = awaitItem().websitePermissions
             assertEquals(listOf(R.string.sitePermissionsSettingsCamera, R.string.sitePermissionsSettingsMicrophone), permissions.map { it.title })
-        }
-    }
-
-    @Test
-    fun whenNotExplicitPermissionsOnlyThenUnsetPermissionsAreShownAsAsk() = runTest {
-        loadAskForPermissionsPrefs()
-        loadWebsitePermissionsSettings(locationSetting = null)
-
-        viewModel.websitePermissionSettings(domain)
-
-        viewModel.viewState.test {
-            assertEquals(ASK, awaitItem().websitePermissions[0].setting)
         }
     }
 
@@ -230,30 +209,6 @@ class PermissionsPerWebsiteViewModelTest {
         viewModel.onPermissionSettingSelected(websitePermissionSetting, domain)
 
         verify(mockSitePermissionsRepository).savePermission(sitePermissionSetting)
-    }
-
-    @Test
-    fun whenWebsitePermissionsAreRemovedThenDeleteFromDB() = runTest {
-        loadAskForPermissionsPrefs()
-        loadWebsitePermissionsSettings()
-
-        viewModel.websitePermissionSettings(domain)
-        viewModel.removeWebsitePermissionsSettings(domain)
-
-        verify(mockSitePermissionsRepository).deletePermissionsForSite(domain)
-    }
-
-    @Test
-    fun whenWebsitePermissionsAreRemovedThenNavigateBackToSitePermissionsScreen() = runTest {
-        loadAskForPermissionsPrefs()
-        loadWebsitePermissionsSettings()
-
-        viewModel.websitePermissionSettings(domain)
-        viewModel.removeWebsitePermissionsSettings(domain)
-
-        viewModel.commands.test {
-            assertTrue(awaitItem() is GoBackToSitePermissions)
-        }
     }
 
     private fun loadAskForPermissionsPrefs(

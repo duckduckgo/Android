@@ -1,0 +1,23 @@
+{
+    "m_navigation": {
+        "description": "Fired, sampled at 2%, when a main-frame website navigation starts (WebViewClient.onPageStarted), excluding about:blank and app-scheme URLs handed off to other apps. Same-document navigations don't reach onPageStarted, so they aren't counted. The Android counterpart of iOS's navigation pixel and macOS's m_mac_navigation, which is not sampled.",
+        "owners": ["THISISDINOSAUR"],
+        "triggers": ["page_load"],
+        "suffixes": [
+            {
+                "description": "Sampling percentage",
+                "enum": ["sample2"]
+            },
+            "form_factor"
+        ],
+        "parameters": [
+            "appVersion",
+            {
+                "key": "kind",
+                "type": "string",
+                "enum": ["regular"],
+                "description": "The type of navigation. Android only reports regular (full-page) navigations; macOS also sends client (same-document) navigations."
+            }
+        ]
+    }
+}

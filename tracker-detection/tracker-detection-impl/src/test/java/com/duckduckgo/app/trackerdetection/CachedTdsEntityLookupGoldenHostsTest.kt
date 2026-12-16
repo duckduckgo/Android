@@ -32,7 +32,7 @@ import org.mockito.kotlin.whenever
 import java.util.concurrent.Callable
 
 @RunWith(AndroidJUnit4::class)
-class CachedTdsEntityLookupParityTest {
+class CachedTdsEntityLookupGoldenHostsTest {
 
     private val entities = listOf(
         TdsEntity(name = "Acme", displayName = "Acme", prevalence = 0.5),
@@ -44,64 +44,59 @@ class CachedTdsEntityLookupParityTest {
         TdsDomainEntity(domain = "deep.beta.com", entityName = "Beta"),
     )
 
-    private val entitiesByName: Map<String, TdsEntity> = entities.associateBy { it.name }
-    private val domainsByName: Map<String, TdsDomainEntity> = domainEntities.associateBy { it.domain }
-
     private val entityDao: TdsEntityDao = mock<TdsEntityDao>().also { dao ->
         whenever(dao.getAll()).thenReturn(entities)
-        whenever(dao.get(any())).thenAnswer { invocation -> entitiesByName[invocation.getArgument<String>(0)] }
     }
 
     private val domainEntityDao: TdsDomainEntityDao = mock<TdsDomainEntityDao>().also { dao ->
         whenever(dao.getAll()).thenReturn(domainEntities)
-        whenever(dao.get(any())).thenAnswer { invocation -> domainsByName[invocation.getArgument<String>(0)] }
     }
 
-    private val legacy = TdsEntityLookup(entityDao, domainEntityDao)
     private val database: TrackerDetectionDatabase = mock<TrackerDetectionDatabase>().also { db ->
         whenever(db.tdsEntityDao()).thenReturn(entityDao)
         whenever(db.tdsDomainEntityDao()).thenReturn(domainEntityDao)
         whenever(db.runInTransaction(any<Callable<Any?>>())).thenAnswer { it.getArgument<Callable<Any?>>(0).call() }
     }
 
-    private val cached = CachedTdsEntityLookup(database).also { it.refresh() }
+    private val testee = CachedTdsEntityLookup(database).also { it.refresh() }
 
-    private val goldenHosts = listOf(
-        "http://tracker.com",
-        "http://www.tracker.com",
-        "http://api.tracker.com",
-        "http://a.b.c.tracker.com",
-        "http://deep.beta.com",
-        "http://x.deep.beta.com",
-        "http://unknown.com",
-        "http://nested.unknown.com",
-        "http://localhost",
+    // Recorded from the earlier DB-walking lookup. Never regenerate these from this class's own output.
+    private val expectedEntityByUrl = mapOf(
+        "http://tracker.com" to "Acme",
+        "http://www.tracker.com" to "Acme",
+        "http://api.tracker.com" to "Acme",
+        "http://a.b.c.tracker.com" to "Acme",
+        "http://deep.beta.com" to "Beta",
+        "http://x.deep.beta.com" to "Beta",
+        "http://unknown.com" to null,
+        "http://nested.unknown.com" to null,
+        "http://localhost" to null,
+    )
+
+    private val expectedEntityByName = mapOf(
+        "Acme" to "Acme",
+        "Beta" to "Beta",
+        "Unknown" to null,
     )
 
     @Test
-    fun stringOverloadParity() {
-        for (url in goldenHosts) {
-            val expected = legacy.entityForUrl(url)
-            val actual = cached.entityForUrl(url)
-            assertEquals("string parity for $url", expected?.name, actual?.name)
+    fun whenEntityForStringUrlThenMatchesRecordedEntity() {
+        for ((url, expected) in expectedEntityByUrl) {
+            assertEquals("string lookup for $url", expected, testee.entityForUrl(url)?.name)
         }
     }
 
     @Test
-    fun uriOverloadParity() {
-        for (url in goldenHosts) {
-            val expected = legacy.entityForUrl(url.toUri())
-            val actual = cached.entityForUrl(url.toUri())
-            assertEquals("uri parity for $url", expected?.name, actual?.name)
+    fun whenEntityForUriThenMatchesRecordedEntity() {
+        for ((url, expected) in expectedEntityByUrl) {
+            assertEquals("uri lookup for $url", expected, testee.entityForUrl(url.toUri())?.name)
         }
     }
 
     @Test
-    fun entityForNameParity() {
-        for (name in listOf("Acme", "Beta", "Unknown")) {
-            val expected = legacy.entityForName(name)
-            val actual = cached.entityForName(name)
-            assertEquals("name parity for $name", expected?.name, actual?.name)
+    fun whenEntityForNameThenMatchesRecordedEntity() {
+        for ((name, expected) in expectedEntityByName) {
+            assertEquals("name lookup for $name", expected, testee.entityForName(name)?.name)
         }
     }
 }

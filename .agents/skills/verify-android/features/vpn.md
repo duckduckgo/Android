@@ -51,10 +51,10 @@ Debugging is not needed for this scenario.
   `$V tap desc:VPN`. `$V assert where NetworkProtectionManagementActivity` confirms the destination.
 - **VPN-only notification.** Connect the subscription VPN with App Tracking Protection off, then go back to
   Settings. Use `adb -s <serial> shell cmd statusbar expand-notifications`, locate **DuckDuckGo VPN** or its
-  **VPN is connected** body with `android layout --device <serial> --flat`, and tap its centre with
+  **VPN is connected** body with `$V android layout --device <serial> --flat`, and tap its centre with
   `adb -s <serial> shell input tap <x> <y>`. `$V assert where NetworkProtectionManagementActivity` confirms the tap.
 - **Quick Settings tile.** With VPN consent already granted, use `adb -s <serial> shell cmd statusbar expand-settings`.
-  Swipe horizontally to the **DuckDuckGo VPN** tile if needed. Find it with `android layout --device <serial> --flat`
+  Swipe horizontally to the **DuckDuckGo VPN** tile if needed. Find it with `$V android layout --device <serial> --flat`
   and tap its centre with `adb -s <serial> shell input tap <x> <y>`. Collapse the shade. Settings should show VPN
   **On** and `steps.vpn_up(android)` should be true. Tap it again and verify **Off** and no app-owned VPN network.
   The proof can add a temporary tile as emulator setup and removes it afterward if it added it.
