@@ -51,6 +51,22 @@
             }
         ]
     },
+    "m_tab_manager_blank_tab_outcome": {
+        "description": "After the user taps a blank New Tab in the tab switcher, reports what they did first on that tab: submitted a search, a URL or a Duck.ai prompt, opened a favorite, or left without input",
+        "owners": ["malmstein"],
+        "triggers": ["user_interaction"],
+        "suffixes": ["form_factor"],
+        "parameters": [
+            "appVersion",
+            "browserMode",
+            {
+                "key": "outcome",
+                "type": "string",
+                "description": "First action on the blank tab. duck_ai covers a submitted prompt or a selected chat. left covers opening the tab switcher, pressing back, or closing the app",
+                "enum": ["search", "url", "duck_ai", "favorite", "left"]
+            }
+        ]
+    },
     "m_tab_manager_close_ai_tab": {
         "description": "User closes a single Duck.ai tab from the tab switcher via the close button or swipe; tracks AI tab lifecycle. Mirrors the iOS pixel of the same name",
         "owners": ["karlenDimla"],
