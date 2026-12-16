@@ -43,11 +43,9 @@ class FeatureFlagQuackActionsTest {
 
     private val flags = FeatureFlags(
         lazyOf(
-            setOf(
-                object : FeatureTogglesInventory {
-                    override suspend fun getAll(): List<Toggle> = listOf(feature.self(), feature.fooFeature())
-                },
-            ),
+            object : FeatureTogglesInventory {
+                override suspend fun getAll(): List<Toggle> = listOf(feature.self(), feature.fooFeature())
+            },
         ),
     )
 

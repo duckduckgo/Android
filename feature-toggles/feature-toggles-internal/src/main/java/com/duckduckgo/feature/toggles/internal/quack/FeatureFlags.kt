@@ -25,10 +25,10 @@ import javax.inject.Inject
 
 @SingleIn(AppScope::class)
 class FeatureFlags @Inject constructor(
-    private val inventories: Lazy<Set<FeatureTogglesInventory>>,
+    private val inventory: Lazy<FeatureTogglesInventory>,
 ) {
     private val toggles: Map<String, Toggle> by lazy {
-        runBlocking { inventories.value.flatMap { it.getAll() } }.associateBy { it.flagName() }
+        runBlocking { inventory.value.getAll() }.associateBy { it.flagName() }
     }
 
     val names: List<String> by lazy { toggles.keys.sorted() }
