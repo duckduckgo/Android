@@ -395,7 +395,6 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         }
     }
 
-    // Excludes the notification setting. Responses stay tracked while it is off, so turning it on still notifies for one already away.
     private suspend fun isTrackingEnabled(): Boolean =
         userSettings.isAvailable() && duckChatFeatureRepository.isAIChatHistoryEnabled()
 

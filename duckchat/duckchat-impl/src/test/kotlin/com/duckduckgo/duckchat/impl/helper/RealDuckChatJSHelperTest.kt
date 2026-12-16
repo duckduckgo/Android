@@ -3976,36 +3976,20 @@ class RealDuckChatJSHelperTest {
 
     // --- Response notifications ---
 
-    private suspend fun supportsResponseNotifications(mode: Mode = Mode.FULL, browserMode: BrowserMode = BrowserMode.REGULAR): Boolean =
+    private suspend fun supportsResponseNotifications(): Boolean =
         testee.processJsCallbackMessage(
             "aiChat",
             "getAIChatNativeConfigValues",
             "123",
             null,
-            mode = mode,
             pageContext = viewModel.updatedPageContext,
-            browserMode = browserMode,
         )!!.params.getBoolean("supportsResponseNotifications")
 
     @Test
-    fun whenResponseNotificationsAvailableInRegularFullModeThenSupported() = runTest {
+    fun whenResponseNotificationsAvailableThenSupported() = runTest {
         whenever(mockResponseNotificationsUserSettings.isAvailable()).thenReturn(true)
 
         assertTrue(supportsResponseNotifications())
-    }
-
-    @Test
-    fun whenResponseNotificationsAvailableInFireModeThenNotSupported() = runTest {
-        whenever(mockResponseNotificationsUserSettings.isAvailable()).thenReturn(true)
-
-        assertFalse(supportsResponseNotifications(browserMode = BrowserMode.FIRE))
-    }
-
-    @Test
-    fun whenResponseNotificationsAvailableInContextualModeThenNotSupported() = runTest {
-        whenever(mockResponseNotificationsUserSettings.isAvailable()).thenReturn(true)
-
-        assertFalse(supportsResponseNotifications(mode = Mode.CONTEXTUAL))
     }
 
     @Test
@@ -4056,21 +4040,6 @@ class RealDuckChatJSHelperTest {
 
         assertEquals("""{"enabled":false}""", result!!.params.toString())
         verify(mockResponseNotificationsUserSettings).setEnabled(false)
-    }
-
-    @Test
-    fun whenSetResponseNotificationsFromAFireTabThenRepliesWithTheCurrentValueAndChangesNothing() = runTest {
-        val result = testee.processJsCallbackMessage(
-            "aiChat",
-            "setResponseNotificationsEnabled",
-            "123",
-            JSONObject("""{"enabled":true}"""),
-            pageContext = "",
-            browserMode = BrowserMode.FIRE,
-        )
-
-        assertEquals("""{"enabled":false}""", result!!.params.toString())
-        verify(mockResponseNotificationsUserSettings, never()).setEnabled(any())
     }
 
     @Test

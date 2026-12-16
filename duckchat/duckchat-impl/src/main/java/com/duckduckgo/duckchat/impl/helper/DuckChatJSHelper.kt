@@ -338,9 +338,7 @@ class RealDuckChatJSHelper @Inject constructor(
             // The reply stays open while the permission flow runs, which may include a visit to system settings.
             METHOD_SET_RESPONSE_NOTIFICATIONS_ENABLED ->
                 id?.let {
-                    // Only a page that was offered the setting may change it.
-                    val requested = (data?.opt(RESPONSE_NOTIFICATIONS_ENABLED) as? Boolean)
-                        ?.takeIf { mode == Mode.FULL && browserMode == BrowserMode.REGULAR }
+                    val requested = data?.opt(RESPONSE_NOTIFICATIONS_ENABLED) as? Boolean
                     val enabled = requested?.let { responseNotificationsUserSettings.setEnabled(it) }
                         ?: responseNotificationsUserSettings.isEnabled()
                     responseNotificationsReply(featureName, method, it, enabled)
@@ -613,9 +611,7 @@ class RealDuckChatJSHelper @Inject constructor(
             usageWarnings to defaultModelSetting
         }
         val supportsHomePageChatSuggestions = supportsHomePageChatSuggestions(browserMode)
-        val supportsResponseNotifications = mode == Mode.FULL &&
-            browserMode == BrowserMode.REGULAR &&
-            responseNotificationsUserSettings.isAvailable()
+        val supportsResponseNotifications = responseNotificationsUserSettings.isAvailable()
         val jsonPayload =
             JSONObject().apply {
                 put(PLATFORM, ANDROID)
