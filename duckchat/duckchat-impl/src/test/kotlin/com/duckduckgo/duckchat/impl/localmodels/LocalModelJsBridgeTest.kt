@@ -574,6 +574,8 @@ class LocalModelJsBridgeTest {
             }
         }
 
+        override fun refresh() = Unit
+
         override fun setUp() {
             setUpCalls++
         }

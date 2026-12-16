@@ -182,7 +182,8 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     fun onSummarizeSubmitted(prompt: NativeInputPrompt) {
         fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
-        submit(prompt.copy(localTask = LOCAL_TASK_SUMMARIZE), carriesTermsConsent = false)
+        val localTask = LOCAL_TASK_SUMMARIZE.takeIf { duckChatFeature.localModels().isEnabled() }
+        submit(prompt.copy(localTask = localTask), carriesTermsConsent = false)
     }
 
     fun onPromptSubmitted(prompt: NativeInputPrompt, voice: Boolean = false) {

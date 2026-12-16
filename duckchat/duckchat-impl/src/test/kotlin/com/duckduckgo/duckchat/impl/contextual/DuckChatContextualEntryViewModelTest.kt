@@ -285,7 +285,8 @@ class DuckChatContextualEntryViewModelTest {
     }
 
     @Test
-    fun whenSummarizeSubmittedThenPromptCarriesSummarizeLocalTask() = runTest {
+    fun whenSummarizeSubmittedWithLocalModelsOnThenPromptCarriesSummarizeLocalTask() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
         viewModel.start("tab-1")
 
         viewModel.commands.test {
@@ -296,6 +297,21 @@ class DuckChatContextualEntryViewModelTest {
         val captor = argumentCaptor<ContextualEntryPrompt>()
         verify(store).store(captor.capture())
         assertEquals("summarize", captor.firstValue.prompt.localTask)
+    }
+
+    @Test
+    fun whenSummarizeSubmittedWithLocalModelsOffThenNoLocalTask() = runTest {
+        duckChatFeature.localModels().setRawStoredState(Toggle.State(enable = false))
+        viewModel.start("tab-1")
+
+        viewModel.commands.test {
+            viewModel.onSummarizeSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertNull(captor.firstValue.prompt.localTask)
     }
 
     @Test
