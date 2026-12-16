@@ -45,16 +45,16 @@ interface ResponseReadyNotificationsUserSettings {
      */
     val enabled: StateFlow<Boolean>
 
-    /** Whether the setting can be offered at all. Chat History is not part of it. With history off, the setting shows as disabled. */
+    /** Whether the setting can be offered. It doesn't check Chat History. With history off, the setting shows as disabled. */
     suspend fun isAvailable(): Boolean
 
     /** True only when the user turned it on and the app can post notifications. */
     suspend fun isEnabled(): Boolean
 
     /**
-     * Turning it on asks for what notifications need when the app can't post them yet, and stores it only if the app can post them
-     * afterwards. Returns only once that flow ended, which may be after the user came back from system settings. Turning it off also
-     * removes posted response-ready notifications. Returns the resulting [isEnabled].
+     * Turning the setting on runs the permission flow when the app can't post notifications yet. It stores the setting as on only if
+     * the app can post afterwards. It returns when that flow ends, which may be after the user comes back from system settings.
+     * Turning the setting off also removes posted response-ready notifications. Returns the resulting [isEnabled].
      */
     suspend fun setEnabled(enabled: Boolean): Boolean
 }
@@ -112,7 +112,7 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
             if (writes.get() == write) duckChatFeatureRepository.setResponseNotificationsUserEnabled(permission.canPost())
         } else {
             duckChatFeatureRepository.setResponseNotificationsUserEnabled(false)
-            // Stored before cancelling, so the tracker posts nothing after the cancel.
+            // Set before cancelling, so the tracker posts nothing after the cancel.
             _enabled.value = false
             runCatching { notifier.cancelAll(browserMode = null) }
         }

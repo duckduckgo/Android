@@ -144,7 +144,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         }
 
     private fun observeResponseNotifications() =
-        // Duck.ai being turned on or off is part of the setting's availability, so it re-reads it.
+        // Turning Duck.ai on or off changes whether the setting is available, so availability is read again on each change.
         combine(
             duckChat.observeEnableDuckChatUserSetting(),
             duckChatFeatureRepository.observeAIChatHistoryEnabled(),

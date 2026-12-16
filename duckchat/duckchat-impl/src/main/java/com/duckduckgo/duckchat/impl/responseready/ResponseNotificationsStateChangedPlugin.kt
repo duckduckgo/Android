@@ -26,7 +26,7 @@ import javax.inject.Inject
 
 /**
  * Tells a resumed page the current notification setting, so a Duck.ai settings page shows a change made on the native screen or in
- * system settings. It goes to every resumed tab, since the payload is one boolean.
+ * system settings. The event goes to every resumed tab, because the payload is one boolean.
  */
 @ContributesIntoSet(AppScope::class)
 class ResponseNotificationsStateChangedPlugin @Inject constructor(

@@ -198,7 +198,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         }
     }
 
-    // Responses stay tracked while the setting is off, so turning it on while one is away still notifies about it.
+    // Responses stay tracked while the setting is off, so a response the user left still notifies if the setting is turned on before it finishes.
     private fun onNotificationsSettingChanged() {
         for (response in responses) {
             when {
@@ -398,7 +398,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private suspend fun isTrackingEnabled(): Boolean =
         userSettings.isAvailable() && duckChatFeatureRepository.isAIChatHistoryEnabled()
 
-    // Reads the setting live, not from the change action, so a wait that finishes just after the user turned it off doesn't notify.
+    // Reads the current setting, not the change action, so a wait that finishes before the change action is handled doesn't notify.
     private fun notifies(response: TrackedPendingResponse): Boolean = response.canNotify && userSettings.enabled.value
 
     private fun canNotify(tabId: String, browserMode: BrowserMode): Boolean {

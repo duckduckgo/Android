@@ -34,7 +34,7 @@ import javax.inject.Inject
 
 /**
  * Asks for what response-ready notifications need: the permission prompt, or the system notification settings when Android won't
- * prompt. Has no UI of its own. Not a DuckDuckGoActivity, since that applies the app's opaque theme.
+ * prompt. It has no UI of its own. It isn't a DuckDuckGoActivity, because that class applies the app's opaque theme.
  */
 @InjectWith(ActivityScope::class)
 class ResponseNotificationsPermissionActivity : InjectableActivity() {

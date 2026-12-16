@@ -35,8 +35,9 @@ import javax.inject.Inject
 /** Whether the app can post response-ready notifications, and what to do when it can't. */
 interface ResponseReadyNotificationPermission {
     /**
-     * True when the POST_NOTIFICATIONS permission is granted (always below Android 13), app notifications are on and the
-     * response-ready channel is not turned off. A channel that doesn't exist yet counts as on, since the notifier creates it lazily.
+     * True when the POST_NOTIFICATIONS permission is granted, app notifications are on and the response-ready channel is not turned
+     * off. Below Android 13 the permission is always granted. A channel that doesn't exist yet counts as on, because the notifier
+     * creates it on first use.
      */
     suspend fun canPost(): Boolean
 
@@ -70,7 +71,7 @@ class ResponseReadyNotificationPermissionImpl @Inject constructor(
             hasPermission() -> Step.OPEN_SETTINGS
             shouldShowRationale -> Step.REQUEST_PERMISSION
             // Without a rationale, the prompt was never shown or is blocked after two refusals. Android does not tell them apart.
-            // Onboarding already asks, so blocked is likely, and system settings work in both cases.
+            // Onboarding already asks, so the prompt is likely blocked. System settings work in both cases.
             else -> Step.OPEN_SETTINGS
         }
     }

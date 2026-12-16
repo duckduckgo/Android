@@ -170,7 +170,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
 
     @Test
     fun `when turned on and the user allows notifications then stored on`() = runTest {
-        // Can't post before the flow, can after it.
+        // The app can't post before the flow and can after it.
         whenever(permission.canPost()).thenReturn(false, true)
 
         assertTrue(testee.setEnabled(true))
