@@ -381,7 +381,7 @@ class TabSwitcherViewModel @Inject constructor(
                 mapOf(Pixel.PixelParameter.BROWSER_MODE to browserMode) + tappedTabParams,
             )
             if (tappedTab is NormalTab && tappedTab.isNewTabPage) {
-                blankTabOutcomeTracker.onBlankTabSelected(browserMode)
+                blankTabOutcomeTracker.onBlankTabSelected(tabId, currentMode.value)
             }
         }
     }

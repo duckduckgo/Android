@@ -62,7 +62,7 @@
             {
                 "key": "outcome",
                 "type": "string",
-                "description": "First action on the blank tab. duck_ai covers a submitted prompt or a selected chat. left covers opening the tab switcher, pressing back, or closing the app",
+                "description": "First action on the blank tab. duck_ai covers a submitted prompt or a selected chat. left covers opening the tab switcher, moving to another tab (including closing or burning this one), switching browser mode, or closing the app",
                 "enum": ["search", "url", "duck_ai", "favorite", "left"]
             }
         ]

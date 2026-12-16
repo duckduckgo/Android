@@ -18,7 +18,16 @@ package com.duckduckgo.app.tabs.ui
 
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
+import com.duckduckgo.app.tabs.model.TabEntity
+import com.duckduckgo.app.tabs.model.TabRepository
+import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.browsermode.api.BrowserModeDataProvider
+import com.duckduckgo.browsermode.api.BrowserModeStateHolder
+import com.duckduckgo.common.test.CoroutineTestRule
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
@@ -26,12 +35,24 @@ import org.mockito.kotlin.verifyNoMoreInteractions
 
 class RealBlankTabOutcomeTrackerTest {
 
+    @get:Rule val coroutineRule = CoroutineTestRule()
+
     private val pixel: Pixel = mock()
-    private val testee = RealBlankTabOutcomeTracker(pixel)
+    private val regularSelectedTab = MutableStateFlow<TabEntity?>(TabEntity(WEB_TAB))
+    private val fireSelectedTab = MutableStateFlow<TabEntity?>(TabEntity(WEB_TAB))
+    private val modeFlow = MutableStateFlow(BrowserMode.REGULAR)
+    private val regularRepository: TabRepository = mock { on { flowSelectedTab } doReturn regularSelectedTab }
+    private val fireRepository: TabRepository = mock { on { flowSelectedTab } doReturn fireSelectedTab }
+    private val tabRepositoryProvider: BrowserModeDataProvider<TabRepository> = mock {
+        on { forMode(BrowserMode.REGULAR) } doReturn regularRepository
+        on { forMode(BrowserMode.FIRE) } doReturn fireRepository
+    }
+    private val browserModeStateHolder: BrowserModeStateHolder = mock { on { currentMode } doReturn modeFlow }
+    private val testee = RealBlankTabOutcomeTracker(pixel, tabRepositoryProvider, browserModeStateHolder, coroutineRule.testScope)
 
     @Test
-    fun whenSearchSubmittedAfterBlankTabSelectedThenSearchOutcomeSent() {
-        testee.onBlankTabSelected("regular")
+    fun whenSearchSubmittedOnTappedBlankTabThenSearchOutcomeSent() {
+        tapBlankTab()
 
         testee.onSearchSubmitted()
 
@@ -39,8 +60,8 @@ class RealBlankTabOutcomeTrackerTest {
     }
 
     @Test
-    fun whenUrlSubmittedAfterBlankTabSelectedThenUrlOutcomeSent() {
-        testee.onBlankTabSelected("regular")
+    fun whenUrlSubmittedOnTappedBlankTabThenUrlOutcomeSent() {
+        tapBlankTab()
 
         testee.onUrlSubmitted()
 
@@ -48,8 +69,9 @@ class RealBlankTabOutcomeTrackerTest {
     }
 
     @Test
-    fun whenAiPromptSubmittedAfterBlankTabSelectedThenDuckAiOutcomeSent() {
-        testee.onBlankTabSelected("fire")
+    fun whenAiPromptSubmittedOnTappedFireBlankTabThenDuckAiOutcomeSent() {
+        modeFlow.value = BrowserMode.FIRE
+        tapBlankTab(BrowserMode.FIRE, fireSelectedTab)
 
         testee.onAiPromptSubmitted(source = "native_input")
 
@@ -57,8 +79,8 @@ class RealBlankTabOutcomeTrackerTest {
     }
 
     @Test
-    fun whenChatSelectedAfterBlankTabSelectedThenDuckAiOutcomeSent() {
-        testee.onBlankTabSelected("regular")
+    fun whenChatSelectedOnTappedBlankTabThenDuckAiOutcomeSent() {
+        tapBlankTab()
 
         testee.onChatSelected()
 
@@ -66,8 +88,8 @@ class RealBlankTabOutcomeTrackerTest {
     }
 
     @Test
-    fun whenFavoriteSelectedAfterBlankTabSelectedThenFavoriteOutcomeSent() {
-        testee.onBlankTabSelected("regular")
+    fun whenFavoriteSelectedOnTappedBlankTabThenFavoriteOutcomeSent() {
+        tapBlankTab()
 
         testee.onFavoriteSelected()
 
@@ -75,8 +97,8 @@ class RealBlankTabOutcomeTrackerTest {
     }
 
     @Test
-    fun whenTabSwitcherOpenedAfterBlankTabSelectedThenLeftOutcomeSent() {
-        testee.onBlankTabSelected("regular")
+    fun whenTabSwitcherOpenedFromTappedBlankTabThenLeftOutcomeSent() {
+        tapBlankTab()
 
         testee.onTabSwitcherSelected()
 
@@ -84,30 +106,61 @@ class RealBlankTabOutcomeTrackerTest {
     }
 
     @Test
-    fun whenBackPressedAfterBlankTabSelectedThenLeftOutcomeSent() {
-        testee.onBlankTabSelected("regular")
+    fun whenAppClosedOnTappedBlankTabThenLeftOutcomeSent() {
+        tapBlankTab()
 
-        testee.onBackPressed()
+        testee.onClose()
 
         verifyOutcome(browserMode = "regular", outcome = "left")
     }
 
     @Test
-    fun whenAppClosedAfterBlankTabSelectedThenLeftOutcomeSent() {
-        testee.onBlankTabSelected("regular")
+    fun whenAnotherTabGetsSelectedThenLeftOutcomeSentAndLaterPromptIgnored() {
+        tapBlankTab()
 
-        testee.onClose()
+        regularSelectedTab.value = TabEntity(WEB_TAB)
+        testee.onAiPromptSubmitted(source = null)
 
         verifyOutcome(browserMode = "regular", outcome = "left")
+        verifyNoMoreInteractions(pixel)
+    }
+
+    @Test
+    fun whenBrowserModeSwitchesThenLeftOutcomeSent() {
+        tapBlankTab()
+
+        modeFlow.value = BrowserMode.FIRE
+
+        verifyOutcome(browserMode = "regular", outcome = "left")
+    }
+
+    @Test
+    fun whenBackPressedOnTappedBlankTabThenNothingSent() {
+        tapBlankTab()
+
+        testee.onBackPressed()
+
+        verifyNoInteractions(pixel)
+    }
+
+    @Test
+    fun whenTappedTabNotYetSelectedThenNoLeftOutcomeUntilItIs() {
+        testee.onBlankTabSelected(BLANK_TAB, BrowserMode.REGULAR)
+        verifyNoInteractions(pixel)
+
+        regularSelectedTab.value = TabEntity(BLANK_TAB)
+        testee.onSearchSubmitted()
+
+        verifyOutcome(browserMode = "regular", outcome = "search")
     }
 
     @Test
     fun whenOutcomeAlreadySentThenLaterInteractionsSendNothing() {
-        testee.onBlankTabSelected("regular")
-        testee.onSearchSubmitted()
+        tapBlankTab()
 
-        testee.onUrlSubmitted()
-        testee.onClose()
+        testee.onSearchSubmitted()
+        testee.onAiPromptSubmitted(source = null)
+        regularSelectedTab.value = TabEntity(WEB_TAB)
 
         verifyOutcome(browserMode = "regular", outcome = "search")
         verifyNoMoreInteractions(pixel)
@@ -121,6 +174,11 @@ class RealBlankTabOutcomeTrackerTest {
         verifyNoInteractions(pixel)
     }
 
+    private fun tapBlankTab(mode: BrowserMode = BrowserMode.REGULAR, selectedTab: MutableStateFlow<TabEntity?> = regularSelectedTab) {
+        testee.onBlankTabSelected(BLANK_TAB, mode)
+        selectedTab.value = TabEntity(BLANK_TAB)
+    }
+
     private fun verifyOutcome(browserMode: String, outcome: String) {
         verify(pixel).fire(
             AppPixelName.TAB_MANAGER_BLANK_TAB_OUTCOME,
@@ -129,5 +187,10 @@ class RealBlankTabOutcomeTrackerTest {
                 "outcome" to outcome,
             ),
         )
+    }
+
+    private companion object {
+        const val BLANK_TAB = "blank"
+        const val WEB_TAB = "web"
     }
 }

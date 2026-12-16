@@ -609,7 +609,7 @@ class TabSwitcherViewModelTest {
 
         testee.onTabSelected("blank")
 
-        verify(mockBlankTabOutcomeTracker).onBlankTabSelected("regular")
+        verify(mockBlankTabOutcomeTracker).onBlankTabSelected("blank", BrowserMode.REGULAR)
     }
 
     @Test
@@ -619,7 +619,7 @@ class TabSwitcherViewModelTest {
 
         testee.onTabSelected("web")
 
-        verify(mockBlankTabOutcomeTracker, never()).onBlankTabSelected(any())
+        verify(mockBlankTabOutcomeTracker, never()).onBlankTabSelected(any(), any())
     }
 
     private fun TestScope.prepareTabsForSwitchTabsPixel() {
