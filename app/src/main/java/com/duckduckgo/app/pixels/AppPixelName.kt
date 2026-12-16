@@ -538,4 +538,5 @@ enum class AppPixelName(override val pixelName: String) : Pixel.PixelName {
 
     WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT("m_work_manager_job_limit_exceeded_count"),
     WORK_MANAGER_JOB_LIMIT_EXCEEDED_DAILY("m_work_manager_job_limit_exceeded_daily"),
+    WORK_MANAGER_ORPHANED_JOBS_BY_WORKER("m_work_manager_orphaned_jobs_by_worker"),
 }

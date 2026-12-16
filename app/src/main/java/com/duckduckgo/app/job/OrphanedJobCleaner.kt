@@ -27,6 +27,7 @@ import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.di.ProcessName
 import com.duckduckgo.app.pixels.AppPixelName.WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT
 import com.duckduckgo.app.pixels.AppPixelName.WORK_MANAGER_JOB_LIMIT_EXCEEDED_DAILY
+import com.duckduckgo.app.pixels.AppPixelName.WORK_MANAGER_ORPHANED_JOBS_BY_WORKER
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.common.utils.DispatcherProvider
@@ -59,7 +60,7 @@ class OrphanedJobCleaner @Inject constructor(
                 cancelOrphans()
             } catch (e: Exception) {
                 logcat(WARN) { "Unable to scan WorkManager jobs: ${e.javaClass.simpleName}" }
-                Result(Scan.PENDING_JOBS_UNAVAILABLE, cancellations = 0)
+                Result(Scan.PENDING_JOBS_UNAVAILABLE, emptyMap())
             }
             logcat(WARN) {
                 "JobScheduler limit exceeded, cancellation requests=${result.cancellations.toBucket()}, scan=${result.scan}"
@@ -69,6 +70,7 @@ class OrphanedJobCleaner @Inject constructor(
             } catch (e: Exception) {
                 logcat(WARN) { "Unable to report orphaned jobs: ${e.javaClass.simpleName}" }
             }
+            reportByWorker(result)
         }
     }
 
@@ -76,7 +78,7 @@ class OrphanedJobCleaner @Inject constructor(
         val scheduler = context.getSystemService(JobScheduler::class.java)
         val jobs = workManagerJobs(scheduler)
         val workManager = WorkManager.getInstance(context)
-        var cancellations = 0
+        val cancellations = mutableMapOf<Group, Int>()
         var scan = Scan.OK
         for ((workSpecId, generations) in jobs.groupBy { it.workSpecId }) {
             val info = try {
@@ -86,12 +88,13 @@ class OrphanedJobCleaner @Inject constructor(
                 continue
             }
             for (job in generations) {
-                if (!job.isObsolete(info)) continue
+                val reason = job.obsoleteReason(info) ?: continue
                 try {
                     // Android may have reassigned the numeric ID while WorkManager was reading its database.
                     if (job.scheduler.getPendingJob(job.id)?.asWorkJob(job.scheduler) != job) continue
+                    val group = Group(info?.let { JobWorker.fromTags(it.tags) } ?: JobWorker.UNKNOWN, reason)
                     job.scheduler.cancel(job.id)
-                    cancellations++
+                    cancellations[group] = (cancellations[group] ?: 0) + 1
                 } catch (_: Exception) {
                     scan = Scan.PARTIAL
                 }
@@ -127,13 +130,41 @@ class OrphanedJobCleaner @Inject constructor(
         val params = mapOf(
             PARAM_ORPHANS to result.cancellations.toBucket(),
             PARAM_SCAN to result.scan.pixelValue,
-            PARAM_PROCESS_NAME to when (processName) {
-                "main", ":vpn", ":pir", ":autofill", ":fire", "ERROR" -> processName
-                else -> "UNKNOWN"
-            },
+            PARAM_PROCESS_NAME to processName.toPixelValue(),
         )
         pixel.value.fire(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT, params)
         pixel.value.fire(WORK_MANAGER_JOB_LIMIT_EXCEEDED_DAILY, params, type = Daily())
+    }
+
+    private fun reportByWorker(result: Result) {
+        val processValue = processName.toPixelValue()
+        for ((group, count) in result.cancellationsByGroup) {
+            try {
+                pixel.value.fire(
+                    WORK_MANAGER_ORPHANED_JOBS_BY_WORKER,
+                    mapOf(
+                        PARAM_WORKER to group.worker.pixelValue,
+                        PARAM_REASON to group.reason.pixelValue,
+                        PARAM_JOBS_IN_GROUP to count.toGroupBucket(),
+                        PARAM_PROCESS_NAME to processValue,
+                    ),
+                )
+            } catch (e: Exception) {
+                logcat(WARN) { "Unable to report orphaned jobs by worker: ${e.javaClass.simpleName}" }
+            }
+        }
+    }
+
+    private fun String.toPixelValue(): String = when (this) {
+        "main", ":vpn", ":pir", ":autofill", ":fire", "ERROR" -> this
+        else -> "UNKNOWN"
+    }
+
+    private fun Int.toGroupBucket(): String = when {
+        this == 1 -> "1"
+        this <= 5 -> "2_to_5"
+        this <= 20 -> "6_to_20"
+        else -> "over_20"
     }
 
     private fun Int.toBucket(): String = when {
@@ -149,12 +180,22 @@ class OrphanedJobCleaner @Inject constructor(
         val workSpecId: UUID,
         val generation: Int,
     ) {
-        fun isObsolete(info: WorkInfo?): Boolean {
-            if (info == null || info.state.isFinished) return true
+        fun obsoleteReason(info: WorkInfo?): Reason? = when {
+            info == null -> Reason.MISSING_WORK
+            info.state.isFinished -> Reason.FINISHED_WORK
             // An update can advance WorkInfo.generation while an older generation is still running.
-            return info.state == WorkInfo.State.ENQUEUED && generation < info.generation
+            info.state == WorkInfo.State.ENQUEUED && generation < info.generation -> Reason.SUPERSEDED_GENERATION
+            else -> null
         }
     }
+
+    private enum class Reason(val pixelValue: String) {
+        SUPERSEDED_GENERATION("superseded_generation"),
+        FINISHED_WORK("finished_work"),
+        MISSING_WORK("missing_work"),
+    }
+
+    private data class Group(val worker: JobWorker, val reason: Reason)
 
     private enum class Scan(val pixelValue: String) {
         OK("ok"),
@@ -162,13 +203,18 @@ class OrphanedJobCleaner @Inject constructor(
         PENDING_JOBS_UNAVAILABLE("pending_jobs_unavailable"),
     }
 
-    private data class Result(val scan: Scan, val cancellations: Int)
+    private data class Result(val scan: Scan, val cancellationsByGroup: Map<Group, Int>) {
+        val cancellations: Int = cancellationsByGroup.values.sum()
+    }
 
     private companion object {
         const val WORK_MANAGER_JOB_SERVICE = "androidx.work.impl.background.systemjob.SystemJobService"
         const val EXTRA_WORK_SPEC_ID = "EXTRA_WORK_SPEC_ID"
         const val EXTRA_WORK_SPEC_GENERATION = "EXTRA_WORK_SPEC_GENERATION"
         const val PARAM_ORPHANS = "orphaned_jobs"
+        const val PARAM_JOBS_IN_GROUP = "jobs_in_group"
+        const val PARAM_WORKER = "worker"
+        const val PARAM_REASON = "reason"
         const val PARAM_SCAN = "scan"
         const val PARAM_PROCESS_NAME = "process_name"
     }

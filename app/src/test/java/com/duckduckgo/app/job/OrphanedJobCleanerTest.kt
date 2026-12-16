@@ -32,6 +32,7 @@ import androidx.work.impl.background.systemjob.WorkManagerJobInfos
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.duckduckgo.app.pixels.AppPixelName.WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT
 import com.duckduckgo.app.pixels.AppPixelName.WORK_MANAGER_JOB_LIMIT_EXCEEDED_DAILY
+import com.duckduckgo.app.pixels.AppPixelName.WORK_MANAGER_ORPHANED_JOBS_BY_WORKER
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Daily
 import com.duckduckgo.common.test.CoroutineTestRule
@@ -42,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
@@ -400,6 +402,162 @@ class OrphanedJobCleanerTest {
         verify(scheduler, never()).cancel(any())
     }
 
+    @Test
+    fun whenOrphansBelongToDifferentWorkersAndReasonsThenOnePixelIsFiredPerGroup() {
+        val keptJob = scheduleJobFor(enqueueWork(tag = SYNC_WORKER))
+        repeat(2) { finishedWork(tag = SYNC_WORKER).also { scheduleJobFor(it) } }
+        val superseded = enqueueWork()
+        repeat(2) { updateWork(superseded) }
+        scheduleJobFor(superseded, generation = 0)
+        scheduleJobFor(superseded, generation = 2)
+        repeat(7) { scheduleJobFor(UUID.randomUUID()) }
+
+        testee.onJobLimitExceeded()
+
+        assertEquals(2, pendingJobIds().size)
+        assertEquals(true, keptJob in pendingJobIds())
+        verify(pixel).fire(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER, byWorker("sync_background", "finished_work", "2_to_5"))
+        verify(pixel).fire(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER, byWorker("other", "superseded_generation", "1"))
+        verify(pixel).fire(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER, byWorker("unknown", "missing_work", "6_to_20"))
+        verify(pixel, times(3)).fire(eq(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER), any(), any(), any())
+    }
+
+    @Test
+    fun whenFinishedWorkHasNoKnownWorkerTagThenWorkerIsReportedAsOther() {
+        scheduleJobFor(finishedWork())
+
+        testee.onJobLimitExceeded()
+
+        verify(pixel).fire(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER, byWorker("other", "finished_work", "1"))
+    }
+
+    @Test
+    fun whenWorkIsMissingThenWorkerIsReportedAsUnknown() {
+        scheduleJobFor(UUID.randomUUID())
+
+        testee.onJobLimitExceeded()
+
+        verify(pixel).fire(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER, byWorker("unknown", "missing_work", "1"))
+    }
+
+    @Test
+    fun whenGroupSizeCrossesBucketBoundariesThenItIsReportedInTheMatchingBucket() {
+        val expected = listOf(1 to "1", 2 to "2_to_5", 5 to "2_to_5", 6 to "6_to_20", 20 to "6_to_20", 21 to "over_20")
+
+        expected.forEach { (count, bucket) ->
+            clearInvocations(pixel)
+            repeat(count) { scheduleJobFor(UUID.randomUUID()) }
+            cleanerWith(jobScheduler).onJobLimitExceeded()
+
+            verify(pixel).fire(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER, byWorker("unknown", "missing_work", bucket))
+        }
+    }
+
+    @Test
+    fun whenNothingIsCancelledThenNoPixelIsFiredByWorker() {
+        scheduleJobFor(enqueueWork(tag = SYNC_WORKER))
+
+        testee.onJobLimitExceeded()
+
+        verify(pixel, never()).fire(eq(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER), any(), any(), any())
+    }
+
+    @Test
+    fun whenEarlierGenerationIsStillRunningThenItIsNotReportedByWorker() {
+        val id = UUID.randomUUID()
+        scheduleJobFor(id)
+        val info = WorkInfo(id, WorkInfo.State.RUNNING, setOf(SYNC_WORKER), generation = 1)
+        val future: ListenableFuture<WorkInfo?> = mock { on { get() } doReturn info }
+        WorkManagerImpl.setDelegate(mock { on { getWorkInfoById(id) } doReturn future })
+
+        testee.onJobLimitExceeded()
+
+        verify(pixel, never()).fire(eq(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER), any(), any(), any())
+    }
+
+    @Test
+    fun whenCancellationFailsThenTheJobIsNotReportedByWorker() {
+        val job = WorkManagerJobInfos.create(context, UUID.randomUUID().toString(), 1)
+        val scheduler: JobScheduler = mock {
+            on { allPendingJobs } doReturn listOf(job)
+            on { getPendingJob(1) } doReturn job
+            on { cancel(1) } doThrow SecurityException()
+        }
+
+        cleanerWith(scheduler).onJobLimitExceeded()
+
+        verify(pixel, never()).fire(eq(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER), any(), any(), any())
+    }
+
+    @Test
+    fun whenOverallPixelFailsThenTheWorkerPixelIsStillFired() {
+        whenever(pixel.fire(eq(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT), any(), any(), any())).thenThrow(IllegalStateException("boom"))
+        scheduleJobFor(UUID.randomUUID())
+
+        testee.onJobLimitExceeded()
+
+        verify(pixel).fire(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER, byWorker("unknown", "missing_work", "1"))
+    }
+
+    @Test
+    fun whenProcessIsOutsideTheAllowlistThenWorkerPixelReportsUnknownProcess() {
+        val cleaner = OrphanedJobCleaner(context, lazyOf(pixel), ":other", coroutineRule.testScope, coroutineRule.testDispatcherProvider)
+        scheduleJobFor(UUID.randomUUID())
+
+        cleaner.onJobLimitExceeded()
+
+        verify(pixel).fire(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER, byWorker("unknown", "missing_work", "1", process = "UNKNOWN"))
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun whenOrphansAreInWorkManagerNamespaceThenTheyAreReportedByWorkerAndReason() {
+        val id = enqueueWork(tag = SYNC_WORKER)
+        repeat(2) { updateWork(id) }
+        val superseded = WorkManagerJobInfos.create(context, id.toString(), 1, generation = 1)
+        val current = WorkManagerJobInfos.create(context, id.toString(), 2, generation = 2)
+        val missing = WorkManagerJobInfos.create(context, UUID.randomUUID().toString(), 3)
+        val namespaced: JobScheduler = mock {
+            on { getPendingJob(1) } doReturn superseded
+            on { getPendingJob(3) } doReturn missing
+        }
+        val scheduler: JobScheduler = mock {
+            on { pendingJobsInAllNamespaces } doReturn mapOf(WORK_MANAGER_NAMESPACE to listOf(superseded, current, missing))
+            on { forNamespace(WORK_MANAGER_NAMESPACE) } doReturn namespaced
+        }
+
+        cleanerWith(scheduler).onJobLimitExceeded()
+
+        verify(pixel).fire(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER, byWorker("other", "superseded_generation", "1"))
+        verify(pixel).fire(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER, byWorker("unknown", "missing_work", "1"))
+        verify(pixel, times(2)).fire(eq(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER), any(), any(), any())
+    }
+
+    @Test
+    fun whenOneWorkerPixelFailsThenTheRemainingGroupsAreStillFired() {
+        whenever(pixel.fire(eq(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER), eq(byWorker("other", "finished_work", "1")), any(), any()))
+            .thenThrow(IllegalStateException("boom"))
+        scheduleJobFor(finishedWork())
+        scheduleJobFor(UUID.randomUUID())
+
+        testee.onJobLimitExceeded()
+
+        verify(pixel).fire(WORK_MANAGER_ORPHANED_JOBS_BY_WORKER, byWorker("unknown", "missing_work", "1"))
+    }
+
+    private fun byWorker(worker: String, reason: String, bucket: String, process: String = "main") = mapOf(
+        "worker" to worker,
+        "reason" to reason,
+        "jobs_in_group" to bucket,
+        "process_name" to process,
+    )
+
+    private fun finishedWork(tag: String? = null): UUID {
+        val id = enqueueWork(tag)
+        workManager.cancelWorkById(id).result.get()
+        return id
+    }
+
     private fun cleanerWith(scheduler: JobScheduler): OrphanedJobCleaner {
         val context: Context = mock { on { packageName } doReturn this@OrphanedJobCleanerTest.context.packageName }
         whenever(context.getSystemService(JobScheduler::class.java)).thenReturn(scheduler)
@@ -411,8 +569,10 @@ class OrphanedJobCleanerTest {
         workManager.updateWork(update).get()
     }
 
-    private fun enqueueWork(): UUID {
-        val request = OneTimeWorkRequestBuilder<NoOpWorker>().setInitialDelay(1, TimeUnit.HOURS).build()
+    private fun enqueueWork(tag: String? = null): UUID {
+        val builder = OneTimeWorkRequestBuilder<NoOpWorker>().setInitialDelay(1, TimeUnit.HOURS)
+        if (tag != null) builder.addTag(tag)
+        val request = builder.build()
         workManager.enqueue(request).result.get()
         return request.id
     }
@@ -432,6 +592,7 @@ class OrphanedJobCleanerTest {
     private companion object {
         const val WORK_MANAGER_NAMESPACE = "androidx.work.systemjobscheduler"
         const val WORK_MANAGER_JOB_SERVICE = "androidx.work.impl.background.systemjob.SystemJobService"
+        const val SYNC_WORKER = "com.duckduckgo.sync.impl.triggers.SyncBackgroundWorker"
         val HOUR_MS = TimeUnit.HOURS.toMillis(1)
     }
 }
