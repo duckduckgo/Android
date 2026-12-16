@@ -28,7 +28,7 @@
         ]
     },
     "m_page_translation_translate_started": {
-        "description": "A translation starts: the user starts it using an installed pack or confirms its download, or a page the tab translated is loaded again by going back or forward and translated automatically.",
+        "description": "A translation starts: the user starts it using an installed pack or confirms its download, or a page the tab translated is loaded again and translated automatically.",
         "owners": ["0nko"],
         "triggers": ["user_interaction", "page_load"],
         "suffixes": ["daily_count_short", "form_factor"],
@@ -37,8 +37,8 @@
             {
                 "key": "entry",
                 "type": "string",
-                "description": "Where the translation starts: the banner, the menu, a retry, or going back or forward to a page the tab translated.",
-                "enum": ["banner", "menu", "retry", "back"]
+                "description": "Where the translation starts: the banner, the menu, a retry, or loading again a page the tab translated.",
+                "enum": ["banner", "menu", "retry", "revisit"]
             },
             {
                 "key": "pair",

@@ -22,7 +22,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.pagetranslation.impl.PageTranslationDeviceSupport
 import com.duckduckgo.pagetranslation.impl.translationFeature
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,12 +60,6 @@ class RealDocumentSamplerTest {
             DocumentSample(1732634400123.456, "Hola, \"mundo\""),
             parse("""{"timeOrigin":1732634400123.456,"text":"Hola, \"mundo\""}"""),
         )
-    }
-
-    @Test
-    fun readWhetherThePageWasLoadedByGoingBackOrForward() {
-        assertTrue(checkNotNull(parse("""{"timeOrigin":1,"navigationType":"back_forward"}""")).isBackForward)
-        assertFalse(checkNotNull(parse("""{"timeOrigin":1,"navigationType":"reload"}""")).isBackForward)
     }
 
     @Test

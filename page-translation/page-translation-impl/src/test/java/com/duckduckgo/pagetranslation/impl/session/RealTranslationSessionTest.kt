@@ -582,7 +582,7 @@ class RealTranslationSessionTest {
     fun skipTranslatingFromGoingBackWhenThePackWasDeleted() = runSessionTest {
         whenever(directories.getInstalledPairs()).thenReturn(emptySet())
 
-        session.translate(PAIR, TranslationEntry.BackNavigation)
+        session.translate(PAIR, TranslationEntry.Revisit)
         runCurrent()
 
         verify(downloadPrompt, never()).confirmDownload(PAIR)

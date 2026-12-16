@@ -42,7 +42,7 @@ interface TabTranslation {
 
     val unseenTranslation: StateFlow<Long?>
 
-    /** The current document's translation started from going back or forward to it, so the banner doesn't show it. */
+    /** The current document's translation started from loading again a page the tab translated, so the banner doesn't show it. */
     val isSilent: StateFlow<Boolean>
 
     @MainThread
@@ -76,11 +76,11 @@ interface TabTranslation {
      * its visible text. Report every document, whether or not translation is offered for it, because each one is paired with its
      * navigation's [onNavigationStarted]. Starts a session for it, ending the previous one, which detects its language to decide
      * the [offer]. A document reloaded by [showOriginal] isn't offered the banner. A document that was already reported is
-     * ignored, even after its session ended, so a page that may be translated is never extracted again. A document the tab
-     * went back or forward to, [isBackForward], is translated again into the pair its URL was last translated into in this tab.
+     * ignored, even after its session ended, so a page that may be translated is never extracted again. A document whose URL
+     * this tab translated before is translated again into the same pair, without the banner.
      */
     @MainThread
-    fun onDocumentLoaded(timeOrigin: Double, text: String, isBackForward: Boolean = false)
+    fun onDocumentLoaded(timeOrigin: Double, text: String)
 
     /**
      * The tab started a navigation. Each navigation reports exactly one, but it can arrive after its document was loaded, so one
@@ -201,7 +201,7 @@ class RealTabTranslation @Inject constructor(
         moveTo(replacement)
     }
 
-    override fun onDocumentLoaded(timeOrigin: Double, text: String, isBackForward: Boolean) {
+    override fun onDocumentLoaded(timeOrigin: Double, text: String) {
         if (!reportedTimeOrigins.add(timeOrigin)) return
 
         if (startsAwaitingDocument > 0) startsAwaitingDocument = 0 else expectedLateStarts++
@@ -213,7 +213,7 @@ class RealTabTranslation @Inject constructor(
         val url = attachedWebView.webView?.url
         val isReloaded = reload?.url != null && reload.url == url
         val active = createSession(timeOrigin, url)
-        if (isBackForward) active.restoredPair = url.withoutFragment()?.let { translatedUrls[it] }
+        active.restoredPair = url.withoutFragment()?.let { translatedUrls[it] }
         tabId?.let { if (declinedSites[it] != active.site) declinedSites[it] = null }
         moveTo(active)
         active.session.detect(text, content, isBannerSuppressed = isReloaded)
@@ -254,7 +254,7 @@ class RealTabTranslation @Inject constructor(
         active.failure = null
         active.isTranslationRequested = true
         active.pair = pair
-        _isSilent.value = entry == TranslationEntry.BackNavigation
+        _isSilent.value = entry == TranslationEntry.Revisit
         tabId?.let { declinedSites[it] = null }
         publishOffer()
         active.session.translate(pair, entry)
@@ -291,7 +291,7 @@ class RealTabTranslation @Inject constructor(
                     active.offer = it
                     val restored = active.restoredPair
                     if (restored != null && (it as? TranslationOffer.Translate)?.pair?.source == restored.source) {
-                        translate(restored, TranslationEntry.BackNavigation)
+                        translate(restored, TranslationEntry.Revisit)
                     } else {
                         publishOffer()
                     }

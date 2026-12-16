@@ -31,7 +31,7 @@ enum class TranslationEntry(val pixelValue: String) {
     Banner("banner"),
     Menu("menu"),
     Retry("retry"),
-    BackNavigation("back"),
+    Revisit("revisit"),
 }
 
 enum class Frequency { CountAndDaily, Daily, Standard, Unique }

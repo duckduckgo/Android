@@ -156,7 +156,7 @@ class RealTabTranslationTest {
         tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
         whenever(webView.url).thenReturn(OTHER_URL)
         tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(THIRD, SAMPLE, isBackForward = true)
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
 
         session.offer(BANNER_OFFER)
 
@@ -839,7 +839,7 @@ class RealTabTranslationTest {
         tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
         tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(THIRD, SAMPLE, isBackForward = true)
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
 
         session.offer(BANNER_OFFER)
 
@@ -857,7 +857,7 @@ class RealTabTranslationTest {
         tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
         whenever(webView.url).thenReturn(OTHER_URL)
         tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(THIRD, SAMPLE, isBackForward = true)
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
 
         session.offer(BANNER_OFFER)
 
@@ -873,7 +873,7 @@ class RealTabTranslationTest {
         tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
         tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(THIRD, SAMPLE, isBackForward = true)
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
 
         session.offer(BANNER_OFFER)
 
@@ -882,10 +882,25 @@ class RealTabTranslationTest {
     }
 
     @Test
-    fun openingATranslatedPageAgainWithoutGoingBackOffersIt() {
+    fun reloadingATranslatedPageTranslatesItAgainSilently() {
         tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
         session.offer(BANNER_OFFER)
         tabTranslation.translate(PAIR)
+        tabTranslation.onNavigationStarted()
+        tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
+
+        session.offer(BANNER_OFFER)
+
+        assertEquals(listOf(PAIR), session.translated)
+        assertTrue(tabTranslation.isSilent.value)
+    }
+
+    @Test
+    fun openingAnotherPageAfterTranslatingOffersIt() {
+        tabTranslation.onDocumentLoaded(FIRST, SAMPLE)
+        session.offer(BANNER_OFFER)
+        tabTranslation.translate(PAIR)
+        whenever(webView.url).thenReturn(OTHER_URL)
         tabTranslation.onNavigationStarted()
         tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
 
@@ -913,7 +928,7 @@ class RealTabTranslationTest {
         tabTranslation.onDocumentLoaded(SECOND, SAMPLE)
         whenever(webView.url).thenReturn("$URL#top")
         tabTranslation.onNavigationStarted()
-        tabTranslation.onDocumentLoaded(THIRD, SAMPLE, isBackForward = true)
+        tabTranslation.onDocumentLoaded(THIRD, SAMPLE)
     }
 
     private fun retryShownFor(error: TranslationError): () -> Unit {
