@@ -156,9 +156,10 @@ class RealDuckChatJSHelperTest {
     private val chatStateStore = ChatStateStore()
     private val mockResponseWaitWideEvent: DuckAiResponseWaitWideEvent = mock()
     private val mockPendingResponseTracker: DuckAiPendingResponseTracker = mock()
+    private val responseNotificationsEnabled = MutableStateFlow(false)
     private val mockResponseNotificationsUserSettings: ResponseReadyNotificationsUserSettings = mock {
         onBlocking { isAvailable() } doReturn false
-        onBlocking { refresh() } doReturn false
+        on { enabled } doReturn responseNotificationsEnabled
     }
 
     private val mockDuckDuckGoUrlDetector: DuckDuckGoUrlDetector = mock {
@@ -4001,7 +4002,7 @@ class RealDuckChatJSHelperTest {
 
     @Test
     fun whenGetResponseNotificationsStateThenRepliesWithEnabled() = runTest {
-        whenever(mockResponseNotificationsUserSettings.refresh()).thenReturn(true)
+        responseNotificationsEnabled.value = true
 
         val result = testee.processJsCallbackMessage("aiChat", "getResponseNotificationsState", "123", null, pageContext = "")
 
@@ -4042,7 +4043,7 @@ class RealDuckChatJSHelperTest {
 
     @Test
     fun whenSetResponseNotificationsWithoutABooleanThenRepliesWithTheCurrentValueAndChangesNothing() = runTest {
-        whenever(mockResponseNotificationsUserSettings.refresh()).thenReturn(true)
+        responseNotificationsEnabled.value = true
 
         val result = testee.processJsCallbackMessage(
             "aiChat",

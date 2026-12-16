@@ -48,7 +48,18 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     private val notifier: DuckAiResponseReadyNotifier = mock()
     private val permissionBroker: ResponseNotificationsPermissionBroker = mock()
 
-    private lateinit var testee: ResponseReadyNotificationsUserSettingsImpl
+    private val testee by lazy {
+        ResponseReadyNotificationsUserSettingsImpl(
+            duckChatFeature = lazy { feature },
+            duckChatFeatureRepository = repository.mock,
+            deviceSyncState = deviceSyncState,
+            permission = permission,
+            permissionBroker = permissionBroker,
+            notifier = notifier,
+            dispatchers = coroutineRule.testDispatcherProvider,
+            appCoroutineScope = coroutineRule.testScope,
+        )
+    }
 
     @Before
     fun setUp() = runTest {
@@ -60,16 +71,6 @@ class ResponseReadyNotificationsUserSettingsImplTest {
         feature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = true))
         whenever(deviceSyncState.isDuckChatSyncFeatureEnabled()).thenReturn(true)
         whenever(permission.canPost()).thenReturn(true)
-        testee = ResponseReadyNotificationsUserSettingsImpl(
-            duckChatFeature = lazy { feature },
-            duckChatFeatureRepository = repository.mock,
-            deviceSyncState = deviceSyncState,
-            permission = permission,
-            permissionBroker = permissionBroker,
-            notifier = notifier,
-            dispatchers = coroutineRule.testDispatcherProvider,
-            appCoroutineScope = coroutineRule.testScope,
-        )
     }
 
     // --- Availability ---
@@ -128,7 +129,6 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     fun `when stored on and can post then enabled`() = runTest {
         repository.userEnabled = true
 
-        assertTrue(testee.refresh())
         assertTrue(testee.enabled.value)
     }
 
@@ -137,20 +137,19 @@ class ResponseReadyNotificationsUserSettingsImplTest {
         repository.userEnabled = true
         whenever(permission.canPost()).thenReturn(false)
 
-        assertFalse(testee.refresh())
         assertFalse(testee.enabled.value)
     }
 
     @Test
     fun `when stored off and can post then not enabled`() = runTest {
-        assertFalse(testee.refresh())
+        assertFalse(testee.enabled.value)
     }
 
     @Test
-    fun `when the app opens then the cached value is refreshed`() = runTest {
+    fun `when the app opens then a change in system settings shows up`() = runTest {
         repository.userEnabled = true
         whenever(permission.canPost()).thenReturn(false)
-        testee.refresh()
+        assertFalse(testee.enabled.value)
         whenever(permission.canPost()).thenReturn(true)
 
         testee.onOpen(isFreshLaunch = false)
@@ -200,7 +199,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     @Test
     fun `when turned off then stored off and every notification is removed`() = runTest {
         repository.userEnabled = true
-        testee.refresh()
+        assertTrue(testee.enabled.value)
 
         testee.disable()
 

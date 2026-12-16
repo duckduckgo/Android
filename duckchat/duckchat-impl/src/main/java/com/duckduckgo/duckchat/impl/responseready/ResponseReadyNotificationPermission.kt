@@ -39,7 +39,7 @@ interface ResponseReadyNotificationPermission {
      * off. Below Android 13 the permission is always granted. A channel that doesn't exist yet counts as on, because the notifier
      * creates it on first use.
      */
-    suspend fun canPost(): Boolean
+    fun canPost(): Boolean
 
     /**
      * What to ask the user for so that [canPost] becomes true. [Ask.None] when it already is.
@@ -64,9 +64,7 @@ class ResponseReadyNotificationPermissionImpl @Inject constructor(
     private val dispatchers: DispatcherProvider,
 ) : ResponseReadyNotificationPermission {
 
-    override suspend fun canPost(): Boolean = withContext(dispatchers.io()) {
-        hasPermission() && notificationManager.areNotificationsEnabled() && !isChannelOff()
-    }
+    override fun canPost(): Boolean = hasPermission() && notificationManager.areNotificationsEnabled() && !isChannelOff()
 
     override suspend fun whatToAsk(shouldShowRationale: Boolean): Ask = withContext(dispatchers.io()) {
         when {

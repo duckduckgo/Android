@@ -1658,8 +1658,6 @@ class DuckChatSettingsViewModelTest {
 
         override suspend fun isAvailable(): Boolean = available
 
-        override suspend fun refresh(): Boolean = enabled.value
-
         override suspend fun tryEnable(): Boolean {
             tryEnableCalls++
             enabled.value = tryEnableResult

@@ -1309,7 +1309,6 @@ class DuckAiPendingResponseTrackerImplTest {
         override val enabled = MutableStateFlow(true)
 
         override suspend fun isAvailable(): Boolean = available
-        override suspend fun refresh(): Boolean = enabled.value
         override suspend fun tryEnable(): Boolean {
             enabled.value = true
             return true
