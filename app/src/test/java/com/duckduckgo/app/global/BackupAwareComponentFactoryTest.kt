@@ -56,7 +56,7 @@ class BackupAwareComponentFactoryTest {
 
     @Test
     fun whenAServiceNeedsInjectionThenObserversStartOnceEvenIfAnObserverNeedsInjection() {
-        val application = BackupAwareApplication()
+        val application = DuckDuckGoApplication()
         val injector = mock<AndroidInjector.Factory<*, *>>()
         application.injectorFactoryMap = mapOf(NotificationHandlerService::class to injector, ShortcutReceiver::class to injector)
         BackupAwareComponentFactory.startWhenNeeded {
@@ -83,7 +83,7 @@ class BackupAwareComponentFactoryTest {
     }
 
     @Test
-    @Config(sdk = [35])
+    @Config(sdk = [28, 35])
     fun beforeAndroid16ThenObserversStartImmediately() {
         BackupAwareComponentFactory.startWhenNeeded { starts++ }
         assertEquals(1, starts)

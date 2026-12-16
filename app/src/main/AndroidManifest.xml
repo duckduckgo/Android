@@ -39,6 +39,7 @@
     <application
         android:name="com.duckduckgo.app.global.DuckDuckGoApplication"
         android:allowBackup="true"
+        android:appComponentFactory="com.duckduckgo.app.global.BackupAwareComponentFactory"
         android:backupAgent="com.duckduckgo.devicemigration.impl.DeviceMigrationBackupAgent"
         android:fullBackupOnly="true"
         android:icon="${appIcon}"
@@ -50,7 +51,12 @@
         android:theme="@style/Theme.DuckDuckGo.App"
         android:requestLegacyExternalStorage="true"
         android:enableOnBackInvokedCallback="false"
-        tools:ignore="GoogleAppIndexingWarning,UnusedAttribute">
+        tools:ignore="GoogleAppIndexingWarning,UnusedAttribute"
+        tools:replace="android:appComponentFactory">
+        <property
+            android:name="android.app.backup.PROPERTY_USE_RESTRICTED_BACKUP_MODE"
+            android:value="false" />
+
         <property
             android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
             android:value="true" />

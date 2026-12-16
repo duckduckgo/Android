@@ -17,6 +17,7 @@
 package com.duckduckgo.app.global
 
 import android.os.Build
+import android.os.Looper
 import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -92,10 +93,10 @@ open class DuckDuckGoApplication : HasInjector, MultiProcessApplication() {
         setupActivityLifecycleCallbacks()
         configureUncaughtExceptionHandler()
 
-        startMainProcessObservers()
+        BackupAwareComponentFactory.startWhenNeeded(::startMainProcessObservers)
     }
 
-    protected open fun startMainProcessObservers() {
+    private fun startMainProcessObservers() {
         ProcessLifecycleOwner.get().lifecycle.apply {
             primaryLifecycleObserverPluginPoint.getPlugins().forEach {
                 addObserver(it)
@@ -250,6 +251,11 @@ open class DuckDuckGoApplication : HasInjector, MultiProcessApplication() {
      * This method will return the [AndroidInjector.Factory] for the given key passed in as parameter.
      */
     override fun injectorFactoryFor(key: Class<*>): AndroidInjector.Factory<*, *> {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            BackupAwareComponentFactory.startIfNeeded()
+        } else {
+            mainExecutor.execute { BackupAwareComponentFactory.startIfNeeded() }
+        }
         return injectorFactoryMap.getFactory(key)
             ?: throw RuntimeException(
                 """
