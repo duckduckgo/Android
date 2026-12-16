@@ -46,7 +46,7 @@ class PrivacyConfigUrlSeederPluginTest {
     @Test
     fun whenValidUrlThenStoresOverrideAndForcesLoad() = runTest {
         whenever(repository.get()).thenReturn(BUNDLED_CONFIG)
-        whenever(loader.load()).thenReturn(ConfigDownloadResult.Success)
+        whenever(loader.load()).thenReturn(ConfigDownloadResult.Success(1))
 
         plugin.apply(TestSeederKey.PRIVACY_CONFIG_URL.key, " $URL ")
 
@@ -68,7 +68,7 @@ class PrivacyConfigUrlSeederPluginTest {
     @Test
     fun whenBundledConfigNotLoadedYetThenWaitsBeforeLoading() = runTest {
         whenever(repository.get()).thenReturn(null, null, BUNDLED_CONFIG)
-        whenever(loader.load()).thenReturn(ConfigDownloadResult.Success)
+        whenever(loader.load()).thenReturn(ConfigDownloadResult.Success(1))
 
         plugin.apply(TestSeederKey.PRIVACY_CONFIG_URL.key, URL)
 
