@@ -46,8 +46,11 @@ import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.history.api.NavigationHistory
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,6 +65,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.isNull
 import org.mockito.kotlin.never
@@ -438,6 +442,29 @@ class DataClearingTest {
         verify(mockClearDataAction).clearTabsOnly()
         verify(mockClearDataAction).setAppUsedSinceLastClearFlag(true)
         verify(mockClearDataAction, never()).killProcess()
+    }
+
+    @Test
+    fun whenTwoAutomaticClearsOverlap_thenSecondStartsDeletingTabsOnlyAfterFirstFinishes() = runTest {
+        configureAutomaticOptions(setOf(FireClearOption.TABS))
+        val firstClearCanFinish = CompletableDeferred<Unit>()
+        var tabClearsStarted = 0
+        whenever(mockClearDataAction.clearTabsOnly()).doSuspendableAnswer {
+            tabClearsStarted++
+            if (tabClearsStarted == 1) firstClearCanFinish.await()
+        }
+
+        val backgroundClear = launch { testee.clearDataUsingAutomaticFireOptions(killProcessIfNeeded = true) }
+        val foregroundClear = launch { testee.clearDataUsingAutomaticFireOptions(killProcessIfNeeded = false) }
+        advanceUntilIdle()
+
+        assertEquals(1, tabClearsStarted)
+
+        firstClearCanFinish.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(2, tabClearsStarted)
+        assertTrue(backgroundClear.isCompleted && foregroundClear.isCompleted)
     }
 
     @Test
