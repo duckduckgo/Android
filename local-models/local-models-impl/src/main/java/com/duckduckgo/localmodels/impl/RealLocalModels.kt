@@ -73,6 +73,10 @@ class RealLocalModels @Inject constructor(
         }
     }
 
+    override fun refresh() {
+        orderedEngines.forEach { it.refresh() }
+    }
+
     override fun setUp() {
         selection.value?.engine?.setUp()
     }

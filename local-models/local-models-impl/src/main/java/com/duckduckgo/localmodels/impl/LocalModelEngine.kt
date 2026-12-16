@@ -32,6 +32,8 @@ interface LocalModelEngine {
     val id: String
     val state: StateFlow<LocalModelState>
 
+    fun refresh()
+
     fun setUp()
 
     fun remove()

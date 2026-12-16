@@ -37,6 +37,12 @@ interface LocalModels {
      */
     fun run(request: LocalModelRequest): Flow<LocalModelRunEvent>
 
+    /**
+     * Checks which models the device can run and their install status. Returns at once; the outcome is reported through [state].
+     * Nothing is checked until this is called, so [state] stays [LocalModelState.Unsupported] until then.
+     */
+    fun refresh()
+
     /** Starts installing the selected model. Returns at once; progress and the outcome are reported through [state]. */
     fun setUp()
 

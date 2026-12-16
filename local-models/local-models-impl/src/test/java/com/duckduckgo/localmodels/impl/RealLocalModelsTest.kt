@@ -60,6 +60,16 @@ class RealLocalModelsTest {
     }
 
     @Test
+    fun whenRefreshedThenEveryEngineChecksTheDevice() = runTest(UnconfinedTestDispatcher()) {
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        testee.refresh()
+
+        assertEquals(1, aiCore.refreshCalls)
+        assertEquals(1, liteRt.refreshCalls)
+    }
+
+    @Test
     fun whenAiCoreReadyThenAiCoreIsSelected() = runTest(UnconfinedTestDispatcher()) {
         aiCore.state.value = ready
         liteRt.state.value = LocalModelState.NotSetUp()
@@ -188,9 +198,14 @@ class RealLocalModelsTest {
     private class FakeLocalModelEngine(override val id: String) : LocalModelEngine {
         override val state = MutableStateFlow<LocalModelState>(LocalModelState.Unsupported)
         val gate = CompletableDeferred<Unit>()
+        var refreshCalls = 0
         var setUpCalls = 0
         var removeCalls = 0
         var runsStarted = 0
+
+        override fun refresh() {
+            refreshCalls++
+        }
 
         override fun setUp() {
             setUpCalls++

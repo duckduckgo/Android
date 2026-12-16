@@ -38,6 +38,8 @@ class LiteRtEngine @Inject constructor() : LocalModelEngine {
 
     override val state: StateFlow<LocalModelState> = MutableStateFlow(LocalModelState.Unsupported)
 
+    override fun refresh() = Unit
+
     override fun setUp() = Unit
 
     override fun remove() = Unit
