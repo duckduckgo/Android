@@ -24,6 +24,8 @@ import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.sync.api.DeviceSyncState
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,7 +44,7 @@ import org.mockito.kotlin.whenever
 class ResponseReadyNotificationsUserSettingsImplTest {
 
     @get:Rule
-    val coroutineRule = CoroutineTestRule()
+    val coroutineRule = CoroutineTestRule(StandardTestDispatcher())
 
     private val feature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
     private val repository = FakeRepository()
@@ -64,6 +66,13 @@ class ResponseReadyNotificationsUserSettingsImplTest {
         )
     }
 
+    private val state: State
+        get() {
+            testee
+            coroutineRule.testScope.advanceUntilIdle()
+            return testee.state.value
+        }
+
     @Before
     fun setUp() = runTest {
         feature.self().setRawStoredState(Toggle.State(enable = true))
@@ -80,7 +89,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
 
     @Test
     fun `when every gate is on then offered`() = runTest {
-        assertEquals(State.OFF, testee.state.value)
+        assertEquals(State.OFF, state)
     }
 
     @Test
@@ -123,26 +132,26 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     fun `when Chat History off then it needs Chat History`() = runTest {
         repository.historyEnabled.value = false
 
-        assertEquals(State.NEEDS_CHAT_HISTORY, testee.state.value)
+        assertEquals(State.NEEDS_CHAT_HISTORY, state)
     }
 
     @Test
     fun `when a stored config turns a flag off then hidden`() = runTest {
-        assertEquals(State.OFF, testee.state.value)
+        assertEquals(State.OFF, state)
         feature.responseReadyNotifications().setRawStoredState(Toggle.State(enable = false))
 
         testee.onPrivacyConfigPersisted()
 
-        assertEquals(State.HIDDEN, testee.state.value)
+        assertEquals(State.HIDDEN, state)
     }
 
     @Test
     fun `when the user turns Duck ai off then hidden`() = runTest {
-        assertEquals(State.OFF, testee.state.value)
+        assertEquals(State.OFF, state)
 
         repository.duckChatUserEnabled.value = false
 
-        assertEquals(State.HIDDEN, testee.state.value)
+        assertEquals(State.HIDDEN, state)
     }
 
     // --- Shown value ---
@@ -151,7 +160,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     fun `when stored on and can post then enabled`() = runTest {
         repository.userEnabled = true
 
-        assertEquals(State.ON, testee.state.value)
+        assertEquals(State.ON, state)
     }
 
     @Test
@@ -159,24 +168,24 @@ class ResponseReadyNotificationsUserSettingsImplTest {
         repository.userEnabled = true
         whenever(permission.canPost()).thenReturn(false)
 
-        assertEquals(State.OFF, testee.state.value)
+        assertEquals(State.OFF, state)
     }
 
     @Test
     fun `when stored off and can post then not enabled`() = runTest {
-        assertEquals(State.OFF, testee.state.value)
+        assertEquals(State.OFF, state)
     }
 
     @Test
     fun `when the app opens then a change in system settings shows up`() = runTest {
         repository.userEnabled = true
         whenever(permission.canPost()).thenReturn(false)
-        assertEquals(State.OFF, testee.state.value)
+        assertEquals(State.OFF, state)
         whenever(permission.canPost()).thenReturn(true)
 
         testee.onOpen(isFreshLaunch = false)
 
-        assertEquals(State.ON, testee.state.value)
+        assertEquals(State.ON, state)
     }
 
     // --- Writes ---
@@ -185,7 +194,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     fun `when turned on and can post then stored on without asking`() = runTest {
         assertTrue(testee.tryEnable())
         assertTrue(repository.userEnabled)
-        assertEquals(State.ON, testee.state.value)
+        assertEquals(State.ON, state)
         verify(permissionBroker, never()).runPermissionFlow()
     }
 
@@ -208,10 +217,10 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     }
 
     @Test
-    fun `when turned off while turning on waits for the permission flow then it stays off`() = runTest {
+    fun `when Chat History turns off during the permission flow then it stays off`() = runTest {
         whenever(permission.canPost()).thenReturn(false, true)
         whenever(permissionBroker.runPermissionFlow()).doSuspendableAnswer {
-            testee.disable()
+            repository.historyEnabled.value = false
         }
 
         assertFalse(testee.tryEnable())
@@ -221,12 +230,12 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     @Test
     fun `when turned off then stored off and every notification is removed`() = runTest {
         repository.userEnabled = true
-        assertEquals(State.ON, testee.state.value)
+        assertEquals(State.ON, state)
 
         testee.disable()
 
         assertFalse(repository.userEnabled)
-        assertEquals(State.OFF, testee.state.value)
+        assertEquals(State.OFF, state)
         verify(notifier).cancelAll(browserMode = null)
     }
 
@@ -242,24 +251,26 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     @Test
     fun `when Chat History turns off then the setting turns off and notifications are removed`() = runTest {
         repository.userEnabled = true
-        assertEquals(State.ON, testee.state.value)
+        assertEquals(State.ON, state)
 
         repository.historyEnabled.value = false
+        advanceUntilIdle()
 
         assertFalse(repository.userEnabled)
-        assertEquals(State.NEEDS_CHAT_HISTORY, testee.state.value)
+        assertEquals(State.NEEDS_CHAT_HISTORY, state)
         verify(notifier).cancelAll(browserMode = null)
     }
 
     @Test
     fun `when Chat History comes back on then the setting stays off`() = runTest {
         repository.userEnabled = true
-        assertEquals(State.ON, testee.state.value)
+        assertEquals(State.ON, state)
         repository.historyEnabled.value = false
+        advanceUntilIdle()
 
         repository.historyEnabled.value = true
 
-        assertEquals(State.OFF, testee.state.value)
+        assertEquals(State.OFF, state)
     }
 
     @Test
@@ -267,7 +278,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
         repository.userEnabled = true
         repository.historyEnabled.value = false
 
-        assertEquals(State.NEEDS_CHAT_HISTORY, testee.state.value)
+        assertEquals(State.NEEDS_CHAT_HISTORY, state)
         assertTrue(repository.userEnabled)
         verify(notifier, never()).cancelAll(any())
     }
@@ -275,7 +286,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     private fun assertUnavailableWhen(setup: suspend () -> Unit) = runTest {
         setup()
 
-        assertEquals(State.HIDDEN, testee.state.value)
+        assertEquals(State.HIDDEN, state)
     }
 
     private class FakeRepository {

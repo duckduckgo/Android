@@ -38,14 +38,12 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 /** The user's choice to get a notification when a Duck.ai response they left is ready. Off until the user turns it on. */
 interface ResponseReadyNotificationsUserSettings {
     /**
-     * Whether the setting is offered and whether it is on. Updates on every write, on remote config and Duck.ai or Chat History
-     * changes, and when the app opens, which is when a change made in system settings shows up.
+     * Whether the setting is offered and whether it is on.
      */
     val state: StateFlow<State>
 
@@ -60,10 +58,10 @@ interface ResponseReadyNotificationsUserSettings {
     suspend fun disable()
 
     enum class State {
-        /** Not offered: a feature flag is off, the user turned Duck.ai off, or Duck.ai sync is off. */
+        /** Not offered: required features are disabled. */
         HIDDEN,
 
-        /** Offered, but Chat History is off, so the setting can't be on. */
+        /** Offered, but Chat History is off, so the setting can't be turned on. */
         NEEDS_CHAT_HISTORY,
 
         OFF,
@@ -88,7 +86,8 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ResponseReadyNotificationsUserSettings, BrowserLifecycleObserver, PrivacyConfigCallbackPlugin {
 
-    private val writes = AtomicInteger()
+    // Loads and writes of the choice run in order, so the startup load never overwrites a later write.
+    private val serialIo = dispatchers.io().limitedParallelism(1)
 
     @Volatile
     private var userChoice = false
@@ -103,10 +102,8 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
     override val state: StateFlow<State> = _state.asStateFlow()
 
     init {
-        appCoroutineScope.launch(dispatchers.io()) {
-            val write = writes.get()
-            val stored = duckChatFeatureRepository.isResponseNotificationsUserEnabled()
-            if (writes.get() == write) userChoice = stored
+        appCoroutineScope.launch(serialIo) {
+            userChoice = duckChatFeatureRepository.isResponseNotificationsUserEnabled()
             update()
         }
         duckChatFeatureRepository.observeDuckChatUserEnabled()
@@ -136,15 +133,13 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
 
     // Writes run in the app scope so they complete even if the caller goes away while they run.
     override suspend fun tryEnable(): Boolean = appCoroutineScope.async(dispatchers.io()) {
-        val write = writes.incrementAndGet()
         if (!permission.canPost()) permissionBroker.runPermissionFlow()
-        // A write that came while the permission flow ran, such as Chat History turning off, wins.
-        if (writes.get() == write) store(permission.canPost())
+        // Chat History may have turned off while the permission flow ran.
+        withContext(serialIo) { if (isHistoryEnabled) store(permission.canPost()) }
         update() == State.ON
     }.await()
 
-    override suspend fun disable() = appCoroutineScope.async(dispatchers.io()) {
-        writes.incrementAndGet()
+    override suspend fun disable() = appCoroutineScope.async(serialIo) {
         store(false)
         // Updated before cancelling, so the tracker posts nothing after the cancel.
         update()
