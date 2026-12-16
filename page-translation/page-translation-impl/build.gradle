@@ -34,6 +34,7 @@ dependencies {
     implementation project(':data-clearing-api')
     implementation project(':design-system')
     implementation project(':di')
+    implementation project(':duckchat-api')
     implementation project(':feature-toggles-api')
     implementation project(':navigation-api')
     implementation project(':page-translation-api')

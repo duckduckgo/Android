@@ -17,10 +17,15 @@
 package com.duckduckgo.pagetranslation.impl
 
 import android.webkit.WebView
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.duckduckgo.app.browser.DuckDuckGoUrlDetector
+import com.duckduckgo.duckchat.api.DuckChat
 import com.duckduckgo.pagetranslation.impl.session.DocumentSample
 import com.duckduckgo.pagetranslation.impl.session.DocumentSampler
 import com.duckduckgo.pagetranslation.impl.session.TabTranslation
+import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
@@ -28,6 +33,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
+@RunWith(AndroidJUnit4::class)
 class PageTranslationJsInjectorPluginTest {
     private val webView: WebView = mock { on { url } doReturn URL }
     private val tabTranslation: TabTranslation = mock()
@@ -38,7 +44,9 @@ class PageTranslationJsInjectorPluginTest {
             this@PageTranslationJsInjectorPluginTest.onSample = onSample
         }
     }
-    private val plugin = PageTranslationJsInjectorPlugin(tabTranslations, sampler)
+    private val duckDuckGoUrlDetector: DuckDuckGoUrlDetector = mock()
+    private val duckChat: DuckChat = mock()
+    private val plugin = PageTranslationJsInjectorPlugin(tabTranslations, sampler, duckDuckGoUrlDetector, duckChat)
 
     @Test
     fun whenThePageRewritesItsUrlWhileItIsSampledThenTheDocumentIsStillReported() {
@@ -60,6 +68,26 @@ class PageTranslationJsInjectorPluginTest {
         checkNotNull(onSample)(DocumentSample(TIME_ORIGIN, SAMPLE))
 
         verify(tabTranslation, never()).onDocumentLoaded(any(), any())
+    }
+
+    @Test
+    fun whenTheTabShowsDuckDuckGoSearchResultsThenThePageIsNotSampled() {
+        whenever(duckDuckGoUrlDetector.isDuckDuckGoQueryUrl(URL)).thenReturn(true)
+
+        plugin.onPageStarted(webView, URL, null, emptyList())
+        plugin.onPageFinished(webView, URL, null)
+
+        assertNull(onSample)
+    }
+
+    @Test
+    fun whenTheTabShowsDuckAiThenThePageIsNotSampled() {
+        whenever(duckChat.isDuckChatUrl(any())).thenReturn(true)
+
+        plugin.onPageStarted(webView, URL, null, emptyList())
+        plugin.onPageFinished(webView, URL, null)
+
+        assertNull(onSample)
     }
 
     private companion object {
