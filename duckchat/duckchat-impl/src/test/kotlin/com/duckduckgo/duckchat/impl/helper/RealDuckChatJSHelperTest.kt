@@ -737,8 +737,8 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun whenGetAIChatNativeConfigValuesAndNativePromptEditingEnabledThenCapabilityIsTrue() = runTest {
-        whenever(mockDuckChat.isNativePromptEditingEnabled()).thenReturn(true)
+    fun whenGetAIChatNativeConfigValuesAndNativeChatInputEnabledThenSupportsNativePromptEditingIsTrue() = runTest {
+        whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(true)
 
         val result = testee.processJsCallbackMessage(
             "aiChat",
@@ -752,8 +752,8 @@ class RealDuckChatJSHelperTest {
     }
 
     @Test
-    fun whenGetAIChatNativeConfigValuesAndNativePromptEditingDisabledThenCapabilityIsFalse() = runTest {
-        whenever(mockDuckChat.isNativePromptEditingEnabled()).thenReturn(false)
+    fun whenGetAIChatNativeConfigValuesAndNativeChatInputDisabledThenSupportsNativePromptEditingIsFalse() = runTest {
+        whenever(mockDuckChat.isNativeChatInputEnabled()).thenReturn(false)
 
         val result = testee.processJsCallbackMessage(
             "aiChat",
@@ -2530,7 +2530,7 @@ class RealDuckChatJSHelperTest {
             put("supportsOpeningSettings", true)
             put("supportsNativeChatInput", true)
             put("supportsNativePrompt", true)
-            put("supportsNativePromptEditing", false)
+            put("supportsNativePromptEditing", true)
             put("supportsURLChatIDRestoration", false)
             put("supportsImageUpload", false)
             put("supportsStandaloneMigration", false)
