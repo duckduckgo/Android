@@ -27,7 +27,7 @@ import androidx.work.impl.model.WorkSpec
  */
 object WorkManagerJobInfos {
 
-    fun create(context: Context, workSpecId: String, jobId: Int): JobInfo =
+    fun create(context: Context, workSpecId: String, jobId: Int, generation: Int = 0): JobInfo =
         SystemJobInfoConverter(context, Clock { System.currentTimeMillis() }, false)
-            .convert(WorkSpec(workSpecId, "worker.Class"), jobId)
+            .convert(WorkSpec(workSpecId, workerClassName = "worker.Class", generation = generation), jobId)
 }

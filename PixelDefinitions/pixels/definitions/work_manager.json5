@@ -1,6 +1,6 @@
 {
     "m_work_manager_job_limit_exceeded": {
-        "description": "Fired when WorkManager fails to schedule work because the app already holds the maximum number of JobScheduler jobs. The app then cancels the WorkManager jobs that no longer belong to any tracked work and reports how many it found.",
+        "description": "Fired when WorkManager fails to schedule work because the app already holds the maximum number of JobScheduler jobs. Reports the first cleanup attempt per process.",
         "owners": ["GerardPaligot"],
         "triggers": ["exception"],
         "suffixes": ["first_daily_count", "form_factor"],
@@ -8,15 +8,15 @@
             "appVersion",
             {
                 "key": "orphaned_jobs",
-                "description": "Bucketed number of scheduled WorkManager jobs whose work no longer exists or is finished.",
+                "description": "Bucketed number of cancellation calls that returned without throwing for missing or finished work or earlier generations of enqueued work. Android does not confirm removal.",
                 "type": "string",
                 "enum": ["none", "1_to_50", "51_to_80", "over_80"]
             },
             {
                 "key": "scan",
-                "description": "Whether the scheduled jobs could be scanned. When they could not, no job is cancelled.",
+                "description": "The scan completed, some work lookups or cancellation attempts failed, or the initial job list or WorkManager was unavailable.",
                 "type": "string",
-                "enum": ["ok", "pending_jobs_unavailable"]
+                "enum": ["ok", "partial", "pending_jobs_unavailable"]
             },
             {
                 "key": "process_name",

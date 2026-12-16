@@ -21,6 +21,7 @@ import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Context
 import android.os.Build
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.app.di.ProcessName
@@ -39,14 +40,7 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
-/**
- * Frees JobScheduler slots held by WorkManager jobs whose work no longer exists, so that WorkManager can schedule
- * the work it does track instead of failing with "job limit exceeded". Work that is still tracked is rescheduled by
- * WorkManager itself on the next start, because its reconciliation notices the jobs that are missing. Within the
- * current process, delayed, constrained or periodic work that failed to schedule stays unscheduled until then.
- *
- * Runs at most once per process, however many work specs fail to schedule. Any failure leaves the jobs untouched.
- */
+// The scheduling callback runs inside WorkManager's transaction. Querying work there would block its own executor.
 @SingleIn(AppScope::class)
 class OrphanedJobCleaner @Inject constructor(
     private val context: Context,
@@ -65,9 +59,11 @@ class OrphanedJobCleaner @Inject constructor(
                 cancelOrphans()
             } catch (e: Exception) {
                 logcat(WARN) { "Unable to scan WorkManager jobs: ${e.javaClass.simpleName}" }
-                Result(Scan.PENDING_JOBS_UNAVAILABLE, orphans = 0)
+                Result(Scan.PENDING_JOBS_UNAVAILABLE, cancellations = 0)
             }
-            logcat(WARN) { "JobScheduler limit exceeded, ${result.orphans} orphaned WorkManager jobs, scan=${result.scan}" }
+            logcat(WARN) {
+                "JobScheduler limit exceeded, cancellation requests=${result.cancellations.toBucket()}, scan=${result.scan}"
+            }
             try {
                 report(result)
             } catch (e: Exception) {
@@ -80,15 +76,28 @@ class OrphanedJobCleaner @Inject constructor(
         val scheduler = context.getSystemService(JobScheduler::class.java)
         val jobs = workManagerJobs(scheduler)
         val workManager = WorkManager.getInstance(context)
-        val orphans = jobs.filter { !it.isTracked(workManager) }
-        orphans.forEach { job ->
-            try {
-                job.scheduler.cancel(job.id)
-            } catch (e: Exception) {
-                logcat(WARN) { "Unable to cancel orphaned job: ${e.javaClass.simpleName}" }
+        var cancellations = 0
+        var scan = Scan.OK
+        for ((workSpecId, generations) in jobs.groupBy { it.workSpecId }) {
+            val info = try {
+                workManager.getWorkInfoById(workSpecId).get()
+            } catch (_: Exception) {
+                scan = Scan.PARTIAL
+                continue
+            }
+            for (job in generations) {
+                if (!job.isObsolete(info)) continue
+                try {
+                    // Android may have reassigned the numeric ID while WorkManager was reading its database.
+                    if (job.scheduler.getPendingJob(job.id)?.asWorkJob(job.scheduler) != job) continue
+                    job.scheduler.cancel(job.id)
+                    cancellations++
+                } catch (_: Exception) {
+                    scan = Scan.PARTIAL
+                }
             }
         }
-        return Result(Scan.OK, orphans.size)
+        return Result(scan, cancellations)
     }
 
     private fun workManagerJobs(scheduler: JobScheduler): List<WorkJob> {
@@ -99,28 +108,29 @@ class OrphanedJobCleaner @Inject constructor(
         } else {
             listOf(scheduler to scheduler.allPendingJobs)
         }
-        val service = ComponentName(context.packageName, WORK_MANAGER_JOB_SERVICE)
         return jobsByScheduler.flatMap { (jobScheduler, jobs) ->
-            jobs.filter { it.service == service }.map { WorkJob(jobScheduler, it.id, it.extras.getString(EXTRA_WORK_SPEC_ID)) }
+            jobs.mapNotNull { it.asWorkJob(jobScheduler) }
         }
     }
 
-    private fun WorkJob.isTracked(workManager: WorkManager): Boolean {
-        val id = workSpecId?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return false
-        return try {
-            val info = workManager.getWorkInfoById(id).get()
-            info != null && !info.state.isFinished
-        } catch (e: Exception) {
-            logcat(WARN) { "Unable to read work state, keeping its job: ${e.javaClass.simpleName}" }
-            true
-        }
+    private fun JobInfo.asWorkJob(scheduler: JobScheduler): WorkJob? {
+        if (service != ComponentName(context.packageName, WORK_MANAGER_JOB_SERVICE)) return null
+        val rawId = extras.getString(EXTRA_WORK_SPEC_ID) ?: return null
+        val workSpecId = runCatching { UUID.fromString(rawId) }.getOrNull() ?: return null
+        if (workSpecId.toString() != rawId) return null
+        val generation = extras.getInt(EXTRA_WORK_SPEC_GENERATION, -1)
+        if (generation < 0) return null
+        return WorkJob(scheduler, id, workSpecId, generation)
     }
 
     private fun report(result: Result) {
         val params = mapOf(
-            PARAM_ORPHANS to result.orphans.toBucket(),
+            PARAM_ORPHANS to result.cancellations.toBucket(),
             PARAM_SCAN to result.scan.pixelValue,
-            PARAM_PROCESS_NAME to processName,
+            PARAM_PROCESS_NAME to when (processName) {
+                "main", ":vpn", ":pir", ":autofill", ":fire", "ERROR" -> processName
+                else -> "UNKNOWN"
+            },
         )
         pixel.value.fire(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT, params)
         pixel.value.fire(WORK_MANAGER_JOB_LIMIT_EXCEEDED_DAILY, params, type = Daily())
@@ -133,15 +143,31 @@ class OrphanedJobCleaner @Inject constructor(
         else -> "over_80"
     }
 
-    private class WorkJob(val scheduler: JobScheduler, val id: Int, val workSpecId: String?)
+    private data class WorkJob(
+        val scheduler: JobScheduler,
+        val id: Int,
+        val workSpecId: UUID,
+        val generation: Int,
+    ) {
+        fun isObsolete(info: WorkInfo?): Boolean {
+            if (info == null || info.state.isFinished) return true
+            // An update can advance WorkInfo.generation while an older generation is still running.
+            return info.state == WorkInfo.State.ENQUEUED && generation < info.generation
+        }
+    }
 
-    private enum class Scan(val pixelValue: String) { OK("ok"), PENDING_JOBS_UNAVAILABLE("pending_jobs_unavailable") }
+    private enum class Scan(val pixelValue: String) {
+        OK("ok"),
+        PARTIAL("partial"),
+        PENDING_JOBS_UNAVAILABLE("pending_jobs_unavailable"),
+    }
 
-    private data class Result(val scan: Scan, val orphans: Int)
+    private data class Result(val scan: Scan, val cancellations: Int)
 
     private companion object {
         const val WORK_MANAGER_JOB_SERVICE = "androidx.work.impl.background.systemjob.SystemJobService"
         const val EXTRA_WORK_SPEC_ID = "EXTRA_WORK_SPEC_ID"
+        const val EXTRA_WORK_SPEC_GENERATION = "EXTRA_WORK_SPEC_GENERATION"
         const val PARAM_ORPHANS = "orphaned_jobs"
         const val PARAM_SCAN = "scan"
         const val PARAM_PROCESS_NAME = "process_name"

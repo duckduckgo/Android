@@ -46,14 +46,17 @@ import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.robolectric.annotation.Config
 import java.util.UUID
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
+@Config(sdk = [28])
 class OrphanedJobCleanerTest {
 
     @get:Rule
@@ -89,6 +92,79 @@ class OrphanedJobCleanerTest {
     }
 
     @Test
+    fun whenUpdatedWorkHasMultipleJobsThenOnlyEarlierGenerationsAreCancelled() {
+        val id = enqueueWork()
+        scheduleJobFor(id)
+        repeat(2) {
+            val update = OneTimeWorkRequestBuilder<NoOpWorker>().setId(id).setInitialDelay(1, TimeUnit.HOURS).build()
+            workManager.updateWork(update).get()
+        }
+        assertEquals(2, workManager.getWorkInfoById(id).get()!!.generation)
+        scheduleJobFor(id, generation = 1)
+        val current = scheduleJobFor(id, generation = 2)
+        val newer = scheduleJobFor(id, generation = 3)
+
+        testee.onJobLimitExceeded()
+
+        assertEquals(listOf(current, newer), pendingJobIds())
+    }
+
+    @Test
+    fun whenEarlierGenerationIsStillRunningThenItsJobIsKept() {
+        val id = UUID.randomUUID()
+        val running = scheduleJobFor(id)
+        val info = WorkInfo(id, WorkInfo.State.RUNNING, emptySet(), generation = 1)
+        val future: ListenableFuture<WorkInfo?> = mock { on { get() } doReturn info }
+        WorkManagerImpl.setDelegate(mock { on { getWorkInfoById(id) } doReturn future })
+
+        testee.onJobLimitExceeded()
+
+        assertEquals(listOf(running), pendingJobIds())
+    }
+
+    @Test
+    fun whenWorkIdOrGenerationCannotBeVerifiedThenItsJobIsKept() {
+        val malformed = WorkManagerJobInfos.create(context, "invalid", 1)
+        val unknownGeneration = WorkManagerJobInfos.create(context, UUID.randomUUID().toString(), 2)
+        unknownGeneration.extras.remove("EXTRA_WORK_SPEC_GENERATION")
+        jobScheduler.schedule(malformed)
+        jobScheduler.schedule(unknownGeneration)
+
+        testee.onJobLimitExceeded()
+
+        assertEquals(listOf(1, 2), pendingJobIds())
+    }
+
+    @Test
+    fun whenJobIdIsReusedDuringCleanupThenReplacementIsKept() {
+        val id = UUID.randomUUID().toString()
+        val oldJob = WorkManagerJobInfos.create(context, id, 1)
+        val replacement = WorkManagerJobInfos.create(context, id, 1, generation = 1)
+        val scheduler: JobScheduler = mock {
+            on { allPendingJobs } doReturn listOf(oldJob)
+            on { getPendingJob(1) } doReturn replacement
+        }
+
+        cleanerWith(scheduler).onJobLimitExceeded()
+
+        verify(scheduler, never()).cancel(any())
+    }
+
+    @Test
+    fun whenCancellationFailsThenTheJobIsNotCountedAsCancelled() {
+        val job = WorkManagerJobInfos.create(context, UUID.randomUUID().toString(), 1)
+        val scheduler: JobScheduler = mock {
+            on { allPendingJobs } doReturn listOf(job)
+            on { getPendingJob(1) } doReturn job
+            on { cancel(1) } doThrow SecurityException()
+        }
+
+        cleanerWith(scheduler).onJobLimitExceeded()
+
+        verify(pixel).fire(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT, mapOf("orphaned_jobs" to "none", "scan" to "partial", "process_name" to "main"))
+    }
+
+    @Test
     fun whenWorkIsNotInTheDatabaseThenItsJobIsCancelled() {
         scheduleJobFor(UUID.randomUUID())
 
@@ -109,14 +185,14 @@ class OrphanedJobCleanerTest {
     }
 
     @Test
-    fun whenJobHasNoWorkSpecThenItIsCancelled() {
+    fun whenJobHasNoWorkSpecThenItIsKept() {
         jobScheduler.schedule(
             JobInfo.Builder(nextJobId++, ComponentName(context.packageName, WORK_MANAGER_JOB_SERVICE)).setMinimumLatency(HOUR_MS).build(),
         )
 
         testee.onJobLimitExceeded()
 
-        assertEquals(emptyList<Int>(), pendingJobIds())
+        assertEquals(listOf(1), pendingJobIds())
     }
 
     @Test
@@ -142,6 +218,15 @@ class OrphanedJobCleanerTest {
         assertEquals(listOf(trackedJob), pendingJobIds())
         verify(pixel).fire(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT, params)
         verify(pixel).fire(WORK_MANAGER_JOB_LIMIT_EXCEEDED_DAILY, params, emptyMap(), Daily())
+    }
+
+    @Test
+    fun whenProcessIsOutsideTheAllowlistThenPixelReportsUnknown() {
+        val cleaner = OrphanedJobCleaner(context, lazyOf(pixel), ":other", coroutineRule.testScope, coroutineRule.testDispatcherProvider)
+
+        cleaner.onJobLimitExceeded()
+
+        verify(pixel).fire(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT, mapOf("orphaned_jobs" to "none", "scan" to "ok", "process_name" to "UNKNOWN"))
     }
 
     @Test
@@ -184,7 +269,7 @@ class OrphanedJobCleanerTest {
         testee.onJobLimitExceeded()
 
         assertEquals(listOf(unreadableJob), pendingJobIds())
-        verify(pixel).fire(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT, mapOf("orphaned_jobs" to "1_to_50", "scan" to "ok", "process_name" to "main"))
+        verify(pixel).fire(WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT, mapOf("orphaned_jobs" to "1_to_50", "scan" to "partial", "process_name" to "main"))
     }
 
     @Test
@@ -213,16 +298,19 @@ class OrphanedJobCleanerTest {
     @Test
     fun whenPendingJobsCannotBeReadThenNothingIsCancelledAndScanIsReportedAsUnavailable() {
         val failingScheduler: JobScheduler = mock { on { allPendingJobs } doThrow SecurityException("blocked") }
-        val context: Context = mock { on { packageName } doReturn this@OrphanedJobCleanerTest.context.packageName }
-        val cleaner = OrphanedJobCleaner(context, lazyOf(pixel), "main", coroutineRule.testScope, coroutineRule.testDispatcherProvider)
-        whenever(context.getSystemService(JobScheduler::class.java)).thenReturn(failingScheduler)
 
-        cleaner.onJobLimitExceeded()
+        cleanerWith(failingScheduler).onJobLimitExceeded()
 
         verify(pixel).fire(
             WORK_MANAGER_JOB_LIMIT_EXCEEDED_COUNT,
             mapOf("orphaned_jobs" to "none", "scan" to "pending_jobs_unavailable", "process_name" to "main"),
         )
+    }
+
+    private fun cleanerWith(scheduler: JobScheduler): OrphanedJobCleaner {
+        val context: Context = mock { on { packageName } doReturn this@OrphanedJobCleanerTest.context.packageName }
+        whenever(context.getSystemService(JobScheduler::class.java)).thenReturn(scheduler)
+        return OrphanedJobCleaner(context, lazyOf(pixel), "main", coroutineRule.testScope, coroutineRule.testDispatcherProvider)
     }
 
     private fun enqueueWork(): UUID {
@@ -231,9 +319,9 @@ class OrphanedJobCleanerTest {
         return request.id
     }
 
-    private fun scheduleJobFor(workSpecId: UUID): Int {
+    private fun scheduleJobFor(workSpecId: UUID, generation: Int = 0): Int {
         val jobId = nextJobId++
-        jobScheduler.schedule(WorkManagerJobInfos.create(context, workSpecId.toString(), jobId))
+        jobScheduler.schedule(WorkManagerJobInfos.create(context, workSpecId.toString(), jobId, generation))
         return jobId
     }
 
