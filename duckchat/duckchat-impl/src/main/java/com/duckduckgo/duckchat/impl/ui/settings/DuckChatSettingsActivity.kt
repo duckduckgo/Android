@@ -20,6 +20,11 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.text.Annotation
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.UnderlineSpan
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CompoundButton
@@ -43,6 +48,7 @@ import com.duckduckgo.common.ui.spans.DuckDuckGoClickableSpan
 import com.duckduckgo.common.ui.store.AppTheme
 import com.duckduckgo.common.ui.view.addClickableSpan
 import com.duckduckgo.common.ui.view.dialog.RadioListAlertDialogBuilder
+import com.duckduckgo.common.ui.view.getColorFromAttr
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
@@ -68,6 +74,7 @@ import com.duckduckgo.settings.api.SettingsWebViewScreenWithParams
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State as ResponseNotificationsState
 import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
@@ -103,6 +110,11 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
             updateWidgets()
         }
 
+    private val responseNotificationsToggleListener =
+        CompoundButton.OnCheckedChangeListener { _, isChecked ->
+            viewModel.onResponseNotificationsToggled(isChecked)
+        }
+
     @Inject
     lateinit var globalActivityStarter: GlobalActivityStarter
 
@@ -136,9 +148,33 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
         configureEdgeToEdgeInsets()
 
         observeViewModel()
+        configureResponseNotificationsRequiresHistoryRow()
 
         pixel.fire(DUCK_CHAT_SETTINGS_DISPLAYED)
         inputScreenDiscoveryFunnel.onDuckAiSettingsSeen()
+    }
+
+    // This is a separate row because a list item's click listener can't be removed once set, and the toggle row must stay a plain
+    // switch row. The link styling is visual only. The list item's text doesn't handle taps, so the whole row opens the Duck.ai settings.
+    private fun configureResponseNotificationsRequiresHistoryRow() {
+        with(inputScreenSettingsBinding.duckAiResponseNotificationsRequiresHistory) {
+            setSwitchEnabled(false)
+            quietlySetIsChecked(false, null)
+            setSecondaryText(linkStyled(getText(R.string.duckAiResponseNotificationsSettingRequiresHistoryDescription)))
+            setClickListener { viewModel.onDuckAiWebSettingsClicked() }
+        }
+    }
+
+    private fun linkStyled(text: CharSequence): CharSequence {
+        val spanned = text as? Spanned ?: return text
+        val styled = SpannableString(spanned)
+        spanned.getSpans(0, spanned.length, Annotation::class.java).forEach { annotation ->
+            val start = spanned.getSpanStart(annotation)
+            val end = spanned.getSpanEnd(annotation)
+            styled.setSpan(UnderlineSpan(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            styled.setSpan(ForegroundColorSpan(getColorFromAttr(CommonR.attr.daxColorAccentBlue)), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return styled
     }
 
     private fun configureEdgeToEdgeInsets() {
@@ -194,6 +230,15 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
             userEnabledAutomaticPageContextToggleListener,
         )
 
+        inputScreenSettingsBinding.duckAiResponseNotifications.isVisible =
+            viewState.responseNotifications == ResponseNotificationsState.OFF || viewState.responseNotifications == ResponseNotificationsState.ON
+        inputScreenSettingsBinding.duckAiResponseNotifications.quietlySetIsChecked(
+            viewState.responseNotifications == ResponseNotificationsState.ON,
+            responseNotificationsToggleListener,
+        )
+        inputScreenSettingsBinding.duckAiResponseNotificationsRequiresHistory.isVisible =
+            viewState.responseNotifications == ResponseNotificationsState.NEEDS_CHAT_HISTORY
+
         // align content with the main Duck.ai toggle's text
         val offset =
             resources.getDimensionPixelSize(CommonR.dimen.listItemImageContainerSize) +
@@ -212,6 +257,8 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
         inputScreenSettingsBinding.duckAiBrowserAccess.updatePadding(left = offset)
         inputScreenSettingsBinding.duckAiWebSettings.updatePadding(left = offset)
         inputScreenSettingsBinding.duckAIAutomaticContext.updatePadding(left = offset)
+        inputScreenSettingsBinding.duckAiResponseNotifications.updatePadding(left = offset)
+        inputScreenSettingsBinding.duckAiResponseNotificationsRequiresHistory.updatePadding(left = offset)
 
         binding.duckChatSettingsText.addClickableSpan(
             textSequence = getText(R.string.duck_chat_settings_activity_description),
@@ -414,6 +461,10 @@ class DuckChatSettingsActivity : DuckDuckGoActivity() {
 
             is DuckChatSettingsViewModel.Command.OpenDuckAiWebSettings -> {
                 startActivity(browserNav.openInNewTab(this@DuckChatSettingsActivity, command.url))
+            }
+
+            is DuckChatSettingsViewModel.Command.ShowResponseNotificationsEnabled -> {
+                inputScreenSettingsBinding.duckAiResponseNotifications.quietlySetIsChecked(command.enabled, responseNotificationsToggleListener)
             }
         }
     }
