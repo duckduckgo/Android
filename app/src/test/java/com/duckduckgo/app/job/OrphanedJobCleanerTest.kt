@@ -307,10 +307,108 @@ class OrphanedJobCleanerTest {
         )
     }
 
+    @Test
+    @Config(sdk = [34])
+    fun whenSupersededGenerationIsInWorkManagerNamespaceThenItIsCancelledThroughTheNamespaceScheduler() {
+        val id = enqueueWork()
+        repeat(2) { updateWork(id) }
+        val superseded = WorkManagerJobInfos.create(context, id.toString(), 1, generation = 1)
+        val current = WorkManagerJobInfos.create(context, id.toString(), 2, generation = 2)
+        val orphan = WorkManagerJobInfos.create(context, UUID.randomUUID().toString(), 3)
+        val namespaced: JobScheduler = mock {
+            on { getPendingJob(1) } doReturn superseded
+            on { getPendingJob(3) } doReturn orphan
+        }
+        val scheduler: JobScheduler = mock {
+            on { pendingJobsInAllNamespaces } doReturn mapOf(WORK_MANAGER_NAMESPACE to listOf(superseded, current, orphan))
+            on { forNamespace(WORK_MANAGER_NAMESPACE) } doReturn namespaced
+        }
+
+        cleanerWith(scheduler).onJobLimitExceeded()
+
+        verify(scheduler).forNamespace(WORK_MANAGER_NAMESPACE)
+        verify(namespaced).getPendingJob(1)
+        verify(namespaced).cancel(1)
+        verify(namespaced).cancel(3)
+        verify(namespaced, never()).cancel(2)
+        verify(scheduler, never()).cancel(any())
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun whenEarlierGenerationIsRunningInWorkManagerNamespaceThenItsJobIsKept() {
+        val id = UUID.randomUUID()
+        val running = WorkManagerJobInfos.create(context, id.toString(), 1)
+        val info = WorkInfo(id, WorkInfo.State.RUNNING, emptySet(), generation = 1)
+        val future: ListenableFuture<WorkInfo?> = mock { on { get() } doReturn info }
+        WorkManagerImpl.setDelegate(mock { on { getWorkInfoById(id) } doReturn future })
+        val namespaced: JobScheduler = mock { on { getPendingJob(1) } doReturn running }
+        val scheduler: JobScheduler = mock {
+            on { pendingJobsInAllNamespaces } doReturn mapOf(WORK_MANAGER_NAMESPACE to listOf(running))
+            on { forNamespace(WORK_MANAGER_NAMESPACE) } doReturn namespaced
+        }
+
+        cleanerWith(scheduler).onJobLimitExceeded()
+
+        verify(namespaced, never()).cancel(any())
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun whenJobsAreInOtherNamespacesThenOnlyWorkManagerJobsAreScannedThroughTheirOwnScheduler() {
+        val foreignJob = JobInfo.Builder(1, ComponentName(context.packageName, "com.example.OtherJobService")).setMinimumLatency(HOUR_MS).build()
+        val defaultOrphan = WorkManagerJobInfos.create(context, UUID.randomUUID().toString(), 2)
+        val otherOrphan = WorkManagerJobInfos.create(context, UUID.randomUUID().toString(), 3)
+        val other: JobScheduler = mock {
+            on { getPendingJob(1) } doReturn foreignJob
+            on { getPendingJob(3) } doReturn otherOrphan
+        }
+        val scheduler: JobScheduler = mock {
+            on { pendingJobsInAllNamespaces } doReturn mapOf(
+                null to listOf(defaultOrphan),
+                "other" to listOf(foreignJob, otherOrphan),
+            )
+            on { forNamespace("other") } doReturn other
+            on { getPendingJob(2) } doReturn defaultOrphan
+        }
+
+        cleanerWith(scheduler).onJobLimitExceeded()
+
+        verify(scheduler).cancel(2)
+        verify(other).cancel(3)
+        verify(other, never()).cancel(1)
+        verify(scheduler, never()).cancel(1)
+        verify(scheduler, never()).cancel(3)
+        verify(other, never()).cancel(2)
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun whenRecheckFindsReplacementInNamespaceThenItIsKept() {
+        val id = UUID.randomUUID().toString()
+        val oldJob = WorkManagerJobInfos.create(context, id, 1)
+        val replacement = WorkManagerJobInfos.create(context, id, 1, generation = 1)
+        val namespaced: JobScheduler = mock { on { getPendingJob(1) } doReturn replacement }
+        val scheduler: JobScheduler = mock {
+            on { pendingJobsInAllNamespaces } doReturn mapOf(WORK_MANAGER_NAMESPACE to listOf(oldJob))
+            on { forNamespace(WORK_MANAGER_NAMESPACE) } doReturn namespaced
+        }
+
+        cleanerWith(scheduler).onJobLimitExceeded()
+
+        verify(namespaced, never()).cancel(any())
+        verify(scheduler, never()).cancel(any())
+    }
+
     private fun cleanerWith(scheduler: JobScheduler): OrphanedJobCleaner {
         val context: Context = mock { on { packageName } doReturn this@OrphanedJobCleanerTest.context.packageName }
         whenever(context.getSystemService(JobScheduler::class.java)).thenReturn(scheduler)
         return OrphanedJobCleaner(context, lazyOf(pixel), "main", coroutineRule.testScope, coroutineRule.testDispatcherProvider)
+    }
+
+    private fun updateWork(id: UUID) {
+        val update = OneTimeWorkRequestBuilder<NoOpWorker>().setId(id).setInitialDelay(1, TimeUnit.HOURS).build()
+        workManager.updateWork(update).get()
     }
 
     private fun enqueueWork(): UUID {
@@ -332,6 +430,7 @@ class OrphanedJobCleanerTest {
     }
 
     private companion object {
+        const val WORK_MANAGER_NAMESPACE = "androidx.work.systemjobscheduler"
         const val WORK_MANAGER_JOB_SERVICE = "androidx.work.impl.background.systemjob.SystemJobService"
         val HOUR_MS = TimeUnit.HOURS.toMillis(1)
     }
