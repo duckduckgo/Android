@@ -112,4 +112,9 @@
 
     <!-- Placeholder copy for the Search Box widget, pending product sign-off and translation -->
     <string name="searchBoxWidgetLabel">Search Bar</string>
+
+    <!-- Hack days: toggle between the web and Duck.ai -->
+    <string name="browserPlaceWeb">Web</string>
+    <string name="browserPlaceDuckAi">Duck.ai</string>
+    <string name="browserPlaceToggle">Switch between Web and Duck.ai</string>
 </resources>

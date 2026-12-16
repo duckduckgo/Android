@@ -27,6 +27,7 @@ import android.transition.TransitionManager
 import android.transition.TransitionSet
 import android.util.AttributeSet
 import android.view.View
+import android.view.View.OnLayoutChangeListener
 import android.view.ViewGroup
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.view.animation.OvershootInterpolator
@@ -97,6 +98,9 @@ import com.duckduckgo.app.browser.omnibar.model.Decoration.Mode
 import com.duckduckgo.app.browser.omnibar.model.Decoration.PrivacyShieldChanged
 import com.duckduckgo.app.browser.omnibar.model.Decoration.QueueCookiesAnimation
 import com.duckduckgo.app.browser.omnibar.model.StateChange
+import com.duckduckgo.app.browser.placebar.BrowserPlace
+import com.duckduckgo.app.browser.placebar.BrowserPlaceToggleView
+import com.duckduckgo.app.browser.placebar.DuckAiPlaceToggleFeature
 import com.duckduckgo.app.browser.progressbar.PageLoadProgressBar
 import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.app.global.view.renderIfChanged
@@ -211,6 +215,18 @@ class OmnibarLayout @JvmOverloads constructor(
 
     @Inject
     lateinit var browserMode: BrowserMode
+
+    @Inject
+    lateinit var duckAiPlaceToggleFeature: DuckAiPlaceToggleFeature
+
+    private val placeToggle: BrowserPlaceToggleView by lazy {
+        findViewById<BrowserPlaceToggleView>(R.id.placeToggle).also {
+            val keepClear = OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> keepFreePillClearOfPlaceToggle() }
+            iconsContainer.addOnLayoutChangeListener(keepClear)
+            duckAIFreePill.addOnLayoutChangeListener(keepClear)
+        }
+    }
+    private val isPlaceToggleEnabled: Boolean by lazy { duckAiPlaceToggleFeature.self().isEnabled() }
 
     private var previousTransitionState: TransitionState? = null
     private var lastAppliedShowContextualSheetIcon: Boolean? = null
@@ -813,6 +829,7 @@ class OmnibarLayout @JvmOverloads constructor(
         aiChatMenu?.isVisible = newTransitionState.showChatMenu
         applyAiChatMenuStyling(viewState.showContextualSheetIcon)
         aiChatDivider.isVisible = viewState.showVoiceSearch && viewState.showChatMenu
+        renderPlaceToggle(viewState)
         duckAISidebar.isVisible = newTransitionState.showDuckSidebar
         duckAiBack.isVisible = newTransitionState.showDuckAiBack
 
@@ -866,6 +883,26 @@ class OmnibarLayout @JvmOverloads constructor(
             omnibarCardShadow.alpha = 1f
             omnibarCardShadow.show()
         }
+    }
+
+    private fun renderPlaceToggle(viewState: ViewState) {
+        val show = isPlaceToggleEnabled && viewState.viewMode !is ViewMode.CustomTab
+        placeToggle.isVisible = show
+        if (!show) return
+        aiChatMenu?.isVisible = false
+        aiChatDivider.isVisible = false
+        val place = if (viewState.viewMode is ViewMode.DuckAI) BrowserPlace.DuckAi else BrowserPlace.Web
+        if (placeToggle.place != place) placeToggle.render(place)
+    }
+
+    // The plan pill is centred on the whole bar, so the toggle would push the end icons under it.
+    private fun keepFreePillClearOfPlaceToggle() {
+        duckAIFreePill.translationX = 0f
+        if (!placeToggle.isShown || !duckAIFreePill.isShown) return
+        val iconsLeft = IntArray(2).also { iconsContainer.getLocationInWindow(it) }[0]
+        val pillRight = IntArray(2).also { duckAIFreePill.getLocationInWindow(it) }[0] + duckAIFreePill.width
+        val overlap = pillRight + resources.getDimensionPixelSize(CommonR.dimen.keyline_2) - iconsLeft
+        if (overlap > 0) duckAIFreePill.translationX = -overlap.toFloat()
     }
 
     private fun renderDuckAiMode(viewState: ViewState) {

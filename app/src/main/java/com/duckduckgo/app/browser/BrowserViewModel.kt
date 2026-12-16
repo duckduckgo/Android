@@ -17,6 +17,7 @@
 package com.duckduckgo.app.browser
 
 import android.content.Intent
+import androidx.core.net.toUri
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModel
@@ -34,6 +35,7 @@ import com.duckduckgo.app.browser.defaultbrowsing.prompts.AdditionalDefaultBrows
 import com.duckduckgo.app.browser.nativeinput.DuckAiChatUrlType
 import com.duckduckgo.app.browser.nativeinput.classifyDuckAiChatUrl
 import com.duckduckgo.app.browser.omnibar.OmnibarEntryConverter
+import com.duckduckgo.app.browser.placebar.BrowserPlace
 import com.duckduckgo.app.browser.tabs.TabManager.TabModel
 import com.duckduckgo.app.fire.DataClearer
 import com.duckduckgo.app.global.ApplicationClearDataState
@@ -101,6 +103,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority.INFO
 import logcat.logcat
+import java.time.LocalDateTime
 import javax.inject.Inject
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
@@ -339,6 +342,22 @@ class BrowserViewModel @Inject constructor(
 
     private suspend fun selectByUrlOrNewTab(url: String): String =
         tabRepository.getTabId(url)?.also { tabRepository.select(it) } ?: tabRepository.add(url = url, skipHome = true)
+
+    val selectedPlace: Flow<BrowserPlace> = tabRepository.flowSelectedTab
+        .map { tab -> placeOf(tab?.url) }
+        .distinctUntilChanged()
+
+    /** The tab to come back to in [place]: the one used last there. */
+    suspend fun lastTabIdIn(place: BrowserPlace): String? =
+        tabRepository.getTabs()
+            .filter { placeOf(it.url) == place }
+            .maxByOrNull { it.lastAccessTime ?: LocalDateTime.MIN }
+            ?.tabId
+
+    suspend fun isSelectedTabNewTabPage(): Boolean = tabRepository.getSelectedTab()?.url.isNullOrBlank()
+
+    private fun placeOf(url: String?): BrowserPlace =
+        if (!url.isNullOrBlank() && duckChat.isDuckChatUrl(url.toUri())) BrowserPlace.DuckAi else BrowserPlace.Web
 
     suspend fun findEmptyDuckAiTabId(): String? {
         val emptyTabIds = tabRepository.getTabs()

@@ -490,7 +490,7 @@
                     android:layout_height="@dimen/toolbarIcon"
                     android:background="@drawable/selectable_item_rounded_corner_background"
                     app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/placeToggle"
                     app:layout_constraintStart_toEndOf="@id/tabsMenu"
                     app:layout_constraintTop_toTopOf="parent">
 
@@ -547,6 +547,16 @@
                 <Space
                     android:layout_width="@dimen/omnibarCardExtendedMarginEnd"
                     android:layout_height="match_parent"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <com.duckduckgo.app.browser.placebar.BrowserPlaceToggleView
+                    android:id="@+id/placeToggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="@dimen/keyline_1"
+                    android:visibility="gone"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintTop_toTopOf="parent" />

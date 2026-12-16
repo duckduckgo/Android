@@ -71,8 +71,13 @@ import com.duckduckgo.app.browser.mode.InAppNavigation
 import com.duckduckgo.app.browser.mode.SearchWidgetDuckAi
 import com.duckduckgo.app.browser.nativeinput.NativeInputLaunch
 import com.duckduckgo.app.browser.omnibar.OmnibarEntryConverter
+import com.duckduckgo.app.browser.omnibar.OmnibarLayout
 import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.browser.omnibar.applyAddressBarRebrandRadius
+import com.duckduckgo.app.browser.placebar.BrowserPlace
+import com.duckduckgo.app.browser.placebar.BrowserPlaceSwitcher
+import com.duckduckgo.app.browser.placebar.BrowserPlaceTransition
+import com.duckduckgo.app.browser.placebar.findAncestor
 import com.duckduckgo.app.browser.shortcut.ShortcutBuilder
 import com.duckduckgo.app.browser.state.IdleReturnLandingGate
 import com.duckduckgo.app.browser.state.ModeSwitchRecreateSignal
@@ -166,6 +171,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -190,7 +196,7 @@ private fun BrowserLaunchSource.toDuckChatEntryPoint(): DuckChatEntryPoint? = wh
 @HasMemberInjections
 @InjectWith(ActivityScope::class)
 @ContributeToActivityStarter(BrowserScreenNoParams::class)
-open class BrowserActivity : DuckDuckGoActivity() {
+open class BrowserActivity : DuckDuckGoActivity(), BrowserPlaceSwitcher {
 
     @Inject
     lateinit var settingsDataStore: SettingsDataStore
@@ -1258,6 +1264,46 @@ open class BrowserActivity : DuckDuckGoActivity() {
         edgeToEdgeHandler.applyNavigationBarInsets(binding.bottomMockupToolbar.appBarLayoutMockup)
         applyDisplayCutoutMode(resources.configuration.orientation)
     }
+
+    private var placeSwitchRunning = false
+
+    override fun switchTo(place: BrowserPlace, toggle: View) {
+        if (placeSwitchRunning) return
+        placeSwitchRunning = true
+        lifecycleScope.launch {
+            try {
+                if (viewModel.selectedPlace.firstOrNull() != place) {
+                    placeTransition.run(
+                        place = place,
+                        content = if (swipingTabsFeature.isEnabled) tabPager else binding.fragmentContainer,
+                        staticBars = listOfNotNull(
+                            toggle.findAncestor<OmnibarLayout>(),
+                            currentTab?.view?.findViewById<View>(R.id.navigationBar)?.takeIf { it.isShown },
+                        ),
+                        arrived = { viewModel.selectedPlace.firstOrNull { it == place } },
+                    ) { openPlace(place) }
+                }
+            } finally {
+                placeSwitchRunning = false
+            }
+        }
+    }
+
+    private suspend fun openPlace(place: BrowserPlace) {
+        when (place) {
+            BrowserPlace.Web -> {
+                val tabId = viewModel.lastTabIdIn(BrowserPlace.Web)
+                if (tabId != null) openExistingTab(tabId) else launchNewTab()
+            }
+            BrowserPlace.DuckAi -> {
+                // From a New Tab Page a blank start leads to a blank chat; from a page, back to the chat you were in.
+                val tabId = if (viewModel.isSelectedTabNewTabPage()) null else viewModel.lastTabIdIn(BrowserPlace.DuckAi)
+                if (tabId != null) openExistingTab(tabId) else launchDuckAi(url = null, reuseEmptyTab = true)
+            }
+        }
+    }
+
+    private val placeTransition by lazy { BrowserPlaceTransition(this, binding.root) }
 
     private fun configureObservers() {
         viewModel.commands
