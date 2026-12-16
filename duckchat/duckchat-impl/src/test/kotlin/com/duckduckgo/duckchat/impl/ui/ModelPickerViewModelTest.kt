@@ -112,8 +112,7 @@ class ModelPickerViewModelTest {
     }
 
     @Test
-    fun whenUpdatedPickersEnabledThenSectionsSplitByAvailability() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
+    fun whenModelsFetchedThenSectionsSplitByAvailability() = runTest {
         val state = ModelState(
             models = listOf(freeModel("f1"), plusModel("p"), freeModel("f2"), proModel("pr")),
             userTier = UserTier.FREE,
@@ -132,7 +131,6 @@ class ModelPickerViewModelTest {
 
     @Test
     fun whenFreeTrialEligibleThenGatedHeaderOffersTheTrial() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         val state = ModelState(
             models = listOf(freeModel("f"), plusModel("p"), proModel("pr")),
             userTier = UserTier.FREE,
@@ -146,7 +144,6 @@ class ModelPickerViewModelTest {
 
     @Test
     fun whenTrialAlreadyUsedThenGatedHeaderIsSubscriberExclusive() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         val state = ModelState(
             models = listOf(freeModel("f"), plusModel("p"), proModel("pr")),
             userTier = UserTier.FREE,
@@ -160,7 +157,6 @@ class ModelPickerViewModelTest {
 
     @Test
     fun whenEveryGatedModelNeedsProThenGatedHeaderIsProExclusive() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         val state = ModelState(
             models = listOf(freeModel("f"), plusModel("p", accessible = true), proModel("pr")),
             userTier = UserTier.PLUS,
@@ -174,7 +170,6 @@ class ModelPickerViewModelTest {
 
     @Test
     fun whenTrialEligibleButEveryGatedModelNeedsProThenProWins() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         val state = ModelState(
             models = listOf(freeModel("f"), proModel("pr")),
             userTier = UserTier.FREE,
@@ -188,7 +183,6 @@ class ModelPickerViewModelTest {
 
     @Test
     fun whenNothingIsGatedThenOnlyTheAvailableSectionIsBuilt() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         val state = ModelState(
             models = listOf(freeModel("f"), plusModel("p", accessible = true), proModel("pr", accessible = true)),
             userTier = UserTier.PRO,
@@ -203,7 +197,6 @@ class ModelPickerViewModelTest {
 
     @Test
     fun whenModelHasNoPublicTierThenItStaysOutOfBothSections() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         val internalOnly = AIChatModel(
             id = "internal",
             name = "internal",
@@ -240,51 +233,6 @@ class ModelPickerViewModelTest {
     }
 
     @Test
-    fun whenFreeUserThenSectionsAreFreePlusPro() = runTest {
-        val state = ModelState(
-            models = listOf(freeModel("f"), plusModel("p"), proModel("pr")),
-            userTier = UserTier.FREE,
-        )
-
-        val sections = testee.buildSections(state)
-
-        assertEquals(3, sections.size)
-        assertNull(sections[0].headerRes)
-        assertEquals(R.string.duckAiModelPickerPlusModels, sections[1].headerRes)
-        assertEquals(R.string.duckAiModelPickerProModels, sections[2].headerRes)
-    }
-
-    @Test
-    fun whenPlusUserThenSectionsAreFreePlusPro() = runTest {
-        val state = ModelState(
-            models = listOf(freeModel("f"), plusModel("p", accessible = true), proModel("pr")),
-            userTier = UserTier.PLUS,
-        )
-
-        val sections = testee.buildSections(state)
-
-        assertEquals(3, sections.size)
-        assertNull(sections[0].headerRes)
-        assertEquals(R.string.duckAiModelPickerPlusModels, sections[1].headerRes)
-        assertEquals(R.string.duckAiModelPickerProModels, sections[2].headerRes)
-    }
-
-    @Test
-    fun whenProUserThenSectionsAreFreePlusPro() = runTest {
-        val state = ModelState(
-            models = listOf(freeModel("f"), plusModel("p", accessible = true), proModel("pr", accessible = true)),
-            userTier = UserTier.PRO,
-        )
-
-        val sections = testee.buildSections(state)
-
-        assertEquals(3, sections.size)
-        assertNull(sections[0].headerRes)
-        assertEquals(R.string.duckAiModelPickerPlusModels, sections[1].headerRes)
-        assertEquals(R.string.duckAiModelPickerProModels, sections[2].headerRes)
-    }
-
-    @Test
     fun whenModelIsFreeTierThenPlacedInFreeSection() = runTest {
         val state = ModelState(
             models = listOf(freeModel("f1"), freeModel("f2")),
@@ -296,34 +244,6 @@ class ModelPickerViewModelTest {
         assertEquals(1, sections.size)
         assertNull(sections[0].headerRes)
         assertEquals(listOf("f1", "f2"), sections[0].models.map { it.id })
-    }
-
-    @Test
-    fun whenModelAccessTierContainsBothPlusAndProThenPlacedInPlusSection() = runTest {
-        val state = ModelState(
-            models = listOf(plusModel("p1")),
-            userTier = UserTier.FREE,
-        )
-
-        val sections = testee.buildSections(state)
-
-        assertEquals(1, sections.size)
-        assertEquals(R.string.duckAiModelPickerPlusModels, sections[0].headerRes)
-        assertEquals(listOf("p1"), sections[0].models.map { it.id })
-    }
-
-    @Test
-    fun whenModelAccessTierIsProOnlyThenPlacedInProSection() = runTest {
-        val state = ModelState(
-            models = listOf(proModel("pr1")),
-            userTier = UserTier.FREE,
-        )
-
-        val sections = testee.buildSections(state)
-
-        assertEquals(1, sections.size)
-        assertEquals(R.string.duckAiModelPickerProModels, sections[0].headerRes)
-        assertEquals(listOf("pr1"), sections[0].models.map { it.id })
     }
 
     @Test
@@ -466,7 +386,6 @@ class ModelPickerViewModelTest {
 
     @Test
     fun whenPickerShownWithGatedModelsThenUpsellImpressionFiresWithTheHeaderTheUserSaw() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         stateFlow.value = ModelState(
             models = listOf(freeModel("f"), plusModel("p"), proModel("pr")),
             userTier = UserTier.FREE,
@@ -486,7 +405,6 @@ class ModelPickerViewModelTest {
 
     @Test
     fun whenPickerShownWithNothingGatedThenNoUpsellImpression() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         stateFlow.value = ModelState(
             models = listOf(freeModel("f")),
             userTier = UserTier.FREE,

@@ -149,9 +149,6 @@ class ReasoningModePickerViewModel @Inject constructor(
         modelState: ModelState,
     ): List<ReasoningSection> {
         fun List<AvailableReasoningMode>.toRows() = map { it.toRow(selected = it.mode == displayedMode) }
-        if (!duckChatFeature.updatedPickers().isEnabled()) {
-            return listOf(ReasoningSection(headerRes = null, rows = available.toRows()))
-        }
         val (accessible, gated) = available.partition { it.isAccessible }
         return listOfNotNull(
             accessible.takeIf { it.isNotEmpty() }?.let { ReasoningSection(headerRes = null, rows = it.toRows()) },

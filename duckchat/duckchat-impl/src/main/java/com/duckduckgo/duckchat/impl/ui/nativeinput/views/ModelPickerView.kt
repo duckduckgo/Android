@@ -17,19 +17,15 @@
 package com.duckduckgo.duckchat.impl.ui.nativeinput.views
 
 import android.content.Context
-import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
-import androidx.annotation.DrawableRes
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -39,7 +35,6 @@ import androidx.lifecycle.findViewTreeViewModelStoreOwner
 import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.menu.applyMenuRadiusClipping
-import com.duckduckgo.common.ui.view.PopupMenuItemView
 import com.duckduckgo.common.ui.view.divider.HorizontalDivider
 import com.duckduckgo.common.ui.view.text.DaxTextView
 import com.duckduckgo.common.utils.ViewViewModelFactory
@@ -393,16 +388,11 @@ class ModelPickerView @JvmOverloads constructor(
 
     private fun LinearLayout.populateMenu(state: ModelState, popup: PopupWindow) {
         val selectedId = viewModel.selectedModelIdForMenu()
-        val updatedPickers = viewModel.updatedPickersEnabled()
         viewModel.buildSections(state).forEachIndexed { index, section ->
             if (index > 0) addDivider()
             section.headerRes?.let { addSectionHeader(context.getString(it)) }
             for (model in section.models) {
-                if (updatedPickers) {
-                    addPickerRow(model, selected = model.id == selectedId, gated = section.gated, popup)
-                } else {
-                    addModelItem(model, selected = model.id == selectedId, popup)
-                }
+                addPickerRow(model, selected = model.id == selectedId, gated = section.gated, popup)
             }
         }
     }
@@ -425,39 +415,6 @@ class ModelPickerView @JvmOverloads constructor(
             popup.dismiss()
         }
         addView(item)
-    }
-
-    private fun LinearLayout.addModelItem(model: AIChatModel, selected: Boolean, popup: PopupWindow) {
-        val item = PopupMenuItemView(context).apply {
-            setPrimaryText(model.displayName)
-            setLeadingIcon(viewModel.getIconResForModel(model))
-            if (selected) setTrailingIconResource(com.duckduckgo.mobile.android.R.drawable.ic_check_24)
-            configureTrailingIcon()
-            setOnClickListener {
-                viewModel.onModelTapped(model, currentSurface())
-                popup.dismiss()
-            }
-            layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-        }
-        addView(item)
-    }
-
-    private fun PopupMenuItemView.setLeadingIcon(@DrawableRes iconRes: Int) {
-        val label = findViewById<DaxTextView>(com.duckduckgo.mobile.android.R.id.label) ?: return
-        label.maxLines = 1
-        label.isSingleLine = true
-        label.ellipsize = TextUtils.TruncateAt.END
-        label.setPaddingRelative(label.paddingStart, label.paddingTop, 0, label.paddingBottom)
-        val drawable = AppCompatResources.getDrawable(context, iconRes)
-        label.setCompoundDrawablesRelativeWithIntrinsicBounds(drawable, null, null, null)
-        label.compoundDrawablePadding = resources.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_2)
-    }
-
-    private fun PopupMenuItemView.configureTrailingIcon() {
-        val trailingIcon = findViewById<ImageView>(com.duckduckgo.mobile.android.R.id.trailingIcon) ?: return
-        trailingIcon.updateLayoutParams<MarginLayoutParams> {
-            marginEnd = resources.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.keyline_3)
-        }
     }
 
     private fun LinearLayout.addSectionHeader(title: String) {

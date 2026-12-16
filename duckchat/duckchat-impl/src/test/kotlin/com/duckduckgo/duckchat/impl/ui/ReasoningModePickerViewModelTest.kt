@@ -103,7 +103,6 @@ class ReasoningModePickerViewModelTest {
 
     @Test
     fun whenPickerShownWithGatedModeThenUpsellImpressionFiresWithTheHeaderTheUserSaw() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         modelState.value = ModelState(
             userTier = UserTier.PLUS,
             availableReasoningModes = listOf(
@@ -126,7 +125,6 @@ class ReasoningModePickerViewModelTest {
 
     @Test
     fun whenPickerShownWithNothingGatedThenNoUpsellImpression() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         modelState.value = ModelState(
             availableReasoningModes = listOf(
                 AvailableReasoningMode(ReasoningMode.FAST, ReasoningEffort.NONE),
@@ -142,26 +140,7 @@ class ReasoningModePickerViewModelTest {
     }
 
     @Test
-    fun whenUpdatedPickersDisabledThenAllModesStayInOneSection() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = false))
-        modelState.value = ModelState(
-            availableReasoningModes = listOf(
-                AvailableReasoningMode(ReasoningMode.FAST, ReasoningEffort.NONE),
-                AvailableReasoningMode(ReasoningMode.REASONING, ReasoningEffort.LOW),
-                gatedMode(ReasoningMode.EXTENDED_REASONING, ReasoningEffort.HIGH, listOf("pro")),
-            ),
-        )
-        runCurrent()
-
-        val sections = testee.state.value.sections
-        assertEquals(1, sections.size)
-        assertNull(sections[0].headerRes)
-        assertEquals(3, sections[0].rows.size)
-    }
-
-    @Test
-    fun whenUpdatedPickersEnabledThenGatedModesMoveToTheirOwnSection() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
+    fun whenModelsFetchedThenGatedModesMoveToTheirOwnSection() = runTest {
         modelState.value = ModelState(
             availableReasoningModes = listOf(
                 AvailableReasoningMode(ReasoningMode.FAST, ReasoningEffort.NONE),
@@ -181,7 +160,6 @@ class ReasoningModePickerViewModelTest {
 
     @Test
     fun whenTrialEligibleAndGatedModeNeedsPlusThenHeaderOffersTheTrial() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         modelState.value = ModelState(
             isFreeTrialEligible = true,
             availableReasoningModes = listOf(
@@ -196,7 +174,6 @@ class ReasoningModePickerViewModelTest {
 
     @Test
     fun whenTrialUsedAndGatedModeNeedsPlusThenHeaderIsSubscriberExclusive() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         modelState.value = ModelState(
             isFreeTrialEligible = false,
             availableReasoningModes = listOf(
@@ -211,7 +188,6 @@ class ReasoningModePickerViewModelTest {
 
     @Test
     fun whenNothingIsGatedThenOnlyOneSectionIsBuilt() = runTest {
-        duckChatFeature.updatedPickers().setRawStoredState(Toggle.State(enable = true))
         modelState.value = ModelState(
             availableReasoningModes = listOf(
                 AvailableReasoningMode(ReasoningMode.FAST, ReasoningEffort.NONE),
