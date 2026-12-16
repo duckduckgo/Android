@@ -3,6 +3,7 @@
 
   staging_patch.py --out <dir> [--listing <attachments.json> --stories <stories.json>]
   staging_patch.py publish <patch> <PR number or url>
+  staging_patch.py remind <patch> <PR number or url>
 
 The listing is the task's attachments as Asana returns them ({"data": [{gid, name, created_at, download_url}]}),
 the stories its comments ([{type, is_pinned, created_at}], bare or under "data"). An agent passes what its Asana
@@ -15,9 +16,13 @@ names the attachment and how it was picked, for the build record.
 publish <patch> <PR> posts a patch made by patch_refresh.py on the task, once that one PR is merged into develop:
 it refuses a patch that wasn't made on that PR's code or from the patch pinned now, or that doesn't apply to
 origin/develop, prints the draft, asks for "yes" on stdin, uploads the file, pins a comment naming the PR's Asana
-task, and checks pick() now picks it.
+task, checks pick() now picks it, and completes the PR task's "publish" subtask if there is one.
+
+remind <patch> <PR> adds that subtask while the PR is open: under the PR's Asana task, assigned to whoever runs it,
+blocked by the PR's task so Asana tells them when it is done, with the steps to publish. It prints the draft and
+asks for "yes" first.
 """
-import hashlib, json, os, re, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request, uuid
+import hashlib, html, json, os, re, subprocess, sys, tempfile, urllib.error, urllib.parse, urllib.request, uuid
 from datetime import datetime, timedelta
 
 TASK = "1210448620621729"
@@ -91,23 +96,46 @@ def pick(listing, stories):
     return newest, "newest (not pinned)"
 
 
-def merged_pr(ref):
-    """The one PR publish is for, merged into develop, and the Asana task its body names."""
+def pr_info(ref):
+    """The PR, with the Asana task its body names as task_url and task_gid."""
     p = subprocess.run(["gh", "pr", "view", ref, "--repo", "duckduckgo/Android", "--json",
                         "number,url,state,mergedAt,baseRefName,body,mergeCommit,commits"], capture_output=True, text=True)
     if p.returncode != 0:
         die(f"gh pr view {ref} failed: {p.stderr.strip()}")
     pr = json.loads(p.stdout)
-    if pr.get("state") != "MERGED" or pr.get("baseRefName") != "develop":
-        die(f"{pr['url']} is {pr.get('state', '?').lower()} into {pr.get('baseRefName')}, not merged into develop; "
-            "publish after it merges")
     body = pr.get("body") or ""
     task = re.search(r"^(?:Asana|Task/Issue URL):\s*(https://app\.asana\.com/\S+)", body, re.M | re.I) \
         or re.search(r"https://app\.asana\.com/\S*/task/\d+\S*", body)
     if not task:
-        die(f"{pr['url']} names no Asana task in its body, so there is nothing to name in the comment")
+        die(f"{pr['url']} names no Asana task in its body: add its \"Asana:\" line to the PR description and run this again")
     pr["task_url"] = (task[1] if task.lastindex else task[0]).split("?")[0]
+    gid = re.search(r"/task/(\d+)", pr["task_url"]) or re.search(r"(\d{12,})(?!.*\d{12,})", pr["task_url"])
+    if not gid:
+        die(f"no task id in {pr['task_url']}, the Asana link in {pr['url']}")
+    pr["task_gid"] = gid[1]
     return pr
+
+
+def merged_pr(ref):
+    """The one PR publish is for, merged into develop."""
+    pr = pr_info(ref)
+    if pr.get("state") == "MERGED" and pr.get("baseRefName") != "develop":
+        die(f"{pr['url']} was merged into {pr.get('baseRefName')}, not develop: publish with the PR that took it to "
+            "develop, then complete this PR's publish subtask by hand")
+    if pr.get("state") != "MERGED" or pr.get("baseRefName") != "develop":
+        die(f"{pr['url']} is {pr.get('state', '?').lower()} into {pr.get('baseRefName')}, not merged into develop; "
+            "publish after it merges")
+    return pr
+
+
+def subtask_name(pr):
+    return f"Publish the subscriptions staging patch after #{pr['number']} merges"
+
+
+def open_subtasks(pr):
+    """The PR task's unfinished publish subtasks."""
+    subs = fetch_all(f"tasks/{pr['task_gid']}/subtasks", {"opt_fields": "name,completed"}, "subtasks")
+    return [t for t in subs if t.get("name") == subtask_name(pr) and not t.get("completed")]
 
 
 def made_on_pr(repo, source, pr):
@@ -177,8 +205,8 @@ def made_on_pr(repo, source, pr):
     return f"it was made on {why}, for example in {path}: {sign}{text.strip()[:80]!r}"
 
 
-def post(path, body, content_type, tok):
-    req = urllib.request.Request(f"{API}/{path}", data=body, method="POST",
+def post(path, body, content_type, tok, method="POST"):
+    req = urllib.request.Request(f"{API}/{path}", data=body, method=method,
                                  headers={"Authorization": f"Bearer {tok}", "Content-Type": content_type})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -291,11 +319,93 @@ def publish(args):
         die(f"posted, but staging-patch now picks {picked.get('name')} ({picked.get('gid')}, {how}), not the upload "
             f"{att['gid']}: check {TASK_URL}")
     print(f"published {name} as attachment {att['gid']} with a pinned comment on {TASK_URL}")
+    try:
+        for sub in open_subtasks(pr):
+            post(f"tasks/{sub['gid']}", json.dumps({"data": {"completed": True}}).encode(), "application/json", tok, "PUT")
+            print(f"completed the subtask \"{sub['name']}\" ({sub['gid']})")
+    except RuntimeError as e:
+        print(f"staging-patch: published, but completing the publish subtask failed ({e}); complete it by hand",
+              file=sys.stderr)
+    except SystemExit:
+        # die() has already printed why listing the subtasks failed.
+        print("staging-patch: published, but the publish subtask couldn't be listed; complete it by hand", file=sys.stderr)
+
+
+def short(detail):
+    return re.sub(r"^\S*/", "", detail)
+
+
+def remind(args):
+    if len(args) != 2:
+        die("usage: staging_patch.py remind <patch> <PR number or url>")
+    patch, ref = args
+    if not os.path.isfile(patch):
+        die(f"no patch at {patch}")
+    source = json.load(open(patch + ".source.json")) if os.path.isfile(patch + ".source.json") else {}
+    if not source.get("generated"):
+        die(f"{patch} wasn't made by verify.sh staging-patch refresh: this PR doesn't need a new patch")
+    pr = pr_info(ref)
+    if pr.get("state") == "MERGED":
+        die(f"{pr['url']} is already merged: publish the patch now with verify.sh staging-patch publish")
+    if pr.get("state") != "OPEN":
+        die(f"{pr['url']} is {pr.get('state', '?').lower()}, not open")
+    stacked = pr.get("baseRefName") != "develop"
+    if stacked:
+        print(f"staging-patch: {pr['url']} is stacked on {pr.get('baseRefName')}: publish with it once GitHub moves it "
+              "to develop and it merges there; the subtask says so", file=sys.stderr)
+    name = subtask_name(pr)
+    existing = open_subtasks(pr)
+    if existing:
+        print(f"already there: \"{name}\" https://app.asana.com/0/0/{existing[0]['gid']}/f")
+        return
+    v = ".agents/skills/verify-android/verify.sh"
+    why = "; ".join(f"{r['rule']}, {short(r['detail'])}" for r in source.get("rules", [])[:3]) or "the pinned patch doesn't fit"
+    e = lambda t: html.escape(t, quote=False)
+    base = f"--base &quot;$(gh pr view {pr['number']} --repo duckduckgo/Android --json mergeCommit -q .mergeCommit.oid)^&quot;"
+    notes = (f"<body>{e(pr['url'])} needs a new subscriptions staging patch ({e(why)}). After it merges, publish the "
+             "patch so everyone's staging builds pick it up:\n<ol>"
+             f"<li>Publish the patch made on the PR's branch: <code>{v} staging-patch publish &quot;{e(os.path.abspath(patch))}&quot; "
+             f"{pr['number']}</code>. It shows a preview, posts only after you type yes, and then completes this subtask.</li>"
+             "<li>If that file is gone, or publish refuses it, make it again on develop from the commit before the merge, "
+             f"then publish it: <code>P=$({v} staging-patch)</code>, <code>P=$({v} staging-patch refresh &quot;$P&quot; {base})"
+             f"</code>, <code>{v} staging-patch publish &quot;$P&quot; {pr['number']}</code>. Without --base, develop already "
+             "has the PR's changes and refresh can't see what it added.</li></ol>"
+             + (f"This PR is stacked on <code>{e(pr.get('baseRefName'))}</code>. When the PR below it merges, GitHub moves "
+                "it to develop; publish with it once it merges there. If it was merged into that branch instead, publish "
+                "with the PR that took it to develop and complete this subtask by hand: that publish only completes its "
+                "own PR's subtask.\n" if stacked else "")
+             + "If the PR is closed without merging, complete this subtask.</body>")
+    print(f"""Draft for {pr['task_url']}
+  subtask: {name}
+  assignee: you (the Asana token's owner)
+  blocked by: the PR's task, so Asana tells you when it is completed
+  notes: {pr['url']} needs a new subscriptions staging patch ({why}), then how to publish it: the patch made on the branch, or one made again on develop with --base""")
+    tok, source_name = token()
+    print("Type yes to create the subtask: ", end="", flush=True)
+    if sys.stdin.readline().strip() != "yes":
+        die("nothing written")
+    try:
+        sub = post(f"tasks/{pr['task_gid']}/subtasks",
+                   json.dumps({"data": {"name": name, "html_notes": notes, "assignee": "me"}}).encode(), "application/json", tok)
+    except RuntimeError as err:
+        die(f"creating the subtask with the {source_name} token failed: {err}; nothing written")
+    url = f"https://app.asana.com/0/0/{sub['gid']}/f"
+    try:
+        post(f"tasks/{sub['gid']}/addDependencies", json.dumps({"data": {"dependencies": [pr["task_gid"]]}}).encode(),
+             "application/json", tok)
+    except RuntimeError as err:
+        print(f"staging-patch: created {url}, but blocking it by the PR's task failed ({err}); "
+              "set a due date on it instead so it isn't forgotten", file=sys.stderr)
+        return
+    print(f"created {url}, assigned to you and blocked by the PR's task")
 
 
 def main(args):
     if args[:1] == ["publish"]:
         publish(args[1:])
+        return
+    if args[:1] == ["remind"]:
+        remind(args[1:])
         return
     usage = "usage: staging_patch.py --out <dir> [--listing <attachments.json> --stories <stories.json>]"
     out, listing, stories = None, None, None

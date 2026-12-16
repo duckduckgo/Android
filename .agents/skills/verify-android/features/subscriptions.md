@@ -112,19 +112,31 @@ When it makes a patch it also writes `<patch>.pr-note.md`. Paste it into the PR:
 PR that has one) says the PR needs a new patch and how to publish it after merge, and its Steps to test part tells
 reviewers how to make the same patch and build with it. It lists any `check by hand` warnings too.
 
+**Remind** once the PR is open, so publishing isn't forgotten: `$V staging-patch remind "$P" <PR number or url>`. It
+adds the subtask "Publish the subscriptions staging patch after #<PR> merges" under the PR's Asana task (the one in
+its body), assigned to whoever runs it and blocked by the PR's task, so Asana notifies them when that task is
+completed. Its notes say how to publish: the patch made on the branch, or one made again with `--base`. It needs the Asana token, shows a draft and writes only after
+you type `yes`; an agent pipes `yes` only after the user's explicit yes in chat. Run again, it finds the open subtask
+and adds nothing. A task can be completed before or after the merge: publish still refuses until the PR is merged.
+If the PR is closed without merging, complete the subtask by hand. A stacked PR (one based on another PR's branch) is fine: when the PR below
+merges, GitHub moves it to develop, and publishing with it once it merges there completes its subtask. If it was
+merged into the other branch instead, publish with the PR that took it to develop, which completes only that PR's
+subtask, and complete the stacked PR's subtask by hand.
+
 **Publish it** only after the PR that needed it is merged into develop:
 `$V staging-patch publish "$P" <PR number or url>`. It needs the Asana token (`ASANA_ACCESS_TOKEN` or the Keychain
 item `asana-access-token`) before it shows the draft, to read which patch is pinned now. It refuses until that PR is
-merged into develop, and names the Asana task from the PR body in the comment. It also refuses a patch that
-can't have seen all of that PR. Made after the merge, its base must be from before the merge (develop without `--base`
-already has the PR). Made on a branch, every line the merged PR added or removed must be changed the same way between its
-base and the commit it was made on, so an earlier commit of the PR, or a base partway through it, is refused; a stacked PR made
-with `--base <parent branch>` passes. A patch made with uncommitted changes in the checkout is refused too. It refuses
-a patch that `refresh` didn't make (when `refresh` said the pinned patch fits, there is nothing to publish), one made
-from a patch that is no longer the pinned one (another PR published first, checked again after your `yes`), and one
-that doesn't apply to a freshly fetched `origin/develop`. It shows the draft (file, size, sha256, PR, the comment
-"Updated patch after <task>", pinned), and uploads and pins only after you type `yes`. An agent pipes `yes` only after
-the user's explicit yes in chat.
+merged into develop, and names the Asana task from the PR body in the comment. It also refuses a patch that can't have
+seen all of that PR. Made after the merge, its base must be from before the merge (develop without `--base` already
+has the PR). Made on a branch, every line the merged PR added or removed must be changed the same way between its base
+and the commit it was made on, so an earlier commit of the PR, or a base partway through it, is refused; a stacked PR
+made with `--base <parent branch>` passes. A patch made with uncommitted changes in the checkout is refused too. It
+refuses a patch that `refresh` didn't make (when `refresh` said the pinned patch fits, there is nothing to publish),
+one made from a patch that is no longer the pinned one (another PR published first, checked again after your `yes`),
+and one that doesn't apply to a freshly fetched `origin/develop`. It shows the draft (file, size, sha256, PR, the
+comment "Updated patch after <task>", pinned), and uploads and pins only after you type `yes`. After posting, it
+completes the PR task's publish subtask if there is one. An agent pipes `yes` only after the user's explicit yes in
+chat.
 
 Publish the patch made on the PR's branch. To make it again after the merge (it's gone, or publish refused it), do it
 on develop from the commit before the merge:

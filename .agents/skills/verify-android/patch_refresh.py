@@ -337,7 +337,8 @@ def pr_note(findings, warnings):
              "without it, develop already has this PR's changes and refresh can't see them. If this PR is stacked on "
              "another PR's branch, make it with `--base <that branch>`, or the rules fire on the other PR's changes. If "
              "that PR needs a new patch too, publish it first and make this one from the newly pinned patch. Once this "
-             "branch is rebased onto develop, drop `--base`."]
+             "branch is rebased onto develop, drop `--base`. When the PR is open, the author runs "
+             f"`{v} staging-patch remind \"$P\" <this PR>` once, for an Asana subtask that says when to publish."]
     if warnings:
         lines += ["", "Check by hand:"] + [f"- {w.rule}: `{short(w.detail)}`" for w in warnings]
     lines += ["", "### Steps to test this PR", "", "_Staging build_",
