@@ -128,7 +128,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     fun `when stored on and can post then enabled`() = runTest {
         repository.userEnabled = true
 
-        assertTrue(testee.isEnabled())
+        assertTrue(testee.refresh())
         assertTrue(testee.enabled.value)
     }
 
@@ -137,20 +137,20 @@ class ResponseReadyNotificationsUserSettingsImplTest {
         repository.userEnabled = true
         whenever(permission.canPost()).thenReturn(false)
 
-        assertFalse(testee.isEnabled())
+        assertFalse(testee.refresh())
         assertFalse(testee.enabled.value)
     }
 
     @Test
     fun `when stored off and can post then not enabled`() = runTest {
-        assertFalse(testee.isEnabled())
+        assertFalse(testee.refresh())
     }
 
     @Test
     fun `when the app opens then the cached value is refreshed`() = runTest {
         repository.userEnabled = true
         whenever(permission.canPost()).thenReturn(false)
-        testee.isEnabled()
+        testee.refresh()
         whenever(permission.canPost()).thenReturn(true)
 
         testee.onOpen(isFreshLaunch = false)
@@ -162,7 +162,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
 
     @Test
     fun `when turned on and can post then stored on without asking`() = runTest {
-        assertTrue(testee.setEnabled(true))
+        assertTrue(testee.tryEnable())
         assertTrue(repository.userEnabled)
         assertTrue(testee.enabled.value)
         verify(permissionBroker, never()).runPermissionFlow()
@@ -173,7 +173,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
         // The app can't post before the flow and can after it.
         whenever(permission.canPost()).thenReturn(false, true)
 
-        assertTrue(testee.setEnabled(true))
+        assertTrue(testee.tryEnable())
         assertTrue(repository.userEnabled)
     }
 
@@ -181,7 +181,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     fun `when turned on and the user denies notifications then stays off`() = runTest {
         whenever(permission.canPost()).thenReturn(false)
 
-        assertFalse(testee.setEnabled(true))
+        assertFalse(testee.tryEnable())
         assertFalse(repository.userEnabled)
         verify(permissionBroker).runPermissionFlow()
     }
@@ -190,20 +190,20 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     fun `when turned off while turning on waits for the permission flow then it stays off`() = runTest {
         whenever(permission.canPost()).thenReturn(false, true)
         whenever(permissionBroker.runPermissionFlow()).doSuspendableAnswer {
-            testee.setEnabled(false)
-            Unit
+            testee.disable()
         }
 
-        assertFalse(testee.setEnabled(true))
+        assertFalse(testee.tryEnable())
         assertFalse(repository.userEnabled)
     }
 
     @Test
     fun `when turned off then stored off and every notification is removed`() = runTest {
         repository.userEnabled = true
-        testee.isEnabled()
+        testee.refresh()
 
-        assertFalse(testee.setEnabled(false))
+        testee.disable()
+
         assertFalse(repository.userEnabled)
         assertFalse(testee.enabled.value)
         verify(notifier).cancelAll(browserMode = null)
@@ -211,7 +211,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
 
     @Test
     fun `when turned on then no notification is removed`() = runTest {
-        testee.setEnabled(true)
+        testee.tryEnable()
 
         verify(notifier, never()).cancelAll(any())
     }

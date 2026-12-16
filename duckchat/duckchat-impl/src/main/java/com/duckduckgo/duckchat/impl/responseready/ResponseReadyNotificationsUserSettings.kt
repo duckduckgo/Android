@@ -40,23 +40,25 @@ import javax.inject.Inject
 /** The user's choice to get a notification when a Duck.ai response they left is ready. Off until the user turns it on. */
 interface ResponseReadyNotificationsUserSettings {
     /**
-     * The last known [isEnabled] value, for readers that can't suspend. It is refreshed when the app opens, on every [isEnabled]
-     * call and on every write.
+     * True when the user turned the setting on and the app can post notifications. Re-read when the app opens, on [refresh] and after
+     * every write.
      */
     val enabled: StateFlow<Boolean>
 
     /** Whether the setting can be offered. It doesn't check Chat History. With history off, the setting shows as disabled. */
     suspend fun isAvailable(): Boolean
 
-    /** True only when the user turned it on and the app can post notifications. */
-    suspend fun isEnabled(): Boolean
+    /** Re-reads the stored choice and whether the app can post, updates [enabled] and returns its new value. */
+    suspend fun refresh(): Boolean
 
     /**
-     * Turning the setting on runs the permission flow when the app can't post notifications yet. It stores the setting as on only if
-     * the app can post afterwards. It returns when that flow ends, which may be after the user comes back from system settings.
-     * Turning the setting off also removes posted response-ready notifications. Returns the resulting [isEnabled].
+     * Runs the permission flow when the app can't post notifications yet, and stores the setting as on only if the app can post
+     * afterwards. Returns when that flow ends, which may be after the user comes back from system settings. Returns the new [enabled].
      */
-    suspend fun setEnabled(enabled: Boolean): Boolean
+    suspend fun tryEnable(): Boolean
+
+    /** Stores the setting as off and removes posted response-ready notifications. */
+    suspend fun disable()
 }
 
 @SingleIn(AppScope::class)
@@ -78,11 +80,11 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
     override val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
     init {
-        appCoroutineScope.launch { isEnabled() }
+        appCoroutineScope.launch { refresh() }
     }
 
     override fun onOpen(isFreshLaunch: Boolean) {
-        appCoroutineScope.launch { isEnabled() }
+        appCoroutineScope.launch { refresh() }
     }
 
     // Toggles are read directly, not through RealDuckChat's caches, which can lag behind a remote config change.
@@ -99,23 +101,25 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
             deviceSyncState.isDuckChatSyncFeatureEnabled()
     }
 
-    override suspend fun isEnabled(): Boolean = withContext(dispatchers.io()) {
+    override suspend fun refresh(): Boolean = withContext(dispatchers.io()) {
         (duckChatFeatureRepository.isResponseNotificationsUserEnabled() && permission.canPost()).also { _enabled.value = it }
     }
 
-    // Runs in the app scope so the write completes even if the caller goes away while it runs.
-    override suspend fun setEnabled(enabled: Boolean): Boolean = appCoroutineScope.async(dispatchers.io()) {
+    // Writes run in the app scope so they complete even if the caller goes away while they run.
+    override suspend fun tryEnable(): Boolean = appCoroutineScope.async(dispatchers.io()) {
         val write = writes.incrementAndGet()
-        if (enabled) {
-            if (!permission.canPost()) permissionBroker.runPermissionFlow()
-            // A write that came while the permission flow ran, such as Chat History turning off, wins.
-            if (writes.get() == write) duckChatFeatureRepository.setResponseNotificationsUserEnabled(permission.canPost())
-        } else {
-            duckChatFeatureRepository.setResponseNotificationsUserEnabled(false)
-            // Set before cancelling, so the tracker posts nothing after the cancel.
-            _enabled.value = false
-            runCatching { notifier.cancelAll(browserMode = null) }
-        }
-        isEnabled()
+        if (!permission.canPost()) permissionBroker.runPermissionFlow()
+        // A write that came while the permission flow ran, such as Chat History turning off, wins.
+        if (writes.get() == write) duckChatFeatureRepository.setResponseNotificationsUserEnabled(permission.canPost())
+        refresh()
+    }.await()
+
+    override suspend fun disable() = appCoroutineScope.async(dispatchers.io()) {
+        writes.incrementAndGet()
+        duckChatFeatureRepository.setResponseNotificationsUserEnabled(false)
+        // Set before cancelling, so the tracker posts nothing after the cancel.
+        _enabled.value = false
+        runCatching { notifier.cancelAll(browserMode = null) }
+        Unit
     }.await()
 }

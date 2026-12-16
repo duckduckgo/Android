@@ -246,7 +246,7 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
 
     fun onResponseNotificationsToggled(checked: Boolean) {
         viewModelScope.launch {
-            val enabled = responseNotificationsUserSettings.setEnabled(checked)
+            val enabled = if (checked) responseNotificationsUserSettings.tryEnable() else responseNotificationsUserSettings.disable().let { false }
             commandChannel.send(Command.ShowResponseNotificationsEnabled(enabled))
         }
     }

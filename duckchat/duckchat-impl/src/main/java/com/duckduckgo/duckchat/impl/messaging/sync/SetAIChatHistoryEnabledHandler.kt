@@ -73,7 +73,7 @@ class SetAIChatHistoryEnabledHandler @Inject constructor(
                     val wasEnabled = duckChatFeatureRepository.isAIChatHistoryEnabled()
                     duckChatFeatureRepository.setAIChatHistoryEnabled(enabled)
                     if (wasEnabled && !enabled) {
-                        responseNotificationsUserSettings.setEnabled(false)
+                        responseNotificationsUserSettings.disable()
                         jsMessaging.sendSubscriptionEvent(ResponseNotificationsStateChangedPlugin.eventData(enabled = false))
                     }
                 }

@@ -1640,31 +1640,34 @@ class DuckChatSettingsViewModelTest {
     @Test
     fun `when response notifications toggled then the switch shows what the setting reports`() =
         runTest {
-            responseNotificationsUserSettings.setEnabledResult = false
+            responseNotificationsUserSettings.tryEnableResult = false
 
             testee.commands.test {
                 testee.onResponseNotificationsToggled(true)
 
                 assertEquals(DuckChatSettingsViewModel.Command.ShowResponseNotificationsEnabled(false), awaitItem())
             }
-            assertEquals(listOf(true), responseNotificationsUserSettings.setEnabledCalls)
+            assertEquals(1, responseNotificationsUserSettings.tryEnableCalls)
         }
 
     private class FakeResponseNotificationsUserSettings : ResponseReadyNotificationsUserSettings {
         var available = true
-        var setEnabledResult: Boolean? = null
-        val setEnabledCalls = mutableListOf<Boolean>()
+        var tryEnableResult = true
+        var tryEnableCalls = 0
         override val enabled = MutableStateFlow(false)
 
         override suspend fun isAvailable(): Boolean = available
 
-        override suspend fun isEnabled(): Boolean = enabled.value
+        override suspend fun refresh(): Boolean = enabled.value
 
-        override suspend fun setEnabled(enabled: Boolean): Boolean {
-            setEnabledCalls += enabled
-            val result = setEnabledResult ?: enabled
-            this.enabled.value = result
-            return result
+        override suspend fun tryEnable(): Boolean {
+            tryEnableCalls++
+            enabled.value = tryEnableResult
+            return tryEnableResult
+        }
+
+        override suspend fun disable() {
+            enabled.value = false
         }
     }
 }

@@ -158,7 +158,7 @@ class RealDuckChatJSHelperTest {
     private val mockPendingResponseTracker: DuckAiPendingResponseTracker = mock()
     private val mockResponseNotificationsUserSettings: ResponseReadyNotificationsUserSettings = mock {
         onBlocking { isAvailable() } doReturn false
-        onBlocking { isEnabled() } doReturn false
+        onBlocking { refresh() } doReturn false
     }
 
     private val mockDuckDuckGoUrlDetector: DuckDuckGoUrlDetector = mock {
@@ -4001,7 +4001,7 @@ class RealDuckChatJSHelperTest {
 
     @Test
     fun whenGetResponseNotificationsStateThenRepliesWithEnabled() = runTest {
-        whenever(mockResponseNotificationsUserSettings.isEnabled()).thenReturn(true)
+        whenever(mockResponseNotificationsUserSettings.refresh()).thenReturn(true)
 
         val result = testee.processJsCallbackMessage("aiChat", "getResponseNotificationsState", "123", null, pageContext = "")
 
@@ -4012,7 +4012,7 @@ class RealDuckChatJSHelperTest {
 
     @Test
     fun whenSetResponseNotificationsEnabledThenRepliesWithTheResultingValue() = runTest {
-        whenever(mockResponseNotificationsUserSettings.setEnabled(true)).thenReturn(false)
+        whenever(mockResponseNotificationsUserSettings.tryEnable()).thenReturn(false)
 
         val result = testee.processJsCallbackMessage(
             "aiChat",
@@ -4023,13 +4023,11 @@ class RealDuckChatJSHelperTest {
         )
 
         assertEquals("""{"enabled":false}""", result!!.params.toString())
-        verify(mockResponseNotificationsUserSettings).setEnabled(true)
+        verify(mockResponseNotificationsUserSettings).tryEnable()
     }
 
     @Test
     fun whenSetResponseNotificationsDisabledThenTurnsTheSettingOff() = runTest {
-        whenever(mockResponseNotificationsUserSettings.setEnabled(false)).thenReturn(false)
-
         val result = testee.processJsCallbackMessage(
             "aiChat",
             "setResponseNotificationsEnabled",
@@ -4039,12 +4037,12 @@ class RealDuckChatJSHelperTest {
         )
 
         assertEquals("""{"enabled":false}""", result!!.params.toString())
-        verify(mockResponseNotificationsUserSettings).setEnabled(false)
+        verify(mockResponseNotificationsUserSettings).disable()
     }
 
     @Test
     fun whenSetResponseNotificationsWithoutABooleanThenRepliesWithTheCurrentValueAndChangesNothing() = runTest {
-        whenever(mockResponseNotificationsUserSettings.isEnabled()).thenReturn(true)
+        whenever(mockResponseNotificationsUserSettings.refresh()).thenReturn(true)
 
         val result = testee.processJsCallbackMessage(
             "aiChat",
@@ -4055,6 +4053,7 @@ class RealDuckChatJSHelperTest {
         )
 
         assertEquals("""{"enabled":true}""", result!!.params.toString())
-        verify(mockResponseNotificationsUserSettings, never()).setEnabled(any())
+        verify(mockResponseNotificationsUserSettings, never()).tryEnable()
+        verify(mockResponseNotificationsUserSettings, never()).disable()
     }
 }

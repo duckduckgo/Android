@@ -333,14 +333,17 @@ class RealDuckChatJSHelper @Inject constructor(
                 id?.let { editPrompt(featureName, method, it, data, mode, tabId) }
 
             METHOD_GET_RESPONSE_NOTIFICATIONS_STATE ->
-                id?.let { responseNotificationsReply(featureName, method, it, responseNotificationsUserSettings.isEnabled()) }
+                id?.let { responseNotificationsReply(featureName, method, it, responseNotificationsUserSettings.refresh()) }
 
             // The reply stays open while the permission flow runs, which may include a visit to system settings.
             METHOD_SET_RESPONSE_NOTIFICATIONS_ENABLED ->
                 id?.let {
                     val requested = data?.opt(RESPONSE_NOTIFICATIONS_ENABLED) as? Boolean
-                    val enabled = requested?.let { responseNotificationsUserSettings.setEnabled(it) }
-                        ?: responseNotificationsUserSettings.isEnabled()
+                    val enabled = when (requested) {
+                        true -> responseNotificationsUserSettings.tryEnable()
+                        false -> responseNotificationsUserSettings.disable().let { false }
+                        null -> responseNotificationsUserSettings.refresh()
+                    }
                     responseNotificationsReply(featureName, method, it, enabled)
                 }
 

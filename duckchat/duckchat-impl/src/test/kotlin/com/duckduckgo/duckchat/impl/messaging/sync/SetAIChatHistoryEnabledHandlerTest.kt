@@ -34,7 +34,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
@@ -121,7 +120,7 @@ class SetAIChatHistoryEnabledHandlerTest {
         handler.getJsMessageHandler().process(createJsMessage(JSONObject().put("enabled", false)), fakeJsMessaging, null)
         advanceUntilIdle()
 
-        verify(mockResponseNotificationsUserSettings).setEnabled(false)
+        verify(mockResponseNotificationsUserSettings).disable()
         val event = fakeJsMessaging.getSubscriptionEvents().single()
         assertEquals("aiChat", event.featureName)
         assertEquals("responseNotificationsStateChanged", event.subscriptionName)
@@ -135,7 +134,7 @@ class SetAIChatHistoryEnabledHandlerTest {
         handler.getJsMessageHandler().process(createJsMessage(JSONObject().put("enabled", false)), fakeJsMessaging, null)
         advanceUntilIdle()
 
-        verify(mockResponseNotificationsUserSettings, never()).setEnabled(any())
+        verify(mockResponseNotificationsUserSettings, never()).disable()
         assertEquals(emptyList<Any>(), fakeJsMessaging.getSubscriptionEvents())
     }
 
@@ -146,7 +145,7 @@ class SetAIChatHistoryEnabledHandlerTest {
         handler.getJsMessageHandler().process(createJsMessage(JSONObject().put("enabled", true)), fakeJsMessaging, null)
         advanceUntilIdle()
 
-        verify(mockResponseNotificationsUserSettings, never()).setEnabled(any())
+        verify(mockResponseNotificationsUserSettings, never()).disable()
         assertEquals(emptyList<Any>(), fakeJsMessaging.getSubscriptionEvents())
     }
 
