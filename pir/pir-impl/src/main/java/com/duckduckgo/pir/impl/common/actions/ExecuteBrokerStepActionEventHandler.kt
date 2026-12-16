@@ -24,7 +24,6 @@ import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.OptOutStep
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStep.ScanStep
 import com.duckduckgo.pir.impl.common.PirGatedActionDelayProvider
 import com.duckduckgo.pir.impl.common.PirJob
-import com.duckduckgo.pir.impl.common.PirJobConstants.OPT_OUT_FILL_FORM_PUSH_DELAY_MS
 import com.duckduckgo.pir.impl.common.PirRunStateHandler
 import com.duckduckgo.pir.impl.common.PirRunStateHandler.PirRunState.BrokerOptOutStageCaptchaSolved
 import com.duckduckgo.pir.impl.common.PirRunStateHandler.PirRunState.BrokerOptOutStageSubmit
@@ -168,7 +167,7 @@ class ExecuteBrokerStepActionEventHandler @Inject constructor(
                 if ((state.runType == PirJob.RunType.OPTOUT || state.runType == PirJob.RunType.EMAIL_CONFIRMATION) &&
                     actionToExecute is BrokerAction.FillForm
                 ) {
-                    pushDelay = OPT_OUT_FILL_FORM_PUSH_DELAY_MS
+                    pushDelay = gatedActionDelayProvider.getOptOutFillFormDelayMs()
                 }
 
                 if (currentBrokerStep is OptOutStep && actionToExecute is EmailConfirmation) {

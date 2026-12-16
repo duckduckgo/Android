@@ -30,10 +30,10 @@ import com.duckduckgo.pir.impl.checker.PirRunMode
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStepActions
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStepActions.OptOutStepActions
 import com.duckduckgo.pir.impl.common.BrokerStepsParser.BrokerStepActions.ScanStepActions
+import com.duckduckgo.pir.impl.common.PirGatedActionDelayProvider
 import com.duckduckgo.pir.impl.common.PirRunStateHandler
 import com.duckduckgo.pir.impl.common.RealBrokerStepsParser
 import com.duckduckgo.pir.impl.common.RealEmailDataResolver
-import com.duckduckgo.pir.impl.common.RealPirGatedActionDelayProvider
 import com.duckduckgo.pir.impl.common.RealPirRunStateHandler
 import com.duckduckgo.pir.impl.common.RealPirWebViewCountProvider
 import com.duckduckgo.pir.impl.common.RealPirWorkDistributor
@@ -1153,10 +1153,11 @@ class PirEndToEndTest {
         override fun reset() = Unit
     }
 
-    private fun gatedActionDelayProvider() = RealPirGatedActionDelayProvider(
-        pirRemoteFeatures = FakeFeatureToggleFactory.create(PirRemoteFeatures::class.java),
-        dispatcherProvider = dispatcherProvider,
-    )
+    // The fake JS messaging has no page to wait for, so the production push delays would only make this test sleep.
+    private fun gatedActionDelayProvider() = object : PirGatedActionDelayProvider {
+        override suspend fun getGatedActionDelayMs(): Long = 0L
+        override suspend fun getOptOutFillFormDelayMs(): Long = 0L
+    }
 
     private object NoOpPirScanScheduler : PirScanScheduler {
         override fun scheduleScans() = Unit
