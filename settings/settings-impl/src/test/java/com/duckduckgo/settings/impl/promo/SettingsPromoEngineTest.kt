@@ -19,14 +19,9 @@ package com.duckduckgo.settings.impl.promo
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
-import com.duckduckgo.app.onboarding.OnboardingFlowChecker
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.AppInstallTimeProvider
-import com.duckduckgo.common.utils.CurrentTimeProvider
-import com.duckduckgo.common.utils.plugins.ActivePluginPoint
-import com.duckduckgo.navigation.api.GlobalActivityStarter.ActivityParams
 import com.duckduckgo.settings.api.promo.SettingsPromoId
-import com.duckduckgo.settings.api.promo.SettingsPromoPlugin
 import com.duckduckgo.settings.impl.promo.SettingsPromoState.None
 import com.duckduckgo.settings.impl.promo.SettingsPromoState.Paused
 import com.duckduckgo.settings.impl.promo.SettingsPromoState.Showing
@@ -40,7 +35,6 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.mockito.kotlin.mock
 import java.io.File
-import java.time.LocalDateTime
 
 class SettingsPromoEngineTest {
 
@@ -355,33 +349,6 @@ class SettingsPromoEngineTest {
     private suspend fun startPromo() {
         pluginPoint.plugins = listOf(promo)
         assertTrue(engine.tryStart())
-    }
-
-    private class FakeClock(var now: Long) : CurrentTimeProvider {
-        override fun elapsedRealtime(): Long = now
-        override fun currentTimeMillis(): Long = now
-        override fun localDateTimeNow(): LocalDateTime = throw UnsupportedOperationException()
-    }
-
-    private class FakeOnboarding(var complete: Boolean = true) : OnboardingFlowChecker {
-        override suspend fun isOnboardingComplete(): Boolean = complete
-    }
-
-    private class FakePluginPoint(var plugins: List<SettingsPromoPlugin> = emptyList()) : ActivePluginPoint<SettingsPromoPlugin> {
-        override suspend fun getPlugins(): Collection<SettingsPromoPlugin> = plugins
-    }
-
-    private class FakePromo(
-        override val priority: Int = 0,
-        var candidate: Boolean = true,
-    ) : SettingsPromoPlugin {
-        override val id = SettingsPromoId.SKIP_SPONSORED_CONTENT
-        override val title = 1
-        override val subtitle: Int? = null
-        override val action = 2
-        override val illustration = 3
-        override suspend fun isCandidate(): Boolean = candidate
-        override fun landingParams(): ActivityParams = object : ActivityParams {}
     }
 
     private companion object {
