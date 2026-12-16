@@ -25,6 +25,7 @@ import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.view.dialog.RadioListAlertDialogBuilder
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.ConflatedJob
+import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.localmodels.api.LocalModelRequest
 import com.duckduckgo.localmodels.api.LocalModelRunEvent
@@ -48,6 +49,9 @@ class LocalModelsDevActivity : DuckDuckGoActivity() {
     @Inject
     lateinit var devSettings: LocalModelsDevSettings
 
+    @Inject
+    lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
+
     private val binding: ActivityLocalModelsDevBinding by viewBinding()
     private val runJob = ConflatedJob()
 
@@ -59,7 +63,11 @@ class LocalModelsDevActivity : DuckDuckGoActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableTransparentEdgeToEdge()
         setContentView(binding.root)
+        edgeToEdgeHandler.applyHorizontalSystemBarInsets(binding.root)
+        edgeToEdgeHandler.applyStatusBarInsets(binding.appBar)
+        edgeToEdgeHandler.applyScrollableNavigationBarInsets(binding.contentLayout)
         setupToolbar(binding.toolbar)
         title = getString(R.string.localModelsDevTitle)
 
