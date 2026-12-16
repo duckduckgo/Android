@@ -341,6 +341,27 @@ class RealSegmentSkipUserPreferencesTest {
     }
 
     @Test
+    fun whenNothingStoredThenModeWasNeverChosen() = runTest {
+        assertEquals(SegmentSkipModeChoice.NEVER_CHOSEN, testee.modeChoice())
+    }
+
+    @Test
+    fun whenModeSavedThenModeWasChosen() = runTest {
+        testee.setMode(SegmentSkipMode.OFF)
+
+        assertEquals(SegmentSkipModeChoice.CHOSEN, testee.modeChoice())
+    }
+
+    @Test
+    fun whenReadFailsThenModeChoiceIsUnknown() = runTest {
+        val failingStore: DataStore<Preferences> = mock()
+        whenever(failingStore.data).thenReturn(flow { throw IOException() })
+        val preferences = RealSegmentSkipUserPreferences(failingStore, coroutineRule.testScope, feature)
+
+        assertEquals(SegmentSkipModeChoice.UNKNOWN, preferences.modeChoice())
+    }
+
+    @Test
     fun whenStoredValueIsUnknownThenModeIsOff() = runTest {
         testDataStore.edit { it[stringPreferencesKey("segment_skip_mode")] = "SOMETHING_ELSE" }
 

@@ -22,3 +22,9 @@ import com.duckduckgo.navigation.api.GlobalActivityStarter
  * Use this model to launch the YouTube Ad Blocking settings screen.
  */
 object AdBlockingSettingsNoParams : GlobalActivityStarter.ActivityParams
+
+/**
+ * Use this model to launch the YouTube Ad Blocking settings screen scrolled to the Skip Sponsored Content setting,
+ * with that setting highlighted.
+ */
+object AdBlockingSettingsHighlightSkipSponsoredContent : GlobalActivityStarter.ActivityParams

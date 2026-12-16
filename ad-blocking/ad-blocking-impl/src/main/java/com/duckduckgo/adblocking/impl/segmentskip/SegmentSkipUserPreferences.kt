@@ -54,8 +54,19 @@ enum class SegmentSkipMode(val pixelValue: String) {
     OFF("off"),
 }
 
+/** Whether the user has ever saved a [SegmentSkipMode], as opposed to running on the default. */
+enum class SegmentSkipModeChoice {
+    CHOSEN,
+    NEVER_CHOSEN,
+
+    /** The stored preferences couldn't be read. */
+    UNKNOWN,
+}
+
 interface SegmentSkipUserPreferences {
     fun modeFlow(): Flow<SegmentSkipMode>
+
+    suspend fun modeChoice(): SegmentSkipModeChoice
 
     fun consentFlow(): Flow<Boolean>
 
@@ -122,6 +133,16 @@ class RealSegmentSkipUserPreferences @Inject constructor(
             emit(SegmentSkipMode.OFF)
         }
         .distinctUntilChanged()
+
+    override suspend fun modeChoice(): SegmentSkipModeChoice = try {
+        when (dataStore.data.firstOrNull()?.contains(KEY_MODE)) {
+            true -> SegmentSkipModeChoice.CHOSEN
+            false -> SegmentSkipModeChoice.NEVER_CHOSEN
+            null -> SegmentSkipModeChoice.UNKNOWN
+        }
+    } catch (_: IOException) {
+        SegmentSkipModeChoice.UNKNOWN
+    }
 
     override suspend fun setMode(mode: SegmentSkipMode, userConsent: Boolean): Boolean = setModeMutex.withLock {
         val previousConsent = consent.value

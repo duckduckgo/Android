@@ -214,6 +214,7 @@ class RealSegmentSkipTest {
         val mode = MutableStateFlow(SegmentSkipMode.ALWAYS_ASK)
 
         override fun modeFlow(): Flow<SegmentSkipMode> = mode
+        override suspend fun modeChoice(): SegmentSkipModeChoice = SegmentSkipModeChoice.CHOSEN
         override fun consentFlow(): Flow<Boolean> = kotlinx.coroutines.flow.flowOf(false)
         override fun cachedConsent(): Boolean = false
         override suspend fun setMode(mode: SegmentSkipMode, userConsent: Boolean): Boolean {

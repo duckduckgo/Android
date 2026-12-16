@@ -44,6 +44,8 @@ import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
+import com.duckduckgo.navigation.api.getActivityParams
+import com.duckduckgo.settings.api.promo.SettingHighlighter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
@@ -51,6 +53,7 @@ import com.duckduckgo.mobile.android.R as CommonR
 
 @InjectWith(ActivityScope::class)
 @ContributeToActivityStarter(AdBlockingSettingsNoParams::class)
+@ContributeToActivityStarter(AdBlockingSettingsHighlightSkipSponsoredContent::class)
 class AdBlockingSettingsActivity : DuckDuckGoActivity() {
 
     private val viewModel: AdBlockingSettingsViewModel by bindViewModel()
@@ -62,6 +65,11 @@ class AdBlockingSettingsActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
+
+    @Inject
+    lateinit var settingHighlighter: SettingHighlighter
+
+    private var highlightSkipSponsoredContent = false
 
     private val blockAdsToggleListener = CompoundButton.OnCheckedChangeListener { _, isChecked ->
         viewModel.onBlockAdsToggled(isChecked)
@@ -75,6 +83,8 @@ class AdBlockingSettingsActivity : DuckDuckGoActivity() {
         super.onCreate(savedInstanceState)
         enableTransparentEdgeToEdge()
         setContentView(binding.root)
+        highlightSkipSponsoredContent = savedInstanceState == null &&
+            intent.getActivityParams(AdBlockingSettingsHighlightSkipSponsoredContent::class.java) != null
         setTitle(R.string.ad_blocking_settings_title_v2)
         binding.adBlockingStatusIndicator.setStatus(StatusIndicatorView.Status.ALWAYS_ON)
         setupToolbar(binding.includeToolbar.toolbar)
@@ -146,6 +156,10 @@ class AdBlockingSettingsActivity : DuckDuckGoActivity() {
         binding.segmentSkipDescription.isVisible = state.segmentSkipMode != null
         binding.segmentSkipDisclaimer.isVisible = state.segmentSkipMode != null && state.showSegmentSkipConsent
         state.segmentSkipMode?.let { binding.segmentSkipModeEntry.setSecondaryText(getString(it.labelRes())) }
+        if (highlightSkipSponsoredContent && binding.segmentSkipModeEntry.isVisible) {
+            highlightSkipSponsoredContent = false
+            settingHighlighter.scrollToAndHighlight(binding.contentScrollView, binding.segmentSkipModeEntry)
+        }
         if (state.isContingencyMode) {
             binding.contingencyModeItem.show()
         } else {
