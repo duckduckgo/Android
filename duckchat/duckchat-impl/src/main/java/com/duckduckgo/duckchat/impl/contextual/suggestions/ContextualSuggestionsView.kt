@@ -108,7 +108,7 @@ class ContextualSuggestionsView @JvmOverloads constructor(
                 val others = state.files.size + if (state.pageContext != null) 1 else 0
                 viewModel.onAttachmentsChanged(
                     textSelections = state.textSelections.size,
-                    images = state.images.size,
+                    images = state.images.size + if (state.isImageLoading) 1 else 0,
                     otherAttachments = others,
                     textSelectionsTabId = attachmentViewModel.textSelectionsTabId,
                 )
