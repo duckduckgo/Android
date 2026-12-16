@@ -28,9 +28,6 @@ abstract class TdsEntityDao {
     @Query("select * from tds_entity")
     abstract fun getAll(): List<TdsEntity>
 
-    @Query("select * from tds_entity where name=:name")
-    abstract fun get(name: String): TdsEntity?
-
     @Query("delete from tds_entity")
     abstract fun deleteAll()
 
