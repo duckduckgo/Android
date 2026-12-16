@@ -72,7 +72,7 @@ class RealDuckChatContextual @Inject constructor(
         textSelection?.let { textSelectionRepository.add(sourceTabId, it, sourceUrl.orEmpty()) }
         val pageType = pageType(sourceUrl)
         val hasPendingImage = pendingImages.has(sourceTabId)
-        if (hasChatInProgress(sourceTabId)) {
+        if (!pendingImages.startsNewChat(sourceTabId) && hasChatInProgress(sourceTabId)) {
             // The sheet would reopen the existing chat for this tab, so skip the entry menu and open it directly.
             if (textSelection == null && !hasPendingImage) duckChatPixels.reportContextualAddressBarMenuSkipped(pageType)
             showChatSurface()

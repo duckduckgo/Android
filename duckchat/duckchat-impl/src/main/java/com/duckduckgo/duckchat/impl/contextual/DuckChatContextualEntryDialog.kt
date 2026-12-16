@@ -281,6 +281,7 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     private fun configureQuickAction() {
         binding.entryPromptQuickAction.setOnClickListener {
             if (viewModel.viewState.value.attachedContext == null) return@setOnClickListener
+            if (binding.entryNativeInputCard.widget.attachmentsBlockSending()) return@setOnClickListener
             val prompt = composerPrompt(getString(summarizePromptResource()))
             offerOnDeviceInstallThen { viewModel.onSummarizeSubmitted(prompt) }
         }
@@ -365,6 +366,10 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
         }
 
         binding.entrySuggestionsView.onContentChanged = { updateQuickActionVisibility() }
+        binding.entrySuggestionsView.onSendingBlockedChanged = { blocked ->
+            binding.entryPromptQuickAction.isEnabled = !blocked
+            binding.entryPromptQuickAction.alpha = if (blocked) QUICK_ACTION_DISABLED_ALPHA else 1f
+        }
         sharedContextualViewModel.commands
             .onEach { command ->
                 when (command) {
@@ -434,6 +439,11 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     ) {
         if (query.isBlank()) return
         if (isDuckAiResult) {
+            // Keeps the spoken text rather than sending it without the blocked attachments.
+            if (_binding != null && binding.entryNativeInputCard.widget.attachmentsBlockSending()) {
+                binding.entryNativeInputCard.widget.text = query
+                return
+            }
             val prompt = if (_binding != null) composerPrompt(query) else NativeInputPrompt(query, null, null, null, null, null)
             viewModel.onPromptSubmitted(prompt, voice = true)
         } else {
@@ -510,6 +520,7 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
         private const val ARG_TAB_ID = "tabId"
         private const val ARG_ASK_ABOUT_PAGE = "askAboutPage"
         private const val REQUEST_CODE_CHOOSE_FILE = 100
+        private const val QUICK_ACTION_DISABLED_ALPHA = 0.4f
 
         fun newInstance(tabId: String, askAboutPage: Boolean = false): DuckChatContextualEntryDialog =
             DuckChatContextualEntryDialog().apply {

@@ -170,7 +170,7 @@ class DuckChatContextualWebViewViewModel @Inject constructor(
     private var pageRequested = false
     private var pageRequestTimeout: Job? = null
 
-    // An image asked about from the page is the subject until it is sent, like a text selection, so the page isn't auto-attached.
+    // Like a text selection, an image asked about is the subject until sent, so the page isn't auto-attached.
     private var hasAttachedImage = false
 
     sealed class Command {

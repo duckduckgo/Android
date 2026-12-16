@@ -118,6 +118,7 @@ class DuckChatContextualEntryViewModelTest {
 
     private val validContext = """{"title":"Example","url":"https://example.com","content":"some page content"}"""
     private val samplePrompt = NativeInputPrompt("hi", "model-1", "high", "tool-1", null, null)
+    private val sampleImages = JSONArray().put(JSONObject().put("data", "abc").put("format", "png"))
 
     @Test
     fun whenOpenedToAskAboutPageAndNoPageArrivesThenCantReadErrorAfterTimeout() {
@@ -693,13 +694,75 @@ class DuckChatContextualEntryViewModelTest {
         viewModel.onPageContextReceived(validContext)
 
         viewModel.commands.test {
-            viewModel.onSuggestionSubmitted(samplePrompt)
+            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = sampleImages))
             assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
         }
 
         val captor = argumentCaptor<ContextualEntryPrompt>()
         verify(store).store(captor.capture())
         assertNull(captor.firstValue.serializedPageContext)
+    }
+
+    @Test
+    fun whenPageRemovedAndSuggestionSubmittedWithImageFromComposerThenRemovedPageNotReAttached() = runTest {
+        viewModel.start("tab-1")
+        viewModel.onPageContextReceived(validContext)
+        viewModel.onContextRemoved()
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt.copy(imagesJson = sampleImages))
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertNull(captor.firstValue.serializedPageContext)
+    }
+
+    @Test
+    fun whenAskedAboutImageIsRemovedAndPageSuggestionSubmittedThenPageContextAttached() = runTest {
+        viewModel.start("tab-1")
+        viewModel.onImageAttached()
+        viewModel.onPageContextReceived(validContext)
+
+        viewModel.commands.test {
+            viewModel.onSuggestionSubmitted(samplePrompt)
+            assertEquals(DuckChatContextualEntryViewModel.Command.HandOffToSheet, awaitItem())
+        }
+
+        val captor = argumentCaptor<ContextualEntryPrompt>()
+        verify(store).store(captor.capture())
+        assertEquals(validContext, captor.firstValue.serializedPageContext)
+    }
+
+    @Test
+    fun whenPageRequestedWithImageBeforePageArrivesThenPageAttachedOnArrival() = runTest {
+        viewModel.start("tab-1")
+        viewModel.onImageAttached()
+
+        viewModel.commands.test {
+            viewModel.onAttachContextRequested()
+            assertEquals(DuckChatContextualEntryViewModel.Command.RequestPageContext, awaitItem())
+        }
+        viewModel.onPageContextReceived(validContext)
+        coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
+        assertNull(errorStore.shownMessage("tab-1"))
+    }
+
+    @Test
+    fun whenPageRequestedWithTextSelectionBeforePageArrivesThenPageAttachedOnArrival() = runTest {
+        viewModel.start("tab-1")
+        textSelectionRepository.add("tab-1", "selected words", "https://example.com")
+
+        viewModel.commands.test {
+            viewModel.onAttachContextRequested()
+            assertEquals(DuckChatContextualEntryViewModel.Command.RequestPageContext, awaitItem())
+        }
+        viewModel.onPageContextReceived(validContext)
+
+        assertEquals(validContext, viewModel.viewState.value.attachedContext?.serialized)
     }
 
     @Test

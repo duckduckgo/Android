@@ -19,9 +19,11 @@ package com.duckduckgo.duckchat.impl.contextual.suggestions
 import android.content.Context
 import android.util.AttributeSet
 import android.view.LayoutInflater
+import android.view.View
 import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
 import androidx.core.content.res.use
+import androidx.core.view.children
 import androidx.core.view.doOnAttach
 import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
@@ -67,6 +69,10 @@ class ContextualSuggestionsView @JvmOverloads constructor(
 
     var onContentChanged: (() -> Unit)? = null
 
+    var onSendingBlockedChanged: ((Boolean) -> Unit)? = null
+
+    private var sendingBlocked = false
+
     private val loadingView = ContextualSuggestionsLoadingView(context)
     private val cardsContainer = LinearLayout(context).apply { orientation = VERTICAL }
 
@@ -98,6 +104,7 @@ class ContextualSuggestionsView @JvmOverloads constructor(
             .launchIn(scope)
         attachmentsJob += attachmentViewModel.attachmentState
             .onEach { state ->
+                updateSendingBlocked(state.blocksSending)
                 val others = state.files.size + if (state.pageContext != null) 1 else 0
                 viewModel.onAttachmentsChanged(
                     textSelections = state.textSelections.size,
@@ -161,10 +168,24 @@ class ContextualSuggestionsView @JvmOverloads constructor(
                     viewModel.onSuggestionSelected(suggestion.id)
                     onSuggestionSelected?.invoke(suggestion)
                 }
+                itemBinding.root.renderSendingBlocked()
                 cardsContainer.addView(itemBinding.root)
             }
         }
         onContentChanged?.invoke()
+    }
+
+    // Suggestions send the input's attachments, so they follow the send button's blocked state.
+    private fun updateSendingBlocked(blocked: Boolean) {
+        if (blocked == sendingBlocked) return
+        sendingBlocked = blocked
+        cardsContainer.children.forEach { it.renderSendingBlocked() }
+        onSendingBlockedChanged?.invoke(blocked)
+    }
+
+    private fun View.renderSendingBlocked() {
+        isEnabled = !sendingBlocked
+        alpha = if (sendingBlocked) DISABLED_ALPHA else ENABLED_ALPHA
     }
 
     @DrawableRes
@@ -176,5 +197,7 @@ class ContextualSuggestionsView @JvmOverloads constructor(
 
     private companion object {
         const val LOADING_MARGIN_BOTTOM_DP = 8
+        const val ENABLED_ALPHA = 1f
+        const val DISABLED_ALPHA = 0.4f
     }
 }

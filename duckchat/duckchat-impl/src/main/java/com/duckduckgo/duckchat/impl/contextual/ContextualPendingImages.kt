@@ -24,11 +24,12 @@ import javax.inject.Inject
 
 /** Holds the token of an image asked about from a page until that tab's contextual Duck.ai input takes it. */
 interface ContextualPendingImages {
-    /** Leaves [token] for the contextual input of [tabId], replacing one not yet taken. */
-    fun put(tabId: String, token: String)
+    /** Leaves [token] for the contextual input of [tabId], replacing one not yet taken. [startsNewChat] skips reopening the tab's chat. */
+    fun put(tabId: String, token: String, startsNewChat: Boolean = false)
 
-    /** Whether an image waits for the contextual input of [tabId]. */
     fun has(tabId: String): Boolean
+
+    fun startsNewChat(tabId: String): Boolean
 
     /** Returns the token waiting for [tabId] and removes it; null when none waits. */
     fun take(tabId: String): String?
@@ -38,15 +39,17 @@ interface ContextualPendingImages {
 @ContributesBinding(AppScope::class)
 class RealContextualPendingImages @Inject constructor() : ContextualPendingImages {
 
-    private data class Pending(val tabId: String, val token: String)
+    private data class Pending(val tabId: String, val token: String, val startsNewChat: Boolean)
 
     private val pending = AtomicReference<Pending?>(null)
 
-    override fun put(tabId: String, token: String) {
-        pending.set(Pending(tabId, token))
+    override fun put(tabId: String, token: String, startsNewChat: Boolean) {
+        pending.set(Pending(tabId, token, startsNewChat))
     }
 
     override fun has(tabId: String): Boolean = pending.get()?.tabId == tabId
+
+    override fun startsNewChat(tabId: String): Boolean = pending.get()?.takeIf { it.tabId == tabId }?.startsNewChat == true
 
     override fun take(tabId: String): String? =
         pending.getAndUpdate { if (it?.tabId == tabId) null else it }?.takeIf { it.tabId == tabId }?.token

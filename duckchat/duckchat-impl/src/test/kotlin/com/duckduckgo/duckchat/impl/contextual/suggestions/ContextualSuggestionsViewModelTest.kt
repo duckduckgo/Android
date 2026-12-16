@@ -586,6 +586,18 @@ class ContextualSuggestionsViewModelTest {
         verify(suggestedPromptsProvider, never()).resolveSuggestions(any())
     }
 
+    @Test
+    fun whenModeChangesThenPreviousModesSuggestionsClearedBeforeNewOnesLoad() = runTest {
+        whenever(suggestedPromptsProvider.resolveImageSuggestions(any())).thenReturn(imageSuggestions)
+        whenever(suggestedPromptsProvider.resolveSuggestions(any())).doSuspendableAnswer { CompletableDeferred<ResolvedPageSuggestions>().await() }
+        viewModel.onAttachmentsChanged(textSelections = 0, images = 1, otherAttachments = 0)
+
+        viewModel.onAttachmentsChanged(textSelections = 0, images = 0, otherAttachments = 0)
+        viewModel.onAttachmentsChanged(textSelections = 0, images = 0, otherAttachments = 0)
+
+        assertTrue(viewModel.viewState.value.suggestions.isEmpty())
+    }
+
     private val imageSuggestions = listOf(
         ContextualSuggestedPrompt("describe-image", "Describe this image", "Describe this image in detail.", null),
         ContextualSuggestedPrompt("explain-simply", "Explain this simply", "Explain this in simple, plain language.", null),

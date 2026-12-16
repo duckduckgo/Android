@@ -153,6 +153,15 @@ class AttachmentViewModel @Inject constructor(
 
         /** A loading image blocks sending. */
         val isImageLoading: Boolean get() = pendingImage != null
+
+        /** What blocks the send button: an image still loading, a prompt over the length limit, or attachments over a limit. */
+        val blocksSending: Boolean get() = isImageLoading || promptLength?.isOverLimit == true || hasAttachments && (
+            imageLimitError != null ||
+                fileLimitError != null ||
+                fileSizeError != null ||
+                filePageCountError != null ||
+                fileTotalSizeError != null
+            )
         val acceptedMimeTypes: List<String> get() {
             val types = mutableListOf<String>()
             if (supportedFileTypes.isNotEmpty()) types.addAll(supportedFileTypes)

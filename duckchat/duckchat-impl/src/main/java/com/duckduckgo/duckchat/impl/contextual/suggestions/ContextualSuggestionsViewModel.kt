@@ -132,6 +132,9 @@ class ContextualSuggestionsViewModel @Inject constructor(
             return
         }
         loadJob?.cancel()
+        // A previous-mode row tapped while the new ones load would send the wrong prompt.
+        resolvedSuggestions = emptyList()
+        _viewState.update { it.copy(suggestions = emptyList()) }
         loadJob = viewModelScope.launch { loadSuggestions() }
     }
 
@@ -143,7 +146,7 @@ class ContextualSuggestionsViewModel @Inject constructor(
         }
     }
 
-    // An image attached on its own is the subject of the prompt, so the suggestions are about the image rather than the page.
+    // An image on its own is the prompt's subject.
     private fun mode(): SuggestionsMode = when {
         textSelectionCount > 0 -> SuggestionsMode.TEXT_SELECTION
         imageCount == 1 && otherAttachmentCount == 0 -> SuggestionsMode.IMAGE

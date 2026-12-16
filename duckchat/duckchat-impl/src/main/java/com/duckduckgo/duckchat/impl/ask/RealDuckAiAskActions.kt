@@ -79,14 +79,17 @@ class RealDuckAiAskActions @Inject constructor(
         }
         val image = appCoroutineScope.async { imageFetcher.fetch(imageUrl, browserMode, isDesktop) }
         val token = pendingAttachments.put(PendingChatAttachment.Image(image, model, browserMode))
-        // The sheet attaches the image through its native input, so without that input the image goes to a new chat tab.
-        val inContextualChat = duckChat.isDuckChatContextualModeEnabled() &&
-            duckChat.isContextualNativeInputEnabled() &&
-            contextualChatReadsImages(tabId)
+        // The sheet attaches images through its native input.
+        val contextualChat = if (duckChat.isDuckChatContextualModeEnabled() && duckChat.isContextualNativeInputEnabled()) {
+            contextualChat(tabId)
+        } else {
+            null
+        }
+        val inContextualChat = contextualChat != null && contextualChat != ContextualChat.CANNOT_READ_IMAGES
         withContext(dispatchers.main()) {
             duckChat.reportDuckChatEntry(DuckChatEntryPoint.IMAGE_LONG_PRESS, opensNewTab = !inContextualChat, hasPrompt = false)
             if (inContextualChat) {
-                contextualPendingImages.put(tabId, token)
+                contextualPendingImages.put(tabId, token, startsNewChat = contextualChat == ContextualChat.DELETED)
             } else {
                 browserNav
                     .openDuckChat(context, launch = DuckChatLaunch.Attachments(token))
@@ -99,13 +102,17 @@ class RealDuckAiAskActions @Inject constructor(
         return if (inContextualChat) AskAboutImageResult.AttachedToContextualChat else AskAboutImageResult.OpenedNewChat
     }
 
-    // The sheet can't change a running chat's model, so an image for a chat on a model that can't read images opens in a new chat tab
-    // and leaves that chat as it is. Without the models or the chat to check, the image joins the chat.
-    private suspend fun contextualChatReadsImages(tabId: String): Boolean {
-        val chatId = contextualChatInProgress.chatUrl(tabId)?.toUri()?.toChatIdOrNull(duckChat) ?: return true
-        val modelId = chatStore.getChatById(chatId)?.model ?: return true
-        return modelManager.modelState.value.models.find { it.id == modelId }?.supportsImageUpload ?: true
+    // A running chat can't change model, so an image its model can't read opens in a new tab. An unknown model (list not loaded) joins
+    // the chat, and a chat deleted from history gets a new one in the sheet.
+    private suspend fun contextualChat(tabId: String): ContextualChat {
+        val chatUrl = contextualChatInProgress.chatUrl(tabId) ?: return ContextualChat.NONE
+        val chatId = chatUrl.toUri().toChatIdOrNull(duckChat) ?: return ContextualChat.READS_IMAGES
+        val chat = chatStore.getChatById(chatId) ?: return ContextualChat.DELETED
+        val readsImages = modelManager.modelState.value.models.find { it.id == chat.model }?.supportsImageUpload ?: true
+        return if (readsImages) ContextualChat.READS_IMAGES else ContextualChat.CANNOT_READ_IMAGES
     }
+
+    private enum class ContextualChat { NONE, DELETED, READS_IMAGES, CANNOT_READ_IMAGES }
 
     private fun isAskAboutImageEnabled(): Boolean =
         duckChat.isEnabled() &&

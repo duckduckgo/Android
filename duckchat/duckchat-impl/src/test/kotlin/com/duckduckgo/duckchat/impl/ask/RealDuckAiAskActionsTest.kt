@@ -304,6 +304,19 @@ class RealDuckAiAskActionsTest {
         assertEquals(AskAboutImageResult.AttachedToContextualChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
 
         assertTrue(contextualPendingImages.has(TAB_ID))
+        assertFalse(contextualPendingImages.startsNewChat(TAB_ID))
+        verifyNoInteractions(browserNav, context)
+    }
+
+    @Test
+    fun whenTheTabsContextualChatWasDeletedThenTheImageWaitsForANewContextualChat() = runTest {
+        enableContextualSheet()
+        givenContextualChatOn(imageModel)
+        whenever(chatStore.getChatById("chat")).thenReturn(null)
+
+        assertEquals(AskAboutImageResult.AttachedToContextualChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
+
+        assertTrue(contextualPendingImages.startsNewChat(TAB_ID))
         verifyNoInteractions(browserNav, context)
     }
 
