@@ -40,7 +40,7 @@ import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifier
 import com.duckduckgo.duckchat.impl.responseready.PageSignal
 import com.duckduckgo.duckchat.impl.responseready.PageSignals
 import com.duckduckgo.duckchat.impl.responseready.WaitResult
-import com.duckduckgo.duckchat.impl.responseready.responseReadySettings
+import com.duckduckgo.duckchat.impl.responseready.responseReadyRemoteSettings
 import com.duckduckgo.duckchat.impl.voice.VoiceSessionStateManager
 import com.duckduckgo.duckchat.store.impl.DuckAiNativeStorageDeletionListener
 import dev.zacsweers.metro.ContributesBinding
@@ -314,7 +314,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         val wait = Wait()
         val tabId = response.tabId
         val chatId = response.chatId
-        val settings = duckChatFeature.value.responseReadySettings()
+        val settings = duckChatFeature.value.responseReadyRemoteSettings()
         wait.job = coroutineScope.launch(dispatchers.io()) {
             val result = readyMonitor.await(tabId, chatId, wait.signals, settings) { foundChatId ->
                 channel.send(Action.ChatIdFound(response, wait, chatId = foundChatId))
