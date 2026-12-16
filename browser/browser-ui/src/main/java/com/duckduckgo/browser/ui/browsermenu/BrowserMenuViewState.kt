@@ -34,6 +34,7 @@ sealed class BrowserMenuViewState {
         val isFireproofWebsite: Boolean = false,
         val showFireMenuItem: Boolean = false,
         val newDownloadCount: Int = 0,
+        val showSettingsDot: Boolean = false,
         val isEmailSignedIn: Boolean = false,
         val canChangeBrowsingMode: Boolean = false,
         val isDesktopBrowsingMode: Boolean = false,
@@ -75,6 +76,7 @@ sealed class BrowserMenuViewState {
         val showAutofill: Boolean = false,
         val showFireMenuItem: Boolean = false,
         val newDownloadCount: Int = 0,
+        val showSettingsDot: Boolean = false,
         val showInternalFeedback: Boolean = false,
     ) : BrowserMenuViewState()
 
@@ -82,6 +84,7 @@ sealed class BrowserMenuViewState {
         val canPrintPage: Boolean = false,
         val showAutofill: Boolean = false,
         val newDownloadCount: Int = 0,
+        val showSettingsDot: Boolean = false,
         val showDuckChatHistoryOption: Boolean = false,
         val showDuckAiSection: Boolean = false,
         val showDuckChatVoiceOption: Boolean = false,

@@ -29,6 +29,7 @@ import com.duckduckgo.browser.ui.browsermenu.PageContextHeaderState
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
+import com.duckduckgo.settings.api.promo.SettingsPromoMenu
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import javax.inject.Inject
@@ -54,6 +55,7 @@ class RealBrowserMenuViewStateFactory @Inject constructor(
     private val newDownloadState: NewDownloadState,
     private val duckDuckGoUrlDetector: DuckDuckGoUrlDetector,
     private val appBuildConfig: AppBuildConfig,
+    private val settingsPromoMenu: SettingsPromoMenu,
 ) : BrowserMenuViewStateFactory {
     override fun create(
         omnibarViewMode: Omnibar.ViewMode,
@@ -113,6 +115,7 @@ class RealBrowserMenuViewStateFactory @Inject constructor(
             showAutofill = browserViewState.showAutofill,
             showFireMenuItem = browserViewState.fireButton is HighlightableButton.Visible,
             newDownloadCount = newDownloadState.newDownloadCount(),
+            showSettingsDot = settingsPromoMenu.showSettingsDot(),
             canGoForward = browserViewState.canGoForward,
             showInternalFeedback = appBuildConfig.isInternalBuild(),
         )
@@ -127,6 +130,7 @@ class RealBrowserMenuViewStateFactory @Inject constructor(
             canPrintPage = browserViewState.canPrintPage,
             showAutofill = browserViewState.showAutofill,
             newDownloadCount = newDownloadState.newDownloadCount(),
+            showSettingsDot = settingsPromoMenu.showSettingsDot(),
             showDuckChatHistoryOption = browserViewState.showDuckChatHistoryOption,
             showDuckAiSection = duckAiFeatureState.showPopupMenuShortcut.value,
             showDuckChatVoiceOption = duckAiFeatureState.showVoiceChatEntry.value,
@@ -161,6 +165,7 @@ class RealBrowserMenuViewStateFactory @Inject constructor(
             isFireproofWebsite = browserViewState.isFireproofWebsite,
             showFireMenuItem = browserViewState.fireButton is HighlightableButton.Visible,
             newDownloadCount = newDownloadState.newDownloadCount(),
+            showSettingsDot = settingsPromoMenu.showSettingsDot(),
             isEmailSignedIn = browserViewState.isEmailSignedIn,
             canChangeBrowsingMode = browserViewState.canChangeBrowsingMode && browserViewState.currentPdfCachedUri == null,
             isDesktopBrowsingMode = browserViewState.isDesktopBrowsingMode,

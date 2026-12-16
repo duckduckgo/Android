@@ -31,6 +31,7 @@ import com.duckduckgo.browser.ui.browsermenu.VpnMenuState
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.downloads.api.NewDownloadState
 import com.duckduckgo.duckchat.api.DuckAiFeatureState
+import com.duckduckgo.settings.api.promo.SettingsPromoMenu
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -57,6 +58,11 @@ class RealBrowserMenuViewStateFactoryTest {
     private val newDownloadState: NewDownloadState = mock()
     private val duckDuckGoUrlDetector: DuckDuckGoUrlDetector = mock()
     private val appBuildConfig: AppBuildConfig = mock()
+    private val settingsPromoMenu = object : SettingsPromoMenu {
+        var settingsDot = false
+        override fun showSettingsDot(): Boolean = settingsDot
+        override fun onMenuOpened(mode: BrowserViewMode) = Unit
+    }
 
     private lateinit var testee: RealBrowserMenuViewStateFactory
 
@@ -64,7 +70,7 @@ class RealBrowserMenuViewStateFactoryTest {
     fun setup() {
         whenever(duckAiFeatureStateMock.showPopupMenuShortcut).thenReturn(popupMenuShortcutFlow)
         whenever(duckAiFeatureStateMock.showVoiceChatEntry).thenReturn(voiceChatEntryFlow)
-        testee = RealBrowserMenuViewStateFactory(duckAiFeatureStateMock, newDownloadState, duckDuckGoUrlDetector, appBuildConfig)
+        testee = RealBrowserMenuViewStateFactory(duckAiFeatureStateMock, newDownloadState, duckDuckGoUrlDetector, appBuildConfig, settingsPromoMenu)
     }
 
     @Test
@@ -779,6 +785,24 @@ class RealBrowserMenuViewStateFactoryTest {
         whenever(appBuildConfig.flavor).thenReturn(BuildFlavor.PLAY)
 
         assertFalse((createMenu(ViewMode.NewTab) as BrowserMenuViewState.NewTabPage).showInternalFeedback)
+    }
+
+    @Test
+    fun `when the settings promo shows its settings dot then browser, new tab and duck ai menus carry it`() = runTest {
+        settingsPromoMenu.settingsDot = true
+
+        assertTrue((createMenu(ViewMode.Browser("https://example.com")) as BrowserMenuViewState.Browser).showSettingsDot)
+        assertTrue((createMenu(ViewMode.NewTab) as BrowserMenuViewState.NewTabPage).showSettingsDot)
+        assertTrue((createMenu(ViewMode.DuckAI) as BrowserMenuViewState.DuckAi).showSettingsDot)
+    }
+
+    @Test
+    fun `when the settings promo hides its settings dot then no menu carries it`() = runTest {
+        settingsPromoMenu.settingsDot = false
+
+        assertFalse((createMenu(ViewMode.Browser("https://example.com")) as BrowserMenuViewState.Browser).showSettingsDot)
+        assertFalse((createMenu(ViewMode.NewTab) as BrowserMenuViewState.NewTabPage).showSettingsDot)
+        assertFalse((createMenu(ViewMode.DuckAI) as BrowserMenuViewState.DuckAi).showSettingsDot)
     }
 
     private fun createMenu(omnibarViewMode: ViewMode): BrowserMenuViewState = testee.create(

@@ -70,7 +70,7 @@ class DownloadMenuHighlightPluginTest {
     @Test
     fun `when the download is acknowledged then the icon dot is suppressed`() = runTest {
         val testee = createTestee()
-        val acknowledgement = RealBrowserMenuAcknowledgement(testee)
+        val acknowledgement = RealBrowserMenuAcknowledgement(testee, mock())
         hydrationScheduler.advanceUntilIdle()
         newDownloadCountFlow.value = 1
 
@@ -85,7 +85,7 @@ class DownloadMenuHighlightPluginTest {
     @Test
     fun `when acknowledged from a custom tab then the icon dot is not suppressed`() = runTest {
         val testee = createTestee()
-        val acknowledgement = RealBrowserMenuAcknowledgement(testee)
+        val acknowledgement = RealBrowserMenuAcknowledgement(testee, mock())
         hydrationScheduler.advanceUntilIdle()
         newDownloadCountFlow.value = 1
 
@@ -106,7 +106,7 @@ class DownloadMenuHighlightPluginTest {
     @Test
     fun `when a subsequent download completes after the previous one was acknowledged then the icon dot is raised again`() = runTest {
         val testee = createTestee()
-        val acknowledgement = RealBrowserMenuAcknowledgement(testee)
+        val acknowledgement = RealBrowserMenuAcknowledgement(testee, mock())
         hydrationScheduler.advanceUntilIdle()
         testee.completeDownload()
         acknowledgement.onBrowserMenuViewed(BrowserViewMode.Browser)
@@ -127,7 +127,7 @@ class DownloadMenuHighlightPluginTest {
     @Test
     fun `when three downloads complete with a menu open between each then the icon dot returns every time`() = runTest {
         val testee = createTestee()
-        val acknowledgement = RealBrowserMenuAcknowledgement(testee)
+        val acknowledgement = RealBrowserMenuAcknowledgement(testee, mock())
         hydrationScheduler.advanceUntilIdle()
 
         repeat(3) {
@@ -151,7 +151,7 @@ class DownloadMenuHighlightPluginTest {
     fun `when a restart happens while the download is still unacknowledged then a later download raises the icon dot`() = runTest {
         val preferences = InMemorySharedPreferences()
         val firstInstance = createTestee(preferences)
-        val acknowledgement = RealBrowserMenuAcknowledgement(firstInstance)
+        val acknowledgement = RealBrowserMenuAcknowledgement(firstInstance, mock())
         hydrationScheduler.advanceUntilIdle()
         firstInstance.completeDownload()
         acknowledgement.onBrowserMenuViewed(BrowserViewMode.Browser)
@@ -187,7 +187,7 @@ class DownloadMenuHighlightPluginTest {
     @Test
     fun `when a download completes and the menu is opened in one tab then every tab loses the dot`() = runTest {
         val testee = createTestee()
-        val acknowledgement = RealBrowserMenuAcknowledgement(testee)
+        val acknowledgement = RealBrowserMenuAcknowledgement(testee, mock())
         val aggregator = RealBrowserMenuHighlight(
             object : PluginPoint<BrowserMenuHighlightPlugin> {
                 override fun getPlugins(): Collection<BrowserMenuHighlightPlugin> = listOf(testee)

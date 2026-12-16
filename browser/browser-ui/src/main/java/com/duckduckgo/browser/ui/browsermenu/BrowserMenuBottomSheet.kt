@@ -353,6 +353,7 @@ class BrowserMenuBottomSheet(
         renderVpnMenu(viewState.vpnMenuState)
         fireMenuItem.isVisible = viewState.showFireMenuItem
         downloadsMenuItem.badgeCount = viewState.newDownloadCount
+        settingsMenuItem.showDotIndicator = viewState.showSettingsDot
         renderInternalFeedbackSection(viewState.showInternalFeedback)
 
         binding.urlPageActionsSectionDivider.isVisible = true
@@ -378,6 +379,7 @@ class BrowserMenuBottomSheet(
         autofillMenuItem.isVisible = viewState.showAutofill
         downloadsMenuItem.isVisible = true
         downloadsMenuItem.badgeCount = viewState.newDownloadCount
+        settingsMenuItem.showDotIndicator = viewState.showSettingsDot
         renderDuckAiSection(
             showShortcuts = viewState.showDuckAiSection,
             showVoiceChat = viewState.showDuckChatVoiceOption,
@@ -463,6 +465,7 @@ class BrowserMenuBottomSheet(
         autofillMenuItem.isVisible = viewState.showAutofill
         downloadsMenuItem.isVisible = true
         downloadsMenuItem.badgeCount = viewState.newDownloadCount
+        settingsMenuItem.showDotIndicator = viewState.showSettingsDot
         renderPageContextHeader(viewState.pageContextHeader)
 
         renderDuckAiSection(

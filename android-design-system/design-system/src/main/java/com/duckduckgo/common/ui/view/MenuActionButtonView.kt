@@ -24,6 +24,7 @@ import androidx.annotation.DrawableRes
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.isVisible
 import com.duckduckgo.common.ui.view.text.DaxTextView
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.mobile.android.R
@@ -94,6 +95,13 @@ constructor(
     fun setIcon(@DrawableRes iconResId: Int) {
         binding.icon.setImageResource(iconResId)
     }
+
+    /** Shows a dot at the top end of the icon. */
+    var showDotIndicator: Boolean
+        get() = binding.dotIndicator.isVisible
+        set(value) {
+            binding.dotIndicator.isVisible = value
+        }
 
     override fun setEnabled(enabled: Boolean) {
         binding.icon.setEnabledOpacity(enabled)

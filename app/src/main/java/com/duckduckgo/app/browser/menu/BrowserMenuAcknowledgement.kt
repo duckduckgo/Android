@@ -17,6 +17,7 @@
 package com.duckduckgo.app.browser.menu
 
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.settings.api.promo.SettingsPromoMenu
 import dev.zacsweers.metro.ContributesBinding
 import javax.inject.Inject
 
@@ -31,9 +32,11 @@ interface BrowserMenuAcknowledgement {
 @ContributesBinding(AppScope::class)
 class RealBrowserMenuAcknowledgement @Inject constructor(
     private val downloadMenuHighlightPlugin: DownloadMenuHighlightPlugin,
+    private val settingsPromoMenu: SettingsPromoMenu,
 ) : BrowserMenuAcknowledgement {
 
     override fun onBrowserMenuViewed(mode: BrowserViewMode) {
+        settingsPromoMenu.onMenuOpened(mode)
         // a custom tab has no Downloads row, so acknowledging there would clear a dot the user never saw
         if (mode == BrowserViewMode.CustomTab) return
         downloadMenuHighlightPlugin.onDownloadMenuHighlightAcknowledged()

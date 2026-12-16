@@ -368,6 +368,27 @@ class BrowserMenuBottomSheetTest {
         assertEquals("5", downloadsCountBadge().text.toString())
     }
 
+    @Test
+    fun whenRenderMenusWithSettingsDotThenSettingsShowsTheDot() {
+        listOf(
+            BrowserMenuViewState.Browser(showSettingsDot = true),
+            BrowserMenuViewState.NewTabPage(showSettingsDot = true),
+            BrowserMenuViewState.DuckAi(showSettingsDot = true),
+        ).forEach { viewState ->
+            dialog.render(viewState)
+
+            assertTrue(viewState.toString(), dialog.settingsMenuItem.showDotIndicator)
+        }
+    }
+
+    @Test
+    fun whenRenderBrowserMenuWithoutSettingsDotThenTheDotIsHidden() {
+        dialog.render(BrowserMenuViewState.Browser(showSettingsDot = true))
+        dialog.render(BrowserMenuViewState.Browser(showSettingsDot = false))
+
+        assertFalse(dialog.settingsMenuItem.showDotIndicator)
+    }
+
     private fun downloadsCountBadge(): TextView =
         dialog.downloadsMenuItem.findViewById(MobileR.id.countBadge)
 
