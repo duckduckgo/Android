@@ -22,6 +22,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -31,7 +32,7 @@ import com.duckduckgo.settings.api.promo.SettingsPromoId
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.Provides
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import javax.inject.Inject
 import javax.inject.Qualifier
 
@@ -56,7 +57,7 @@ class SettingsPromoStore @Inject constructor(
 ) {
 
     suspend fun records(): Map<SettingsPromoId, PromoRecord> {
-        val preferences = dataStore.data.first()
+        val preferences = dataStore.data.firstOrNull() ?: emptyPreferences()
         return SettingsPromoId.entries.associateWith { Keys(it).read(preferences) }
     }
 

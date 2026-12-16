@@ -102,6 +102,7 @@ import com.duckduckgo.settings.api.OtherSettingsPlugin
 import com.duckduckgo.settings.api.ProSettingsPlugin
 import com.duckduckgo.settings.api.ProtectionsSettingsPlugin
 import com.duckduckgo.settings.api.ThreatProtectionSettingsPlugin
+import com.duckduckgo.settings.api.promo.SettingsPromoScreen
 import com.duckduckgo.subscriptions.api.SubscriptionFeedbackScreens.GeneralSubscriptionFeedbackScreenNoParams
 import com.duckduckgo.sync.api.SyncActivityWithEmptyParams
 import com.google.android.material.snackbar.Snackbar
@@ -142,6 +143,9 @@ class SettingsActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var feedbackLauncher: FeedbackLauncher
+
+    @Inject
+    lateinit var settingsPromoScreen: SettingsPromoScreen
 
     private lateinit var feedbackFlow: ActivityResultLauncher<Void?>
 
@@ -220,6 +224,10 @@ class SettingsActivity : DuckDuckGoActivity() {
         configureInternalFeatures()
         configureSettings()
         configureCompleteSetupSettings()
+        binding.includeSettings.settingsPromoBanner.addView(settingsPromoScreen.getBannerView(this))
+        if (savedInstanceState == null) {
+            settingsPromoScreen.onSettingsVisitStarted()
+        }
         lifecycle.addObserver(viewModel)
         observeViewModel()
     }
@@ -257,6 +265,7 @@ class SettingsActivity : DuckDuckGoActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshWidgetsInstalledState()
+        settingsPromoScreen.onSettingsResumed()
     }
 
     private fun configureUiEventHandlers() {

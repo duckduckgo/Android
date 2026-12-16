@@ -29,6 +29,11 @@
         android:paddingTop="@dimen/keyline_4"
         android:paddingBottom="20dp">
 
+        <FrameLayout
+            android:id="@+id/settingsPromoBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
         <include
             android:id="@+id/contentSettingsCompleteSetup"
             layout="@layout/content_settings_complete_setup"

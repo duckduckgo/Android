@@ -22,6 +22,7 @@ import com.duckduckgo.common.utils.plugins.ActivePluginPoint
 import com.duckduckgo.navigation.api.GlobalActivityStarter.ActivityParams
 import com.duckduckgo.settings.api.promo.SettingsPromoId
 import com.duckduckgo.settings.api.promo.SettingsPromoPlugin
+import com.duckduckgo.settings.api.promo.SettingsPromoSurface
 import java.time.LocalDateTime
 
 internal class FakeClock(var now: Long) : CurrentTimeProvider {
@@ -41,6 +42,7 @@ internal class FakePluginPoint(var plugins: List<SettingsPromoPlugin> = emptyLis
 internal class FakePromo(
     override val priority: Int = 0,
     var candidate: Boolean = true,
+    override val surface: SettingsPromoSurface = SettingsPromoSurface.BANNER,
 ) : SettingsPromoPlugin {
     override val id = SettingsPromoId.SKIP_SPONSORED_CONTENT
     override val title = 1
@@ -48,5 +50,6 @@ internal class FakePromo(
     override val action = 2
     override val illustration = 3
     override suspend fun isCandidate(): Boolean = candidate
-    override fun landingParams(): ActivityParams = object : ActivityParams {}
+    val landing = object : ActivityParams {}
+    override fun landingParams(): ActivityParams = landing
 }
