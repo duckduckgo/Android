@@ -27,6 +27,7 @@ import com.duckduckgo.privacy.config.impl.RealPrivacyConfigPersisterTest.FakeFak
 import com.duckduckgo.privacy.config.impl.RealPrivacyConfigPersisterTest.FakePrivacyConfigCallbackPlugin
 import com.duckduckgo.privacy.config.impl.models.JsonPrivacyConfig
 import com.duckduckgo.privacy.config.impl.network.PrivacyConfigService
+import com.squareup.moshi.JsonEncodingException
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -41,7 +42,11 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import retrofit2.Response
+import java.io.IOException
 import java.net.SocketTimeoutException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 @RunWith(AndroidJUnit4::class)
 class RealPrivacyConfigDownloaderTest {
@@ -142,13 +147,31 @@ class RealPrivacyConfigDownloaderTest {
     }
 
     @Test
-    fun whenRequestTimesOutThenReportTransientRequestFailure() = runTest {
+    fun whenConnectionFailsThenReportTransientRequestFailure() = runTest {
+        assertEquals(Failure.TRANSIENT_REQUEST, requestFailure(SocketTimeoutException()))
+        assertEquals(Failure.TRANSIENT_REQUEST, requestFailure(IOException("stream reset")))
+        assertEquals(Failure.TRANSIENT_REQUEST, requestFailure(SSLHandshakeException("connection closed")))
+    }
+
+    @Test
+    fun whenJsonIsMalformedThenReportRequestFailure() = runTest {
+        assertEquals(Failure.REQUEST, requestFailure(JsonEncodingException("invalid JSON")))
+    }
+
+    @Test
+    fun whenCertificateValidationFailsThenReportRequestFailure() = runTest {
+        val handshake = SSLHandshakeException("handshake failed").apply { initCause(CertificateException()) }
+
+        assertEquals(Failure.REQUEST, requestFailure(handshake))
+        assertEquals(Failure.REQUEST, requestFailure(SSLPeerUnverifiedException("unverified peer")))
+    }
+
+    private suspend fun requestFailure(exception: IOException): Failure {
         val service = object : PrivacyConfigService {
-            override suspend fun privacyConfig(): Response<JsonPrivacyConfig> = throw SocketTimeoutException()
+            override suspend fun privacyConfig(): Response<JsonPrivacyConfig> = throw exception
         }
         val downloader = RealPrivacyConfigDownloader(service, mockPrivacyConfigPersister, pluginPoint, pixel, telemetry)
-
-        assertEquals(Failure.TRANSIENT_REQUEST, (downloader.download() as Error).reason)
+        return (downloader.download() as Error).reason
     }
 
     @Test

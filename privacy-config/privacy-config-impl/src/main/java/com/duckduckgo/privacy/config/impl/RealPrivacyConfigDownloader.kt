@@ -29,6 +29,7 @@ import com.duckduckgo.privacy.config.impl.RealPrivacyConfigDownloader.DownloadEr
 import com.duckduckgo.privacy.config.impl.RealPrivacyConfigDownloader.DownloadError.EMPTY_CONFIG_ERROR
 import com.duckduckgo.privacy.config.impl.RealPrivacyConfigDownloader.DownloadError.STORE_ERROR
 import com.duckduckgo.privacy.config.impl.network.PrivacyConfigService
+import com.squareup.moshi.JsonEncodingException
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.sync.Mutex
@@ -36,10 +37,11 @@ import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority.WARN
 import logcat.logcat
 import retrofit2.HttpException
-import java.net.SocketException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
+import java.io.IOException
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateException
 import javax.inject.Inject
+import javax.net.ssl.SSLPeerUnverifiedException
 
 /** Public interface for download remote privacy config */
 interface PrivacyConfigDownloader {
@@ -119,13 +121,20 @@ class RealPrivacyConfigDownloader @Inject constructor(
             onSuccess = { Success(checkNotNull(it.body()).version) },
             onFailure = {
                 val reason = when (it) {
-                    is SocketTimeoutException, is SocketException, is UnknownHostException -> Failure.TRANSIENT_REQUEST
+                    is IOException -> requestFailure(it)
                     is HttpException -> requestFailure(it.code())
                     else -> Failure.REQUEST
                 }
                 Error(it.localizedMessage, reason)
             },
         )
+    }
+
+    private fun requestFailure(error: IOException): Failure {
+        val permanent = generateSequence<Throwable>(error) { it.cause }.any {
+            it is JsonEncodingException || it is SSLPeerUnverifiedException || it is CertificateException || it is CertPathValidatorException
+        }
+        return if (permanent) Failure.REQUEST else Failure.TRANSIENT_REQUEST
     }
 
     private fun requestFailure(code: Int): Failure =
