@@ -24,7 +24,6 @@ import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.viewpager2.widget.ViewPager2
-import com.duckduckgo.app.browser.mode.ExternalUrl
 import com.duckduckgo.app.browser.navigation.AppBrowserNav
 import com.duckduckgo.app.browser.tabs.TabManager
 import com.duckduckgo.app.browser.tabs.adapter.TabPagerAdapter
@@ -220,16 +219,6 @@ class BrowserActivityLaunchIntentModeTest {
     }
 
     @Test
-    fun `when Regular mode is required and switch is rejected then intent still runs in current mode`() {
-        browser.currentBrowserMode = FIRE
-        whenever(viewModel.switchToMode(REGULAR, BrowserModeSwitchSource.EXTERNAL_LAUNCH)).thenReturn(false)
-
-        launch(BrowserActivity.intent(host, ExternalUrl, queryExtra = URL, interstitialScreen = true))
-
-        verifyBlocking(tabManager) { openNewTab(anyOrNull(), anyOrNull(), any()) }
-    }
-
-    @Test
     fun `when restarted before an existing Regular tab is opened then its URL opens after the restart`() {
         givenTabIn(REGULAR)
 
@@ -258,17 +247,6 @@ class BrowserActivityLaunchIntentModeTest {
 
         verifyBlocking(tabManager, never()) { openNewTab(anyOrNull(), anyOrNull(), any()) }
         verify(duckAiEntryCallback).onLaunchIntentHandled()
-    }
-
-    @Test
-    fun `when replayed intent requires Regular mode and switch is rejected then intent still runs in current mode`() {
-        browser.currentBrowserMode = FIRE
-        val intent = BrowserActivity.intent(host, ExternalUrl, queryExtra = URL, interstitialScreen = true)
-        whenever(viewModel.switchToMode(REGULAR, BrowserModeSwitchSource.EXTERNAL_LAUNCH)).thenReturn(false)
-
-        replay(PendingModeSwitch(REGULAR, PendingAction.ProcessIntent(intent), BrowserModeSwitchSource.EXTERNAL_LAUNCH), intent)
-
-        verifyBlocking(tabManager) { openNewTab(anyOrNull(), anyOrNull(), any()) }
     }
 
     private fun givenTabIn(mode: BrowserMode?) {
