@@ -79,6 +79,8 @@ class DuckChatVoiceMicrophoneService : Service() {
 
     override fun onDestroy() {
         openChatUpdate.cancel()
+        // The Open chat update can land after stopService removed the foreground notification, leaving a plain one behind.
+        getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
         duckChatPixels.reportVoiceServiceKilled()
         super.onDestroy()
     }

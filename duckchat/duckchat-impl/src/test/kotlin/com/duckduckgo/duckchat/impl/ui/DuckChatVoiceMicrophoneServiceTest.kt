@@ -83,6 +83,16 @@ class DuckChatVoiceMicrophoneServiceTest {
     }
 
     @Test
+    fun `when destroyed after the open chat update was posted then the notification is removed`() {
+        service.onStartCommand(startIntent(), 0, 1)
+        coroutineRule.testScope.testScheduler.advanceUntilIdle()
+
+        service.onDestroy()
+
+        assertNull(postedNotification())
+    }
+
+    @Test
     fun `when started without a tab then no open chat update is posted`() {
         service.onStartCommand(Intent(), 0, 1)
         coroutineRule.testScope.testScheduler.advanceUntilIdle()
