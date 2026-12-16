@@ -54,7 +54,7 @@ interface FileDeleter {
 }
 
 /**
- * Exception thrown when a file could not be deleted. A file that could not be deleted is mapped to this exception.
+ * Exception thrown when a file could not be deleted. [FileDeleter.deleteContents] returns it in a failed [Result] when something is left behind.
  */
 class FileDeleteException(message: String, cause: Throwable? = null) : IOException(message, cause)
 

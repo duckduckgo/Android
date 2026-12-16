@@ -22,6 +22,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -56,6 +57,22 @@ class AndroidFileDeleterTest {
             assertTrue(results.all { it.isSuccess })
             assertTrue(previews.exists())
             assertTrue(previews.listFiles()!!.isEmpty())
+        }
+    }
+
+    @Test
+    fun whenAFileCannotBeDeletedThenDeleteContentsFails() = runBlocking {
+        val previews = createTabPreviewsDirectory()
+        val lockedTab = File(previews, "tab0").apply { setWritable(false) }
+        try {
+            assumeFalse("running as root, so the folder stays writable", lockedTab.canWrite())
+
+            val result = testee.deleteContents(previews)
+
+            assertTrue(result.exceptionOrNull() is FileDeleteException)
+            assertTrue(File(lockedTab, "preview0.jpg").exists())
+        } finally {
+            lockedTab.setWritable(true)
         }
     }
 
