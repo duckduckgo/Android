@@ -27,9 +27,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.duckchat.impl.responseready.DuckAiResponseReadyNotifierImpl.Companion.CHANNEL_ID
-import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationPermission.Step.NONE
-import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationPermission.Step.OPEN_SETTINGS
-import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationPermission.Step.REQUEST_PERMISSION
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationPermission.Ask
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -109,36 +107,36 @@ class ResponseReadyNotificationPermissionImplTest {
     }
 
     @Test
-    fun whenCanPostThenNoStep() = runTest {
-        assertEquals(NONE, permission.nextStep(shouldShowRationale = false))
+    fun whenCanPostThenAskNothing() = runTest {
+        assertEquals(Ask.None, permission.whatToAsk(shouldShowRationale = false))
     }
 
     @Test
     fun whenPermissionRefusedOnceThenRequestPermissionAgain() = runTest {
         givenPermissionGranted(false)
 
-        assertEquals(REQUEST_PERMISSION, permission.nextStep(shouldShowRationale = true))
+        assertEquals(Ask.PermissionPrompt, permission.whatToAsk(shouldShowRationale = true))
     }
 
     @Test
     fun whenPermissionMissingAndNoRationaleThenOpenSettings() = runTest {
         givenPermissionGranted(false)
 
-        assertEquals(OPEN_SETTINGS, permission.nextStep(shouldShowRationale = false))
+        assertTrue(permission.whatToAsk(shouldShowRationale = false) is Ask.SystemSettings)
     }
 
     @Test
     fun whenPermissionGrantedButAppNotificationsOffThenOpenSettings() = runTest {
         givenAppNotificationsEnabled(false)
 
-        assertEquals(OPEN_SETTINGS, permission.nextStep(shouldShowRationale = false))
+        assertTrue(permission.whatToAsk(shouldShowRationale = false) is Ask.SystemSettings)
     }
 
     @Test
     fun whenChannelOffThenOpenSettings() = runTest {
         givenChannel(NotificationManagerCompat.IMPORTANCE_NONE)
 
-        assertEquals(OPEN_SETTINGS, permission.nextStep(shouldShowRationale = true))
+        assertTrue(permission.whatToAsk(shouldShowRationale = true) is Ask.SystemSettings)
     }
 
     @Test
@@ -146,7 +144,7 @@ class ResponseReadyNotificationPermissionImplTest {
     fun whenAndroid12OrLowerAndNotificationsOffThenOpenSettings() = runTest {
         givenAppNotificationsEnabled(false)
 
-        assertEquals(OPEN_SETTINGS, permission.nextStep(shouldShowRationale = true))
+        assertTrue(permission.whatToAsk(shouldShowRationale = true) is Ask.SystemSettings)
     }
 
     @Test
@@ -154,7 +152,7 @@ class ResponseReadyNotificationPermissionImplTest {
         givenAppNotificationsEnabled(false)
         givenChannel(NotificationManagerCompat.IMPORTANCE_NONE)
 
-        val intent = permission.settingsIntent()
+        val intent = settingsIntent(shouldShowRationale = false)
 
         assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, intent.action)
         assertEquals(context.packageName, intent.getStringExtra(Settings.EXTRA_APP_PACKAGE))
@@ -164,19 +162,22 @@ class ResponseReadyNotificationPermissionImplTest {
     fun whenPermissionNotGrantedThenSettingsIntentOpensAppNotificationSettings() = runTest {
         givenPermissionGranted(false)
 
-        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, permission.settingsIntent().action)
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, settingsIntent(shouldShowRationale = false).action)
     }
 
     @Test
     fun whenOnlyChannelOffThenSettingsIntentOpensChannelSettings() = runTest {
         givenChannel(NotificationManagerCompat.IMPORTANCE_NONE)
 
-        val intent = permission.settingsIntent()
+        val intent = settingsIntent(shouldShowRationale = true)
 
         assertEquals(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS, intent.action)
         assertEquals(context.packageName, intent.getStringExtra(Settings.EXTRA_APP_PACKAGE))
         assertEquals(CHANNEL_ID, intent.getStringExtra(Settings.EXTRA_CHANNEL_ID))
     }
+
+    private suspend fun settingsIntent(shouldShowRationale: Boolean) =
+        (permission.whatToAsk(shouldShowRationale) as Ask.SystemSettings).intent
 
     private fun givenPermissionGranted(granted: Boolean) {
         val app = shadowOf(context as Application)

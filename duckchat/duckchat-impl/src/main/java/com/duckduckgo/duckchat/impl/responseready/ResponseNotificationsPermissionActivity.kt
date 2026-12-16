@@ -25,16 +25,17 @@ import androidx.activity.result.contract.ActivityResultContracts.RequestPermissi
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.codegen.annotations.InjectWith
+import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.di.android.AndroidInjection
 import com.duckduckgo.di.android.InjectableActivity
 import com.duckduckgo.di.scopes.ActivityScope
-import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationPermission.Step
+import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationPermission.Ask
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
  * Asks for what response-ready notifications need: the permission prompt, or the system notification settings when Android won't
- * prompt. It has no UI of its own. It isn't a DuckDuckGoActivity, because that class applies the app's opaque theme.
+ * prompt. It has no UI of its own. It isn't a [DuckDuckGoActivity], because that class applies the app's opaque theme.
  */
 @InjectWith(ActivityScope::class)
 class ResponseNotificationsPermissionActivity : InjectableActivity() {
@@ -60,12 +61,12 @@ class ResponseNotificationsPermissionActivity : InjectableActivity() {
         broker.onFlowStarted()
         lifecycleScope.launch {
             val shouldShowRationale = Build.VERSION.SDK_INT >= 33 && shouldShowRequestPermissionRationale(POST_NOTIFICATIONS)
-            val step = permission.nextStep(shouldShowRationale)
+            val ask = permission.whatToAsk(shouldShowRationale)
             stepLaunched = true
-            when (step) {
-                Step.NONE -> finishFlow()
-                Step.REQUEST_PERMISSION -> requestPermission.launch(POST_NOTIFICATIONS)
-                Step.OPEN_SETTINGS -> runCatching { openSettings.launch(permission.settingsIntent()) }.onFailure { finishFlow() }
+            when (ask) {
+                Ask.None -> finishFlow()
+                Ask.PermissionPrompt -> requestPermission.launch(POST_NOTIFICATIONS)
+                is Ask.SystemSettings -> runCatching { openSettings.launch(ask.intent) }.onFailure { finishFlow() }
             }
         }
     }
