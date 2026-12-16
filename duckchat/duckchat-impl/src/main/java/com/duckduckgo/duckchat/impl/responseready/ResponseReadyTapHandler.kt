@@ -49,12 +49,12 @@ class ResponseReadyTapHandler @Inject constructor(
 
     /** [tap] is the intent [ResponseReadyTapActivity] was started with. Returns null when the app has no launcher intent. */
     suspend fun destinationIntent(context: Context, tap: Intent): Intent? {
+        pixels.reportResponseReadyNotificationTapped()
         val tabId = tap.getStringExtra(ResponseReadyTapActivity.TAB_ID_EXTRA)
         val chatId = tap.getStringExtra(ResponseReadyTapActivity.CHAT_ID_EXTRA)
         val browserMode = BrowserMode.entries.firstOrNull { it.name == tap.getStringExtra(ResponseReadyTapActivity.BROWSER_MODE_EXTRA) }
         if (chatId == null || browserMode == null) return launcherIntent(context)
 
-        pixels.reportResponseReadyNotificationTapped()
         val (tabRepository, chatStore) = when (browserMode) {
             BrowserMode.REGULAR -> regularTabRepository to regularChatStore
             BrowserMode.FIRE -> fireTabRepository to fireChatStore

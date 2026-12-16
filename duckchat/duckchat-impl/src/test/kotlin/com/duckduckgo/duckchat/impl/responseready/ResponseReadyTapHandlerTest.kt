@@ -182,9 +182,12 @@ class ResponseReadyTapHandlerTest {
     }
 
     @Test
-    fun `when tap carries an unknown mode then opens the app without routing or reporting`() = runTest {
-        assertSame(launcherIntent, testee.destinationIntent(context, tap(browserMode = "UNKNOWN")))
-        verifyNoInteractions(tabRepository, fireTabRepository, pixels, browserNav)
+    fun `when tap carries an unknown mode then opens the app without routing and reports it`() = runTest {
+        val destination = testee.destinationIntent(context, tap(browserMode = "UNKNOWN"))
+
+        assertSame(launcherIntent, destination)
+        verify(pixels).reportResponseReadyNotificationTapped()
+        verifyNoInteractions(tabRepository, fireTabRepository, browserNav)
     }
 
     private suspend fun givenTab(url: String?, deletable: Boolean = false) {
