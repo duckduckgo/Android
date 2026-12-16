@@ -439,7 +439,7 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     ) {
         if (query.isBlank()) return
         if (isDuckAiResult) {
-            // Keeps the spoken text rather than sending it without the blocked attachments.
+            // If the attachments can't be sent yet, put the spoken text in the input instead of sending it without them.
             if (_binding != null && binding.entryNativeInputCard.widget.attachmentsBlockSending()) {
                 binding.entryNativeInputCard.widget.text = query
                 return

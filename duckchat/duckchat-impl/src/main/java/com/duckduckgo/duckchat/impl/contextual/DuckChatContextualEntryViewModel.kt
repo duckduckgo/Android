@@ -109,7 +109,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
 
     private var requestedAttach: Job? = null
 
-    // Like a text selection, an image asked about is the subject, so the page isn't auto-attached.
+    // When the user asks about an image, the page isn't attached automatically, the same as for a text selection.
     private var hasAttachedImage: Boolean = false
 
     fun start(tabId: String, askedAboutPage: Boolean = false) {
@@ -136,7 +136,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         latestValidPageContext = serializedPageContext
         _viewState.update { it.copy(latestPageContext = serializedPageContext) }
         // The dialog is only shown from "Ask about page", so attach regardless of the auto-attach feature
-        // flag — unless the user explicitly removed the context this session. A requested page is always attached.
+        // flag — unless the user explicitly removed the context this session. If the user asked for the page, it's always attached.
         if (requested || (!userRemovedContext && !hasTextSelections() && !hasAttachedImage)) attach(serializedPageContext)
     }
 
@@ -186,7 +186,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         duckChatPixels.reportContextualPageContextRemovedNative()
     }
 
-    /** A suggested prompt was picked; page suggestions are about the page, so attach it before submit unless the prompt has an image. */
+    /** A suggested prompt was picked. Page suggestions are about the page, so attach it first, unless the prompt has an image. */
     fun onSuggestionSubmitted(prompt: NativeInputPrompt) {
         if (_viewState.value.attachedContext == null && !hasTextSelections() && !prompt.hasImages()) latestValidPageContext?.let { attach(it) }
         fireUnifiedInputPromptSubmitted(prompt)

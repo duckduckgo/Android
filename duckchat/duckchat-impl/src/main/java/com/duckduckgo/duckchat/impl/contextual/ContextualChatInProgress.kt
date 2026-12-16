@@ -22,7 +22,7 @@ import dev.zacsweers.metro.ContributesBinding
 import javax.inject.Inject
 
 interface ContextualChatInProgress {
-    /** The URL of [tabId]'s contextual chat when the sheet would reopen it; null when the sheet would start a new chat. */
+    /** Returns the URL of [tabId]'s contextual chat if the sheet would reopen it, or null if the sheet would start a new chat. */
     suspend fun chatUrl(tabId: String): String?
 }
 

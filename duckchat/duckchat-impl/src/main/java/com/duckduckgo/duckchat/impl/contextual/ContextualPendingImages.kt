@@ -22,16 +22,16 @@ import dev.zacsweers.metro.SingleIn
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 
-/** Holds the token of an image asked about from a page until that tab's contextual Duck.ai input takes it. */
+/** Keeps the image the user asked about on a page until that tab's contextual Duck.ai input picks it up. */
 interface ContextualPendingImages {
-    /** Leaves [token] for the contextual input of [tabId], replacing one not yet taken. [startsNewChat] skips reopening the tab's chat. */
+    /** Saves [token] for [tabId], replacing any image not picked up yet. Set [startsNewChat] to start a new chat instead of reopening the tab's. */
     fun put(tabId: String, token: String, startsNewChat: Boolean = false)
 
     fun has(tabId: String): Boolean
 
     fun startsNewChat(tabId: String): Boolean
 
-    /** Returns the token waiting for [tabId] and removes it; null when none waits. */
+    /** Returns and removes the token saved for [tabId], or null if there isn't one. */
     fun take(tabId: String): String?
 }
 

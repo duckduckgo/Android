@@ -4959,7 +4959,7 @@ class BrowserTabViewModelTest {
         assertTrue(handled)
         verify(mockDuckAiAskActions).askAboutImage("https://example.com/image.png", false, "abc")
         assertCommandNotIssued<Command.ShowSnackbar>()
-        assertCommandNotIssued<Command.ShowDuckAIContextualImage>()
+        assertCommandNotIssued<Command.LaunchDuckAIContextualSheet>()
     }
 
     @Test
@@ -4969,7 +4969,7 @@ class BrowserTabViewModelTest {
 
         testee.onLongPressRequiredAction(target, RequiredAction.AskDuckAiAboutImage("https://example.com/image.png"))
 
-        assertCommandIssued<Command.ShowDuckAIContextualImage>()
+        assertCommandIssued<Command.LaunchDuckAIContextualSheet>()
         assertCommandNotIssued<Command.ShowSnackbar>()
     }
 

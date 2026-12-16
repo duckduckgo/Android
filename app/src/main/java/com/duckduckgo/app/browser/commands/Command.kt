@@ -538,7 +538,7 @@ sealed class Command {
     data class DuckAIFullScreenDisabled(val url: String) : Command()
 
     data class ShowDuckAIContextualMode(val tabId: String, val sourceUrl: String?) : Command()
-    data object ShowDuckAIContextualImage : Command()
+    data object LaunchDuckAIContextualSheet : Command()
 
     data class StartAddressBarTrackersAnimation(val trackerEntities: List<Entity>?) : Command()
 

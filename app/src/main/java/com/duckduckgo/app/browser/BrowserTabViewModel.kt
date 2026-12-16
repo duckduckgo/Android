@@ -3863,7 +3863,7 @@ class BrowserTabViewModel @Inject constructor(
                 askDuckAiJob += viewModelScope.launch {
                     when (duckAiAskActions.askAboutImage(requiredAction.url, currentBrowserViewState().isDesktopBrowsingMode, tabId)) {
                         AskAboutImageResult.NotAsked -> command.value = Command.ShowSnackbar(R.string.askDuckAiAboutImageFailed)
-                        AskAboutImageResult.AttachedToContextualChat -> command.value = Command.ShowDuckAIContextualImage
+                        AskAboutImageResult.AttachedToContextualChat -> command.value = Command.LaunchDuckAIContextualSheet
                         AskAboutImageResult.OpenedNewChat -> Unit
                     }
                 }

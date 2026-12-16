@@ -79,7 +79,7 @@ class RealDuckAiAskActions @Inject constructor(
         }
         val image = appCoroutineScope.async { imageFetcher.fetch(imageUrl, browserMode, isDesktop) }
         val token = pendingAttachments.put(PendingChatAttachment.Image(image, model, browserMode))
-        // The sheet attaches images through its native input.
+        // The sheet can only take images through its native input.
         val contextualChat = if (duckChat.isDuckChatContextualModeEnabled() && duckChat.isContextualNativeInputEnabled()) {
             contextualChat(tabId)
         } else {
@@ -102,8 +102,7 @@ class RealDuckAiAskActions @Inject constructor(
         return if (inContextualChat) AskAboutImageResult.AttachedToContextualChat else AskAboutImageResult.OpenedNewChat
     }
 
-    // A running chat can't change model, so an image its model can't read opens in a new tab. An unknown model (list not loaded) joins
-    // the chat, and a chat deleted from history gets a new one in the sheet.
+    // A chat can't switch models once it has started. If the chat's model doesn't support images, the image opens in a new tab instead.
     private suspend fun contextualChat(tabId: String): ContextualChat {
         val chatUrl = contextualChatInProgress.chatUrl(tabId) ?: return ContextualChat.NONE
         val chatId = chatUrl.toUri().toChatIdOrNull(duckChat) ?: return ContextualChat.READS_IMAGES

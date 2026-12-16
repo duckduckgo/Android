@@ -106,8 +106,8 @@ interface ContextualNativeInputManager {
     fun onContextualReopened(tabId: String)
 
     /**
-     * Attaches the image asked about from [tabId]'s page, if one waits for this input. When [startsNewChat], the new chat moves to a
-     * model that takes images; a running chat keeps its model. Returns whether an image was attached.
+     * Adds the image the user asked about on [tabId] to the input, if there is one. For a new chat ([startsNewChat]), it also switches to
+     * a model that can read images. Returns true if an image was added.
      */
     fun attachPendingImage(tabId: String, startsNewChat: Boolean): Boolean
 }

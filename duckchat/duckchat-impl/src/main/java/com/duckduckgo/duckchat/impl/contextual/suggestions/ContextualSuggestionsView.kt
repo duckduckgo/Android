@@ -175,7 +175,7 @@ class ContextualSuggestionsView @JvmOverloads constructor(
         onContentChanged?.invoke()
     }
 
-    // Suggestions send the input's attachments, so they follow the send button's blocked state.
+    // Suggestions send the input's attachments, so they're disabled whenever the send button is.
     private fun updateSendingBlocked(blocked: Boolean) {
         if (blocked == sendingBlocked) return
         sendingBlocked = blocked

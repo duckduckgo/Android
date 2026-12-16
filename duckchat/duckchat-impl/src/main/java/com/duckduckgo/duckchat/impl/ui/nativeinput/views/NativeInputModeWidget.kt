@@ -196,7 +196,7 @@ interface NativeInputWidget {
     fun getFileAttachmentsJson(): JSONArray?
     fun clearAttachments()
 
-    /** Whether the send button is blocked; see [AttachmentViewModel.AttachmentState.blocksSending]. */
+    /** True when the send button is disabled; see [AttachmentViewModel.AttachmentState.blocksSending]. */
     fun attachmentsBlockSending(): Boolean
     fun setPageContext(title: String, url: String, mimeType: String = "")
     fun clearPageContext()
@@ -1656,7 +1656,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         }
     }
 
-    /** Attaches the image stored under [token] once the contextual input is configured; see [AttachmentViewModel.addPendingAttachments]. */
+    /** Adds the image saved under [token] once the contextual input is set up. */
     fun addPendingImage(token: String, startsNewChat: Boolean) {
         doOnAttach {
             val tabId = activeTabId ?: return@doOnAttach

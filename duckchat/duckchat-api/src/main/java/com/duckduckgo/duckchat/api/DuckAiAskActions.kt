@@ -22,8 +22,8 @@ interface DuckAiAskActions {
     fun canAskAboutImage(): Boolean
 
     /**
-     * Attaches the image at [imageUrl] to a Duck.ai chat: the contextual chat of [tabId] when the contextual sheet is available
-     * and that chat can read images, otherwise a new chat in a new tab.
+     * Sends the image at [imageUrl] to Duck.ai. It goes to the contextual chat of [tabId] if the contextual sheet is available and
+     * the chat's model supports images. Otherwise it opens in a new chat in a new tab.
      *
      * @param isDesktop whether the image's tab is in desktop mode.
      * @param tabId the tab the image is in.
@@ -36,7 +36,7 @@ sealed interface AskAboutImageResult {
     /** A new chat opened in a new tab with the image attached. */
     data object OpenedNewChat : AskAboutImageResult
 
-    /** The image waits for the tab's contextual chat; the caller shows it with [DuckChatContextual.launch]. */
+    /** The image is ready for the tab's contextual chat. Call [DuckChatContextual.launch] to open the sheet. */
     data object AttachedToContextualChat : AskAboutImageResult
 
     /** Nothing was attached. */
