@@ -23,20 +23,23 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.adblocking.impl.domain.AdBlockingStatusChecker
 import com.duckduckgo.adblocking.impl.ui.AdBlockingProtectionsSettingsEntryViewModel.Command.OpenSettings
+import com.duckduckgo.adblocking.impl.ui.AdBlockingProtectionsSettingsEntryViewModel.Command.OpenSkipSponsoredContent
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.ViewScope
+import com.duckduckgo.settings.api.promo.SettingsPromoBadge
+import com.duckduckgo.settings.api.promo.SettingsPromoId
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -45,14 +48,17 @@ import javax.inject.Inject
 class AdBlockingProtectionsSettingsEntryViewModel @Inject constructor(
     private val statusChecker: AdBlockingStatusChecker,
     private val dispatcherProvider: DispatcherProvider,
+    private val promoBadge: SettingsPromoBadge,
 ) : ViewModel(), DefaultLifecycleObserver {
 
     data class ViewState(
         val isVisible: Boolean = false,
+        val showNewBadge: Boolean = false,
     )
 
     sealed class Command {
         data object OpenSettings : Command()
+        data object OpenSkipSponsoredContent : Command()
     }
 
     private val command = Channel<Command>(1, BufferOverflow.DROP_OLDEST)
@@ -66,8 +72,11 @@ class AdBlockingProtectionsSettingsEntryViewModel @Inject constructor(
     override fun onStart(owner: LifecycleOwner) {
         super.onStart(owner)
 
-        viewStateJob += statusChecker.observeSettingsVisible()
-            .onEach { isVisible -> _viewState.update { it.copy(isVisible = isVisible) } }
+        viewStateJob += combine(
+            statusChecker.observeSettingsVisible(),
+            promoBadge.showBadge(SettingsPromoId.SKIP_SPONSORED_CONTENT),
+        ) { isVisible, showNewBadge -> ViewState(isVisible, showNewBadge) }
+            .onEach { _viewState.value = it }
             .flowOn(dispatcherProvider.io())
             .launchIn(viewModelScope)
     }
@@ -78,8 +87,10 @@ class AdBlockingProtectionsSettingsEntryViewModel @Inject constructor(
     }
 
     fun onSettingClicked() {
+        val badged = _viewState.value.showNewBadge
+        if (badged) promoBadge.onBadgedRowTapped(SettingsPromoId.SKIP_SPONSORED_CONTENT)
         viewModelScope.launch {
-            command.send(OpenSettings)
+            command.send(if (badged) OpenSkipSponsoredContent else OpenSettings)
         }
     }
 }

@@ -27,6 +27,7 @@ import androidx.lifecycle.lifecycleScope
 import com.duckduckgo.adblocking.impl.R
 import com.duckduckgo.adblocking.impl.ui.AdBlockingProtectionsSettingsEntryViewModel.Command
 import com.duckduckgo.adblocking.impl.ui.AdBlockingProtectionsSettingsEntryViewModel.Command.OpenSettings
+import com.duckduckgo.adblocking.impl.ui.AdBlockingProtectionsSettingsEntryViewModel.Command.OpenSkipSponsoredContent
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.view.listitem.SettingsListItem
 import com.duckduckgo.common.utils.ConflatedJob
@@ -56,6 +57,7 @@ class AdBlockingProtectionsSettingsEntryView @JvmOverloads constructor(
         setLeadingIconResource(CommonR.drawable.ads_blocked_color_24)
         setPrimaryText(context.getString(R.string.ad_blocking_settings_title_v2))
         setStatus(true)
+        setPillText(context.getString(R.string.segment_skip_promo_new_pill))
     }
 
     init {
@@ -85,6 +87,7 @@ class AdBlockingProtectionsSettingsEntryView @JvmOverloads constructor(
         conflatedStateJob += viewModel.viewState
             .onEach {
                 isGone = !it.isVisible
+                listItem.showPillIcon(it.showNewBadge)
             }
             .launchIn(coroutineScope!!)
 
@@ -103,6 +106,7 @@ class AdBlockingProtectionsSettingsEntryView @JvmOverloads constructor(
     private fun processCommand(command: Command) {
         when (command) {
             is OpenSettings -> globalActivityStarter.start(context, AdBlockingSettingsNoParams, null)
+            is OpenSkipSponsoredContent -> globalActivityStarter.start(context, AdBlockingSettingsHighlightSkipSponsoredContent, null)
         }
     }
 }

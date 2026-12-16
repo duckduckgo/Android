@@ -112,4 +112,8 @@ class SettingsListItem @JvmOverloads constructor(
     fun showPillIcon(isVisible: Boolean) {
         yellowPill.isVisible = isVisible
     }
+
+    fun setPillText(text: String) {
+        yellowPill.text = text
+    }
 }

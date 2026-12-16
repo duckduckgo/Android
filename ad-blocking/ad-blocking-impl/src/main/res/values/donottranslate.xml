@@ -19,4 +19,5 @@
     <string name="segment_skip_promo_title">Skip Sponsored Content on YouTube</string>
     <string name="segment_skip_promo_subtitle">Jump past paid promotions inside videos, automatically or when you choose.</string>
     <string name="segment_skip_promo_action">Set Up</string>
+    <string name="segment_skip_promo_new_pill">New</string>
 </resources>
