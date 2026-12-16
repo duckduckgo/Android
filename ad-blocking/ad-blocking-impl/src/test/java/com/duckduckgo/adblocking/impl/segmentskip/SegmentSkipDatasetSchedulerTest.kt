@@ -420,6 +420,31 @@ class SegmentSkipDatasetSchedulerTest {
         assertEquals(start + 10 * MINUTE, freshness.read().lastSuccess)
     }
 
+    @Test fun startupDuringHourlyDownloadLetsTheWorkerSetItsOwnDeadline() = runBlocking {
+        setStoredModeAndSuccess(null)
+        scheduler.foreground()
+        val regular = awaitRegular(now)
+        val early = activeEarlyWork().single()
+        val start = now
+        service.onRevision = {
+            scheduler.onCreate(owner)
+            // Startup removes the pending catch-up after checking the hourly schedule.
+            withTimeout(5_000) {
+                workManager.getWorkInfoByIdFlow(early.id).first { it?.state == WorkInfo.State.CANCELLED }
+            }
+            now += 10 * MINUTE
+        }
+
+        val driver = requireNotNull(WorkManagerTestInitHelper.getTestDriver(context))
+        driver.setAllConstraintsMet(regular.id)
+        driver.setPeriodDelayMet(regular.id)
+
+        val next = awaitRegular(start + HOUR)
+        assertEquals(1, service.requests)
+        assertEquals(start + 10 * MINUTE, freshness.read().lastSuccess)
+        assertEquals(regular.generation + 1, next.generation)
+    }
+
     @Test fun startupRecreatesRegularAndRetryWorkFromPersistedDeadlines() = runBlocking {
         setStoredModeAndSuccess(now - MINUTE)
         val before = freshness.read()

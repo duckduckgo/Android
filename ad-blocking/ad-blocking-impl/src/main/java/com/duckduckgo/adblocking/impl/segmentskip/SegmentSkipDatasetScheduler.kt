@@ -198,7 +198,7 @@ class SegmentSkipDatasetScheduler @Inject constructor(
                         }
                     } ?: return
                     active = ActiveCheck(id, generation, job)
-                    if (regular || requested) regularScheduled = scheduleRegular(claimed, deadlineChanged = true)
+                    if (regular || requested) regularScheduled = scheduleRegular(claimed, id, deadlineChanged = true)
                     null
                 }
                 if (previous == null) break
@@ -267,7 +267,7 @@ class SegmentSkipDatasetScheduler @Inject constructor(
         regularScheduled: Boolean = false,
     ) {
         if (!owns(state.generation)) return
-        val regularReady = regularScheduled || scheduleRegular(state)
+        val regularReady = regularScheduled || scheduleRegular(state, workerId)
         scheduleEarly(state, workerId ?: active?.id, rearmEarly)
         // Only a worker can ask WorkManager to retry. Startup would poll every second.
         if (!regularReady && workerId != null) throw IOException("Could not schedule the regular dataset check")
@@ -295,19 +295,24 @@ class SegmentSkipDatasetScheduler @Inject constructor(
         }
     }
 
-    private suspend fun hasRegularWork(state: DatasetSchedule): Boolean {
+    private suspend fun hasRegularWork(state: DatasetSchedule, workerId: UUID?): Boolean {
         val work = workManager.getWorkInfosForUniqueWorkFlow(REGULAR_WORK).firstOrNull()
             ?: throw IOException("WorkManager did not return the regular dataset work")
-        // A running worker consumes its override on completion unless we set the next one.
         return work.any {
-            it.state == WorkInfo.State.ENQUEUED && state.regularTag in it.tags && it.nextScheduleTimeMillis == state.regularAt
+            if (state.regularTag !in it.tags) return@any false
+            when (it.state) {
+                WorkInfo.State.ENQUEUED -> it.nextScheduleTimeMillis == state.regularAt
+                // Startup can race the worker that owns the next override. The worker itself must still rearm it.
+                WorkInfo.State.RUNNING -> workerId == null
+                else -> false
+            }
         }
     }
 
-    private suspend fun scheduleRegular(state: DatasetSchedule, deadlineChanged: Boolean = false): Boolean {
+    private suspend fun scheduleRegular(state: DatasetSchedule, workerId: UUID?, deadlineChanged: Boolean = false): Boolean {
         val deadline = requireNotNull(state.regularAt)
         return try {
-            if (!deadlineChanged && hasRegularWork(state)) return true
+            if (!deadlineChanged && hasRegularWork(state, workerId)) return true
             val request = PeriodicWorkRequestBuilder<SegmentSkipDatasetWorker>(1, TimeUnit.HOURS)
                 .setInputData(workDataOf(WORK_GENERATION to state.generation))
                 .setConstraints(NETWORK_CONSTRAINTS)
