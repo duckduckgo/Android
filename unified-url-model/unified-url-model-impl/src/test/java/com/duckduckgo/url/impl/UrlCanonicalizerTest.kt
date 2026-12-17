@@ -16,6 +16,7 @@
 
 package com.duckduckgo.url.impl
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.feature.toggles.api.Toggle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,9 +26,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
-import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class)
+@RunWith(AndroidJUnit4::class)
 class UrlCanonicalizerTest {
 
     private val feature: UnifiedUrlModelFeature = mock()
