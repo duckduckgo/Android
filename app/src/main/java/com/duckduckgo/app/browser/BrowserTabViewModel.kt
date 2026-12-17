@@ -4390,6 +4390,7 @@ class BrowserTabViewModel @Inject constructor(
         appLink: AppLink,
         isForMainFrame: Boolean,
         hasGesture: Boolean,
+        sourceUrl: String?,
     ): Boolean {
         val appLinksEnabled = appSettingsPreferencesStore.appLinksEnabled
         val trustedCallerOverridesDisabledAppLinks = !appLinksEnabled &&
@@ -4402,6 +4403,7 @@ class BrowserTabViewModel @Inject constructor(
             appLinksEnabled,
             !appSettingsPreferencesStore.showAppLinksPrompt,
             trustedCallerOverridesDisabledAppLinks,
+            sourceUrl,
         ) { appLinkClicked(appLink, hasGesture) }
     }
 

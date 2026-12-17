@@ -388,7 +388,7 @@ class BrowserWebViewClient @Inject constructor(
                         gesturedPost = null
                     }
                     webViewClientListener?.let { listener ->
-                        return listener.handleAppLink(urlType, isForMainFrame, hasGestureInNavigation)
+                        return listener.handleAppLink(urlType, isForMainFrame, hasGestureInNavigation, webView.url)
                     }
                     false
                 }
@@ -498,8 +498,9 @@ class BrowserWebViewClient @Inject constructor(
                                     specialUrlDetector.processUrl(initiatingUrl = webView.originalUrl, uriString = urlType.cleanedUrl)
                             ) {
                                 is SpecialUrlDetector.UrlType.AppLink -> {
+                                    val sourceUrl = webView.url
                                     loadUrl(listener, webView, urlType.cleanedUrl)
-                                    listener.handleAppLink(parameterStrippedType, isForMainFrame, hasGestureInNavigation)
+                                    listener.handleAppLink(parameterStrippedType, isForMainFrame, hasGestureInNavigation, sourceUrl)
                                 }
 
                                 is SpecialUrlDetector.UrlType.ExtractedAmpLink -> {
