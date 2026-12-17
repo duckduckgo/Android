@@ -54,6 +54,7 @@ import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
 import com.duckduckgo.app.browser.placebar.BrowserPlace
 import com.duckduckgo.app.browser.placebar.BrowserPlaceToggleView
 import com.duckduckgo.app.browser.placebar.BrowserStructureVariants
+import com.duckduckgo.app.browser.placebar.findPlaceSwitcher
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.DuckChatLaunch
@@ -1202,8 +1203,16 @@ class RealNativeInputManager @Inject constructor(
             showLabels = true
             render(BrowserPlace.Web)
             // Picking Duck.ai while typing hands the typed words to Duck.ai, same as the chat button in the field.
-            onSelect = { place ->
-                if (place == BrowserPlace.DuckAi) widgetView.findViewById<View?>(R.id.aiChatIconMenu)?.performClick()
+            onSelect = onSelect@{ place ->
+                if (place != BrowserPlace.DuckAi) return@onSelect
+                val widget = widgetFrom(widgetView)
+                if (widget?.text.isNullOrBlank()) {
+                    widget?.onBackPressed()
+                    context.findPlaceSwitcher()?.switchTo(BrowserPlace.DuckAi, this)
+                    render(BrowserPlace.Web)
+                } else {
+                    widgetView.findViewById<View?>(R.id.aiChatIconMenu)?.performClick()
+                }
             }
         }
         addContinueInDuckAi(widgetView)
@@ -1230,10 +1239,8 @@ class RealNativeInputManager @Inject constructor(
             }
         }
         continueInDuckAiCard = card
-        if (askAboutPageUrl != null) {
-            // On a site the card replaces the in-field Duck.ai button; zero width keeps the plugin's own visibility logic intact.
-            widgetView.findViewById<View?>(com.duckduckgo.duckchat.impl.R.id.startChatContainer)?.updateLayoutParams { width = 0 }
-        }
+        // The place toggle and this card replace the in-field Duck.ai button; zero width keeps the plugin's own visibility logic intact.
+        widgetView.findViewById<View?>(com.duckduckgo.duckchat.impl.R.id.startChatContainer)?.updateLayoutParams { width = 0 }
         widgetView.post { updateContinueInDuckAi(widgetFrom(widgetView)?.text.orEmpty()) }
     }
 
