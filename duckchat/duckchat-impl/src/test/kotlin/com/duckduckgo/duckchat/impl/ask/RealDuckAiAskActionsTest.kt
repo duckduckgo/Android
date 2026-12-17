@@ -331,6 +331,32 @@ class RealDuckAiAskActionsTest {
     }
 
     @Test
+    fun whenTheModelListLoadsAfterAColdStartThenAChatOnAModelWithoutImagesOpensANewTab() = runTest {
+        enableContextualSheet()
+        givenContextualChatOn(textModel)
+        val loaded = models.value
+        models.value = ModelState(models = emptyList(), selectedModelId = null)
+        whenever(modelManager.fetchModels()).thenAnswer { models.value = loaded }
+
+        assertEquals(AskAboutImageResult.OpenedNewChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
+
+        assertFalse(contextualPendingImages.has(TAB_ID))
+    }
+
+    @Test
+    fun whenTheModelListDoesNotLoadInTimeAfterAColdStartThenTheImageJoinsTheChat() = runTest {
+        enableContextualSheet()
+        givenContextualChatOn(textModel)
+        models.value = ModelState(models = emptyList(), selectedModelId = null)
+        whenever(modelManager.fetchModels()).doSuspendableAnswer { awaitCancellation() }
+
+        assertEquals(AskAboutImageResult.AttachedToContextualChat, testee.askAboutImage(IMAGE_URL, isDesktop = false, TAB_ID))
+
+        val token = contextualPendingImages.take(TAB_ID)!!
+        (pendingAttachments.take(token, BrowserMode.FIRE) as PendingChatAttachment.Image).model.cancel()
+    }
+
+    @Test
     fun whenAskedInTheContextualSheetThenNoDuckAiTabEntryIsReported() = runTest {
         enableContextualSheet()
 

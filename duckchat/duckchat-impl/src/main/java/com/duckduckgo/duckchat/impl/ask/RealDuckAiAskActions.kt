@@ -41,8 +41,10 @@ import com.duckduckgo.duckchat.impl.models.capableModel
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import dev.zacsweers.metro.ContributesBinding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 // ActivityScope, not AppScope: the image is fetched with the cookies of the host activity's browser mode.
@@ -81,7 +83,7 @@ class RealDuckAiAskActions @Inject constructor(
         val token = pendingAttachments.put(PendingChatAttachment.Image(image, model, browserMode))
         // The sheet can only take images through its native input.
         val contextualChat = if (duckChat.isDuckChatContextualModeEnabled() && duckChat.isContextualNativeInputEnabled()) {
-            contextualChat(tabId)
+            contextualChat(tabId, model)
         } else {
             null
         }
@@ -103,10 +105,12 @@ class RealDuckAiAskActions @Inject constructor(
     }
 
     // A chat can't switch models once it has started. If the chat's model doesn't support images, the image opens in a new tab instead.
-    private suspend fun contextualChat(tabId: String): ContextualChat {
+    private suspend fun contextualChat(tabId: String, modelFetch: Deferred<*>): ContextualChat {
         val chatUrl = contextualChatInProgress.chatUrl(tabId) ?: return ContextualChat.NONE
         val chatId = chatUrl.toUri().toChatIdOrNull(duckChat) ?: return ContextualChat.READS_IMAGES
         val chat = chatStore.getChatById(chatId) ?: return ContextualChat.DELETED
+        // After a cold start the model list may still be loading. Wait briefly for it; if it doesn't arrive, the image goes to the chat.
+        if (modelManager.modelState.value.models.isEmpty()) withTimeoutOrNull(MODEL_LIST_WAIT_MS) { modelFetch.await() }
         val readsImages = modelManager.modelState.value.models.find { it.id == chat.model }?.supportsImageUpload ?: true
         return if (readsImages) ContextualChat.READS_IMAGES else ContextualChat.CANNOT_READ_IMAGES
     }
@@ -120,4 +124,8 @@ class RealDuckAiAskActions @Inject constructor(
             duckChatFeature.askDuckAiLongPress().isEnabled()
 
     private fun ModelState.imageModel() = capableModel { it.supportsImageUpload }
+
+    private companion object {
+        const val MODEL_LIST_WAIT_MS = 1_000L
+    }
 }
