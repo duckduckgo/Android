@@ -30,6 +30,8 @@ import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.R.layout
 import com.duckduckgo.app.browser.databinding.ActivityDevSettingsBinding
 import com.duckduckgo.app.browser.mode.InAppNavigation
+import com.duckduckgo.app.browser.placebar.BrowserStructureVariant
+import com.duckduckgo.app.browser.placebar.BrowserStructureVariants
 import com.duckduckgo.app.browser.webview.WebContentDebuggingFeature
 import com.duckduckgo.app.dev.settings.DevSettingsViewModel.Command
 import com.duckduckgo.app.dev.settings.DevSettingsViewModel.Command.ChangePrivacyConfigUrl
@@ -46,6 +48,7 @@ import com.duckduckgo.app.dev.settings.tabs.NewTabTransitionDevSettingsActivity
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.menu.PopupMenu
+import com.duckduckgo.common.ui.view.dialog.RadioListAlertDialogBuilder
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
@@ -63,6 +66,9 @@ class DevSettingsActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
+
+    @Inject
+    lateinit var browserStructureVariants: BrowserStructureVariants
 
     private val binding: ActivityDevSettingsBinding by viewBinding()
 
@@ -113,6 +119,8 @@ class DevSettingsActivity : DuckDuckGoActivity() {
         binding.notifications.setOnClickListener { viewModel.notificationsClicked() }
         binding.tabs.setOnClickListener { viewModel.tabsClicked() }
         binding.newTabTransitions.setOnClickListener { viewModel.newTabTransitionsClicked() }
+        binding.browserStructureVariant.setSecondaryText(browserStructureVariants.current.label)
+        binding.browserStructureVariant.setOnClickListener { showBrowserStructurePicker() }
     }
 
     private fun observeViewModel() {
@@ -182,6 +190,27 @@ class DevSettingsActivity : DuckDuckGoActivity() {
 
     private fun showNewTabTransitions() {
         startActivity(NewTabTransitionDevSettingsActivity.intent(this))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun showBrowserStructurePicker() {
+        val variants = BrowserStructureVariant.entries
+        RadioListAlertDialogBuilder(this)
+            .setTitle(getString(R.string.devSettingsScreenBrowserStructure))
+            .setOptions(variants.map { it.label }, variants.indexOf(browserStructureVariants.current) + 1)
+            .setPositiveButton(com.duckduckgo.mobile.android.R.string.dialogSave)
+            .setNegativeButton(R.string.cancel)
+            .addEventListener(
+                object : RadioListAlertDialogBuilder.EventListener() {
+                    override fun onPositiveButtonClicked(selectedItem: Int) {
+                        val picked = variants[selectedItem - 1]
+                        browserStructureVariants.current = picked
+                        binding.browserStructureVariant.setSecondaryText(picked.label)
+                        showToast("Open a new tab or restart to see ${picked.label} everywhere")
+                    }
+                },
+            )
+            .show()
     }
 
     private fun showToast(message: String) {

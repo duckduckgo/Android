@@ -141,6 +141,7 @@
     <!-- New Tab Transition Dev Settings -->
     <string name="devSettingsScreenNewTabTransitions">New Tab Transitions</string>
     <string name="devSettingsScreenNewTabTransitionsSubtitle">Animate opening a new tab</string>
+    <string name="devSettingsScreenBrowserStructure">Browser structure variant</string>
     <string name="newTabTransitionDevSettingsFlag">newTabTransitions feature flag</string>
     <string name="newTabTransitionDevSettingsFlagOn">On</string>
     <string name="newTabTransitionDevSettingsFlagOff">Off: these settings apply once it\'s on</string>

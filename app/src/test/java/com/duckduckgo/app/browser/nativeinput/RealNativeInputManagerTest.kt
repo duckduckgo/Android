@@ -46,7 +46,8 @@ import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.OmnibarLayout
 import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
-import com.duckduckgo.app.browser.placebar.DuckAiPlaceToggleFeature
+import com.duckduckgo.app.browser.placebar.BrowserStructureVariant
+import com.duckduckgo.app.browser.placebar.BrowserStructureVariants
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.DuckChatLaunch
@@ -160,7 +161,9 @@ class RealNativeInputManagerTest {
             newChatHintsRenderer,
             nativeInputRecalculateContentPaddingOnTabSwitchFeature,
             appForegroundVisits,
-            FakeFeatureToggleFactory.create(DuckAiPlaceToggleFeature::class.java),
+            object : BrowserStructureVariants {
+                override var current = BrowserStructureVariant.Off
+            },
         )
     }
 

@@ -53,7 +53,7 @@ import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
 import com.duckduckgo.app.browser.placebar.BrowserPlace
 import com.duckduckgo.app.browser.placebar.BrowserPlaceToggleView
-import com.duckduckgo.app.browser.placebar.DuckAiPlaceToggleFeature
+import com.duckduckgo.app.browser.placebar.BrowserStructureVariants
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.DuckChatLaunch
@@ -238,7 +238,7 @@ class RealNativeInputManager @Inject constructor(
     private val newChatHintsRenderer: NewChatHintsRenderer,
     private val nativeInputRecalculateContentPaddingOnTabSwitchFeature: NativeInputRecalculateContentPaddingOnTabSwitchFeature,
     private val appForegroundVisits: AppForegroundVisits,
-    private val placeToggleFeature: DuckAiPlaceToggleFeature,
+    private val browserStructureVariants: BrowserStructureVariants,
 ) : NativeInputManager {
     private lateinit var omnibarController: NativeInputOmnibarController
     private lateinit var rootView: ViewGroup
@@ -744,7 +744,7 @@ class RealNativeInputManager @Inject constructor(
         askAboutPageUrl = prefillText.takeIf {
             it.isNotEmpty() && !onSearchResultsPage && omnibarController.isBrowserMode() && !omnibarController.isDuckAiMode()
         }
-        placeBarActive = !omnibarController.isDuckAiMode() && placeToggleFeature.self().isEnabled()
+        placeBarActive = !omnibarController.isDuckAiMode() && browserStructureVariants.current.showsPlaceToggle
         val createNavBar = placeBarActive ||
             shouldCreateNavBar(isNavBarFeatureEnabled, omnibarController.isDuckAiMode(), inputModeCapability) && prefillText.isEmpty()
         val navBarView = when {

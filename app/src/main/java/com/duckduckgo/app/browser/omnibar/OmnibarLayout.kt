@@ -102,7 +102,7 @@ import com.duckduckgo.app.browser.omnibar.model.Decoration.QueueCookiesAnimation
 import com.duckduckgo.app.browser.omnibar.model.StateChange
 import com.duckduckgo.app.browser.placebar.BrowserPlace
 import com.duckduckgo.app.browser.placebar.BrowserPlaceToggleView
-import com.duckduckgo.app.browser.placebar.DuckAiPlaceToggleFeature
+import com.duckduckgo.app.browser.placebar.BrowserStructureVariants
 import com.duckduckgo.app.browser.progressbar.PageLoadProgressBar
 import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.app.global.view.renderIfChanged
@@ -219,7 +219,7 @@ class OmnibarLayout @JvmOverloads constructor(
     lateinit var browserMode: BrowserMode
 
     @Inject
-    lateinit var duckAiPlaceToggleFeature: DuckAiPlaceToggleFeature
+    lateinit var browserStructureVariants: BrowserStructureVariants
 
     private val placeToggle: BrowserPlaceToggleView by lazy {
         findViewById<BrowserPlaceToggleView>(R.id.placeToggle).also {
@@ -228,7 +228,7 @@ class OmnibarLayout @JvmOverloads constructor(
             duckAIFreePill.addOnLayoutChangeListener(keepClear)
         }
     }
-    private val isPlaceToggleEnabled: Boolean by lazy { duckAiPlaceToggleFeature.self().isEnabled() }
+    private val isPlaceToggleEnabled: Boolean get() = browserStructureVariants.current.showsPlaceToggle
 
     private var previousTransitionState: TransitionState? = null
     private var lastAppliedShowContextualSheetIcon: Boolean? = null
@@ -939,7 +939,8 @@ class OmnibarLayout @JvmOverloads constructor(
 
     // In the browser place Tabs floats bottom right, and on sites ☰ and Fire balance the toggle from the left.
     private fun renderBrowserPlaceButtons(viewState: ViewState) {
-        val browserPlace = isPlaceToggleEnabled && viewState.viewMode !is ViewMode.DuckAI && viewState.viewMode !is ViewMode.CustomTab
+        val browserPlace = browserStructureVariants.current.showsTabsFab &&
+            viewState.viewMode !is ViewMode.DuckAI && viewState.viewMode !is ViewMode.CustomTab
         val onSite = browserPlace && viewState.viewMode !is ViewMode.NewTab
         placeLeadingIcons.isVisible = onSite
         if (browserPlace) tabsMenu.isVisible = false
