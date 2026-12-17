@@ -96,6 +96,16 @@ class RealDuckChatContextual @Inject constructor(
         showMenu(sourceTabId, anchor, sourceUrl, serpQuery, pageType, showChatSurface)
     }
 
+    override fun askAboutPage(
+        sourceTabId: String,
+        anchor: View,
+        showChatSurface: () -> Unit,
+    ) {
+        if (!duckChatInternal.isDuckChatContextualModeEnabled()) return
+        textSelectionRepository.consume(sourceTabId)
+        showEntryDialog(anchor, sourceTabId, askAboutPage = true, showChatSurface)
+    }
+
     private fun pageType(sourceUrl: String?): DuckChatPixelPageType = when {
         sourceUrl.isNullOrBlank() -> DuckChatPixelPageType.NTP
         duckDuckGoUrlDetector.isDuckDuckGoQueryUrl(sourceUrl) -> DuckChatPixelPageType.SERP

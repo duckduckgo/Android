@@ -178,6 +178,9 @@ interface NativeInputWidget {
     /** Whether the input nav bar is currently on screen. The toggle-row back arrow fills in as the back
      *  affordance only while the nav bar (which carries its own back arrow) is hidden. */
     fun setNavBarVisible(visible: Boolean)
+
+    /** The host's place toggle replaces the mode switch, so the switch row stays hidden for this session. */
+    fun hideModeSwitch() {}
     fun setFloatingSubmitContainer(container: ViewGroup)
     fun getSelectedModelId(): String?
     fun getResolvedReasoningEffort(): String?
@@ -348,6 +351,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
 
     // Set by the manager; the toggle-row back arrow is the inverse of this (fills in while the nav bar is hidden).
     private var navBarVisible: Boolean = false
+    private var modeSwitchHidden: Boolean = false
     private var nativeInputState: NativeInputState? = null
     private var chatSuggestionsBinding: NativeInputChatSuggestionsBinder.Binding? = null
 
@@ -948,7 +952,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         // Contextual sheet always hides the toggle row, regardless of what state the per-tab
         // store emits — the main widget can publish toggleVisible=true for the same tabId.
         // Edit mode has no mode switch at all.
-        val effective = visible && !isContextualWidget && !isEditWidget
+        val effective = visible && !isContextualWidget && !isEditWidget && !modeSwitchHidden
         findViewById<View?>(R.id.inputModeSwitchRow)?.visibility = if (effective) VISIBLE else GONE
     }
 
@@ -1069,7 +1073,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
         inputModeWidgetBack.visibility =
             if (state.shouldShowToggleRowBack(navBarVisible, isEditing = isEditWidget)) VISIBLE else GONE
         inputModeWidgetUnifiedBack.visibility =
-            if (state.shouldShowCardRowBack(isEditing = isEditWidget)) VISIBLE else GONE
+            if (state.shouldShowCardRowBack(isEditing = isEditWidget) && !navBarVisible) VISIBLE else GONE
         inputModeWidgetBack.setBackgroundResource(
             com.duckduckgo.mobile.android.R.drawable.selectable_circular_container_ripple,
         )
@@ -1419,6 +1423,11 @@ class NativeInputModeWidget @JvmOverloads constructor(
         suspendLayoutTransitions {
             applyToggleVisibility(isVisible)
         }
+    }
+
+    override fun hideModeSwitch() {
+        modeSwitchHidden = true
+        applyToggleVisibility(false)
     }
 
     override fun setNavBarVisible(visible: Boolean) {

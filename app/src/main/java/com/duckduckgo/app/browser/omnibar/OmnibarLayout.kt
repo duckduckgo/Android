@@ -42,12 +42,14 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.transition.doOnEnd
+import androidx.core.view.children
 import androidx.core.view.doOnAttach
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePaddingRelative
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.findViewTreeLifecycleOwner
@@ -265,6 +267,13 @@ class OmnibarLayout @JvmOverloads constructor(
     private val duckAIFreePill: View by lazy { findViewById(R.id.duckAIFreePill) }
     private val duckAISidebar: View by lazy { findViewById(R.id.duckAiSidebar) }
     private val duckAiBack: View by lazy { findViewById(R.id.duckAiBack) }
+    private val duckAiCompose: View by lazy { findViewById(R.id.duckAiCompose) }
+    private val placeLeadingIcons: View by lazy { findViewById(R.id.placeLeadingIcons) }
+
+    // The browser place moves Tabs to a floating button the host owns, so the bar only needs a handle to it.
+    private var tabsFab: View? = null
+    private var tabsFabCount: TabSwitcherButton? = null
+    private var tabsFabWanted = false
 
     private var isFindInPageVisible = false
     private val findInPageLayoutVisibilityChangeListener =
@@ -533,6 +542,11 @@ class OmnibarLayout @JvmOverloads constructor(
         plusIconMenu.setOnClickListener {
             omnibarItemPressedListener?.onPlusButtonPressed(it)
         }
+        duckAiCompose.setOnClickListener {
+            omnibarItemPressedListener?.onPlusButtonPressed(it)
+        }
+        findViewById<View>(R.id.placeLeadingMenu).setOnClickListener { browserMenu.performClick() }
+        findViewById<View>(R.id.placeLeadingFire).setOnClickListener { fireIconMenu.performClick() }
         browserMenu.setOnClickListener {
             omnibarItemPressedListener?.onBrowserMenuPressed()
         }
@@ -694,6 +708,8 @@ class OmnibarLayout @JvmOverloads constructor(
         if (viewState.shouldUpdateTabsCount) {
             tabsMenu.count = viewState.tabCount
             tabsMenu.hasUnread = viewState.hasUnreadTabs
+            tabsFabCount?.count = viewState.tabCount
+            tabsFabCount?.hasUnread = viewState.hasUnreadTabs
         }
     }
 
@@ -832,6 +848,8 @@ class OmnibarLayout @JvmOverloads constructor(
         renderPlaceToggle(viewState)
         duckAISidebar.isVisible = newTransitionState.showDuckSidebar
         duckAiBack.isVisible = newTransitionState.showDuckAiBack
+        renderDuckAiPlaceHeader(viewState)
+        renderBrowserPlaceButtons(viewState)
 
         if (omnibarAnimationManager.isFeatureEnabled()) {
             toolbarContainer.requestLayout()
@@ -893,6 +911,59 @@ class OmnibarLayout @JvmOverloads constructor(
         aiChatDivider.isVisible = false
         val place = if (viewState.viewMode is ViewMode.DuckAI) BrowserPlace.DuckAi else BrowserPlace.Web
         if (placeToggle.place != place) placeToggle.render(place)
+    }
+
+    // With the toggle, Duck.ai is its own place: chats and compose lead, the toggle is the only way out, so back and the browser trio go.
+    private fun renderDuckAiPlaceHeader(viewState: ViewState) {
+        val duckAiPlace = isPlaceToggleEnabled && viewState.viewMode is ViewMode.DuckAI
+        duckAiCompose.isVisible = duckAiPlace
+        placeToggle.updateLayoutParams<MarginLayoutParams> {
+            marginEnd = resources.getDimensionPixelSize(if (duckAiPlace) CommonR.dimen.keyline_4 else CommonR.dimen.keyline_1)
+        }
+        if (!duckAiPlace) {
+            setDuckAiTyping(false)
+            return
+        }
+        listOf(duckAiBack, plusIconMenu, fireIconMenu, tabsMenu, browserMenu).forEach { it.isVisible = false }
+    }
+
+    fun attachTabsFab(fab: View, count: TabSwitcherButton) {
+        tabsFab = fab
+        tabsFabCount = count
+        fab.setOnClickListener { tabsMenu.performClick() }
+        fab.setOnLongClickListener { tabsMenu.performLongClick() }
+        count.count = tabsMenu.count
+        count.hasUnread = tabsMenu.hasUnread
+        updateTabsFab()
+    }
+
+    // In the browser place Tabs floats bottom right, and on sites ☰ and Fire balance the toggle from the left.
+    private fun renderBrowserPlaceButtons(viewState: ViewState) {
+        val browserPlace = isPlaceToggleEnabled && viewState.viewMode !is ViewMode.DuckAI && viewState.viewMode !is ViewMode.CustomTab
+        val onSite = browserPlace && viewState.viewMode !is ViewMode.NewTab
+        placeLeadingIcons.isVisible = onSite
+        if (browserPlace) tabsMenu.isVisible = false
+        if (onSite) {
+            fireIconMenu.isVisible = false
+            browserMenu.isVisible = false
+        }
+        iconsContainer.updatePaddingRelative(end = if (onSite) resources.getDimensionPixelSize(CommonR.dimen.keyline_3) else 0)
+        tabsFabWanted = browserPlace
+        updateTabsFab()
+    }
+
+    private fun updateTabsFab() {
+        tabsFab?.isVisible = tabsFabWanted && visibility == View.VISIBLE && !isFindInPageVisible
+    }
+
+    // While typing in Duck.ai the compact toggle grows into the labelled one, taking the plan pill's place.
+    fun setDuckAiTyping(typing: Boolean) {
+        if (!isPlaceToggleEnabled || placeToggle.showLabels == typing) return
+        (placeToggle.parent as? ViewGroup)?.let { TransitionManager.beginDelayedTransition(it, ChangeBounds().setDuration(PLACE_TOGGLE_MORPH_MS)) }
+        placeToggle.updateLayoutParams { width = (if (typing) LABELLED_TOGGLE_WIDTH_DP else COMPACT_TOGGLE_WIDTH_DP).toPx() }
+        placeToggle.showLabels = typing
+        // Children, not the pill itself: applyEnabledState owns the pill's alpha.
+        (duckAIFreePill as ViewGroup).children.forEach { it.animate().alpha(if (typing) 0f else 1f).setDuration(PLACE_TOGGLE_MORPH_MS).start() }
     }
 
     // The plan pill is centred on the whole bar, so the toggle would push the end icons under it.
@@ -1596,10 +1667,12 @@ class OmnibarLayout @JvmOverloads constructor(
 
     override fun show() {
         visibility = View.VISIBLE
+        updateTabsFab()
     }
 
     override fun gone() {
         visibility = View.GONE
+        updateTabsFab()
     }
 
     /**
@@ -1699,3 +1772,7 @@ internal fun resolveDuckPlayerIcon(isAddressBarRebrandEnabled: Boolean): Int =
     } else {
         R.drawable.video_player_color_24
     }
+
+private const val PLACE_TOGGLE_MORPH_MS = 200L
+private const val COMPACT_TOGGLE_WIDTH_DP = 90
+private const val LABELLED_TOGGLE_WIDTH_DP = 196

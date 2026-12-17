@@ -43,6 +43,7 @@ fun Context.findPlaceSwitcher(): BrowserPlaceSwitcher? = when (this) {
     featureName = "androidDuckAiPlaceToggle",
 )
 interface DuckAiPlaceToggleFeature {
+    @Toggle.InternalAlwaysEnabled
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun self(): Toggle
 }

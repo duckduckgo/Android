@@ -70,6 +70,52 @@
                 app:layout_constraintTop_toTopOf="parent"
                 app:srcCompat="@drawable/ic_chats_24" />
 
+            <ImageView
+                android:id="@+id/duckAiCompose"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/omnibarCardMarginTop"
+                android:layout_marginBottom="@dimen/omnibarCardMarginBottom"
+                android:background="@drawable/selectable_item_rounded_corner_background"
+                android:contentDescription="@string/duckChatPlusButtonContentDescription"
+                android:padding="@dimen/keyline_1"
+                android:visibility="gone"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toEndOf="@id/duckAiSidebar"
+                app:layout_constraintTop_toTopOf="parent"
+                app:srcCompat="@drawable/ic_compose_24" />
+
+            <LinearLayout
+                android:id="@+id/placeLeadingIcons"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_marginStart="@dimen/keyline_1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toEndOf="@id/duckAiCompose"
+                app:layout_constraintTop_toTopOf="parent">
+
+                <ImageView
+                    android:id="@+id/placeLeadingMenu"
+                    android:layout_width="@dimen/toolbarIcon"
+                    android:layout_height="@dimen/toolbarIcon"
+                    android:background="@drawable/selectable_item_rounded_corner_background"
+                    android:contentDescription="@string/browserPopupMenu"
+                    android:scaleType="center"
+                    app:srcCompat="@drawable/ic_menu_hamburger_24" />
+
+                <ImageView
+                    android:id="@+id/placeLeadingFire"
+                    android:layout_width="@dimen/toolbarIcon"
+                    android:layout_height="@dimen/toolbarIcon"
+                    android:background="@drawable/selectable_item_rounded_corner_background"
+                    android:contentDescription="@string/fireMenu"
+                    android:scaleType="center"
+                    app:srcCompat="@drawable/ic_fire_24" />
+            </LinearLayout>
+
             <androidx.appcompat.widget.Toolbar
                 android:id="@+id/toolbar"
                 android:layout_width="0dp"
@@ -81,7 +127,7 @@
                 android:paddingRight="0dp"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toStartOf="@id/iconsContainer"
-                app:layout_constraintStart_toEndOf="@id/duckAiSidebar"
+                app:layout_constraintStart_toEndOf="@id/placeLeadingIcons"
                 app:layout_constraintTop_toTopOf="parent"
                 app:popupTheme="@style/Widget.DuckDuckGo.PopUpOverflowMenu">
 
@@ -490,7 +536,7 @@
                     android:layout_height="@dimen/toolbarIcon"
                     android:background="@drawable/selectable_item_rounded_corner_background"
                     app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toStartOf="@id/placeToggle"
+                    app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toEndOf="@id/tabsMenu"
                     app:layout_constraintTop_toTopOf="parent">
 
@@ -511,7 +557,7 @@
                     android:layout_height="@dimen/toolbarIcon"
                     android:background="@drawable/selectable_item_rounded_corner_background"
                     app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintStart_toEndOf="@id/placeToggle"
                     app:layout_constraintTop_toTopOf="parent">
 
                     <ImageView
@@ -531,7 +577,7 @@
                     android:background="@drawable/selectable_item_rounded_corner_background"
                     android:visibility="gone"
                     app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintStart_toEndOf="@id/placeToggle"
                     app:layout_constraintTop_toTopOf="parent">
 
                     <ImageView
@@ -553,12 +599,13 @@
 
                 <com.duckduckgo.app.browser.placebar.BrowserPlaceToggleView
                     android:id="@+id/placeToggle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="40dp"
+                    android:layout_width="90dp"
+                    android:layout_height="36dp"
                     android:layout_marginStart="@dimen/keyline_1"
+                    android:layout_marginEnd="@dimen/keyline_1"
                     android:visibility="gone"
                     app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toTopOf="parent" />
 
             </androidx.constraintlayout.widget.ConstraintLayout>

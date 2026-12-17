@@ -35,10 +35,12 @@ import android.view.ViewTreeObserver
 import android.webkit.ValueCallback
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LiveData
@@ -49,6 +51,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
+import com.duckduckgo.app.browser.placebar.BrowserPlace
+import com.duckduckgo.app.browser.placebar.BrowserPlaceToggleView
+import com.duckduckgo.app.browser.placebar.DuckAiPlaceToggleFeature
 import com.duckduckgo.app.pixels.AppPixelName
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.DuckChatLaunch
@@ -132,6 +137,7 @@ class NativeInputCallbacks(
     val onFireButtonPressed: () -> Unit = {},
     val onTabSwitcherPressed: () -> Unit = {},
     val onBrowserMenuPressed: () -> Unit = {},
+    val onAskAboutPage: () -> Unit = {},
     val onVoiceSearchPressed: (isChatTab: Boolean) -> Unit = {},
     val onCameraCaptureRequested: (ValueCallback<Array<Uri>>) -> Unit = {},
     val onFilePickerRequested: (ValueCallback<Array<Uri>>, List<String>) -> Unit = { _, _ -> },
@@ -232,6 +238,7 @@ class RealNativeInputManager @Inject constructor(
     private val newChatHintsRenderer: NewChatHintsRenderer,
     private val nativeInputRecalculateContentPaddingOnTabSwitchFeature: NativeInputRecalculateContentPaddingOnTabSwitchFeature,
     private val appForegroundVisits: AppForegroundVisits,
+    private val placeToggleFeature: DuckAiPlaceToggleFeature,
 ) : NativeInputManager {
     private lateinit var omnibarController: NativeInputOmnibarController
     private lateinit var rootView: ViewGroup
@@ -247,6 +254,13 @@ class RealNativeInputManager @Inject constructor(
     private var widgetRoot: View? = null
     private var newChatHintsView: View? = null
     private var navBarRoot: View? = null
+
+    /** The typing bar with × and the Web | Duck.ai toggle takes the nav bar's slot and stays up while the user types. */
+    private var continueInDuckAiCard: View? = null
+    private var placeBarActive = false
+
+    // Prefilled address of the site behind the input; null on the new tab page and the SERP.
+    private var askAboutPageUrl: String? = null
     private var navBarShown: Boolean? = null
     private var lastOpenedInVisit: Int? = null
     private var openedOnSearchResultsPage: Boolean = false
@@ -726,12 +740,21 @@ class RealNativeInputManager @Inject constructor(
         // Search & Duck.ai mode, and is only created when the field opens empty — focusing a site (URL
         // prefilled) never gets one. Fresh session, so the interaction latch resets.
         navBarInteractionLatched = false
-        val createNavBar = shouldCreateNavBar(isNavBarFeatureEnabled, omnibarController.isDuckAiMode(), inputModeCapability) &&
-            prefillText.isEmpty()
-        val navBarView = if (createNavBar) createNavBarView(layoutInflater) else null
+        continueInDuckAiCard = null
+        askAboutPageUrl = prefillText.takeIf {
+            it.isNotEmpty() && !onSearchResultsPage && omnibarController.isBrowserMode() && !omnibarController.isDuckAiMode()
+        }
+        placeBarActive = !omnibarController.isDuckAiMode() && placeToggleFeature.self().isEnabled()
+        val createNavBar = placeBarActive ||
+            shouldCreateNavBar(isNavBarFeatureEnabled, omnibarController.isDuckAiMode(), inputModeCapability) && prefillText.isEmpty()
+        val navBarView = when {
+            placeBarActive -> layoutInflater.inflate(R.layout.input_mode_widget_place_bar, rootView, false)
+            createNavBar -> createNavBarView(layoutInflater)
+            else -> null
+        }
         // Inline Fire/Tabs/Menu buttons are the search-only counterpart to the nav-bar strip: shown when
         // the browser input opens empty in search-only mode.
-        val showInlineNavButtons = shouldShowInlineNavButtons(
+        val showInlineNavButtons = !placeBarActive && shouldShowInlineNavButtons(
             isDuckAiMode = omnibarController.isDuckAiMode(),
             inputMode = inputModeCapability,
             openedEmpty = prefillText.isEmpty(),
@@ -739,7 +762,11 @@ class RealNativeInputManager @Inject constructor(
         )
         inlineNavButtonsShown = showInlineNavButtons
         bindWidget(widgetView, lifecycleOwner, tabs, currentTabUrl, callbacks, isBottom, showInlineNavButtons)
-        if (navBarView != null) bindNavBar(navBarView, widgetView, lifecycleOwner, tabs, callbacks)
+        when {
+            navBarView == null -> Unit
+            placeBarActive -> bindPlaceBar(navBarView, widgetView)
+            else -> bindNavBar(navBarView, widgetView, lifecycleOwner, tabs, callbacks)
+        }
         if (!omnibarController.isDuckAiMode() && prefillText.isNotEmpty()) {
             // Restore the cache before setting text — triggerAutocomplete preserves the
             // current searchResults, so a stale cache (post-submit reset, or overwritten by
@@ -967,6 +994,7 @@ class RealNativeInputManager @Inject constructor(
         val widget = widgetFrom(widgetView) ?: return
         widget.duckAiEntryPointResolver = callbacks.duckAiEntryPointResolver
         val onSearchTextChanged: (String) -> Unit = { text ->
+            if (placeBarActive) updateContinueInDuckAi(text)
             if (omnibarController.isDuckAiMode() && text.isBlank()) {
                 callbacks.onClearAutocomplete()
             } else {
@@ -1165,6 +1193,59 @@ class RealNativeInputManager @Inject constructor(
 
     private fun createNavBarView(layoutInflater: LayoutInflater): View {
         return layoutInflater.inflate(R.layout.input_mode_widget_nav_bar, rootView, false)
+    }
+
+    private fun bindPlaceBar(placeBarView: View, widgetView: View) {
+        widgetFrom(widgetView)?.hideModeSwitch()
+        placeBarView.findViewById<View>(R.id.inputModeWidgetPlaceClose).setOnClickListener { widgetFrom(widgetView)?.onBackPressed() }
+        placeBarView.findViewById<BrowserPlaceToggleView>(R.id.inputModeWidgetPlaceToggle).apply {
+            showLabels = true
+            render(BrowserPlace.Web)
+            // Picking Duck.ai while typing hands the typed words to Duck.ai, same as the chat button in the field.
+            onSelect = { place ->
+                if (place == BrowserPlace.DuckAi) widgetView.findViewById<View?>(R.id.aiChatIconMenu)?.performClick()
+            }
+        }
+        addContinueInDuckAi(widgetView)
+    }
+
+    // Sits under the field inside the widget root, so the suggestions and favorites below already make room for it.
+    private fun addContinueInDuckAi(widgetView: View) {
+        val root = widgetView as? ViewGroup ?: return
+        val dock = root.getChildAt(0) ?: return
+        val card = LayoutInflater.from(root.context).inflate(R.layout.input_mode_widget_continue_duck_ai, root, false)
+        root.addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        dock.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val below = bottom - top
+            if ((card.layoutParams as FrameLayout.LayoutParams).topMargin != below) {
+                card.updateLayoutParams<FrameLayout.LayoutParams> { topMargin = below }
+            }
+        }
+        card.findViewById<View>(R.id.inputModeWidgetContinueDuckAiRow).setOnClickListener {
+            if (isAskingAboutPage(widgetFrom(widgetView)?.text.orEmpty())) {
+                hideNativeInput()
+                lastCallbacks?.onAskAboutPage?.invoke()
+            } else {
+                widgetView.findViewById<View?>(R.id.aiChatIconMenu)?.performClick()
+            }
+        }
+        continueInDuckAiCard = card
+        if (askAboutPageUrl != null) {
+            // On a site the card replaces the in-field Duck.ai button; zero width keeps the plugin's own visibility logic intact.
+            widgetView.findViewById<View?>(com.duckduckgo.duckchat.impl.R.id.startChatContainer)?.updateLayoutParams { width = 0 }
+        }
+        widgetView.post { updateContinueInDuckAi(widgetFrom(widgetView)?.text.orEmpty()) }
+    }
+
+    private fun isAskingAboutPage(text: String): Boolean = askAboutPageUrl != null && (text.isEmpty() || text == askAboutPageUrl)
+
+    private fun updateContinueInDuckAi(text: String) {
+        val card = continueInDuckAiCard ?: return
+        val askAboutPage = isAskingAboutPage(text)
+        card.isVisible = askAboutPage || text.isNotEmpty()
+        card.findViewById<TextView>(R.id.inputModeWidgetContinueDuckAiLabel).setText(
+            if (askAboutPage) R.string.duckAiAskAboutThisPage else R.string.duckAiContinueInDuckAi,
+        )
     }
 
     private fun bindNavBar(
@@ -1401,7 +1482,8 @@ class RealNativeInputManager @Inject constructor(
     /** Current on-screen visibility the nav bar should have: still browser + flag + Search & Duck.ai (so a
      *  live mode/flag change hides it) and not yet latched off by the user's first keystroke. */
     private fun navBarShouldBeVisible(): Boolean =
-        shouldCreateNavBar(isNavBarFeatureEnabled, omnibarController.isDuckAiMode(), inputModeCapability) &&
+        (placeBarActive && navBarRoot != null) ||
+            shouldCreateNavBar(isNavBarFeatureEnabled, omnibarController.isDuckAiMode(), inputModeCapability) &&
             shouldShowNavBar(isBrowserContext = navBarRoot != null, interactionLatched = navBarInteractionLatched)
 
     /** Re-applies the nav bar visibility for the current input state; no-op when no bar is attached. */
@@ -1419,7 +1501,7 @@ class RealNativeInputManager @Inject constructor(
 
     /** On the user's first keystroke (empty to non-empty), latches the nav bar off for the rest of this input session and slide it out. */
     private fun onInputTextEmptyChanged(isEmpty: Boolean) {
-        if (isEmpty || navBarInteractionLatched) return
+        if (isEmpty || navBarInteractionLatched || placeBarActive) return
         navBarInteractionLatched = true
         if (navBarRoot != null) {
             refreshNavBarVisibility()

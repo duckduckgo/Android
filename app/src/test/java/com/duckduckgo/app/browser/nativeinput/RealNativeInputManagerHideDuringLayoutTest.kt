@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.duckduckgo.app.browser.R
 import com.duckduckgo.app.browser.omnibar.Omnibar
 import com.duckduckgo.app.browser.omnibar.QueryUrlPredictor
+import com.duckduckgo.app.browser.placebar.DuckAiPlaceToggleFeature
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.tabs.DuckChatLaunch
 import com.duckduckgo.app.tabs.model.TabEntity
@@ -82,6 +83,7 @@ class RealNativeInputManagerHideDuringLayoutTest {
         object : AppForegroundVisits {
             override val current = MutableStateFlow(0)
         },
+        FakeFeatureToggleFactory.create(DuckAiPlaceToggleFeature::class.java),
     )
 
     private val rootView = object : FrameLayout(activity) {

@@ -44,6 +44,16 @@ interface DuckChatContextual {
     )
 
     /**
+     * Opens the contextual entry with the page behind [sourceTabId] attached, skipping the entry menu.
+     * [anchor] must live in the host fragment so the entry shares its page-context plumbing.
+     */
+    fun askAboutPage(
+        sourceTabId: String,
+        anchor: View,
+        showChatSurface: () -> Unit,
+    ) = showChatSurface()
+
+    /**
      * Creates the chat-in-progress surface of the contextual sheet for [tabId] — the fragment hosting
      * the Duck.ai conversation. The host embeds it in its own bottom-sheet container and drives its
      * visibility.

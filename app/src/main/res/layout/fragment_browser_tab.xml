@@ -190,4 +190,25 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom" />
 
+    <FrameLayout
+        android:id="@+id/placeTabsFab"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="@dimen/keyline_4"
+        android:background="@drawable/background_place_tabs_fab"
+        android:contentDescription="@string/tabsMenuItem"
+        android:elevation="6dp"
+        android:foreground="@drawable/selectable_item_rounded_corner_background"
+        android:visibility="gone">
+
+        <com.duckduckgo.browser.ui.tabs.NewTabSwitcherButton
+            android:id="@+id/placeTabsFabCount"
+            android:layout_width="@dimen/toolbarIcon"
+            android:layout_height="@dimen/toolbarIcon"
+            android:layout_gravity="center"
+            android:clickable="false"
+            android:focusable="false" />
+    </FrameLayout>
+
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

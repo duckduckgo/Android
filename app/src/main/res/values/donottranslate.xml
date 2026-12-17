@@ -117,4 +117,6 @@
     <string name="browserPlaceWeb">Web</string>
     <string name="browserPlaceDuckAi">Duck.ai</string>
     <string name="browserPlaceToggle">Switch between Web and Duck.ai</string>
+    <string name="duckAiContinueInDuckAi">Continue in Duck.ai</string>
+    <string name="duckAiAskAboutThisPage">Ask About This Page</string>
 </resources>

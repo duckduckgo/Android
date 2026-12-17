@@ -180,6 +180,7 @@ import com.duckduckgo.app.browser.omnibar.Omnibar.LogoClickListener
 import com.duckduckgo.app.browser.omnibar.Omnibar.TextListener
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode
 import com.duckduckgo.app.browser.omnibar.Omnibar.ViewMode.*
+import com.duckduckgo.app.browser.omnibar.OmnibarLayout
 import com.duckduckgo.app.browser.omnibar.OmnibarType
 import com.duckduckgo.app.browser.omnibar.QueryOrigin
 import com.duckduckgo.app.browser.omnibar.toBrowserViewMode
@@ -1294,6 +1295,7 @@ class BrowserTabFragment :
             omnibarType = omnibarType,
             binding = binding,
         )
+        (omnibar.omnibarView as? OmnibarLayout)?.attachTabsFab(binding.placeTabsFab, binding.placeTabsFabCount)
         omnibar.viewModeFlow
             .onEach {
                 viewModel.onBrowserMenuViewModeChanged(if (tabDisplayedInCustomTabScreen) BrowserViewMode.CustomTab else it.toBrowserViewMode())
@@ -1589,6 +1591,7 @@ class BrowserTabFragment :
                 onInputFocusChanged = { focused ->
                     // The widget also runs on regular pages; only Duck.ai should receive the event.
                     if (omnibar.viewMode == ViewMode.DuckAI) {
+                        (omnibar.omnibarView as? OmnibarLayout)?.setDuckAiTyping(focused)
                         contentScopeScripts.sendSubscriptionEvent(
                             SubscriptionEventData(
                                 featureName = "aiChat",
@@ -1624,6 +1627,10 @@ class BrowserTabFragment :
                 onFireButtonPressed = { onFireButtonPressed() },
                 onTabSwitcherPressed = { onTabsButtonPressed() },
                 onBrowserMenuPressed = { onBrowserMenuButtonPressed() },
+                onAskAboutPage = {
+                    val anchor = webView ?: binding.root
+                    duckChatContextual.askAboutPage(tabId, anchor) { showDuckChatContextualSheet(tabId) }
+                },
                 onVoiceSearchPressed = { isChatTab ->
                     val mode = if (isChatTab) VoiceSearchMode.DUCK_AI else VoiceSearchMode.SEARCH
                     webView?.onPause()
@@ -4269,6 +4276,11 @@ class BrowserTabFragment :
                 }
 
                 override fun onPlusButtonPressed(anchor: View) {
+                    // The Duck.ai place's compose button starts a chat straight away, as on iPhone.
+                    if (anchor.id == R.id.duckAiCompose) {
+                        viewModel.openNewDuckChatFromChatMenu()
+                        return
+                    }
                     val activity = activity ?: return
                     val plusMenuUpdateEnabled = tabManagerFeatureFlags.duckAiPlusMenuUpdate().isEnabled()
                     chatMenuPopup.contentView
