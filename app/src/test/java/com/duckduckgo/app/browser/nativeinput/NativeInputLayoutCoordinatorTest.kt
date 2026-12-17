@@ -23,7 +23,9 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.updateLayoutParams
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -202,6 +204,43 @@ class NativeInputLayoutCoordinatorTest {
         root.viewTreeObserver.dispatchOnPreDraw()
 
         assertEquals(widget.top + card.top - HINTS_SPACING_PX, (hints.bottom + hints.translationY).toInt())
+    }
+
+    @Test
+    fun whenNewChatHintsShowThenOptInCardSlotLeavesTheirHeightPlusKeyline2Below() {
+        val (root, widget, slot) = givenWidgetWithOptInCardSlot()
+        val hints = FrameLayout(widget.context).apply { minimumHeight = HINTS_HEIGHT_PX }
+        val coordinator = NativeInputLayoutCoordinator(root, mock(), recalculateContentPaddingOnTabSwitch = true)
+
+        coordinator.configureNewChatHints(widget, hints)
+        root.addView(hints)
+        layOut(root)
+
+        assertEquals(HINTS_HEIGHT_PX + HINTS_SPACING_PX, slot.paddingBottom)
+    }
+
+    @Test
+    fun whenNewChatHintsHideThenOptInCardSlotSpacingReturnsToZero() {
+        val (root, widget, slot) = givenWidgetWithOptInCardSlot()
+        val hints = FrameLayout(widget.context).apply { minimumHeight = HINTS_HEIGHT_PX }
+        val coordinator = NativeInputLayoutCoordinator(root, mock(), recalculateContentPaddingOnTabSwitch = true)
+        coordinator.configureNewChatHints(widget, hints)
+        root.addView(hints)
+        layOut(root)
+
+        hints.visibility = View.GONE
+        layOut(root)
+
+        assertEquals(0, slot.paddingBottom)
+    }
+
+    @Test
+    fun whenNewChatHintsWereNeverAddedThenOptInCardSlotHasNoSpacing() {
+        val (root, _, slot) = givenWidgetWithOptInCardSlot()
+
+        layOut(root)
+
+        assertEquals(0, slot.paddingBottom)
     }
 
     @Test
@@ -397,6 +436,31 @@ class NativeInputLayoutCoordinatorTest {
         }
     }
 
+    private fun givenWidgetWithOptInCardSlot(): Triple<CoordinatorLayout, View, View> {
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+        val slot = FrameLayout(activity).apply { id = R.id.responseReadyOptInCardSlot }
+        val card = View(activity).apply { id = R.id.inputModeWidgetCard }
+        val widget = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(slot, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(card, LinearLayout.LayoutParams(MATCH_PARENT, CARD_HEIGHT_PX))
+        }
+        val resources: Resources = spy(activity.resources)
+        doReturn(HINTS_SPACING_PX).whenever(resources).getDimensionPixelSize(CommonR.dimen.keyline_2)
+        val root = object : CoordinatorLayout(activity) {
+            override fun getResources(): Resources = resources
+        }.apply {
+            addView(widget, CoordinatorLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { gravity = Gravity.BOTTOM })
+        }
+        activity.setContentView(root)
+        return Triple<CoordinatorLayout, View, View>(root, widget, slot)
+    }
+
+    private fun layOut(root: View) {
+        idle()
+        root.viewTreeObserver.dispatchOnGlobalLayout()
+    }
+
     private fun givenTabPager(): FrameLayout {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         return FrameLayout(activity).also { activity.setContentView(it) }
@@ -418,6 +482,7 @@ class NativeInputLayoutCoordinatorTest {
         private const val CARD_TOP_MARGIN_PX = 20
         private const val CARD_HEIGHT_PX = 60
         private const val HINTS_SPACING_PX = 8
+        private const val HINTS_HEIGHT_PX = 40
         private const val WIDGET_HEIGHT_PX = 80
         private const val RESIZED_WIDGET_HEIGHT_PX = 120
         private const val OTHER_SESSION_PADDING_PX = 123
