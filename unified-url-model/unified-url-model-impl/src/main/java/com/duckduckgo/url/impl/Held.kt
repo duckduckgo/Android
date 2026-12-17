@@ -19,9 +19,11 @@ package com.duckduckgo.url.impl
 import kotlin.properties.ReadOnlyProperty
 
 /**
- * Backs a property whose value is cached when [memoize] is true, or recomputed on every read when false. Both
- * modes return identical values; only the repeated work differs. Each call returns an independent delegate,
- * so every property gets its own cache.
+ * Backs a property with the one axis the Legacy/New split used to encode as separate subtypes: when
+ * [memoize] is true the value is computed once and cached; when false it is recomputed on every read
+ * (mirroring today's re-parse-per-call). Each call returns an independent delegate, so every property
+ * gets its own cache. Both modes return identical values — only the repeated work differs — so the
+ * `useUnifiedUrl` flag selects between them as a pure performance A/B.
  */
 internal fun <T> held(memoize: Boolean, compute: () -> T): ReadOnlyProperty<Any?, T> =
     if (memoize) {
