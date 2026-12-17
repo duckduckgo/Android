@@ -45,22 +45,25 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Qualifier
 
-internal data class LastOutcome(val outcome: AgeSignalsOutcome, val outcomeAt: Long)
+data class LastOutcome(val outcome: AgeSignalsOutcome, val outcomeAt: Long)
 
-internal data class LastFailure(val step: Step, val error: AgeSignalsError, val failureAt: Long)
+data class LastFailure(val step: Step, val error: AgeSignalsError, val failureAt: Long)
 
-internal interface AgeSignalsStore {
+interface AgeSignalsStore {
     /** A [Failed] outcome goes to [lastFailure] and leaves [lastOutcome] untouched. */
     suspend fun record(outcome: AgeSignalsOutcome)
     suspend fun recordPromptShown()
     suspend fun lastOutcome(): LastOutcome?
     suspend fun lastFailure(): LastFailure?
     suspend fun lastPromptShownAt(): Long?
+
+    /** Removes the recorded outcome, failure and prompt time. */
+    suspend fun clear()
 }
 
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
-internal class RealAgeSignalsStore @Inject constructor(
+class RealAgeSignalsStore @Inject constructor(
     @AgeSignals private val store: DataStore<Preferences>,
     private val dispatchers: DispatcherProvider,
     private val timeProvider: CurrentTimeProvider,
@@ -110,6 +113,12 @@ internal class RealAgeSignalsStore @Inject constructor(
 
     override suspend fun lastPromptShownAt(): Long? = read()[PROMPT_SHOWN_AT]
 
+    override suspend fun clear() {
+        withContext(dispatchers.io()) {
+            store.edit { it.clear() }
+        }
+    }
+
     private suspend fun read(): Preferences = withContext(dispatchers.io()) { store.data.firstOrNull() ?: emptyPreferences() }
 
     private fun MutablePreferences.setOutcome(name: String, at: Long) {
@@ -143,7 +152,7 @@ internal class RealAgeSignalsStore @Inject constructor(
 
 @ContributesTo(AppScope::class)
 @BindingContainer
-internal object AgeSignalsStoreModule {
+object AgeSignalsStoreModule {
     private val Context.ageSignalsDataStore: DataStore<Preferences> by preferencesDataStore(
         name = "age_signals",
         corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
@@ -155,4 +164,4 @@ internal object AgeSignalsStoreModule {
 }
 
 @Qualifier
-internal annotation class AgeSignals
+annotation class AgeSignals
