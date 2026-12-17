@@ -80,6 +80,9 @@ interface SettingsPromoEngine {
 
     /** Ends [id] for good when it is the live promo. */
     suspend fun end(id: SettingsPromoId, reason: EndReason)
+
+    /** Forgets every promo, as if none had ever started. Only for internal builds' dev settings. */
+    suspend fun reset()
 }
 
 @SingleIn(AppScope::class)
@@ -148,6 +151,11 @@ class RealSettingsPromoEngine @Inject constructor(
             store.write(id, PromoRecord.Ended(reason, clock.currentTimeMillis()))
         }
         publish(checkedLive())
+    }
+
+    override suspend fun reset() = transaction(Unit) {
+        store.clear()
+        publish(null)
     }
 
     private suspend fun <T> transaction(fallback: T, block: suspend () -> T): T = mutex.withLock {

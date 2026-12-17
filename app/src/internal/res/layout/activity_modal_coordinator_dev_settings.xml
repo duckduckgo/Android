@@ -51,6 +51,20 @@
                 android:layout_marginStart="@dimen/keyline_4"
                 android:text="@string/modalCoordinatorDevSettingsResetCooldown" />
 
+            <com.duckduckgo.common.ui.view.text.DaxTextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_margin="@dimen/keyline_4"
+                android:text="@string/modalCoordinatorDevSettingsResetSettingsPromosDescription"
+                app:typography="body2" />
+
+            <com.duckduckgo.common.ui.view.button.DaxButtonPrimary
+                android:id="@+id/resetSettingsPromosButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/keyline_4"
+                android:text="@string/modalCoordinatorDevSettingsResetSettingsPromos" />
+
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

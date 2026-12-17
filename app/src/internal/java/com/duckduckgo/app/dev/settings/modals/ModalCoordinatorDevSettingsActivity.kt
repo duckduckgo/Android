@@ -29,6 +29,7 @@ import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.promptscoordinator.internal.PromptsCoordinatorDevSupport
+import com.duckduckgo.settings.impl.promo.SettingsPromoEngine
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -41,6 +42,9 @@ class ModalCoordinatorDevSettingsActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var devSupport: PromptsCoordinatorDevSupport
+
+    @Inject
+    lateinit var settingsPromoEngine: SettingsPromoEngine
 
     private val binding: ActivityModalCoordinatorDevSettingsBinding by viewBinding()
 
@@ -57,6 +61,18 @@ class ModalCoordinatorDevSettingsActivity : DuckDuckGoActivity() {
                 Toast.makeText(
                     this@ModalCoordinatorDevSettingsActivity,
                     R.string.modalCoordinatorDevSettingsResetCooldownDone,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+
+        binding.resetSettingsPromosButton.setOnClickListener {
+            lifecycleScope.launch {
+                settingsPromoEngine.reset()
+                devSupport.resetModalCooldown()
+                Toast.makeText(
+                    this@ModalCoordinatorDevSettingsActivity,
+                    R.string.modalCoordinatorDevSettingsResetSettingsPromosDone,
                     Toast.LENGTH_SHORT,
                 ).show()
             }

@@ -137,6 +137,9 @@
     <string name="modalCoordinatorDevSettingsResetCooldownDescription">Once a prompt is shown, further modals are blocked: by the prompts coordinator quiet gap, or by the internal 24-hour window when the coordinator is off. This clears both, so modals are evaluated again on the next app resume.</string>
     <string name="modalCoordinatorDevSettingsResetCooldown">Reset modal cooldown</string>
     <string name="modalCoordinatorDevSettingsResetCooldownDone">Modal cooldown reset</string>
+    <string name="modalCoordinatorDevSettingsResetSettingsPromosDescription">Settings promos remember which promo is live, which have ended, and wait 24 hours after one ends before starting the next. This forgets all of that and resets the modal cooldown too, so the next app resume can start a promo again. The 3-day install age and onboarding checks still apply.</string>
+    <string name="modalCoordinatorDevSettingsResetSettingsPromos">Reset settings promos</string>
+    <string name="modalCoordinatorDevSettingsResetSettingsPromosDone">Settings promos reset</string>
 
     <!-- New Tab Transition Dev Settings -->
     <string name="devSettingsScreenNewTabTransitions">New Tab Transitions</string>

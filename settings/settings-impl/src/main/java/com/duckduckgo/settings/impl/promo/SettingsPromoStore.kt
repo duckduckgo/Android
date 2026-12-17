@@ -65,6 +65,10 @@ class SettingsPromoStore @Inject constructor(
         dataStore.edit { Keys(id).write(it, record) }
     }
 
+    suspend fun clear() {
+        dataStore.edit { it.clear() }
+    }
+
     private class Keys(id: SettingsPromoId) {
         private val startedAt = longPreferencesKey("${id.wireValue}.started_at")
         private val impressions = intPreferencesKey("${id.wireValue}.impressions")

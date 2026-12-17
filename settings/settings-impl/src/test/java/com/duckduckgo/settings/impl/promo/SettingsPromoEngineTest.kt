@@ -73,6 +73,28 @@ class SettingsPromoEngineTest {
     )
 
     @Test
+    fun whenResetAfterAPromoEndedThenItCanStartAgainRightAway() = runTest {
+        startPromo()
+        engine.end(promo.id, EndReason.DISMISSED)
+        assertFalse(engine.tryStart())
+
+        engine.reset()
+
+        assertEquals(None, engine.state.value)
+        assertTrue(engine.tryStart())
+        assertSame(promo, (engine.state.value as Showing).promo)
+    }
+
+    @Test
+    fun whenResetWhileAPromoIsShowingThenNothingShows() = runTest {
+        startPromo()
+
+        engine.reset()
+
+        assertEquals(None, engine.state.value)
+    }
+
+    @Test
     fun whenTwoPromosAreEligibleThenTheHigherPriorityOneStarts() = runTest {
         val lowPriority = FakePromo(priority = 5)
         val highPriority = FakePromo(priority = 1)

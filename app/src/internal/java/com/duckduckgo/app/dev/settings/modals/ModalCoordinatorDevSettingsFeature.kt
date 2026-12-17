@@ -32,7 +32,7 @@ class ModalCoordinatorDevSettingsFeature @Inject constructor(
 
     override fun internalFeatureTitle(): String = "Modal Coordinator Dev Settings"
 
-    override fun internalFeatureSubtitle(): String = "Reset the 24-hour modal cooldown"
+    override fun internalFeatureSubtitle(): String = "Reset the 24-hour modal cooldown and Settings promos"
 
     override fun onInternalFeatureClicked(activityContext: Context) {
         globalActivityStarter.start(activityContext, ModalCoordinatorDevSettingsScreen)
