@@ -21,11 +21,13 @@ import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.di.scopes.VpnScope
 import com.duckduckgo.mobile.android.vpn.service.VpnSocketProtector
 import com.wireguard.android.backend.GoBackend
+import com.wireguard.config.Config
 import com.wireguard.crypto.Key
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import logcat.LogPriority.ERROR
 import logcat.LogPriority.VERBOSE
+import logcat.asLog
 import logcat.logcat
 import javax.inject.Inject
 
@@ -35,9 +37,37 @@ interface WgProtocol {
         configString: String,
     ): Result<Unit>
 
+    /**
+     * Starts a two-hop tunnel: the TUN traffic is encrypted for [hops] exit and then wrapped again for its entry.
+     * Statistics keep describing the exit device.
+     */
+    fun startMultihopWg(
+        tunFd: Int,
+        hops: MultihopConfig,
+    ): Result<Unit>
+
     fun stopWg(): Result<Unit>
     fun getStatistics(): NetworkProtectionStatistics
+
+    /** Returns the outer (entry) hop's last handshake epoch seconds, or null when single-hop or unavailable. */
+    fun getEntryLastHandshakeEpochSeconds(): Long? = null
 }
+
+/** The two WireGuard configs of a multihop tunnel. Traffic leaves the internet through [exit], reached through [entry]. */
+data class MultihopConfig(
+    val entry: Config,
+    val exit: Config,
+)
+
+/** The entry device's interface addresses in the form the native multihop call expects: bare IPs, comma separated. */
+internal fun MultihopConfig.entryAddresses(): String = entry.`interface`.addresses.joinToString(",") { it.address.hostAddress!! }
+
+internal fun String.parseWgLastHandshakeEpochSeconds(): Long =
+    lineSequence()
+        .firstOrNull { it.startsWith("last_handshake_time_sec=") }
+        ?.substringAfter('=')
+        ?.toLongOrNull()
+        ?: 0L
 
 @ContributesBinding(VpnScope::class)
 @SingleIn(VpnScope::class)
@@ -61,8 +91,35 @@ class RealWgProtocol @Inject constructor(
         tunFd: Int,
         configString: String,
     ): Result<Unit> {
-        val level = if (appBuildConfig.isDebug) Log.VERBOSE else Log.ASSERT
-        wgTunnel = goBackend.wgTurnOn(INTERFACE_NAME, tunFd, configString, level, appBuildConfig.sdkInt)
+        wgTunnel = goBackend.wgTurnOn(INTERFACE_NAME, tunFd, configString, logLevel(), appBuildConfig.sdkInt)
+        return protectSocketsOrFail()
+    }
+
+    override fun startMultihopWg(
+        tunFd: Int,
+        hops: MultihopConfig,
+    ): Result<Unit> {
+        return runCatching {
+            wgTunnel = goBackend.wgTurnOnMultihop(
+                INTERFACE_NAME,
+                tunFd,
+                hops.entry.toWgUserspaceString(),
+                hops.entryAddresses(),
+                MULTIHOP_OUTER_MTU,
+                hops.exit.toWgUserspaceString(),
+                logLevel(),
+                appBuildConfig.sdkInt,
+            )
+            protectSocketsOrFail()
+        }.getOrElse {
+            logcat(ERROR) { "Multihop Wireguard failed to start: ${it.asLog()}" }
+            Result.failure(java.lang.IllegalStateException("Multihop Wireguard failed to start"))
+        }
+    }
+
+    private fun logLevel(): Int = if (appBuildConfig.isDebug) Log.VERBOSE else Log.ASSERT
+
+    private fun protectSocketsOrFail(): Result<Unit> {
         return if (wgTunnel < 0) {
             logcat(ERROR) { "Wireguard tunnel failed to start: check config / tunFd" }
             Result.failure(java.lang.IllegalStateException("Wireguard failed to connect to backend"))
@@ -92,6 +149,11 @@ class RealWgProtocol @Inject constructor(
         runCatching {
             goBackend.wgGetConfig(wgTunnel)?.toNetworkProtectionStatistics()
         }.getOrNull() ?: NetworkProtectionStatistics()
+
+    override fun getEntryLastHandshakeEpochSeconds(): Long? =
+        runCatching {
+            goBackend.wgGetOuterConfig(wgTunnel)?.parseWgLastHandshakeEpochSeconds()
+        }.getOrNull()
 
     private fun String.toNetworkProtectionStatistics(): NetworkProtectionStatistics {
         logcat { "Full config $this" }
@@ -132,5 +194,8 @@ class RealWgProtocol @Inject constructor(
 
     companion object {
         private const val INTERFACE_NAME = "ddg-wireguard"
+
+        // The outer device carries the inner device's 1280-byte packets plus WireGuard overhead (80 bytes over IPv6)
+        private const val MULTIHOP_OUTER_MTU = 1360
     }
 }

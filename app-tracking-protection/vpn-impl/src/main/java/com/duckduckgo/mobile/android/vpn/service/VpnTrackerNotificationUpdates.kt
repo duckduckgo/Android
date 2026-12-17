@@ -74,30 +74,34 @@ class VpnTrackerNotificationUpdates @Inject constructor(
 
     private fun handleNotificationUpdates(coroutineScope: CoroutineScope) {
         job += coroutineScope.launch(dispatcherProvider.io()) {
-            val newPlugin = vpnEnabledNotificationContentPluginPoint.getHighestPriorityPlugin()
+            vpnEnabledNotificationContentPluginPoint.getPlugins()
+                .map { it.activeStateChanged() }
+                .merge()
+                .onStart { emit(Unit) }
+                .collectLatest {
+                    val newPlugin = vpnEnabledNotificationContentPluginPoint.getHighestPriorityPlugin()
 
-            // If there is a change in plugin, we want to show the updated content
-            if (currentPlugin?.uuid != newPlugin?.uuid) {
-                currentPlugin = newPlugin
-                hasUpdatedInitialState = false
-                vpnNotificationStore.persistentNotifDimissedTimestamp = 0L
-            }
-
-            currentPlugin?.getUpdatedContent()?.let {
-                it.collectLatest { content ->
-                    val vpnNotification = content ?: VpnEnabledNotificationContentPlugin.VpnEnabledNotificationContent.EMPTY
-                    // We want to update the notification once every state change to be able to update the initial content. Else
-                    // we only update if the notification is still active / shown
-                    if (!hasUpdatedInitialState || shouldUpdateNotification()) {
-                        logcat { "VpnTrackerNotificationUpdates: updating notification" }
-                        hasUpdatedInitialState = true
-                        updateNotification(vpnNotification)
+                    // If there is a change in plugin, we want to show the updated content
+                    if (currentPlugin?.uuid != newPlugin?.uuid) {
+                        currentPlugin = newPlugin
+                        hasUpdatedInitialState = false
                         vpnNotificationStore.persistentNotifDimissedTimestamp = 0L
-                    } else {
-                        logcat { "VpnTrackerNotificationUpdates: Ignoring notification update" }
+                    }
+
+                    currentPlugin?.getUpdatedContent()?.collectLatest { content ->
+                        val vpnNotification = content ?: VpnEnabledNotificationContentPlugin.VpnEnabledNotificationContent.EMPTY
+                        // We want to update the notification once every state change to be able to update the initial content. Else
+                        // we only update if the notification is still active / shown
+                        if (!hasUpdatedInitialState || shouldUpdateNotification()) {
+                            logcat { "VpnTrackerNotificationUpdates: updating notification" }
+                            hasUpdatedInitialState = true
+                            updateNotification(vpnNotification)
+                            vpnNotificationStore.persistentNotifDimissedTimestamp = 0L
+                        } else {
+                            logcat { "VpnTrackerNotificationUpdates: Ignoring notification update" }
+                        }
                     }
                 }
-            }
         }
     }
 

@@ -140,6 +140,36 @@ class WgTunnelTest {
         assertEquals(0L, wgTunnelConfig.getTunnelActivePort())
     }
 
+    @Test
+    fun whenMultihopEntryLocationSetThenReturnIt() {
+        val wgTunnelConfig = RealWgTunnelConfig(wgTunnelStore)
+
+        wgTunnelConfig.setMultihopEntryLocation("Lisbon, PT")
+
+        assertEquals("Lisbon, PT", wgTunnelConfig.getMultihopEntryLocation())
+    }
+
+    @Test
+    fun whenMultihopEntryLocationSetToNullThenReturnNull() {
+        val wgTunnelConfig = RealWgTunnelConfig(wgTunnelStore)
+        wgTunnelConfig.setMultihopEntryLocation("Lisbon, PT")
+
+        wgTunnelConfig.setMultihopEntryLocation(null)
+
+        assertNull(wgTunnelConfig.getMultihopEntryLocation())
+    }
+
+    @Test
+    fun whenClearWgConfigThenClearMultihopEntryLocation() {
+        val wgTunnelConfig = RealWgTunnelConfig(wgTunnelStore)
+        wgTunnelConfig.setWgConfig(Config.parse(BufferedReader(StringReader(wgQuickConfig))))
+        wgTunnelConfig.setMultihopEntryLocation("Lisbon, PT")
+
+        wgTunnelConfig.clearWgConfig()
+
+        assertNull(wgTunnelConfig.getMultihopEntryLocation())
+    }
+
     fun setFinalStatic(field: Field, newValue: Any?) {
         field.setAccessible(true)
         field.set(null, newValue)

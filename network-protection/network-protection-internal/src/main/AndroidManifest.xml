@@ -18,6 +18,14 @@
             android:process=":vpn"
             android:label="@string/netpSystemAppsExclusionList"
             android:exported="false" />
+        <receiver
+            android:name=".multihop.NetPMultihopDebugReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.duckduckgo.networkprotection.internal.MULTIHOP" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

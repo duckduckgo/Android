@@ -49,6 +49,7 @@ import com.duckduckgo.networkprotection.internal.databinding.ActivityNetpInterna
 import com.duckduckgo.networkprotection.internal.feature.system_apps.NetPSystemAppsExclusionListActivity
 import com.duckduckgo.networkprotection.internal.network.NetPInternalEnvDataStore
 import com.duckduckgo.networkprotection.internal.network.NetPInternalMtuProvider
+import com.duckduckgo.networkprotection.internal.network.NetPInternalMultihopStore
 import com.duckduckgo.networkprotection.internal.rekey.DebugRekeyReceiver
 import com.duckduckgo.networkprotection.store.NetPGeoswitchingRepository
 import com.duckduckgo.networkprotection.store.NetPGeoswitchingRepository.UserPreferredLocation
@@ -93,6 +94,8 @@ class NetPInternalSettingsActivity : DuckDuckGoActivity() {
     @Inject lateinit var appBuildConfig: AppBuildConfig
 
     @Inject lateinit var netPInternalEnvDataStore: NetPInternalEnvDataStore
+
+    @Inject lateinit var multihopStore: NetPInternalMultihopStore
 
     @Inject
     lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
@@ -147,6 +150,8 @@ class NetPInternalSettingsActivity : DuckDuckGoActivity() {
                 binding.overrideMtuSelector.setSecondaryText("MTU size: ${netPInternalMtuProvider.getMtu()}")
                 binding.overrideServerBackendSelector.isEnabled = isEnabled
                 binding.overrideServerBackendSelector.setSecondaryText(serverRepository.getSelectedServer()?.name ?: AUTOMATIC)
+                binding.multihopEntryServerSelector.isEnabled = multihopStore.isEnabled
+                binding.multihopEntryServerSelector.setSecondaryText(multihopStore.entryServerName ?: AUTOMATIC)
                 binding.forceRekey.isEnabled = isEnabled
                 binding.egressFailure.isEnabled = isEnabled
                 if (isEnabled) {
@@ -194,6 +199,12 @@ class NetPInternalSettingsActivity : DuckDuckGoActivity() {
             binding.excludeSystemAppsToggle.setOnCheckedChangeListener { _, isChecked ->
                 this.setRawStoredState(Toggle.State(enable = isChecked))
                 restartNetP()
+            }
+        }
+
+        binding.multihopEntryServerSelector.setOnClickListener {
+            lifecycleScope.launch {
+                showMultihopEntryServerMenu()
             }
         }
 
@@ -305,6 +316,21 @@ class NetPInternalSettingsActivity : DuckDuckGoActivity() {
             }
 
             setOnDismissListener { }
+        }.show()
+    }
+
+    private suspend fun showMultihopEntryServerMenu() {
+        val hostnames = serverRepository.getServerNames()
+        PopupMenu(this, binding.multihopEntryServerSelector).apply {
+            (hostnames + AUTOMATIC).forEach { hostname ->
+                menu.add(hostname)
+            }
+            setOnMenuItemClickListener { menuItem ->
+                multihopStore.entryServerName = menuItem.title.toString().takeUnless { it == AUTOMATIC }
+                binding.multihopEntryServerSelector.setSecondaryText(multihopStore.entryServerName ?: AUTOMATIC)
+                restartNetP()
+                true
+            }
         }.show()
     }
 

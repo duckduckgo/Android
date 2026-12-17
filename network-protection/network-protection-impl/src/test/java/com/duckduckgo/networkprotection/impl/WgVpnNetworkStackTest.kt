@@ -26,6 +26,7 @@ import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor.VpnStopReason.RES
 import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor.VpnStopReason.SELF_STOP
 import com.duckduckgo.networkprotection.impl.config.NetPDefaultConfigProvider
 import com.duckduckgo.networkprotection.impl.configuration.ServerDetails
+import com.duckduckgo.networkprotection.impl.configuration.WgServerDebugProvider
 import com.duckduckgo.networkprotection.impl.configuration.WgTunnel
 import com.duckduckgo.networkprotection.impl.configuration.WgTunnelConfig
 import com.duckduckgo.networkprotection.impl.configuration.computeBlockMalwareDnsOrSame
@@ -38,6 +39,7 @@ import com.duckduckgo.networkprotection.impl.store.NetworkProtectionRepository
 import com.duckduckgo.networkprotection.impl.store.RealNetworkProtectionRepository
 import com.duckduckgo.networkprotection.store.RealNetworkProtectionPrefs
 import com.wireguard.config.Config
+import com.wireguard.crypto.KeyPair
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Before
@@ -96,7 +98,7 @@ class WgVpnNetworkStackTest {
         Address = 10.237.97.63/32
         DNS = 1.2.3.4
         MTU = 1280
-        PrivateKey = yD1fKxCG/HFbxOy4YfR6zG86YQ1nOswlsv8n7uypb14=
+        PrivateKey = ${KeyPair().privateKey.toBase64()}
 
         [Peer]
         AllowedIPs = 0.0.0.0/0
@@ -106,6 +108,30 @@ class WgVpnNetworkStackTest {
         PublicKey = u4geRTVQHaZYwsQzb/LsJqEDpxU8Fqzb5VjxGeIHslM=
     """.trimIndent()
     private lateinit var wgConfig: Config
+
+    private val entryQuickConfig = """
+        [Interface]
+        Address = 10.64.1.2/32
+        PrivateKey = ${KeyPair().privateKey.toBase64()}
+
+        [Peer]
+        AllowedIPs = 0.0.0.0/0
+        Endpoint = 20.20.20.20:443
+        Name = egress.use.1
+        Location = Lisbon, PT
+        PublicKey = u4geRTVQHaZYwsQzb/LsJqEDpxU8Fqzb5VjxGeIHslM=
+    """.trimIndent()
+    private val entryConfig = Config.parse(BufferedReader(StringReader(entryQuickConfig)))
+
+    private var isMultihopEnabled = false
+    private var isMultihopUnavailable = false
+    private val wgServerDebugProvider = object : WgServerDebugProvider {
+        override suspend fun isMultihopEnabled(): Boolean = isMultihopEnabled
+        override fun isMultihopUnavailable(): Boolean = isMultihopUnavailable
+        override suspend fun onMultihopAvailabilityChanged(available: Boolean) {
+            isMultihopUnavailable = !available
+        }
+    }
 
     private lateinit var wgVpnNetworkStack: WgVpnNetworkStack
     private lateinit var netPSettingsLocalConfig: NetPSettingsLocalConfig
@@ -137,7 +163,106 @@ class WgVpnNetworkStackTest {
             netPSettingsLocalConfig,
             vpnRemoteFeatures,
             lazy { portProbingCoordinator },
+            wgServerDebugProvider,
         )
+    }
+
+    @Test
+    fun whenMultihopDisabledThenStartSingleHopTunnelWithExitConfig() = runTest {
+        whenever(wgTunnel.createAndSetWgConfig()).thenReturn(wgConfig.success())
+        whenever(wgProtocol.startWg(any(), any())).thenReturn(Result.success(Unit))
+
+        wgVpnNetworkStack.onPrepareVpn()
+        wgVpnNetworkStack.onStartVpn(mock())
+
+        verify(wgProtocol).startWg(any(), eq(wgConfig.toWgUserspaceString()))
+        verify(wgProtocol, never()).startMultihopWg(any(), any())
+        verify(wgTunnel, never()).createMultihopEntryConfig(any())
+        verify(wgTunnelConfig).setMultihopEntryLocation(null)
+    }
+
+    @SuppressLint("DenyListedApi")
+    @Test
+    fun whenMultihopEnabledThenTunExitConfigAndStartMultihopWithoutPortProbing() = runTest {
+        isMultihopEnabled = true
+        vpnRemoteFeatures.endpointPortFallback().setRawStoredState(Toggle.State(enable = true))
+        whenever(wgTunnel.createAndSetWgConfig()).thenReturn(wgConfig.success())
+        whenever(wgTunnel.createMultihopEntryConfig("euw.1")).thenReturn(entryConfig.success())
+        whenever(wgProtocol.startMultihopWg(any(), any())).thenReturn(Result.success(Unit))
+
+        val tunnelConfig = wgVpnNetworkStack.onPrepareVpn().getOrThrow()
+        val started = wgVpnNetworkStack.onStartVpn(mock())
+
+        assertEquals(wgConfig.toTunnelConfig(), tunnelConfig)
+        assertEquals(1280, tunnelConfig.mtu)
+        assertTrue(started.isSuccess)
+        verify(wgProtocol).startMultihopWg(any(), eq(MultihopConfig(entry = entryConfig, exit = wgConfig)))
+        verify(wgProtocol, never()).startWg(any(), any())
+        verify(portProbingCoordinator, never()).probeAndSelect()
+        verify(wgTunnelConfig).setMultihopEntryLocation("Lisbon, PT")
+    }
+
+    @Test
+    fun whenMultihopEntryRegistrationFailsThenOnPrepareVpnFails() = runTest {
+        isMultihopEnabled = true
+        whenever(wgTunnel.createAndSetWgConfig()).thenReturn(wgConfig.success())
+        whenever(wgTunnel.createMultihopEntryConfig(any())).thenReturn(Result.failure(IllegalStateException("no entry")))
+
+        assertTrue(wgVpnNetworkStack.onPrepareVpn().isFailure)
+        assertTrue(wgVpnNetworkStack.onStartVpn(mock()).isFailure)
+        verify(netpPixels).reportErrorInRegistration()
+        verify(wgProtocol, never()).startMultihopWg(any(), any())
+    }
+
+    @Test
+    fun whenMultihopEntryRegistrationFailsDuringRestartThenStayFailClosedWithPreviousEntry() = runTest {
+        isMultihopEnabled = true
+        whenever(wgTunnel.createAndSetWgConfig()).thenReturn(wgConfig.success())
+        whenever(wgTunnel.createMultihopEntryConfig("euw.1"))
+            .thenReturn(entryConfig.success())
+            .thenReturn(Result.failure(IllegalStateException("no entry")))
+        whenever(wgProtocol.startMultihopWg(any(), any())).thenReturn(Result.success(Unit))
+
+        assertTrue(wgVpnNetworkStack.onPrepareVpn().isSuccess)
+        assertTrue(wgVpnNetworkStack.onStartVpn(mock()).isSuccess)
+        wgVpnNetworkStack.onStopVpn(RESTART)
+
+        assertTrue(wgVpnNetworkStack.onPrepareVpn().isSuccess)
+        assertTrue(isMultihopUnavailable)
+        assertTrue(wgVpnNetworkStack.onStartVpn(mock()).isSuccess)
+        verify(wgProtocol, times(2)).startMultihopWg(any(), eq(MultihopConfig(entry = entryConfig, exit = wgConfig)))
+    }
+
+    @Test
+    fun whenMultihopStoppedCompletelyThenNextEntryFailureFailsPrepare() = runTest {
+        isMultihopEnabled = true
+        whenever(wgTunnel.createAndSetWgConfig()).thenReturn(wgConfig.success())
+        whenever(wgTunnel.createMultihopEntryConfig("euw.1"))
+            .thenReturn(entryConfig.success())
+            .thenReturn(Result.failure(IllegalStateException("no entry")))
+        whenever(wgProtocol.startMultihopWg(any(), any())).thenReturn(Result.success(Unit))
+
+        assertTrue(wgVpnNetworkStack.onPrepareVpn().isSuccess)
+        wgVpnNetworkStack.onStopVpn(SELF_STOP())
+
+        assertTrue(wgVpnNetworkStack.onPrepareVpn().isFailure)
+    }
+
+    @Test
+    fun whenSwitchingToSingleHopWhileUnavailableThenClearUnavailableState() = runTest {
+        isMultihopEnabled = false
+        isMultihopUnavailable = true
+        whenever(wgTunnel.createAndSetWgConfig()).thenReturn(wgConfig.success())
+
+        assertTrue(wgVpnNetworkStack.onPrepareVpn().isSuccess)
+        assertFalse(isMultihopUnavailable)
+    }
+
+    @Test
+    fun multihopEntryAddressesAreBareIpsCommaSeparated() {
+        val entry = Config.parse(BufferedReader(StringReader(entryQuickConfig.replace("10.64.1.2/32", "10.64.1.2/32, 10.64.1.3/32"))))
+
+        assertEquals("10.64.1.2,10.64.1.3", MultihopConfig(entry = entry, exit = wgConfig).entryAddresses())
     }
 
     @Test

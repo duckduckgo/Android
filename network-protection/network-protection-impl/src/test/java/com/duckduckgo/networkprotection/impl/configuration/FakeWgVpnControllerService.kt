@@ -43,7 +43,11 @@ class FakeWgVpnControllerService : WgVpnControllerService {
         return serverLocations
     }
 
+    /** The server of every registerKey call, in order. */
+    val registeredServers = mutableListOf<String?>()
+
     override suspend fun registerKey(registerKeyBody: RegisterKeyBody): List<EligibleServerInfo> {
+        registeredServers.add(registerKeyBody.server)
         return servers.filter {
             return@filter if (registerKeyBody.server != "*") {
                 it.server.name == registerKeyBody.server
@@ -119,7 +123,7 @@ private val SERVERS_JSON = """
                 "server": {
                   "name": "egress.usw.1",
                   "attributes": {
-                    "city": "Newark",
+                    "city": "El Segundo",
                     "country": "us",
                     "latitude": 33.9192,
                     "longitude": -118.4165,

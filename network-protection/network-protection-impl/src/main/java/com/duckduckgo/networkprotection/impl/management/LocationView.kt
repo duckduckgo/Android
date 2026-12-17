@@ -18,12 +18,15 @@ package com.duckduckgo.networkprotection.impl.management
 
 import android.content.Context
 import android.util.AttributeSet
+import android.view.View
 import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
+import com.duckduckgo.common.ui.view.getColorFromAttr
 import com.duckduckgo.common.ui.view.gone
 import com.duckduckgo.common.ui.view.listitem.DaxListItem.ImageBackground
 import com.duckduckgo.common.ui.view.show
 import com.duckduckgo.common.ui.view.text.DaxTextView
+import com.duckduckgo.common.ui.view.text.DaxTextView.TextType
 import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.networkprotection.impl.databinding.ViewLocationBinding
 
@@ -54,6 +57,17 @@ class LocationView @JvmOverloads constructor(
         binding.locationViewStatus.text = title
     }
 
+    /** Highlights the status label in the design-system warning color when [warning] is true. */
+    fun setStatusWarning(warning: Boolean) {
+        if (warning) {
+            binding.locationViewStatus.setTextColor(
+                context.getColorFromAttr(com.duckduckgo.mobile.android.R.attr.daxColorDestructive),
+            )
+        } else {
+            binding.locationViewStatus.setTextColorStateList(TextType.Secondary)
+        }
+    }
+
     /** Sets the leading icon using emoji*/
     fun setLeadingIcon(emoji: String) {
         binding.locationViewIcon.gone()
@@ -68,5 +82,31 @@ class LocationView @JvmOverloads constructor(
         binding.locationViewIcon.show()
         binding.locationViewEmojiBackground.setBackgroundResource(ImageBackground.background(ImageBackground.from(1)))
         binding.locationViewIcon.setImageResource(icon)
+    }
+
+    /** Sets the small bottom-right badge over the leading icon, hidden when [emoji] is null. */
+    fun setLeadingIconBadge(
+        emoji: String?,
+        unavailable: Boolean = false,
+        contentDescription: String? = null,
+    ) {
+        if (emoji == null) {
+            binding.locationViewBadgeContainer.gone()
+            binding.locationViewBadgeWarning.gone()
+            binding.locationViewBadgeEmoji.alpha = 1f
+            binding.locationViewIconContainer.contentDescription = null
+            binding.locationViewIconContainer.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        } else {
+            binding.locationViewBadgeContainer.show()
+            binding.locationViewBadgeEmoji.text = emoji
+            binding.locationViewBadgeEmoji.alpha = if (unavailable) BADGE_UNAVAILABLE_ALPHA else 1f
+            if (unavailable) binding.locationViewBadgeWarning.show() else binding.locationViewBadgeWarning.gone()
+            binding.locationViewIconContainer.contentDescription = contentDescription
+            binding.locationViewIconContainer.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+    }
+
+    companion object {
+        private const val BADGE_UNAVAILABLE_ALPHA = 0.4f
     }
 }

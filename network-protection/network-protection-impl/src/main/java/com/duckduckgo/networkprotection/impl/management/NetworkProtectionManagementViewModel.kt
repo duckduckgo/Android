@@ -46,6 +46,7 @@ import com.duckduckgo.networkprotection.impl.NetPVpnFeature
 import com.duckduckgo.networkprotection.impl.VpnRemoteFeatures
 import com.duckduckgo.networkprotection.impl.autoexclude.AutoExcludePrompt
 import com.duckduckgo.networkprotection.impl.autoexclude.AutoExcludePrompt.Trigger.NEW_INCOMPATIBLE_APP_FOUND
+import com.duckduckgo.networkprotection.impl.configuration.WgServerDebugProvider
 import com.duckduckgo.networkprotection.impl.configuration.WgTunnelConfig
 import com.duckduckgo.networkprotection.impl.configuration.asServerDetails
 import com.duckduckgo.networkprotection.impl.di.NetpBreakageCategories
@@ -107,6 +108,7 @@ class NetworkProtectionManagementViewModel @Inject constructor(
     private val localConfig: NetPSettingsLocalConfig,
     private val autoExcludePrompt: AutoExcludePrompt,
     private val vpnEnableWideEvent: VpnEnableWideEvent,
+    private val wgServerDebugProvider: WgServerDebugProvider,
 ) : ViewModel(), DefaultLifecycleObserver {
 
     private val refreshVpnRunningState = MutableStateFlow(System.currentTimeMillis())
@@ -160,21 +162,31 @@ class NetworkProtectionManagementViewModel @Inject constructor(
     }
 
     private fun ConnectionDetails.toLocationState(preferredCountry: String?): LocationState {
-        // split can throw index out of bounds
-        val city = runCatching { location?.split(",")?.get(0)?.trim() }.getOrNull()
-        val countryCode = runCatching { location?.split(",")?.get(1)?.trim() }.getOrNull()
-        val location = if (city != null && countryCode != null) {
-            "$city, ${getDisplayableCountry(countryCode)}"
-        } else {
-            null
-        }
+        val countryCode = location.extractCountryCode()
+        val entryCountryCode = entryLocation.extractCountryCode()
         return LocationState(
             icon = countryCode?.run {
                 getEmojiForCountryCode(this)
             },
             isCustom = preferredCountry != null,
-            location = location,
+            location = location.toDisplayableLocation(),
+            entryCountryCode = entryCountryCode,
+            multihopUnavailable = entryCountryCode != null && multihopUnavailable,
         )
+    }
+
+    private fun String?.extractCountryCode(): String? = runCatching { this?.split(",")?.get(1)?.trim() }.getOrNull()
+
+    /** Turns a server location ("City, CC") into "City, Country", or null when it can't be parsed */
+    private fun String?.toDisplayableLocation(): String? {
+        // split can throw index out of bounds
+        val city = runCatching { this?.split(",")?.get(0)?.trim() }.getOrNull()
+        val countryCode = runCatching { this?.split(",")?.get(1)?.trim() }.getOrNull()
+        return if (city != null && countryCode != null) {
+            "$city, ${getDisplayableCountry(countryCode)}"
+        } else {
+            null
+        }
     }
 
     override fun onCreate(owner: LifecycleOwner) {
@@ -244,12 +256,16 @@ class NetworkProtectionManagementViewModel @Inject constructor(
                 ConnectionDetails(
                     location = serverDetails.location,
                     ipAddress = serverDetails.ipAddress,
+                    entryLocation = wgTunnelConfig.getMultihopEntryLocation(),
+                    multihopUnavailable = wgServerDebugProvider.isMultihopUnavailable(),
                     customDns = netpVpnSettingsDataStore.customDns,
                 )
             } else {
                 connectionDetailsFlow.value!!.copy(
                     location = serverDetails.location,
                     ipAddress = serverDetails.ipAddress,
+                    entryLocation = wgTunnelConfig.getMultihopEntryLocation(),
+                    multihopUnavailable = wgServerDebugProvider.isMultihopUnavailable(),
                     customDns = netpVpnSettingsDataStore.customDns,
                 )
             }
@@ -268,8 +284,12 @@ class NetworkProtectionManagementViewModel @Inject constructor(
                         enabledTime = networkProtectionRepository.enabledTimeInMillis
                     } else {
                         val dataVolume = netpDataVolumeStore.dataVolume
+                        val entryLocation = wgTunnelConfig.getMultihopEntryLocation()
+                        val multihopUnavailable = wgServerDebugProvider.isMultihopUnavailable()
                         connectionDetailsFlow.value = if (connectionDetailsFlow.value == null) {
                             ConnectionDetails(
+                                entryLocation = entryLocation,
+                                multihopUnavailable = multihopUnavailable,
                                 elapsedConnectedTime = getElapsedTimeString(enabledTime),
                                 transmittedData = dataVolume.transmittedBytes,
                                 receivedData = dataVolume.receivedBytes,
@@ -277,6 +297,8 @@ class NetworkProtectionManagementViewModel @Inject constructor(
                             )
                         } else {
                             connectionDetailsFlow.value!!.copy(
+                                entryLocation = entryLocation,
+                                multihopUnavailable = multihopUnavailable,
                                 elapsedConnectedTime = getElapsedTimeString(enabledTime),
                                 transmittedData = dataVolume.transmittedBytes,
                                 receivedData = dataVolume.receivedBytes,
@@ -489,10 +511,15 @@ class NetworkProtectionManagementViewModel @Inject constructor(
         val location: String?,
         val icon: String?,
         val isCustom: Boolean,
+        /** The multihop entry country code (e.g. "PT"), or null when connected through a single hop */
+        val entryCountryCode: String? = null,
+        val multihopUnavailable: Boolean = false,
     )
 
     data class ConnectionDetails(
         val location: String? = null,
+        val entryLocation: String? = null,
+        val multihopUnavailable: Boolean = false,
         val ipAddress: String? = null,
         val elapsedConnectedTime: String? = null,
         val transmittedData: Long = 0L,

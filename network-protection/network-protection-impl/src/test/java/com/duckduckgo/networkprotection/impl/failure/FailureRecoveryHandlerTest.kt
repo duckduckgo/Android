@@ -24,7 +24,13 @@ import com.duckduckgo.mobile.android.vpn.VpnRestartTrigger
 import com.duckduckgo.networkprotection.impl.CurrentTimeProvider
 import com.duckduckgo.networkprotection.impl.NetPVpnFeature
 import com.duckduckgo.networkprotection.impl.VpnRemoteFeatures
+import com.duckduckgo.networkprotection.impl.WgProtocol
+import com.duckduckgo.networkprotection.impl.configuration.MULTIHOP_EXCLUSION_TTL_MILLIS
+import com.duckduckgo.networkprotection.impl.configuration.MultihopEntryExclusionStore
+import com.duckduckgo.networkprotection.impl.configuration.MultihopEntryPick
+import com.duckduckgo.networkprotection.impl.configuration.MultihopEntryPickStore
 import com.duckduckgo.networkprotection.impl.configuration.WgServerApi.WgServerData
+import com.duckduckgo.networkprotection.impl.configuration.WgServerDebugProvider
 import com.duckduckgo.networkprotection.impl.configuration.WgTunnel
 import com.duckduckgo.networkprotection.impl.configuration.WgTunnelConfig
 import com.duckduckgo.networkprotection.impl.pixels.NetworkProtectionPixels
@@ -32,7 +38,13 @@ import com.duckduckgo.networkprotection.impl.portprobing.PortProbeResult
 import com.duckduckgo.networkprotection.impl.portprobing.PortProbingCoordinator
 import com.wireguard.config.Config
 import com.wireguard.crypto.KeyPair
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -73,7 +85,14 @@ class FailureRecoveryHandlerTest {
     @Mock
     private lateinit var portProbingCoordinator: PortProbingCoordinator
 
+    @Mock
+    private lateinit var wgProtocol: WgProtocol
+
     private lateinit var vpnRemoteFeatures: VpnRemoteFeatures
+
+    private lateinit var multihopDebugProvider: FakeFailureRecoveryDebugProvider
+    private lateinit var multihopEntryPickStore: FakeRecoveryEntryPickStore
+    private lateinit var multihopEntryExclusionStore: FakeRecoveryEntryExclusionStore
 
     private lateinit var failureRecoveryHandler: FailureRecoveryHandler
 
@@ -110,6 +129,9 @@ class FailureRecoveryHandlerTest {
         MockitoAnnotations.openMocks(this)
         vpnRemoteFeatures = FakeFeatureToggleFactory.create(VpnRemoteFeatures::class.java)
         vpnRemoteFeatures.endpointPortFallback().setRawStoredState(Toggle.State(enable = false))
+        multihopDebugProvider = FakeFailureRecoveryDebugProvider()
+        multihopEntryPickStore = FakeRecoveryEntryPickStore()
+        multihopEntryExclusionStore = FakeRecoveryEntryExclusionStore()
 
         failureRecoveryHandler = FailureRecoveryHandler(
             vpnFeaturesRegistry,
@@ -120,6 +142,10 @@ class FailureRecoveryHandlerTest {
             coroutineTestRule.testDispatcherProvider,
             vpnRemoteFeatures,
             portProbingCoordinator,
+            wgProtocol,
+            multihopDebugProvider,
+            multihopEntryPickStore,
+            multihopEntryExclusionStore,
         )
     }
 
@@ -358,6 +384,181 @@ class FailureRecoveryHandlerTest {
         verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
     }
 
+    @Test
+    fun whenClassifyHopFailureAndEntryIsStaleThenReturnEntry() {
+        val now = TimeUnit.MINUTES.toSeconds(20)
+        assertEquals(HopFailure.Entry, FailureRecoveryHandler.classifyHopFailure(now, TimeUnit.MINUTES.toSeconds(5)))
+    }
+
+    @Test
+    fun whenClassifyHopFailureAndEntryIsFreshThenReturnExit() {
+        val now = TimeUnit.MINUTES.toSeconds(20)
+        assertEquals(HopFailure.Exit, FailureRecoveryHandler.classifyHopFailure(now, TimeUnit.MINUTES.toSeconds(19)))
+    }
+
+    @Test
+    fun whenClassifyHopFailureAndEntryIsZeroOrNullThenReturnEntry() {
+        val now = TimeUnit.MINUTES.toSeconds(20)
+        assertEquals(HopFailure.Entry, FailureRecoveryHandler.classifyHopFailure(now, 0L))
+        assertEquals(HopFailure.Entry, FailureRecoveryHandler.classifyHopFailure(now, null))
+    }
+
+    @Test
+    fun whenMultihopEnabledAndEntryIsFreshWithExitStaleThenRunExitRecoveryUnchanged() = runTest {
+        multihopDebugProvider.multihopEnabled = true
+        val newConfig = getWgConfig(updatedServerDataDifferentServer)
+        whenever(currentTimeProvider.getTimeInEpochSeconds()).thenReturn(TimeUnit.MINUTES.toSeconds(20))
+        whenever(wgProtocol.getEntryLastHandshakeEpochSeconds()).thenReturn(TimeUnit.MINUTES.toSeconds(19))
+        whenever(vpnFeaturesRegistry.isFeatureRegistered(NetPVpnFeature.NETP_VPN)).thenReturn(true)
+        whenever(wgTunnelConfig.getWgConfig()).thenReturn(getWgConfig(defaultServerData))
+        whenever(wgTunnel.createWgConfig(anyOrNull())).thenReturn(Result.success(newConfig))
+
+        failureRecoveryHandler.onTunnelFailure(coroutineTestRule.testScope, TimeUnit.MINUTES.toSeconds(3))
+
+        verify(wgTunnel).markTunnelUnhealthy()
+        verify(wgTunnel).markTunnelHealthy()
+        verify(wgTunnelConfig).setWgConfig(newConfig)
+        verify(vpnFeaturesRegistry).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
+        verify(networkProtectionPixels).reportFailureRecoveryStarted()
+        verify(networkProtectionPixels).reportFailureRecoveryCompletedWithServerUnhealthy()
+        assertTrue(multihopEntryExclusionStore.excludedEntryCities.isEmpty())
+    }
+
+    @Test
+    fun whenMultihopEntryFailsThenDropPickExcludeCityAndReconfigureOnceWithoutSlowLoop() = runTest {
+        multihopDebugProvider.multihopEnabled = true
+        val nowMillis = TimeUnit.MINUTES.toMillis(20)
+        whenever(currentTimeProvider.getTimeInEpochSeconds()).thenReturn(TimeUnit.MINUTES.toSeconds(20))
+        whenever(currentTimeProvider.getTimeInMillis()).thenReturn(nowMillis)
+        whenever(wgProtocol.getEntryLastHandshakeEpochSeconds()).thenReturn(0L)
+        whenever(vpnFeaturesRegistry.isFeatureRegistered(NetPVpnFeature.NETP_VPN)).thenReturn(true)
+        whenever(wgTunnelConfig.getMultihopEntryLocation()).thenReturn("Lisbon, PT")
+        multihopEntryPickStore.multihopEntryPick = MultihopEntryPick("egress.pt.1", nowMillis - 10_000L, "Rotterdam, nl")
+
+        failureRecoveryHandler.onTunnelFailure(coroutineTestRule.testScope, TimeUnit.MINUTES.toSeconds(3))
+        // Even if reconfiguration takes >30s, the loop must not fire a duplicate reconfiguration
+        coroutineTestRule.testScope.advanceTimeBy(60_000L)
+        coroutineTestRule.testScope.runCurrent()
+
+        assertNull(multihopEntryPickStore.multihopEntryPick)
+        assertEquals(mapOf("lisbon, pt" to nowMillis), multihopEntryExclusionStore.excludedEntryCities)
+        assertEquals(setOf("lisbon, pt"), multihopEntryExclusionStore.consecutiveFailedEntryCities)
+        verify(vpnFeaturesRegistry, times(1)).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
+        verify(wgTunnel, never()).markTunnelUnhealthy()
+        verify(wgTunnel, never()).createWgConfig(anyOrNull())
+        verify(wgTunnelConfig, never()).setWgConfig(any())
+        assertFalse(multihopDebugProvider.unavailable)
+    }
+
+    @Test
+    fun whenThreeDistinctEntryCitiesFailThenBecomeUnavailableAndAvoidReconfigurationLoop() = runTest {
+        multihopDebugProvider.multihopEnabled = true
+        var nowMillis = TimeUnit.MINUTES.toMillis(20)
+        whenever(currentTimeProvider.getTimeInEpochSeconds()).thenAnswer { TimeUnit.MILLISECONDS.toSeconds(nowMillis) }
+        whenever(currentTimeProvider.getTimeInMillis()).thenAnswer { nowMillis }
+        whenever(wgProtocol.getEntryLastHandshakeEpochSeconds()).thenReturn(0L)
+        whenever(vpnFeaturesRegistry.isFeatureRegistered(NetPVpnFeature.NETP_VPN)).thenReturn(true)
+
+        // Entry 1 fails -> switches entry and ends recovery loop
+        whenever(wgTunnelConfig.getMultihopEntryLocation()).thenReturn("Lisbon, PT")
+        failureRecoveryHandler.onTunnelFailure(coroutineTestRule.testScope, TimeUnit.MINUTES.toSeconds(3))
+        verify(vpnFeaturesRegistry, times(1)).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
+        assertFalse(multihopDebugProvider.unavailable)
+
+        // Entry 2 fails after reconfiguration -> switches entry
+        nowMillis += TimeUnit.MINUTES.toMillis(4)
+        whenever(wgTunnelConfig.getMultihopEntryLocation()).thenReturn("Madrid, ES")
+        failureRecoveryHandler.onTunnelFailure(coroutineTestRule.testScope, 0L)
+        verify(vpnFeaturesRegistry, times(2)).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
+        assertFalse(multihopDebugProvider.unavailable)
+
+        // Entry 3 fails -> hits 3/3 unavailable and stays blocked without reconfiguring
+        nowMillis += TimeUnit.MINUTES.toMillis(4)
+        whenever(wgTunnelConfig.getMultihopEntryLocation()).thenReturn("Paris, FR")
+        failureRecoveryHandler.onTunnelFailure(coroutineTestRule.testScope, 0L)
+        assertTrue(multihopDebugProvider.unavailable)
+        assertEquals(setOf("lisbon, pt", "madrid, es", "paris, fr"), multihopEntryExclusionStore.excludedEntryCities.keys)
+        verify(vpnFeaturesRegistry, times(2)).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
+
+        // Subsequent backoff tick before exclusion expiry must not loop reconfigurations
+        nowMillis += 30_000L
+        coroutineTestRule.testScope.advanceTimeBy(30_000L)
+        coroutineTestRule.testScope.runCurrent()
+        assertTrue(multihopDebugProvider.unavailable)
+        verify(vpnFeaturesRegistry, times(2)).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
+
+        // After exclusion expiry, retry clears expired exclusions and requests reconfiguration
+        nowMillis += MULTIHOP_EXCLUSION_TTL_MILLIS
+        coroutineTestRule.testScope.advanceTimeBy(60_000L)
+        coroutineTestRule.testScope.runCurrent()
+        assertTrue(multihopEntryExclusionStore.excludedEntryCities.isEmpty())
+        assertTrue(multihopEntryExclusionStore.consecutiveFailedEntryCities.isEmpty())
+        verify(vpnFeaturesRegistry, times(3)).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
+    }
+
+    @Test
+    fun whenEntryHasNoLocationThenUseCanonicalCityKeyAndReachUnavailable() = runTest {
+        multihopDebugProvider.multihopEnabled = true
+        var nowMillis = TimeUnit.MINUTES.toMillis(20)
+        whenever(currentTimeProvider.getTimeInEpochSeconds()).thenAnswer { TimeUnit.MILLISECONDS.toSeconds(nowMillis) }
+        whenever(currentTimeProvider.getTimeInMillis()).thenAnswer { nowMillis }
+        whenever(wgProtocol.getEntryLastHandshakeEpochSeconds()).thenReturn(0L)
+        whenever(vpnFeaturesRegistry.isFeatureRegistered(NetPVpnFeature.NETP_VPN)).thenReturn(true)
+        whenever(wgTunnelConfig.getMultihopEntryLocation()).thenReturn(null)
+
+        multihopEntryExclusionStore.currentEntryCityKey = "387,-91"
+        failureRecoveryHandler.onTunnelFailure(coroutineTestRule.testScope, 0L)
+
+        nowMillis += TimeUnit.MINUTES.toMillis(4)
+        multihopEntryExclusionStore.currentEntryCityKey = "404,-37"
+        failureRecoveryHandler.onTunnelFailure(coroutineTestRule.testScope, 0L)
+
+        nowMillis += TimeUnit.MINUTES.toMillis(4)
+        multihopEntryExclusionStore.currentEntryCityKey = "489,24"
+        failureRecoveryHandler.onTunnelFailure(coroutineTestRule.testScope, 0L)
+
+        assertTrue(multihopDebugProvider.unavailable)
+        assertEquals(setOf("387,-91", "404,-37", "489,24"), multihopEntryExclusionStore.excludedEntryCities.keys)
+        verify(vpnFeaturesRegistry, times(2)).requestReconfiguration(VpnRestartTrigger.FAILURE_RECOVERY)
+    }
+
+    @Test
+    fun whenPoolIsExhaustedBeforeThreeFailuresThenBecomeUnavailableImmediately() = runTest {
+        multihopDebugProvider.multihopEnabled = true
+        val nowMillis = TimeUnit.MINUTES.toMillis(20)
+        whenever(currentTimeProvider.getTimeInEpochSeconds()).thenReturn(TimeUnit.MINUTES.toSeconds(20))
+        whenever(currentTimeProvider.getTimeInMillis()).thenReturn(nowMillis)
+        whenever(wgProtocol.getEntryLastHandshakeEpochSeconds()).thenReturn(0L)
+        whenever(vpnFeaturesRegistry.isFeatureRegistered(NetPVpnFeature.NETP_VPN)).thenReturn(true)
+        whenever(wgTunnelConfig.getMultihopEntryLocation()).thenReturn("Madrid, ES")
+        multihopEntryExclusionStore.multihopEntryPoolCities = setOf("madrid, es")
+
+        failureRecoveryHandler.onTunnelFailure(coroutineTestRule.testScope, TimeUnit.MINUTES.toSeconds(3))
+
+        assertTrue(multihopDebugProvider.unavailable)
+        verify(vpnFeaturesRegistry, never()).requestReconfiguration(any())
+    }
+
+    @Test
+    fun whenMultihopRecoversThenClearUnavailableAndConsecutiveCounterWhileKeepingExclusionTtlAndPick() = runTest {
+        multihopDebugProvider.multihopEnabled = true
+        val nowMillis = TimeUnit.MINUTES.toMillis(20)
+        val newPick = MultihopEntryPick("egress.fr.1", nowMillis, "Rotterdam, nl")
+        val existingExclusions = mapOf("lisbon, pt" to nowMillis - 60_000L)
+        multihopDebugProvider.unavailable = true
+        multihopEntryExclusionStore.excludedEntryCities = existingExclusions
+        multihopEntryExclusionStore.consecutiveFailedEntryCities = setOf("lisbon, pt")
+        multihopEntryPickStore.multihopEntryPick = newPick
+
+        failureRecoveryHandler.onTunnelFailureRecovered(coroutineTestRule.testScope)
+
+        assertFalse(multihopDebugProvider.unavailable)
+        assertTrue(multihopEntryExclusionStore.consecutiveFailedEntryCities.isEmpty())
+        assertEquals(existingExclusions, multihopEntryExclusionStore.excludedEntryCities)
+        assertEquals(newPick, multihopEntryPickStore.multihopEntryPick)
+        verify(wgTunnel).markTunnelHealthy()
+    }
+
     private suspend fun givenFailureRecoveryReturnsSameServer() {
         whenever(currentTimeProvider.getTimeInEpochSeconds()).thenReturn(TimeUnit.MINUTES.toSeconds(20))
         whenever(vpnFeaturesRegistry.isFeatureRegistered(NetPVpnFeature.NETP_VPN)).thenReturn(true)
@@ -392,4 +593,28 @@ class FailureRecoveryHandlerTest {
             ),
         )
     }
+}
+
+private class FakeFailureRecoveryDebugProvider : WgServerDebugProvider {
+    var multihopEnabled: Boolean = false
+    var unavailable: Boolean = false
+
+    override suspend fun isMultihopEnabled(): Boolean = multihopEnabled
+
+    override suspend fun onMultihopAvailabilityChanged(available: Boolean) {
+        unavailable = !available
+    }
+
+    override fun isMultihopUnavailable(): Boolean = multihopEnabled && unavailable
+}
+
+private class FakeRecoveryEntryPickStore : MultihopEntryPickStore {
+    override var multihopEntryPick: MultihopEntryPick? = null
+}
+
+private class FakeRecoveryEntryExclusionStore : MultihopEntryExclusionStore {
+    override var excludedEntryCities: Map<String, Long> = emptyMap()
+    override var consecutiveFailedEntryCities: Set<String> = emptySet()
+    override var currentEntryCityKey: String? = null
+    override var multihopEntryPoolCities: Set<String> = emptySet()
 }

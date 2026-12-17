@@ -27,8 +27,10 @@ import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor.VpnStopReason
 import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor.VpnStopReason.RESTART
 import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor.VpnStopReason.SELF_STOP
 import com.duckduckgo.networkprotection.impl.config.NetPDefaultConfigProvider
+import com.duckduckgo.networkprotection.impl.configuration.WgServerDebugProvider
 import com.duckduckgo.networkprotection.impl.configuration.WgTunnel
 import com.duckduckgo.networkprotection.impl.configuration.WgTunnelConfig
+import com.duckduckgo.networkprotection.impl.configuration.asServerDetails
 import com.duckduckgo.networkprotection.impl.configuration.computeBlockMalwareDnsOrSame
 import com.duckduckgo.networkprotection.impl.pixels.NetworkProtectionPixels
 import com.duckduckgo.networkprotection.impl.portprobing.PortProbingCoordinator
@@ -63,8 +65,15 @@ class WgVpnNetworkStack @Inject constructor(
     private val netPSettingsLocalConfig: NetPSettingsLocalConfig,
     private val vpnRemoteFeatures: VpnRemoteFeatures,
     private val portProbingCoordinator: Lazy<PortProbingCoordinator>,
+    private val wgServerDebugProvider: WgServerDebugProvider,
 ) : VpnNetworkStack {
-    private var wgConfig: Config? = null
+    private var tunnel: Tunnel? = null
+
+    /** The exit config drives the TUN in both cases; multihop adds an entry hop in front of it. */
+    private sealed interface Tunnel {
+        data class SingleHop(val config: Config) : Tunnel
+        data class Multihop(val hops: MultihopConfig) : Tunnel
+    }
 
     override val name: String = NetPVpnFeature.NETP_VPN.featureName
 
@@ -77,36 +86,62 @@ class WgVpnNetworkStack @Inject constructor(
         return try {
             netpPixels.value.reportEnableAttempt()
 
-            wgConfig = wgTunnelLazy.value.createAndSetWgConfig()
+            val isMultihop = wgServerDebugProvider.isMultihopEnabled()
+            var exitConfig = wgTunnelLazy.value.createAndSetWgConfig()
                 .onFailure { netpPixels.value.reportErrorInRegistration() }
                 .getOrThrow()
-            logcat { "Wireguard configuration:\n$wgConfig" }
+            logcat { "Wireguard configuration:\n$exitConfig" }
 
-            wgConfig = if (vpnRemoteFeatures.endpointPortFallback().isEnabled()) {
-                probeAndSelectPort(wgConfig!!)
+            exitConfig = if (vpnRemoteFeatures.endpointPortFallback().isEnabled() && !isMultihop) {
+                probeAndSelectPort(exitConfig)
             } else {
-                withServerDefaultPort(wgConfig!!)
+                withServerDefaultPort(exitConfig)
             }
-            wgTunnelConfigLazy.value.setTunnelActivePort(wgConfig!!.currentEndpointPort())
+            wgTunnelConfigLazy.value.setTunnelActivePort(exitConfig.currentEndpointPort())
+
+            val previousMultihop = tunnel as? Tunnel.Multihop
+            tunnel = if (isMultihop) {
+                logcat { "Multihop: enabled, port probing skipped" }
+                val exitServerName = exitConfig.peers.first().name.orEmpty()
+                val entryResult = wgTunnelLazy.value.createMultihopEntryConfig(exitServerName)
+                val entryConfig = entryResult.getOrElse { error ->
+                    if (previousMultihop != null) {
+                        logcat { "Multihop: entry registration failed during restart, staying blocked" }
+                        wgServerDebugProvider.onMultihopAvailabilityChanged(available = false)
+                        previousMultihop.hops.entry
+                    } else {
+                        netpPixels.value.reportErrorInRegistration()
+                        throw error
+                    }
+                }
+                logcat { "Multihop: entry ${entryConfig.peers.first().name} -> exit $exitServerName" }
+                Tunnel.Multihop(MultihopConfig(entry = entryConfig, exit = exitConfig))
+            } else {
+                if (wgServerDebugProvider.isMultihopUnavailable()) {
+                    wgServerDebugProvider.onMultihopAvailabilityChanged(available = true)
+                }
+                Tunnel.SingleHop(exitConfig)
+            }
+            wgTunnelConfigLazy.value.setMultihopEntryLocation((tunnel as? Tunnel.Multihop)?.hops?.entry?.asServerDetails()?.location)
 
             val privateDns = dnsProvider.getPrivateDns()
             val dns = if (netPSettingsLocalConfig.blockMalware().isEnabled() && vpnRemoteFeatures.allowDnsBlockMalware().isEnabled()) {
                 // if the user has configured "block malware" we calculate the malware DNS from the DDG default DNS(s)
-                wgConfig!!.`interface`.dnsServers.map { it.computeBlockMalwareDnsOrSame() }.toSet()
+                exitConfig.`interface`.dnsServers.map { it.computeBlockMalwareDnsOrSame() }.toSet()
             } else {
-                wgConfig!!.`interface`.dnsServers
+                exitConfig.`interface`.dnsServers
             }
             Result.success(
                 VpnTunnelConfig(
-                    mtu = wgConfig?.`interface`?.mtu ?: 1280,
-                    addresses = wgConfig!!.`interface`.addresses.associate { Pair(it.address, it.mask) },
+                    mtu = exitConfig.`interface`.mtu ?: 1280,
+                    addresses = exitConfig.`interface`.addresses.associate { Pair(it.address, it.mask) },
                     // when Android private DNS are set, we return DO NOT configure any DNS.
                     // why? no use intercepting encrypted DNS traffic, plus we can't configure any DNS that doesn't support DoT, otherwise Android
                     // will enforce DoT and will stop passing any DNS traffic, resulting in no DNS resolution == connectivity is killed
                     dns = if (privateDns.isEmpty()) dns else emptySet(),
                     customDns = if (privateDns.isEmpty()) netPDefaultConfigProvider.fallbackDns() else emptySet(),
-                    routes = wgConfig!!.`interface`.routes.associate { it.address.hostAddress!! to it.mask },
-                    appExclusionList = wgConfig!!.`interface`.excludedApplications,
+                    routes = exitConfig.`interface`.routes.associate { it.address.hostAddress!! to it.mask },
+                    appExclusionList = exitConfig.`interface`.excludedApplications,
                 ),
             ).also { logcat { "Returning VPN configuration: ${it.getOrNull()}" } }
         } catch (e: Throwable) {
@@ -165,17 +200,19 @@ class WgVpnNetworkStack @Inject constructor(
     }
 
     private fun turnOnNative(tunfd: Int): Result<Unit> {
-        if (wgConfig == null) {
-            netpPixels.value.reportErrorWgInvalidState()
-            return Result.failure(java.lang.IllegalStateException("Tunnel data not available when attempting to start wg."))
+        val result = when (val tunnel = tunnel) {
+            null -> {
+                netpPixels.value.reportErrorWgInvalidState()
+                return Result.failure(java.lang.IllegalStateException("Tunnel data not available when attempting to start wg."))
+            }
+            is Tunnel.SingleHop -> wgProtocol.value.startWg(
+                tunfd,
+                tunnel.config.toWgUserspaceString().also {
+                    logcat { "WgUserspace config: $it" }
+                },
+            )
+            is Tunnel.Multihop -> wgProtocol.value.startMultihopWg(tunfd, tunnel.hops)
         }
-
-        val result = wgProtocol.value.startWg(
-            tunfd,
-            wgConfig!!.toWgUserspaceString().also {
-                logcat { "WgUserspace config: $it" }
-            },
-        )
         return if (result.isFailure) {
             logcat(ERROR) { "Failed to turnOnNative due to ${result.exceptionOrNull()}" }
             netpPixels.value.reportErrorWgBackendCantStart()
@@ -204,6 +241,7 @@ class WgVpnNetworkStack @Inject constructor(
 
         if (reason != RESTART) {
             logcat { "Deleting wireguard config..." }
+            tunnel = null
             wgTunnelConfigLazy.value.clearWgConfig()
         }
 

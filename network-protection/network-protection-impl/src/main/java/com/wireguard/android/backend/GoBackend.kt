@@ -56,6 +56,9 @@ class GoBackend @Inject constructor(
 
     external fun wgGetConfig(handle: Int): String?
 
+    /** Returns the outer (entry) device's UAPI config for a multihop handle, or null for single-hop. */
+    external fun wgGetOuterConfig(handle: Int): String?
+
     external fun wgGetSocketV4(handle: Int): Int
 
     external fun wgGetSocketV6(handle: Int): Int
@@ -66,6 +69,22 @@ class GoBackend @Inject constructor(
         ifName: String,
         tunFd: Int,
         settings: String,
+        androidLogLevel: Int,
+        sdk: Int,
+    ): Int
+
+    /**
+     * Starts two nested WireGuard devices: the inner one reads the TUN and its UDP goes through the outer one.
+     * Socket getters return the outer device's sockets, [wgGetConfig] returns the inner device's config and [wgTurnOff] stops both.
+     * Only present in locally built wg-go libraries, so callers must handle [UnsatisfiedLinkError].
+     */
+    external fun wgTurnOnMultihop(
+        ifName: String,
+        tunFd: Int,
+        outerSettings: String,
+        outerAddresses: String,
+        outerMtu: Int,
+        innerSettings: String,
         androidLogLevel: Int,
         sdk: Int,
     ): Int

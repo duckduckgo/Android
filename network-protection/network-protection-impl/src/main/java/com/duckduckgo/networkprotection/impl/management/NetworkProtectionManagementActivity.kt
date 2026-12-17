@@ -70,6 +70,8 @@ import com.duckduckgo.networkprotection.impl.management.alwayson.NetworkProtecti
 import com.duckduckgo.networkprotection.impl.settings.NetPVpnSettingsScreenNoParams
 import com.duckduckgo.networkprotection.impl.settings.custom_dns.VpnCustomDnsScreen
 import com.duckduckgo.networkprotection.impl.settings.geoswitching.NetpGeoswitchingScreenNoParams
+import com.duckduckgo.networkprotection.impl.settings.geoswitching.getDisplayableCountry
+import com.duckduckgo.networkprotection.impl.settings.geoswitching.getEmojiForCountryCode
 import com.duckduckgo.networkprotection.store.db.VpnIncompatibleApp
 import com.duckduckgo.subscriptions.api.SubscriptionFeedbackScreens.SubscriptionFeedbackScreenWithParams
 import com.duckduckgo.subscriptions.api.SubscriptionUnifiedFeedback.SubscriptionFeedbackSource.VPN_MANAGEMENT
@@ -230,16 +232,46 @@ class NetworkProtectionManagementActivity : DuckDuckGoActivity() {
         if (locationState == null || locationState.location.isNullOrEmpty()) {
             locationDetails.locationItem.setDetails(getString(R.string.netpManagementLocationPlaceholder))
             locationDetails.locationItem.setLeadingIcon(com.duckduckgo.mobile.android.R.drawable.ic_location_24)
+            locationDetails.locationItem.setLeadingIconBadge(emoji = null)
+            locationDetails.locationItem.setStatusWarning(false)
             locationDetails.locationItem.status.gone()
         } else {
             locationDetails.locationItem.apply {
                 status.show()
                 setDetails(locationState.location)
                 locationState.icon?.let { setLeadingIcon(it) }
-                if (locationState.isCustom) {
-                    setStatus(getString(R.string.netpManagementLocationCustom))
+                val entryCountryCode = locationState.entryCountryCode
+                if (entryCountryCode != null) {
+                    val exitCountry = locationState.location.substringAfter(", ", locationState.location)
+                    val contentDescription = if (locationState.multihopUnavailable) {
+                        getString(R.string.netpManagementLocationMultihopUnavailableContentDescription)
+                    } else {
+                        getString(
+                            R.string.netpManagementLocationMultihopContentDescription,
+                            getDisplayableCountry(entryCountryCode),
+                            exitCountry,
+                        )
+                    }
+                    setLeadingIconBadge(
+                        emoji = getEmojiForCountryCode(entryCountryCode),
+                        unavailable = locationState.multihopUnavailable,
+                        contentDescription = contentDescription,
+                    )
+                    if (locationState.multihopUnavailable) {
+                        setStatus(getString(R.string.netpManagementLocationMultihopUnavailable))
+                        setStatusWarning(true)
+                    } else {
+                        setStatus(getString(R.string.netpManagementLocationMultihop))
+                        setStatusWarning(false)
+                    }
                 } else {
-                    setStatus(getString(R.string.netpManagementLocationNearest))
+                    setLeadingIconBadge(emoji = null)
+                    setStatusWarning(false)
+                    if (locationState.isCustom) {
+                        setStatus(getString(R.string.netpManagementLocationCustom))
+                    } else {
+                        setStatus(getString(R.string.netpManagementLocationNearest))
+                    }
                 }
             }
         }

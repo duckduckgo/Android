@@ -39,6 +39,7 @@ import com.duckduckgo.networkprotection.api.NetworkProtectionState
 import com.duckduckgo.networkprotection.impl.NetPVpnFeature
 import com.duckduckgo.networkprotection.impl.VpnRemoteFeatures
 import com.duckduckgo.networkprotection.impl.autoexclude.FakeAutoExcludePrompt
+import com.duckduckgo.networkprotection.impl.configuration.WgServerDebugProvider
 import com.duckduckgo.networkprotection.impl.configuration.WgTunnelConfig
 import com.duckduckgo.networkprotection.impl.exclusion.FakeNetpExclusionListRepository
 import com.duckduckgo.networkprotection.impl.management.NetworkProtectionManagementViewModel.AlertState.None
@@ -73,6 +74,7 @@ import com.duckduckgo.networkprotection.store.NetPGeoswitchingRepository.UserPre
 import com.duckduckgo.networkprotection.store.db.VpnIncompatibleApp
 import com.duckduckgo.subscriptions.api.SubscriptionUnifiedFeedback
 import com.wireguard.config.Config
+import com.wireguard.crypto.KeyPair
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
@@ -80,6 +82,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -140,13 +143,17 @@ class NetworkProtectionManagementViewModelTest {
     private var vpnRemoteFeatures = FakeFeatureToggleFactory.create(VpnRemoteFeatures::class.java)
 
     private var localConfig = FakeFeatureToggleFactory.create(NetPSettingsLocalConfig::class.java)
+    private var multihopUnavailable = false
+    private val wgServerDebugProvider = object : WgServerDebugProvider {
+        override fun isMultihopUnavailable(): Boolean = multihopUnavailable
+    }
 
     private val wgQuickConfig = """
         [Interface]
         Address = 10.237.97.63/32
         DNS = 1.2.3.4
         MTU = 1280
-        PrivateKey = yD1fKxCG/HFbxOy4YfR6zG86YQ1nOswlsv8n7uypb14=
+        PrivateKey = ${KeyPair().privateKey.toBase64()}
 
         [Peer]
         AllowedIPs = 0.0.0.0/0
@@ -189,6 +196,7 @@ class NetworkProtectionManagementViewModelTest {
             localConfig,
             autoExcludePrompt,
             vpnEnableWideEvent,
+            wgServerDebugProvider,
         )
     }
 
@@ -445,6 +453,75 @@ class NetworkProtectionManagementViewModelTest {
             testee.onStop(mock())
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun whenConnectedThroughMultihopThenLocationStateShowsExitAndEntryCountryCode() = runTest {
+        givenConnected(entryLocation = "Lisbon, PT")
+
+        testee.viewState().distinctUntilChanged().test {
+            val locationState = this.expectMostRecentItem().locationState!!
+            assertEquals("Stockholm, Sweden", locationState.location)
+            assertEquals("🇸🇪", locationState.icon)
+            assertEquals("PT", locationState.entryCountryCode)
+            assertFalse(locationState.multihopUnavailable)
+            testee.onStop(mock())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenConnectedThroughMultihopAndUnavailableThenLocationStateSetsUnavailableFlag() = runTest {
+        multihopUnavailable = true
+        givenConnected(entryLocation = "Lisbon, PT")
+
+        testee.viewState().distinctUntilChanged().test {
+            val locationState = this.expectMostRecentItem().locationState!!
+            assertEquals("Stockholm, Sweden", locationState.location)
+            assertEquals("PT", locationState.entryCountryCode)
+            assertTrue(locationState.multihopUnavailable)
+            testee.onStop(mock())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenConnectedThroughSingleHopThenLocationStateHasNoEntryAndNotUnavailable() = runTest {
+        multihopUnavailable = true
+        givenConnected(entryLocation = null)
+
+        testee.viewState().distinctUntilChanged().test {
+            val locationState = this.expectMostRecentItem().locationState!!
+            assertEquals("Stockholm, Sweden", locationState.location)
+            assertNull(locationState.entryCountryCode)
+            assertFalse(locationState.multihopUnavailable)
+            testee.onStop(mock())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenDisconnectedWithStoredMultihopEntryThenLocationStateHasNoEntryAndNotUnavailable() = runTest {
+        multihopUnavailable = true
+        whenever(vpnStateMonitor.getStateFlow(NetPVpnFeature.NETP_VPN)).thenReturn(flowOf(VpnState(state = DISABLED)))
+        whenever(wgTunnelConfig.getWgConfig()).thenReturn(wgConfig)
+        whenever(wgTunnelConfig.getMultihopEntryLocation()).thenReturn("Lisbon, PT")
+        whenever(netPGeoswitchingRepository.getUserPreferredLocation()).thenReturn(UserPreferredLocation())
+
+        testee.viewState().test {
+            val locationState = this.awaitItem().locationState!!
+            assertNull(locationState.entryCountryCode)
+            assertFalse(locationState.multihopUnavailable)
+            cancelAndConsumeRemainingEvents()
+        }
+    }
+
+    private suspend fun givenConnected(entryLocation: String?) {
+        whenever(networkProtectionRepository.enabledTimeInMillis).thenReturn(-1)
+        whenever(wgTunnelConfig.getWgConfig()).thenReturn(wgConfig)
+        whenever(wgTunnelConfig.getMultihopEntryLocation()).thenReturn(entryLocation)
+        whenever(vpnStateMonitor.getStateFlow(NetPVpnFeature.NETP_VPN)).thenReturn(flowOf(VpnState(state = ENABLED)))
+        whenever(netPGeoswitchingRepository.getUserPreferredLocation()).thenReturn(UserPreferredLocation())
     }
 
     @Test

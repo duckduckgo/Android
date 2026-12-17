@@ -31,6 +31,7 @@ import com.duckduckgo.mobile.android.vpn.service.VpnServiceCallbacks
 import com.duckduckgo.mobile.android.vpn.state.VpnStateMonitor.VpnStopReason
 import com.duckduckgo.networkprotection.api.NetworkProtectionState
 import com.duckduckgo.networkprotection.impl.WgProtocol
+import com.duckduckgo.networkprotection.impl.configuration.WgServerDebugProvider
 import com.duckduckgo.networkprotection.impl.pixels.WireguardHandshakeMonitor.Listener
 import dev.zacsweers.metro.ContributesIntoSet
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +56,7 @@ class WireguardHandshakeMonitor @Inject constructor(
     private val networkProtectionState: NetworkProtectionState,
     private val currentNetworkState: CurrentNetworkState,
     private val listeners: PluginPoint<Listener>,
+    private val wgServerDebugProvider: WgServerDebugProvider,
 ) : VpnServiceCallbacks {
 
     interface Listener {
@@ -119,6 +121,10 @@ class WireguardHandshakeMonitor @Inject constructor(
                         if (failureReported.getAndSet(false)) {
                             logcat(WARN) { "Recovered from tunnel failure" }
                             pixels.reportTunnelFailureRecovered()
+                            listeners.getPlugins().forEach {
+                                it.onTunnelFailureRecovered(this)
+                            }
+                        } else if (wgServerDebugProvider.isMultihopUnavailable()) {
                             listeners.getPlugins().forEach {
                                 it.onTunnelFailureRecovered(this)
                             }

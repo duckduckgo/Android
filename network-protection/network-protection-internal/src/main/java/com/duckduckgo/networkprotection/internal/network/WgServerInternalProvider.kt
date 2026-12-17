@@ -30,7 +30,23 @@ import javax.inject.Inject
 )
 class WgServerInternalProvider @Inject constructor(
     private val netPServerRepository: NetPServerRepository,
+    private val multihopStore: NetPInternalMultihopStore,
 ) : WgServerDebugProvider {
+    override suspend fun isMultihopEnabled(): Boolean = multihopStore.isEnabled
+
+    override suspend fun getMultihopEntryServerName(): String? = multihopStore.entryServerName
+
+    override suspend fun onMultihopAvailabilityChanged(available: Boolean) {
+        multihopStore.unavailableSinceMillis = if (available) {
+            null
+        } else {
+            multihopStore.unavailableSinceMillis ?: System.currentTimeMillis()
+        }
+    }
+
+    override fun isMultihopUnavailable(): Boolean =
+        multihopStore.isEnabled && multihopStore.unavailableSinceMillis != null
+
     override suspend fun getSelectedServerName(): String? {
         return netPServerRepository.getSelectedServer()?.name
     }

@@ -88,6 +88,12 @@
                 android:layout_height="wrap_content"
                 app:primaryText="VPN Server"/>
 
+            <com.duckduckgo.common.ui.view.listitem.TwoLineListItem
+                android:id="@+id/multihopEntryServerSelector"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:primaryText="@string/netpMultihopEntryServer"/>
+
             <com.duckduckgo.common.ui.view.listitem.OneLineListItem
                 android:id="@+id/excludeSystemAppsToggle"
                 android:layout_width="match_parent"

@@ -63,6 +63,12 @@ interface WgTunnel {
     suspend fun createAndSetWgConfig(keyPair: KeyPair? = null): Result<Config>
 
     /**
+     * Registers a fresh key pair on a server other than [exitServerName] and returns the config of that entry hop.
+     * The config is not stored: it only lives as long as the multihop tunnel using it.
+     */
+    suspend fun createMultihopEntryConfig(exitServerName: String): Result<Config>
+
+    /**
      * Marks the currently stored tunnel config as potentially unhealthy
      */
     suspend fun markTunnelUnhealthy()
@@ -113,6 +119,16 @@ interface WgTunnelConfig {
      * @return the server's default port
      */
     fun getServerDefaultPort(): Long
+
+    /**
+     * @return the "City, CC" location of the multihop entry server, or null when the tunnel is single hop
+     */
+    fun getMultihopEntryLocation(): String?
+
+    /**
+     * @param location the multihop entry server location, or null for a single hop tunnel
+     */
+    fun setMultihopEntryLocation(location: String?)
 }
 
 @ContributesBinding(
@@ -132,6 +148,11 @@ class RealWgTunnelConfig @Inject constructor(
 
     override fun clearWgConfig() {
         wgTunnelStore.wireguardConfig = null
+        wgTunnelStore.multihopEntryLocation = null
+        wgTunnelStore.excludedEntryCities = emptyMap()
+        wgTunnelStore.consecutiveFailedEntryCities = emptySet()
+        wgTunnelStore.currentEntryCityKey = null
+        wgTunnelStore.multihopEntryPoolCities = emptySet()
 
         wgTunnelStore.activePort = 0L
     }
@@ -155,6 +176,14 @@ class RealWgTunnelConfig @Inject constructor(
 
     override fun getServerDefaultPort(): Long {
         return wgTunnelStore.serverDefaultPort
+    }
+
+    override fun getMultihopEntryLocation(): String? {
+        return wgTunnelStore.multihopEntryLocation
+    }
+
+    override fun setMultihopEntryLocation(location: String?) {
+        wgTunnelStore.multihopEntryLocation = location
     }
 }
 
@@ -231,6 +260,32 @@ class RealWgTunnel @Inject constructor(
         return result
     }
 
+    override suspend fun createMultihopEntryConfig(exitServerName: String): Result<Config> = runCatching {
+        val keyPair = KeyPair()
+        val serverData = wgServerApi.registerMultihopEntryKey(keyPair.publicKey.toBase64(), exitServerName)
+            ?: throw IllegalStateException("No multihop entry server available")
+
+        Config.Builder()
+            .setInterface(
+                Interface.Builder()
+                    .setKeyPair(keyPair)
+                    .addAddress(InetNetwork.parse(serverData.address))
+                    .build(),
+            )
+            .addPeer(
+                Peer.Builder()
+                    .parsePublicKey(serverData.publicKey)
+                    .parseAllowedIPs("0.0.0.0/0,::/0")
+                    .parseEndpoint(serverData.publicEndpoint)
+                    .setName(serverData.serverName)
+                    .setLocation(serverData.location.orEmpty())
+                    .build(),
+            )
+            .build()
+    }.onFailure {
+        logcat(ERROR) { "Multihop: failed to create entry config: ${it.asLog()}" }
+    }
+
     override suspend fun markTunnelUnhealthy() {
         isTunnelHealthy = false
     }
@@ -295,7 +350,7 @@ private annotation class InternalApi
 
 class WgTunnelStore constructor(
     private val sharedPreferencesProvider: SharedPreferencesProvider,
-) {
+) : MultihopEntryPickStore, MultihopEntryExclusionStore {
     private val prefs: SharedPreferences by lazy {
         sharedPreferencesProvider.getSharedPreferences(FILENAME, multiprocess = true, migrate = false)
     }
@@ -349,6 +404,61 @@ class WgTunnelStore constructor(
             prefs.edit(commit = true) { putLong(KEY_SERVER_DEFAULT_PORT, value) }
         }
 
+    var multihopEntryLocation: String?
+        get() = prefs.getString(KEY_MULTIHOP_ENTRY_LOCATION, null)
+        set(value) {
+            prefs.edit(commit = true) { putString(KEY_MULTIHOP_ENTRY_LOCATION, value) }
+        }
+
+    override var multihopEntryPick: MultihopEntryPick?
+        get() {
+            val serverName = prefs.getString(KEY_MULTIHOP_ENTRY_PICK_SERVER, null) ?: return null
+            val pickedAtMillis = prefs.getLong(KEY_MULTIHOP_ENTRY_PICK_AT, -1L).takeIf { it >= 0 } ?: return null
+            return MultihopEntryPick(serverName, pickedAtMillis, prefs.getString(KEY_MULTIHOP_ENTRY_PICK_EXIT, null))
+        }
+        set(value) {
+            prefs.edit(commit = true) {
+                putString(KEY_MULTIHOP_ENTRY_PICK_SERVER, value?.serverName)
+                putLong(KEY_MULTIHOP_ENTRY_PICK_AT, value?.pickedAtMillis ?: -1L)
+                putString(KEY_MULTIHOP_ENTRY_PICK_EXIT, value?.exitCity)
+            }
+        }
+
+    override var excludedEntryCities: Map<String, Long>
+        get() = prefs.getStringSet(KEY_MULTIHOP_EXCLUDED_CITIES, null)
+            .orEmpty()
+            .mapNotNull { entry ->
+                val sep = entry.lastIndexOf('|')
+                if (sep <= 0) return@mapNotNull null
+                val timestamp = entry.substring(sep + 1).toLongOrNull() ?: return@mapNotNull null
+                entry.substring(0, sep) to timestamp
+            }
+            .toMap()
+        set(value) {
+            val encoded = value.entries.map { (city, timestamp) -> "$city|$timestamp" }.toSet()
+            prefs.edit(commit = true) { putStringSet(KEY_MULTIHOP_EXCLUDED_CITIES, encoded) }
+        }
+
+    override var consecutiveFailedEntryCities: Set<String>
+        get() = prefs.getStringSet(KEY_MULTIHOP_CONSECUTIVE_FAILED_CITIES, null)?.toSet().orEmpty()
+        set(value) {
+            prefs.edit(commit = true) { putStringSet(KEY_MULTIHOP_CONSECUTIVE_FAILED_CITIES, value.toSet()) }
+        }
+
+    override var currentEntryCityKey: String?
+        get() = prefs.getString(KEY_MULTIHOP_CURRENT_ENTRY_CITY_KEY, null)
+        set(value) {
+            prefs.edit(commit = true) {
+                if (value == null) remove(KEY_MULTIHOP_CURRENT_ENTRY_CITY_KEY) else putString(KEY_MULTIHOP_CURRENT_ENTRY_CITY_KEY, value)
+            }
+        }
+
+    override var multihopEntryPoolCities: Set<String>
+        get() = prefs.getStringSet(KEY_MULTIHOP_ENTRY_POOL_CITIES, null)?.toSet().orEmpty()
+        set(value) {
+            prefs.edit(commit = true) { putStringSet(KEY_MULTIHOP_ENTRY_POOL_CITIES, value.toSet()) }
+        }
+
     companion object {
         private const val FILENAME = "com.duckduckgo.vpn.tunnel.config.v1"
         private const val KEY_WG_CONFIG = "wg_config_key"
@@ -356,6 +466,14 @@ class WgTunnelStore constructor(
         private const val KEY_ACTIVE_PORT = "wg_active_port"
         private const val KEY_ADVERTISED_PORTS = "wg_advertised_ports"
         private const val KEY_SERVER_DEFAULT_PORT = "wg_server_default_port"
+        private const val KEY_MULTIHOP_ENTRY_LOCATION = "wg_multihop_entry_location"
+        private const val KEY_MULTIHOP_ENTRY_PICK_SERVER = "wg_multihop_entry_pick_server"
+        private const val KEY_MULTIHOP_ENTRY_PICK_AT = "wg_multihop_entry_pick_at"
+        private const val KEY_MULTIHOP_ENTRY_PICK_EXIT = "wg_multihop_entry_pick_exit"
+        private const val KEY_MULTIHOP_EXCLUDED_CITIES = "wg_multihop_excluded_cities"
+        private const val KEY_MULTIHOP_CONSECUTIVE_FAILED_CITIES = "wg_multihop_consecutive_failed_cities"
+        private const val KEY_MULTIHOP_CURRENT_ENTRY_CITY_KEY = "wg_multihop_current_entry_city_key"
+        private const val KEY_MULTIHOP_ENTRY_POOL_CITIES = "wg_multihop_entry_pool_cities"
     }
 }
 
@@ -367,4 +485,10 @@ object WgTunnelStoreModule {
     fun provideWgTunnelStore(preferencesProvider: SharedPreferencesProvider): WgTunnelStore {
         return WgTunnelStore(preferencesProvider)
     }
+
+    @Provides
+    fun provideMultihopEntryPickStore(@InternalApi wgTunnelStore: WgTunnelStore): MultihopEntryPickStore = wgTunnelStore
+
+    @Provides
+    fun provideMultihopEntryExclusionStore(@InternalApi wgTunnelStore: WgTunnelStore): MultihopEntryExclusionStore = wgTunnelStore
 }

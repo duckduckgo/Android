@@ -21,6 +21,7 @@ import android.text.SpannableStringBuilder
 import androidx.core.app.NotificationCompat
 import com.duckduckgo.mobile.android.vpn.service.VpnEnabledNotificationContentPlugin.NotificationActions.VPNFeatureActions
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 interface VpnEnabledNotificationContentPlugin {
     val uuid: String
@@ -57,6 +58,11 @@ interface VpnEnabledNotificationContentPlugin {
      * @return `true` if the plugin is active, `false` otherwise.
      */
     fun isActive(): Boolean
+
+    /**
+     * Optional flow that emits whenever [isActive] may have changed while the VPN is running so the active plugin can be re-selected.
+     */
+    fun activeStateChanged(): Flow<Unit> = emptyFlow()
 
     data class VpnEnabledNotificationContent(
         val title: String?,
