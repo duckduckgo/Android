@@ -84,7 +84,7 @@
         ]
     },
     "m_app_native_crash": {
-        "description": "Fired on the launch following a session that ended in a native crash, when Crashpad reports a pending crash from the previous session. The minidump itself is uploaded separately. Parameters describe the reporting launch, not the crashed session.",
+        "description": "Fired on the launch following a session that ended in a native crash, when Crashpad reports a pending crash from the previous session. The minidump itself is uploaded separately. Parameters describe the reporting launch, not the crashed session, except webViewPackage and webViewVersion.",
         "owners": ["joshliebe"],
         "triggers": ["exception"],
         "suffixes": ["form_factor"],
@@ -111,13 +111,13 @@
             },
             {
                 "key": "webViewPackage",
-                "description": "Package name of the WebView provider in use when the crash was reported.",
+                "description": "Package name of the WebView provider in the session that crashed, persisted at that session's startup. 'unknown' when none was stored yet.",
                 "type": "string",
                 "examples": ["com.google.android.webview"]
             },
             {
                 "key": "webViewVersion",
-                "description": "Major version of the WebView provider when the crash was reported, or the full version when the nativeCrashReportsFullWebViewVersion flag is enabled.",
+                "description": "Major version of the WebView provider in the session that crashed, persisted at that session's startup, or the full version when the nativeCrashReportsFullWebViewVersion flag is enabled. 'unknown' when none was stored yet.",
                 "type": "string",
                 "examples": ["153", "153.0.8010.39"]
             }
