@@ -132,7 +132,6 @@ import com.duckduckgo.app.browser.applinks.AppLinksSnackBarConfigurator
 import com.duckduckgo.app.browser.applinks.planExternalAppLaunch
 import com.duckduckgo.app.browser.autofill.SystemAutofillEngagement
 import com.duckduckgo.app.browser.chatpages.ChatPagesController
-import com.duckduckgo.app.browser.chatpages.DuckAiPagesInChatFeature
 import com.duckduckgo.app.browser.commands.Command
 import com.duckduckgo.app.browser.commands.Command.OpenBrokenSiteLearnMore
 import com.duckduckgo.app.browser.commands.Command.ReportBrokenSiteError
@@ -190,6 +189,8 @@ import com.duckduckgo.app.browser.pdf.BubbleTooltipDrawable
 import com.duckduckgo.app.browser.pdf.PdfDownloadTooltipPopup
 import com.duckduckgo.app.browser.pdf.PdfPixelName
 import com.duckduckgo.app.browser.pdf.PdfPreviewGenerator
+import com.duckduckgo.app.browser.placebar.BrowserStructureVariant
+import com.duckduckgo.app.browser.placebar.BrowserStructureVariants
 import com.duckduckgo.app.browser.print.CachedPdfPrintDocumentAdapter
 import com.duckduckgo.app.browser.print.PrintDocumentAdapterFactory
 import com.duckduckgo.app.browser.print.PrintInjector
@@ -620,12 +621,11 @@ class BrowserTabFragment :
     lateinit var urlExtractingWebViewClient: () -> UrlExtractingWebViewClient
 
     @Inject
-    lateinit var duckAiPagesInChatFeature: DuckAiPagesInChatFeature
+    lateinit var browserStructureVariants: BrowserStructureVariants
 
     @Inject
     lateinit var chatPageWebViewClient: () -> BrowserWebViewClient
 
-    private var pagesInChatEnabled = false
     private var chatPages: ChatPagesController? = null
     private var swipeRefreshEnabledBeforeChatPage = false
     private var leavingDuckAi = false
@@ -2975,7 +2975,7 @@ class BrowserTabFragment :
                         customTabToolbarColor,
                         isLaunchedFromExternalApp,
                     )
-                } else if (pagesInChatEnabled && isInDuckAiMode() && chatPagesController().open(it.message)) {
+                } else if (showsChatPages() && chatPagesController().open(it.message)) {
                     Unit
                 } else {
                     browserActivity?.openMessageInNewTab(it.message, it.sourceTabId)
@@ -5635,10 +5635,10 @@ class BrowserTabFragment :
 
     fun isInDuckAiMode(): Boolean = getOmnibar()?.viewMode == ViewMode.DuckAI
 
+    private fun showsChatPages(): Boolean =
+        browserStructureVariants.current == BrowserStructureVariant.PagesInDuckAi && isInDuckAiMode()
+
     private fun configureChatPages() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            pagesInChatEnabled = withContext(dispatchers.io()) { duckAiPagesInChatFeature.self().isEnabled() }
-        }
         omnibar.viewModeFlow
             .onEach { chatPages?.setFabAllowed(it == ViewMode.DuckAI) }
             .launchIn(viewLifecycleOwner.lifecycleScope)
