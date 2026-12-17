@@ -31,6 +31,7 @@ import com.duckduckgo.browser.api.WebViewVersionProvider
 import com.duckduckgo.browser.api.WebViewVersionProvider.Companion.WEBVIEW_UNKNOWN_VERSION
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.customtabs.api.CustomTabDetector
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.di.scopes.AppScope
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
@@ -68,6 +69,7 @@ class NativeCrashInit @Inject constructor(
     private val pixel: Pixel,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
     private val dispatcherProvider: DispatcherProvider,
+    private val sharedPreferencesProvider: SharedPreferencesProvider,
 ) : MainProcessLifecycleObserver, VpnProcessLifecycleObserver, PirProcessLifecycleObserver {
 
     private val isCustomTab: Boolean by lazy { customTabDetector.isCustomTab() }
@@ -183,8 +185,10 @@ class NativeCrashInit @Inject constructor(
             WEBVIEW_UNKNOWN_VERSION
         }
 
-    private companion object {
+    internal companion object {
         const val WEBVIEW_PACKAGE = "webViewPackage"
         const val WEBVIEW_VERSION = "webViewVersion"
+
+        fun prefsName(processName: String) = "com.duckduckgo.app.anr.ndk.webview.v1.${processName.replace(':', '_')}"
     }
 }

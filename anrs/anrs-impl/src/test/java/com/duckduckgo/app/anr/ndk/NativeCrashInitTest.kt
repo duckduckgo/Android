@@ -16,6 +16,7 @@
 
 package com.duckduckgo.app.anr.ndk
 
+import android.content.SharedPreferences
 import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.app.anr.CrashPixel.APPLICATION_CRASH_NATIVE
 import com.duckduckgo.app.anr.CrashPixel.APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED
@@ -25,14 +26,20 @@ import com.duckduckgo.appbuildconfig.api.BuildFlavor
 import com.duckduckgo.browser.api.WebViewVersionProvider
 import com.duckduckgo.browser.api.WebViewVersionProvider.Companion.WEBVIEW_UNKNOWN_VERSION
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.test.api.InMemorySharedPreferences
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.customtabs.api.CustomTabDetector
+import com.duckduckgo.data.store.api.FakeSharedPreferencesProvider
+import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.advanceUntilIdle
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -42,8 +49,11 @@ import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import java.util.concurrent.CountDownLatch
 import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -177,6 +187,7 @@ class NativeCrashInitTest {
         whenever(mockAppBuildConfig.versionName).thenReturn("5.0.0")
         whenever(mockAppBuildConfig.flavor).thenReturn(BuildFlavor.FDROID)
         whenever(mockCustomTabDetector.isCustomTab()).thenReturn(true)
+        seedPreviousSession("com.google.android.webview", "120", processName = "com.example:vpn")
 
         val onCrash = captureOnCrash(processName = "com.example:vpn")
         onCrash?.invoke()
@@ -208,16 +219,20 @@ class NativeCrashInitTest {
 
     @Test
     fun `onCreate resolves the WebView values on the IO dispatcher only`() {
+        val ranOn = mutableListOf<QueueDispatcher?>()
+        whenever(mockWebViewVersionProvider.getPackageName()).thenAnswer {
+            ranOn += QueueDispatcher.current
+            "com.google.android.webview"
+        }
+        whenever(mockWebViewVersionProvider.getMajorVersion()).thenAnswer {
+            ranOn += QueueDispatcher.current
+            "120"
+        }
+
         buildNativeCrashInit(dispatchers = splitDispatchers).onCreate(mockLifecycleOwner)
-
-        splitDispatchers.main.runAll()
-        verify(mockWebViewVersionProvider, never()).getPackageName()
-        verify(mockWebViewVersionProvider, never()).getMajorVersion()
-        verify(mockCrashpadInitializer, never()).setAnnotation(any(), any())
-
         splitDispatchers.drain()
-        verify(mockWebViewVersionProvider).getPackageName()
-        verify(mockWebViewVersionProvider).getMajorVersion()
+
+        assertEquals(listOf(splitDispatchers.io, splitDispatchers.io), ranOn)
     }
 
     @Test
@@ -235,21 +250,102 @@ class NativeCrashInitTest {
     }
 
     @Test
-    fun `onCrash resolves the WebView values on the IO dispatcher only`() {
+    fun `onCrash never touches the WebView and enqueues from the IO dispatcher`() {
+        seedPreviousSession("com.google.android.webview", "120")
         val onCrash = captureOnCrash(dispatchers = splitDispatchers)
         splitDispatchers.drain()
         clearInvocations(mockWebViewVersionProvider)
+        var enqueuedOn: QueueDispatcher? = null
+        whenever(mockPixel.enqueueFire(eq(APPLICATION_CRASH_NATIVE), any<Map<String, String>>(), any(), any())).thenAnswer {
+            enqueuedOn = QueueDispatcher.current
+            Unit
+        }
 
         onCrash?.invoke()
-        splitDispatchers.main.runAll()
-        verify(mockWebViewVersionProvider, never()).getPackageName()
-        verify(mockWebViewVersionProvider, never()).getMajorVersion()
-        verify(mockPixel, never()).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any(), any(), any())
+        splitDispatchers.drain()
 
-        splitDispatchers.io.runAll()
-        verify(mockWebViewVersionProvider).getPackageName()
-        verify(mockWebViewVersionProvider).getMajorVersion()
-        verify(mockPixel).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any(), any(), any())
+        verifyNoInteractions(mockWebViewVersionProvider)
+        assertEquals(splitDispatchers.io, enqueuedOn)
+    }
+
+    @Test
+    fun `onCrash enqueues the pixel even when the WebView lookup never returns`() {
+        seedPreviousSession("com.google.android.webview", "120")
+        val release = CountDownLatch(1)
+        whenever(mockWebViewVersionProvider.getPackageName()).thenAnswer {
+            release.await()
+            "com.google.android.webview"
+        }
+        val realIo = object : DispatcherProvider {
+            override fun io(): CoroutineDispatcher = Dispatchers.IO
+            override fun main(): CoroutineDispatcher = Dispatchers.Unconfined
+            override fun computation(): CoroutineDispatcher = Dispatchers.IO
+            override fun unconfined(): CoroutineDispatcher = Dispatchers.Unconfined
+        }
+        val onCrash = captureOnCrash(dispatchers = realIo, scope = CoroutineScope(Dispatchers.IO))
+
+        try {
+            onCrash?.invoke()
+            verify(mockPixel, timeout(5_000)).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any<Map<String, String>>(), any(), any())
+        } finally {
+            release.countDown()
+        }
+    }
+
+    @Test
+    fun `onCrash reports the previous session's WebView values, not the ones resolved at this startup`() {
+        seedPreviousSession("com.previous.webview", "100")
+        val onCrash = captureOnCrash(dispatchers = splitDispatchers)
+
+        onCrash?.invoke()
+        splitDispatchers.drain()
+
+        verify(mockPixel).enqueueFire(
+            eq(APPLICATION_CRASH_NATIVE),
+            eq(
+                mapOf(
+                    "v" to "1.0.0-PLAY",
+                    "pn" to "com.example",
+                    "customTab" to "false",
+                    "webViewPackage" to "com.previous.webview",
+                    "webViewVersion" to "100",
+                ),
+            ),
+            any(),
+            any(),
+        )
+    }
+
+    @Test
+    fun `startup persists the resolved WebView values for the next session`() {
+        buildNativeCrashInit(dispatchers = splitDispatchers).onCreate(mockLifecycleOwner)
+        splitDispatchers.drain()
+
+        val prefs = prefsProvider.getSharedPreferences(NativeCrashInit.prefsName("com.example"))
+        assertEquals("com.google.android.webview", prefs.getString("webViewPackage", null))
+        assertEquals("120", prefs.getString("webViewVersion", null))
+    }
+
+    @Test
+    fun `onCrash reports unknown values when nothing was persisted yet`() {
+        val onCrash = captureOnCrash()
+        onCrash?.invoke()
+        coroutineRule.testScope.advanceUntilIdle()
+
+        verify(mockPixel).enqueueFire(
+            eq(APPLICATION_CRASH_NATIVE),
+            eq(
+                mapOf(
+                    "v" to "1.0.0-PLAY",
+                    "pn" to "com.example",
+                    "customTab" to "false",
+                    "webViewPackage" to WEBVIEW_UNKNOWN_VERSION,
+                    "webViewVersion" to WEBVIEW_UNKNOWN_VERSION,
+                ),
+            ),
+            any(),
+            any(),
+        )
     }
 
     @Test
@@ -353,7 +449,19 @@ class NativeCrashInitTest {
         val hasWork get() = queue.isNotEmpty()
 
         fun runAll() {
-            while (queue.isNotEmpty()) queue.removeFirst().run()
+            while (queue.isNotEmpty()) {
+                val previous = current
+                current = this
+                try {
+                    queue.removeFirst().run()
+                } finally {
+                    current = previous
+                }
+            }
+        }
+
+        companion object {
+            var current: QueueDispatcher? = null
         }
     }
 
@@ -376,16 +484,33 @@ class NativeCrashInitTest {
 
     private val splitDispatchers = SplitDispatchers()
 
+    private class SharedFakePreferencesProvider : SharedPreferencesProvider by FakeSharedPreferencesProvider() {
+        private val stores = mutableMapOf<String, SharedPreferences>()
+
+        override fun getSharedPreferences(name: String, multiprocess: Boolean, migrate: Boolean): SharedPreferences =
+            stores.getOrPut(name) { InMemorySharedPreferences() }
+    }
+
+    private val prefsProvider = SharedFakePreferencesProvider()
+
+    private fun seedPreviousSession(webViewPackage: String?, webViewVersion: String?, processName: String = "com.example") {
+        prefsProvider.getSharedPreferences(NativeCrashInit.prefsName(processName)).edit()
+            .putString("webViewPackage", webViewPackage)
+            .putString("webViewVersion", webViewVersion)
+            .commit()
+    }
+
     private fun captureOnCrash(
         processName: String = "com.example",
         dispatchers: DispatcherProvider = coroutineRule.testDispatcherProvider,
+        scope: CoroutineScope = coroutineRule.testScope,
     ): (() -> Unit)? {
         var captured: (() -> Unit)? = null
         whenever(mockCrashpadInitializer.initialize(any(), any(), anyOrNull())).thenAnswer { invocation ->
             captured = invocation.getArgument(2)
             true
         }
-        buildNativeCrashInit(processName = processName, dispatchers = dispatchers).onCreate(mockLifecycleOwner)
+        buildNativeCrashInit(processName = processName, dispatchers = dispatchers, scope = scope).onCreate(mockLifecycleOwner)
         return captured
     }
 
@@ -393,6 +518,7 @@ class NativeCrashInitTest {
         isMainProcess: Boolean = true,
         processName: String = "com.example",
         dispatchers: DispatcherProvider = coroutineRule.testDispatcherProvider,
+        scope: CoroutineScope = coroutineRule.testScope,
     ) = NativeCrashInit(
         isMainProcess = isMainProcess,
         customTabDetector = mockCustomTabDetector,
@@ -402,7 +528,8 @@ class NativeCrashInitTest {
         pixel = mockPixel,
         processName = processName,
         crashpadInitializer = mockCrashpadInitializer,
-        appCoroutineScope = coroutineRule.testScope,
+        appCoroutineScope = scope,
         dispatcherProvider = dispatchers,
+        sharedPreferencesProvider = prefsProvider,
     )
 }
