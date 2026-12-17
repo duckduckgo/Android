@@ -1446,6 +1446,8 @@ class DataClearingTest {
         // Automatic callers run the Regular legacy path based on the selected options...
         verify(mockClearDataAction).clearTabsOnly()
         verify(mockClearDataAction).clearBrowserDataOnly(false)
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.Tabs.AllForMode(BrowserMode.REGULAR)))
+        verify(mockDataClearingTrigger).clearData(setOf(ClearableData.BrowserData.AllForMode(BrowserMode.REGULAR)))
         // ...and always dispatch the full Fire set when Fire mode is available, regardless of which
         // options were selected (note DUCKAI_CHATS was not selected, yet the Fire chat type is dispatched).
         verify(mockDataClearingTrigger).clearData(
