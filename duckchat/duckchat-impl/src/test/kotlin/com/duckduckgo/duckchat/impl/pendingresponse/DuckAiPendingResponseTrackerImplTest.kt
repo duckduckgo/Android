@@ -376,6 +376,53 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     @Test
+    fun `when the page regenerates a finished image response on screen then it is a new response that is not image generation`() {
+        promptInChat(tool = Tool.IMAGE_GENERATION)
+        val first = checkNotNull(onScreen)
+        status("ready")
+
+        status("start_stream:restart_stream")
+
+        val regenerated = checkNotNull(onScreen)
+        assertNotEquals(first.id, regenerated.id)
+        assertFalse(regenerated.isImageGeneration)
+        assertFalse(regenerated.done)
+        assertEquals("A", regenerated.chatId)
+    }
+
+    @Test
+    fun `when the page edits the last prompt after a finished response on screen then it is a new response`() {
+        promptInChat()
+        val first = checkNotNull(onScreen)
+        status("ready")
+
+        status("start_stream:edit_last_prompt")
+
+        assertNotEquals(first.id, onScreen?.id)
+    }
+
+    @Test
+    fun `when the page resyncs a stream still in progress then the response keeps its identity`() {
+        promptInChat()
+        val first = checkNotNull(onScreen)
+
+        status("start_stream:restart_stream_reconnection")
+
+        assertEquals(first.id, onScreen?.id)
+    }
+
+    @Test
+    fun `when the page resyncs a finished stream on screen then the response keeps its identity`() {
+        promptInChat()
+        val first = checkNotNull(onScreen)
+        status("ready")
+
+        status("start_stream:restart_stream_reconnection")
+
+        assertEquals(first.id, onScreen?.id)
+    }
+
+    @Test
     fun `when the response is in fire mode then it cannot notify`() {
         promptInChat(browserMode = BrowserMode.FIRE)
 

@@ -321,7 +321,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
 
     private suspend fun applyResponseState(tabId: String, rawStatus: String, browserMode: BrowserMode) {
         val status = PendingResponseStatus.from(rawStatus)
-        val response = responses.describedByStatusFrom(tabId)
+        val response = responses.describedByStatusFrom(tabId)?.takeUnless { it.isRestartedOnScreen(status) }
             ?: startPageInitiatedResponse(tabId, status, browserMode)
             ?: return
 
@@ -336,6 +336,10 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         val signal = response.pageSignals.onStatus(status)
         response.wait?.signals?.trySend(signal)
     }
+
+    // A new stream for a finished response on screen, such as a regenerate or an edit, is a new response.
+    private fun TrackedPendingResponse.isRestartedOnScreen(status: PendingResponseStatus): Boolean =
+        onScreen && done && status is PendingResponseStatus.StartStream && !status.isReconnection
 
     private fun startPageInitiatedResponse(
         tabId: String,
