@@ -29,6 +29,8 @@ import com.duckduckgo.duckchat.impl.R
 /** Appended to rows that open a follow-up step, the platform convention for "this isn't a pick". */
 private const val FOLLOW_UP_SUFFIX = "…"
 
+private const val DISABLED_ALPHA = 0.4f
+
 /**
  * A row shared by the Duck.ai model and reasoning pickers: leading icon, title with an optional
  * subline, and a trailing tick for the current selection. The ADS [PopupMenuItemView] carries no
@@ -44,6 +46,7 @@ internal fun pickerMenuItem(
     subtitle: String? = null,
     selected: Boolean = false,
     showsFollowUpEllipsis: Boolean = false,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ): View {
     val item = LayoutInflater.from(parent.context).inflate(R.layout.view_picker_menu_item, parent, false)
@@ -66,5 +69,7 @@ internal fun pickerMenuItem(
     }
 
     item.setOnClickListener { onClick() }
+    item.isEnabled = enabled
+    item.alpha = if (enabled) 1f else DISABLED_ALPHA
     return item
 }
