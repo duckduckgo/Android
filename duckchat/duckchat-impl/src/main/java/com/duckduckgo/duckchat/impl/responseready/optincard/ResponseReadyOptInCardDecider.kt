@@ -34,16 +34,20 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.logcat
 import javax.inject.Inject
 
@@ -94,15 +98,18 @@ class ResponseReadyOptInCardDeciderImpl @Inject constructor(
         tabsWithCard,
         userSettings.state,
         duckChatFeatureRepository.observeResponseNotificationsEverEnabled(),
-    ) { tabs, state, everEnabled ->
-        if (tabs.isNotEmpty() && state == State.OFF && !everEnabled && isKillSwitchOn()) tabs else emptySet()
+        flow { emitAll(duckChatFeature.value.responseReadyOptInCard().enabled()) },
+    ) { tabs, state, everEnabled, killSwitchOn ->
+        if (state == State.OFF && !everEnabled && killSwitchOn) tabs else emptySet()
     }.distinctUntilChanged().flowOn(dispatchers.io())
 
     override fun onCreate(owner: LifecycleOwner) {
         coroutineScope.launch {
-            // Only a new response or one becoming done restarts the clock, not its chat getting an ID.
+            // Only a new response, one becoming done or one found to be image generation restarts the wait, not its chat getting an ID.
             tracker.onScreenResponse
-                .distinctUntilChanged { old, new -> old?.id == new?.id && old?.done == new?.done }
+                .distinctUntilChanged { old, new ->
+                    old?.id == new?.id && old?.done == new?.done && old?.isImageGeneration == new?.isImageGeneration
+                }
                 .collectLatest { response ->
                     if (response != null && !response.done && response.id !in evaluatedResponseIds) awaitTrigger(response)
                 }
@@ -129,7 +136,8 @@ class ResponseReadyOptInCardDeciderImpl @Inject constructor(
         if (!response.isImageGeneration) delay(settings.longResponse)
         // Leaving, finishing or a new response cancels this wait, so the same response is still generating on screen here.
         val current = tracker.onScreenResponse.value?.takeIf { it.id == response.id } ?: return
-        evaluate(current, settings)
+        // Once due, the decision and its record complete together, even if the response changes meanwhile.
+        withContext(NonCancellable) { evaluate(current, settings) }
     }
 
     private suspend fun evaluate(response: OnScreenResponse, settings: OptInCardRemoteSettings) {

@@ -32,14 +32,18 @@ import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUser
 import com.duckduckgo.duckchat.impl.responseready.optincard.ResponseReadyOptInCardDecider.RefusalReason
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
@@ -56,10 +60,12 @@ class ResponseReadyOptInCardDeciderImplTest {
     private val scheduler get() = coroutineRule.testScope.testScheduler
     private val tracker = FakeTracker()
     private val userSettings = FakeUserSettings()
-    private val feature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
+    private val killSwitch = ObservableToggle(FakeFeatureToggleFactory.create(DuckChatFeature::class.java).responseReadyOptInCard())
+    private val feature: DuckChatFeature = mock { on { responseReadyOptInCard() } doReturn killSwitch }
     private val everEnabled = MutableStateFlow(false)
     private val repository: DuckChatFeatureRepository = mock()
-    private val scheduleStore = OptInCardScheduleStore(InMemoryPreferencesDataStore())
+    private val preferences = InMemoryPreferencesDataStore()
+    private val scheduleStore = OptInCardScheduleStore(preferences)
     private val clock = object : CurrentTimeProvider {
         override fun elapsedRealtime(): Long = scheduler.currentTime
         override fun currentTimeMillis(): Long = START + scheduler.currentTime
@@ -91,7 +97,7 @@ class ResponseReadyOptInCardDeciderImplTest {
     }
 
     private fun setKillSwitch(on: Boolean, settings: String? = null) {
-        feature.responseReadyOptInCard().setRawStoredState(Toggle.State(enable = on, settings = settings))
+        killSwitch.store(Toggle.State(enable = on, settings = settings))
     }
 
     private fun advance(duration: Duration) {
@@ -146,6 +152,32 @@ class ResponseReadyOptInCardDeciderImplTest {
     @Test
     fun `when an image generation is on screen then the card shows at once`() {
         generating(tool = Tool.IMAGE_GENERATION)
+
+        assertEquals(setOf("t1"), cardTabs)
+        assertEquals(1, storedSchedule().shownCount)
+    }
+
+    @Test
+    fun `when an address bar prompt turns out to be image generation then the card shows at once`() {
+        val response = generating()
+        advance(1.seconds)
+
+        onScreen(response.copy(isImageGeneration = true))
+
+        assertEquals(setOf("t1"), cardTabs)
+        assertEquals(1, storedSchedule().shownCount)
+    }
+
+    @Test
+    fun `when the response finishes while its show is being recorded then the show still completes`() {
+        val writeGate = CompletableDeferred<Unit>()
+        preferences.writeGate = writeGate
+        val response = generating(tool = Tool.IMAGE_GENERATION)
+
+        onScreen(response.copy(done = true))
+        preferences.writeGate = null
+        writeGate.complete(Unit)
+        scheduler.runCurrent()
 
         assertEquals(setOf("t1"), cardTabs)
         assertEquals(1, storedSchedule().shownCount)
@@ -285,7 +317,7 @@ class ResponseReadyOptInCardDeciderImplTest {
 
     @Test
     fun `when the kill switch was never set remotely then responses change nothing`() =
-        assertNeverShows(setup = { feature.responseReadyOptInCard().setRawStoredState(Toggle.State()) })
+        assertNeverShows(setup = { killSwitch.store(Toggle.State()) })
 
     // --- Schedule and lifetime ---
 
@@ -377,6 +409,19 @@ class ResponseReadyOptInCardDeciderImplTest {
     }
 
     @Test
+    fun `when the kill switch turns off remotely then the card hides and comes back when it turns on`() {
+        longResponse()
+
+        setKillSwitch(on = false)
+        scheduler.runCurrent()
+        assertEquals(emptySet<String>(), cardTabs)
+
+        setKillSwitch(on = true)
+        scheduler.runCurrent()
+        assertEquals(setOf("t1"), cardTabs)
+    }
+
+    @Test
     fun `when the setting was turned on elsewhere then the card stays away after it is turned off`() {
         longResponse()
 
@@ -396,6 +441,18 @@ class ResponseReadyOptInCardDeciderImplTest {
         override fun onStopTapped(tabId: String) = Unit
     }
 
+    /** Emits from [enabled] on every [store], like the production toggle store does on a remote config change. */
+    private class ObservableToggle(private val toggle: Toggle) : Toggle by toggle {
+        private val changes = MutableStateFlow(0)
+
+        fun store(state: Toggle.State) {
+            toggle.setRawStoredState(state)
+            changes.value++
+        }
+
+        override fun enabled(): Flow<Boolean> = changes.map { toggle.isEnabled() }
+    }
+
     private class FakeUserSettings : ResponseReadyNotificationsUserSettings {
         override val state = MutableStateFlow(State.OFF)
         override suspend fun tryEnable(): Boolean = throw UnsupportedOperationException()
@@ -405,8 +462,13 @@ class ResponseReadyOptInCardDeciderImplTest {
     private class InMemoryPreferencesDataStore : DataStore<Preferences> {
         override val data = MutableStateFlow(emptyPreferences())
 
-        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
-            transform(data.value).also { data.value = it }
+        /** While set, writes wait for it, so a test can act in the middle of one. */
+        var writeGate: CompletableDeferred<Unit>? = null
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+            writeGate?.await()
+            return transform(data.value).also { data.value = it }
+        }
     }
 
     private companion object {
