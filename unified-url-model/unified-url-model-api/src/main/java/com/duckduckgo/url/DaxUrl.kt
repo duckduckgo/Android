@@ -25,6 +25,7 @@ interface DaxUrl {
     /** The normalized [DaxDomain] of this URL, or null when it has no resolvable host. */
     val domain: DaxDomain?
 
+    /** The scheme of this URL; [DaxScheme.Other] when it is neither HTTP nor HTTPS, or missing. */
     val scheme: DaxScheme
 
     /** The decoded path, or null when there is none (e.g. opaque URLs). */

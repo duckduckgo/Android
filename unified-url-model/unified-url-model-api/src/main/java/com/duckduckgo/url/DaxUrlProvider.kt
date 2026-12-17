@@ -19,6 +19,7 @@ package com.duckduckgo.url
 /** Creates [DaxUrl] and [DaxDomain] instances. */
 interface DaxUrlProvider {
 
+    /** Parses [url] into a [DaxUrl]. Never fails: a String without a host gives a [DaxUrl] whose [DaxUrl.domain] is null. */
     fun getUrl(url: String): DaxUrl
 
     /** Parses [host] into a [DaxDomain], or null when it has no resolvable host. */
