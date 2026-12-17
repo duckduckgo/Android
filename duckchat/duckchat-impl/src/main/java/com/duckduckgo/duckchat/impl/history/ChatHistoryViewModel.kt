@@ -65,6 +65,7 @@ class ChatHistoryViewModel @Inject constructor(
     @RegularMode private val tabRepository: TabRepository,
     private val pixel: Pixel,
     private val browserMode: BrowserMode,
+    private val openChatRequestStore: OpenChatRequestStore,
 ) : ViewModel() {
 
     private val controls = MutableStateFlow(UiControls())
@@ -96,16 +97,29 @@ class ChatHistoryViewModel @Inject constructor(
 
     fun isSelectMode(): Boolean = controls.value.mode is Mode.Selecting
 
-    fun onChatRowClicked(chatId: String) {
+    fun onChatRowClicked(chatId: String, openedFromDuckAiTab: Boolean) {
         if (controls.value.mode is Mode.Selecting) {
             onSelectionToggled(chatId)
         } else {
             pixel.fireCountAndDaily(DuckChatPixelName.DUCK_CHAT_HISTORY_CHAT_OPENED_COUNT, DuckChatPixelName.DUCK_CHAT_HISTORY_CHAT_OPENED_DAILY)
-            // Open the chat as a new tab anchored to the tab the user was on, so closing it returns there.
             viewModelScope.launch {
-                val sourceTabId = tabRepository.getSelectedTab()?.tabId
-                duckChat.reportDuckChatEntry(DuckChatEntryPoint.CHAT_HISTORY_OPEN_CHAT, opensNewTab = true, hasPrompt = false)
-                navigationChannel.trySend(NavigationEvent.OpenChat(url = duckChat.buildChatUrl(chatId), sourceTabId = sourceTabId))
+                val sourceTab = tabRepository.getSelectedTab()
+                // Fire mode has its own tabs, so only regular mode can return to the tab the user came from.
+                val duckAiSourceTabId = sourceTab?.takeIf { tab ->
+                    openedFromDuckAiTab &&
+                        browserMode == BrowserMode.REGULAR &&
+                        tab.url?.toUri()?.let { duckChat.isDuckChatUrl(it) } == true
+                }?.tabId
+                duckChat.reportDuckChatEntry(DuckChatEntryPoint.CHAT_HISTORY_OPEN_CHAT, opensNewTab = duckAiSourceTabId == null, hasPrompt = false)
+                val url = duckChat.buildChatUrl(chatId)
+                if (duckAiSourceTabId != null) {
+                    // That tab's page opens the chat in place, and falls back to loading the URL there.
+                    openChatRequestStore.request(OpenChatRequest(tabId = duckAiSourceTabId, chatId = chatId, fallbackUrl = url))
+                    navigationChannel.trySend(NavigationEvent.OpenExistingTab(duckAiSourceTabId))
+                } else {
+                    // Open the chat as a new tab anchored to the tab the user was on, so closing it returns there.
+                    navigationChannel.trySend(NavigationEvent.OpenChat(url = url, sourceTabId = sourceTab?.tabId))
+                }
             }
         }
     }

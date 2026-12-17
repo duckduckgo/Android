@@ -15448,6 +15448,35 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenTabIsSetUpThenItHandlesOpenChatRequestsForItsTabId() = runTest {
+        verify(mockDuckChatJSHelper).handleOpenChatRequests(eq("abc"), any(), any())
+    }
+
+    @Test
+    fun whenOpenChatHelperPushesEventThenItIsSentToThisTabsPage() = runTest {
+        val push = argumentCaptor<suspend (SubscriptionEventData) -> Unit>()
+        verify(mockDuckChatJSHelper).handleOpenChatRequests(eq("abc"), push.capture(), any())
+        val event = SubscriptionEventData(DUCK_CHAT_FEATURE_NAME, "submitOpenChatAction", JSONObject().put("chatId", "chat-1"))
+
+        testee.subscriptionEventDataFlow.test {
+            push.firstValue(event)
+
+            assertEquals(event, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun whenOpenChatHelperAsksToLoadUrlThenUrlLoadsInThisTab() = runTest {
+        val loadUrl = argumentCaptor<(String) -> Unit>()
+        verify(mockDuckChatJSHelper).handleOpenChatRequests(eq("abc"), any(), loadUrl.capture())
+
+        loadUrl.firstValue("https://duck.ai/?chatID=chat-1")
+
+        assertCommandIssued<Navigate> { assertEquals("https://duck.ai/?chatID=chat-1", url) }
+    }
+
+    @Test
     fun whenObserveTriggerVoiceSessionEndEmitsDifferentTabIdThenNoEventDispatched() = runTest {
         testee.subscriptionEventDataFlow.test {
             voiceSessionEndTriggerFlow.emit("some-other-tab")
