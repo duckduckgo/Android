@@ -81,7 +81,16 @@ class ResponseReadyOptInCardDeciderImplTest {
     fun setup() {
         whenever(repository.observeResponseNotificationsEverEnabled()).thenReturn(everEnabled)
         setKillSwitch(on = true)
-        testee = ResponseReadyOptInCardDeciderImpl(
+        testee = startDecider(tracker, feature, scheduleStore) { cardTabs = it }
+    }
+
+    private fun startDecider(
+        tracker: DuckAiPendingResponseTracker,
+        feature: DuckChatFeature,
+        scheduleStore: OptInCardScheduleStore,
+        onCardTabs: (Set<String>) -> Unit,
+    ): ResponseReadyOptInCardDeciderImpl {
+        val decider = ResponseReadyOptInCardDeciderImpl(
             tracker = tracker,
             userSettings = userSettings,
             duckChatFeature = lazy { feature },
@@ -91,9 +100,10 @@ class ResponseReadyOptInCardDeciderImplTest {
             dispatchers = coroutineRule.testDispatcherProvider,
             appCoroutineScope = coroutineRule.testScope,
         )
-        testee.onCreate(mock())
-        coroutineRule.testScope.launch { testee.cardTabIds.collect { cardTabs = it } }
+        decider.onCreate(mock())
+        coroutineRule.testScope.launch { decider.cardTabIds.collect(onCardTabs) }
         scheduler.runCurrent()
+        return decider
     }
 
     private fun setKillSwitch(on: Boolean, settings: String? = null) {
@@ -319,6 +329,52 @@ class ResponseReadyOptInCardDeciderImplTest {
     fun `when the kill switch was never set remotely then responses change nothing`() =
         assertNeverShows(setup = { killSwitch.store(Toggle.State()) })
 
+    @Test
+    fun `when the kill switch is at its default then responses never write the schedule or show the card`() {
+        val defaultFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
+        val ownTracker = FakeTracker()
+        val ownPreferences = InMemoryPreferencesDataStore()
+        val shownTabs = mutableListOf<Set<String>>()
+        val decider = startDecider(ownTracker, defaultFeature, OptInCardScheduleStore(ownPreferences)) { shownTabs += it }
+
+        repeat(20) { i ->
+            ownTracker.onScreenResponse.value = OnScreenResponse(
+                id = i.toLong(),
+                tabId = "t${i % 3}",
+                chatId = "c$i",
+                browserMode = BrowserMode.REGULAR,
+                isImageGeneration = i % 2 == 0,
+                canNotify = true,
+                done = false,
+            )
+            scheduler.runCurrent()
+            advance(LONG_RESPONSE)
+        }
+        decider.recordAllowed()
+        scheduler.runCurrent()
+
+        assertEquals(0, ownPreferences.writes)
+        assertEquals(emptyList<Set<String>>(), shownTabs.filter { it.isNotEmpty() })
+    }
+
+    @Test
+    fun `when a reshow is otherwise due but the setting was ever enabled then nothing is shown or counted`() {
+        val due = OptInCardSchedule(shownCount = 4, cooldownStartedAt = START, longResponsesSinceCooldown = 3)
+        storeSchedule(due)
+        advance(7.days)
+        everEnabled.value = true
+
+        longResponse(tabId = "t1")
+        generating(tabId = "t2", tool = Tool.IMAGE_GENERATION)
+
+        assertEquals(emptySet<String>(), cardTabs)
+        assertEquals(due, storedSchedule())
+
+        everEnabled.value = false
+        generating(tabId = "t3", tool = Tool.IMAGE_GENERATION)
+        assertEquals(setOf("t3"), cardTabs)
+    }
+
     // --- Schedule and lifetime ---
 
     @Test
@@ -464,9 +520,11 @@ class ResponseReadyOptInCardDeciderImplTest {
 
         /** While set, writes wait for it, so a test can act in the middle of one. */
         var writeGate: CompletableDeferred<Unit>? = null
+        var writes = 0
 
         override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
             writeGate?.await()
+            writes++
             return transform(data.value).also { data.value = it }
         }
     }

@@ -178,6 +178,14 @@ class OptInCardRulesTest {
     }
 
     @Test
+    fun `when there are more cooldowns than shows reached then each show uses the entry for its position`() {
+        val settings = defaults.copy(cooldowns = listOf(1.days, 2.days, 3.days, 4.days, 5.days))
+
+        assertNextShowNeeds(afterShows(4), wait = 1.days, responses = 3, settings = settings)
+        assertNextShowNeeds(afterShows(5), wait = 2.days, responses = 3, settings = settings)
+    }
+
+    @Test
     fun `when a show happens then the wait starts from it and the count resets`() {
         val schedule = OptInCardSchedule(shownCount = 2, cooldownStartedAt = 5, longResponsesSinceCooldown = 4).afterShow(start)
 
