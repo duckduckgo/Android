@@ -34,6 +34,7 @@ dependencies {
     implementation project(path: ':di')
     implementation project(path: ':experiments-api')
     implementation project(path: ':privacy-config-api')
+    implementation project(path: ':statistics-api')
     implementation "androidx.datastore:datastore-preferences:_"
     implementation "com.google.android.play:age-signals:_"
     implementation "com.squareup.logcat:logcat:_"
