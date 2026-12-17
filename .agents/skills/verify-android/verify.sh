@@ -249,7 +249,8 @@ $(user_avds | sed 's/^/  /')"
 
 # A user's AVD can have a lock-screen PIN. Until someone enters it, the app can't start ("Activity class ... does
 # not exist"), and swipes don't help. Emulators are usually set up with 0000, so on an emulator try that once.
-keyguard_up() { a shell dumpsys window | grep -q 'isKeyguardShowing=true'; }
+# Read it whole first: grep -q on the live pipe can make dumpsys fail with SIGPIPE under pipefail.
+keyguard_up() { local dump; dump="$(a shell dumpsys window)"; [[ "$dump" == *isKeyguardShowing=true* ]]; }
 # Right after a cold boot, unlocking takes several seconds, so wait for the lock screen to go rather than sleep.
 keyguard_gone() { local end=$((SECONDS + $1)); while (( SECONDS < end )); do keyguard_up || return 0; sleep 1; done; return 1; }
 ensure_unlocked() {
@@ -348,6 +349,7 @@ apk_autofill() {
     src="$(jq -r '"local \(.source)@\(.head)\(if .dirty then "+dirty" else "" end)"' "$local_rec")"
   else
     src="pinned $(jq -r '.dependencies["@duckduckgo/autofill"] // "unknown" | sub(".*#"; "")' "$REPO/package.json")"
+    [[ -z "$(git -C "$REPO" status --porcelain -- "$AUTOFILL_PKG")" ]] || src+=" + uncommitted changes"
   fi
   jq -nc --arg sha256 "$got" --arg source "$src" '{sha256: $sha256, source: $source}'
 }
