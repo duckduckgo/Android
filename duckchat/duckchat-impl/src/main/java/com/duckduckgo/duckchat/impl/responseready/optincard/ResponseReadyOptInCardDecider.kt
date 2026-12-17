@@ -93,7 +93,7 @@ class ResponseReadyOptInCardDeciderImpl @Inject constructor(
     @AppCoroutineScope appCoroutineScope: CoroutineScope,
 ) : ResponseReadyOptInCardDecider, MainProcessLifecycleObserver {
 
-    // One thread, so evaluations and refusals update the schedule in the order they happen.
+    // One thread, so evaluatedResponseIds needs no synchronization. recordLock orders the schedule updates.
     private val coroutineScope = CoroutineScope(appCoroutineScope.coroutineContext + dispatchers.io().limitedParallelism(1))
 
     private val tabsWithCard = MutableStateFlow<Set<String>>(emptySet())

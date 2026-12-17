@@ -34,6 +34,7 @@ import com.duckduckgo.duckchat.impl.responseready.optincard.ResponseReadyOptInCa
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -481,6 +482,24 @@ class ResponseReadyOptInCardDeciderImplTest {
 
         assertEquals(emptySet<String>(), cardTabs)
         verify(pixels, times(1)).reportResponseReadyOptInCardShown()
+    }
+
+    @Test
+    fun `when the card is refused just before an evaluation starts writing then the refusal waits for it and the card stays hidden`() {
+        longResponse(tabId = "t1")
+        generating(tabId = "t2")
+        val writeGate = CompletableDeferred<Unit>()
+        coroutineRule.testScope.launch {
+            delay(LONG_RESPONSE)
+            preferences.writeGate = writeGate
+            testee.recordRefusal(RefusalReason.DONT_ALLOW)
+        }
+        advance(LONG_RESPONSE)
+        preferences.writeGate = null
+        writeGate.complete(Unit)
+        scheduler.runCurrent()
+
+        assertEquals(emptySet<String>(), cardTabs)
     }
 
     // --- Shown pixel ---
