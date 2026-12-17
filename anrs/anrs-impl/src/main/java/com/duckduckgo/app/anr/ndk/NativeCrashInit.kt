@@ -28,6 +28,7 @@ import com.duckduckgo.app.lifecycle.VpnProcessLifecycleObserver
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.browser.api.WebViewVersionProvider
+import com.duckduckgo.browser.api.WebViewVersionProvider.Companion.WEBVIEW_UNKNOWN_VERSION
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.customtabs.api.CustomTabDetector
 import com.duckduckgo.di.scopes.AppScope
@@ -117,6 +118,9 @@ class NativeCrashInit @Inject constructor(
                 dynamicAnnotationKeys = setOf(WEBVIEW_PACKAGE, WEBVIEW_VERSION),
                 onCrash = {
                     appCoroutineScope.launch(dispatcherProvider.io()) {
+                        // crashkit deletes the crash marker before calling this, so the pixel must be enqueued even if the WebView lookups fail.
+                        val webViewPackage = resolveOrUnknown { webViewVersionProvider.getPackageName() }
+                        val webViewVersion = resolveOrUnknown { webViewVersion() }
                         runCatching {
                             pixel.enqueueFire(
                                 APPLICATION_CRASH_NATIVE,
@@ -124,8 +128,8 @@ class NativeCrashInit @Inject constructor(
                                     "v" to "${appBuildConfig.versionName}-${appBuildConfig.flavor}",
                                     "pn" to processName,
                                     "customTab" to "$isCustomTab",
-                                    WEBVIEW_PACKAGE to webViewVersionProvider.getPackageName(),
-                                    WEBVIEW_VERSION to webViewVersion(),
+                                    WEBVIEW_PACKAGE to webViewPackage,
+                                    WEBVIEW_VERSION to webViewVersion,
                                 ),
                             )
                         }.onFailure {
@@ -168,6 +172,16 @@ class NativeCrashInit @Inject constructor(
             logcat(ERROR) { "ndk-crash: error setting $key annotation: ${it.asLog()}" }
         }
     }
+
+    private fun resolveOrUnknown(resolve: () -> String): String =
+        try {
+            resolve()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(ERROR) { "ndk-crash: error resolving WebView metadata: ${e.asLog()}" }
+            WEBVIEW_UNKNOWN_VERSION
+        }
 
     private companion object {
         const val WEBVIEW_PACKAGE = "webViewPackage"
