@@ -16,6 +16,7 @@
 
 package com.duckduckgo.app.anr.ndk
 
+import androidx.core.content.edit
 import androidx.lifecycle.LifecycleOwner
 import com.duckduckgo.app.anr.CrashPixel.APPLICATION_CRASH_NATIVE
 import com.duckduckgo.app.anr.CrashPixel.APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED
@@ -38,6 +39,7 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority.ERROR
@@ -73,6 +75,8 @@ class NativeCrashInit @Inject constructor(
 ) : MainProcessLifecycleObserver, VpnProcessLifecycleObserver, PirProcessLifecycleObserver {
 
     private val isCustomTab: Boolean by lazy { customTabDetector.isCustomTab() }
+
+    private val prefs by lazy { sharedPreferencesProvider.getSharedPreferences(prefsName(processName)) }
 
     // Resolving these takes WebViewFactory's provider lock, which a background thread can hold for seconds during startup.
     private fun webViewVersion(): String =
@@ -114,15 +118,17 @@ class NativeCrashInit @Inject constructor(
     }
 
     private fun initCrashpad() {
+        // The persisted values describe the previous session. Both the crash pixel and this session's write wait on this read, so the
+        // write can never overwrite them first.
+        val previousSession = appCoroutineScope.async(dispatcherProvider.io()) { readPersistedWebView() }
         val initialized = runCatching {
             crashpadInitializer.initialize(
                 extraAnnotations = mapOf("customTab" to "$isCustomTab"),
                 dynamicAnnotationKeys = setOf(WEBVIEW_PACKAGE, WEBVIEW_VERSION),
                 onCrash = {
                     appCoroutineScope.launch(dispatcherProvider.io()) {
-                        // crashkit deletes the crash marker before calling this, so the pixel must be enqueued even if the WebView lookups fail.
-                        val webViewPackage = resolveOrUnknown { webViewVersionProvider.getPackageName() }
-                        val webViewVersion = resolveOrUnknown { webViewVersion() }
+                        // crashkit deletes the crash marker before calling this, so the pixel can't wait on a WebView lookup that may hang.
+                        val (webViewPackage, webViewVersion) = previousSession.await()
                         runCatching {
                             pixel.enqueueFire(
                                 APPLICATION_CRASH_NATIVE,
@@ -147,6 +153,7 @@ class NativeCrashInit @Inject constructor(
 
         if (initialized) {
             appCoroutineScope.launch(dispatcherProvider.io()) {
+                previousSession.await()
                 setAnnotation(WEBVIEW_PACKAGE) { webViewVersionProvider.getPackageName() }
                 setAnnotation(WEBVIEW_VERSION) { webViewVersion() }
             }
@@ -168,6 +175,7 @@ class NativeCrashInit @Inject constructor(
     ) {
         runCatching {
             val value = resolve()
+            prefs.edit(commit = true) { putString(key, value) }
             withContext(dispatcherProvider.main()) { crashpadInitializer.setAnnotation(key, value) }
         }.onFailure {
             if (it is CancellationException) throw it
@@ -175,14 +183,13 @@ class NativeCrashInit @Inject constructor(
         }
     }
 
-    private fun resolveOrUnknown(resolve: () -> String): String =
-        try {
-            resolve()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logcat(ERROR) { "ndk-crash: error resolving WebView metadata: ${e.asLog()}" }
-            WEBVIEW_UNKNOWN_VERSION
+    private fun readPersistedWebView(): Pair<String, String> =
+        runCatching {
+            prefs.getString(WEBVIEW_PACKAGE, null).orEmpty().ifEmpty { WEBVIEW_UNKNOWN_VERSION } to
+                prefs.getString(WEBVIEW_VERSION, null).orEmpty().ifEmpty { WEBVIEW_UNKNOWN_VERSION }
+        }.getOrElse {
+            logcat(ERROR) { "ndk-crash: error reading the persisted WebView metadata: ${it.asLog()}" }
+            WEBVIEW_UNKNOWN_VERSION to WEBVIEW_UNKNOWN_VERSION
         }
 
     internal companion object {

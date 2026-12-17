@@ -369,52 +369,6 @@ class NativeCrashInitTest {
     }
 
     @Test
-    fun `onCrash still enqueues the pixel with an unknown package when the package lookup fails`() {
-        whenever(mockWebViewVersionProvider.getPackageName()).thenThrow(RuntimeException("no WebView"))
-        val onCrash = captureOnCrash()
-        onCrash?.invoke()
-        coroutineRule.testScope.advanceUntilIdle()
-
-        verify(mockPixel).enqueueFire(
-            eq(APPLICATION_CRASH_NATIVE),
-            eq(
-                mapOf(
-                    "v" to "1.0.0-PLAY",
-                    "pn" to "com.example",
-                    "customTab" to "false",
-                    "webViewPackage" to WEBVIEW_UNKNOWN_VERSION,
-                    "webViewVersion" to "120",
-                ),
-            ),
-            any(),
-            any(),
-        )
-    }
-
-    @Test
-    fun `onCrash still enqueues the pixel with an unknown version when the version lookup fails`() {
-        whenever(mockWebViewVersionProvider.getMajorVersion()).thenThrow(RuntimeException("no WebView"))
-        val onCrash = captureOnCrash()
-        onCrash?.invoke()
-        coroutineRule.testScope.advanceUntilIdle()
-
-        verify(mockPixel).enqueueFire(
-            eq(APPLICATION_CRASH_NATIVE),
-            eq(
-                mapOf(
-                    "v" to "1.0.0-PLAY",
-                    "pn" to "com.example",
-                    "customTab" to "false",
-                    "webViewPackage" to "com.google.android.webview",
-                    "webViewVersion" to WEBVIEW_UNKNOWN_VERSION,
-                ),
-            ),
-            any(),
-            any(),
-        )
-    }
-
-    @Test
     fun `WebView package and version are declared dynamic and set once resolved`() {
         buildNativeCrashInit().onCreate(mockLifecycleOwner)
         coroutineRule.testScope.advanceUntilIdle()
