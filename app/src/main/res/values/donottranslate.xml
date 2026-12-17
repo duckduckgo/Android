@@ -119,4 +119,7 @@
     <string name="browserPlaceToggle">Switch between Web and Duck.ai</string>
     <string name="duckAiContinueInDuckAi">Continue in Duck.ai</string>
     <string name="duckAiAskAboutThisPage">Ask About This Page</string>
+
+    <!-- Pages in Duck.ai: internal-only hack days prototype copy -->
+    <string name="chatPagesBackToChatDescription" instruction="Accessibility label for the back button; %1$s is the title of the Duck.ai chat">Back to %1$s</string>
 </resources>

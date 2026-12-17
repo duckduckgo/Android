@@ -54,6 +54,9 @@ interface OmnibarView {
         animate: Boolean,
     )
     fun setMenuHighlighted(highlighted: Boolean)
+
+    /** Swaps the Duck.ai header for a back button labelled [label] while a chat page shows; null restores it. */
+    fun setChatPageBack(label: String?, onBack: (() -> Unit)?)
     fun show()
     fun gone()
 }

@@ -34,6 +34,7 @@ import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.appcompat.widget.Toolbar
@@ -274,6 +275,9 @@ class OmnibarLayout @JvmOverloads constructor(
     private var tabsFab: View? = null
     private var tabsFabCount: TabSwitcherButton? = null
     private var tabsFabWanted = false
+    private val chatPageBack: View by lazy { findViewById(R.id.chatPageBack) }
+    private val chatPageBackTitle: TextView by lazy { findViewById(R.id.chatPageBackTitle) }
+    private var chatPageBackLabel: String? = null
 
     private var isFindInPageVisible = false
     private val findInPageLayoutVisibilityChangeListener =
@@ -574,6 +578,22 @@ class OmnibarLayout @JvmOverloads constructor(
         }
     }
 
+    override fun setChatPageBack(label: String?, onBack: (() -> Unit)?) {
+        chatPageBackLabel = label
+        chatPageBackTitle.text = label
+        chatPageBack.contentDescription = label?.let { context.getString(R.string.chatPagesBackToChatDescription, it) }
+        chatPageBack.setOnClickListener(onBack?.let { { _: View -> it() } })
+        applyChatPageBack()
+    }
+
+    // Renders set the Duck.ai header's visibility, so it is hidden with alpha that they leave alone.
+    private fun applyChatPageBack() {
+        val showing = chatPageBackLabel != null
+        chatPageBack.isVisible = showing
+        val headerAlpha = if (showing) 0f else 1f
+        listOf(duckAIHeader, duckAISidebar, duckAiBack).forEach { it.alpha = headerAlpha }
+    }
+
     override fun setLogoClickListener(logoClickListener: LogoClickListener) {
         omnibarLogoClickedListener = logoClickListener
     }
@@ -602,6 +622,7 @@ class OmnibarLayout @JvmOverloads constructor(
         }
 
         duckAIHeader.isVisible = viewState.showDuckAIHeader
+        applyChatPageBack()
 
         leadingIconContainer.isGone = viewState.showDuckAIHeader
         omnibarTextInput.isGone = viewState.showDuckAIHeader
@@ -858,6 +879,7 @@ class OmnibarLayout @JvmOverloads constructor(
         previousTransitionState = newTransitionState
 
         applyEnabledState(viewState)
+        applyChatPageBack()
     }
 
     private fun renderBrowserMode(viewState: ViewState) {
