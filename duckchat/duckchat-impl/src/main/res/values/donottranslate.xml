@@ -40,6 +40,13 @@
     <string name="duckAiResponseReadyNotificationTitle">Duck.ai responded</string>
     <string name="duckAiResponseReadyNotificationChannelName">Duck.ai responses</string>
 
+    <!-- Card above the Duck.ai input offering notifications when a response is ready -->
+    <string name="duckAiResponseReadyOptInCardTitle">Get notified when your response is ready</string>
+    <string name="duckAiResponseReadyOptInCardMessage">Details stay hidden on your lock screen.</string>
+    <string name="duckAiResponseReadyOptInCardAllow">Allow</string>
+    <string name="duckAiResponseReadyOptInCardDontAllow">Don’t Allow</string>
+    <string name="duckAiResponseReadyOptInCardConfirmation">Duck.ai notifications are turned on</string>
+
     <!-- Duck.ai client tool permission prompt -->
     <string name="duckAiClientToolPromptAllowInChat">Allow in This Chat</string>
     <string name="duckAiClientToolPromptDontAllow">Don’t Allow</string>

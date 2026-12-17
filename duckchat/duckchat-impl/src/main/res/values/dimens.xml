@@ -42,4 +42,6 @@
     <dimen name="chipStrokeWidth">1dp</dimen>
     <dimen name="chipImageCornerRadius">6dp</dimen>
     <dimen name="duckAiBrowserToolsPermissionsListMaxHeight">360dp</dimen>
+    <dimen name="responseReadyOptInCardSideInset">14dp</dimen>
+    <dimen name="responseReadyOptInCardElevation">4dp</dimen>
 </resources>

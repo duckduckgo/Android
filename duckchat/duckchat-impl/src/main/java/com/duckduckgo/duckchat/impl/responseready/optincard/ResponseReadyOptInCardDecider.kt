@@ -25,6 +25,7 @@ import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiPendingResponseTracker
 import com.duckduckgo.duckchat.impl.pendingresponse.OnScreenResponse
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State
@@ -65,12 +66,12 @@ interface ResponseReadyOptInCardDecider {
     /** The setting was turned on from the card. Removes the card from every tab. */
     fun recordAllowed()
 
-    enum class RefusalReason {
+    enum class RefusalReason(val pixelValue: String) {
         /** "Don't Allow" was tapped. */
-        DONT_ALLOW,
+        DONT_ALLOW("dont_allow"),
 
         /** "Allow" was tapped, and the setting was still off when the permission flow ended. */
-        ALLOW_DENIED,
+        ALLOW_DENIED("allow_denied"),
     }
 }
 
@@ -84,6 +85,7 @@ class ResponseReadyOptInCardDeciderImpl @Inject constructor(
     private val duckChatFeatureRepository: DuckChatFeatureRepository,
     private val scheduleStore: OptInCardScheduleStore,
     private val currentTimeProvider: CurrentTimeProvider,
+    private val pixels: DuckChatPixels,
     private val dispatchers: DispatcherProvider,
     @AppCoroutineScope appCoroutineScope: CoroutineScope,
 ) : ResponseReadyOptInCardDecider, MainProcessLifecycleObserver {
@@ -163,6 +165,7 @@ class ResponseReadyOptInCardDeciderImpl @Inject constructor(
         }
         if (shows) {
             tabsWithCard.update { it + response.tabId }
+            pixels.reportResponseReadyOptInCardShown()
             log { "shown" }
         } else {
             log { if (tabHasCard) "counted (tab already has the card)" else "counted (schedule doesn't allow a show yet)" }

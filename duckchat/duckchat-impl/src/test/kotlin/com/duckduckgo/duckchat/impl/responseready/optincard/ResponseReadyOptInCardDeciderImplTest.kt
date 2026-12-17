@@ -26,6 +26,7 @@ import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiPendingResponseTracker
 import com.duckduckgo.duckchat.impl.pendingresponse.OnScreenResponse
+import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.repository.DuckChatFeatureRepository
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings
 import com.duckduckgo.duckchat.impl.responseready.ResponseReadyNotificationsUserSettings.State
@@ -45,6 +46,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.LocalDateTime
 import kotlin.time.Duration
@@ -65,6 +69,7 @@ class ResponseReadyOptInCardDeciderImplTest {
     private val everEnabled = MutableStateFlow(false)
     private val repository: DuckChatFeatureRepository = mock()
     private val preferences = InMemoryPreferencesDataStore()
+    private val pixels: DuckChatPixels = mock()
     private val scheduleStore = OptInCardScheduleStore(preferences)
     private val clock = object : CurrentTimeProvider {
         override fun elapsedRealtime(): Long = scheduler.currentTime
@@ -97,6 +102,7 @@ class ResponseReadyOptInCardDeciderImplTest {
             duckChatFeatureRepository = repository,
             scheduleStore = scheduleStore,
             currentTimeProvider = clock,
+            pixels = pixels,
             dispatchers = coroutineRule.testDispatcherProvider,
             appCoroutineScope = coroutineRule.testScope,
         )
@@ -287,6 +293,7 @@ class ResponseReadyOptInCardDeciderImplTest {
 
         assertEquals(emptySet<String>(), cardTabs)
         assertEquals(OptInCardSchedule(), storedSchedule())
+        verify(pixels, never()).reportResponseReadyOptInCardShown()
     }
 
     @Test
@@ -447,6 +454,35 @@ class ResponseReadyOptInCardDeciderImplTest {
 
         assertEquals(emptySet<String>(), cardTabs)
         assertEquals(beforeAllow, storedSchedule())
+    }
+
+    // --- Shown pixel ---
+
+    @Test
+    fun `when the card shows in two tabs then the shown pixel fires once for each show`() {
+        longResponse(tabId = "t1")
+        longResponse(tabId = "t2")
+
+        verify(pixels, times(2)).reportResponseReadyOptInCardShown()
+    }
+
+    @Test
+    fun `when a qualifying response only counts or the user comes back to it then the shown pixel does not fire again`() {
+        val response = generating(tool = Tool.IMAGE_GENERATION)
+        onScreen(null)
+        onScreen(response)
+        longResponse(chatId = "B")
+
+        verify(pixels, times(1)).reportResponseReadyOptInCardShown()
+    }
+
+    @Test
+    fun `when the schedule doesn't allow a show then the shown pixel doesn't fire`() {
+        storeSchedule(OptInCardSchedule(shownCount = 4, cooldownStartedAt = START))
+
+        longResponse()
+
+        verify(pixels, never()).reportResponseReadyOptInCardShown()
     }
 
     // --- Visibility of tabs with the card ---
