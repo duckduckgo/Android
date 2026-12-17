@@ -17,13 +17,32 @@
 package com.duckduckgo.duckchat.impl.pendingresponse
 
 import com.duckduckgo.browsermode.api.BrowserMode
+import com.duckduckgo.duckchat.impl.models.Tool
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Tracks which Duck.ai responses are still generating and whether the user is looking at them, awaits the ones the user left,
  * and keeps the app alive while any of them is generating or awaited. Tracking is in memory only, so it ends with the process.
  */
 interface DuckAiPendingResponseTracker {
-    fun onNativePromptSubmitted(tabId: String, browserMode: BrowserMode)
+    /** The tracked response whose chat is on screen with the app open, generating or done, or null. Always null while nothing is tracked. */
+    val onScreenResponse: StateFlow<OnScreenResponse?>
+
+    fun onNativePromptSubmitted(tabId: String, browserMode: BrowserMode, selectedTool: Tool?)
     fun onResponseState(tabId: String, status: String, browserMode: BrowserMode)
     fun onStopTapped(tabId: String)
 }
+
+/**
+ * A snapshot of the response on screen. [id] is unique per response for the life of the process, so the same response keeps it
+ * when its chat gets an ID, and a new prompt in the same chat gets a new one.
+ */
+data class OnScreenResponse(
+    val id: Long,
+    val tabId: String,
+    val chatId: String?,
+    val browserMode: BrowserMode,
+    val isImageGeneration: Boolean,
+    val canNotify: Boolean,
+    val done: Boolean,
+)

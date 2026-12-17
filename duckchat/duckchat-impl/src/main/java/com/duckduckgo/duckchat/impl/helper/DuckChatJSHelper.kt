@@ -55,6 +55,7 @@ import com.duckduckgo.duckchat.impl.feature.maxHistoryCount
 import com.duckduckgo.duckchat.impl.feature.recentDaysCutoff
 import com.duckduckgo.duckchat.impl.messaging.sync.isSyncable
 import com.duckduckgo.duckchat.impl.models.AIChatAttachmentUsage
+import com.duckduckgo.duckchat.impl.models.Tool
 import com.duckduckgo.duckchat.impl.nativeinput.ChatStateStore
 import com.duckduckgo.duckchat.impl.nativeinput.NewChatHintsUsage
 import com.duckduckgo.duckchat.impl.pendingresponse.DuckAiPendingResponseTracker
@@ -744,7 +745,7 @@ class RealDuckChatJSHelper @Inject constructor(
         val pending = pendingNativePromptStore.consume()
         if (pending != null && mode == Mode.FULL && tabId.isNotEmpty()) {
             responseWaitWideEvent.onNativePromptSubmitted(tabId, browserMode, pending.reasoningEffort, pending.selectedTool)
-            pendingResponseTracker.onNativePromptSubmitted(tabId, browserMode)
+            pendingResponseTracker.onNativePromptSubmitted(tabId, browserMode, pending.selectedTool?.let { Tool.from(it) })
         }
         val jsonPayload = JSONObject().apply {
             put(PLATFORM, ANDROID)
