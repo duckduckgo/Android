@@ -1203,6 +1203,30 @@ class BrowserTabViewModelTest {
         verify(pdfPageContextRegistry).hide("abc")
     }
 
+    @Test
+    fun whenClearedAfterLoadDataThenTheChatPageIsGone() {
+        testee.onCleared()
+
+        verify(mockDuckChatJSHelper).onChatPageGone("abc", contextual = false)
+    }
+
+    @Test
+    fun whenLocalModelEventArrivesForTheTabThenItIsSentToThePage() = runTest {
+        val event = SubscriptionEventData(
+            featureName = "aiChat",
+            subscriptionName = "submitAIChatLocalRunChunk",
+            params = JSONObject().put("requestId", "r1"),
+        )
+        whenever(mockDuckChatJSHelper.localModelEvents("abc", contextual = false)).thenReturn(flowOf(event))
+        resetChannels()
+        initialiseViewModel(loadData = true)
+
+        testee.subscriptionEventDataFlow.test {
+            assertEquals(event, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun resetChannels() {
         whenever(mockDismissedCtaDao.dismissedCtas()).thenReturn(flowOf(emptyList()))
         whenever(mockSavedSitesRepository.getFavorites()).thenReturn(flowOf(emptyList()))

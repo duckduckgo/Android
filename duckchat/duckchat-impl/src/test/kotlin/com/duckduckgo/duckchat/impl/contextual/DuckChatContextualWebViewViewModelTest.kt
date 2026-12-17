@@ -1053,6 +1053,21 @@ class DuckChatContextualWebViewViewModelTest {
     }
 
     @Test
+    fun `when a local model event arrives for the sheet's tab then it is sent to the web app`() = runTest {
+        val event = SubscriptionEventData(RealDuckChatJSHelper.DUCK_CHAT_FEATURE_NAME, "submitAIChatLocalRunChunk", JSONObject())
+        val sheetEvents = MutableSharedFlow<SubscriptionEventData>()
+        whenever(duckChatJSHelper.localModelEvents("tab-1", contextual = true)).thenReturn(sheetEvents)
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onSheetOpened("tab-1")
+            coroutineRule.testScope.testScheduler.runCurrent()
+            sheetEvents.emit(event)
+
+            assertEquals(event, expectMostRecentItem())
+        }
+    }
+
+    @Test
     fun `ask about page without a readable page shows the error after the timeout`() = runTest {
         testee.onSheetOpened("tab-1")
 

@@ -80,6 +80,8 @@ import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.js.messaging.api.JsCallbackData
 import com.duckduckgo.js.messaging.api.SubscriptionEventData
 import com.duckduckgo.localmodels.api.LocalModel
+import com.duckduckgo.localmodels.api.LocalModelError
+import com.duckduckgo.localmodels.api.LocalModelRunEvent
 import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModelTask
 import com.duckduckgo.localmodels.api.LocalModels
@@ -180,6 +182,16 @@ class RealDuckChatJSHelperTest {
         on { state } doReturn MutableStateFlow(LocalModelState.Ready(LocalModel("gemini-nano", "Gemini Nano"), setOf(LocalModelTask.SUMMARIZE)))
     }
 
+    private val localModelJsBridge by lazy {
+        LocalModelJsBridge(
+            localModels = localModels,
+            duckChatFeature = mockDuckChatFeature,
+            dataStore = mockDataStore,
+            appCoroutineScope = coroutineRule.testScope,
+            dispatcherProvider = coroutineRule.testDispatcherProvider,
+        )
+    }
+
     private val fakeClientTool = FakeClientTool(name = "listOpenTabs", enabled = false)
     private val allowingPermissionGate: ClientToolPermissionGate = mock {
         onBlocking { decide(any(), any(), anyOrNull()) } doReturn ClientToolPermissionDecision.Allowed(ClientToolPermissionPath.AUTO)
@@ -228,13 +240,7 @@ class RealDuckChatJSHelperTest {
         clientToolsExecutor = clientToolsExecutor,
         userDefaultModelSetting = UserDefaultModelRepository(lazy { mock() }, mockDuckChatFeature),
         openChatRequestStore = openChatRequestStore,
-        localModelJsBridge = LocalModelJsBridge(
-            localModels = localModels,
-            duckChatFeature = mockDuckChatFeature,
-            dataStore = mockDataStore,
-            appCoroutineScope = coroutineRule.testScope,
-            dispatcherProvider = coroutineRule.testDispatcherProvider,
-        ),
+        localModelJsBridge = localModelJsBridge,
     )
 
     init {
@@ -614,6 +620,73 @@ class RealDuckChatJSHelperTest {
         val result = testee.processJsCallbackMessage("aiChat", "cancelAIChatLocalRun", "", JSONObject().put("requestId", "r1"), tabId = "tab-1")
 
         assertNull(result)
+    }
+
+    @Test
+    fun whenRequestAIChatLocalModelAccessWhileReadyAndOptedInThenItRepliesAllowed() = runTest {
+        mockDuckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(mockDataStore.isOnDeviceAiEnabled()).thenReturn(true)
+
+        val result = testee.processJsCallbackMessage("aiChat", "requestAIChatLocalModelAccess", "1", JSONObject(), tabId = "tab-1")
+
+        assertEquals("allowed", result!!.params.getString("result"))
+    }
+
+    @Test
+    fun whenRequestAIChatLocalModelAccessInAFireTabThenItRepliesUnavailable() = runTest {
+        mockDuckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(mockDataStore.isOnDeviceAiEnabled()).thenReturn(true)
+
+        val result = testee.processJsCallbackMessage(
+            "aiChat",
+            "requestAIChatLocalModelAccess",
+            "1",
+            JSONObject(),
+            tabId = "tab-1",
+            browserMode = BrowserMode.FIRE,
+        )
+
+        assertEquals("unavailable", result!!.params.getJSONObject("error").getString("message"))
+    }
+
+    @Test
+    fun whenTheSheetRequestsAccessThenThePromptIsTheSheetsAndLeavingThePageDeclinesIt() = runTest {
+        mockDuckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(mockDataStore.isOnDeviceAiEnabled()).thenReturn(false)
+        whenever(mockDataStore.onDeviceAiPromptDismissedCount()).thenReturn(0)
+        val sheetPrompts = mutableListOf<LocalModelJsBridge.AccessPrompt?>()
+        val tabPrompts = mutableListOf<LocalModelJsBridge.AccessPrompt?>()
+        coroutineRule.testScope.launch { localModelJsBridge.accessPrompt("tab-1", contextual = true).collect { sheetPrompts += it } }
+        coroutineRule.testScope.launch { localModelJsBridge.accessPrompt("tab-1", contextual = false).collect { tabPrompts += it } }
+
+        val reply = coroutineRule.testScope.async {
+            testee.processJsCallbackMessage("aiChat", "requestAIChatLocalModelAccess", "1", JSONObject(), mode = Mode.CONTEXTUAL, tabId = "tab-1")
+        }
+        coroutineRule.testScope.runCurrent()
+        assertNotNull(sheetPrompts.last())
+        assertTrue(tabPrompts.all { it == null })
+
+        testee.onChatPageGone("tab-1", contextual = true)
+
+        assertEquals("declined", reply.await()!!.params.getString("result"))
+    }
+
+    @Test
+    fun whenLocalModelEventsAreObservedThenTheyComeFromTheBridgeForThatPage() = runTest {
+        mockDuckChatFeature.localModels().setRawStoredState(Toggle.State(enable = true))
+        whenever(mockDataStore.observeOnDeviceAiEnabled()).thenReturn(flowOf(true))
+        whenever(mockDataStore.isOnDeviceAiEnabled()).thenReturn(true)
+        whenever(localModels.run(any())).thenReturn(flowOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE)))
+        val events = mutableListOf<SubscriptionEventData>()
+        coroutineRule.testScope.launch { testee.localModelEvents("tab-1", contextual = false).collect { events += it } }
+        coroutineRule.testScope.launch { testee.localModelEvents("tab-1", contextual = true).collect { error("wrong page") } }
+
+        val params = JSONObject().put("requestId", "r1").put("task", "summarize").put("instruction", "i").put("content", "c")
+        testee.processJsCallbackMessage("aiChat", "startAIChatLocalRun", "1", params, tabId = "tab-1")
+        coroutineRule.testScope.runCurrent()
+
+        assertEquals("submitAIChatLocalRunChunk", events.single().subscriptionName)
+        assertEquals("r1", events.single().params.getString("requestId"))
     }
 
     @Test

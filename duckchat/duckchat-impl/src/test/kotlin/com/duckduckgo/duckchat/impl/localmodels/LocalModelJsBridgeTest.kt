@@ -509,12 +509,25 @@ class LocalModelJsBridgeTest {
         assertEquals(0, dismissCount)
     }
 
-    private fun requestAccess(): Deferred<String> =
-        coroutineRule.testScope.async { bridge.requestAccess(TAB, contextual = false, BrowserMode.REGULAR).getString("result") }
+    @Test
+    fun whenTheSheetRequestsAccessThenOnlyTheSheetSeesThePrompt() = runTest {
+        optedIn.value = false
+        val tabPrompts = collectPrompts(contextual = false)
+        val sheetPrompts = collectPrompts(contextual = true)
 
-    private fun collectPrompts(): List<LocalModelJsBridge.AccessPrompt> {
+        val reply = requestAccess(contextual = true)
+        sheetPrompts.single().answer(install = true)
+
+        assertTrue(tabPrompts.isEmpty())
+        assertEquals("installing", reply.await())
+    }
+
+    private fun requestAccess(contextual: Boolean = false): Deferred<String> =
+        coroutineRule.testScope.async { bridge.requestAccess(TAB, contextual, BrowserMode.REGULAR).getString("result") }
+
+    private fun collectPrompts(contextual: Boolean = false): List<LocalModelJsBridge.AccessPrompt> {
         val prompts = mutableListOf<LocalModelJsBridge.AccessPrompt>()
-        coroutineRule.testScope.launch { bridge.accessPrompt(TAB, contextual = false).collect { it?.let(prompts::add) } }
+        coroutineRule.testScope.launch { bridge.accessPrompt(TAB, contextual).collect { it?.let(prompts::add) } }
         return prompts
     }
 

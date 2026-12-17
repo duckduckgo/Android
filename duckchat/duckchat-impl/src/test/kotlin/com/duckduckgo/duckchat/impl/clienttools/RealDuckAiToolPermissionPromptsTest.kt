@@ -44,8 +44,10 @@ class RealDuckAiToolPermissionPromptsTest {
         whenever(it.flowSelectedTab).thenReturn(selectedTab)
     }
     private val accessPrompt = MutableStateFlow<LocalModelJsBridge.AccessPrompt?>(null)
+    private val sheetAccessPrompt = MutableStateFlow<LocalModelJsBridge.AccessPrompt?>(null)
     private val localModelJsBridge: LocalModelJsBridge = mock {
         on { accessPrompt("tab-1", false) } doReturn accessPrompt
+        on { accessPrompt("tab-1", true) } doReturn sheetAccessPrompt
     }
     private val testee = RealDuckAiToolPermissionPrompts(
         prompt = prompt,
@@ -162,6 +164,32 @@ class RealDuckAiToolPermissionPromptsTest {
             selectedTab.value = TabEntity(tabId = "tab-1", position = 0)
 
             assertSame(open, awaitItem())
+        }
+    }
+
+    @Test
+    fun whenSheetMovesToTheLocalModelAccessPromptsTabThenItIsShown() = runTest {
+        val sheetTabId = MutableStateFlow("")
+        val open = LocalModelJsBridge.AccessPrompt("tab-1", contextual = true, CompletableDeferred())
+        sheetAccessPrompt.value = open
+
+        testee.localModelAccessPrompts(sheetTabId, contextual = true).test {
+            assertNull(awaitItem())
+
+            sheetTabId.value = "tab-1"
+
+            assertSame(open, awaitItem())
+        }
+    }
+
+    @Test
+    fun whenLocalModelAccessPromptBelongsToTheSheetThenTheTabDoesNotShowIt() = runTest {
+        testee.localModelAccessPrompts(flowOf("tab-1"), contextual = false).test {
+            assertNull(awaitItem())
+
+            sheetAccessPrompt.value = LocalModelJsBridge.AccessPrompt("tab-1", contextual = true, CompletableDeferred())
+
+            expectNoEvents()
         }
     }
 
