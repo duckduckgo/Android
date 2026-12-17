@@ -23,6 +23,7 @@ import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.appbuildconfig.api.AppBuildConfig
 import com.duckduckgo.appbuildconfig.api.BuildFlavor
 import com.duckduckgo.browser.api.WebViewVersionProvider
+import com.duckduckgo.browser.api.WebViewVersionProvider.Companion.WEBVIEW_UNKNOWN_VERSION
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.customtabs.api.CustomTabDetector
@@ -272,13 +273,49 @@ class NativeCrashInitTest {
     }
 
     @Test
-    fun `a failing lookup in onCrash does not throw`() {
+    fun `onCrash still enqueues the pixel with an unknown package when the package lookup fails`() {
         whenever(mockWebViewVersionProvider.getPackageName()).thenThrow(RuntimeException("no WebView"))
         val onCrash = captureOnCrash()
         onCrash?.invoke()
         coroutineRule.testScope.advanceUntilIdle()
 
-        verify(mockPixel, never()).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any(), any(), any())
+        verify(mockPixel).enqueueFire(
+            eq(APPLICATION_CRASH_NATIVE),
+            eq(
+                mapOf(
+                    "v" to "1.0.0-PLAY",
+                    "pn" to "com.example",
+                    "customTab" to "false",
+                    "webViewPackage" to WEBVIEW_UNKNOWN_VERSION,
+                    "webViewVersion" to "120",
+                ),
+            ),
+            any(),
+            any(),
+        )
+    }
+
+    @Test
+    fun `onCrash still enqueues the pixel with an unknown version when the version lookup fails`() {
+        whenever(mockWebViewVersionProvider.getMajorVersion()).thenThrow(RuntimeException("no WebView"))
+        val onCrash = captureOnCrash()
+        onCrash?.invoke()
+        coroutineRule.testScope.advanceUntilIdle()
+
+        verify(mockPixel).enqueueFire(
+            eq(APPLICATION_CRASH_NATIVE),
+            eq(
+                mapOf(
+                    "v" to "1.0.0-PLAY",
+                    "pn" to "com.example",
+                    "customTab" to "false",
+                    "webViewPackage" to "com.google.android.webview",
+                    "webViewVersion" to WEBVIEW_UNKNOWN_VERSION,
+                ),
+            ),
+            any(),
+            any(),
+        )
     }
 
     @Test
