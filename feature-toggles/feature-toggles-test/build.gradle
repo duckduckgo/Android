@@ -23,6 +23,7 @@ apply from: "$rootProject.projectDir/code-formatting.gradle"
 
 dependencies {
     api project(':feature-toggles-api')
+
     implementation project(':feature-toggles-internal-api')
     implementation KotlinX.coroutines.core
 }

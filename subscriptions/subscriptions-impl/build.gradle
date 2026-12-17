@@ -49,7 +49,6 @@ dependencies {
     implementation project(':feature-toggles-api')
     implementation project(':feature-toggles-internal-api')
     implementation project(path: ':feedback-api')
-    implementation project(path: ':internal-features-api')
     implementation project(path: ':js-messaging-api')
     implementation project(path: ':navigation-api')
     implementation project(path: ':network-protection-api')

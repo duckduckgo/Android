@@ -58,7 +58,6 @@ dependencies {
     implementation KotlinX.coroutines.android
 
     testImplementation project(path: ':common-test')
-    testImplementation project(':feature-toggles-test')
     testImplementation "androidx.test.ext:junit-ktx:_"
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.archCore.testing

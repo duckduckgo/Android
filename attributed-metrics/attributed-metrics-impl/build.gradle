@@ -46,7 +46,6 @@ dependencies {
     implementation Square.okHttp3.okHttp
 
     testImplementation project(path: ':common-test')
-    testImplementation project(':data-store-test')
     testImplementation project(':feature-toggles-test')
     testImplementation "androidx.lifecycle:lifecycle-runtime-testing:_"
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"

@@ -30,15 +30,12 @@ dependencies {
     api project(':duckchat-api')
     api project(':js-messaging-api')
 
-    implementation project(':app-build-config-api')
-    implementation project(path: ':codegen-annotations')
     implementation project(':di')
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.lifecycle.runtime.ktx
     implementation AndroidX.room.runtime
 
     testImplementation project(path: ':common-test')
-    testImplementation project(path: ':data-store-test')
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation AndroidX.archCore.testing
     testImplementation AndroidX.room.testing

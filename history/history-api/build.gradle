@@ -25,7 +25,6 @@ android {
 }
 
 dependencies {
-    implementation project(':navigation-api')
     implementation AndroidX.appCompat
     implementation KotlinX.coroutines.core
 }

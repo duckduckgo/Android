@@ -76,7 +76,6 @@ dependencies {
     implementation project(path: ':di')
     implementation project(':experiments-api')
     implementation project(':feature-toggles-internal-api')
-    implementation project(':internal-features-api')
     implementation project(':privacy-config-api')
     implementation "androidx.core:core-ktx:_"
     implementation "androidx.datastore:datastore-preferences:_"
@@ -94,7 +93,6 @@ dependencies {
     implementation Testing.junit4
 
     testImplementation project(path: ':common-test')
-    testImplementation project(':feature-toggles-test')
     testImplementation "androidx.compose.ui:ui-test-junit4"
     testImplementation "androidx.compose.ui:ui-test-manifest"
     testImplementation 'app.cash.turbine:turbine:_'

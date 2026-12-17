@@ -40,7 +40,6 @@ android {
 dependencies {
     implementation project(':anrs-api')
     implementation project(':app-build-config-api')
-    implementation project(':app-store')
     implementation project(':app-tracking-api')
     implementation project(':browser-api')
     implementation project(':codegen-annotations')

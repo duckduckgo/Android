@@ -24,12 +24,10 @@ apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 dependencies {
     api project(':common-utils')
     api project(':data-store-api')
-    implementation project(':vpn-api')
     implementation AndroidX.core.ktx
     implementation AndroidX.room.runtime
     implementation Square.retrofit2.converter.moshi
 
-    testImplementation project(path: ':common-test')
     testImplementation "org.mockito.kotlin:mockito-kotlin:_"
     testImplementation Testing.junit4
 

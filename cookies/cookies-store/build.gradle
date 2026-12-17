@@ -25,7 +25,6 @@ dependencies {
     api project(path: ':common-utils')
     api project(path: ':cookies-api')
     api project(path: ':feature-toggles-api')
-    implementation project(path: ':privacy-config-api')
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.core.ktx
     implementation AndroidX.room.runtime
