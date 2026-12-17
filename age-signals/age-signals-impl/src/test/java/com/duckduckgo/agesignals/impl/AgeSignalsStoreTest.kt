@@ -140,7 +140,14 @@ class AgeSignalsStoreTest {
 
     @Test
     fun whenEveryOutcomeIsRecordedThenItReadsBackUnchanged() = runTest {
-        listOf(NotApplicable, AgeSignalsOutcome.NotShared, VerificationRequired, Shared, UnknownStatus).forEach { outcome ->
+        listOf(
+            NotApplicable,
+            AgeSignalsOutcome.NotShared,
+            VerificationRequired,
+            Shared,
+            UnknownStatus,
+            AgeSignalsOutcome.NoSignal,
+        ).forEach { outcome ->
             store.record(outcome)
             assertEquals(outcome, store.lastOutcome()?.outcome)
         }

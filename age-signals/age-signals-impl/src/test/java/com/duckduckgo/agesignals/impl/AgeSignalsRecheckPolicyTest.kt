@@ -49,7 +49,7 @@ class AgeSignalsRecheckPolicyTest {
 
     @Test
     fun whenAnOutcomeThatRetriesEveryLaunchIsStoredThenTheCheckRuns() {
-        listOf(VerificationRequired, UnknownStatus).forEach { outcome ->
+        listOf(VerificationRequired, UnknownStatus, AgeSignalsOutcome.NoSignal).forEach { outcome ->
             assertTrue("$outcome", AgeSignalsRecheckPolicy.shouldCheck(LastOutcome(outcome, NOW), null, NOW))
         }
     }

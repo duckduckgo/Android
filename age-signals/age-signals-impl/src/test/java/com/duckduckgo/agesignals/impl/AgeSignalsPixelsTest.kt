@@ -47,7 +47,7 @@ class AgeSignalsPixelsTest {
 
     @Test
     fun whenPlayGivesAUsableAnswerThenTheCheckPixelSaysSuccessWithoutAnErrorCode() {
-        listOf(NotApplicable, NotShared, VerificationRequired, Shared).forEach { outcome ->
+        listOf(NotApplicable, NotShared, VerificationRequired, Shared, AgeSignalsOutcome.NoSignal).forEach { outcome ->
             clearInvocations(pixel)
 
             pixels.fireCheck(outcome)

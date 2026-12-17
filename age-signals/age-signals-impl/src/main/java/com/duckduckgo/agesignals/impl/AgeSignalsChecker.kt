@@ -19,8 +19,10 @@ package com.duckduckgo.agesignals.impl
 import android.app.Activity
 import android.content.Context
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NoSignal
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotApplicable
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.google.android.gms.tasks.Task
 import com.google.android.play.agesignals.AgeSignalsAccessRequest
@@ -35,6 +37,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import logcat.LogPriority.VERBOSE
 import logcat.logcat
@@ -55,18 +58,25 @@ interface AgeSignalsChecker {
 class RealAgeSignalsChecker internal constructor(
     private val createManager: () -> AgeSignalsManager,
     private val store: AgeSignalsStore,
+    private val isAccessRequestEnabled: suspend () -> Boolean,
 ) : AgeSignalsChecker {
 
     @Inject
     constructor(
         context: Context,
         store: AgeSignalsStore,
-    ) : this({ AgeSignalsManagerFactory.create(context) }, store)
+        feature: AgeSignalsFeature,
+        dispatchers: DispatcherProvider,
+    ) : this(
+        { AgeSignalsManagerFactory.create(context) },
+        store,
+        { withContext(dispatchers.io()) { feature.requestAccess().isEnabled() } },
+    )
 
     private val mutex = Mutex()
 
     override suspend fun check(currentActivity: () -> Activity?): AgeSignalsOutcome = mutex.withLock {
-        val outcome = AgeSignalsFlow.run(createManager(), currentActivity)
+        val outcome = AgeSignalsFlow.run(createManager(), isAccessRequestEnabled(), currentActivity)
         logcat(VERBOSE) { "Age signals outcome: $outcome" }
         store.record(outcome)
         outcome
@@ -79,23 +89,32 @@ object AgeSignalsFlow {
      * [currentActivity] gives no live Activity to request access with, the run fails with [AgeSignalsError.ACTIVITY_GONE].
      * Each Play call fails with a timeout after 60 seconds, except the access request, which waits for as long as the user
      * takes to answer Play's consent screen.
+     *
+     * The signals check counts as [Shared] only when its result carries a signal, and as [NoSignal], which retries, when it is empty.
+     * Without [requestAccess], the access step is skipped and the signals check runs directly.
      */
-    suspend fun run(manager: AgeSignalsManager, currentActivity: () -> Activity?): AgeSignalsOutcome {
+    suspend fun run(
+        manager: AgeSignalsManager,
+        requestAccess: Boolean = true,
+        currentActivity: () -> Activity?,
+    ): AgeSignalsOutcome {
         var step = Step.APPLICABLE_FEATURES
         return try {
             val features = manager.getApplicableAgeFeatures(ApplicableAgeFeaturesRequest.builder().build()).awaitOrTimeout()
             if (!AgeSignalsParser.isSharingMandatory(features)) return NotApplicable
 
-            step = Step.REQUEST_ACCESS
-            val activity = currentActivity()?.takeUnless { it.isFinishing || it.isDestroyed }
-                ?: return Failed(step, AgeSignalsError.ACTIVITY_GONE)
-            val accessRequest = AgeSignalsAccessRequest.builder().setActivity(activity).build()
-            val access = AgeSignalsParser.parseAccess(manager.requestAgeSignalsAccess(accessRequest).await())
-            if (access != Shared) return access
+            if (requestAccess) {
+                step = Step.REQUEST_ACCESS
+                val activity = currentActivity()?.takeUnless { it.isFinishing || it.isDestroyed }
+                    ?: return Failed(step, AgeSignalsError.ACTIVITY_GONE)
+                val accessRequest = AgeSignalsAccessRequest.builder().setActivity(activity).build()
+                val access = AgeSignalsParser.parseAccess(manager.requestAgeSignalsAccess(accessRequest).await())
+                if (access != Shared) return access
+            }
 
             step = Step.CHECK_SIGNALS
-            manager.checkAgeSignals(AgeSignalsRequest.builder().build()).awaitOrTimeout()
-            Shared
+            val signals = manager.checkAgeSignals(AgeSignalsRequest.builder().build()).awaitOrTimeout()
+            if (AgeSignalsParser.hasSignal(signals)) Shared else NoSignal
         } catch (e: AgeSignalsException) {
             AgeSignalsParser.parseFailure(step, e)
         } catch (e: TimeoutCancellationException) {
