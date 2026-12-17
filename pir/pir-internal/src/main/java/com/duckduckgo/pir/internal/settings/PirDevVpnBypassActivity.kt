@@ -101,6 +101,8 @@ class PirDevVpnBypassActivity : AppCompatActivity() {
         button("Unbind (back to default/VPN)") { unbind() }
         button("Check IP + DNS (Kotlin, HttpURLConnection)") { checkIpFromKotlin() }
         button("Load IP in NEW WebView") { loadIpInNewWebView() }
+        button("UDP STUN check (process / VPN socket / underlying socket)") { stunChecks() }
+        button("Load Cloudflare trace x$TRACE_LOADS in NEW WebView") { loadTraceInNewWebView() }
         button("Clear log") { logView.text = "" }
 
         webViewContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -212,6 +214,98 @@ class PirDevVpnBypassActivity : AppCompatActivity() {
         webView?.loadUrl("https://$IP_HOST/?cb=${System.nanoTime()}")
     }
 
+    /**
+     * Tells apart two explanations for QUIC leaking into the VPN after bindProcessToNetwork():
+     *  - "process": plain UDP socket, relies on the process binding only. Real IP => the OS honours the bind for UDP.
+     *  - "vpn-socket": UDP socket explicitly bound to the default (VPN) network, mimicking what Chromium does for QUIC
+     *    when it pins sockets to the default network. VPN IP => an explicit per-socket bind overrides the process bind.
+     *  - "underlying-socket": control, explicitly bound to Wi-Fi/cell. Should always be the real IP.
+     */
+    private fun stunChecks() {
+        val vpnNetwork = connectivityManager.activeNetwork
+            ?.takeIf { connectivityManager.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
+        val underlying = underlyingNetwork()
+        log("STUN: bound=${connectivityManager.boundNetworkForProcess} vpn=$vpnNetwork underlying=$underlying")
+        lifecycleScope.launch {
+            listOf("process" to null, "vpn-socket" to vpnNetwork, "underlying-socket" to underlying).forEach { (label, network) ->
+                if (label != "process" && network == null) {
+                    log("STUN[$label]: skipped, no such network")
+                    return@forEach
+                }
+                val result =
+                    withContext(
+                        Dispatchers.IO,
+                    ) { runCatching { stunMappedAddress(network) }.getOrElse { "ERROR ${it.javaClass.simpleName}: ${it.message}" } }
+                log("STUN[$label]: mapped=$result")
+            }
+        }
+    }
+
+    private fun stunMappedAddress(network: Network?): String {
+        val server = (network?.getAllByName(STUN_HOST) ?: InetAddress.getAllByName(STUN_HOST))
+            .first { it is java.net.Inet4Address }
+        java.net.DatagramSocket().use { socket ->
+            socket.soTimeout = 5_000
+            network?.bindSocket(socket)
+            val txId = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+            val request = java.nio.ByteBuffer.allocate(20)
+                .putShort(0x0001)
+                .putShort(0)
+                .putInt(STUN_MAGIC_COOKIE)
+                .put(txId)
+                .array()
+            socket.send(java.net.DatagramPacket(request, request.size, server, STUN_PORT))
+            val buf = ByteArray(512)
+            val response = java.net.DatagramPacket(buf, buf.size)
+            socket.receive(response)
+            return parseXorMappedAddress(java.nio.ByteBuffer.wrap(buf, 0, response.length)) ?: "unparsed (${response.length} bytes)"
+        }
+    }
+
+    private fun parseXorMappedAddress(bb: java.nio.ByteBuffer): String? {
+        bb.position(20)
+        while (bb.remaining() >= 4) {
+            val type = bb.short.toInt() and 0xFFFF
+            val len = bb.short.toInt() and 0xFFFF
+            val start = bb.position()
+            if (type == 0x0020 && len >= 8 && bb.get(start + 1).toInt() == 0x01) {
+                val port = (bb.getShort(start + 2).toInt() and 0xFFFF) xor (STUN_MAGIC_COOKIE ushr 16)
+                val ip = bb.getInt(start + 4) xor STUN_MAGIC_COOKIE
+                val bytes = java.nio.ByteBuffer.allocate(4).putInt(ip).array()
+                return "${InetAddress.getByAddress(bytes).hostAddress}:$port"
+            }
+            bb.position(start + ((len + 3) and 3.inv()))
+        }
+        return null
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun loadTraceInNewWebView() {
+        webView?.let {
+            webViewContainer.removeView(it)
+            it.destroy()
+        }
+        var load = 1
+        webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String?) {
+                    view.evaluateJavascript("document.body.innerText") { body ->
+                        val fields = body.replace("\\n", "\n").lines().filter { it.startsWith("ip=") || it.startsWith("http=") }
+                        log("TRACE $load: ${fields.joinToString(" ")}")
+                        if (load < TRACE_LOADS) {
+                            load++
+                            view.loadUrl("$TRACE_URL?cb=${System.nanoTime()}")
+                        }
+                    }
+                }
+            }
+            clearCache(true)
+        }
+        webViewContainer.addView(webView, LinearLayout.LayoutParams(MATCH_PARENT, 200))
+        webView?.loadUrl("$TRACE_URL?cb=${System.nanoTime()}")
+    }
+
     private fun log(message: String) {
         logcat(tag = LOG_TAG) { message }
         val ts = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
@@ -221,5 +315,10 @@ class PirDevVpnBypassActivity : AppCompatActivity() {
     companion object {
         private const val LOG_TAG = "PIR-VPN-PROTO"
         private const val IP_HOST = "api.ipify.org"
+        private const val STUN_HOST = "stun.l.google.com"
+        private const val STUN_PORT = 19302
+        private const val STUN_MAGIC_COOKIE = 0x2112A442
+        private const val TRACE_URL = "https://www.cloudflare.com/cdn-cgi/trace"
+        private const val TRACE_LOADS = 5
     }
 }
