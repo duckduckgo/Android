@@ -131,13 +131,13 @@ class BrowserAutoCompleteSuggestionsAdapterTest {
     }
 
     @Test
-    fun whenRecycledRowIsReusedForFewerRowsThenFullColourLogoSnapsIn() {
+    fun whenListReshownWithFewerRowsThenFullColourLogoSnapsIn() {
         adapter.setAskDuckAiHighlightEnabled(true)
         adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 6))
         val holder = adapter.onCreateViewHolder(parent, BrowserAutoCompleteSuggestionsAdapter.Type.DUCK_AI_PROMPT_TYPE)
         adapter.onBindViewHolder(holder, duckAiPosition())
-        adapter.updateData("", emptyList())
         adapter.onViewRecycled(holder)
+        adapter.onListShown()
 
         adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 4))
         adapter.onBindViewHolder(holder, duckAiPosition())
@@ -146,13 +146,13 @@ class BrowserAutoCompleteSuggestionsAdapterTest {
     }
 
     @Test
-    fun whenRecycledRowIsReusedForMoreRowsThenOneColourLogoSnapsIn() {
+    fun whenListReshownWithMoreRowsThenOneColourLogoSnapsIn() {
         adapter.setAskDuckAiHighlightEnabled(true)
         adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 4))
         val holder = adapter.onCreateViewHolder(parent, BrowserAutoCompleteSuggestionsAdapter.Type.DUCK_AI_PROMPT_TYPE)
         adapter.onBindViewHolder(holder, duckAiPosition())
-        adapter.updateData("", emptyList())
         adapter.onViewRecycled(holder)
+        adapter.onListShown()
 
         adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 6))
         adapter.onBindViewHolder(holder, duckAiPosition())

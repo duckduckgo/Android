@@ -63,13 +63,13 @@ class BrowserAutoCompleteSuggestionsAdapter(
             Type.DEFAULT_TYPE to DefaultSuggestionViewHolderFactory(omnibarType),
             Type.SWITCH_TO_TAB_TYPE to SwitchToTabSuggestionViewHolderFactory(),
             Type.DIVIDER_TYPE to DividerViewHolderFactory(),
-            Type.DUCK_AI_PROMPT_TYPE to DuckAIPromptSuggestionViewHolderFactory(::duckAiPromptRowStyle) { previousDuckAiRowStyle },
+            Type.DUCK_AI_PROMPT_TYPE to DuckAIPromptSuggestionViewHolderFactory(::duckAiPromptRowStyle) { listAppearance },
             Type.DEVICE_APP to DeviceAppSuggestionViewHolderFactory(),
         )
 
     private var phrase = ""
     private var isAskDuckAiHighlightEnabled = false
-    private var previousDuckAiRowStyle: DuckAiPromptRowStyle? = null
+    private var listAppearance = 0
     private var items: List<AutoCompleteItem> = emptyList()
 
     override fun onCreateViewHolder(
@@ -161,13 +161,21 @@ class BrowserAutoCompleteSuggestionsAdapter(
         }
     }
 
+    /**
+     * Call when the list becomes visible after being hidden, so rows show their final style instead of animating
+     * from what the previous appearance showed.
+     */
+    @UiThread
+    fun onListShown() {
+        listAppearance++
+    }
+
     @UiThread
     fun updateData(
         newPhrase: String,
         newSuggestions: List<AutoCompleteSuggestion>,
     ) {
         if (phrase == newPhrase && getSuggestions() == newSuggestions) return
-        previousDuckAiRowStyle = if (getSuggestions().any { it is AutoCompleteSuggestion.AutoCompleteDuckAIPrompt }) duckAiPromptRowStyle() else null
         phrase = newPhrase
         items = createItemsWithDividers(newSuggestions)
         notifyDataSetChanged()

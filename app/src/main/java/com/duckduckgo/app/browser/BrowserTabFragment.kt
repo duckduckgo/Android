@@ -6408,6 +6408,7 @@ class BrowserTabFragment :
                         }
                         binding.autoCompleteSuggestionsList.gone()
                     } else {
+                        if (!binding.autoCompleteSuggestionsList.isVisible) autoCompleteSuggestionsAdapter.onListShown()
                         binding.autoCompleteSuggestionsList.show()
                         autoCompleteSuggestionsAdapter.updateData(viewState.searchResults.query, viewState.searchResults.suggestions)
                         hideFocusedView()

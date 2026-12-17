@@ -257,7 +257,7 @@ class DividerViewHolderFactory : SuggestionViewHolderFactory {
 
 class DuckAIPromptSuggestionViewHolderFactory internal constructor(
     private val rowStyle: () -> DuckAiPromptRowStyle,
-    private val previousRowStyle: () -> DuckAiPromptRowStyle?,
+    private val listAppearance: () -> Int,
 ) : SuggestionViewHolderFactory {
     override fun onCreateViewHolder(parent: ViewGroup): AutoCompleteViewHolder {
         val inflater = LayoutInflater.from(parent.context)
@@ -277,7 +277,7 @@ class DuckAIPromptSuggestionViewHolderFactory internal constructor(
         viewHolder.bind(
             suggestion as AutoCompleteSuggestion.AutoCompleteDuckAIPrompt,
             rowStyle(),
-            previousRowStyle(),
+            listAppearance(),
             immediateSearchClickListener,
         )
     }
@@ -433,15 +433,20 @@ sealed class AutoCompleteViewHolder(
         val binding: ItemAutocompleteDuckaiSuggestionBinding,
     ) : AutoCompleteViewHolder(binding.root) {
         private var logoFade: Animator? = null
+        private var boundStyle: DuckAiPromptRowStyle? = null
+        private var boundListAppearance: Int? = null
 
         internal fun bind(
             item: AutoCompleteSuggestion.AutoCompleteDuckAIPrompt,
             style: DuckAiPromptRowStyle,
-            previousStyle: DuckAiPromptRowStyle?,
+            listAppearance: Int,
             itemClickListener: (AutoCompleteSuggestion) -> Unit,
         ) = with(binding) {
             logoFade?.cancel()
             logoFade = null
+            val previousStyle = boundStyle.takeIf { boundListAppearance == listAppearance }
+            boundStyle = style
+            boundListAppearance = listAppearance
             when (style) {
                 DuckAiPromptRowStyle.QUERY_FIRST -> {
                     duckAIIndicator.setImageResource(CommonR.drawable.ic_ai_chat_24)
@@ -490,7 +495,7 @@ sealed class AutoCompleteViewHolder(
             val logo = binding.duckAILogoFullColour
             val targetAlpha = if (fullColour) 1f else 0f
             val wasAskFirst = previousStyle == DuckAiPromptRowStyle.ASK_FIRST || previousStyle == DuckAiPromptRowStyle.ASK_FIRST_FULL_COLOUR_LOGO
-            // Fade only while the row stays on screen in the Ask Duck.ai layout; a fresh or restyled row snaps.
+            // Fade only while this row stays on screen in the Ask Duck.ai layout; a new, restyled or reshown row snaps.
             if (wasAskFirst && logo.alpha != targetAlpha) {
                 logoFade = ObjectAnimator.ofFloat(logo, View.ALPHA, targetAlpha).apply {
                     duration = LOGO_FADE_DURATION_MS
