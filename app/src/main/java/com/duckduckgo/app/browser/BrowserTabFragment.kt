@@ -1311,7 +1311,6 @@ class BrowserTabFragment :
         configureSwipeUpNewChat()
         configureAutoComplete()
         configureNewTab()
-        createBrowserMenu()
 
         configureNavigationBar()
         configureOmnibar()
@@ -1829,6 +1828,7 @@ class BrowserTabFragment :
         viewState: BrowserViewState,
         omnibarViewMode: Omnibar.ViewMode = omnibar.viewMode,
     ) {
+        val menu = bottomSheetMenu ?: return
         val currentSite = viewModel.siteLiveData.value
         val omnibarState = viewModel.omnibarViewState.value
         val serpLogoUrl = (omnibarState?.serpLogo as? SerpLogo.EasterEgg)?.logoUrl
@@ -1844,20 +1844,15 @@ class BrowserTabFragment :
             serpLogoUrl = serpLogoUrl,
         )
         logcat { "BrowserMenu: viewMode ${omnibar.viewMode} render browseMenuState $browseMenuState" }
-        bottomSheetMenu?.render(viewState = browseMenuState)
+        menu.render(viewState = browseMenuState)
     }
 
     private fun launchBrowserMenu(addExtraDelay: Boolean = false) {
-        val viewState = viewModel.browserViewState.value
-        if (bottomSheetMenu != null) {
-            recreateBrowserMenu()
-            viewState?.let {
-                renderBrowserMenu(viewState = viewState, omnibarViewMode = omnibar.viewMode)
-            }
-            launchBottomSheetMenu(addExtraDelay)
-        } else {
-            logcat { "Want to show browser menu without any view initialized" }
+        recreateBrowserMenu()
+        viewModel.browserViewState.value?.let { viewState ->
+            renderBrowserMenu(viewState = viewState, omnibarViewMode = omnibar.viewMode)
         }
+        launchBottomSheetMenu(addExtraDelay)
     }
 
     private fun createBottomSheetMenu() {
@@ -5570,7 +5565,7 @@ class BrowserTabFragment :
         val orientationChanged = lastOrientation != newConfig.orientation
         lastOrientation = newConfig.orientation
 
-        recreateBrowserMenu()
+        dismissBrowserMenu()
         viewModel.onConfigurationChanged(orientationChanged)
         if (orientationChanged) {
             renderer.reapplyBubbleForOrientation()
