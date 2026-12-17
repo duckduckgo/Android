@@ -68,6 +68,7 @@ import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.navigation.api.GlobalActivityStarter
 import com.duckduckgo.voice.api.VoiceSearchAvailability
 import com.google.android.material.card.MaterialCardView
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -75,6 +76,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -113,15 +115,18 @@ class RealNativeInputManagerTest {
     private val edgeToEdgeHandler = EdgeToEdgeHandler()
     private val duckAiChatStore: DuckAiChatStore = mock()
     private var autoFocusWidgetRoot: View? = null
+    private var newChatHints: View? = null
     private val newChatHintsRenderer = object : NewChatHintsRenderer {
-        override suspend fun create(context: Context, tabId: String): View = View(context)
+        override suspend fun create(context: Context, tabId: String): View = View(context).also { newChatHints = it }
     }
     private val optInCardRequests = mutableListOf<String>()
     private var optInCard: View? = null
     private var optInCardKillSwitchOn = true
+    private var optInCardCreateGate: CompletableDeferred<Unit>? = null
     private val optInCardRenderer = object : ResponseReadyOptInCardRenderer {
         override suspend fun create(context: Context, tabId: String): View? {
             optInCardRequests += tabId
+            optInCardCreateGate?.await()
             if (!optInCardKillSwitchOn) return null
             return View(context).also { optInCard = it }
         }
@@ -677,6 +682,25 @@ class RealNativeInputManagerTest {
 
         val slot = requireNotNull(autoFocusWidgetRoot).findViewById<ViewGroup>(R.id.responseReadyOptInCardSlot)
         assertEquals(listOf("tab"), optInCardRequests)
+        assertSame(optInCard, slot.getChildAt(0))
+    }
+
+    @Test
+    fun whenOptInCardCreationIsStillRunningThenNewChatHintsAreAlreadyAdded() {
+        val gate = CompletableDeferred<Unit>()
+        optInCardCreateGate = gate
+
+        givenAutoFocusWidget()
+        idle()
+
+        val slot = requireNotNull(autoFocusWidgetRoot).findViewById<ViewGroup>(R.id.responseReadyOptInCardSlot)
+        assertEquals(listOf("tab"), optInCardRequests)
+        assertNotNull(requireNotNull(newChatHints).parent)
+        assertEquals(0, slot.childCount)
+
+        gate.complete(Unit)
+        idle()
+
         assertSame(optInCard, slot.getChildAt(0))
     }
 
