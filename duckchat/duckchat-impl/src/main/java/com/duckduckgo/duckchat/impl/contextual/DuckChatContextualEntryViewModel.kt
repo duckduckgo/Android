@@ -108,6 +108,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     private var userRemovedContext: Boolean = false
 
     private var requestedAttach: Job? = null
+    private var unreadablePage: String? = null
 
     fun start(tabId: String, askedAboutPage: Boolean = false) {
         val firstStart = this.tabId.isEmpty()
@@ -125,6 +126,8 @@ class DuckChatContextualEntryViewModel @Inject constructor(
                     stopAwaitingRequestedPage()
                     showPdfError()
                 }
+            } else if (requestedAttach != null) {
+                unreadablePage = serializedPageContext
             }
             return
         }
@@ -154,10 +157,11 @@ class DuckChatContextualEntryViewModel @Inject constructor(
 
     private fun awaitRequestedPage() {
         requestedAttach?.cancel()
+        unreadablePage = null
         requestedAttach = viewModelScope.launch {
             delay(PageContextAttachErrors.REQUEST_TIMEOUT)
             requestedAttach = null
-            attachErrors.showTimedOut(tabId)
+            attachErrors.showTimedOut(tabId, unreadablePage)
         }
     }
 

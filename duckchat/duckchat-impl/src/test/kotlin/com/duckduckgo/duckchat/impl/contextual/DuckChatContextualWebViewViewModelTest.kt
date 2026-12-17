@@ -34,6 +34,7 @@ import com.duckduckgo.duckchat.impl.history.ChatHistoryItem
 import com.duckduckgo.duckchat.impl.history.ChatHistoryRepository
 import com.duckduckgo.duckchat.impl.models.ChatType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
+import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
 import com.duckduckgo.duckchat.impl.promo.messaging.PromoCampaignJSHelper
 import com.duckduckgo.duckchat.impl.store.DuckChatContextualDataStore
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelection
@@ -1031,6 +1032,18 @@ class DuckChatContextualWebViewViewModelTest {
 
         assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
         assertFalse(testee.viewState.value.showContext)
+    }
+
+    @Test
+    fun `ask about page reports deserialize_failed when only an unreadable page arrives`() = runTest {
+        testee.onSheetOpened("tab-1")
+
+        testee.onAskAboutPageClicked()
+        testee.onPageContextReceived("tab-1", "not json")
+        coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
+
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_DESERIALIZE_FAILED)
     }
 
     @Test

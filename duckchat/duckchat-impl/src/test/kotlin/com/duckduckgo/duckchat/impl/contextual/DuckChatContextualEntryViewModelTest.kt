@@ -178,7 +178,7 @@ class DuckChatContextualEntryViewModelTest {
 
         assertEquals("This file is too large. The maximum file size is 30MB.", errorStore.shownMessage("tab-1"))
         assertNull(viewModel.viewState.value.attachedContext)
-        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.PDF_TOO_LARGE)
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.FILE_TOO_LARGE)
     }
 
     @Test
@@ -202,6 +202,17 @@ class DuckChatContextualEntryViewModelTest {
         assertEquals(validContext, attached?.serialized)
         assertEquals("Example", attached?.title)
         assertEquals("https://example.com", attached?.url)
+    }
+
+    @Test
+    fun whenOpenedToAskAboutPageAndOnlyAnEmptyPageArrivesThenEmptyContentPixelAfterTimeout() {
+        viewModel.start("tab-1", askedAboutPage = true)
+        viewModel.onPageContextReceived("""{"title":"Example","url":"https://example.com","content":""}""")
+
+        coroutineRule.testScope.testScheduler.advanceTimeBy(5_001)
+
+        assertEquals("This page can't be read. Try adding it again.", errorStore.shownMessage("tab-1"))
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_EMPTY_CONTENT)
     }
 
     @Test

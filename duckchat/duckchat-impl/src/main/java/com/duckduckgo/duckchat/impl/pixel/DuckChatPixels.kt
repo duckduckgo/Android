@@ -115,10 +115,12 @@ enum class AttachmentEntryPoint(val pixelValue: String) {
     PASTE("paste"),
 }
 
-enum class PageContextErrorShown(val error: String, val outcome: String?) {
-    CANT_READ_PAGE_TIMEOUT("cantReadPage", "timeout"),
-    CANT_READ_PAGE_ERROR("cantReadPage", "error"),
-    PDF_TOO_LARGE("pdfTooLarge", null),
+enum class PageContextErrorShown(val error: String, val reason: String) {
+    CANT_READ_PAGE_TIMEOUT("cant_read_page", "timeout"),
+    CANT_READ_PAGE_EMPTY_CONTENT("cant_read_page", "empty_content"),
+    CANT_READ_PAGE_DESERIALIZE_FAILED("cant_read_page", "deserialize_failed"),
+    CANT_READ_PAGE_DOCUMENT_UNAVAILABLE("cant_read_page", "document_unavailable"),
+    FILE_TOO_LARGE("file_too_large", "document_too_large"),
 }
 
 enum class DuckChatPixelPageType(val value: String) {
@@ -715,13 +717,12 @@ class RealDuckChatPixels @Inject constructor(
     }
 
     override fun reportContextualPageContextErrorShown(error: PageContextErrorShown) {
-        appCoroutineScope.launch(dispatcherProvider.io()) {
-            val params = buildMap {
-                put("error", error.error)
-                error.outcome?.let { put("outcome", it) }
-            }
-            pixel.fire(DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN, params)
-        }
+        fireCountAndDaily(
+            DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_COUNT,
+            DuckChatPixelName.DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_DAILY,
+            // The sheet attaches only the current tab.
+            mapOf("error" to error.error, "reason" to error.reason, "tab_count" to "one"),
+        )
     }
 
     override fun reportContextualSettingAutomaticPageContentToggled(checked: Boolean) {
@@ -1760,7 +1761,8 @@ enum class DuckChatPixelName(override val pixelName: String) : Pixel.PixelName {
     DUCK_CHAT_CONTEXTUAL_PROMPT_SUBMITTED_WITHOUT_CONTEXT_NATIVE_COUNT("m_aichat_contextual_prompt_submitted_without_context_native_count"),
     DUCK_CHAT_CONTEXTUAL_PROMPT_SUBMITTED_WITHOUT_CONTEXT_NATIVE_DAILY("m_aichat_contextual_prompt_submitted_without_context_native_daily"),
     DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_COLLECTION_EMPTY("m_aichat_contextual_page_context_collection_empty"),
-    DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN("m_aichat_contextual_page_context_error_shown"),
+    DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_COUNT("m_aichat_contextual_page_context_error_shown_count"),
+    DUCK_CHAT_CONTEXTUAL_PAGE_CONTEXT_ERROR_SHOWN_DAILY("m_aichat_contextual_page_context_error_shown_daily"),
     DUCK_CHAT_CONTEXTUAL_SETTING_AUTOMATIC_PAGE_CONTENT_ENABLED_COUNT("m_aichat_settings_auto_context_enabled_count"),
     DUCK_CHAT_CONTEXTUAL_SETTING_AUTOMATIC_PAGE_CONTENT_ENABLED_DAILY("m_aichat_settings_auto_context_enabled_daily"),
     DUCK_CHAT_CONTEXTUAL_SETTING_AUTOMATIC_PAGE_CONTENT_DISABLED_COUNT("m_aichat_settings_auto_context_disabled_count"),

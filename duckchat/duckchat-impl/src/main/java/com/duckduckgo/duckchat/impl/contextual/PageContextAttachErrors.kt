@@ -25,6 +25,7 @@ import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorSco
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorStore
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.PageContextErrorShown
+import org.json.JSONObject
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
@@ -34,13 +35,15 @@ class PageContextAttachErrors @Inject constructor(
     private val duckChatPixels: DuckChatPixels,
     private val duckChatFeature: DuckChatFeature,
 ) {
-    fun showTimedOut(tabId: String) = showUnreadable(tabId, PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
+    /** [unreadablePage] is the last page that arrived during the wait but couldn't be attached, if any. */
+    fun showTimedOut(tabId: String, unreadablePage: String? = null) = showUnreadable(tabId, timedOutReason(unreadablePage))
 
     fun showFor(tabId: String, availability: DuckAiPdfMetadata.Availability?) {
         if (availability == DuckAiPdfMetadata.Availability.TOO_LARGE) {
-            show(tabId, context.getString(R.string.duckChatFileAttachmentTooLargeError, PDF_MAX_SIZE_MB), PageContextErrorShown.PDF_TOO_LARGE)
+            show(tabId, context.getString(R.string.duckChatFileAttachmentTooLargeError, PDF_MAX_SIZE_MB), PageContextErrorShown.FILE_TOO_LARGE)
         } else {
-            showUnreadable(tabId, PageContextErrorShown.CANT_READ_PAGE_ERROR)
+            // Only PDF paths get here; a web page that never arrives ends in showTimedOut instead.
+            showUnreadable(tabId, PageContextErrorShown.CANT_READ_PAGE_DOCUMENT_UNAVAILABLE)
         }
     }
 
@@ -54,6 +57,13 @@ class PageContextAttachErrors @Inject constructor(
         store.show(scope(tabId), NativeInputError(KEY, message, NativeInputError.Lifetime.TEMPORARY))
         // With the footer off the store still holds the error, but nobody sees it.
         if (duckChatFeature.nativeInputErrorFooter().isEnabled()) duckChatPixels.reportContextualPageContextErrorShown(pixel)
+    }
+
+    private fun timedOutReason(unreadablePage: String?): PageContextErrorShown {
+        if (unreadablePage == null) return PageContextErrorShown.CANT_READ_PAGE_TIMEOUT
+        val json = runCatching { JSONObject(unreadablePage) }.getOrNull() ?: return PageContextErrorShown.CANT_READ_PAGE_DESERIALIZE_FAILED
+        val hasContent = json.optString("content").isNotBlank()
+        return if (hasContent) PageContextErrorShown.CANT_READ_PAGE_TIMEOUT else PageContextErrorShown.CANT_READ_PAGE_EMPTY_CONTENT
     }
 
     private fun scope(tabId: String) = NativeInputErrorScope(tabId, contextual = true)
