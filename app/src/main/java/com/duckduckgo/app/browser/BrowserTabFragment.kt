@@ -5660,7 +5660,7 @@ class BrowserTabFragment :
             }
 
             override fun chatBottomInset(): Int {
-                val input = binding.rootView.rootView.findViewById<View>(R.id.inputModeWidgetCard)?.takeIf { it.isShown } ?: return 0
+                val input = binding.rootView.rootView.findViewById<View>(R.id.inputModeWidgetCard)?.takeIf { it.isShown && it.isLaidOut } ?: return 0
                 val rootBottom = IntArray(2).also(binding.rootView::getLocationInWindow)[1] + binding.rootView.height
                 val inputTop = IntArray(2).also(input::getLocationInWindow)[1]
                 return (rootBottom - inputTop).coerceAtLeast(0)

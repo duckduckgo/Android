@@ -22,6 +22,7 @@ import android.os.Message
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -82,9 +83,12 @@ class ChatPagesController(
 
     val isShowingPage: Boolean get() = state.isShowingPage
 
+    private val followChatInput = ViewTreeObserver.OnGlobalLayoutListener { if (overlay.root.isVisible) positionColumn() }
+
     init {
         overlay.chatPagesFab.setOnClickListener { setMenuOpen(!menuOpen) }
         overlay.chatPagesScrim.setOnClickListener { setMenuOpen(false) }
+        overlay.root.viewTreeObserver.addOnGlobalLayoutListener(followChatInput)
     }
 
     /** Takes the new window a chat link asked for and shows it as a page. Returns false when it couldn't. */
@@ -124,6 +128,7 @@ class ChatPagesController(
     }
 
     fun destroy() {
+        overlay.root.viewTreeObserver.removeOnGlobalLayoutListener(followChatInput)
         webViews.keys.toList().forEach(::destroyPage)
         state = ChatPagesState()
     }
@@ -216,9 +221,15 @@ class ChatPagesController(
         overlay.chatPagesMenu.isVisible = menuOpen
         if (menuOpen) renderMenu()
         renderFab()
-        val bottom = if (state.isShowingPage) 0 else listener.chatBottomInset()
-        overlay.chatPagesColumn.updateLayoutParams<FrameLayout.LayoutParams> {
-            bottomMargin = bottom + context.resources.getDimensionPixelSize(CommonR.dimen.keyline_4)
+        positionColumn()
+    }
+
+    private fun positionColumn() {
+        val inset = if (state.isShowingPage) 0 else listener.chatBottomInset()
+        val bottomMargin = inset + context.resources.getDimensionPixelSize(CommonR.dimen.keyline_4)
+        val params = overlay.chatPagesColumn.layoutParams as FrameLayout.LayoutParams
+        if (params.bottomMargin != bottomMargin) {
+            overlay.chatPagesColumn.updateLayoutParams<FrameLayout.LayoutParams> { this.bottomMargin = bottomMargin }
         }
     }
 
