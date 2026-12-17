@@ -149,8 +149,8 @@ class RealDuckAiToolPermissionPrompts @Inject constructor(
         .setHeaderImageResource(R.drawable.duckai_ddg_feature_128)
         .setTitle(R.string.duckAiOnDeviceAiGeminiDialogTitle)
         .setMessage(R.string.duckAiOnDeviceAiGeminiDialogMessage)
-        .setPositiveButton(R.string.duckAiOnDeviceAiInstallDialogInstall)
-        .setNegativeButton(R.string.duckAiOnDeviceAiInstallDialogNoThanks, GHOST_ALT)
+        .setPositiveButton(R.string.duckAiOnDeviceAiGeminiDialogInstall)
+        .setNegativeButton(R.string.duckAiOnDeviceAiGeminiDialogNoThanks, GHOST_ALT)
         .addEventListener(
             object : TextAlertDialogBuilder.EventListener() {
                 override fun onPositiveButtonClicked() = prompt.answer(install = true)
