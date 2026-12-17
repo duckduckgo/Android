@@ -290,6 +290,31 @@ class LocalModelJsBridgeTest {
     }
 
     @Test
+    fun whenRunEndsWhileAPageIsStillTakingTheBatchThenNoTextIsLostAndSeqStaysInOrder() = runTest {
+        localModels.state.value = READY
+        val events = mutableListOf<SubscriptionEventData>()
+        val pageTakesNext = Channel<Unit>(Channel.UNLIMITED)
+        coroutineRule.testScope.launch {
+            bridge.events(TAB, contextual = false).collect {
+                events += it
+                pageTakesNext.receive()
+            }
+        }
+        start()
+
+        engine().trySend(LocalModelRunEvent.Chunk(0, "a"))
+        engine().trySend(LocalModelRunEvent.Chunk(1, "b"))
+        advanceBy(50)
+        engine().trySend(LocalModelRunEvent.Completed(METRICS, cutOff = false))
+        advanceBy(0)
+        repeat(3) { pageTakesNext.trySend(Unit) }
+        advanceBy(0)
+
+        assertEquals(listOf("a", "b", ""), events.texts())
+        assertEquals(listOf(0, 1, 2), events.map { it.params.getInt("seq") })
+    }
+
+    @Test
     fun whenModelHitsItsLengthLimitThenLastChunkIsCutOff() = runTest {
         localModels.state.value = READY
         val events = collect(TAB)

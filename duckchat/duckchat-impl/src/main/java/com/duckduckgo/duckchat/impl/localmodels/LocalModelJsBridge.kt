@@ -103,7 +103,8 @@ class LocalModelJsBridge @Inject constructor(
                                 } else if (batch?.isActive != true) {
                                     batch = launch {
                                         delay(BATCH_WINDOW_MS)
-                                        lock.withLock { if (pending.isNotEmpty()) send(end = null) }
+                                        // Cancelling an emit a page hasn't taken yet loses that chunk and the done chunk after it.
+                                        lock.withLock { if (pending.isNotEmpty()) withContext(NonCancellable) { send(end = null) } }
                                     }
                                 }
                             }
