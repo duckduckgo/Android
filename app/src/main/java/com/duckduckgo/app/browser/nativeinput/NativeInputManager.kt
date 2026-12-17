@@ -798,17 +798,18 @@ class RealNativeInputManager @Inject constructor(
                 widgetView.gone()
             } else if (widgetRoot === widgetView && omnibarController.isDuckAiMode()) {
                 val cardContext = widgetView.findViewById<View?>(R.id.inputModeWidgetCard)?.context ?: return@launch
-                val optInCard = responseReadyOptInCardRenderer.create(cardContext, tabId)
-                val optInCardSlot = widgetView.findViewById<ViewGroup?>(R.id.responseReadyOptInCardSlot)
-                if (optInCard != null && optInCardSlot != null && widgetRoot === widgetView && !isExiting) {
-                    optInCardSlot.addView(optInCard)
-                    optInCardView = optInCard
-                }
                 val hints = newChatHintsRenderer.create(cardContext, tabId)
                 if (hints != null && widgetRoot === widgetView && !isExiting) {
                     layoutCoordinator.configureNewChatHints(widgetView, hints)
                     rootView.addView(hints)
                     newChatHintsView = hints
+                }
+                // After the hints, so creating the card never delays them.
+                val optInCard = responseReadyOptInCardRenderer.create(cardContext, tabId)
+                val optInCardSlot = widgetView.findViewById<ViewGroup?>(R.id.responseReadyOptInCardSlot)
+                if (optInCard != null && optInCardSlot != null && widgetRoot === widgetView && !isExiting) {
+                    optInCardSlot.addView(optInCard)
+                    optInCardView = optInCard
                 }
             }
         }

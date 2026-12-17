@@ -235,6 +235,22 @@ class NativeInputLayoutCoordinatorTest {
     }
 
     @Test
+    fun whenNewChatHintsDetachThenTheyNoLongerDriveOptInCardSlotSpacing() {
+        val (root, widget, slot) = givenWidgetWithOptInCardSlot()
+        val hints = FrameLayout(widget.context).apply { minimumHeight = HINTS_HEIGHT_PX }
+        val coordinator = NativeInputLayoutCoordinator(root, mock(), recalculateContentPaddingOnTabSwitch = true)
+        coordinator.configureNewChatHints(widget, hints)
+        root.addView(hints)
+        layOut(root)
+
+        root.removeView(hints)
+        hints.visibility = View.GONE
+        layOut(root)
+
+        assertEquals(HINTS_HEIGHT_PX + HINTS_SPACING_PX, slot.paddingBottom)
+    }
+
+    @Test
     fun whenNewChatHintsWereNeverAddedThenOptInCardSlotHasNoSpacing() {
         val (root, _, slot) = givenWidgetWithOptInCardSlot()
 
