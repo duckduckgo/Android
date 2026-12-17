@@ -19,6 +19,7 @@ package com.duckduckgo.pir.internal.settings
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.graphics.Typeface
 import android.net.ConnectivityManager
 import android.net.Network
@@ -39,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.logcat
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URL
@@ -70,12 +72,14 @@ class PirDevVpnBypassActivity : AppCompatActivity() {
     private lateinit var logView: TextView
     private lateinit var webViewContainer: LinearLayout
     private var webView: WebView? = null
+    private val earlyBindMarker by lazy { File(filesDir, EARLY_BIND_MARKER) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(buildUi())
         log("process=${Application.getProcessName()} uid=${Process.myUid()} pid=${Process.myPid()}")
         logNetworkState()
+        log("bind at :pir start: ${if (earlyBindMarker.exists()) "ON" else "OFF"}")
     }
 
     override fun onDestroy() {
@@ -101,6 +105,9 @@ class PirDevVpnBypassActivity : AppCompatActivity() {
         button("Unbind (back to default/VPN)") { unbind() }
         button("Check IP + DNS (Kotlin, HttpURLConnection)") { checkIpFromKotlin() }
         button("Load IP in NEW WebView") { loadIpInNewWebView() }
+        button("Load Cloudflare trace x$TRACE_LOADS in NEW WebView") { loadTraceInNewWebView() }
+        button("Toggle bind at :pir start") { toggleEarlyBind() }
+        button("Restart :pir") { restartPirProcess() }
         button("Clear log") { logView.text = "" }
 
         webViewContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -212,6 +219,44 @@ class PirDevVpnBypassActivity : AppCompatActivity() {
         webView?.loadUrl("https://$IP_HOST/?cb=${System.nanoTime()}")
     }
 
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun loadTraceInNewWebView() {
+        webView?.let {
+            webViewContainer.removeView(it)
+            it.destroy()
+        }
+        var load = 1
+        webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String?) {
+                    view.evaluateJavascript("document.body.innerText") { body ->
+                        val fields = body.replace("\\n", "\n").lines().filter { it.startsWith("ip=") || it.startsWith("http=") }
+                        log("TRACE $load: ${fields.joinToString(" ")}")
+                        if (load < TRACE_LOADS) {
+                            load++
+                            view.loadUrl("$TRACE_URL?cb=${System.nanoTime()}")
+                        }
+                    }
+                }
+            }
+            clearCache(true)
+        }
+        webViewContainer.addView(webView, LinearLayout.LayoutParams(MATCH_PARENT, 200))
+        webView?.loadUrl("$TRACE_URL?cb=${System.nanoTime()}")
+    }
+
+    private fun toggleEarlyBind() {
+        if (earlyBindMarker.exists()) earlyBindMarker.delete() else earlyBindMarker.createNewFile()
+        log("bind at :pir start: ${if (earlyBindMarker.exists()) "ON" else "OFF"} (applies after Restart :pir)")
+    }
+
+    private fun restartPirProcess() {
+        finish()
+        startActivity(Intent(this, PirDevVpnBypassActivity::class.java))
+        Process.killProcess(Process.myPid())
+    }
+
     private fun log(message: String) {
         logcat(tag = LOG_TAG) { message }
         val ts = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
@@ -221,5 +266,8 @@ class PirDevVpnBypassActivity : AppCompatActivity() {
     companion object {
         private const val LOG_TAG = "PIR-VPN-PROTO"
         private const val IP_HOST = "api.ipify.org"
+        private const val TRACE_URL = "https://www.cloudflare.com/cdn-cgi/trace"
+        private const val TRACE_LOADS = 3
+        private const val EARLY_BIND_MARKER = "pir-early-bind"
     }
 }

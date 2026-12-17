@@ -18,11 +18,53 @@ package com.duckduckgo.app.global
 
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Process
+import android.util.Log
+import java.io.File
 
 abstract class MultiProcessApplication : Application() {
     private val shortProcessNameCached: String by lazy { shortProcessName }
     private val isMainProcessCached: Boolean by lazy { isMainProcess }
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        if (Application.getProcessName() == base.packageName + ":pir" && File(base.filesDir, "pir-early-bind").exists()) {
+            earlyBindPirProcess(base)
+        }
+    }
+
+    private fun earlyBindPirProcess(base: Context) {
+        val cm = base.getSystemService(ConnectivityManager::class.java)
+        val network = pickUnderlyingNetwork(cm)
+        val webViewMappings = countWebViewMappings()
+        val ok = network != null && cm.bindProcessToNetwork(network)
+        Log.i("PIR-VPN-PROTO", "EARLY-BIND pid=${Process.myPid()} network=$network ok=$ok webViewMappingsBeforeBind=$webViewMappings")
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickUnderlyingNetwork(cm: ConnectivityManager): Network? {
+        var fallback: Network? = null
+        for (network in cm.allNetworks) {
+            val caps = cm.getNetworkCapabilities(network) ?: continue
+            val usable = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            if (!usable) continue
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return network
+            if (fallback == null) fallback = network
+        }
+        return fallback
+    }
+
+    private fun countWebViewMappings(): Int {
+        return try {
+            File("/proc/self/maps").readLines().count { it.contains("com.google.android.webview") || it.contains("trichrome", ignoreCase = true) }
+        } catch (e: Exception) {
+            -1
+        }
+    }
 
     final override fun onCreate() {
         super.onCreate()
