@@ -54,6 +54,7 @@ EVIDENCE_ROOT="${VERIFY_EVIDENCE_ROOT:-$HOME/.cache/ddg-verify-android/evidence}
 VERIFY_AVD="ddg_verify_api34"
 SETTLED_MARKER="$HOME/.android/avd/$VERIFY_AVD.avd/verify-settled"
 SETTLE_SECS="${SETTLE_SECS:-240}"
+VERIFY_EMULATOR_PIN="${VERIFY_EMULATOR_PIN:-0000}"
 if [[ "$(uname -m)" == x86_64 ]]; then VERIFY_ABI=x86_64 VERIFY_ARCH=x86_64; else VERIFY_ABI=arm64-v8a VERIFY_ARCH=arm64; fi
 VERIFY_IMAGE="system-images/android-34/google_apis_playstore/$VERIFY_ABI/"
 
@@ -242,7 +243,27 @@ $(user_avds | sed 's/^/  /')"
   fi
   new_run
   grep -qx "$s" <<<"$(selected)" || echo "$s" >> "$STATE/devices"
+  VERIFY_SERIAL="$s" ensure_unlocked
   echo "ready: $s"
+}
+
+# A user's AVD can have a lock-screen PIN. Until someone enters it, the app can't start ("Activity class ... does
+# not exist"), and swipes don't help. Emulators are usually set up with 0000, so on an emulator try that once.
+keyguard_up() { a shell dumpsys window | grep -q 'isKeyguardShowing=true'; }
+# Right after a cold boot, unlocking takes several seconds, so wait for the lock screen to go rather than sleep.
+keyguard_gone() { local end=$((SECONDS + $1)); while (( SECONDS < end )); do keyguard_up || return 0; sleep 1; done; return 1; }
+ensure_unlocked() {
+  keyguard_up || return 0
+  a shell input keyevent KEYCODE_WAKEUP
+  a shell wm dismiss-keyguard   # enough for a lock screen without a PIN; with one, it opens the PIN pad
+  keyguard_gone 2 && { echo "unlocked $(serial)"; return 0; }
+  if [[ "$(serial)" == emulator-* ]]; then
+    a shell input text "$VERIFY_EMULATOR_PIN"
+    a shell input keyevent KEYCODE_ENTER
+    keyguard_gone 15 && { echo "unlocked $(serial) with PIN $VERIFY_EMULATOR_PIN"; return 0; }
+    die "$(serial) is locked and PIN $VERIFY_EMULATOR_PIN didn't open it: ask the user to unlock it in the emulator window (or set VERIFY_EMULATOR_PIN), then run the command again"
+  fi
+  die "$(serial) is locked: ask the user to unlock the phone, then run the command again"
 }
 
 # --- Build identity, the way Android PR #10551 does it ------------------------------------------
@@ -470,6 +491,8 @@ cmd_doctor() {
       en|en-*|en_*) echo "PASS device language $locale" ;;
       *) echo "FAIL device language is $locale: proofs and recipes match English UI text, so set the device language to English"; ok=0 ;;
     esac
+    if keyguard_up; then echo "WARN $s shows its lock screen: launch and reset try to unlock it (PIN $VERIFY_EMULATOR_PIN on an emulator)"
+    else echo "PASS $s unlocked"; fi
   else echo "FAIL $s not online"; ok=0; fi
   if owned "$s"; then
     kill -0 "$(cat "$STATE/dev/$s/pid")" 2>/dev/null && echo "INFO emulator started by this run" || { echo "FAIL emulator process gone"; ok=0; }
@@ -699,6 +722,7 @@ cmd_record() {
 # Brings the app to the front through its launcher icon, as a user does. Debug builds have a second
 # launcher entry (LeakCanary's "Leaks"), so start the browser's own one by name rather than with monkey.
 cmd_launch() {
+  ensure_unlocked >&2
   a shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$(pkg)/com.duckduckgo.app.launch.Launcher" >/dev/null 2>&1
   # The launcher entry is a short-lived "Launcher" activity that hands over to the browser.
   local i at; for i in $(seq 1 20); do at="$(cmd_where)"; [[ "$at" != "-" && "$at" != "Launcher" ]] && { echo "app in front: $at"; return; }; sleep 1; done

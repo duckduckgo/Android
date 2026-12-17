@@ -33,7 +33,7 @@ $V devices   # attached devices (model, internal app installed or not) and the A
 
 1. **One device attached:** use it. Commands pick it up automatically.
 2. **Several attached:** ask the user which one or ones to verify on, listing each serial with its model, then `$V use <serial> [<serial>...]`. With more than one, run per-device commands through `$V each <command>` or `$V on <serial> <command>`; evidence is split per device.
-3. **None attached:** ask the user which of their AVDs to start (the list from `devices`), then `$V boot <avd>`. Their AVD boots with a window and without saving over its snapshot.
+3. **None attached:** ask the user which of their AVDs to start (the list from `devices`), then `$V boot <avd>`. Their AVD boots with a window and without saving over its snapshot. If it has a lock-screen PIN, `boot`, `launch` and `reset` enter `0000` (or `VERIFY_EMULATOR_PIN`). When that fails they stop and tell you to ask the user to unlock it. Swipes don't open a PIN lock.
 4. **None attached and no AVDs at all:** `$V boot` with no argument creates and starts the fallback AVD `ddg_verify_api34` (API 34, Play Store, 8 GB). Its first boot wipes it and waits 240 s for Google Play services to settle (about 4.5 minutes, once); later boots take about 15 s.
 
 Never reach for `ddg_verify_api34` while the user has devices or AVDs of their own, and never start an
