@@ -25,19 +25,21 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.logcat
+import java.util.UUID
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
 /**
  * Runs the notification permission flow in [ResponseNotificationsPermissionActivity].
  * At most one flow runs at a time. A caller that asks while a flow runs waits for that flow to end.
+ * Each activity reports with the id of the request it was started for, so a late report can't end a newer flow.
  */
 @SingleIn(AppScope::class)
 class ResponseNotificationsPermissionBroker @Inject constructor(
     private val context: Context,
     private val dispatchers: DispatcherProvider,
 ) {
-    private class Request {
+    private class Request(val id: String) {
         val started = CompletableDeferred<Unit>()
         val finished = CompletableDeferred<Unit>()
     }
@@ -47,7 +49,7 @@ class ResponseNotificationsPermissionBroker @Inject constructor(
 
     /** Returns once the flow ended, however it ended. The caller checks the permission state itself. */
     suspend fun runPermissionFlow() = withContext(dispatchers.main()) {
-        val request = pending ?: Request().also {
+        val request = pending ?: Request(UUID.randomUUID().toString()).also {
             pending = it
             start(it)
         }
@@ -56,7 +58,7 @@ class ResponseNotificationsPermissionBroker @Inject constructor(
 
     private suspend fun start(request: Request) {
         try {
-            context.startActivity(ResponseNotificationsPermissionActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(ResponseNotificationsPermissionActivity.intent(context, request.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
             logcat { "Duck.ai notification permission flow failed to start: ${e::class.simpleName}" }
         }
@@ -64,13 +66,18 @@ class ResponseNotificationsPermissionBroker @Inject constructor(
         if (withTimeoutOrNull(START_TIMEOUT) { request.started.await() } == null) finish(request)
     }
 
-    fun onFlowStarted() {
-        pending?.started?.complete(Unit)
+    fun onFlowStarted(requestId: String?) {
+        pendingWith(requestId)?.started?.complete(Unit)
     }
 
-    fun onFlowFinished() {
-        pending?.let { finish(it) }
+    /** Returns whether a caller was waiting for the flow of [requestId]. */
+    fun onFlowFinished(requestId: String?): Boolean {
+        val request = pendingWith(requestId) ?: return false
+        finish(request)
+        return true
     }
+
+    private fun pendingWith(requestId: String?): Request? = pending?.takeIf { it.id == requestId }
 
     private fun finish(request: Request) {
         if (pending === request) pending = null

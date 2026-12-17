@@ -34,6 +34,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
@@ -52,6 +53,11 @@ class ResponseNotificationsPermissionBrokerTest {
     }
     private val testee = ResponseNotificationsPermissionBroker(context, coroutineTestRule.testDispatcherProvider)
 
+    /** The request id the last started activity carries. */
+    private val requestId: String?
+        get() = argumentCaptor<Intent>().apply { verify(context, atLeastOnce()).startActivity(capture()) }.lastValue
+            .getStringExtra(ResponseNotificationsPermissionActivity.EXTRA_REQUEST_ID)
+
     @Test
     fun `when a flow is requested then the permission activity starts in a new task`() = runTest {
         val flow = async { testee.runPermissionFlow() }
@@ -60,8 +66,8 @@ class ResponseNotificationsPermissionBrokerTest {
         val intent = argumentCaptor<Intent>().apply { verify(context).startActivity(capture()) }.firstValue
         assertEquals(ResponseNotificationsPermissionActivity::class.java.name, intent.component?.className)
         assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
-        testee.onFlowStarted()
-        testee.onFlowFinished()
+        testee.onFlowStarted(requestId)
+        testee.onFlowFinished(requestId)
         flow.await()
     }
 
@@ -69,11 +75,11 @@ class ResponseNotificationsPermissionBrokerTest {
     fun `when the flow finishes then the caller resumes`() = runTest {
         val flow = async { testee.runPermissionFlow() }
         runCurrent()
-        testee.onFlowStarted()
+        testee.onFlowStarted(requestId)
         runCurrent()
         assertFalse(flow.isCompleted)
 
-        testee.onFlowFinished()
+        testee.onFlowFinished(requestId)
         runCurrent()
 
         assertTrue(flow.isCompleted)
@@ -83,12 +89,12 @@ class ResponseNotificationsPermissionBrokerTest {
     fun `when a second caller asks while a flow runs then it joins that flow`() = runTest {
         val first = async { testee.runPermissionFlow() }
         runCurrent()
-        testee.onFlowStarted()
+        testee.onFlowStarted(requestId)
         val second = async { testee.runPermissionFlow() }
         runCurrent()
 
         verify(context, times(1)).startActivity(any())
-        testee.onFlowFinished()
+        testee.onFlowFinished(requestId)
         runCurrent()
         assertTrue(first.isCompleted)
         assertTrue(second.isCompleted)
@@ -98,16 +104,16 @@ class ResponseNotificationsPermissionBrokerTest {
     fun `when a caller asks after a flow finished then a new flow starts`() = runTest {
         val first = async { testee.runPermissionFlow() }
         runCurrent()
-        testee.onFlowStarted()
-        testee.onFlowFinished()
+        testee.onFlowStarted(requestId)
+        testee.onFlowFinished(requestId)
         first.await()
 
         val second = async { testee.runPermissionFlow() }
         runCurrent()
 
         verify(context, times(2)).startActivity(any())
-        testee.onFlowStarted()
-        testee.onFlowFinished()
+        testee.onFlowStarted(requestId)
+        testee.onFlowFinished(requestId)
         second.await()
     }
 
@@ -129,13 +135,13 @@ class ResponseNotificationsPermissionBrokerTest {
     fun `when the activity started then the start timeout does not end the flow`() = runTest {
         val flow = async { testee.runPermissionFlow() }
         runCurrent()
-        testee.onFlowStarted()
+        testee.onFlowStarted(requestId)
 
         advanceTimeBy(60_000)
         runCurrent()
 
         assertFalse(flow.isCompleted)
-        testee.onFlowFinished()
+        testee.onFlowFinished(requestId)
         flow.await()
     }
 
@@ -147,8 +153,56 @@ class ResponseNotificationsPermissionBrokerTest {
     }
 
     @Test
-    fun `when the activity finishes with no flow pending then nothing happens`() {
-        testee.onFlowStarted()
-        testee.onFlowFinished()
+    fun `when the activity finishes with no flow pending then no caller was waiting`() {
+        testee.onFlowStarted("stale")
+
+        assertFalse(testee.onFlowFinished("stale"))
+    }
+
+    @Test
+    fun `when the flow finishes then a caller was waiting`() = runTest {
+        val flow = async { testee.runPermissionFlow() }
+        runCurrent()
+        testee.onFlowStarted(requestId)
+
+        assertTrue(testee.onFlowFinished(requestId))
+        flow.await()
+    }
+
+    @Test
+    fun `when an earlier activity reports late then the newer flow keeps running`() = runTest {
+        val first = async { testee.runPermissionFlow() }
+        runCurrent()
+        val firstId = requestId
+        testee.onFlowStarted(firstId)
+        testee.onFlowFinished(firstId)
+        first.await()
+        val second = async { testee.runPermissionFlow() }
+        runCurrent()
+        testee.onFlowStarted(requestId)
+
+        assertFalse(testee.onFlowFinished(firstId))
+        runCurrent()
+
+        assertFalse(second.isCompleted)
+        testee.onFlowFinished(requestId)
+        second.await()
+    }
+
+    @Test
+    fun `when an activity starts after the start timeout then it does not mark a newer flow started`() = runTest {
+        val first = async { testee.runPermissionFlow() }
+        runCurrent()
+        val firstId = requestId
+        advanceTimeBy(6_000)
+        first.await()
+        val second = async { testee.runPermissionFlow() }
+        runCurrent()
+
+        testee.onFlowStarted(firstId)
+        advanceTimeBy(6_000)
+        runCurrent()
+
+        assertTrue(second.isCompleted)
     }
 }

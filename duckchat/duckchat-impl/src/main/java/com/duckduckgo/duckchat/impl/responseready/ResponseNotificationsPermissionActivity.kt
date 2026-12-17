@@ -46,6 +46,11 @@ class ResponseNotificationsPermissionActivity : InjectableActivity() {
     @Inject
     lateinit var broker: ResponseNotificationsPermissionBroker
 
+    @Inject
+    lateinit var userSettings: ResponseReadyNotificationsUserSettings
+
+    private val requestId: String? get() = intent.getStringExtra(EXTRA_REQUEST_ID)
+
     private var stepLaunched = false
 
     private val requestPermission = registerForActivityResult(RequestPermission()) { finishFlow() }
@@ -58,7 +63,7 @@ class ResponseNotificationsPermissionActivity : InjectableActivity() {
         // When recreated, a step already launched delivers its result to the new instance.
         stepLaunched = savedInstanceState?.getBoolean(STEP_LAUNCHED) == true
         if (stepLaunched) return
-        broker.onFlowStarted()
+        broker.onFlowStarted(requestId)
         lifecycleScope.launch {
             val shouldShowRationale = Build.VERSION.SDK_INT >= 33 && shouldShowRequestPermissionRationale(POST_NOTIFICATIONS)
             val ask = permission.whatToAsk(shouldShowRationale)
@@ -78,17 +83,23 @@ class ResponseNotificationsPermissionActivity : InjectableActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (isFinishing) broker.onFlowFinished()
+        if (isFinishing) broker.onFlowFinished(requestId)
     }
 
     private fun finishFlow() {
-        broker.onFlowFinished()
+        // No caller waits when the app's process died during the flow, or when the activity started after the broker gave up on it.
+        // The user asked to turn the setting on, so it is stored here.
+        if (!broker.onFlowFinished(requestId) && permission.canPost()) {
+            lifecycleScope.launch { userSettings.tryEnable() }
+        }
         finish()
     }
 
     companion object {
         private const val STEP_LAUNCHED = "STEP_LAUNCHED"
+        internal const val EXTRA_REQUEST_ID = "REQUEST_ID"
 
-        fun intent(context: Context): Intent = Intent(context, ResponseNotificationsPermissionActivity::class.java)
+        fun intent(context: Context, requestId: String): Intent =
+            Intent(context, ResponseNotificationsPermissionActivity::class.java).putExtra(EXTRA_REQUEST_ID, requestId)
     }
 }
