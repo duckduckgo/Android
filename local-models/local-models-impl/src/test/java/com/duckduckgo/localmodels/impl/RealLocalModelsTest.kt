@@ -24,6 +24,7 @@ import com.duckduckgo.localmodels.api.LocalModelRunEvent
 import com.duckduckgo.localmodels.api.LocalModelRunMetrics
 import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModelTask
+import com.duckduckgo.localmodels.api.LocalModelsConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -45,6 +46,9 @@ class RealLocalModelsTest {
     private val aiCore = FakeLocalModelEngine("aicore")
     private val liteRt = FakeLocalModelEngine("litert")
     private val engineOverride = FakeLocalModelEngineOverride()
+    private val config = object : LocalModelsConfig {
+        override val settings = MutableStateFlow<String?>("{}")
+    }
 
     @Test
     fun whenNoEnginesThenStateIsUnsupported() = runTest(UnconfinedTestDispatcher()) {
@@ -237,6 +241,73 @@ class RealLocalModelsTest {
         assertEquals(ready, testee.state.value)
     }
 
+    @Test
+    fun whenRuntimesExcludeLiteRtThenLiteRtIsSkipped() = runTest(UnconfinedTestDispatcher()) {
+        liteRt.state.value = ready
+        config.settings.value = """{"runtimes":["aicore"]}"""
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        testee.setUp()
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+        assertEquals(0, liteRt.setUpCalls)
+    }
+
+    @Test
+    fun whenRuntimesExcludeReadyAiCoreThenLiteRtIsSelected() = runTest(UnconfinedTestDispatcher()) {
+        aiCore.state.value = ready
+        liteRt.state.value = ready
+        config.settings.value = """{"runtimes":["litert"]}"""
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        testee.setUp()
+
+        assertEquals(0, aiCore.setUpCalls)
+        assertEquals(1, liteRt.setUpCalls)
+    }
+
+    @Test
+    fun whenRuntimesEmptyThenStateIsUnsupported() = runTest(UnconfinedTestDispatcher()) {
+        aiCore.state.value = ready
+        liteRt.state.value = ready
+        config.settings.value = """{"runtimes":[]}"""
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+        assertEquals(listOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE)), testee.run(request).toList())
+    }
+
+    @Test
+    fun whenRuntimesListUnknownIdsThenTheyAreIgnored() = runTest(UnconfinedTestDispatcher()) {
+        liteRt.state.value = ready
+        config.settings.value = """{"runtimes":["llamacpp","litert"]}"""
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        assertEquals(ready, testee.state.value)
+    }
+
+    @Test
+    fun whenForcedEngineNotInRuntimesThenStateIsUnsupported() = runTest(UnconfinedTestDispatcher()) {
+        aiCore.state.value = ready
+        liteRt.state.value = ready
+        engineOverride.forcedId.value = "litert"
+        config.settings.value = """{"runtimes":["aicore"]}"""
+        val testee = testee(backgroundScope, aiCore, liteRt)
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+    }
+
+    @Test
+    fun whenRuntimesChangeThenSelectionFollows() = runTest(UnconfinedTestDispatcher()) {
+        liteRt.state.value = ready
+        val testee = testee(backgroundScope, aiCore, liteRt)
+        assertEquals(ready, testee.state.value)
+
+        config.settings.value = """{"runtimes":["aicore"]}"""
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+    }
+
     private fun testee(scope: CoroutineScope, vararg engines: LocalModelEngine) = RealLocalModels(
         engines = object : PluginPoint<LocalModelEngine> {
             override fun getPlugins(): Collection<LocalModelEngine> = engines.toList()
@@ -244,6 +315,7 @@ class RealLocalModelsTest {
         engineOverrides = object : PluginPoint<LocalModelEngineOverride> {
             override fun getPlugins(): Collection<LocalModelEngineOverride> = listOf(engineOverride)
         },
+        settingsStore = LocalModelsSettingsStore(config, scope),
         appCoroutineScope = scope,
     )
 
