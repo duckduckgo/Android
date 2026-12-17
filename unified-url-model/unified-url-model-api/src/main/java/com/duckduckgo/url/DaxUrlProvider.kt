@@ -16,24 +16,17 @@
 
 package com.duckduckgo.url
 
-/**
- * Single factory for the semantic URL types. Construction — and any operation that *produces* a
- * new [DaxUrl]/[DaxDomain] — lives here rather than on the interfaces, because parsing needs
- * `android.net.Uri` (impl-only) and instances are cache-managed.
- */
+/** Creates [DaxUrl] and [DaxDomain] instances. */
 interface DaxUrlProvider {
 
     fun getUrl(url: String): DaxUrl
 
-    /** Parses [host] into a normalized [DaxDomain], or null when it has no resolvable host. */
+    /** Parses [host] into a [DaxDomain], or null when it has no resolvable host. */
     fun getDomain(host: String): DaxDomain?
 
-    /** Returns a new [DaxUrlBuilder] for assembling a [DaxUrl] from its components. */
-    fun builder(): DaxUrlBuilder
-
-    /** Returns a new [DaxUrl] with [url]'s scheme rewritten to [scheme]. */
-    fun withScheme(url: DaxUrl, scheme: DaxScheme): DaxUrl
-
-    /** Convenience overload for raw-String callers. */
-    fun withScheme(url: String, scheme: DaxScheme): DaxUrl
+    /**
+     * The threat-feed canonical form of [url].
+     * Returns [url] unchanged when it can't be canonicalized.
+     */
+    fun canonicalize(url: DaxUrl): DaxUrl
 }
