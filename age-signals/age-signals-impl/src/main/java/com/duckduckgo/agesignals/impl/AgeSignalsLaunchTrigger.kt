@@ -77,6 +77,7 @@ class AgeSignalsLaunchTrigger @Inject constructor(
                 }
                 val outcome = checker.check { resumedActivity.get() }
                 pixels.fireCheck(outcome)
+                pixels.fireFirstResult(outcome, accessRequested = feature.requestAccess().isEnabled())
             }
         }
     }

@@ -23,10 +23,13 @@ import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.UnknownStatus
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.VerificationRequired
 import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.FIRST_RESULT
 import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.SHARED
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.PETAL
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Unique
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelValues.PETAL_RANDOMIZE
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,6 +41,7 @@ import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verifyNoMoreInteractions
 
 class AgeSignalsPixelsTest {
@@ -100,6 +104,62 @@ class AgeSignalsPixelsTest {
         pixels.firePromptShown()
 
         verifyFiredOnce(PROMPT_SHOWN, mapOf(PETAL to PETAL_RANDOMIZE))
+    }
+
+    @Test
+    fun whenPlayReturnsAStateThatCountsThenTheFirstResultPixelFiresOncePerInstallWithThatState() {
+        val expected = mapOf(
+            VerificationRequired to "verification_required",
+            AgeSignalsOutcome.NoSignal to "no_signal",
+            NotShared to "not_shared",
+        )
+        expected.forEach { (outcome, result) ->
+            listOf(true, false).forEach { accessRequested ->
+                clearInvocations(pixel)
+
+                pixels.fireFirstResult(outcome, accessRequested)
+
+                verify(pixel).fire(
+                    eq(FIRST_RESULT),
+                    eq(mapOf("result" to result, "access_requested" to "$accessRequested", PETAL to PETAL_RANDOMIZE)),
+                    any(),
+                    eq(Unique()),
+                )
+                verifyNoMoreInteractions(pixel)
+            }
+        }
+    }
+
+    @Test
+    fun whenPlaySharesTheSignalThenTheFirstResultAndSharedPixelsFireOncePerInstall() {
+        listOf(true, false).forEach { accessRequested ->
+            clearInvocations(pixel)
+
+            pixels.fireFirstResult(Shared, accessRequested)
+
+            verify(pixel).fire(
+                eq(FIRST_RESULT),
+                eq(mapOf("result" to "shared", "access_requested" to "$accessRequested", PETAL to PETAL_RANDOMIZE)),
+                any(),
+                eq(Unique()),
+            )
+            verify(pixel).fire(eq(SHARED), eq(mapOf(PETAL to PETAL_RANDOMIZE)), any(), eq(Unique()))
+            verifyNoMoreInteractions(pixel)
+        }
+    }
+
+    @Test
+    fun whenTheOutcomeIsNotApplicableUnknownOrAFailureThenNoFirstResultPixelFires() {
+        val outcomes = listOf(NotApplicable, UnknownStatus) +
+            AgeSignalsError.entries.flatMap { error -> Step.entries.map { Failed(it, error) } }
+        assertTrue(outcomes.any { it.isFinal } && outcomes.any { it is Failed && !it.isFinal })
+
+        outcomes.forEach { outcome ->
+            pixels.fireFirstResult(outcome, accessRequested = true)
+            pixels.fireFirstResult(outcome, accessRequested = false)
+        }
+
+        verifyNoInteractions(pixel)
     }
 
     @Test

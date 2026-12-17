@@ -27,10 +27,13 @@ import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.UnknownStatus
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.VerificationRequired
 import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.CHECK
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.FIRST_RESULT
 import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.PROMPT_SHOWN
+import com.duckduckgo.agesignals.impl.AgeSignalsPixelName.SHARED
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelParameter.PETAL
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Count
+import com.duckduckgo.app.statistics.pixels.Pixel.PixelType.Unique
 import com.duckduckgo.app.statistics.pixels.Pixel.PixelValues.PETAL_RANDOMIZE
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.CurrentTimeProvider
@@ -302,12 +305,44 @@ class AgeSignalsLaunchTriggerTest {
     }
 
     @Test
-    fun whenTheLaunchRunRecordsASuccessThenTheCheckPixelReportsSuccess() {
+    fun whenTheLaunchRunReturnsSharedThenTheCheckFirstResultAndSharedPixelsFire() {
         checker.outcome = Shared
 
         trigger.onActivityResumed(mock<Activity>())
 
-        verifyCheckPixel(mapOf("result" to "success", PETAL to PETAL_RANDOMIZE))
+        verify(pixel).fire(eq(CHECK), eq(mapOf("result" to "success", PETAL to PETAL_RANDOMIZE)), any(), eq(Count))
+        verify(pixel).fire(
+            eq(FIRST_RESULT),
+            eq(mapOf("result" to "shared", "access_requested" to "true", PETAL to PETAL_RANDOMIZE)),
+            any(),
+            eq(Unique()),
+        )
+        verify(pixel).fire(eq(SHARED), eq(mapOf(PETAL to PETAL_RANDOMIZE)), any(), eq(Unique()))
+        verifyNoMoreInteractions(pixel)
+    }
+
+    @Test
+    fun whenRequestAccessIsOffThenTheFirstResultPixelSaysAccessWasNotRequested() {
+        feature.requestAccess().setRawStoredState(Toggle.State(enable = false))
+        checker.outcome = VerificationRequired
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        verify(pixel).fire(
+            eq(FIRST_RESULT),
+            eq(mapOf("result" to "verification_required", "access_requested" to "false", PETAL to PETAL_RANDOMIZE)),
+            any(),
+            eq(Unique()),
+        )
+    }
+
+    @Test
+    fun whenTheRecheckPolicySkipsTheCheckThenNoPixelFires() = runTest {
+        store.record(NotApplicable)
+
+        trigger.onActivityResumed(mock<Activity>())
+
+        verifyNoInteractions(pixel)
     }
 
     @Test
