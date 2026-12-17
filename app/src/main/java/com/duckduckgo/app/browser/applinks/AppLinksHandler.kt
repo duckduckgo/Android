@@ -31,6 +31,7 @@ interface AppLinksHandler {
      * @param trustedCallerOverridesDisabledAppLinks true when [appLink] goes back to the app that opened the custom tab
      * and may be handled even though [appLinksEnabled] is false. That app may only be known from its referrer, so the
      * no-gesture launch carve-out still requires [clientPackage].
+     * @param sourceUrl the URL of the page the navigation leaves, or that the tab was opened with while it still loads.
      */
     fun handleAppLink(
         isForMainFrame: Boolean,
@@ -40,6 +41,7 @@ interface AppLinksHandler {
         appLinksEnabled: Boolean,
         shouldHaltWebNavigation: Boolean,
         trustedCallerOverridesDisabledAppLinks: Boolean = false,
+        sourceUrl: String? = null,
         launchAppLink: () -> Unit,
     ): Boolean
 
@@ -102,6 +104,7 @@ class DuckDuckGoAppLinksHandler @Inject constructor(
         appLinksEnabled: Boolean,
         shouldHaltWebNavigation: Boolean,
         trustedCallerOverridesDisabledAppLinks: Boolean,
+        sourceUrl: String?,
         launchAppLink: () -> Unit,
     ): Boolean {
         if (!isForMainFrame) {
