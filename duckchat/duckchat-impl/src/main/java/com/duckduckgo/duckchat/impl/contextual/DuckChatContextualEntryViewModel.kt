@@ -35,6 +35,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPa
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
+import com.duckduckgo.localmodels.api.LocalModels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
@@ -69,6 +70,7 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     private val pdfPageContextResolver: PdfPageContextResolver,
     private val attachErrors: PageContextAttachErrors,
     private val duckChatDataStore: DuckChatDataStore,
+    private val localModels: LocalModels,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -195,7 +197,10 @@ class DuckChatContextualEntryViewModel @Inject constructor(
 
     // The entry closes as soon as the summary is handed off, which would cancel a viewModelScope write.
     fun onOnDeviceInstallAccepted() {
-        appCoroutineScope.launch { duckChatDataStore.setOnDeviceAiEnabled(true) }
+        appCoroutineScope.launch {
+            duckChatDataStore.setOnDeviceAiEnabled(true)
+            localModels.setUp()
+        }
     }
 
     fun onPromptSubmitted(prompt: NativeInputPrompt, voice: Boolean = false) {
