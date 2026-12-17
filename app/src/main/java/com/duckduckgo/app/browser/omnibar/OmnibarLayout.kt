@@ -591,7 +591,7 @@ class OmnibarLayout @JvmOverloads constructor(
         val showing = chatPageBackLabel != null
         chatPageBack.isVisible = showing
         val headerAlpha = if (showing) 0f else 1f
-        listOf(duckAIHeader, duckAISidebar, duckAiBack).forEach { it.alpha = headerAlpha }
+        listOf(omnibarCardShadow, duckAISidebar, duckAiBack, duckAiCompose).forEach { it.alpha = headerAlpha }
     }
 
     override fun setLogoClickListener(logoClickListener: LogoClickListener) {
