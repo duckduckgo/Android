@@ -64,7 +64,7 @@ class RealBrowserStructureVariants @Inject constructor(
         get() = preferences.getString(KEY_VARIANT, null)
             ?.let { stored -> BrowserStructureVariant.entries.firstOrNull { it.name == stored } }
             ?: if (appBuildConfig.flavor == BuildFlavor.INTERNAL) BrowserStructureVariant.TabsButton else BrowserStructureVariant.Off
-        set(value) = preferences.edit { putString(KEY_VARIANT, value.name) }
+        set(value) = preferences.edit(commit = true) { putString(KEY_VARIANT, value.name) }
 
     private companion object {
         const val FILENAME = "com.duckduckgo.app.browser.structure.variants"

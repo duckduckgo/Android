@@ -45,6 +45,7 @@ import com.duckduckgo.app.dev.settings.db.UAOverride
 import com.duckduckgo.app.dev.settings.notifications.NotificationsActivity
 import com.duckduckgo.app.dev.settings.tabs.DevTabsActivity
 import com.duckduckgo.app.dev.settings.tabs.NewTabTransitionDevSettingsActivity
+import com.duckduckgo.app.fire.FireActivity
 import com.duckduckgo.codegen.annotations.InjectWith
 import com.duckduckgo.common.ui.DuckDuckGoActivity
 import com.duckduckgo.common.ui.menu.PopupMenu
@@ -206,7 +207,7 @@ class DevSettingsActivity : DuckDuckGoActivity() {
                         val picked = variants[selectedItem - 1]
                         browserStructureVariants.current = picked
                         binding.browserStructureVariant.setSecondaryText(picked.label)
-                        showToast("Open a new tab or restart to see ${picked.label} everywhere")
+                        FireActivity.triggerRestart(applicationContext, notifyDataCleared = false)
                     }
                 },
             )
