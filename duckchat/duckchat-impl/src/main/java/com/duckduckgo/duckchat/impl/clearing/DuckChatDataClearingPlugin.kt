@@ -21,6 +21,7 @@ import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.browsermode.api.FireMode
 import com.duckduckgo.browsermode.api.FireModeAvailability
 import com.duckduckgo.common.utils.CurrentTimeProvider
+import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.dataclearing.api.plugin.ClearableData
 import com.duckduckgo.dataclearing.api.plugin.DataClearingPlugin
 import com.duckduckgo.di.scopes.AppScope
@@ -44,6 +45,7 @@ class DuckChatDataClearingPlugin @Inject constructor(
     private val duckChat: DuckChat,
     private val currentTimeProvider: CurrentTimeProvider,
     private val duckChatFeatureRepository: DuckChatFeatureRepository,
+    private val dispatchers: DispatcherProvider,
 ) : DataClearingPlugin {
 
     override suspend fun onClearData(types: Set<ClearableData>) {
