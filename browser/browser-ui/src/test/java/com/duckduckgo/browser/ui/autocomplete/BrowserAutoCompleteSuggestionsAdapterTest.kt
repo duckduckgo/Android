@@ -190,7 +190,20 @@ class BrowserAutoCompleteSuggestionsAdapterTest {
         val row = DuckAiRow(holder.itemView)
         assertEquals(QUERY, row.title)
         assertEquals(ASK_DUCK_AI, row.message)
+        assertEquals(MobileR.drawable.ic_ai_chat_24, row.indicatorResId)
+        assertFalse(row.messageIsPrimaryColour)
         assertFalse(row.fullColourLogo.isVisible)
+    }
+
+    @Test
+    fun whenRowScrollsIntoViewAfterRowsGrowThenOneColourLogoSnapsIn() {
+        adapter.setAskDuckAiHighlightEnabled(true)
+        adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 4))
+        adapter.updateData(QUERY, suggestionsWithDuckAi(rowCount = 6))
+
+        val row = renderDuckAiRow()
+
+        assertEquals(0f, row.fullColourLogo.alpha)
     }
 
     private fun renderDuckAiRow(): DuckAiRow {
