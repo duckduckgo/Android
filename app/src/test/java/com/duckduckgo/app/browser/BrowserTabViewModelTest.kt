@@ -63,7 +63,6 @@ import com.duckduckgo.adclick.api.AdClickManager
 import com.duckduckgo.app.ValueCaptorObserver
 import com.duckduckgo.app.accessibility.data.AccessibilitySettingsDataStore
 import com.duckduckgo.app.accessibility.data.AccessibilitySettingsSharedPreferences
-import com.duckduckgo.app.autocomplete.AskDuckAiSuggestionHighlightFeature
 import com.duckduckgo.app.autocomplete.AutocompleteSpeedFeature
 import com.duckduckgo.app.autocomplete.SuggestQueryTiming
 import com.duckduckgo.app.autocomplete.SuggestQueryTimingProvider
@@ -349,6 +348,7 @@ import com.duckduckgo.duckchat.api.PromoRecordObserver
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.impl.contextual.PageContextJSHelper
 import com.duckduckgo.duckchat.impl.contextual.RealPageContextJSHelper.Companion.PAGE_CONTEXT_FEATURE_NAME
+import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
 import com.duckduckgo.duckchat.impl.helper.DuckChatJSHelper
 import com.duckduckgo.duckchat.impl.helper.NativeAction
 import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper.Companion.DUCK_CHAT_FEATURE_NAME
@@ -786,7 +786,7 @@ class BrowserTabViewModelTest {
     private var fakeFaviconFetchingFixFeature = FakeFeatureToggleFactory.create(FaviconFetchingFixFeature::class.java)
     private var fakeProgressBarUpgradeFeature = FakeFeatureToggleFactory.create(ProgressBarUpgradeFeature::class.java)
     private val fakeAutocompleteHistoryDeleteFeature = FakeFeatureToggleFactory.create(AutocompleteHistoryDeleteFeature::class.java)
-    private val fakeAskDuckAiSuggestionHighlightFeature = FakeFeatureToggleFactory.create(AskDuckAiSuggestionHighlightFeature::class.java)
+    private val fakeDuckChatFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
     private val fakeAutocompleteSpeedFeature = FakeFeatureToggleFactory.create(AutocompleteSpeedFeature::class.java)
     private var suggestQueryTiming: SuggestQueryTiming? = null
     private val fakeCurrentTimeProvider = object : CurrentTimeProvider {
@@ -1149,7 +1149,7 @@ class BrowserTabViewModelTest {
                 downloadsRepository = mockDownloadsRepository,
                 onboardingStore = mockOnboardingStore,
                 autocompleteHistoryDeleteFeature = fakeAutocompleteHistoryDeleteFeature,
-                askDuckAiSuggestionHighlightFeature = fakeAskDuckAiSuggestionHighlightFeature,
+                duckChatFeature = fakeDuckChatFeature,
                 customAiOnboardingStore = mockCustomAiOnboardingStore,
                 onboardingInputScreenLaunchTarget = mockOnboardingInputScreenLaunchTarget,
                 browserMode = browserMode,
@@ -11580,7 +11580,7 @@ class BrowserTabViewModelTest {
 
     @Test
     fun whenAskDuckAiSuggestionHighlightEnabledRemotelyThenItIsEnabled() = runTest {
-        fakeAskDuckAiSuggestionHighlightFeature.self().setRawStoredState(State(enable = true))
+        fakeDuckChatFeature.askDuckAiSuggestionHighlight().setRawStoredState(State(enable = true))
 
         assertTrue(testee.isAskDuckAiSuggestionHighlightEnabled())
     }
