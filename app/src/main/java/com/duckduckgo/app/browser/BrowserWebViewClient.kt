@@ -498,8 +498,9 @@ class BrowserWebViewClient @Inject constructor(
                                     specialUrlDetector.processUrl(initiatingUrl = webView.originalUrl, uriString = urlType.cleanedUrl)
                             ) {
                                 is SpecialUrlDetector.UrlType.AppLink -> {
+                                    val sourceUrl = webView.url
                                     loadUrl(listener, webView, urlType.cleanedUrl)
-                                    listener.handleAppLink(parameterStrippedType, isForMainFrame, hasGestureInNavigation, webView.url)
+                                    listener.handleAppLink(parameterStrippedType, isForMainFrame, hasGestureInNavigation, sourceUrl)
                                 }
 
                                 is SpecialUrlDetector.UrlType.ExtractedAmpLink -> {

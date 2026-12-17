@@ -8163,6 +8163,23 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenPlainTabAndAppLinkTargetsReferrerWithGestureFromSameSiteThenOpenedWithoutPrompt() {
+        delegateAppLinksHandlerToRealImplementation()
+        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
+        setPlainTabLaunchedBy("com.example.origin")
+
+        testee.handleAppLink(
+            appLinkResolvingTo("com.example.origin"),
+            isForMainFrame = true,
+            hasGesture = true,
+            sourceUrl = "http://www.example.com/client/mobile?payload=abc",
+        )
+
+        assertCommandIssued<Command.OpenAppLink>()
+        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
+    }
+
+    @Test
     fun whenPlainTabAndAppLinkTargetsReferrerWithoutGestureFromOtherSiteThenOpenedWithoutPrompt() {
         delegateAppLinksHandlerToRealImplementation()
         whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)

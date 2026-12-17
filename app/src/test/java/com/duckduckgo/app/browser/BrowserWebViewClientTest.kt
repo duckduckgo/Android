@@ -1964,6 +1964,26 @@ class BrowserWebViewClientTest {
     }
 
     @Test
+    fun whenTrackingParametersStrippedFromAppLinkThenUrlOfPageBeingLeftForwardedAsSourceUrl() {
+        val pageBeingLeft = "https://login.idp.test/authorize?client_id=app"
+        val cleanedUrl = "https://app.example.com/oauth/callback?code=1"
+        whenever(specialUrlDetector.determineType(initiatingUrl = any(), uri = any()))
+            .thenReturn(SpecialUrlDetector.UrlType.TrackingParameterLink(cleanedUrl))
+        val appLink = SpecialUrlDetector.UrlType.AppLink(uriString = cleanedUrl)
+        whenever(specialUrlDetector.processUrl(anyString(), anyString())).thenReturn(appLink)
+        whenever(listener.handleAppLink(any(), any(), any(), anyOrNull())).thenReturn(true)
+        whenever(webResourceRequest.isForMainFrame).thenReturn(true)
+        val mockWebView = getImmediatelyInvokedMockWebView()
+        var currentUrl = pageBeingLeft
+        whenever(mockWebView.url).thenAnswer { currentUrl }
+        doAnswer { currentUrl = it.getArgument(0) }.whenever(mockWebView).loadUrl(anyString())
+
+        testee.shouldOverrideUrlLoading(mockWebView, webResourceRequest)
+
+        verify(listener).handleAppLink(eq(appLink), eq(true), eq(false), eq(pageBeingLeft))
+    }
+
+    @Test
     fun whenTrackingParamsDetectedAndIsForMainFrameAndIsAppLinkAndAppLinkIsNotHandledAndIsOpenedInNewTabThenReturnFalseAndLoadCleanedUrl() {
         whenever(listener.linkOpenedInNewTab()).thenReturn(true)
         whenTrackingParametersDetectedAndIsForMainFrameAndIsAppLinkAndAppLinkIsNotHandledThenReturnFalseAndLoadCleanedUrl()
