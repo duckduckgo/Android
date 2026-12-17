@@ -49,6 +49,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -66,6 +67,7 @@ import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.spy
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -193,6 +195,34 @@ class SegmentSkipDatasetSchedulerTest {
         }
         verify(unavailable).getWorkInfosForUniqueWorkFlow(REGULAR)
         assertEquals(1, activeEarlyWork().size)
+    }
+
+    @Test fun failedStartupLookupStillRestoresMissingHourlyWorkWithFreshData() = runBlocking {
+        setStoredModeAndSuccess(now)
+        val unavailable = spy(workManager)
+        doAnswer { flow<List<WorkInfo>> { throw IOException("lookup unavailable") } }
+            .whenever(unavailable).getWorkInfosForUniqueWorkFlow(REGULAR)
+
+        newScheduler(unavailable).onCreate(owner)
+
+        assertEquals(WorkInfo.State.ENQUEUED, awaitRegular(now + HOUR).state)
+    }
+
+    @Test fun clampedNextScheduleTimeDoesNotTriggerAnotherUpdate() = runBlocking {
+        setStoredModeAndSuccess(null)
+        scheduler.foreground()
+        val regular = awaitRegular(now)
+        val clamped = spy(workManager)
+        val shifted = mock<WorkInfo>()
+        whenever(shifted.state).thenReturn(WorkInfo.State.ENQUEUED)
+        whenever(shifted.tags).thenReturn(regular.tags)
+        whenever(shifted.nextScheduleTimeMillis).thenReturn(now + MINUTE)
+        doAnswer { flowOf(listOf(shifted)) }.whenever(clamped).getWorkInfosForUniqueWorkFlow(REGULAR)
+
+        newScheduler(clamped).foreground()
+
+        verify(clamped, never()).enqueueUniquePeriodicWork(any(), any(), any())
+        Unit
     }
 
     @Test fun failedScheduleAfterDownloadRetriesWithoutDownloadingTwice() = runBlocking {
