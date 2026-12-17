@@ -172,18 +172,30 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     }
 
     /** A suggested prompt was picked; suggestions are page-specific, so attach the context before submit. */
-    fun onSuggestionSubmitted(prompt: NativeInputPrompt) {
+    fun onSuggestionSubmitted(
+        prompt: NativeInputPrompt,
+        suggestionId: String,
+    ) {
         if (_viewState.value.attachedContext == null && !hasTextSelections()) latestValidPageContext?.let { attach(it) }
         fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
-        submit(prompt, carriesTermsConsent = false)
+        submit(prompt.withSuggestion(suggestionId), carriesTermsConsent = false)
     }
 
     fun onSummarizeSubmitted(prompt: NativeInputPrompt) {
         fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
-        val localTask = LOCAL_TASK_SUMMARIZE.takeIf { duckChatFeature.localModels().isEnabled() }
-        submit(prompt.copy(localTask = localTask), carriesTermsConsent = false)
+        submit(prompt.withSuggestion(SUGGESTION_ID_SUMMARIZE_PAGE), carriesTermsConsent = false)
+    }
+
+    // Duck.ai decides which chips run on the local model, by suggestionId. localTask stays on the page summary for Duck.ai
+    // builds that don't read suggestionId, which would run any summarize prompt as a plain page summary.
+    private fun NativeInputPrompt.withSuggestion(suggestionId: String): NativeInputPrompt {
+        if (!duckChatFeature.localModels().isEnabled()) return this
+        return copy(
+            suggestionId = suggestionId,
+            localTask = LOCAL_TASK_SUMMARIZE.takeIf { suggestionId == SUGGESTION_ID_SUMMARIZE_PAGE },
+        )
     }
 
     fun onPromptSubmitted(prompt: NativeInputPrompt, voice: Boolean = false) {
@@ -277,5 +289,6 @@ class DuckChatContextualEntryViewModel @Inject constructor(
 
     private companion object {
         const val LOCAL_TASK_SUMMARIZE = "summarize"
+        const val SUGGESTION_ID_SUMMARIZE_PAGE = "summarize-page"
     }
 }

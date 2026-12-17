@@ -530,13 +530,34 @@ class DuckChatContextualWebViewViewModelTest {
     }
 
     @Test
+    fun `entry prompt from a suggestion carries suggestionId once web app is ready`() = runTest {
+        val prompt = NativeInputPrompt("What are the key takeaways?", "model-1", "high", null, null, null, suggestionId = "key-takeaways")
+        whenever(contextualEntryPromptStore.consume("tab-1")).thenReturn(ContextualEntryPrompt("tab-1", prompt, null))
+        (duckChat as FakeDuckChat).nextUrl = "https://duckduckgo.com/?ia=chat"
+
+        testee.onSheetOpened("tab-1")
+        coroutineRule.testDispatcher.scheduler.advanceUntilIdle()
+
+        testee.subscriptionEventDataFlow.test {
+            testee.onWebAppReady()
+
+            val query = awaitItem().params.getJSONObject("query")
+            assertEquals("key-takeaways", query.getString("suggestionId"))
+            assertFalse(query.has("localTask"))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `onPromptSent sends no localTask`() = runTest {
         testee.onSheetOpened("tab-1")
 
         testee.subscriptionEventDataFlow.test {
             testee.onPromptSent("hello")
 
-            assertFalse(expectMostRecentItem().params.getJSONObject("query").has("localTask"))
+            val query = expectMostRecentItem().params.getJSONObject("query")
+            assertFalse(query.has("localTask"))
+            assertFalse(query.has("suggestionId"))
             cancelAndIgnoreRemainingEvents()
         }
     }

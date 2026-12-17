@@ -309,7 +309,7 @@ class DuckChatContextualEntryDialog : DuckDuckGoBottomSheetDialogFragment() {
     private fun configureSuggestions() {
         binding.entrySuggestionsView.onSuggestionSelected = { suggestion ->
             val prompt = composerPrompt(suggestion.prompt)
-            viewModel.onSuggestionSubmitted(prompt)
+            viewModel.onSuggestionSubmitted(prompt, suggestion.id)
         }
 
         binding.entrySuggestionsView.onContentChanged = { updateQuickActionVisibility() }
