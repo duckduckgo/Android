@@ -93,10 +93,11 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private val responses = mutableListOf<TrackedPendingResponse>()
     private val chatVisibility = DuckAiChatVisibility(duckChat)
     private var keepAlive = false
+    private var settingState: State? = null
 
     init {
         userSettings.state
-            .onEach { channel.send(Action.NotificationsSettingChanged) }
+            .onEach { channel.send(Action.NotificationsSettingChanged(it)) }
             .launchIn(coroutineScope)
         coroutineScope.launch {
             for (action in channel) {
@@ -180,6 +181,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
             }
             is Action.ClearChats -> action.types.forEach { cancelNotificationsClearedBy(it) }
             is Action.DeletedChats -> action.chatId?.let { cancelNotification(it) } ?: cancelAllNotifications(action.browserMode)
+            is Action.NotificationsSettingChanged -> cancelNotificationsIfTurnedOff(action.state)
             else -> Unit
         }
         if (!isTrackingEnabled()) return dropAllResponses()
@@ -195,6 +197,13 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
             is Action.WaitFinished -> onWaitFinished(action)
             is Action.NotificationsSettingChanged -> onNotificationsSettingChanged()
         }
+    }
+
+    // Cancelled on this queue, so a notification still being posted when the setting turns off is removed too.
+    private suspend fun cancelNotificationsIfTurnedOff(newState: State) {
+        val wasOn = settingState == State.ON
+        settingState = newState
+        if (wasOn && newState != State.ON) cancelAllNotifications(browserMode = null)
     }
 
     // Responses stay tracked while the setting is off, so a response the user left still notifies if the setting is turned on before it finishes.
@@ -366,8 +375,6 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         logOnFailure(source = { "Duck.ai response ready notification" }) {
             notifier.notifyReady(response.tabId, chatId, response.browserMode)
         }
-        // Turning the setting off cancels on the main thread, so a post that passed the check above can land after that cancel.
-        if (!notifies(response)) cancelNotification(chatId)
     }
 
     private fun stopWait(response: TrackedPendingResponse) {
@@ -419,7 +426,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
 
         class ChatIdFound(val response: TrackedPendingResponse, val wait: Wait, val chatId: String) : Action()
         class WaitFinished(val response: TrackedPendingResponse, val wait: Wait, val result: WaitResult) : Action()
-        data object NotificationsSettingChanged : Action()
+        class NotificationsSettingChanged(val state: State) : Action()
     }
 
     private class TrackedPendingResponse(

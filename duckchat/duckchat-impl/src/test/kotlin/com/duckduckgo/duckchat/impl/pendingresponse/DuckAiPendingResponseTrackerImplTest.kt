@@ -176,6 +176,8 @@ class DuckAiPendingResponseTrackerImplTest {
     // Only the notification of the chat coming on screen is cancelled, which happens whether or not the response is tracked.
     private fun assertNotTrackedWhen(setup: () -> Unit) {
         setup()
+        idle()
+        log.clear()
         promptInChat()
         status("loading")
         switchToOtherSite()
@@ -393,7 +395,7 @@ class DuckAiPendingResponseTrackerImplTest {
         userSettings.available = true
         onChat("t1", "A")
 
-        assertEquals(listOf("cancel A", "cancel A"), effects)
+        assertEquals(listOf("cancel A", "cancelAll", "cancel A"), effects)
     }
 
     @Test
@@ -408,12 +410,14 @@ class DuckAiPendingResponseTrackerImplTest {
         userSettings.available = true
         onChat("t1", "A")
 
-        assertEquals(listOf("cancel A", "wait cancelled t1", "keepAlive false", "cancel A"), log)
+        assertEquals(listOf("cancel A", "wait cancelled t1", "keepAlive false", "cancelAll", "cancel A"), log)
     }
 
     @Test
     fun `when the chat comes on screen while the gate is off then a prompt after re-enabling starts on screen`() {
         userSettings.available = false
+        idle()
+        log.clear()
         onChat("t1", "A")
         userSettings.available = true
         testee.onNativePromptSubmitted(tabId = "t1", browserMode = BrowserMode.REGULAR)
@@ -440,6 +444,7 @@ class DuckAiPendingResponseTrackerImplTest {
     @Test
     fun `when the setting is off then leaving starts no wait and keep alive stays off`() {
         setNotifications(false)
+        log.clear()
         promptInChat()
         status("loading")
         switchToOtherSite()
@@ -470,7 +475,7 @@ class DuckAiPendingResponseTrackerImplTest {
         setNotifications(false)
         setNotifications(true)
 
-        assertEquals(listOf("wait cancelled t1", "keepAlive false", "keepAlive true", "await t1 A"), log)
+        assertEquals(listOf("cancelAll", "wait cancelled t1", "keepAlive false", "keepAlive true", "await t1 A"), log)
     }
 
     @Test
@@ -495,7 +500,36 @@ class DuckAiPendingResponseTrackerImplTest {
         readyMonitor.finish(WaitResult.Ready)
         idle()
 
-        assertEquals(listOf("notify t1 A", "cancel A"), effects.filter { it.startsWith("notify") || it.startsWith("cancel") })
+        assertEquals(listOf("notify t1 A", "cancelAll"), effects.filter { it.startsWith("notify") || it.startsWith("cancel") })
+    }
+
+    @Test
+    fun `when the setting turns off then every notification is removed`() {
+        log.clear()
+
+        setNotifications(false)
+
+        assertEquals(listOf("cancelAll"), effects)
+    }
+
+    @Test
+    fun `when Chat History turns off then every notification is removed`() {
+        log.clear()
+
+        userSettings.historyEnabled = false
+        idle()
+
+        assertEquals(listOf("cancelAll"), effects)
+    }
+
+    @Test
+    fun `when the setting turns on then no notification is removed`() {
+        setNotifications(false)
+        log.clear()
+
+        setNotifications(true)
+
+        assertTrue(effects.none { it.startsWith("cancel") })
     }
 
     @Test
@@ -514,6 +548,8 @@ class DuckAiPendingResponseTrackerImplTest {
     @Test
     fun `when a status arrives while away without a wait then it is not forwarded`() {
         userSettings.available = false
+        idle()
+        log.clear()
         promptInChat()
         switchToOtherSite()
         status("streaming")
@@ -879,6 +915,8 @@ class DuckAiPendingResponseTrackerImplTest {
     @Test
     fun `when an untracked chat comes on screen while tracking is off then its notification is cancelled`() {
         userSettings.available = false
+        idle()
+        log.clear()
 
         onChat("t1", "A")
 
@@ -922,6 +960,8 @@ class DuckAiPendingResponseTrackerImplTest {
     @Test
     fun `when chats are deleted while tracking is off then notifications are still cancelled`() {
         userSettings.available = false
+        idle()
+        log.clear()
 
         testee.onChatDeleted("A", BrowserMode.REGULAR)
         testee.onAllChatsDeleted(BrowserMode.REGULAR)
@@ -959,6 +999,8 @@ class DuckAiPendingResponseTrackerImplTest {
     @Test
     fun `when chats are cleared while tracking is off then notifications are still cancelled`() {
         userSettings.available = false
+        idle()
+        log.clear()
 
         assertEquals(listOf("cancelAll"), clear(ClearableData.DuckChats.All))
     }
@@ -1047,7 +1089,7 @@ class DuckAiPendingResponseTrackerImplTest {
         userSettings.available = false
         status("streaming")
 
-        assertEquals(listOf("cancel A", "keepAlive true", "keepAlive false"), log)
+        assertEquals(listOf("cancel A", "keepAlive true", "keepAlive false", "cancelAll"), log)
     }
 
     @Test

@@ -51,7 +51,6 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     private val repository = FakeRepository()
     private val deviceSyncState: DeviceSyncState = mock()
     private val permission: ResponseReadyNotificationPermission = mock()
-    private val notifier: DuckAiResponseReadyNotifier = mock()
     private val permissionBroker: ResponseNotificationsPermissionBroker = mock()
 
     private val testee by lazy {
@@ -61,7 +60,6 @@ class ResponseReadyNotificationsUserSettingsImplTest {
             deviceSyncState = deviceSyncState,
             permission = permission,
             permissionBroker = permissionBroker,
-            notifier = notifier,
             dispatchers = coroutineRule.testDispatcherProvider,
             appCoroutineScope = coroutineRule.testScope,
         )
@@ -230,7 +228,7 @@ class ResponseReadyNotificationsUserSettingsImplTest {
     }
 
     @Test
-    fun `when turned off then stored off and every notification is removed`() = runTest {
+    fun `when turned off then stored off`() = runTest {
         repository.userEnabled = true
         assertEquals(State.ON, state)
 
@@ -238,20 +236,12 @@ class ResponseReadyNotificationsUserSettingsImplTest {
 
         assertFalse(repository.userEnabled)
         assertEquals(State.OFF, state)
-        verify(notifier).cancelAll(browserMode = null)
-    }
-
-    @Test
-    fun `when turned on then no notification is removed`() = runTest {
-        testee.tryEnable()
-
-        verify(notifier, never()).cancelAll(any())
     }
 
     // --- Chat History ---
 
     @Test
-    fun `when Chat History turns off then the setting turns off and notifications are removed`() = runTest {
+    fun `when Chat History turns off then the setting turns off`() = runTest {
         repository.userEnabled = true
         assertEquals(State.ON, state)
 
@@ -260,7 +250,6 @@ class ResponseReadyNotificationsUserSettingsImplTest {
 
         assertFalse(repository.userEnabled)
         assertEquals(State.NEEDS_CHAT_HISTORY, state)
-        verify(notifier).cancelAll(browserMode = null)
     }
 
     @Test
@@ -282,7 +271,6 @@ class ResponseReadyNotificationsUserSettingsImplTest {
 
         assertEquals(State.NEEDS_CHAT_HISTORY, state)
         assertTrue(repository.userEnabled)
-        verify(notifier, never()).cancelAll(any())
     }
 
     private fun assertUnavailableWhen(setup: suspend () -> Unit) = runTest {

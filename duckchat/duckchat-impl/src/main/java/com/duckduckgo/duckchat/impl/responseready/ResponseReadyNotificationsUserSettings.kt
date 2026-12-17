@@ -54,7 +54,7 @@ interface ResponseReadyNotificationsUserSettings {
      */
     suspend fun tryEnable(): Boolean
 
-    /** Stores the setting as off and removes posted response-ready notifications. */
+    /** Stores the setting as off. The pending response tracker removes posted notifications once [state] leaves [State.ON]. */
     suspend fun disable()
 
     enum class State {
@@ -81,7 +81,6 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
     private val deviceSyncState: DeviceSyncState,
     private val permission: ResponseReadyNotificationPermission,
     private val permissionBroker: ResponseNotificationsPermissionBroker,
-    private val notifier: DuckAiResponseReadyNotifier,
     private val dispatchers: DispatcherProvider,
     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ResponseReadyNotificationsUserSettings, BrowserLifecycleObserver, PrivacyConfigCallbackPlugin {
@@ -136,13 +135,12 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
         update() == State.ON
     }.await()
 
-    override suspend fun disable() = mainScope.async {
-        store(false)
-        // Updated before cancelling, so the notifier posts nothing after the cancel.
-        update()
-        runCatching { notifier.cancelAll(browserMode = null) }
-        Unit
-    }.await()
+    override suspend fun disable() {
+        mainScope.async {
+            store(false)
+            update()
+        }.await()
+    }
 
     private suspend fun store(enabled: Boolean) {
         loaded.await()
