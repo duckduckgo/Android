@@ -32,6 +32,7 @@ dependencies {
 	implementation KotlinX.coroutines.android
 
 	testImplementation "org.mockito.kotlin:mockito-kotlin:_"
+	testImplementation AndroidX.test.ext.junit
 	testImplementation CashApp.turbine
 	testImplementation(KotlinX.coroutines.test) {
         // We exclude kotlinx-coroutines-debug because it bundles ByteBuddy, which conflicts with Mockito.
