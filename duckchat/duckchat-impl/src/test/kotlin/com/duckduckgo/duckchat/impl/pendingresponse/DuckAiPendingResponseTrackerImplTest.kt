@@ -104,6 +104,9 @@ class DuckAiPendingResponseTrackerImplTest {
             dispatchers = coroutineRule.testDispatcherProvider,
             appCoroutineScope = coroutineRule.testScope,
         )
+        // The real setting starts hidden and turns on once loaded.
+        idle()
+        userSettings.available = true
         testee.onOpen(isFreshLaunch = true)
         testee.onLaunchLandingResolved(tabId = null, url = null)
         idle()
@@ -475,7 +478,7 @@ class DuckAiPendingResponseTrackerImplTest {
         setNotifications(false)
         setNotifications(true)
 
-        assertEquals(listOf("cancelAll", "wait cancelled t1", "keepAlive false", "keepAlive true", "await t1 A"), log)
+        assertEquals(listOf("wait cancelled t1", "keepAlive false", "cancelAll", "keepAlive true", "await t1 A"), log)
     }
 
     @Test
@@ -520,6 +523,11 @@ class DuckAiPendingResponseTrackerImplTest {
         idle()
 
         assertEquals(listOf("cancelAll"), effects)
+    }
+
+    @Test
+    fun `when the setting turns on at startup then no notification is removed`() {
+        assertTrue(log.none { it.startsWith("cancel") })
     }
 
     @Test
@@ -1359,7 +1367,7 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     private class FakeUserSettings : ResponseReadyNotificationsUserSettings {
-        override val state = MutableStateFlow(State.ON)
+        override val state = MutableStateFlow(State.HIDDEN)
         var available = true
             set(value) {
                 field = value

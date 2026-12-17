@@ -54,7 +54,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import logcat.logcat
@@ -93,12 +97,20 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
     private val responses = mutableListOf<TrackedPendingResponse>()
     private val chatVisibility = DuckAiChatVisibility(duckChat)
     private var keepAlive = false
-    private var settingState: State? = null
 
     init {
         userSettings.state
-            .onEach { channel.send(Action.NotificationsSettingChanged(it)) }
+            .onEach { channel.send(Action.NotificationsSettingChanged) }
             .launchIn(coroutineScope)
+
+        userSettings.state
+            .map { it == State.ON }
+            .distinctUntilChanged()
+            .dropWhile { isOn -> !isOn } // Skips the startup states, so notifications from an earlier process stay.
+            .filter { isOn -> !isOn } // Each remaining false means the setting turned off.
+            .onEach { channel.send(Action.NotificationsTurnedOff) } // Goes through the queue, so the cancel runs after any post in progress.
+            .launchIn(coroutineScope)
+
         coroutineScope.launch {
             for (action in channel) {
                 try {
@@ -181,7 +193,7 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
             }
             is Action.ClearChats -> action.types.forEach { cancelNotificationsClearedBy(it) }
             is Action.DeletedChats -> action.chatId?.let { cancelNotification(it) } ?: cancelAllNotifications(action.browserMode)
-            is Action.NotificationsSettingChanged -> cancelNotificationsIfTurnedOff(action.state)
+            is Action.NotificationsTurnedOff -> cancelAllNotifications(browserMode = null)
             else -> Unit
         }
         if (!isTrackingEnabled()) return dropAllResponses()
@@ -196,14 +208,8 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
             is Action.ChatIdFound -> if (action.response.wait === action.wait) action.response.onChatIdFound(action.chatId)
             is Action.WaitFinished -> onWaitFinished(action)
             is Action.NotificationsSettingChanged -> onNotificationsSettingChanged()
+            is Action.NotificationsTurnedOff -> Unit
         }
-    }
-
-    // Cancelled on this queue, so a notification still being posted when the setting turns off is removed too.
-    private suspend fun cancelNotificationsIfTurnedOff(newState: State) {
-        val wasOn = settingState == State.ON
-        settingState = newState
-        if (wasOn && newState != State.ON) cancelAllNotifications(browserMode = null)
     }
 
     // Responses stay tracked while the setting is off, so a response the user left still notifies if the setting is turned on before it finishes.
@@ -426,7 +432,8 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
 
         class ChatIdFound(val response: TrackedPendingResponse, val wait: Wait, val chatId: String) : Action()
         class WaitFinished(val response: TrackedPendingResponse, val wait: Wait, val result: WaitResult) : Action()
-        class NotificationsSettingChanged(val state: State) : Action()
+        data object NotificationsSettingChanged : Action()
+        data object NotificationsTurnedOff : Action()
     }
 
     private class TrackedPendingResponse(
