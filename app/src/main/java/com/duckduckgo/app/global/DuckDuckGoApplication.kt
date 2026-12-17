@@ -17,6 +17,7 @@
 package com.duckduckgo.app.global
 
 import android.os.Build
+import android.os.Process
 import android.os.StrictMode
 import android.os.StrictMode.ThreadPolicy
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -44,6 +45,7 @@ import logcat.asLog
 import logcat.logcat
 import java.io.File
 import javax.inject.Inject
+import kotlin.system.exitProcess
 
 private const val VPN_PROCESS_NAME = "vpn"
 private const val PIR_PROCESS_NAME = "pir"
@@ -182,7 +184,13 @@ open class DuckDuckGoApplication : HasInjector, MultiProcessApplication() {
                     StrictMode.VmPolicy.Builder()
                         .detectUnsafeIntentLaunch()
                         .penaltyLog()
-                        .penaltyDeath()
+                        .penaltyListener(Runnable::run) { violation ->
+                            val launchedByAutofillFramework = violation.stackTrace.any { it.className.startsWith("android.view.autofill.") }
+                            if (!launchedByAutofillFramework) {
+                                Process.killProcess(Process.myPid())
+                                exitProcess(10)
+                            }
+                        }
                         .build(),
                 )
             }
