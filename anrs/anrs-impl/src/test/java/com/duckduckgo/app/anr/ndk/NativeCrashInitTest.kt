@@ -34,8 +34,8 @@ import com.duckduckgo.data.store.api.SharedPreferencesProvider
 import com.duckduckgo.feature.toggles.api.Toggle
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -54,6 +54,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -276,19 +277,21 @@ class NativeCrashInitTest {
             release.await()
             "com.google.android.webview"
         }
-        val realIo = object : DispatcherProvider {
-            override fun io(): CoroutineDispatcher = Dispatchers.IO
-            override fun main(): CoroutineDispatcher = Dispatchers.Unconfined
-            override fun computation(): CoroutineDispatcher = Dispatchers.IO
-            override fun unconfined(): CoroutineDispatcher = Dispatchers.Unconfined
+        val threads = Executors.newCachedThreadPool().asCoroutineDispatcher()
+        val realThreads = object : DispatcherProvider {
+            override fun io(): CoroutineDispatcher = threads
+            override fun main(): CoroutineDispatcher = threads
+            override fun computation(): CoroutineDispatcher = threads
+            override fun unconfined(): CoroutineDispatcher = threads
         }
-        val onCrash = captureOnCrash(dispatchers = realIo, scope = CoroutineScope(Dispatchers.IO))
+        val onCrash = captureOnCrash(dispatchers = realThreads, scope = CoroutineScope(threads))
 
         try {
             onCrash?.invoke()
             verify(mockPixel, timeout(5_000)).enqueueFire(eq(APPLICATION_CRASH_NATIVE), any<Map<String, String>>(), any(), any())
         } finally {
             release.countDown()
+            threads.close()
         }
     }
 
