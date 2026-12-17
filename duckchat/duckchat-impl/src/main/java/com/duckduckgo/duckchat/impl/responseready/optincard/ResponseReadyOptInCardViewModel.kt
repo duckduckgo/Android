@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -93,7 +93,7 @@ class ResponseReadyOptInCardViewModel @Inject constructor(
     private suspend fun refuse(tabId: String, reason: RefusalReason) {
         pixels.reportResponseReadyOptInCardDismissed(reason)
         decider.recordRefusal(reason)
-        decider.cardTabIds.first { tabId !in it }
+        decider.cardTabIds.firstOrNull { tabId !in it }
         handlingTap.value = false
     }
 }

@@ -1415,7 +1415,9 @@ class RealDuckChatPixelsTest {
         listOf("dont_allow", "allow_denied").forEach { reason ->
             val params = mapOf("reason" to reason)
             verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_DISMISSED_COUNT, parameters = params)
-            verify(mockPixel).fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_DISMISSED_DAILY, parameters = params, type = Pixel.PixelType.Daily())
+            verify(
+                mockPixel,
+            ).fire(DuckChatPixelName.DUCK_CHAT_RESPONSE_READY_OPT_IN_CARD_DISMISSED_DAILY, parameters = params, type = Pixel.PixelType.Daily())
         }
     }
 }
