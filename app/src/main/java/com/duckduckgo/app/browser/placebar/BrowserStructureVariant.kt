@@ -28,16 +28,12 @@ import javax.inject.Inject
 
 /**
  * The browser structure explorations, picked on the internal dev settings screen.
- * Anything but [Off] shows the Web | Duck.ai toggle; a variant without its own code yet falls back to the toggle alone.
+ * Anything but [Off] shows the Web | Duck.ai toggle.
  */
 enum class BrowserStructureVariant(val label: String) {
     Off("Off (production)"),
     TabsButton("a. Tabs button"),
-    SingleRow("b. Single row"),
-    SplitToolbar("c. Split toolbar"),
-    FloatingToggle("d. Floating toggle"),
     PagesInDuckAi("e. Pages in Duck.ai"),
-    BottomNav("Bottom nav"),
     ;
 
     val showsPlaceToggle: Boolean get() = this != Off
