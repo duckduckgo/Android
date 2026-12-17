@@ -272,6 +272,13 @@ interface DuckChatFeature {
     fun responseReadyNotifications(): Toggle
 
     /**
+     * @return `true` when the card offering response-ready notifications above the Duck.ai input can be shown. Only applies while
+     * [responseReadyNotifications] is on. Its settings hold the card's timing and schedule. Defaults to `false`.
+     */
+    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
+    fun responseReadyOptInCard(): Toggle
+
+    /**
      * @return `true` when the updated Duck.ai model and reasoning pickers are enabled: models grouped
      * by availability, backend-driven ordering and sublines, and a gated section header that follows the
      * user's tier.
