@@ -150,6 +150,13 @@
                     android:background="?attr/daxColorBackdrop"
                     android:visibility="gone" />
 
+                <FrameLayout
+                    android:id="@+id/chatPagesContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="?attr/daxColorBackground"
+                    android:visibility="gone" />
+
                 <include
                     android:id="@+id/includeErrorView"
                     layout="@layout/include_error_view"
@@ -183,6 +190,10 @@
         app:behavior_skipCollapsed="true"
         app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior"
         android:visibility="gone" />
+
+    <include
+        android:id="@+id/chatPagesOverlay"
+        layout="@layout/view_chat_pages_overlay" />
 
     <com.duckduckgo.app.browser.navigation.bar.view.BrowserNavigationBarView
         android:id="@+id/navigationBar"

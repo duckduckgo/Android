@@ -121,5 +121,13 @@
     <string name="duckAiAskAboutThisPage">Ask About This Page</string>
 
     <!-- Pages in Duck.ai: internal-only hack days prototype copy -->
+    <string name="chatPagesBackToChat">Back to Chat</string>
+    <string name="chatPagesHeading">Pages from This Chat</string>
+    <string name="chatPagesOpenInBrowser">Open in Browser</string>
+    <string name="chatPagesCloseAll">Close All Pages</string>
+    <string name="chatPagesClosePage" instruction="Accessibility label for a close button; %1$s is the name of the website">Close %1$s</string>
+    <string name="chatPagesButtonDescription" instruction="Accessibility label for a floating button; %1$d is the number of open pages">Pages from this chat, %1$d open</string>
     <string name="chatPagesBackToChatDescription" instruction="Accessibility label for the back button; %1$s is the title of the Duck.ai chat">Back to %1$s</string>
+    <string name="chatPagesDefaultChatTitle">Duck.ai</string>
+    <string name="chatPagesMoreCount" instruction="Shown after three site icons; %1$d is the number of further pages">+%1$d</string>
 </resources>

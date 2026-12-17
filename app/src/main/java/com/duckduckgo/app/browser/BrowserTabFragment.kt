@@ -131,6 +131,8 @@ import com.duckduckgo.app.browser.applinks.AppLinksLauncher
 import com.duckduckgo.app.browser.applinks.AppLinksSnackBarConfigurator
 import com.duckduckgo.app.browser.applinks.planExternalAppLaunch
 import com.duckduckgo.app.browser.autofill.SystemAutofillEngagement
+import com.duckduckgo.app.browser.chatpages.ChatPagesController
+import com.duckduckgo.app.browser.chatpages.DuckAiPagesInChatFeature
 import com.duckduckgo.app.browser.commands.Command
 import com.duckduckgo.app.browser.commands.Command.OpenBrokenSiteLearnMore
 import com.duckduckgo.app.browser.commands.Command.ReportBrokenSiteError
@@ -616,6 +618,17 @@ class BrowserTabFragment :
 
     @Inject
     lateinit var urlExtractingWebViewClient: () -> UrlExtractingWebViewClient
+
+    @Inject
+    lateinit var duckAiPagesInChatFeature: DuckAiPagesInChatFeature
+
+    @Inject
+    lateinit var chatPageWebViewClient: () -> BrowserWebViewClient
+
+    private var pagesInChatEnabled = false
+    private var chatPages: ChatPagesController? = null
+    private var swipeRefreshEnabledBeforeChatPage = false
+    private var leavingDuckAi = false
 
     @Inject
     lateinit var urlExtractor: () -> DOMUrlExtractor
@@ -1309,6 +1322,7 @@ class BrowserTabFragment :
         configureObservers()
         viewModel.registerWebViewListener(webViewClient, webChromeClient)
         configureWebView()
+        configureChatPages()
         configureSwipeRefresh()
         configureSwipeUpNewChat()
         configureAutoComplete()
@@ -2269,6 +2283,8 @@ class BrowserTabFragment :
     }
 
     override fun onDestroyView() {
+        chatPages?.destroy()
+        chatPages = null
         binding.swipeRefreshContainer.removeCanChildScrollUpCallback()
         binding.autoCompleteSuggestionsList.removeOnScrollListener(autoCompleteKeyboardDismissScrollListener)
         webView?.removeEnableSwipeRefreshCallback()
@@ -2959,6 +2975,8 @@ class BrowserTabFragment :
                         customTabToolbarColor,
                         isLaunchedFromExternalApp,
                     )
+                } else if (pagesInChatEnabled && isInDuckAiMode() && chatPagesController().open(it.message)) {
+                    Unit
                 } else {
                     browserActivity?.openMessageInNewTab(it.message, it.sourceTabId)
                 }
@@ -3366,6 +3384,7 @@ class BrowserTabFragment :
             }
 
             is Command.DuckAIFullScreenDisabled -> {
+                closeChatPagesLeavingDuckAi()
                 setWebViewZoomSupported(true)
                 if (omnibar.viewMode == DuckAI) {
                     nativeInputManager.hideNativeInput()
@@ -5594,6 +5613,7 @@ class BrowserTabFragment :
         // During the locked Duck.ai onboarding demo, don't navigate within the app — returning false
         // lets BrowserActivity exit (close the app). The user progresses by tapping the fire button.
         if (viewModel.isOmnibarLockedForOnboarding()) return false
+        if (chatPages?.onBackPressed() == true) return true
         if (nativeInputManager.hideNativeInput()) {
             viewModel.onBackInteraction()
             return true
@@ -5614,6 +5634,83 @@ class BrowserTabFragment :
     }
 
     fun isInDuckAiMode(): Boolean = getOmnibar()?.viewMode == ViewMode.DuckAI
+
+    private fun configureChatPages() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            pagesInChatEnabled = withContext(dispatchers.io()) { duckAiPagesInChatFeature.self().isEnabled() }
+        }
+        omnibar.viewModeFlow
+            .onEach { chatPages?.setFabAllowed(it == ViewMode.DuckAI) }
+            .launchIn(viewLifecycleOwner.lifecycleScope)
+    }
+
+    private fun chatPagesController(): ChatPagesController = chatPages ?: ChatPagesController(
+        chatTabId = tabId,
+        pagesContainer = binding.chatPagesContainer,
+        overlay = binding.chatPagesOverlay,
+        scope = viewLifecycleOwner.lifecycleScope,
+        faviconManager = faviconManager,
+        newWebViewClient = { chatPageWebViewClient().also { it.clientProvider = clientBrandHintProvider } },
+        prepareWebView = ::prepareChatPageWebView,
+        listener = object : ChatPagesController.Listener {
+            override fun onShowingPageChanged(showingPage: Boolean) = renderChatPageShowing(showingPage)
+
+            override fun onOpenInBrowser(url: String) {
+                browserActivity?.openInNewTab(url, tabId)
+            }
+
+            override fun chatBottomInset(): Int {
+                val input = binding.rootView.rootView.findViewById<View>(R.id.inputModeWidgetCard)?.takeIf { it.isShown } ?: return 0
+                val rootBottom = IntArray(2).also(binding.rootView::getLocationInWindow)[1] + binding.rootView.height
+                val inputTop = IntArray(2).also(input::getLocationInWindow)[1]
+                return (rootBottom - inputTop).coerceAtLeast(0)
+            }
+        },
+    ).also { chatPages = it }
+
+    private fun prepareChatPageWebView(pageWebView: WebView): Boolean {
+        if (webViewModeInitializer.bind(pageWebView, browserMode).isFailure && browserMode != BrowserMode.REGULAR) return false
+        pageWebView.settings.apply {
+            clientBrandHintProvider.setDefault(this)
+            userAgentString = userAgentProvider.userAgent()
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            loadWithOverviewMode = true
+            useWideViewPort = true
+            builtInZoomControls = true
+            displayZoomControls = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            // A page's own new windows load in place, so they stay with the chat rather than opening tabs.
+            setSupportMultipleWindows(false)
+            setSupportZoom(true)
+            setAlgorithmicDarkeningAllowed(this)
+        }
+        return true
+    }
+
+    private fun renderChatPageShowing(showingPage: Boolean) {
+        if (showingPage) {
+            nativeInputManager.hideNativeInput(animate = false, isNavigation = true)
+            swipeRefreshEnabledBeforeChatPage = binding.swipeRefreshContainer.isEnabled
+            binding.swipeRefreshContainer.isEnabled = false
+            omnibar.omnibarView.setChatPageBack(chatPageBackLabel()) { chatPages?.toChat() }
+        } else {
+            binding.swipeRefreshContainer.isEnabled = swipeRefreshEnabledBeforeChatPage
+            omnibar.omnibarView.setChatPageBack(null, null)
+            if (isInDuckAiMode() && !leavingDuckAi) showNativeInput(launch = DuckChatLaunch.Open())
+        }
+    }
+
+    private fun closeChatPagesLeavingDuckAi() {
+        leavingDuckAi = true
+        chatPages?.closeAll()
+        leavingDuckAi = false
+    }
+
+    private fun chatPageBackLabel(): String {
+        val title = webView?.title?.takeIf { it.isNotBlank() } ?: getString(R.string.chatPagesDefaultChatTitle)
+        return if (title.length > CHAT_PAGE_BACK_LABEL_LENGTH) title.take(CHAT_PAGE_BACK_LABEL_LENGTH).trimEnd() + "…" else title
+    }
 
     fun closeCurrentTab() {
         if (!isAdded) return
@@ -5922,6 +6019,7 @@ class BrowserTabFragment :
     }
 
     companion object {
+        private const val CHAT_PAGE_BACK_LABEL_LENGTH = 20
         private const val CUSTOM_TAB_TOOLBAR_COLOR_ARG = "CUSTOM_TAB_TOOLBAR_COLOR_ARG"
         private const val TAB_DISPLAYED_IN_CUSTOM_TAB_SCREEN_ARG = "TAB_DISPLAYED_IN_CUSTOM_TAB_SCREEN_ARG"
         private const val TAB_ID_ARG = "TAB_ID_ARG"
