@@ -27,6 +27,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Failed
+import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NoSignal
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotApplicable
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.NotShared
 import com.duckduckgo.agesignals.impl.AgeSignalsOutcome.Shared
@@ -84,6 +85,7 @@ class RealAgeSignalsStore @Inject constructor(
                     VerificationRequired -> prefs.setOutcome(VERIFICATION_REQUIRED, now)
                     Shared -> prefs.setOutcome(SHARED, now)
                     UnknownStatus -> prefs.setOutcome(UNKNOWN_STATUS, now)
+                    NoSignal -> prefs.setOutcome(NO_SIGNAL, now)
                 }
             }
         }
@@ -129,6 +131,7 @@ class RealAgeSignalsStore @Inject constructor(
     private fun outcomeFromStoredName(name: String): AgeSignalsOutcome = when (name) {
         NOT_APPLICABLE -> NotApplicable
         NOT_SHARED -> NotShared
+        NO_SIGNAL -> NoSignal
         VERIFICATION_REQUIRED -> VerificationRequired
         SHARED -> Shared
         else -> UnknownStatus
@@ -140,6 +143,7 @@ class RealAgeSignalsStore @Inject constructor(
         const val VERIFICATION_REQUIRED = "VERIFICATION_REQUIRED"
         const val SHARED = "SHARED"
         const val UNKNOWN_STATUS = "UNKNOWN_STATUS"
+        const val NO_SIGNAL = "NO_SIGNAL"
 
         val OUTCOME = stringPreferencesKey("outcome")
         val OUTCOME_AT = longPreferencesKey("outcomeAt")

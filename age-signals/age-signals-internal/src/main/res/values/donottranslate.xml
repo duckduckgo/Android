@@ -34,6 +34,7 @@
     <string name="ageSignalsScenarioNotShared">Not shared</string>
     <string name="ageSignalsScenarioVerificationRequired">Verification required</string>
     <string name="ageSignalsScenarioShared">Shared</string>
+    <string name="ageSignalsScenarioSharedEmptyResult">Shared, empty signals result</string>
     <string name="ageSignalsScenarioUnknownStatus">Unknown status</string>
     <string name="ageSignalsScenarioAppNotOwnedAtFeatures">Failure -9 at APPLICABLE_FEATURES</string>
     <string name="ageSignalsScenarioNetworkErrorAtFeatures">Failure -3 at APPLICABLE_FEATURES</string>
