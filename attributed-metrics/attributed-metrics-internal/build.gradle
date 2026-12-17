@@ -16,6 +16,7 @@ android {
 }
 
 dependencies {
+    implementation project(':app-build-config-api')
     implementation project(':attributed-metrics-api')
     implementation project(':attributed-metrics-impl')
     implementation project(':codegen-annotations')

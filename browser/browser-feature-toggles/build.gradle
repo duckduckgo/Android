@@ -27,10 +27,14 @@ android {
 }
 
 dependencies {
-    implementation project(':app-build-config-api')
+    api project(':app-build-config-api')
+    api project(':feature-toggles-api')
+
     implementation project(':codegen-annotations')
     implementation project(':di')
-    implementation project(':feature-toggles-api')
+    implementation project(':experiments-api')
+    implementation project(':feature-toggles-internal-api')
+    implementation project(':privacy-config-api')
     implementation(KotlinX.coroutines.core) {
         because 'FeatureToggles.Builder leaks CoroutineDispatcher in its constructor signature'
     }

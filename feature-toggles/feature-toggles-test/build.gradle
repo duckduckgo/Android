@@ -22,7 +22,8 @@ plugins {
 apply from: "$rootProject.projectDir/code-formatting.gradle"
 
 dependencies {
-    implementation project(':feature-toggles-api')
+    api project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation KotlinX.coroutines.core
 }
 

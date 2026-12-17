@@ -21,7 +21,9 @@ plugins {
 apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
 dependencies {
-    implementation project(path: ':autofill-api')
+    api project(path: ':autofill-api')
+    implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation AndroidX.appCompat
     implementation KotlinX.coroutines.core
 }

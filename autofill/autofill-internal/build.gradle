@@ -39,6 +39,7 @@ dependencies {
     implementation project(':credential-exchange-api')
     implementation project(path: ':design-system')
     implementation project(':di')
+    implementation project(':feature-toggles-api')
     implementation project(':internal-features-api')
     implementation project(path: ':navigation-api')
     implementation project(':saved-sites-api')

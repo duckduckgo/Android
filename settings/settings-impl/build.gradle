@@ -33,6 +33,7 @@ android {
 
 
 dependencies {
+    implementation project(':app-build-config-api')
     implementation project(':browser-api')
     implementation project(':codegen-annotations')
     implementation project(':common-utils')
@@ -40,8 +41,12 @@ dependencies {
     implementation project(':design-system')
     implementation project(':di')
     implementation project(':duckchat-api')
+    implementation project(':experiments-api')
+    implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation project(':js-messaging-api')
     implementation project(':navigation-api')
+    implementation project(':privacy-config-api')
     implementation project(':settings-api')
     implementation project(':statistics-api')
     implementation "com.squareup.logcat:logcat:_"

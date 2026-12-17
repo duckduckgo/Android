@@ -47,6 +47,7 @@ dependencies {
     implementation project(path: ':duckchat-api')
     implementation project(path: ':duckchat-impl')
     implementation project(path: ':duckchat-store')
+    implementation project(':feature-toggles-api')
     implementation project(path: ':internal-features-api')
     implementation project(path: ':test-seeder-api')
     implementation "com.squareup.logcat:logcat:_"
