@@ -32,6 +32,7 @@ import com.duckduckgo.duckchat.impl.sync.DuckChatSyncRepository
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import com.duckduckgo.sync.api.engine.SyncEngine
 import dev.zacsweers.metro.ContributesIntoSet
+import kotlinx.coroutines.withContext
 import logcat.logcat
 import javax.inject.Inject
 
@@ -96,7 +97,7 @@ class DuckChatDataClearingPlugin @Inject constructor(
             duckChatSyncRepository.recordDuckAiChatsDeleted(timestamp, BrowserMode.REGULAR)
             duckChatSyncRepository.clearPendingChatDeletions()
             duckChatSyncRepository.clearPendingChatUpdates()
-            syncEngine.triggerSync(SyncEngine.SyncTrigger.DATA_CHANGE)
+            triggerSync()
         }
     }
 
@@ -112,6 +113,11 @@ class DuckChatDataClearingPlugin @Inject constructor(
             }
         }
         // One sync trigger per user-visible delete action, not N.
-        if (anyDeleted) syncEngine.triggerSync(SyncEngine.SyncTrigger.DATA_CHANGE)
+        if (anyDeleted) triggerSync()
+    }
+
+    // triggerSync blocks on Room and the network, and callers can be on the main thread.
+    private suspend fun triggerSync() = withContext(dispatchers.io()) {
+        syncEngine.triggerSync(SyncEngine.SyncTrigger.DATA_CHANGE)
     }
 }
