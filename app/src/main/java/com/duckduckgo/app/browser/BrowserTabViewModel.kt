@@ -661,6 +661,7 @@ class BrowserTabViewModel @Inject constructor(
     NewTabPageModalPresenter {
     private var buildingSiteFactoryJob: Job? = null
     private var pendingVoiceSessionEndJob: Job? = null
+    private var openChatRequestsJob: Job? = null
     private var browserMenuHighlightJob: Job? = null
     private val browserMenuViewMode = MutableStateFlow(BrowserViewMode.Browser)
     private var lastAutoCompleteState: AutoCompleteViewState? = null
@@ -1079,6 +1080,7 @@ class BrowserTabViewModel @Inject constructor(
         site = siteLiveData.value
 
         observePendingVoiceSessionEnd(tabId)
+        observeOpenChatRequests(tabId)
         observeBrowserMenuHighlight(tabId)
 
         initialUrl?.let {
@@ -1128,6 +1130,17 @@ class BrowserTabViewModel @Inject constructor(
                     val event = duckChatJSHelper.onNativeAction(NativeAction.END_VOICE_SESSION)
                     _subscriptionEventDataChannel.send(event)
                 }
+        }
+    }
+
+    private fun observeOpenChatRequests(tabId: String) {
+        openChatRequestsJob?.cancel()
+        openChatRequestsJob = viewModelScope.launch {
+            duckChatJSHelper.handleOpenChatRequests(
+                tabId = tabId,
+                push = { _subscriptionEventDataChannel.send(it) },
+                loadUrl = { url -> command.value = NavigationCommand.Navigate(url, getUrlHeaders(url)) },
+            )
         }
     }
 
