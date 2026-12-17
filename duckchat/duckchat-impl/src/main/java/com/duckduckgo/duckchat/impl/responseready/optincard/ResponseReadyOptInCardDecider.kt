@@ -48,8 +48,11 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.logcat
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 /**
@@ -94,6 +97,13 @@ class ResponseReadyOptInCardDeciderImpl @Inject constructor(
     private val coroutineScope = CoroutineScope(appCoroutineScope.coroutineContext + dispatchers.io().limitedParallelism(1))
 
     private val tabsWithCard = MutableStateFlow<Set<String>>(emptySet())
+
+    // Evaluations, refusals and "allowed" suspend while writing the schedule, so the single thread alone doesn't keep them apart.
+    private val recordLock = Mutex()
+
+    // Counts the user's answers to the card. An evaluation that sees it change while it runs doesn't show the card, because the
+    // answer came after the response qualified and must not be overturned by it.
+    private val answers = AtomicInteger(0)
     private val evaluatedResponseIds = mutableSetOf<Long>()
 
     override val cardTabIds: Flow<Set<String>> = combine(
@@ -119,18 +129,26 @@ class ResponseReadyOptInCardDeciderImpl @Inject constructor(
     }
 
     override fun recordRefusal(reason: RefusalReason) {
-        tabsWithCard.value = emptySet()
+        answers.incrementAndGet()
         coroutineScope.launch {
-            val settings = duckChatFeature.value.optInCardRemoteSettings()
-            val now = currentTimeProvider.currentTimeMillis()
-            scheduleStore.update { it.afterRefusal(now, settings) }
-            log { "refused ($reason)" }
+            recordLock.withLock {
+                tabsWithCard.value = emptySet()
+                val settings = duckChatFeature.value.optInCardRemoteSettings()
+                val now = currentTimeProvider.currentTimeMillis()
+                scheduleStore.update { it.afterRefusal(now, settings) }
+                log { "refused ($reason)" }
+            }
         }
     }
 
     override fun recordAllowed() {
-        tabsWithCard.value = emptySet()
-        log { "allowed" }
+        answers.incrementAndGet()
+        coroutineScope.launch {
+            recordLock.withLock {
+                tabsWithCard.value = emptySet()
+                log { "allowed" }
+            }
+        }
     }
 
     private suspend fun awaitTrigger(response: OnScreenResponse) {
@@ -142,8 +160,9 @@ class ResponseReadyOptInCardDeciderImpl @Inject constructor(
         withContext(NonCancellable) { evaluate(current, settings) }
     }
 
-    private suspend fun evaluate(response: OnScreenResponse, settings: OptInCardRemoteSettings) {
+    private suspend fun evaluate(response: OnScreenResponse, settings: OptInCardRemoteSettings) = recordLock.withLock {
         evaluatedResponseIds += response.id
+        val answersAtStart = answers.get()
         val ineligibility = ineligibilityOf(
             response = response,
             settingState = userSettings.state.value,
@@ -152,23 +171,28 @@ class ResponseReadyOptInCardDeciderImpl @Inject constructor(
         )
         if (ineligibility != null) {
             log { "response not eligible ($ineligibility)" }
-            return
+            return@withLock
         }
         log { if (response.isImageGeneration) "qualifying response (image generation)" else "qualifying response (long response)" }
 
         val tabHasCard = response.tabId in tabsWithCard.value
         val now = currentTimeProvider.currentTimeMillis()
         var shows = false
+        var answered = false
         scheduleStore.update { schedule ->
-            shows = !tabHasCard && schedule.allowsShow(now, settings)
+            answered = answers.get() != answersAtStart
+            shows = !tabHasCard && !answered && schedule.allowsShow(now, settings)
             if (shows) schedule.afterShow(now) else schedule.afterNoShow()
         }
-        if (shows) {
-            tabsWithCard.update { it + response.tabId }
-            pixels.reportResponseReadyOptInCardShown()
-            log { "shown" }
-        } else {
-            log { if (tabHasCard) "counted (tab already has the card)" else "counted (schedule doesn't allow a show yet)" }
+        when {
+            shows -> {
+                tabsWithCard.update { it + response.tabId }
+                pixels.reportResponseReadyOptInCardShown()
+                log { "shown" }
+            }
+            tabHasCard -> log { "counted (tab already has the card)" }
+            answered -> log { "counted (the card was answered meanwhile)" }
+            else -> log { "counted (schedule doesn't allow a show yet)" }
         }
     }
 

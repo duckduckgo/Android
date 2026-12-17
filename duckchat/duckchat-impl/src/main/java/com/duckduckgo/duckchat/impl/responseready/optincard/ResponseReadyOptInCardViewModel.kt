@@ -34,7 +34,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 @ContributesViewModel(ViewScope::class)
 class ResponseReadyOptInCardViewModel @Inject constructor(
@@ -93,7 +95,12 @@ class ResponseReadyOptInCardViewModel @Inject constructor(
     private suspend fun refuse(tabId: String, reason: RefusalReason) {
         pixels.reportResponseReadyOptInCardDismissed(reason)
         decider.recordRefusal(reason)
-        decider.cardTabIds.firstOrNull { tabId !in it }
+        // Bounded, so a card that somehow stays can't keep its buttons disabled for good.
+        withTimeoutOrNull(REFUSAL_SETTLE_TIMEOUT) { decider.cardTabIds.firstOrNull { tabId !in it } }
         handlingTap.value = false
+    }
+
+    private companion object {
+        val REFUSAL_SETTLE_TIMEOUT = 2.seconds
     }
 }

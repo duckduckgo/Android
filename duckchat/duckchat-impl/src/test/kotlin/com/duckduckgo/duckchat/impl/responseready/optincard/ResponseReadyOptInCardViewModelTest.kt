@@ -177,6 +177,19 @@ class ResponseReadyOptInCardViewModelTest {
         assertEquals(ViewState.Offer(buttonsEnabled = false), latest(TAB))
     }
 
+    @Test
+    fun `when the card stays after a refusal then the buttons are enabled again shortly after`() {
+        decider.cardTabIds.value = setOf(TAB)
+        decider.clearOnRefusal = false
+        testee.onDontAllowTapped(TAB)
+        scheduler.runCurrent()
+
+        scheduler.advanceTimeBy(2_001)
+        scheduler.runCurrent()
+
+        assertEquals(ViewState.Offer(buttonsEnabled = true), latest(TAB))
+    }
+
     private fun latest(tabId: String): ViewState {
         var state: ViewState? = null
         val job = coroutineRule.testScope.launch { testee.viewState(tabId).collect { state = it } }

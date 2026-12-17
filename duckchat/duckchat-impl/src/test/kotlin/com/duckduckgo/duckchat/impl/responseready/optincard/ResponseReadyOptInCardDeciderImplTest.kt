@@ -447,6 +447,42 @@ class ResponseReadyOptInCardDeciderImplTest {
         assertEquals(beforeAllow, storedSchedule())
     }
 
+    @Test
+    fun `when the card is refused while a response is being evaluated then no tab gets the card back and shown doesn't fire`() {
+        longResponse(tabId = "t1")
+        val writeGate = CompletableDeferred<Unit>()
+        preferences.writeGate = writeGate
+        generating(tabId = "t2", tool = Tool.IMAGE_GENERATION)
+
+        testee.recordRefusal(RefusalReason.DONT_ALLOW)
+        scheduler.runCurrent()
+        preferences.writeGate = null
+        writeGate.complete(Unit)
+        scheduler.runCurrent()
+
+        assertEquals(emptySet<String>(), cardTabs)
+        verify(pixels, times(1)).reportResponseReadyOptInCardShown()
+        val refusedAt = START + scheduler.currentTime
+        assertEquals(OptInCardSchedule(shownCount = 4, cooldownStartedAt = refusedAt, longResponsesSinceCooldown = 0), storedSchedule())
+    }
+
+    @Test
+    fun `when Allow succeeds while a response is being evaluated then no tab gets the card back`() {
+        longResponse(tabId = "t1")
+        val writeGate = CompletableDeferred<Unit>()
+        preferences.writeGate = writeGate
+        generating(tabId = "t2", tool = Tool.IMAGE_GENERATION)
+
+        testee.recordAllowed()
+        scheduler.runCurrent()
+        preferences.writeGate = null
+        writeGate.complete(Unit)
+        scheduler.runCurrent()
+
+        assertEquals(emptySet<String>(), cardTabs)
+        verify(pixels, times(1)).reportResponseReadyOptInCardShown()
+    }
+
     // --- Shown pixel ---
 
     @Test
