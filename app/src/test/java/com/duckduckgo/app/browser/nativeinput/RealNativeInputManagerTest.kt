@@ -59,6 +59,7 @@ import com.duckduckgo.duckchat.api.DuckChatInputModeState
 import com.duckduckgo.duckchat.api.NativeInputEventListener
 import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
 import com.duckduckgo.duckchat.api.nativeinput.NewChatHintsRenderer
+import com.duckduckgo.duckchat.impl.responseready.optincard.ResponseReadyOptInCardRenderer
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputWidget
 import com.duckduckgo.duckchat.store.impl.DuckAiChat
 import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
@@ -75,6 +76,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -113,6 +115,14 @@ class RealNativeInputManagerTest {
     private var autoFocusWidgetRoot: View? = null
     private val newChatHintsRenderer = object : NewChatHintsRenderer {
         override suspend fun create(context: Context, tabId: String): View = View(context)
+    }
+    private val optInCardRequests = mutableListOf<String>()
+    private var optInCard: View? = null
+    private val optInCardRenderer = object : ResponseReadyOptInCardRenderer {
+        override suspend fun create(context: Context, tabId: String): View {
+            optInCardRequests += tabId
+            return View(context).also { optInCard = it }
+        }
     }
     private val nativeInputStateBugKillSwitch = FakeFeatureToggleFactory.create(NativeInputStateBugKillSwitch::class.java)
     private val nativeInputRecalculateContentPaddingOnTabSwitchFeature = FakeFeatureToggleFactory.create(
@@ -157,6 +167,7 @@ class RealNativeInputManagerTest {
             edgeToEdgeHandler,
             duckAiChatStore,
             newChatHintsRenderer,
+            optInCardRenderer,
             nativeInputRecalculateContentPaddingOnTabSwitchFeature,
             appForegroundVisits,
         )
@@ -627,6 +638,7 @@ class RealNativeInputManagerTest {
             override fun hasWindowFocus(): Boolean = true
         }.apply {
             id = R.id.inputModeRoot
+            addView(FrameLayout(activity).apply { id = R.id.responseReadyOptInCardSlot })
             addView(
                 FrameLayout(activity).apply {
                     id = R.id.inputModeWidgetCard
@@ -654,6 +666,53 @@ class RealNativeInputManagerTest {
             ),
         )
         return delegate
+    }
+
+    @Test
+    fun whenDuckAiInputIsShownThenOptInCardIsAddedToItsSlotForTheTab() {
+        givenAutoFocusWidget()
+        idle()
+
+        val slot = requireNotNull(autoFocusWidgetRoot).findViewById<ViewGroup>(R.id.responseReadyOptInCardSlot)
+        assertEquals(listOf("tab"), optInCardRequests)
+        assertSame(optInCard, slot.getChildAt(0))
+    }
+
+    @Test
+    fun whenBrowserInputIsShownThenNoOptInCardIsRequested() {
+        givenBrowserInputReady()
+
+        showPrefilledWidget(prefill = QUERY, onSearchResultsPage = false)
+        idle()
+
+        assertEquals(emptyList<String>(), optInCardRequests)
+    }
+
+    @Test
+    fun whenDuckAiInputIsRemovedThenOptInCardLeavesItsSlot() {
+        givenAutoFocusWidget()
+        idle()
+        val slot = requireNotNull(autoFocusWidgetRoot).findViewById<ViewGroup>(R.id.responseReadyOptInCardSlot)
+
+        testee.hideNativeInput(animate = false, isNavigation = true)
+
+        assertEquals(0, slot.childCount)
+        assertEquals(View.GONE, slot.visibility)
+    }
+
+    @Test
+    fun whenExitMorphStartsAfterLeavingDuckAiModeThenOptInCardIsRemovedFirst() {
+        givenAutoFocusWidget()
+        idle()
+        val slot = requireNotNull(autoFocusWidgetRoot).findViewById<ViewGroup>(R.id.responseReadyOptInCardSlot)
+        givenOmnibarCard()
+        whenever(omnibar.viewMode).thenReturn(Omnibar.ViewMode.Browser(null))
+
+        testee.hideNativeInput(animate = true, isNavigation = false)
+
+        verify(animator).animateExit(any(), any(), any(), any(), any(), any(), any())
+        assertEquals(0, slot.childCount)
+        assertEquals(View.GONE, slot.visibility)
     }
 
     @Test
