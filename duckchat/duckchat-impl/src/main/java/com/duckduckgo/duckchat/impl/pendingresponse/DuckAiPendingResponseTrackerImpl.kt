@@ -366,6 +366,8 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         logOnFailure(source = { "Duck.ai response ready notification" }) {
             notifier.notifyReady(response.tabId, chatId, response.browserMode)
         }
+        // Turning the setting off cancels on the main thread, so a post that passed the check above can land after that cancel.
+        if (!notifies(response)) cancelNotification(chatId)
     }
 
     private fun stopWait(response: TrackedPendingResponse) {

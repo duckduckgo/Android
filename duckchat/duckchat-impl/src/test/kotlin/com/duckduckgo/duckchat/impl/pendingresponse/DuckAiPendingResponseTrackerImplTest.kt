@@ -486,6 +486,19 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     @Test
+    fun `when the setting turns off while the notification is being posted then it is cancelled after the post`() {
+        promptInChat()
+        switchToOtherSite()
+        notifier.onNotify = { userSettings.enabled = false }
+        log.clear()
+
+        readyMonitor.finish(WaitResult.Ready)
+        idle()
+
+        assertEquals(listOf("notify t1 A", "cancel A"), effects.filter { it.startsWith("notify") || it.startsWith("cancel") })
+    }
+
+    @Test
     fun `when the setting turns on after the response finished while away then nothing is awaited`() {
         setNotifications(false)
         promptInChat()
@@ -1271,12 +1284,14 @@ class DuckAiPendingResponseTrackerImplTest {
 
     private class FakeNotifier(private val log: MutableList<String>) : DuckAiResponseReadyNotifier {
         var notifyFailure: Exception? = null
+        var onNotify: () -> Unit = {}
         var cancelFailure: Exception? = null
 
         override suspend fun notifyReady(tabId: String, chatId: String, browserMode: BrowserMode) {
             // Suspends like posting a real notification would, so ordering bugs show.
             delay(1)
             notifyFailure?.let { throw it }
+            onNotify()
             log += "notify $tabId $chatId"
         }
 
