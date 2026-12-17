@@ -7666,7 +7666,9 @@ class BrowserTabViewModelTest {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
         whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.ShowAppLinkPrompt>()
         verify(mockAppLinksHandler).setUserQueryState(false)
@@ -7677,7 +7679,9 @@ class BrowserTabViewModelTest {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
         whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(false)
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(true), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
         appLinkCaptor.lastValue.invoke()
         assertCommandIssued<Command.OpenAppLink>()
         verify(mockAppLinksHandler).setUserQueryState(false)
@@ -8141,6 +8145,41 @@ class BrowserTabViewModelTest {
     }
 
     @Test
+    fun whenPlainTabAndAppLinkTargetsReferrerWithoutGestureFromSameSiteThenLoadedInTab() {
+        delegateAppLinksHandlerToRealImplementation()
+        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
+        setPlainTabLaunchedBy("com.example.origin")
+
+        val handled = testee.handleAppLink(
+            appLinkResolvingTo("com.example.origin"),
+            isForMainFrame = true,
+            hasGesture = false,
+            sourceUrl = "http://www.example.com/client/mobile?payload=abc",
+        )
+
+        assertFalse(handled)
+        assertCommandNotIssued<Command.OpenAppLink>()
+        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
+    }
+
+    @Test
+    fun whenPlainTabAndAppLinkTargetsReferrerWithoutGestureFromOtherSiteThenOpenedWithoutPrompt() {
+        delegateAppLinksHandlerToRealImplementation()
+        whenever(ctaViewModelMockSettingsStore.showAppLinksPrompt).thenReturn(true)
+        setPlainTabLaunchedBy("com.example.origin")
+
+        testee.handleAppLink(
+            appLinkResolvingTo("com.example.origin"),
+            isForMainFrame = true,
+            hasGesture = false,
+            sourceUrl = "https://login.idp.test/authorize?client_id=origin",
+        )
+
+        assertCommandIssued<Command.OpenAppLink>()
+        assertCommandNotIssued<Command.ShowAppLinkPrompt>()
+    }
+
+    @Test
     fun whenPlainTabAndNeverAndAppLinkTargetsReferrerWithoutGestureThenOpened() {
         delegateAppLinksHandlerToRealImplementation(appLinksEnabled = false)
         setAppLinksSettingNever()
@@ -8368,7 +8407,9 @@ class BrowserTabViewModelTest {
         testee.setIsCustomTab(isCustomTab = true, clientPackage = null, referrerPackage = "com.example.app")
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
         // The launch carve-out must receive only the verified (session) package, never the referrer fallback.
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), any(), any(), any(), anyOrNull(), appLinkCaptor.capture())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), any(), any(), any(), anyOrNull(), appLinkCaptor.capture())
     }
 
     @Test
@@ -8443,7 +8484,9 @@ class BrowserTabViewModelTest {
     fun whenHandleAppLinkCalledThenGestureIsForwardedToHandler() {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
     }
 
     @Test
@@ -8461,7 +8504,9 @@ class BrowserTabViewModelTest {
         val urlType = SpecialUrlDetector.UrlType.AppLink(uriString = exampleUrl)
         testee.setIsCustomTab(isCustomTab = false)
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = false)
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(false), eq(null), eq(false), eq(true), any(), anyOrNull(), appLinkCaptor.capture())
     }
 
     @Test
@@ -8474,7 +8519,9 @@ class BrowserTabViewModelTest {
 
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
 
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(true), anyOrNull(), any())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(true), anyOrNull(), any())
     }
 
     @Test
@@ -8487,7 +8534,9 @@ class BrowserTabViewModelTest {
 
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
 
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(false), anyOrNull(), any())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(false), anyOrNull(), any())
     }
 
     @Test
@@ -8499,7 +8548,9 @@ class BrowserTabViewModelTest {
 
         testee.handleAppLink(urlType, isForMainFrame = true, hasGesture = true)
 
-        verify(mockAppLinksHandler).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(false), anyOrNull(), any())
+        verify(
+            mockAppLinksHandler,
+        ).handleAppLink(eq(true), eq(urlType), eq(true), eq("com.example.app"), eq(false), any(), eq(false), anyOrNull(), any())
     }
 
     @Test

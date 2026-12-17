@@ -91,6 +91,7 @@ interface WebViewClientListener {
         appLink: SpecialUrlDetector.UrlType.AppLink,
         isForMainFrame: Boolean,
         hasGesture: Boolean,
+        sourceUrl: String? = null,
     ): Boolean
 
     fun handleNonHttpAppLink(
