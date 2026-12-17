@@ -333,35 +333,26 @@ class ResponseReadyOptInCardDeciderImplTest {
     fun `when the kill switch is off then nothing is shown or counted`() = assertNeverShows(setup = { setKillSwitch(on = false) })
 
     @Test
-    fun `when the kill switch was never set remotely then responses change nothing`() =
-        assertNeverShows(setup = { killSwitch.store(Toggle.State()) })
-
-    @Test
-    fun `when the kill switch is at its default then responses never write the schedule or show the card`() {
-        val defaultFeature = FakeFeatureToggleFactory.create(DuckChatFeature::class.java)
+    fun `when the kill switch is at its default then the card shows`() {
+        // Wrapped only so enabled() emits on the test dispatcher; the value is the toggle's own default.
+        val defaultToggle = ObservableToggle(FakeFeatureToggleFactory.create(DuckChatFeature::class.java).responseReadyOptInCard())
+        val defaultFeature: DuckChatFeature = mock { on { responseReadyOptInCard() } doReturn defaultToggle }
         val ownTracker = FakeTracker()
-        val ownPreferences = InMemoryPreferencesDataStore()
-        val shownTabs = mutableListOf<Set<String>>()
-        val decider = startDecider(ownTracker, defaultFeature, OptInCardScheduleStore(ownPreferences)) { shownTabs += it }
+        var shownTabs = emptySet<String>()
+        startDecider(ownTracker, defaultFeature, OptInCardScheduleStore(InMemoryPreferencesDataStore())) { shownTabs = it }
 
-        repeat(20) { i ->
-            ownTracker.onScreenResponse.value = OnScreenResponse(
-                id = i.toLong(),
-                tabId = "t${i % 3}",
-                chatId = "c$i",
-                browserMode = BrowserMode.REGULAR,
-                isImageGeneration = i % 2 == 0,
-                canNotify = true,
-                done = false,
-            )
-            scheduler.runCurrent()
-            advance(LONG_RESPONSE)
-        }
-        decider.recordAllowed()
+        ownTracker.onScreenResponse.value = OnScreenResponse(
+            id = 0,
+            tabId = "t1",
+            chatId = "A",
+            browserMode = BrowserMode.REGULAR,
+            isImageGeneration = true,
+            canNotify = true,
+            done = false,
+        )
         scheduler.runCurrent()
 
-        assertEquals(0, ownPreferences.writes)
-        assertEquals(emptyList<Set<String>>(), shownTabs.filter { it.isNotEmpty() })
+        assertEquals(setOf("t1"), shownTabs)
     }
 
     @Test
