@@ -18,11 +18,14 @@ No network: it reads the repo and runs git.
 import datetime, difflib, json, os, re, subprocess, sys, tempfile
 from typing import NamedTuple
 
+# python3 -I leaves this folder off sys.path.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from staging_common import EXCLUDES, die, short  # noqa: E402
+
 RULES = ("doesn't apply", "edits a patched line", "adds a URL on a rewritten host")
 WARNINGS = ("URL on a rewritten host outside the patched modules", "URL added where the patch adds environment=staging")
 STAGING_QUERY = "environment=staging"
 URL_LIKE = re.compile(r"https://|\$\{[^}]*url[^}]*\}", re.IGNORECASE)
-EXCLUDES = [":(exclude).claude", ":(exclude).agents", ":(exclude).codex"]
 URL_HOST = re.compile(r"https://([^/\"'?:\s]+)")
 HUNK_HEADER = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
@@ -52,11 +55,6 @@ class Finding(NamedTuple):
 
 class Stop(Exception):
     pass
-
-
-def die(msg):
-    print(f"staging-patch: {msg}", file=sys.stderr)
-    sys.exit(1)
 
 
 def split_lines(text):
@@ -321,11 +319,6 @@ def render(original, patched, order, title):
     return "".join(out)
 
 
-def short(detail):
-    """A finding's detail with its leading path cut to the file name, for the PR note."""
-    return re.sub(r"^\S*/", "", detail)
-
-
 def pr_note(findings, warnings):
     v = ".agents/skills/verify-android/verify.sh"
     fired = [f"{f.rule}, `{short(f.detail)}`" for f in findings[:3]] + \
@@ -337,7 +330,8 @@ def pr_note(findings, warnings):
              "without it, develop already has this PR's changes and refresh can't see them. If this PR is stacked on "
              "another PR's branch, make it with `--base <that branch>`, or the rules fire on the other PR's changes. If "
              "that PR needs a new patch too, publish it first and make this one from the newly pinned patch. Once this "
-             "branch is rebased onto develop, drop `--base`."]
+             "branch is rebased onto develop, drop `--base`. When the PR is open, the author runs "
+             f"`{v} staging-patch remind \"$P\" <this PR>` once, for an Asana subtask that says when to publish."]
     if warnings:
         lines += ["", "Check by hand:"] + [f"- {w.rule}: `{short(w.detail)}`" for w in warnings]
     lines += ["", "### Steps to test this PR", "", "_Staging build_",

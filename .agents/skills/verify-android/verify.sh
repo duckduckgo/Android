@@ -1077,11 +1077,13 @@ cmd_subs() {
 
 # The subscriptions staging patch from its Asana task: staging_patch.py picks the one of the pinned comment from the
 # agent's connector output (--listing, --stories) or, without it, lists the task with ASANA_ACCESS_TOKEN or the Keychain.
-# refresh prints a patch that fits this branch (patch_refresh.py); publish posts one on the task after its PR merges.
+# refresh prints a patch that fits this branch (patch_refresh.py); publish posts one on the task after its PR merges;
+# remind adds an Asana subtask for that publish while the PR is open.
 cmd_staging_patch() {
   case "${1:-}" in
     refresh) shift; python3 -I "$HERE/patch_refresh.py" --repo "$REPO" --out "$VERIFY_ROOT/staging-patches" "$@" ;;
     publish) shift; python3 -I "$HERE/staging_patch.py" publish "$@" ;;
+    remind) shift; python3 -I "$HERE/staging_patch.py" remind "$@" ;;
     *) python3 -I "$HERE/staging_patch.py" --out "$VERIFY_ROOT/staging-patches" "$@" ;;
   esac
 }
@@ -1129,6 +1131,7 @@ usage: verify.sh devices                      attached devices and AVDs on this 
        verify.sh staging-patch [--listing <attachments.json> --stories <stories.json>]   download the pinned subscriptions staging patch
        verify.sh staging-patch refresh <patch> [--base <ref>]   a staging patch that fits this branch (prints its path)
        verify.sh staging-patch publish <patch> <PR>   after that PR merges into develop, post the patch on the staging task
+       verify.sh staging-patch remind <patch> <PR>   while that PR is open, add an Asana subtask to publish it after merge
        verify.sh subs state|buy [plus|pro]|upgrade|remove|restore   subscription state on the staging app (features/subscriptions.md)
        verify.sh doctor | cleanup
        verify.sh each <command>...            run a command on every selected device
