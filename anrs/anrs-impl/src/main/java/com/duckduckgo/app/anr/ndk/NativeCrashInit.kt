@@ -154,8 +154,11 @@ class NativeCrashInit @Inject constructor(
         if (initialized) {
             appCoroutineScope.launch(dispatcherProvider.io()) {
                 previousSession.await()
-                setAnnotation(WEBVIEW_PACKAGE, { webViewVersionProvider.getPackageName() })
-                setAnnotation(WEBVIEW_VERSION, { webViewVersionProvider.getFullVersion() }, ::reducedVersion)
+                val webViewPackage = lookup(WEBVIEW_PACKAGE) { webViewVersionProvider.getPackageName() }
+                val fullVersion = lookup(WEBVIEW_VERSION) { webViewVersionProvider.getFullVersion() }
+                persist(webViewPackage, fullVersion)
+                webViewPackage?.let { setAnnotation(WEBVIEW_PACKAGE) { it } }
+                fullVersion?.let { setAnnotation(WEBVIEW_VERSION) { reducedVersion(it) } }
             }
             pixel.fire(
                 APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED,
@@ -168,16 +171,32 @@ class NativeCrashInit @Inject constructor(
         }
     }
 
+    private fun lookup(key: String, resolve: () -> String): String? =
+        runCatching(resolve).onFailure {
+            if (it is CancellationException) throw it
+            logcat(ERROR) { "ndk-crash: error resolving $key: ${it.asLog()}" }
+        }.getOrNull()
+
+    // One commit, so a process death can't leave this session's package next to the previous session's version.
+    private fun persist(webViewPackage: String?, fullVersion: String?) {
+        runCatching {
+            prefs.edit(commit = true) {
+                putString(WEBVIEW_PACKAGE, webViewPackage ?: WEBVIEW_UNKNOWN_VERSION)
+                putString(WEBVIEW_VERSION, fullVersion ?: WEBVIEW_UNKNOWN_VERSION)
+            }
+        }.onFailure {
+            logcat(ERROR) { "ndk-crash: error persisting the WebView metadata: ${it.asLog()}" }
+        }
+    }
+
     // The lookup runs on IO; the write goes back to main, where Crashpad was initialised, because its annotation dictionary has no locking.
     private suspend fun setAnnotation(
         key: String,
-        resolve: () -> String,
-        annotationOf: (String) -> String = { it },
+        value: () -> String,
     ) {
         runCatching {
-            val value = resolve()
-            prefs.edit(commit = true) { putString(key, value) }
-            withContext(dispatcherProvider.main()) { crashpadInitializer.setAnnotation(key, annotationOf(value)) }
+            val resolved = value()
+            withContext(dispatcherProvider.main()) { crashpadInitializer.setAnnotation(key, resolved) }
         }.onFailure {
             if (it is CancellationException) throw it
             logcat(ERROR) { "ndk-crash: error setting $key annotation: ${it.asLog()}" }
