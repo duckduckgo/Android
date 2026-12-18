@@ -22,7 +22,9 @@ import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.FragmentScope
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
+import com.duckduckgo.pagetranslation.impl.engine.CacheScope
 import com.duckduckgo.pagetranslation.impl.engine.EngineTemperature
+import com.duckduckgo.pagetranslation.impl.engine.TranslationCache
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.error.Connectivity
@@ -69,14 +71,15 @@ interface TranslationSession {
 
     /**
      * Translates the document into [pair] while the session is [SessionState.Idle], reporting the share of units done as it goes.
-     * When the language pack isn't installed, asks the user to download it first, unless the tab is hidden, and a declined,
+     * When the language pack isn't installed, asks the user to download it first, unless the tab is hidden or the translation
+     * starts from loading a translated page again, which is then reported to [onSkipped]. A declined,
      * failed or canceled download leaves the session Idle. Offline, or a download that
      * fails, is reported to the `onError` of [TranslationSessionFactory.create] instead of asking. A viewport that fails with
      * nothing written goes back to Idle, so translating again retries it. Once part of the page is written, a failure ends the
      * session as partly translated, and translating it into the same pair again continues from the batch that failed.
      */
     @MainThread
-    fun translate(pair: LanguagePair, entry: TranslationEntry = TranslationEntry.Menu)
+    fun translate(pair: LanguagePair, entry: TranslationEntry = TranslationEntry.Menu, onSkipped: () -> Unit = {})
 
     /**
      * Stops detecting and translating and drops the request in flight. A download keeps running, and results that arrive later
@@ -100,13 +103,15 @@ enum class TranslationFailureStage(val pixelValue: String) {
 
 interface TranslationSessionFactory {
     /**
-     * Creates a session for the document whose `performance.timeOrigin` is [timeOrigin]. It reports what the document is offered
+     * Creates a session for the document whose `performance.timeOrigin` is [timeOrigin], whose translations are cached in
+     * [cachePartition]. It reports what the document is offered
      * to [onOffer], its progress to [onStateChanged], a failed translation to [onFailed] and, while [isVisible] is false, waits
      * between batches. A translation into a pair that can't start because of the network or the device's storage is reported to
      * [onError] with that pair, on the main thread.
      */
     fun create(
         timeOrigin: Double,
+        cachePartition: String,
         isVisible: StateFlow<Boolean>,
         onOffer: (TranslationOffer) -> Unit,
         onStateChanged: (SessionState) -> Unit,
@@ -119,6 +124,7 @@ interface TranslationSessionFactory {
 class RealTranslationSessionFactory @Inject constructor(
     private val messaging: PageTranslationMessaging,
     private val engine: TranslationEngine,
+    private val cache: TranslationCache,
     private val planner: TranslationBatchPlanner,
     private val directories: LanguagePackDirectories,
     private val scheduler: LanguagePackScheduler,
@@ -133,6 +139,7 @@ class RealTranslationSessionFactory @Inject constructor(
 
     override fun create(
         timeOrigin: Double,
+        cachePartition: String,
         isVisible: StateFlow<Boolean>,
         onOffer: (TranslationOffer) -> Unit,
         onStateChanged: (SessionState) -> Unit,
@@ -140,6 +147,7 @@ class RealTranslationSessionFactory @Inject constructor(
         onError: (TranslationError, LanguagePair) -> Unit,
     ): TranslationSession = RealTranslationSession(
         timeOrigin = timeOrigin,
+        cacheScope = { CacheScope(cachePartition, cache.generation) },
         messaging = messaging,
         engine = engine,
         planner = planner,
@@ -162,6 +170,7 @@ class RealTranslationSessionFactory @Inject constructor(
 /** Runs on [scope], which must be the main thread's, so that once [end] returns nothing it started can still write. */
 class RealTranslationSession(
     private val timeOrigin: Double,
+    private val cacheScope: () -> CacheScope,
     private val messaging: PageTranslationMessaging,
     private val engine: TranslationEngine,
     private val planner: TranslationBatchPlanner,
@@ -195,18 +204,25 @@ class RealTranslationSession(
         }
     }
 
-    override fun translate(pair: LanguagePair, entry: TranslationEntry) {
+    override fun translate(pair: LanguagePair, entry: TranslationEntry, onSkipped: () -> Unit) {
         val canContinue = state == SessionState.PartlyTranslated && unfinished?.pair == pair
         if ((state != SessionState.Idle && !canContinue) || job?.isActive == true) return
 
+        // read before the page's text, so a clear from now on keeps all of it out of the cache
+        val cacheScope = cacheScope()
         job = scope.launch {
             if (isInstalled(pair)) {
                 pixels.translateStarted(pair, entry, downloaded = false)
-                translatePage(pair)
+                translatePage(pair, cacheScope)
                 return@launch
             }
 
-            // a hidden tab's fragment is still resumed, so its sheet would open over the tab the user switched to
+            // a hidden tab's fragment is still resumed, so its sheet would open over the tab the user switched to, and going back
+            // to a page doesn't ask to download a pack the user deleted
+            if (entry == TranslationEntry.Revisit) {
+                onSkipped()
+                return@launch
+            }
             if (!isVisible.value) return@launch
             if (!connectivity.isOnline()) {
                 pixels.downloadFailedOffline(pair)
@@ -217,7 +233,11 @@ class RealTranslationSession(
 
             pixels.translateStarted(pair, entry, downloaded = true)
             val downloaded = download(pair)
-            if (downloaded) translatePage(pair) else reportState(if (unfinished != null) SessionState.PartlyTranslated else SessionState.Idle)
+            if (downloaded) {
+                translatePage(pair, cacheScope)
+            } else {
+                reportState(if (unfinished != null) SessionState.PartlyTranslated else SessionState.Idle)
+            }
         }
     }
 
@@ -260,10 +280,10 @@ class RealTranslationSession(
     private fun LanguagePackDownloadState.hasEnded() =
         this is LanguagePackDownloadState.Downloaded || this is LanguagePackDownloadState.Failed || this is LanguagePackDownloadState.Idle
 
-    private suspend fun translatePage(pair: LanguagePair) {
+    private suspend fun translatePage(pair: LanguagePair, cacheScope: CacheScope) {
         val packReady = timeSource.markNow()
         var temperature: EngineTemperature? = null
-        val queue = unfinished ?: extract(pair) ?: return
+        val queue = unfinished ?: extract(pair, cacheScope) ?: return
         unfinished = null
         if (queue.total == 0) {
             reportState(SessionState.Idle)
@@ -279,7 +299,7 @@ class RealTranslationSession(
             }
             val batch = queue.batches.getOrNull(queue.next) ?: break
 
-            when (val outcome = translateBatch(pair, batch)) {
+            when (val outcome = translateBatch(pair, batch, queue.cacheScope)) {
                 is BatchOutcome.Applied -> {
                     queue.written += outcome.count
                     if (temperature == null) temperature = outcome.temperature
@@ -307,7 +327,7 @@ class RealTranslationSession(
         }
     }
 
-    private suspend fun extract(pair: LanguagePair): PageQueue? {
+    private suspend fun extract(pair: LanguagePair, scope: CacheScope): PageQueue? {
         reportState(SessionState.Translating(progress = 0f))
         isVisible.first { it }
         messaging.inject(timeOrigin)
@@ -317,8 +337,8 @@ class RealTranslationSession(
             return null
         }
         val units = reply.value
-        val (viewport, rest) = planner.plan(units).partition { it.isViewport }
-        return PageQueue(pair, viewport + rest, viewportSize = viewport.size)
+        val (viewport, rest) = withContext(io) { planner.plan(units) }.partition { it.isViewport }
+        return PageQueue(pair, viewport + rest, viewportSize = viewport.size, scope)
     }
 
     private fun fail(pair: LanguagePair, stage: TranslationFailureStage, hasAppliedUnits: Boolean, queue: PageQueue? = null) {
@@ -335,9 +355,9 @@ class RealTranslationSession(
         onStateChanged(state)
     }
 
-    private suspend fun translateBatch(pair: LanguagePair, batch: TranslationBatch): BatchOutcome {
+    private suspend fun translateBatch(pair: LanguagePair, batch: TranslationBatch, cacheScope: CacheScope): BatchOutcome {
         isVisible.first { it }
-        val result = engine.translate(pair, batch.units.map { TranslationUnit(it.text, it.isHtml) }) { isVisible.value }
+        val result = engine.translate(pair, batch.units.map { TranslationUnit(it.text, it.isHtml) }, cacheScope) { isVisible.value }
         if (result !is BatchTranslation.Translated) return BatchOutcome.Failed(TranslationFailureStage.Translate)
 
         val updates = batch.units.zip(result.translations).mapNotNull { (unit, translation) ->
@@ -351,7 +371,7 @@ class RealTranslationSession(
     }
 
     /** The page's batches, viewport first, and how far translating them got. */
-    private class PageQueue(val pair: LanguagePair, val batches: List<TranslationBatch>, val viewportSize: Int) {
+    private class PageQueue(val pair: LanguagePair, val batches: List<TranslationBatch>, val viewportSize: Int, val cacheScope: CacheScope) {
         val total = batches.sumOf { it.units.size }
         var next = 0
         var done = 0

@@ -252,6 +252,7 @@
     <string name="singleTabFireDialogTitleDuckAi">Izbrisati ovo čavrljanje?</string>
     <string name="singleTabFireDialogSubtitleSiteData">Brisanje podataka mrežnih lokacija može te odjaviti s računa.</string>
     <string name="singleTabFireDialogSubtitleDownloads">Ovo će otkazati preuzimanja u tijeku.</string>
+    <string name="singleTabFireDialogSubtitleChatsNotDeletedTapSettings" instruction="Shown under the Fire Button confirmation title. %1$s is an icon of the settings button at the top of this sheet, which opens Settings &gt; Data Clearing, where the user can choose to also delete Duck.ai chats">Razgovori u Duck.ai neće biti izbrisani. Dodirni %1$s za promjenu.</string>
     <plurals name="tabsClearedSnackbarMessage">
         <item quantity="one" instruction="Placeholder is the number of tabs deleted, e.g. 1 tab and its data deleted">%1$d kartica i njihovi podaci izbrisani</item>
         <item quantity="few">%1$d kartice i njihovi podaci izbrisani</item>
@@ -285,8 +286,8 @@
     <string name="settingsAutomaticallyClearWhenAppExit15Minutes">Izlaz iz aplikacije, neaktivna 15 minuta</string>
     <string name="settingsAutomaticallyClearWhenAppExit30Minutes">Izlaz iz aplikacije, neaktivna 30 minuta</string>
     <string name="settingsAutomaticallyClearWhenAppExit60Minutes">Izlaz iz aplikacije, neaktivna 1 sat</string>
-    <string name="settingsClearAiDataTitle">Izbriši Duck.ai čavrljanja</string>
-    <string name="settingsClearAiDataDeleteMessage">Fire Button će također izbrisati povijest Duck.ai, uključujući prikvačene razgovore.</string>
+    <string name="settingsDeleteAllIncludesAiChatsTitle" instruction="Title of a switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated. When the switch is on, that button also deletes Duck.ai chats">Naredba Izbriši sve uključuje čavrljanja s Duck.ai-om</string>
+    <string name="settingsDeleteAllIncludesAiChatsMessage" instruction="Description under the Delete All Includes Duck.ai Chats switch in Settings &gt; Data Clearing. Delete All is the button in the Fire Button confirmation that deletes all tabs and site data; translate it exactly as that button is translated">Kada je opcija Izbriši sve uključena, njenim odabirom i upotrebom gumba Fire Button izbrisat će se i tvoja čavrljanja s Duck.ai-om, uključujući prikvačena čavrljanja.</string>
     <!-- About Activity -->
     <string name="aboutActivityTitle">O DuckDuckGou</string>
     <string name="aboutActivityTitleNew">O</string>

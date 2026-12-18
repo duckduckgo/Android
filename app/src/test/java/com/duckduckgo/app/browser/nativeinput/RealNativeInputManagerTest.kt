@@ -1272,7 +1272,9 @@ class RealNativeInputManagerTest {
         val voice = DuckAiChat(chatId = "voice", title = "t", model = "voice-mode", lastEdit = "now", pinned = false, isVoice = true)
         val text = DuckAiChat(chatId = "text", title = "t", model = "m", lastEdit = "now", pinned = false)
         whenever(duckAiChatStore.hasMigrated()).thenReturn(true)
-        whenever(duckAiChatStore.getChatsFlow()).thenReturn(flowOf(listOf(voice, text)))
+        whenever(duckAiChatStore.getChatFlow(any())).thenAnswer { invocation ->
+            flowOf(listOf(voice, text).firstOrNull { it.chatId == invocation.getArgument<String>(0) })
+        }
         val widget = showVoiceTestWidget(
             currentTabUrl = flowOf(
                 "https://duck.ai/?chatID=voice",
@@ -1288,6 +1290,22 @@ class RealNativeInputManagerTest {
             assertNull(awaitItem())
             awaitComplete()
         }
+    }
+
+    @Test
+    fun whenWidgetIsRemovedThenItStopsObservingTheStoredChat() = runTest {
+        whenever(duckChat.isDuckChatUrl(any())).thenReturn(true)
+        whenever(duckAiChatStore.hasMigrated()).thenReturn(true)
+        val storedChat = MutableStateFlow<DuckAiChat?>(
+            DuckAiChat(chatId = "text", title = "t", model = "m", lastEdit = "now", pinned = false),
+        )
+        whenever(duckAiChatStore.getChatFlow("text")).thenReturn(storedChat)
+        showVoiceTestWidget(currentTabUrl = flowOf("https://duck.ai/?chatID=text")) { _, _ -> }
+        assertEquals(1, storedChat.subscriptionCount.value)
+
+        testee.hideNativeInput(animate = false, isNavigation = true)
+
+        assertEquals(0, storedChat.subscriptionCount.value)
     }
 
     @Test

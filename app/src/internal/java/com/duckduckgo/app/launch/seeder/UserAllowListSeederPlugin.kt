@@ -32,11 +32,13 @@ import javax.inject.Inject
 class UserAllowListSeederPlugin @Inject constructor(
     private val userAllowListRepository: UserAllowListRepository,
     private val userAllowListDao: UserAllowListDao,
+    private val privacyConfig: InternalPrivacyConfigDownloader,
 ) : TestSeederPlugin {
 
     override val handledKeys = setOf(TestSeederKey.USER_ALLOW_LIST.key)
 
     override suspend fun apply(key: String, value: String) {
+        privacyConfig.reportFirstDownload()
         persistedDomains().forEach { userAllowListRepository.removeDomainFromUserAllowList(it) }
 
         val requested = value.split(",")

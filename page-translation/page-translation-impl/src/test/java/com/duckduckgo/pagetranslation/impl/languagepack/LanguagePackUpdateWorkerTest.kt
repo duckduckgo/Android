@@ -29,6 +29,7 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.pagetranslation.impl.PageTranslationFeature
+import com.duckduckgo.pagetranslation.impl.engine.CacheScope
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.language.LanguagePair
@@ -71,7 +72,8 @@ class LanguagePackUpdateWorkerTest {
 
     private val engine = object : TranslationEngine {
         override suspend fun detectLanguage(text: String, isVisible: () -> Boolean) = error("unused")
-        override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean) = error("unused")
+        override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, cacheScope: CacheScope, isVisible: () -> Boolean) =
+            error("unused")
         override suspend fun replacePack(pair: LanguagePair, replace: () -> Boolean) = replace()
     }
 
@@ -255,7 +257,7 @@ class LanguagePackUpdateWorkerTest {
     @Test
     fun giveUpWithoutFailingTheChainAfterTheLastAttempt() = runTest {
         val exception = IllegalStateException("private", IllegalArgumentException("private"))
-        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Other, exception))
+        whenever(fetcher.fetch(any(), any(), any(), any())).thenReturn(PackTransferResult.Failed(PackTransferResult.Reason.Hash, exception))
 
         assertEquals(Result.retry(), createWorker(runAttemptCount = 1).doWork())
         verifyNoInteractions(pixel)
@@ -264,7 +266,7 @@ class LanguagePackUpdateWorkerTest {
         assertEquals("2.0", packDirectory.resolve(VERSION_FILE).readText())
         pixel.verifyCountAndDaily(
             "model_update_failed",
-            mapOf("pair" to PAIR.key, "error" to "IllegalStateException", "cause" to "IllegalArgumentException"),
+            mapOf("pair" to PAIR.key, "reason" to "hash", "error" to "IllegalStateException", "cause" to "IllegalArgumentException"),
         )
     }
 

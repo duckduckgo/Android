@@ -22,7 +22,9 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.pagetranslation.api.TabContent
 import com.duckduckgo.pagetranslation.impl.engine.BatchTranslation
+import com.duckduckgo.pagetranslation.impl.engine.CacheScope
 import com.duckduckgo.pagetranslation.impl.engine.EngineTemperature
+import com.duckduckgo.pagetranslation.impl.engine.RealTranslationCache
 import com.duckduckgo.pagetranslation.impl.engine.TranslationEngine
 import com.duckduckgo.pagetranslation.impl.engine.TranslationUnit
 import com.duckduckgo.pagetranslation.impl.error.Connectivity
@@ -105,7 +107,9 @@ class RealTranslationSessionTest {
     private val offerRules: TranslationOfferRules = mock()
     private val offers = mutableListOf<TranslationOffer>()
     private val pixel: Pixel = mock()
+    private var cacheGeneration = 0
     private val session = RealTranslationSession(
+        cacheScope = { CacheScope("site", cacheGeneration++) },
         timeOrigin = TIME_ORIGIN,
         messaging = messaging,
         engine = engine,
@@ -477,6 +481,30 @@ class RealTranslationSessionTest {
     }
 
     @Test
+    fun cacheEveryBatchOfAPageUnderTheScopeReadBeforeItsText() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true), createHtmlUnit(1, "<b>b</b>", vp = true), createPlainUnit(2, "c"))
+
+        translate()
+
+        assertEquals(3, engine.cacheScopes.size)
+        assertEquals(1, engine.cacheScopes.distinct().size)
+    }
+
+    @Test
+    fun cacheUnderTheScopeReadWhenTheTranslationStarted() = runSessionTest {
+        messaging.units = listOf(createPlainUnit(0, "a", vp = true))
+        isVisible.value = false
+        session.translate(PAIR)
+        runCurrent()
+        cacheGeneration = 7
+
+        isVisible.value = true
+        runCurrent()
+
+        assertEquals(listOf(CacheScope("site", 0)), engine.cacheScopes)
+    }
+
+    @Test
     fun startNothingWhileTheTabIsHidden() = runSessionTest {
         messaging.units = listOf(createPlainUnit(0, "a", vp = true))
         isVisible.value = false
@@ -559,6 +587,18 @@ class RealTranslationSessionTest {
 
         assertEquals(listOf(TranslationError.OFFLINE to PAIR), errors)
         pixel.verifyCountAndDaily("download_failed", mapOf("pair" to PAIR.key, "reason" to "offline"))
+        verify(downloadPrompt, never()).confirmDownload(PAIR)
+        verify(scheduler, never()).download(PAIR)
+        assertEquals(Idle, state.value)
+    }
+
+    @Test
+    fun skipTranslatingFromGoingBackWhenThePackWasDeleted() = runSessionTest {
+        whenever(directories.getInstalledPairs()).thenReturn(emptySet())
+
+        session.translate(PAIR, TranslationEntry.Revisit)
+        runCurrent()
+
         verify(downloadPrompt, never()).confirmDownload(PAIR)
         verify(scheduler, never()).download(PAIR)
         assertEquals(Idle, state.value)
@@ -757,6 +797,7 @@ class RealTranslationSessionTest {
             val offlineSession = RealTranslationSessionFactory(
                 messaging = messaging,
                 engine = engine,
+                cache = RealTranslationCache(),
                 planner = RealTranslationBatchPlanner(translationFeature()),
                 directories = directories,
                 scheduler = scheduler,
@@ -768,6 +809,7 @@ class RealTranslationSessionTest {
                 dispatchers = dispatchers,
             ).create(
                 TIME_ORIGIN,
+                "site",
                 isVisible,
                 onOffer = {},
                 onStateChanged = {},
@@ -840,6 +882,7 @@ class RealTranslationSessionTest {
     // translates by uppercasing, fails a batch holding FAILING and can't translate UNTRANSLATABLE
     private class FakeTranslationEngine : TranslationEngine {
         val translatedTexts = mutableListOf<String>()
+        val cacheScopes = mutableListOf<CacheScope>()
         val failingTexts = mutableSetOf<String>()
         lateinit var isVisible: () -> Boolean
         private val held = mutableMapOf<String, CompletableDeferred<Unit>>()
@@ -854,7 +897,13 @@ class RealTranslationSessionTest {
             return detection.await()
         }
 
-        override suspend fun translate(pair: LanguagePair, units: List<TranslationUnit>, isVisible: () -> Boolean): BatchTranslation {
+        override suspend fun translate(
+            pair: LanguagePair,
+            units: List<TranslationUnit>,
+            cacheScope: CacheScope,
+            isVisible: () -> Boolean,
+        ): BatchTranslation {
+            cacheScopes += cacheScope
             this.isVisible = isVisible
             held[units.first().text]?.await()
             translatedTexts += units.map { it.text }

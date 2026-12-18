@@ -76,6 +76,7 @@ class DuckChatContentScopeJsMessageHandler @Inject constructor(
                     "getAIChats",
                     "aiChatPromoVisibility",
                     "executeClientTool",
+                    "openChatActionHandled",
                 )
         }
 }
