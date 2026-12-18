@@ -663,6 +663,7 @@ class BrowserTabViewModel @Inject constructor(
     private var buildingSiteFactoryJob: Job? = null
     private var pendingVoiceSessionEndJob: Job? = null
     private var openChatRequestsJob: Job? = null
+    private var localModelEventsJob: Job? = null
     private var browserMenuHighlightJob: Job? = null
     private val browserMenuViewMode = MutableStateFlow(BrowserViewMode.Browser)
     private var lastAutoCompleteState: AutoCompleteViewState? = null
@@ -1083,6 +1084,7 @@ class BrowserTabViewModel @Inject constructor(
         observePendingVoiceSessionEnd(tabId)
         observeOpenChatRequests(tabId)
         observeBrowserMenuHighlight(tabId)
+        observeLocalModelEvents(tabId)
 
         initialUrl?.let {
             // initialUrl is the previousUrl from previous session unless it's launched from an external app
@@ -1143,6 +1145,13 @@ class BrowserTabViewModel @Inject constructor(
                 loadUrl = { url -> command.value = NavigationCommand.Navigate(url, getUrlHeaders(url)) },
             )
         }
+    }
+
+    private fun observeLocalModelEvents(tabId: String) {
+        localModelEventsJob?.cancel()
+        localModelEventsJob = duckChatJSHelper.localModelEvents(tabId, contextual = false)
+            .onEach { _subscriptionEventDataChannel.send(it) }
+            .launchIn(viewModelScope)
     }
 
     fun setIsCustomTab(isCustomTab: Boolean, clientPackage: String? = null, referrerPackage: String? = null) {
@@ -1396,6 +1405,7 @@ class BrowserTabViewModel @Inject constructor(
     @VisibleForTesting
     public override fun onCleared() {
         if (::tabId.isInitialized) {
+            duckChatJSHelper.onChatPageGone(tabId, contextual = false)
             pageContextJSHelper.cancelCollection(tabId)
             pdfPageContextRegistry.hide(tabId)
         }
@@ -3078,7 +3088,7 @@ class BrowserTabViewModel @Inject constructor(
         activeExperiments: List<Toggle>,
     ) {
         // A reload or a new page ends a Duck.ai chat in this tab, so its waiting tool calls must not run.
-        duckChatJSHelper.cancelPendingClientToolCalls(tabId, contextual = false)
+        duckChatJSHelper.onChatPageGone(tabId, contextual = false)
         val viewState = currentBrowserViewState()
         if (isNewTabPageShowing(viewState)) return
         if (viewState.maliciousSiteBlocked && !maliciousSiteVisitAccepted) return

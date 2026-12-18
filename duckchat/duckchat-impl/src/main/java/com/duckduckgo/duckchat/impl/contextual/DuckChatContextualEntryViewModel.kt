@@ -18,7 +18,6 @@ package com.duckduckgo.duckchat.impl.contextual
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.browsermode.api.BrowserMode
 import com.duckduckgo.codegen.annotations.ContributesViewModel
 import com.duckduckgo.di.scopes.FragmentScope
@@ -30,13 +29,10 @@ import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelPageType
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixelSurface
 import com.duckduckgo.duckchat.impl.pixel.DuckChatPixels
 import com.duckduckgo.duckchat.impl.pixel.InputOutcomeTracker
-import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiEntryWideEvent
 import com.duckduckgo.duckchat.impl.wideevents.DuckAiSelectionJourneyWideEvent
-import com.duckduckgo.localmodels.api.LocalModels
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.channels.Channel
@@ -69,9 +65,6 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     private val browserMode: BrowserMode,
     private val pdfPageContextResolver: PdfPageContextResolver,
     private val attachErrors: PageContextAttachErrors,
-    private val duckChatDataStore: DuckChatDataStore,
-    private val localModels: LocalModels,
-    @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : ViewModel() {
 
     data class ViewState(
@@ -187,28 +180,30 @@ class DuckChatContextualEntryViewModel @Inject constructor(
     }
 
     /** A suggested prompt was picked. Page suggestions are about the page, so attach it first, unless the prompt has an image. */
-    fun onSuggestionSubmitted(prompt: NativeInputPrompt) {
+    fun onSuggestionSubmitted(
+        prompt: NativeInputPrompt,
+        suggestionId: String,
+    ) {
         if (_viewState.value.attachedContext == null && !hasTextSelections() && !prompt.hasImages()) latestValidPageContext?.let { attach(it) }
         fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
-        submit(prompt, carriesTermsConsent = false)
+        submit(prompt.withSuggestion(suggestionId), carriesTermsConsent = false)
     }
 
     fun onSummarizeSubmitted(prompt: NativeInputPrompt) {
         fireUnifiedInputPromptSubmitted(prompt)
         inputOutcomeTracker.suggestedPrompt()
-        submit(prompt, carriesTermsConsent = false)
+        submit(prompt.withSuggestion(SUGGESTION_ID_SUMMARIZE_PAGE), carriesTermsConsent = false)
     }
 
-    suspend fun shouldOfferOnDeviceInstall(): Boolean =
-        duckChatFeature.localModels().isEnabled() && !duckChatDataStore.isOnDeviceAiEnabled()
-
-    // The entry closes as soon as the summary is handed off, which would cancel a viewModelScope write.
-    fun onOnDeviceInstallAccepted() {
-        appCoroutineScope.launch {
-            duckChatDataStore.setOnDeviceAiEnabled(true)
-            localModels.setUp()
-        }
+    // Duck.ai decides which chips run on the local model, by suggestionId. localTask stays on the page summary for Duck.ai
+    // builds that don't read suggestionId, which would run any summarize prompt as a plain page summary.
+    private fun NativeInputPrompt.withSuggestion(suggestionId: String): NativeInputPrompt {
+        if (!duckChatFeature.localModels().isEnabled()) return this
+        return copy(
+            suggestionId = suggestionId,
+            localTask = LOCAL_TASK_SUMMARIZE.takeIf { suggestionId == SUGGESTION_ID_SUMMARIZE_PAGE },
+        )
     }
 
     fun onPromptSubmitted(prompt: NativeInputPrompt, voice: Boolean = false) {
@@ -298,6 +293,11 @@ class DuckChatContextualEntryViewModel @Inject constructor(
         duckChatPixels.reportContextualFloatingInputDismissedWithoutSubmission()
         selectionJourney.onSurfaceDismissed(tabId)
         entryWideEvent.onContextualSheetClosed(tabId)
+    }
+
+    private companion object {
+        const val LOCAL_TASK_SUMMARIZE = "summarize"
+        const val SUGGESTION_ID_SUMMARIZE_PAGE = "summarize-page"
     }
 }
 
