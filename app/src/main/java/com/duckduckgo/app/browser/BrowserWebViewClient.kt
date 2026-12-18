@@ -732,7 +732,7 @@ class BrowserWebViewClient @Inject constructor(
         logcat { "Page load measured as navigationId=$loadNavigationId: url=$url, replacing=$replacedNavigationId" }
         webViewClientListener?.onMainFrameLoadStarted(loadNavigationId)
         val tabId = webViewClientListener?.getCurrentTabId() ?: return null
-        pageLoadWideEvent.onPageStarted(tabId, url, loadNavigationId)
+        pageLoadWideEvent.onPageStarted(tabId, url, loadNavigationId, pageLoadFeature.batchRequestSiteUpdates().isEnabled())
         return tabId to loadNavigationId
     }
 

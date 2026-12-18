@@ -40,4 +40,7 @@ interface PageLoadFeature {
     /** When off, a main-frame ERR_CONNECTION_REFUSED shows WebView's default error page instead of the DuckDuckGo one. */
     @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
     fun connectionRefusedErrorPage(): Toggle
+
+    @Toggle.DefaultValue(DefaultFeatureValue.INTERNAL)
+    fun batchRequestSiteUpdates(): Toggle
 }
