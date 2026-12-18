@@ -75,7 +75,9 @@ class CachedTabPages @Inject constructor(
         val cached = pageContextRepository.getPageContexts(tabIds)
         return tabIds.mapNotNull { tabId ->
             // The page is sent as collected, so only a fragment can differ: another query can be another page.
-            tabs.getTab(tabId)?.let { tab -> usablePageContext(tab, cached[tabId], ::withoutFragment) }?.let { tabId to it }
+            // A closed tab stays in the database until Undo expires.
+            tabs.getTab(tabId)?.takeUnless { it.deletable }?.let { tab -> usablePageContext(tab, cached[tabId], ::withoutFragment) }
+                ?.let { tabId to it }
         }.toMap()
     }
 

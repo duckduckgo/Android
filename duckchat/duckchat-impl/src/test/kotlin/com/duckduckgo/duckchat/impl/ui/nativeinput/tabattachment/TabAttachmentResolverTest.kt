@@ -144,6 +144,18 @@ class TabAttachmentResolverTest {
     }
 
     @Test
+    fun whenTabWasClosedAndAwaitsUndoThenItIsLeftOut() = runTest {
+        givenTab("a", "https://example.com/a")
+        whenever(regularTabs.getTab("closed"))
+            .thenReturn(TabEntity(tabId = "closed", url = "https://example.com/closed", position = 1, deletable = true))
+        givenPageContext("a", "https://example.com/a", pageContext("https://example.com/a"))
+        givenPageContext("closed", "https://example.com/closed", pageContext("https://example.com/closed"))
+
+        assertEquals(listOf("a"), resolvedTabIds("closed", "a"))
+        assertEquals(listOf("a"), testee.attachable(listOf("closed", "a"), BrowserMode.REGULAR).map { it.tabId })
+    }
+
+    @Test
     fun whenCachedPageIsForAnotherAddressThenTabIsLeftOut() = runTest {
         givenTab("a", "https://example.com/new")
         givenPageContext("a", "https://example.com/old", pageContext("https://example.com/old"))
