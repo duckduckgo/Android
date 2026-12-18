@@ -18,7 +18,9 @@ package com.duckduckgo.app.browser.applinks
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import androidx.core.net.toUri
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,9 +36,14 @@ import junit.framework.TestCase.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
 
 @RunWith(AndroidJUnit4::class)
 class DuckDuckGoAppLinksHandlerTest {
@@ -48,10 +55,15 @@ class DuckDuckGoAppLinksHandlerTest {
     private val androidBrowserConfigFeature: AndroidBrowserConfigFeature =
         FakeFeatureToggleFactory.create(AndroidBrowserConfigFeature::class.java)
 
+    private val appLinkFeature: AppLinkFeature = FakeFeatureToggleFactory.create(AppLinkFeature::class.java)
+
+    private val packageManager: PackageManager = mock()
+
     @Before
     fun setup() {
         androidBrowserConfigFeature.customTabEndlessLoopFix().setRawStoredState(State(true))
-        testee = DuckDuckGoAppLinksHandler(androidBrowserConfigFeature)
+        appLinkFeature.sameHostStaysInBrowser().setRawStoredState(State(true))
+        testee = DuckDuckGoAppLinksHandler(androidBrowserConfigFeature, appLinkFeature, packageManager)
         testee.previousUrl = "example.com"
     }
 
@@ -786,6 +798,152 @@ class DuckDuckGoAppLinksHandlerTest {
         assertFalse(testee.isAlwaysTriggerDomain(AppLink(uriString = "https://example.com/path")))
     }
 
+    @Test
+    fun whenSameHostAndTargetAppAlreadyHandlesSourcePageThenLoadInTabWithoutLaunching() {
+        sourcePageHandledBy(appHandler(WSJ))
+
+        assertFalse(handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = null))
+        verify(mockCallback, never()).invoke()
+    }
+
+    @Test
+    fun whenSameHostAndTrustedCallerWithoutGestureAlreadyHandlesSourcePageThenDoNotLaunch() {
+        sourcePageHandledBy(appHandler(WSJ))
+
+        assertFalse(handleSameHostAppLink(targetPackage = WSJ, hasGesture = false, clientPackage = WSJ))
+        verify(mockCallback, never()).invoke()
+    }
+
+    @Test
+    fun whenSameHostAndTrustedCallerWithGestureAlreadyHandlesSourcePageThenDoNotLaunch() {
+        sourcePageHandledBy(appHandler(WSJ))
+
+        assertFalse(handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = WSJ))
+        verify(mockCallback, never()).invoke()
+    }
+
+    @Test
+    fun whenSameHostAndSourcePageHostIsDifferentCaseThenDoNotLaunch() {
+        sourcePageHandledBy(appHandler(WSJ))
+
+        assertFalse(
+            handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = WSJ, sourceUrl = "https://WWW.WSJ.COM/articles/one"),
+        )
+        verify(mockCallback, never()).invoke()
+    }
+
+    @Test
+    fun whenSameHostAndTargetAppDoesNotHandleSourcePageThenLaunchAppLink() {
+        sourcePageHandledBy(appHandler(OTHER))
+
+        assertTrue(handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = null))
+        verify(mockCallback).invoke()
+    }
+
+    @Test
+    fun whenSourcePageHandledOnlyByBrowserFilterOfTargetPackageThenLaunchAppLink() {
+        sourcePageHandledBy(browserHandler(WSJ))
+
+        assertTrue(handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = null))
+        verify(mockCallback).invoke()
+    }
+
+    @Test
+    fun whenSubdomainOfSourcePageAndTargetAppHandlesSourcePageThenLaunchAppLink() {
+        sourcePageHandledBy(appHandler(WSJ))
+
+        assertTrue(
+            handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = WSJ, appLinkUrl = "https://m.wsj.com/articles/two"),
+        )
+        verify(mockCallback).invoke()
+    }
+
+    @Test
+    fun whenSameHostFlagDisabledAndTrustedCallerHandlesSourcePageThenLaunchAppLink() {
+        appLinkFeature.sameHostStaysInBrowser().setRawStoredState(State(false))
+        sourcePageHandledBy(appHandler(WSJ))
+
+        assertTrue(handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = WSJ))
+        verify(mockCallback).invoke()
+    }
+
+    @Test
+    fun whenPageReloadsItselfWithGestureBeforeFirstTriggerAndTargetAppHandlesPageThenLoadInTabWithoutLaunching() {
+        testee.updatePreviousUrl(null)
+        testee.updatePreviousUrl("https://www.wsj.com/articles/one")
+        sourcePageHandledBy(appHandler(WSJ))
+
+        assertFalse(handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = null))
+        verifyNoInteractions(mockCallback)
+    }
+
+    @Test
+    fun whenSameHostFlagDisabledAndPageReloadsItselfWithGestureBeforeFirstTriggerThenLaunchAppLink() {
+        appLinkFeature.sameHostStaysInBrowser().setRawStoredState(State(false))
+        testee.updatePreviousUrl(null)
+        testee.updatePreviousUrl("https://www.wsj.com/articles/one")
+        sourcePageHandledBy(appHandler(WSJ))
+
+        handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = null)
+        verify(mockCallback).invoke()
+    }
+
+    @Test
+    fun whenSameHostOnAlwaysTriggerDomainAndTargetAppHandlesSourcePageThenLaunchAppLink() {
+        sourcePageHandledBy(appHandler(DIGID))
+
+        assertTrue(
+            handleSameHostAppLink(
+                targetPackage = DIGID,
+                hasGesture = true,
+                clientPackage = null,
+                sourceUrl = "https://app.digid.nl/login",
+                appLinkUrl = "https://app.digid.nl/login?step=2",
+            ),
+        )
+        verify(mockCallback).invoke()
+    }
+
+    @Test
+    fun whenSameHostAndSourcePageQueryFailsThenLaunchAppLink() {
+        whenever(packageManager.queryIntentActivities(any(), any<Int>())).thenThrow(RuntimeException("package manager died"))
+
+        assertTrue(handleSameHostAppLink(targetPackage = WSJ, hasGesture = true, clientPackage = null))
+        verify(mockCallback).invoke()
+    }
+
+    private fun handleSameHostAppLink(
+        targetPackage: String,
+        hasGesture: Boolean,
+        clientPackage: String?,
+        sourceUrl: String = "https://www.wsj.com/articles/one",
+        appLinkUrl: String = "https://www.wsj.com/articles/one?dd_referrer=",
+    ): Boolean = testee.handleAppLink(
+        isForMainFrame = true,
+        appLink = AppLink(uriString = appLinkUrl, appIntent = Intent().setPackage(targetPackage)),
+        hasGesture = hasGesture,
+        clientPackage = clientPackage,
+        appLinksEnabled = true,
+        shouldHaltWebNavigation = true,
+        sourceUrl = sourceUrl,
+        launchAppLink = mockCallback,
+    )
+
+    private fun sourcePageHandledBy(vararg handlers: ResolveInfo) {
+        whenever(
+            packageManager.queryIntentActivities(
+                argThat { hasCategory(Intent.CATEGORY_BROWSABLE) },
+                eq(PackageManager.GET_RESOLVED_FILTER),
+            ),
+        ).thenReturn(handlers.toList())
+    }
+
+    private fun appHandler(packageName: String): ResolveInfo =
+        resolveInfo(packageName).apply { filter = IntentFilter(Intent.ACTION_VIEW).apply { addDataAuthority("www.wsj.com", null) } }
+
+    private fun browserHandler(packageName: String): ResolveInfo =
+        resolveInfo(packageName).apply { filter = IntentFilter(Intent.ACTION_VIEW).apply { addDataScheme("https") } }
+
     private fun browsableIntent(): Intent =
         Intent(Intent.ACTION_VIEW, "example://details".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
 
@@ -795,5 +953,7 @@ class DuckDuckGoAppLinksHandlerTest {
     private companion object {
         const val CALLER = "com.example.app"
         const val OTHER = "com.different.app"
+        const val WSJ = "wsj.reader_sp"
+        const val DIGID = "nl.rijksoverheid.digid"
     }
 }
