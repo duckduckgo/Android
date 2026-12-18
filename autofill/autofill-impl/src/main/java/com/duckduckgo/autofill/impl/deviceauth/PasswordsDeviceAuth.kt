@@ -16,19 +16,24 @@
 
 package com.duckduckgo.autofill.impl.deviceauth
 
+import com.duckduckgo.autofill.api.IN_APP_AUTOFILL_AUTH_SCOPE_ID
+import com.duckduckgo.autofill.api.PASSWORDS_AUTH_SCOPE_ID
 import com.duckduckgo.autofill.impl.R
 import com.duckduckgo.deviceauth.api.AuthScope
 import com.duckduckgo.deviceauth.api.AuthScopeConfigurationPlugin
 import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Request
 import com.duckduckgo.deviceauth.api.DeviceAuthenticator.VerifyText
 import com.duckduckgo.di.scopes.AppScope
+import com.duckduckgo.sync.api.SYNC_AUTH_SCOPE_ID
 import dev.zacsweers.metro.ContributesIntoSet
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
-internal val PASSWORDS_AUTH_SCOPE = AuthScope("passwords")
-internal val IN_APP_AUTOFILL_AUTH_SCOPE = AuthScope("in-app-autofill")
+internal val PASSWORDS_AUTH_SCOPE = AuthScope(PASSWORDS_AUTH_SCOPE_ID)
+internal val IN_APP_AUTOFILL_AUTH_SCOPE = AuthScope(IN_APP_AUTOFILL_AUTH_SCOPE_ID)
 internal val EXTERNAL_AUTOFILL_AUTH_SCOPE = AuthScope("external-autofill")
+private val SYNC_AUTH_SCOPE = AuthScope(SYNC_AUTH_SCOPE_ID)
 
 val PASSWORDS_ACCESS_REQUEST = Request(VerifyText(title = R.string.biometric_prompt_title, message = R.string.autofill_auth_text_for_access))
 
@@ -38,12 +43,18 @@ val DELETE_ALL_PASSWORDS_REQUEST = Request(
 
 @ContributesIntoSet(AppScope::class)
 class PasswordsAuthScopeConfigurationPlugin @Inject constructor() : AuthScopeConfigurationPlugin {
-    override val configuration = AuthScope.Configuration(PASSWORDS_AUTH_SCOPE)
+    override val configuration = AuthScope.Configuration(
+        scope = PASSWORDS_AUTH_SCOPE,
+        trustedScopes = mapOf(SYNC_AUTH_SCOPE to 15.seconds, IN_APP_AUTOFILL_AUTH_SCOPE to 15.seconds),
+    )
 }
 
 @ContributesIntoSet(AppScope::class)
 class InAppAutofillAuthScopeConfigurationPlugin @Inject constructor() : AuthScopeConfigurationPlugin {
-    override val configuration = AuthScope.Configuration(IN_APP_AUTOFILL_AUTH_SCOPE)
+    override val configuration = AuthScope.Configuration(
+        scope = IN_APP_AUTOFILL_AUTH_SCOPE,
+        trustedScopes = mapOf(PASSWORDS_AUTH_SCOPE to 15.seconds, SYNC_AUTH_SCOPE to 15.seconds),
+    )
 }
 
 @ContributesIntoSet(AppScope::class)

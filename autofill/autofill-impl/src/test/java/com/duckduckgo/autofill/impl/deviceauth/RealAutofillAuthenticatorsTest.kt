@@ -34,7 +34,6 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 class RealAutofillAuthenticatorsTest {
 
@@ -58,22 +57,6 @@ class RealAutofillAuthenticatorsTest {
         testee.newInAppAutofillAuthenticator(backgroundScope)
 
         assertEquals(AuthScope("in-app-autofill"), deviceSecurity.authenticators.single().authScope)
-    }
-
-    @Test
-    fun whenPasswordsConfigurationReadThenVerificationReusedFor15SecondsOpenOrNotAndNeverAfterBackgroundOrRestart() {
-        assertEquals(
-            AuthScope.Configuration(AuthScope("passwords"), maxAge = 15.seconds, maxAgeWhileHeld = 15.seconds),
-            PasswordsAuthScopeConfigurationPlugin().configuration,
-        )
-    }
-
-    @Test
-    fun whenInAppAutofillConfigurationReadThenVerificationReusedFor15SecondsAndNeverAfterBackgroundOrRestart() {
-        assertEquals(
-            AuthScope.Configuration(AuthScope("in-app-autofill"), maxAge = 15.seconds, maxAgeWhileHeld = 15.seconds),
-            InAppAutofillAuthScopeConfigurationPlugin().configuration,
-        )
     }
 
     @Test

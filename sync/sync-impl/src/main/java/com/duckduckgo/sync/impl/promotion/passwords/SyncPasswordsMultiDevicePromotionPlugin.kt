@@ -150,10 +150,10 @@ class SyncPasswordsMultiDevicePromotionView(
     }
 
     private fun launchSyncSettings() {
-        globalActivityStarter.start(
-            context,
-            SyncActivityStartSyncFlow(source = "promotion_passwords_multi_device"),
-        )
+        val callback = context as? Callback
+        context.openSyncAndAwaitReturn(globalActivityStarter, SyncActivityStartSyncFlow(source = "promotion_passwords_multi_device")) { trip ->
+            callback?.withSuppressedAuth(trip) ?: trip()
+        }
     }
 
     private suspend fun launchGetDesktopApp() {

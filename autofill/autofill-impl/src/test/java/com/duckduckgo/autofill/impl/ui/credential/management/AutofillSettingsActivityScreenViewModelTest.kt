@@ -96,6 +96,8 @@ import com.duckduckgo.deviceauth.test.FakeDeviceAuthenticator.Call
 import com.duckduckgo.deviceauth.test.FakeDeviceSecurity
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
@@ -123,6 +125,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.Robolectric
 import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.minutes
 
 @SuppressLint("DenyListedApi")
 @RunWith(AndroidJUnit4::class)
@@ -786,6 +789,114 @@ class AutofillSettingsActivityScreenViewModelTest {
 
         testee.onScreenPaused()
         assertFalse(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenPromotionTripIsAwayThenCheckOnReturnUnlocksWithoutPromptAndNextCheckPrompts() = runTest {
+        configureDeviceToBeSupported()
+        configureDeviceToHaveValidAuthentication(true)
+        configureStoreToHaveThisManyCredentialsStored(1)
+        val returned = CompletableDeferred<Unit>()
+        val trip = launch(start = CoroutineStart.UNDISPATCHED) {
+            testee.withSuppressedAuth(MAX_AUTH_SUPPRESSION, { returned.await() }, isChangingConfigurations = { false })
+        }
+        assertTrue(passwordsAuthenticator.isSuppressed)
+
+        testee.launchDeviceAuth()
+        assertTrue(passwordsAuthenticator.calls.isEmpty())
+        assertTrue(testee.commands.value.contains(ExitLockedMode))
+        assertFalse(passwordsAuthenticator.isSuppressed)
+
+        returned.complete(Unit)
+        trip.join()
+        testee.lock()
+        testee.launchDeviceAuth()
+        assertEquals(listOf(Call(PASSWORDS_ACCESS_REQUEST, required = false)), passwordsAuthenticator.calls)
+    }
+
+    @Test
+    fun whenPromotionTripIsCanceledByConfigurationChangeThenRecreatedScreenCheckIsSuppressed() = runTest {
+        configureDeviceToBeSupported()
+        configureDeviceToHaveValidAuthentication(true)
+        configureStoreToHaveThisManyCredentialsStored(1)
+        val trip = launch(start = CoroutineStart.UNDISPATCHED) {
+            testee.withSuppressedAuth(MAX_AUTH_SUPPRESSION, { awaitCancellation() }, isChangingConfigurations = { true })
+        }
+
+        trip.cancelAndJoin()
+        assertTrue(passwordsAuthenticator.isSuppressed)
+
+        testee.launchDeviceAuth()
+        assertTrue(passwordsAuthenticator.calls.isEmpty())
+        assertFalse(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenPromotionTripIsCanceledOtherwiseThenSuppressionEnds() = runTest {
+        val trip = launch(start = CoroutineStart.UNDISPATCHED) {
+            testee.withSuppressedAuth(MAX_AUTH_SUPPRESSION, { awaitCancellation() }, isChangingConfigurations = { false })
+        }
+
+        trip.cancelAndJoin()
+
+        assertFalse(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenPromotionTripOutlastsItsMaxDurationThenCheckOnReturnPrompts() = runTest {
+        configureDeviceToBeSupported()
+        configureDeviceToHaveValidAuthentication(true)
+        configureStoreToHaveThisManyCredentialsStored(1)
+        val trip = launch(start = CoroutineStart.UNDISPATCHED) {
+            testee.withSuppressedAuth(1.minutes, { awaitCancellation() }, isChangingConfigurations = { true })
+        }
+
+        coroutineTestRule.testDispatcher.scheduler.advanceTimeBy(2.minutes)
+        testee.launchDeviceAuth()
+
+        assertEquals(listOf(Call(PASSWORDS_ACCESS_REQUEST, required = false)), passwordsAuthenticator.calls)
+        trip.cancel()
+    }
+
+    @Test
+    fun whenPromotionTripReturnsWithoutCheckThenSuppressionEndsOnPause() = runTest {
+        testee.withSuppressedAuth(MAX_AUTH_SUPPRESSION, {}, isChangingConfigurations = { false })
+        assertTrue(passwordsAuthenticator.isSuppressed)
+
+        testee.onScreenPaused()
+
+        assertFalse(passwordsAuthenticator.isSuppressed)
+    }
+
+    @Test
+    fun whenPromotionTripIsAwayAndNoSavedCredentialsThenSuppressionEndsOnReturn() = runTest {
+        configureDeviceToBeSupported()
+        configureDeviceToHaveValidAuthentication(true)
+        configureStoreToHaveThisManyCredentialsStored(0)
+        val trip = launch(start = CoroutineStart.UNDISPATCHED) {
+            testee.withSuppressedAuth(MAX_AUTH_SUPPRESSION, { awaitCancellation() }, isChangingConfigurations = { true })
+        }
+
+        testee.launchDeviceAuth()
+
+        assertFalse(passwordsAuthenticator.isSuppressed)
+        trip.cancel()
+    }
+
+    @Test
+    fun whenPromotionTripIsAwayThenImportSuppressionIsUnaffected() = runTest {
+        testee.onImportStarted()
+        val trip = launch(start = CoroutineStart.UNDISPATCHED) {
+            testee.withSuppressedAuth(MAX_AUTH_SUPPRESSION, { awaitCancellation() }, isChangingConfigurations = { true })
+        }
+        configureDeviceToBeSupported()
+        configureDeviceToHaveValidAuthentication(true)
+        configureStoreToHaveThisManyCredentialsStored(1)
+
+        testee.launchDeviceAuth()
+
+        assertTrue(passwordsAuthenticator.isSuppressed)
+        trip.cancel()
     }
 
     @Test

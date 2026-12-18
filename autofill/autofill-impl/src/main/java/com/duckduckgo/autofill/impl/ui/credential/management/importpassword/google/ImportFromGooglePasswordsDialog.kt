@@ -51,6 +51,8 @@ import com.duckduckgo.autofill.impl.R
 import com.duckduckgo.autofill.impl.databinding.ContentImportFromGooglePasswordDialogBinding
 import com.duckduckgo.autofill.impl.importing.resolvePasswordsKeychainAnimationAsset
 import com.duckduckgo.autofill.impl.ui.credential.dialog.animateClosed
+import com.duckduckgo.autofill.impl.ui.credential.management.MAX_AUTH_SUPPRESSION
+import com.duckduckgo.autofill.impl.ui.credential.management.SuppressesAuthDuringTrips
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.ImportPasswordsPixelSender
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialog.ImportPasswordsDialog.Companion.KEY_IMPORT_SUCCESS
 import com.duckduckgo.autofill.impl.ui.credential.management.importpassword.google.ImportFromGooglePasswordsDialog.ImportPasswordsDialog.Companion.KEY_TAB_ID
@@ -116,13 +118,16 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
 
     private var successImport = false
 
+    // Read on attach: a card may close this sheet while its trip still runs.
+    private var tripHost: SuppressesAuthDuringTrips? = null
+
     private val promoCallback = object : PasswordsImportScreenPromotionPlugin.Callback {
         override fun dismissHost() {
             dismiss()
         }
 
         override suspend fun withSuppressedAuth(block: suspend () -> Unit) {
-            reportImport(findCorrectFragmentManager(), block)
+            tripHost?.withSuppressedAuth(MAX_AUTH_SUPPRESSION, block) ?: block()
         }
     }
 
@@ -135,6 +140,7 @@ class ImportFromGooglePasswordsDialog : BottomSheetDialogFragment() {
     override fun onAttach(context: Context) {
         AndroidSupportInjection.inject(this)
         super.onAttach(context)
+        tripHost = activity as? SuppressesAuthDuringTrips
         importLauncher = registerForActivityResult(importPasswords.importContract()) { result ->
             pendingImportResult?.complete(result)
         }

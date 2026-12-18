@@ -26,7 +26,6 @@ import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
-import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Request
 import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
 import com.duckduckgo.deviceauth.api.DeviceAuthenticator.VerifyText
 import com.duckduckgo.settings.api.SettingsPageFeature
@@ -559,7 +558,11 @@ class SyncActivityViewModel @AssistedInject constructor(
 
     fun onDeleteServerDataConfirmed() {
         syncPixels.fireDeleteServerDataConfirmationConfirmed()
-        onDeleteAccountConfirmed()
+        viewModelScope.launch {
+            runAuthenticated(pairing = false, action = ::onDeleteAccountConfirmed) {
+                syncAuthenticator.requireAuthentication(AuthenticationSource.SETTINGS_SYNCED)
+            }
+        }
     }
 
     fun onDeleteServerDataCancelled() {
@@ -843,13 +846,24 @@ class SyncActivityViewModel @AssistedInject constructor(
 
     private suspend fun withAuthentication(
         source: AuthenticationSource,
-        request: Request = SyncAuthRequest,
         pairing: Boolean = false,
         action: suspend () -> Unit,
+    ) = runAuthenticated(pairing, action) { syncAuthenticator.authenticate(source) }
+
+    /** A deep link can come from a web page, so its prompt is the user's consent and never reuses an earlier verification. */
+    private suspend fun withDeepLinkAuthentication(action: suspend () -> Unit) =
+        runAuthenticated(pairing = true, action) {
+            syncAuthenticator.requireAuthentication(AuthenticationSource.DEEP_LINK, DEEP_LINK_AUTH_REQUEST)
+        }
+
+    private suspend fun runAuthenticated(
+        pairing: Boolean,
+        action: suspend () -> Unit,
+        authenticate: suspend () -> Response,
     ) {
         // We show the settings because the prompt would otherwise appear over a blank screen.
         isContentHidden.value = false
-        val response = syncAuthenticator.authenticate(source, request)
+        val response = authenticate()
         if (pairing && response !is Response.Allowed) syncSetupWideEvent.onUnifiedUserClosed()
 
         when (response) {
@@ -919,7 +933,7 @@ class SyncActivityViewModel @AssistedInject constructor(
                     // V2 exchanges have their own user confirmation built into the protocol
                     // (the Joiner/Host confirmation surfaced by the runner)
                     logcat { "Sync-setup: v2 deep link; bypassing legacy confirmation dialog" }
-                    withAuthentication(AuthenticationSource.DEEP_LINK, DEEP_LINK_AUTH_REQUEST, pairing = true) {
+                    withDeepLinkAuthentication {
                         command.send(Command.DeepLinkIntoSetup(parsed, syncAccountRepository.isSignedIn(), screenLaunchSource))
                     }
                 }
@@ -961,7 +975,7 @@ class SyncActivityViewModel @AssistedInject constructor(
     fun onUserAgreedToDeepLinkIntoSync(barcodeSyncUrl: SyncBarcodeUrl, launchSource: String) {
         syncSetupWideEvent.onUnifiedConfirmationAccepted()
         viewModelScope.launch(dispatchers.io()) {
-            withAuthentication(AuthenticationSource.DEEP_LINK, DEEP_LINK_AUTH_REQUEST, pairing = true) {
+            withDeepLinkAuthentication {
                 command.send(Command.DeepLinkIntoSetup(barcodeSyncUrl, syncAccountRepository.isSignedIn(), launchSource))
             }
         }
