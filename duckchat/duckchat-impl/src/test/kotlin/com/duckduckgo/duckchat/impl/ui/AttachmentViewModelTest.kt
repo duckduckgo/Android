@@ -178,8 +178,9 @@ class AttachmentViewModelTest {
         whenever(feature.nativeInputPastedText()).thenReturn(pastedTextToggle)
     }
     private val errorStore = RealNativeInputErrorStore(coroutineRule.testScope)
+    private val effectiveModelFlow = MutableStateFlow<EffectiveModel>(EffectiveModel.Unresolved)
     private val effectiveModelProvider = object : EffectiveModelProvider {
-        override val effectiveModel: Flow<EffectiveModel> = MutableStateFlow(EffectiveModel.Unresolved)
+        override val effectiveModel: Flow<EffectiveModel> = effectiveModelFlow
         override fun onRecoveryModelPicked(chatId: String?, modelId: String) = Unit
         override fun clearRecoveryModelPick(chatId: String?) = Unit
     }
@@ -211,6 +212,7 @@ class AttachmentViewModelTest {
             selectionJourney = selectionJourney,
             duckChatFeature = duckChatFeature,
             availableTools = AvailableTools(nativeInputStateStore, modelManager, effectiveModelProvider),
+            effectiveModelProvider = effectiveModelProvider,
             errorStore = errorStore,
             pendingChatAttachmentsStore = pendingChatAttachmentsStore,
             browserMode = BrowserMode.REGULAR,
@@ -340,10 +342,90 @@ class AttachmentViewModelTest {
             "tab-duckai",
             NativeInputState.zero().copy(inputContext = NativeInputState.InputContext.DUCK_AI, newChatModelId = "picked"),
         )
+        effectiveModelFlow.value = EffectiveModel.Resolved(chatId = null, modelId = "picked")
         selectedTabFlow.value = TabEntity(tabId = "tab-duckai", position = 0)
         advanceUntilIdle()
 
         assertFalse(viewModel.attachmentState.value.supportsImageUpload)
+    }
+
+    @Test
+    fun whenNewChatPickIsSetAndEffectiveModelIsUnresolvedThenImageUploadFollowsThePick() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        val global = aModel(id = "global", supportsImageUpload = true)
+        val picked = aModel(id = "picked", supportsImageUpload = false)
+        modelStateFlow.value = ModelState(models = listOf(global, picked), selectedModelId = "global")
+
+        nativeInputStateStore.publish(
+            "tab-duckai",
+            NativeInputState.zero().copy(inputContext = NativeInputState.InputContext.DUCK_AI, newChatModelId = "picked"),
+        )
+        effectiveModelFlow.value = EffectiveModel.Unresolved
+        selectedTabFlow.value = TabEntity(tabId = "tab-duckai", position = 0)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.attachmentState.value.supportsImageUpload)
+    }
+
+    @Test
+    fun whenExistingChatModelDoesNotSupportImageUploadThenImageUploadFollowsTheChatNotTheGlobalModel() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        givenExistingChat(globalSupportsImages = true, chatModelSupportsImages = false)
+
+        effectiveModelFlow.value = EffectiveModel.Resolved(chatId = "chat-1", modelId = "chat-model")
+        advanceUntilIdle()
+
+        assertFalse(viewModel.attachmentState.value.supportsImageUpload)
+        assertFalse(viewModel.attachmentState.value.supportsUpload)
+    }
+
+    @Test
+    fun whenExistingChatModelSupportsImagesAndFilesThenAttachmentsFollowTheChatNotTheGlobalModel() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        givenExistingChat(globalSupportsImages = false, chatModelSupportsImages = true, chatModelFileTypes = listOf("application/pdf"))
+
+        effectiveModelFlow.value = EffectiveModel.Resolved(chatId = "chat-1", modelId = "chat-model")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.supportsImageUpload)
+        assertEquals(listOf("application/pdf"), viewModel.attachmentState.value.supportedFileTypes)
+    }
+
+    @Test
+    fun whenExistingChatModelIsUnresolvedThenImageUploadFollowsTheGlobalModel() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        givenExistingChat(globalSupportsImages = true, chatModelSupportsImages = false)
+
+        effectiveModelFlow.value = EffectiveModel.Unresolved
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.supportsImageUpload)
+    }
+
+    @Test
+    fun whenEffectiveModelBelongsToAnotherChatThenImageUploadFollowsTheGlobalModel() = runTest {
+        whenever(duckChatInternal.isImageUploadEnabled()).thenReturn(true)
+        givenExistingChat(globalSupportsImages = true, chatModelSupportsImages = false)
+
+        effectiveModelFlow.value = EffectiveModel.Resolved(chatId = "previous-chat", modelId = "chat-model")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.supportsImageUpload)
+    }
+
+    private fun givenExistingChat(
+        globalSupportsImages: Boolean,
+        chatModelSupportsImages: Boolean,
+        chatModelFileTypes: List<String> = emptyList(),
+    ) {
+        val global = aModel(id = "global", supportsImageUpload = globalSupportsImages)
+        val chatModel = aModel(id = "chat-model", supportsImageUpload = chatModelSupportsImages, supportedFileTypes = chatModelFileTypes)
+        modelStateFlow.value = ModelState(models = listOf(global, chatModel), selectedModelId = "global")
+        nativeInputStateStore.publish(
+            "tab-duckai",
+            NativeInputState.zero().copy(inputContext = NativeInputState.InputContext.DUCK_AI, chatId = "chat-1"),
+        )
+        selectedTabFlow.value = TabEntity(tabId = "tab-duckai", position = 0)
     }
 
     @Test
@@ -1197,6 +1279,7 @@ class AttachmentViewModelTest {
         val loading = viewModel.attachmentState.value
         assertNotNull(loading.pendingImage)
         assertTrue(loading.isImageLoading)
+        assertTrue(loading.blocksSending)
         assertTrue(loading.hasStandaloneAttachments)
         assertTrue(loading.images.isEmpty())
 
@@ -1206,7 +1289,22 @@ class AttachmentViewModelTest {
         val loaded = viewModel.attachmentState.value
         assertNull(loaded.pendingImage)
         assertFalse(loaded.isImageLoading)
+        assertFalse(loaded.blocksSending)
         assertEquals(listOf(pendingImage), loaded.images)
+    }
+
+    @Test
+    fun whenAttachmentsAreOverALimitThenTheyBlockSending() {
+        assertTrue(AttachmentViewModel.AttachmentState(images = listOf(pendingImage), imageLimitError = "limit").blocksSending)
+        assertTrue(AttachmentViewModel.AttachmentState(images = listOf(pendingImage), fileSizeError = "size").blocksSending)
+        assertFalse(AttachmentViewModel.AttachmentState(imageLimitError = "limit").blocksSending)
+        assertFalse(AttachmentViewModel.AttachmentState(images = listOf(pendingImage)).blocksSending)
+    }
+
+    @Test
+    fun whenPromptIsOverTheLengthLimitThenItBlocksSending() {
+        assertTrue(AttachmentViewModel.AttachmentState(promptLength = PromptLength(count = 16_001, limit = 16_000)).blocksSending)
+        assertFalse(AttachmentViewModel.AttachmentState(promptLength = PromptLength(count = 16_000, limit = 16_000)).blocksSending)
     }
 
     @Test
@@ -1286,6 +1384,19 @@ class AttachmentViewModelTest {
     }
 
     @Test
+    fun whenNoModelTakesThePendingImageInARunningChatThenTheImageIsStillAttached() = runTest {
+        viewModel.addPendingAttachments(
+            INPUT_TAB,
+            pendingImageToken(CompletableDeferred(pendingImage), model = CompletableDeferred(value = null)),
+            startsNewChat = false,
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.attachmentState.value.images.size)
+        assertNull(viewModel.attachmentState.value.pendingImage)
+    }
+
+    @Test
     fun whenPendingImageModelIsTheSelectedOneThenTheModelIsLeftAlone() = runTest {
         modelStateFlow.value = ModelState(models = listOf(imageModel), selectedModelId = imageModel.id)
 
@@ -1319,6 +1430,19 @@ class AttachmentViewModelTest {
 
         assertNull(nativeInputStateStore.stateForTab(INPUT_TAB).value.newChatModelId)
         verify(modelManager).selectModel(imageModel)
+    }
+
+    @Test
+    fun whenPendingImageIsAddedToARunningChatThenTheModelIsLeftAlone() = runTest {
+        resetModelForNewChats.setRawStoredState(Toggle.State(enable = false))
+        modelStateFlow.value = ModelState(models = listOf(aModel(id = "text"), imageModel), selectedModelId = "text")
+
+        viewModel.addPendingAttachments(INPUT_TAB, pendingImageToken(CompletableDeferred(pendingImage)), startsNewChat = false)
+        advanceUntilIdle()
+
+        assertNull(nativeInputStateStore.stateForTab(INPUT_TAB).value.newChatModelId)
+        verify(modelManager, never()).selectModel(any())
+        assertEquals(1, viewModel.attachmentState.value.images.size)
     }
 
     @Test
@@ -1689,6 +1813,20 @@ class AttachmentViewModelTest {
         assertTrue(consumed)
         assertEquals(1, viewModel.attachmentState.value.images.size)
         verify(duckChatPixels).fireImageAttached(eq("paste"), any())
+    }
+
+    @Test
+    fun whenImagePastedIntoExistingChatWhoseModelTakesOnlyFilesThenItIsDropped() = runTest {
+        givenPasteAttachments(enabled = true)
+        val uri = givenCopiedImage("content://media/external/images/media/1")
+        givenExistingChat(globalSupportsImages = true, chatModelSupportsImages = false, chatModelFileTypes = listOf("application/pdf"))
+        effectiveModelFlow.value = EffectiveModel.Resolved(chatId = "chat-1", modelId = "chat-model")
+        advanceUntilIdle()
+
+        viewModel.onContentPasted(listOf(uri))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.attachmentState.value.images.isEmpty())
     }
 
     @Test

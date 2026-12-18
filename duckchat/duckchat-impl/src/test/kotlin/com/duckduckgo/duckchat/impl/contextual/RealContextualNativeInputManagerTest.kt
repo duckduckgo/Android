@@ -72,7 +72,7 @@ class RealContextualNativeInputManagerTest {
         whenever(it.observeVoiceSearchAvailability()).thenReturn(voiceSearchAvailable)
     }
     private val testee =
-        RealContextualNativeInputManager(duckChatInternal, publisher, duckAiFeatureState, voiceSearchAvailability)
+        RealContextualNativeInputManager(duckChatInternal, publisher, duckAiFeatureState, voiceSearchAvailability, RealContextualPendingImages())
 
     @Test
     fun `when onContextualClosed called with blank tabId then publisher is not touched`() {
@@ -84,7 +84,8 @@ class RealContextualNativeInputManagerTest {
     @Test
     fun `when sheet opens then the tab new chat pick is dropped and stays dropped after close`() {
         val store = FakeStatePublisher()
-        val manager = RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability)
+        val manager =
+            RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability, RealContextualPendingImages())
         store.update("tab") { it.copy(newChatModelId = "omnibar-model", newChatReasoningMode = "reasoning") }
 
         manager.onContextualReopened("tab")
@@ -99,7 +100,8 @@ class RealContextualNativeInputManagerTest {
     @Test
     fun `when sheet closes then its unsent new chat pick does not reach the omnibar`() {
         val store = FakeStatePublisher()
-        val manager = RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability)
+        val manager =
+            RealContextualNativeInputManager(duckChatInternal, store, duckAiFeatureState, voiceSearchAvailability, RealContextualPendingImages())
         manager.onContextualReopened("tab")
         store.update("tab") { it.copy(newChatModelId = "sheet-model", newChatReasoningMode = "reasoning") }
 
@@ -145,6 +147,56 @@ class RealContextualNativeInputManagerTest {
 
         // inputMode is owned by the main widget VM; the reset must leave it alone.
         assertEquals(NativeInputState.InputMode.SEARCH_ONLY, updated.inputMode)
+    }
+
+    @Test
+    fun `when an image waits before the input is set up then it keeps waiting`() {
+        val pendingImages = RealContextualPendingImages()
+        val manager = RealContextualNativeInputManager(duckChatInternal, publisher, duckAiFeatureState, voiceSearchAvailability, pendingImages)
+        pendingImages.put("tab", "token")
+
+        assertFalse(manager.attachPendingImage("tab", startsNewChat = false))
+        assertTrue(pendingImages.has("tab"))
+    }
+
+    @Test
+    fun `when an image waits and the input is set up then it goes to the widget`() {
+        whenever(duckChatInternal.observeNativeChatInputEnabled()).thenReturn(MutableStateFlow(true))
+        whenever(duckChatInternal.isContextualNativeInputEnabled()).thenReturn(true)
+        val pendingImages = RealContextualPendingImages()
+        val manager = RealContextualNativeInputManager(duckChatInternal, publisher, duckAiFeatureState, voiceSearchAvailability, pendingImages)
+        val widget = mock<NativeInputModeWidget>()
+        manager.init(
+            tabId = "tab",
+            inputLayout = mockCard().withWidget(widget),
+            jsMessaging = mock<JsMessaging>(),
+            lifecycleOwner = lifecycleOwner(),
+            chatIdFlow = emptyFlow(),
+            onSearchSubmitted = {},
+        )
+        pendingImages.put("tab", "token", startsNewChat = true)
+
+        assertTrue(manager.attachPendingImage("tab", startsNewChat = true))
+        verify(widget).addPendingImage("token", true)
+        assertFalse(pendingImages.has("tab"))
+    }
+
+    @Test
+    fun `when no image waits then nothing is attached`() {
+        whenever(duckChatInternal.observeNativeChatInputEnabled()).thenReturn(MutableStateFlow(true))
+        whenever(duckChatInternal.isContextualNativeInputEnabled()).thenReturn(true)
+        val widget = mock<NativeInputModeWidget>()
+        testee.init(
+            tabId = "tab",
+            inputLayout = mockCard().withWidget(widget),
+            jsMessaging = mock<JsMessaging>(),
+            lifecycleOwner = lifecycleOwner(),
+            chatIdFlow = emptyFlow(),
+            onSearchSubmitted = {},
+        )
+
+        assertFalse(testee.attachPendingImage("tab", startsNewChat = false))
+        verify(widget, never()).addPendingImage(any(), any())
     }
 
     @Test

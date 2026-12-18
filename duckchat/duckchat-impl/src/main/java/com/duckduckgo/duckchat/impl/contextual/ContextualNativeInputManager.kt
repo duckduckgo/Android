@@ -106,6 +106,12 @@ interface ContextualNativeInputManager {
      * The sheet starts its new chat on the default model, so the tab's new-chat pick is dropped.
      */
     fun onContextualReopened(tabId: String)
+
+    /**
+     * Adds the image the user asked about on [tabId] to the input, if there is one. For a new chat ([startsNewChat]), it also switches to
+     * a model that can read images. Returns true if an image was added.
+     */
+    fun attachPendingImage(tabId: String, startsNewChat: Boolean): Boolean
 }
 
 @ContributesBinding(FragmentScope::class)
@@ -114,6 +120,7 @@ class RealContextualNativeInputManager @Inject constructor(
     private val nativeInputStatePublisher: NativeInputStatePublisher,
     private val duckAiFeatureState: DuckAiFeatureState,
     private val voiceSearchAvailability: VoiceSearchAvailability,
+    private val pendingImages: ContextualPendingImages,
 ) : ContextualNativeInputManager {
 
     private var isNativeInputEnabled = false
@@ -190,6 +197,13 @@ class RealContextualNativeInputManager @Inject constructor(
                 newChatReasoningMode = null,
             )
         }
+    }
+
+    override fun attachPendingImage(tabId: String, startsNewChat: Boolean): Boolean {
+        val widget = widget ?: return false
+        val token = pendingImages.take(tabId) ?: return false
+        widget.addPendingImage(token, startsNewChat)
+        return true
     }
 
     override fun onWebViewMode() {
