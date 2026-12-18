@@ -19,14 +19,21 @@ package com.duckduckgo.autoconsent.impl.cache
 import com.duckduckgo.autoconsent.impl.adapters.JSONObjectAdapter
 import com.duckduckgo.autoconsent.impl.remoteconfig.AutoconsentFeatureModels.AutoconsentSettings
 import com.duckduckgo.di.scopes.AppScope
+import com.squareup.moshi.JsonReader
 import com.squareup.moshi.Moshi
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import logcat.logcat
+import okio.Buffer
 import javax.inject.Inject
 
 interface AutoconsentSettingsCache {
     fun getSettings(): AutoconsentSettings?
+
+    // Raw remote settings without compactRuleList, passed to the content script as is
+    fun getRemoteSettings(): Map<String, Any?>?
+
     fun updateSettings(settingsJson: String)
     fun getHash(): Int
 }
@@ -40,19 +47,51 @@ class RealAutoconsentSettingsCache @Inject constructor() : AutoconsentSettingsCa
 
     private var hash = 0
     private var settings: AutoconsentSettings? = null
+    private var remoteSettings: Map<String, Any?>? = null
 
     override fun getSettings(): AutoconsentSettings? {
         return settings
+    }
+
+    override fun getRemoteSettings(): Map<String, Any?>? {
+        return remoteSettings
     }
 
     override fun updateSettings(settingsJson: String) {
         val moshi = Moshi.Builder().add(JSONObjectAdapter()).build()
         val settingsAdapter = moshi.adapter(AutoconsentSettings::class.java)
         settings = settingsAdapter.fromJson(settingsJson)
+        remoteSettings = parseRemoteSettings(settingsJson)
         hash = settingsJson.hashCode()
+    }
+
+    private fun parseRemoteSettings(settingsJson: String): Map<String, Any?>? {
+        return try {
+            val reader = JsonReader.of(Buffer().writeUtf8(settingsJson))
+            val result = LinkedHashMap<String, Any?>()
+            reader.beginObject()
+            while (reader.hasNext()) {
+                val name = reader.nextName()
+                if (name == COMPACT_RULE_LIST) {
+                    // Skip the rules: they are large and sent to the content script separately
+                    reader.skipValue()
+                } else {
+                    result[name] = reader.readJsonValue()
+                }
+            }
+            reader.endObject()
+            result
+        } catch (e: Exception) {
+            logcat { "Could not parse autoconsent remote settings: ${e.localizedMessage}" }
+            null
+        }
     }
 
     override fun getHash(): Int {
         return hash
+    }
+
+    companion object {
+        private const val COMPACT_RULE_LIST = "compactRuleList"
     }
 }

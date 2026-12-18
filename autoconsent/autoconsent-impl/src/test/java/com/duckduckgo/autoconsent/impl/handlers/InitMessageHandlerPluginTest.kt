@@ -436,6 +436,44 @@ class InitMessageHandlerPluginTest {
     }
 
     @Test
+    fun whenSettingsHaveExtraKeysThenConfigPassesThemAsRemoteSettingsWithoutRules() {
+        settingsRepository.userSetting = true
+        settingsCache.updateSettings(
+            """
+            {"disabledCMPs": ["cmp-a"], "detectMultipleCmps": true, "someFutureKey": 1, "nested": {"a": ["x", false]},
+             "compactRuleList": {"v": 1, "s": [], "r": []}}
+            """.trimIndent(),
+        )
+
+        initHandlerPlugin.process(initHandlerPlugin.supportedTypes.first(), message(), webView, mockCallback)
+
+        val js = shadowOf(webView).lastEvaluatedJavascript
+        val remoteSettings = jsonToInitResp(js)!!.config.remoteSettings!!
+        assertEquals(true, remoteSettings["detectMultipleCmps"])
+        assertEquals(1.0, remoteSettings["someFutureKey"])
+        assertEquals(listOf("cmp-a"), remoteSettings["disabledCMPs"])
+        assertEquals(mapOf("a" to listOf("x", false)), remoteSettings["nested"])
+        assertFalse(remoteSettings.containsKey("compactRuleList"))
+        assertFalse(js.contains("compactRuleList"))
+    }
+
+    @Test
+    fun whenSettingsHaveOnlyRulesThenRemoteSettingsIsEmpty() {
+        settingsCache.updateSettings("{\"compactRuleList\": {\"v\": 1, \"s\": [], \"r\": []}}")
+
+        assertEquals(emptyMap<String, Any?>(), settingsCache.getRemoteSettings())
+    }
+
+    @Test
+    fun whenSettingsAreUpdatedThenRemoteSettingsFollowThem() {
+        settingsCache.updateSettings(settingsWithTimeoutField("\"someFutureKey\": \"a\","))
+        assertEquals("a", settingsCache.getRemoteSettings()!!["someFutureKey"])
+
+        settingsCache.updateSettings(settingsWithTimeoutField(""))
+        assertFalse(settingsCache.getRemoteSettings()!!.containsKey("someFutureKey"))
+    }
+
+    @Test
     fun whenInitProcessedThenUpdateUrlCalledOnDetector() {
         settingsRepository.userSetting = true
         settingsCache.updateSettings("{\"disabledCMPs\": [], \"compactRuleList\": {\"v\": 1, \"s\": [], \"r\": []}}")

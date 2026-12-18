@@ -97,7 +97,12 @@ class InitMessageHandlerPlugin @Inject constructor(
                     )
 
                     val settings = settingsCache.getSettings() ?: return@launch
-                    val config = buildConfig(settings.disabledCMPs, settings.heuristicPopupSearchTimeout, webView)
+                    val config = buildConfig(
+                        settings.disabledCMPs,
+                        settings.heuristicPopupSearchTimeout,
+                        settingsCache.getRemoteSettings(),
+                        webView,
+                    )
                     val initResp = if (autoconsentFeature.ruleFiltering().isEnabled()) {
                         InitResp(config = config, rules = filterCompactRules(settings.compactRuleList, url))
                     } else {
@@ -130,6 +135,7 @@ class InitMessageHandlerPlugin @Inject constructor(
     private fun buildConfig(
         disabledCmps: List<String>,
         heuristicPopupSearchTimeout: Any?,
+        remoteSettings: Map<String, Any?>?,
         webView: WebView,
     ): Config {
         return Config(
@@ -145,6 +151,7 @@ class InitMessageHandlerPlugin @Inject constructor(
             enableHeuristicHitTest = autoconsentFeature.heuristicHitTest().isEnabled(),
             enablePopupMutationObserver = autoconsentFeature.popupMutationObserver().isEnabled(),
             heuristicPopupSearchTimeout = toHeuristicPopupSearchTimeout(heuristicPopupSearchTimeout),
+            remoteSettings = remoteSettings,
         )
     }
 
@@ -259,6 +266,8 @@ class InitMessageHandlerPlugin @Inject constructor(
         val enableHeuristicHitTest: Boolean,
         val enablePopupMutationObserver: Boolean,
         val heuristicPopupSearchTimeout: Int,
+        // The engine applies the keys it supports; explicit config above wins
+        val remoteSettings: Map<String, Any?>?,
     )
 
     data class AutoconsentRuleset(val compact: Any?)
