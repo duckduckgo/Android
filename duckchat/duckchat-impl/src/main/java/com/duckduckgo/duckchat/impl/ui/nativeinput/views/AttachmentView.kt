@@ -73,12 +73,10 @@ import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputError
 import com.duckduckgo.duckchat.impl.nativeinput.footer.error.NativeInputErrorScope
 import com.duckduckgo.duckchat.impl.pixel.AttachMenuItem
 import com.duckduckgo.duckchat.impl.pixel.AttachmentEntryPoint
-import com.duckduckgo.duckchat.impl.pixel.TabAttachmentSource
 import com.duckduckgo.duckchat.impl.ui.AttachmentViewModel
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PageContextAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.attachment.PastedText
 import com.duckduckgo.duckchat.impl.ui.nativeinput.file.FileAttachmentsContainerView
-import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachment
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
@@ -170,7 +168,7 @@ class AttachmentView(
 
     init {
         addView(attachButton)
-        setOnClickListener { openPopupMenu() }
+        setOnClickListener { showPopupMenu() }
     }
 
     override fun onAttachedToWindow() {
@@ -558,22 +556,14 @@ class AttachmentView(
         }
     }
 
-    // Offering the input's tab takes a read of the page cache. A surface that cannot offer one opens its menu inside the click.
-    private fun openPopupMenu() {
-        val vm = viewModel?.takeIf { it.mayOfferInputTab() } ?: return showPopupMenu(attachableTab = null)
-        vm.viewModelScope.launch {
-            val attachableTab = vm.attachableInputTab()
-            if (isAttachedToWindow && popupWindow == null) showPopupMenu(attachableTab)
-        }
-    }
-
-    private fun showPopupMenu(attachableTab: TabAttachment?) {
+    private fun showPopupMenu() {
         val state = viewModel?.attachmentState?.value
         val supportedFileTypes = state?.supportedFileTypes.orEmpty()
         val supportsImages = state?.supportsImageUpload == true
-        val showAskAboutPage = attachableTab != null || (isContextual && viewModel?.getPageContext() == null)
+        val showAskAboutPage = isContextual && viewModel?.getPageContext() == null
+        val showAddTabs = viewModel?.offersTabPicker() == true
         val visibleToolItems = if (isMergedMenu) toolMenuItems.filter { it.tool in visibleTools } else emptyList()
-        val hasAttachRows = supportsImages || supportedFileTypes.isNotEmpty() || showAskAboutPage
+        val hasAttachRows = supportsImages || supportedFileTypes.isNotEmpty() || showAskAboutPage || showAddTabs
 
         if (!hasAttachRows && visibleToolItems.isEmpty()) return
 
@@ -641,7 +631,19 @@ class AttachmentView(
             ) {
                 viewModel?.onAttachMenuItemSelected(AttachMenuItem.PAGE)
                 popup.dismiss()
-                if (attachableTab != null) viewModel?.attachTab(attachableTab, TabAttachmentSource.ATTACH_MENU) else host?.askAboutPage()
+                host?.askAboutPage()
+            }
+        }
+
+        if (showAddTabs) {
+            addMenuItem(
+                container = container,
+                iconRes = com.duckduckgo.mobile.android.R.drawable.ic_tabs_24,
+                titleRes = R.string.duckAiAttachAddTabs,
+            ) {
+                viewModel?.onAttachMenuItemSelected(AttachMenuItem.TABS)
+                popup.dismiss()
+                openTabPicker()
             }
         }
 
@@ -660,6 +662,15 @@ class AttachmentView(
         popupWindow = popup
         showAtPosition(popup)
         viewModel?.onAttachMenuShown()
+    }
+
+    private fun openTabPicker() {
+        val vm = viewModel ?: return
+        vm.viewModelScope.launch {
+            val content = vm.tabPickerContent() ?: return@launch
+            if (!isAttachedToWindow) return@launch
+            showTabPickerSheet(context, content, faviconManager) { selectedTabIds -> vm.onTabPickerConfirmed(content.candidates, selectedTabIds) }
+        }
     }
 
     private fun addMenuItem(container: LinearLayout, iconRes: Int, titleRes: Int, onClick: () -> Unit) {

@@ -106,6 +106,7 @@ enum class AttachMenuItem(val pixelValue: String) {
     PHOTO_LIBRARY("photo_library"),
     FILE_PICKER("file_picker"),
     PAGE("page"),
+    TABS("tabs"),
 }
 
 enum class AttachmentEntryPoint(val pixelValue: String) {

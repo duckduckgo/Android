@@ -40,6 +40,10 @@ class TabAttachmentResolver @Inject constructor(
             TabAttachment(tabId = tabId, title = page.optString(TITLE).ifBlank { url }, url = url)
         }
 
+    /** Every tab open in [browserMode] that can be attached right now, most recently used first. */
+    suspend fun attachableTabs(browserMode: BrowserMode): List<TabAttachment> =
+        cachedTabPages.openTabIds(browserMode).chunked(BATCH_SIZE).flatMap { attachable(it, browserMode) }
+
     /**
      * The page each of [attachments] shows now, as the page context Duck.ai receives plus its `tabId`. Called when the prompt
      * is sent, so a tab that navigated after it was attached sends its current page. A tab with no usable page is left out.
@@ -71,6 +75,9 @@ class TabAttachmentResolver @Inject constructor(
         const val TAB_ID = "tabId"
         const val MIME_TYPE = "mimeType"
         const val DEFAULT_MIME_TYPE = "text/html"
+
+        // Keeps each read well under the 999 SQL variables a query may bind on Android 9 to 11: it binds one per tab.
+        const val BATCH_SIZE = 10
         val PAYLOAD_FIELDS = listOf(TITLE, FAVICON, URL, "content", "truncated", "fullContentLength", "attachable", "pageTypeSignals")
     }
 }

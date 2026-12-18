@@ -78,6 +78,7 @@ class RealDuckChatPixelsAttachmentsTest {
             AttachMenuItem.PHOTO_LIBRARY to "photo_library",
             AttachMenuItem.FILE_PICKER to "file_picker",
             AttachMenuItem.PAGE to "page",
+            AttachMenuItem.TABS to "tabs",
         )
         assertEquals(AttachMenuItem.entries.toSet(), expected.keys)
 

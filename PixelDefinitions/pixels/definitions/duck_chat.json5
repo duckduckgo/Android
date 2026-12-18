@@ -1240,7 +1240,7 @@
                 "key": "item",
                 "type": "string",
                 "description": "The attach menu item the user selected",
-                "enum": ["camera", "photo_library", "file_picker", "page"]
+                "enum": ["camera", "photo_library", "file_picker", "page", "tabs"]
             }
         ]
     },

@@ -36,6 +36,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import java.time.LocalDateTime
 
 @RunWith(AndroidJUnit4::class)
 class TabAttachmentResolverTest {
@@ -153,6 +154,23 @@ class TabAttachmentResolverTest {
 
         assertEquals(listOf("a"), resolvedTabIds("closed", "a"))
         assertEquals(listOf("a"), testee.attachable(listOf("closed", "a"), BrowserMode.REGULAR).map { it.tabId })
+    }
+
+    @Test
+    fun whenListingAttachableTabsThenOpenTabsWithUsablePagesComeMostRecentlyUsedFirst() = runTest {
+        val start = LocalDateTime.of(2026, 1, 1, 0, 0)
+        whenever(regularTabs.getTabs()).thenReturn(
+            listOf(
+                TabEntity(tabId = "old", url = "https://example.com/old", position = 0, lastAccessTime = start),
+                TabEntity(tabId = "recent", url = "https://example.com/recent", position = 1, lastAccessTime = start.plusHours(2)),
+                TabEntity(tabId = "no-page", url = "https://example.com/no-page", position = 2, lastAccessTime = start.plusHours(3)),
+                TabEntity(tabId = "closed", url = "https://example.com/closed", position = 3, lastAccessTime = start.plusHours(4), deletable = true),
+            ),
+        )
+        listOf("old", "recent", "no-page").forEach { givenTab(it, "https://example.com/$it") }
+        listOf("old", "recent", "closed").forEach { givenPageContext(it, "https://example.com/$it", pageContext("https://example.com/$it")) }
+
+        assertEquals(listOf("recent", "old"), testee.attachableTabs(BrowserMode.REGULAR).map { it.tabId })
     }
 
     @Test

@@ -81,6 +81,13 @@ class CachedTabPages @Inject constructor(
         }.toMap()
     }
 
+    /** The tabs open in [browserMode], most recently used first. A closed tab waiting for Undo is left out. */
+    suspend fun openTabIds(browserMode: BrowserMode): List<String> =
+        tabRepositoryProvider.value.forMode(browserMode).getTabs()
+            .filterNot { it.deletable }
+            .sortedByDescending { it.lastAccessTime }
+            .map { it.tabId }
+
     /**
      * Usable means [tab] shows a web page, [cached] was collected for the address it shows now, as [address] compares them, and the
      * page allows attaching.

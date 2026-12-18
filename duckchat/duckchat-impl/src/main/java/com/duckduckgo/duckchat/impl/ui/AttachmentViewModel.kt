@@ -75,6 +75,7 @@ import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachment
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabAttachmentResolver
+import com.duckduckgo.duckchat.impl.ui.nativeinput.tabattachment.TabPickerContent
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionPayloadBuilder
 import com.duckduckgo.duckchat.impl.ui.nativeinput.textselection.TextSelectionRepository
 import com.duckduckgo.duckchat.impl.ui.nativeinput.views.AvailableTools
@@ -703,19 +704,31 @@ class AttachmentViewModel @Inject constructor(
         }
     }
 
-    /** Whether [attachableInputTab] can find a tab at all; when it cannot, the attach menu opens without reading the page cache. */
-    fun mayOfferInputTab(): Boolean = tabAttachmentsTabId != null && duckChatFeature.chatTabAttachments().isEnabled()
+    /** Whether the attach menu offers Add Tabs: this input takes tab attachments and they are turned on. */
+    fun offersTabPicker(): Boolean = tabAttachmentsTabId != null && duckChatFeature.chatTabAttachments().isEnabled()
 
-    /**
-     * The tab the input sits on, when the attach menu can offer its page: tab attachments are on, there is room for another
-     * tab, and this one is not attached yet and has a usable cached page. Null on a surface that never binds tab attachments.
-     */
-    suspend fun attachableInputTab(): TabAttachment? {
-        if (!mayOfferInputTab()) return null
+    /** What the tab picker shows, or null when this input doesn't offer it. The input's own tab is listed first. */
+    suspend fun tabPickerContent(): TabPickerContent? {
+        if (!offersTabPicker()) return null
         val inputTabId = tabAttachmentsTabId ?: return null
-        val attached = tabAttachmentRepository.attachments(inputTabId).value
-        if (attached.size >= tabAttachmentRepository.limit() || attached.any { it.tabId == inputTabId }) return null
-        return withContext(dispatchers.io()) { tabAttachmentResolver.attachable(listOf(inputTabId), browserMode) }.firstOrNull()
+        val candidates = withContext(dispatchers.io()) { tabAttachmentResolver.attachableTabs(browserMode) }
+        return TabPickerContent(
+            candidates = candidates.sortedByDescending { it.tabId == inputTabId },
+            currentTabId = inputTabId,
+            attachedTabIds = tabAttachmentRepository.attachments(inputTabId).value.mapTo(HashSet()) { it.tabId },
+            limit = tabAttachmentRepository.limit(),
+        )
+    }
+
+    /** Attaches the ticked [candidates] that weren't attached yet, and removes the attached ones that were unticked. */
+    fun onTabPickerConfirmed(
+        candidates: List<TabAttachment>,
+        selectedTabIds: Set<String>,
+    ) {
+        val inputTabId = tabAttachmentsTabId ?: return
+        val attachedTabIds = tabAttachmentRepository.attachments(inputTabId).value.mapTo(HashSet()) { it.tabId }
+        candidates.filter { it.tabId in attachedTabIds && it.tabId !in selectedTabIds }.forEach { removeTabAttachment(it.tabId) }
+        candidates.filter { it.tabId in selectedTabIds && it.tabId !in attachedTabIds }.forEach { attachTab(it, TabAttachmentSource.ATTACH_MENU) }
     }
 
     fun attachTab(attachment: TabAttachment, source: TabAttachmentSource) {

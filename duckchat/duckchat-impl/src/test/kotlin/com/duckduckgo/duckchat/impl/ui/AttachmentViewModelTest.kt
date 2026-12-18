@@ -110,6 +110,7 @@ import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.io.ByteArrayOutputStream
+import java.time.LocalDateTime
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -276,6 +277,14 @@ class AttachmentViewModelTest {
         url: String,
     ) {
         pageContexts.storePageContext(tabId, url, JSONObject().put("title", "Page title").put("url", url).put("content", "content").toString())
+    }
+
+    private suspend fun givenOpenTabs(vararg tabs: Pair<String, Long>) {
+        whenever(tabRepository.getTabs()).thenReturn(
+            tabs.mapIndexed { index, (tabId, accessedAt) ->
+                TabEntity(tabId = tabId, position = index, lastAccessTime = LocalDateTime.of(2026, 1, 1, 0, 0).plusMinutes(accessedAt))
+            },
+        )
     }
 
     private fun tabAttachment(tabId: String) = TabAttachment(tabId = tabId, title = "Title $tabId", url = "https://example.com/$tabId")
@@ -690,74 +699,58 @@ class AttachmentViewModelTest {
     }
 
     @Test
-    fun whenInputSitsOnAWebPageWithAUsableCachedPageThenItsTabCanBeAttached() = runTest {
+    fun whenTabPickerOpensThenAttachableOpenTabsAreListedWithTheInputTabFirst() = runTest {
         givenInputOnCachedWebPage()
+        givenOpenTabs(INPUT_TAB to 1L, "tab-b" to 3L, "tab-c" to 2L)
+        givenTab("tab-b", "https://example.com/b")
+        givenCachedPage("tab-b", "https://example.com/b")
+        givenTab("tab-c", "https://example.com/c")
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.ATTACH_MENU)
 
-        assertEquals(TabAttachment(INPUT_TAB, "Page title", INPUT_URL), viewModel.attachableInputTab())
+        val content = viewModel.tabPickerContent()
+
+        assertEquals(listOf(INPUT_TAB, "tab-b"), content?.candidates?.map { it.tabId })
+        assertEquals(INPUT_TAB, content?.currentTabId)
+        assertEquals(setOf("tab-b"), content?.attachedTabIds)
+        assertEquals(3, content?.limit)
     }
 
     @Test
-    fun whenTabAttachmentsDisabledThenInputTabCannotBeAttached() = runTest {
+    fun whenTabAttachmentsDisabledThenTabPickerIsNotOffered() = runTest {
         givenInputOnCachedWebPage()
         duckChatFeature.chatTabAttachments().setRawStoredState(Toggle.State(enable = false))
 
-        assertNull(viewModel.attachableInputTab())
+        assertFalse(viewModel.offersTabPicker())
+        assertNull(viewModel.tabPickerContent())
     }
 
     @Test
-    fun whenSurfaceNeverBoundTabAttachmentsThenInputTabCannotBeAttached() = runTest {
-        givenTab(INPUT_TAB, INPUT_URL)
-        givenCachedPage(INPUT_TAB, INPUT_URL)
-
-        assertNull(viewModel.attachableInputTab())
+    fun whenSurfaceNeverBoundTabAttachmentsThenTabPickerIsNotOffered() = runTest {
+        assertFalse(viewModel.offersTabPicker())
+        assertNull(viewModel.tabPickerContent())
     }
 
     @Test
-    fun whenInputSitsOnANewTabPageThenInputTabCannotBeAttached() = runTest {
-        givenInputOnCachedWebPage()
-        givenTab(INPUT_TAB, url = null)
-
-        assertNull(viewModel.attachableInputTab())
-    }
-
-    @Test
-    fun whenInputSitsOnADuckAiChatThenInputTabCannotBeAttached() = runTest {
-        givenInputOnCachedWebPage()
-        whenever(duckChatInternal.isDuckChatUrl(any())).thenReturn(true)
-
-        assertNull(viewModel.attachableInputTab())
-    }
-
-    @Test
-    fun whenInputTabIsAlreadyAttachedThenItCannotBeAttachedAgain() = runTest {
-        givenInputOnCachedWebPage()
-        viewModel.attachTab(tabAttachment(INPUT_TAB), TabAttachmentSource.ATTACH_MENU)
-
-        assertNull(viewModel.attachableInputTab())
-    }
-
-    @Test
-    fun whenLimitIsReachedThenInputTabCannotBeAttached() = runTest {
-        givenInputOnCachedWebPage()
-        listOf("tab-a", "tab-b", "tab-c").forEach { viewModel.attachTab(tabAttachment(it), TabAttachmentSource.ATTACH_MENU) }
-
-        assertNull(viewModel.attachableInputTab())
-    }
-
-    @Test
-    fun whenInputTabHasNoCachedPageThenItCannotBeAttached() = runTest {
-        givenTab(INPUT_TAB, INPUT_URL)
+    fun whenTabPickerConfirmedThenTickedTabsAreAttachedAndUntickedOnesRemoved() = runTest {
         viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-b"), TabAttachmentSource.ATTACH_MENU)
+        val candidates = listOf(tabAttachment(INPUT_TAB), tabAttachment("tab-b"), tabAttachment("tab-c"))
 
-        assertNull(viewModel.attachableInputTab())
+        viewModel.onTabPickerConfirmed(candidates, selectedTabIds = setOf(INPUT_TAB, "tab-c"))
+
+        assertEquals(listOf(INPUT_TAB, "tab-c"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
+        verify(duckChatPixels, times(3)).fireTabAttached(TabAttachmentSource.ATTACH_MENU, DuckChatPixelSurface.ADDRESS_BAR)
+        verify(duckChatPixels).fireTabRemoved(DuckChatPixelSurface.ADDRESS_BAR)
     }
 
     @Test
-    fun whenCachedPageIsForAnotherAddressThenInputTabCannotBeAttached() = runTest {
-        givenInputOnCachedWebPage()
-        givenTab(INPUT_TAB, "https://example.com/navigated")
+    fun whenTabPickerConfirmedThenAnAttachedTabItDidNotListStaysAttached() = runTest {
+        viewModel.bindTabAttachments(INPUT_TAB)
+        viewModel.attachTab(tabAttachment("tab-gone"), TabAttachmentSource.ATTACH_MENU)
 
-        assertNull(viewModel.attachableInputTab())
+        viewModel.onTabPickerConfirmed(listOf(tabAttachment(INPUT_TAB)), selectedTabIds = setOf("tab-gone"))
+
+        assertEquals(listOf("tab-gone"), viewModel.attachmentState.value.tabAttachments.map { it.tabId })
     }
 
     @Test
