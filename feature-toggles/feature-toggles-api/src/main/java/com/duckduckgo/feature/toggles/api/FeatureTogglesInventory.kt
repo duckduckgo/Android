@@ -18,7 +18,14 @@ package com.duckduckgo.feature.toggles.api
 
 interface FeatureTogglesInventory {
     /**
-     * @return returns a list of ALL feature flags (aka [Toggle]s) currently used in the app
+     * Returns every feature flag ([Toggle]) declared in the app.
+     *
+     * The set of toggles is fixed for the life of the process, so callers and the app-wide
+     * implementation may cache the returned list. Each [Toggle] reads its state from its store
+     * on every call, so values stay live even when the list is cached.
+     *
+     * Contributed implementations must return the same toggles on every call. Don't add or
+     * remove toggles at runtime.
      */
     suspend fun getAll(): List<Toggle>
 
