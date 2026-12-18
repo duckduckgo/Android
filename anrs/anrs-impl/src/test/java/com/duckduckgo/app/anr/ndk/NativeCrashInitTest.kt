@@ -45,6 +45,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.clearInvocations
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -80,6 +82,7 @@ class NativeCrashInitTest {
         whenever(mockAppBuildConfig.sdkInt).thenReturn(33)
         whenever(mockCustomTabDetector.isCustomTab()).thenReturn(false)
         whenever(mockWebViewVersionProvider.getMajorVersion()).thenReturn("120")
+        whenever(mockWebViewVersionProvider.getFullVersion()).thenReturn(FULL_VERSION)
         whenever(mockWebViewVersionProvider.getPackageName()).thenReturn("com.google.android.webview")
         whenever(mockToggle.isEnabled()).thenReturn(false)
         whenever(mockEnabledToggle.isEnabled()).thenReturn(true)
@@ -352,6 +355,50 @@ class NativeCrashInitTest {
     }
 
     @Test
+    fun `flag enabled when the version was cached and disabled when reporting sends the major version`() {
+        val reported = cacheThenCrash(flagAtCache = true, flagAtReport = false)
+        assertEquals("120", reported)
+    }
+
+    @Test
+    fun `flag disabled when the version was cached and enabled when reporting sends the full version`() {
+        val reported = cacheThenCrash(flagAtCache = false, flagAtReport = true)
+        assertEquals(FULL_VERSION, reported)
+    }
+
+    @Test
+    fun `flag enabled at both ends sends the full version`() {
+        assertEquals(FULL_VERSION, cacheThenCrash(flagAtCache = true, flagAtReport = true))
+    }
+
+    @Test
+    fun `flag disabled at both ends sends the major version`() {
+        assertEquals("120", cacheThenCrash(flagAtCache = false, flagAtReport = false))
+    }
+
+    @Test
+    fun `unknown cached version is reported as unknown whatever the flag`() {
+        whenever(mockWebViewVersionProvider.getFullVersion()).thenReturn(WEBVIEW_UNKNOWN_VERSION)
+        assertEquals(WEBVIEW_UNKNOWN_VERSION, cacheThenCrash(flagAtCache = true, flagAtReport = true))
+        assertEquals(WEBVIEW_UNKNOWN_VERSION, cacheThenCrash(flagAtCache = false, flagAtReport = false))
+    }
+
+    @Test
+    fun `nothing cached is reported as unknown whatever the flag`() {
+        whenever(mockToggle.isEnabled()).thenReturn(true)
+        val onCrash = captureOnCrash()
+        onCrash?.invoke()
+        coroutineRule.testScope.advanceUntilIdle()
+
+        verify(mockPixel).enqueueFire(
+            eq(APPLICATION_CRASH_NATIVE),
+            argThat<Map<String, String>> { this["webViewVersion"] == WEBVIEW_UNKNOWN_VERSION },
+            any(),
+            any(),
+        )
+    }
+
+    @Test
     fun `a failing package lookup does not skip the version annotation and does not throw`() {
         whenever(mockWebViewVersionProvider.getPackageName()).thenThrow(RuntimeException("no WebView"))
         buildNativeCrashInit().onCreate(mockLifecycleOwner)
@@ -439,6 +486,10 @@ class NativeCrashInitTest {
         }
     }
 
+    private companion object {
+        const val FULL_VERSION = "120.0.6099.43"
+    }
+
     private val splitDispatchers = SplitDispatchers()
 
     private class SharedFakePreferencesProvider : SharedPreferencesProvider by FakeSharedPreferencesProvider() {
@@ -455,6 +506,21 @@ class NativeCrashInitTest {
             .putString("webViewPackage", webViewPackage)
             .putString("webViewVersion", webViewVersion)
             .commit()
+    }
+
+    private fun cacheThenCrash(flagAtCache: Boolean, flagAtReport: Boolean): String {
+        whenever(mockToggle.isEnabled()).thenReturn(flagAtCache)
+        buildNativeCrashInit().onCreate(mockLifecycleOwner)
+        coroutineRule.testScope.advanceUntilIdle()
+
+        whenever(mockToggle.isEnabled()).thenReturn(flagAtReport)
+        clearInvocations(mockPixel)
+        captureOnCrash()?.invoke()
+        coroutineRule.testScope.advanceUntilIdle()
+
+        val params = argumentCaptor<Map<String, String>>()
+        verify(mockPixel).enqueueFire(eq(APPLICATION_CRASH_NATIVE), params.capture(), any(), any())
+        return params.firstValue.getValue("webViewVersion")
     }
 
     private fun captureOnCrash(
