@@ -554,6 +554,19 @@ class DuckAiPendingResponseTrackerImplTest {
     }
 
     @Test
+    fun `when the setting turns off and on after the wait found the response ready then nothing is awaited`() {
+        promptInChat()
+        switchToOtherSite()
+        finishWait(WaitResult.Ready)
+        log.clear()
+
+        setNotifications(false)
+        setNotifications(true)
+
+        assertTrue(log.none { it.startsWith("await") || it.startsWith("notify") })
+    }
+
+    @Test
     fun `when a status arrives while away without a wait then it is not forwarded`() {
         userSettings.available = false
         idle()
