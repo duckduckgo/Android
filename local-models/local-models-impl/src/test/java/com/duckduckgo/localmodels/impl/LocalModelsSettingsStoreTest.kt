@@ -17,6 +17,7 @@
 package com.duckduckgo.localmodels.impl
 
 import com.duckduckgo.localmodels.api.LocalModelsConfig
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -33,8 +34,19 @@ class LocalModelsSettingsStoreTest {
     }
 
     @Test
-    fun whenFeatureOffThenSettingsAreDisabledDefaults() {
-        assertEquals(DEFAULTS.copy(enabled = false), LocalModelsSettingsStore.parse(null))
+    fun whenFeatureOffThenNoEngineIsAllowed() {
+        assertEquals(DEFAULTS.copy(enabled = false, runtimes = emptySet()), LocalModelsSettingsStore.parse(null))
+    }
+
+    @Test
+    fun whenConfigNotReadYetThenNoEngineIsAllowed() = runTest(UnconfinedTestDispatcher()) {
+        val unread = object : LocalModelsConfig {
+            override val settings = MutableSharedFlow<String?>()
+        }
+        val testee = LocalModelsSettingsStore(unread, backgroundScope)
+
+        assertFalse(testee.settings.value.enabled)
+        assertEquals(emptySet<String>(), testee.settings.value.runtimes)
     }
 
     @Test

@@ -41,14 +41,17 @@ class LocalModelsSettingsStore @Inject constructor(
     companion object {
         const val DEFAULT_MIN_RAM_GB = 8
 
-        private val DISABLED = LocalModelsSettings(enabled = false, runtimes = null, minRamGb = DEFAULT_MIN_RAM_GB, models = emptyMap())
+        private val DEFAULTS = LocalModelsSettings(enabled = true, runtimes = null, minRamGb = DEFAULT_MIN_RAM_GB, models = emptyMap())
+
+        // No engine may run while the feature is off or before the first read, so a remote kill switch holds from launch.
+        private val DISABLED = DEFAULTS.copy(enabled = false, runtimes = emptySet())
         private val SHA256 = Regex("^[0-9a-fA-F]{64}$")
         private val jsonAdapter = Moshi.Builder().build().adapter(Any::class.java)
 
         fun parse(json: String?): LocalModelsSettings {
             if (json == null) return DISABLED
             val root = runCatching { jsonAdapter.fromJson(json) }.getOrNull() as? Map<*, *>
-                ?: return DISABLED.copy(enabled = true)
+                ?: return DEFAULTS
             return LocalModelsSettings(
                 enabled = true,
                 runtimes = (root["runtimes"] as? List<*>)?.takeIf { list -> list.all { it is String } }?.map { it as String }?.toSet(),

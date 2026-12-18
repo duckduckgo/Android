@@ -18,7 +18,7 @@ package com.duckduckgo.localmodels.impl
 data class LocalModelsSettings(
     /** False while the feature that owns local models is off. */
     val enabled: Boolean,
-    /** Engine ids allowed to run, or null to allow every engine. */
+    /** Engine ids allowed to run, or null to allow every engine; empty while the feature is off. */
     val runtimes: Set<String>?,
     val minRamGb: Int,
     /** Remote model overrides by engine id; only well-formed entries are kept. */
