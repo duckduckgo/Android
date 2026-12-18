@@ -54,17 +54,52 @@ class PageContextAttachErrorsTest {
     }
 
     @Test
-    fun whenPageCantBeAttachedThenCantReadPageErrorPixelFires() {
-        attachErrors.showFor("tab-1", availability = null)
+    fun whenTimedOutAfterAPageWithNoContentThenEmptyContentPixelFires() {
+        attachErrors.showTimedOut("tab-1", unreadablePage = """{"title":"Example","content":""}""")
 
-        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_ERROR)
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_EMPTY_CONTENT)
     }
 
     @Test
-    fun whenPdfTooLargeThenPdfTooLargePixelFires() {
+    fun whenTimedOutAfterAPageThatIsNotJsonThenDeserializeFailedPixelFires() {
+        attachErrors.showTimedOut("tab-1", unreadablePage = "not json")
+
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_DESERIALIZE_FAILED)
+    }
+
+    @Test
+    fun whenTimedOutAfterAPageWithContentButNoTitleThenTimeoutPixelFires() {
+        attachErrors.showTimedOut("tab-1", unreadablePage = """{"content":"some page content"}""")
+
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_TIMEOUT)
+    }
+
+    @Test
+    fun whenPdfHasNoDocumentThenDocumentUnavailablePixelFires() {
+        attachErrors.showFor("tab-1", availability = null)
+
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_DOCUMENT_UNAVAILABLE)
+    }
+
+    @Test
+    fun whenPdfUnreadableThenDocumentUnavailablePixelFires() {
+        attachErrors.showFor("tab-1", DuckAiPdfMetadata.Availability.UNAVAILABLE)
+
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_DOCUMENT_UNAVAILABLE)
+    }
+
+    @Test
+    fun whenPdfStaleThenDocumentUnavailablePixelFires() {
+        attachErrors.showFor("tab-1", DuckAiPdfMetadata.Availability.STALE)
+
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.CANT_READ_PAGE_DOCUMENT_UNAVAILABLE)
+    }
+
+    @Test
+    fun whenPdfTooLargeThenFileTooLargePixelFires() {
         attachErrors.showFor("tab-1", DuckAiPdfMetadata.Availability.TOO_LARGE)
 
-        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.PDF_TOO_LARGE)
+        verify(duckChatPixels).reportContextualPageContextErrorShown(PageContextErrorShown.FILE_TOO_LARGE)
     }
 
     @Test
