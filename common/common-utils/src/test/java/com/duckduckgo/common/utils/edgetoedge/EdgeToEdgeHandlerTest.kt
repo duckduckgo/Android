@@ -22,6 +22,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -148,6 +149,32 @@ class EdgeToEdgeHandlerTest {
         assertEquals(48, anchor.paddingLeft)
         assertEquals(63, anchor.paddingTop)
         assertEquals(24, anchor.paddingRight)
+    }
+
+    @Test
+    fun whenImeAnimationReversesThenBottomInsetTracksTheKeyboardUntilItSettles() {
+        val ime = WindowInsetsCompat.Type.ime()
+        val opening = WindowInsetsAnimationCompat(ime, null, 300)
+        val closing = WindowInsetsAnimationCompat(ime, null, 300)
+        val navigation = WindowInsetsAnimationCompat(WindowInsetsCompat.Type.navigationBars(), null, 300)
+        fun insets(bottom: Int) = WindowInsetsCompat.Builder().setInsets(ime, Insets.of(0, 0, 0, bottom)).build()
+        val applied = mutableListOf<Int>()
+        val callback = ImeInsetAnimation { applied.add(it.getInsets(ime).bottom) }
+
+        callback.applyTargetInsets(insets(0))
+        callback.onPrepare(opening)
+        callback.applyTargetInsets(insets(400))
+        callback.onProgress(insets(200), mutableListOf(opening))
+        callback.onPrepare(closing)
+        callback.applyTargetInsets(insets(0))
+        callback.onEnd(opening)
+        callback.onProgress(insets(100), mutableListOf(closing))
+        callback.onProgress(insets(400), mutableListOf(navigation))
+        callback.onEnd(navigation)
+        assertEquals(listOf(0, 200, 100), applied)
+
+        callback.onEnd(closing)
+        assertEquals(listOf(0, 200, 100, 0), applied)
     }
 
     private fun dispatchStatusBarAndCutout(

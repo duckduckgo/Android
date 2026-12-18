@@ -25,6 +25,7 @@ import android.widget.FrameLayout
 import androidx.annotation.ColorInt
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import androidx.core.view.updateLayoutParams
@@ -201,10 +202,11 @@ class EdgeToEdgeHandler @Inject constructor() {
      * Adds the navigation-bar + cutout + IME inset as [view]'s bottom margin, so a scrolling bottom bar clips at the nav-bar edge when hidden.
      *
      * @param view The view whose bottom margin is updated; must use [ViewGroup.MarginLayoutParams].
+     * @param animateIme Whether to follow the keyboard as it moves.
      */
-    fun applyNavigationBarInsetsAsMargin(view: View) {
+    fun applyNavigationBarInsetsAsMargin(view: View, animateIme: Boolean = false) {
         val initialBottom = (view.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
-        view.applyInsets { insets ->
+        val applyMargin: (WindowInsetsCompat) -> Unit = { insets ->
             val bottom = insets.getInsets(
                 WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime(),
             ).bottom
@@ -216,6 +218,14 @@ class EdgeToEdgeHandler @Inject constructor() {
                     view.requestLayout()
                 }
             }
+        }
+        if (animateIme) {
+            val animation = ImeInsetAnimation(applyMargin)
+            ViewCompat.setWindowInsetsAnimationCallback(view, animation)
+            view.addOnAttachStateChangeListener(animation)
+            view.applyInsets(animation::applyTargetInsets)
+        } else {
+            view.applyInsets(applyMargin)
         }
     }
 
@@ -410,5 +420,45 @@ class EdgeToEdgeHandler @Inject constructor() {
     companion object {
         private const val STATUS_BAR_SCRIM_TAG = "edge_to_edge_status_bar_scrim"
         private const val NAVIGATION_BAR_SCRIM_TAG = "edge_to_edge_navigation_bar_scrim"
+    }
+}
+
+internal class ImeInsetAnimation(
+    private val applyInsets: (WindowInsetsCompat) -> Unit,
+) : WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE), View.OnAttachStateChangeListener {
+    private val running = mutableSetOf<WindowInsetsAnimationCompat>()
+    private var targetInsets: WindowInsetsCompat? = null
+
+    fun applyTargetInsets(insets: WindowInsetsCompat) {
+        // Android dispatches the end state's insets before the first animation frame.
+        if (running.isEmpty()) applyInsets(insets) else targetInsets = insets
+    }
+
+    override fun onPrepare(animation: WindowInsetsAnimationCompat) {
+        if (animation.typeMask and WindowInsetsCompat.Type.ime() != 0) running.add(animation)
+    }
+
+    override fun onProgress(
+        insets: WindowInsetsCompat,
+        runningAnimations: MutableList<WindowInsetsAnimationCompat>,
+    ): WindowInsetsCompat {
+        if (runningAnimations.any { it in running }) applyInsets(insets)
+        return insets
+    }
+
+    override fun onEnd(animation: WindowInsetsAnimationCompat) {
+        if (running.remove(animation) && running.isEmpty()) finish()
+    }
+
+    override fun onViewAttachedToWindow(view: View) = Unit
+
+    override fun onViewDetachedFromWindow(view: View) {
+        running.clear()
+        finish()
+    }
+
+    private fun finish() {
+        targetInsets?.let(applyInsets)
+        targetInsets = null
     }
 }
