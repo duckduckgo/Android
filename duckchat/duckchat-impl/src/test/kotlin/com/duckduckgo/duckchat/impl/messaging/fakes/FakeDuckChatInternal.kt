@@ -85,6 +85,8 @@ class FakeDuckChatInternal(
 
     override fun getDuckChatSettingsUrl(): String = "https://duck.ai?settings=open"
 
+    override fun getDuckChatChatsSettingsUrl(): String = "https://duck.ai?settings=open&section=chats"
+
     override fun isDuckChatUrl(uri: Uri): Boolean = uri.host == "duck.ai"
 
     override suspend fun wasOpenedBefore(): Boolean = false

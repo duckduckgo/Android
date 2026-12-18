@@ -130,8 +130,9 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
     // Writes run in the app scope so they complete even if the caller goes away while they run.
     override suspend fun tryEnable(): Boolean = mainScope.async {
         if (!permission.canPost()) permissionBroker.runPermissionFlow()
-        // Chat History may have turned off while the permission flow ran.
-        if (isHistoryEnabled) store(permission.canPost())
+        // Read from storage: Chat History may have turned off while the permission flow ran, and right after a cold start the
+        // observed value is still a placeholder.
+        if (duckChatFeatureRepository.isAIChatHistoryEnabled()) store(permission.canPost())
         update() == State.ON
     }.await()
 
@@ -149,7 +150,6 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
     }
 
     // Toggles are read directly, not through RealDuckChat's caches, which can lag behind a remote config change.
-    // Without Duck.ai sync the page never reports Chat History changes, so the setting couldn't follow them.
     private suspend fun refreshAvailability() {
         isAvailable = withContext(dispatchers.io()) {
             val feature = duckChatFeature.value
@@ -160,6 +160,8 @@ class ResponseReadyNotificationsUserSettingsImpl @Inject constructor(
                 feature.duckAiNativeStorage().isEnabled() &&
                 duckChatFeatureRepository.isDuckChatUserEnabled() &&
                 feature.responseReadyNotifications().isEnabled() &&
+                // The observeAIChatHistoryEnabled updates via FE, and FE only sends a message if Chat Sync is available.
+                // Fix tracked in https://app.asana.com/1/137249556945/project/1208671518894266/task/1221648252984773
                 deviceSyncState.isDuckChatSyncFeatureEnabled()
         }
         update()
