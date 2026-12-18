@@ -39,6 +39,7 @@ dependencies {
     implementation project(':privacy-config-api')
     implementation project(':prompts-coordinator-api')
     implementation project(':statistics-api')
+    implementation "com.airbnb.android:lottie:_"
     implementation "com.squareup.logcat:logcat:_"
     implementation AndroidX.appCompat
     implementation AndroidX.constraintLayout

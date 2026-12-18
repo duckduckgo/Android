@@ -25,6 +25,7 @@ import com.duckduckgo.app.browser.defaultbrowsing.DefaultBrowserDetector
 import com.duckduckgo.app.global.DefaultRoleBrowserDialog
 import com.duckduckgo.app.statistics.pixels.Pixel
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.common.ui.store.AppBrandDesignUpdateToggles
 import com.duckduckgo.daxprompts.api.LaunchSource
 import com.duckduckgo.daxprompts.impl.pixels.DaxPromptBrowserComparisonPixelName.REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_CLOSED
 import com.duckduckgo.daxprompts.impl.pixels.DaxPromptBrowserComparisonPixelName.REACTIVATE_USERS_BROWSER_COMPARISON_PROMPT_DEFAULT_BROWSER_SET
@@ -41,9 +42,12 @@ import com.duckduckgo.daxprompts.impl.pixels.DaxPromptBrowserComparisonPixelPara
 import com.duckduckgo.daxprompts.impl.pixels.DaxPromptBrowserComparisonPixelParameter.PARAM_VALUE_SYSTEM_DIALOG_DISMISSED
 import com.duckduckgo.daxprompts.impl.pixels.DaxPromptBrowserComparisonPixelParameter.PARAM_VALUE_X_BUTTON_TAPPED
 import com.duckduckgo.daxprompts.impl.repository.DaxPromptsRepository
+import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
+import com.duckduckgo.feature.toggles.api.Toggle.State
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -69,6 +73,7 @@ class DaxPromptBrowserComparisonViewModelTest {
 
     private val mockPixel: Pixel = mock()
     private val mockApplicationContext: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val fakeAppBrandDesignUpdateToggles = FakeFeatureToggleFactory.create(AppBrandDesignUpdateToggles::class.java)
 
     @Before
     fun setup() {
@@ -82,7 +87,22 @@ class DaxPromptBrowserComparisonViewModelTest {
         daxPromptsRepository = mockDaxPromptsRepository,
         pixel = mockPixel,
         applicationContext = mockApplicationContext,
+        appBrandDesignUpdateToggles = fakeAppBrandDesignUpdateToggles,
     )
+
+    @Test
+    fun whenBrandDesignToggleEnabledThenIsBrandDesign() {
+        fakeAppBrandDesignUpdateToggles.browserComparisonPrompt().setRawStoredState(State(enable = true))
+
+        assertTrue(createTestee(LaunchSource.REACTIVATE_USERS).isBrandDesign)
+    }
+
+    @Test
+    fun whenBrandDesignToggleDisabledThenIsNotBrandDesign() {
+        fakeAppBrandDesignUpdateToggles.browserComparisonPrompt().setRawStoredState(State(enable = false))
+
+        assertFalse(createTestee(LaunchSource.REACTIVATE_USERS).isBrandDesign)
+    }
 
     @Test
     fun whenCloseButtonClickedThenEmitsCloseScreenCommand() = runTest {
