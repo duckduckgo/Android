@@ -20,8 +20,10 @@ import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.feature.toggles.api.FeatureTogglesInventory
 import com.duckduckgo.feature.toggles.api.Toggle
 import com.duckduckgo.feature.toggles.api.Toggle.FeatureName
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -64,10 +66,16 @@ class RealFeatureTogglesInventoryTest {
 
     @Test
     fun whenGetAllCalledConcurrentlyThenInventoriesAreReadOnce() = runTest {
-        val results = List(10) { async { testee.getAll() } }.awaitAll()
+        val gate = CompletableDeferred<Unit>()
+        val gatedInventory = CountingInventory(listOf(parentToggle, subToggle), gate)
+        val gatedTestee = RealFeatureTogglesInventory(setOf(gatedInventory), coroutineRule.testDispatcherProvider)
 
-        results.forEach { assertEquals(listOf(parentToggle, subToggle, otherToggle), it) }
-        assertEquals(1, countingInventory.calls)
+        val results = List(10) { async { gatedTestee.getAll() } }
+        runCurrent()
+        gate.complete(Unit)
+
+        results.awaitAll().forEach { assertEquals(listOf(parentToggle, subToggle), it) }
+        assertEquals(1, gatedInventory.calls)
     }
 
     @Test
@@ -90,12 +98,16 @@ class RealFeatureTogglesInventoryTest {
         whenever(it.featureName()).thenReturn(FeatureName(parentName = parent, name = name))
     }
 
-    private class CountingInventory(private val toggles: List<Toggle>) : FeatureTogglesInventory {
+    private class CountingInventory(
+        private val toggles: List<Toggle>,
+        private val gate: CompletableDeferred<Unit>? = null,
+    ) : FeatureTogglesInventory {
         var calls = 0
             private set
 
         override suspend fun getAll(): List<Toggle> {
             calls++
+            gate?.await()
             return toggles
         }
     }
