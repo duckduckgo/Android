@@ -26,6 +26,7 @@ dependencies {
 
     implementation project(':feature-toggles-internal-api')
     implementation KotlinX.coroutines.core
+    implementation Square.okHttp3.okHttp
 }
 
 java {
