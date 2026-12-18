@@ -31,6 +31,19 @@ Translations are stored in `src/locales/${language}/${namespace}.json`, e.g. `sr
 
 If a new language or namespace is added, the `translations.js` file must be rebuilt to import the new languages/namespaces. This is available via `npm run build:translations`. Because languages and namespaces are rarely added, it is not run automatically at any point of the build process.
 
+## Tests
+
+| What | Command | Guide |
+| --- | --- | --- |
+| Unit tests | `npm run test:unit` | |
+| User flows, in a real browser with the native app mocked | `npm run test:integration` | [Playwright tests](docs/playwright-tests.md) |
+| Tooltip UI screenshots | `npm run test:screenshots` | [Screenshot tests](docs/playwright-tests.md#screenshot-tests) |
+| Field classification on real-world forms | `npx jest src/Form/input-classifiers.test.js` | [Real-world forms](docs/real-world-html-tests.md) |
+
+The screenshot tests work differently on your machine and on CI. Read the guide before you trust a pass or fix a failure.
+
+Agents: the `verify-autofill` skill in `.agents/skills/verify-autofill/` says which of these proves what.
+
 ## Start a release using the CI pipeline
 
 We have GitHub Action to facilitate releases. Remember to test on all platforms before proceeding.
