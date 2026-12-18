@@ -22,12 +22,18 @@ import com.duckduckgo.app.lifecycle.MainProcessLifecycleObserver
 import com.duckduckgo.common.utils.DispatcherProvider
 import com.duckduckgo.di.scopes.AppScope
 import com.duckduckgo.duckchat.impl.feature.DuckChatFeature
+import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
+import com.duckduckgo.localmodels.api.LocalModelError
+import com.duckduckgo.localmodels.api.LocalModelState
 import com.duckduckgo.localmodels.api.LocalModels
 import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.binding
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
 @ContributesIntoSet(
     scope = AppScope::class,
@@ -36,13 +42,31 @@ import javax.inject.Inject
 class LocalModelsRefresher @Inject constructor(
     private val duckChatFeature: DuckChatFeature,
     private val localModels: LocalModels,
+    private val duckChatDataStore: DuckChatDataStore,
     private val dispatcherProvider: DispatcherProvider,
     @param:AppCoroutineScope private val appCoroutineScope: CoroutineScope,
 ) : MainProcessLifecycleObserver {
 
     override fun onStart(owner: LifecycleOwner) {
         appCoroutineScope.launch(dispatcherProvider.io()) {
-            if (duckChatFeature.localModels().isEnabled()) localModels.refresh()
+            if (!duckChatFeature.localModels().isEnabled()) return@launch
+            localModels.refresh()
+            retrySetUpIfMissing()
         }
+    }
+
+    // Retrying only on a return to the foreground covers a failed download and one cut short by a restart.
+    // Retrying straight after a failure would spin, since AICore can fail at once with no network.
+    // A full disk isn't retried: it can't succeed until the user frees space, so the user turns it on again then.
+    private suspend fun retrySetUpIfMissing() {
+        if (!duckChatDataStore.isOnDeviceAiEnabled()) return
+        val state = withTimeoutOrNull(ENGINE_SELECTION_TIMEOUT) {
+            localModels.state.first { it !is LocalModelState.Unsupported }
+        }
+        if (state is LocalModelState.NotSetUp && state.errorCode != LocalModelError.DISK_FULL) localModels.setUp()
+    }
+
+    private companion object {
+        val ENGINE_SELECTION_TIMEOUT = 10.seconds
     }
 }
