@@ -117,7 +117,7 @@
             },
             {
                 "key": "webViewVersion",
-                "description": "Major version of the WebView provider in the session that crashed, persisted at that session's startup, or the full version when the nativeCrashReportsFullWebViewVersion flag is enabled. 'unknown' when none was stored yet.",
+                "description": "Version of the WebView provider in the session that crashed, persisted at that session's startup. The major version, or the full version when the nativeCrashReportsFullWebViewVersion flag is enabled on the reporting launch. 'unknown' when none was stored yet.",
                 "type": "string",
                 "examples": ["153", "153.0.8010.39"]
             }
