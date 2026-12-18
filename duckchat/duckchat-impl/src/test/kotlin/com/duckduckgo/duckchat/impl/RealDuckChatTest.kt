@@ -1447,6 +1447,13 @@ class RealDuckChatTest {
     }
 
     @Test
+    fun `when get duck chat chats settings url then return settings url opening chats section`() = runTest {
+        val url = testee.getDuckChatChatsSettingsUrl()
+
+        assertEquals("https://duck.ai?settings=open&section=chats", url)
+    }
+
+    @Test
     fun `when get duck chat url with empty query and autoprompt then return correct url`() = runTest {
         val url = testee.getDuckChatUrl(query = "", autoPrompt = true, sidebar = false)
 
