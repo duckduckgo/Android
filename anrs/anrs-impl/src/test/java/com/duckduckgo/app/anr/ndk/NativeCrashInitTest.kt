@@ -398,6 +398,29 @@ class NativeCrashInitTest {
     }
 
     @Test
+    fun `startup persists the package and the version in one commit`() {
+        buildNativeCrashInit().onCreate(mockLifecycleOwner)
+        coroutineRule.testScope.advanceUntilIdle()
+
+        assertEquals(1, prefsProvider.commits)
+        val prefs = prefsProvider.getSharedPreferences(NativeCrashInit.prefsName("com.example"))
+        assertEquals("com.google.android.webview", prefs.getString("webViewPackage", null))
+        assertEquals(FULL_VERSION, prefs.getString("webViewVersion", null))
+    }
+
+    @Test
+    fun `a failing version lookup persists the new package with an unknown version, never the old version`() {
+        seedPreviousSession("com.previous.webview", "100.0.1")
+        whenever(mockWebViewVersionProvider.getFullVersion()).thenThrow(RuntimeException("no WebView"))
+        buildNativeCrashInit().onCreate(mockLifecycleOwner)
+        coroutineRule.testScope.advanceUntilIdle()
+
+        val prefs = prefsProvider.getSharedPreferences(NativeCrashInit.prefsName("com.example"))
+        assertEquals("com.google.android.webview", prefs.getString("webViewPackage", null))
+        assertEquals(WEBVIEW_UNKNOWN_VERSION, prefs.getString("webViewVersion", null))
+    }
+
+    @Test
     fun `a failing package lookup does not skip the version annotation and does not throw`() {
         whenever(mockWebViewVersionProvider.getPackageName()).thenThrow(RuntimeException("no WebView"))
         buildNativeCrashInit().onCreate(mockLifecycleOwner)
@@ -493,9 +516,21 @@ class NativeCrashInitTest {
 
     private class SharedFakePreferencesProvider : SharedPreferencesProvider by FakeSharedPreferencesProvider() {
         private val stores = mutableMapOf<String, SharedPreferences>()
+        var commits = 0
+            private set
 
         override fun getSharedPreferences(name: String, multiprocess: Boolean, migrate: Boolean): SharedPreferences =
-            stores.getOrPut(name) { InMemorySharedPreferences() }
+            stores.getOrPut(name) { CountingPreferences(InMemorySharedPreferences()) }
+
+        private inner class CountingPreferences(private val delegate: SharedPreferences) : SharedPreferences by delegate {
+            override fun edit(): SharedPreferences.Editor = CountingEditor(delegate.edit())
+        }
+
+        private inner class CountingEditor(private val delegate: SharedPreferences.Editor) : SharedPreferences.Editor by delegate {
+            override fun putString(key: String, value: String?): SharedPreferences.Editor = apply { delegate.putString(key, value) }
+
+            override fun commit(): Boolean = delegate.commit().also { commits++ }
+        }
     }
 
     private val prefsProvider = SharedFakePreferencesProvider()
