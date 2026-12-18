@@ -559,6 +559,68 @@ class TabSwitcherViewModelTest {
     }
 
     @Test
+    fun whenInactiveWebTabSelectedThenSwitchTabsPixelReportsWebTabNotActive() = runTest {
+        tabList = listOf(TabEntity("active", url = "https://example.com", position = 0), TabEntity("web", url = "https://example.org", position = 1))
+        prepareTabsForSwitchTabsPixel()
+
+        testee.onTabSelected("web")
+
+        verifySwitchTabsPixel(tabType = "web", isActiveTab = "false")
+    }
+
+    @Test
+    fun whenBlankTabSelectedThenSwitchTabsPixelReportsBlankTab() = runTest {
+        tabList = listOf(TabEntity("active", url = "https://example.com", position = 0), TabEntity("blank", url = null, position = 1))
+        prepareTabsForSwitchTabsPixel()
+
+        testee.onTabSelected("blank")
+
+        verifySwitchTabsPixel(tabType = "blank", isActiveTab = "false")
+    }
+
+    @Test
+    fun whenDuckAiTabSelectedThenSwitchTabsPixelReportsDuckAiTab() = runTest {
+        val duckAiUrl = "https://duck.ai/chat"
+        tabList = listOf(TabEntity("active", url = "https://example.com", position = 0), TabEntity("duckai1", url = duckAiUrl, position = 1))
+        whenever(duckChatMock.isDuckChatUrl(any())).thenAnswer { it.getArgument<Uri>(0).toString() == duckAiUrl }
+        prepareTabsForSwitchTabsPixel()
+
+        testee.onTabSelected("duckai1")
+
+        verifySwitchTabsPixel(tabType = "duck_ai", isActiveTab = "false")
+    }
+
+    @Test
+    fun whenActiveTabSelectedThenSwitchTabsPixelReportsActiveTab() = runTest {
+        tabList = listOf(TabEntity("active", url = "https://example.com", position = 0), TabEntity("web", url = "https://example.org", position = 1))
+        prepareTabsForSwitchTabsPixel()
+
+        testee.onTabSelected("active")
+
+        verifySwitchTabsPixel(tabType = "web", isActiveTab = "true")
+    }
+
+    private fun TestScope.prepareTabsForSwitchTabsPixel() {
+        initializeMockTabEntitesData()
+        initializeViewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            testee.viewState.collect()
+        }
+        advanceUntilIdle()
+    }
+
+    private fun verifySwitchTabsPixel(tabType: String, isActiveTab: String) {
+        verify(mockPixel).fire(
+            AppPixelName.TAB_MANAGER_SWITCH_TABS,
+            mapOf(
+                Pixel.PixelParameter.BROWSER_MODE to "regular",
+                "tab_type" to tabType,
+                "is_active_tab" to isActiveTab,
+            ),
+        )
+    }
+
+    @Test
     fun whenExistingDuckAiTabSelectedThenEntryPointReported() = runTest {
         val duckAiUrl = "https://duck.ai/chat"
         tabList = listOf(TabEntity("duckai1", url = duckAiUrl, position = 1))
