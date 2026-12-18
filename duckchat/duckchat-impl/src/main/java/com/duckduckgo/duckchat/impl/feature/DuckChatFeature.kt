@@ -272,15 +272,6 @@ interface DuckChatFeature {
     fun responseReadyNotifications(): Toggle
 
     /**
-     * @return `true` when the updated Duck.ai model and reasoning pickers are enabled: models grouped
-     * by availability, backend-driven ordering and sublines, and a gated section header that follows the
-     * user's tier.
-     * If the remote feature is not present defaults to `false`.
-     */
-    @Toggle.DefaultValue(DefaultFeatureValue.FALSE)
-    fun updatedPickers(): Toggle
-
-    /**
      * @return `true` when the Duck.ai sidebar button should open the native chat history screen
      * instead of the legacy web sidebar.
      * If the remote feature is not present defaults to `internal`.
