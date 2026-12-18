@@ -78,12 +78,12 @@ class NativeCrashInit @Inject constructor(
 
     private val prefs by lazy { sharedPreferencesProvider.getSharedPreferences(prefsName(processName)) }
 
-    // Resolving these takes WebViewFactory's provider lock, which a background thread can hold for seconds during startup.
-    private fun webViewVersion(): String =
+    // The flag is read when the value is used, so the pixel and the annotation follow it on the launch that reports them.
+    private fun reducedVersion(fullVersion: String): String =
         if (nativeCrashFeature.nativeCrashReportsFullWebViewVersion().isEnabled()) {
-            webViewVersionProvider.getFullVersion()
+            fullVersion
         } else {
-            webViewVersionProvider.getMajorVersion()
+            fullVersion.substringBefore(WEBVIEW_VERSION_DELIMITER).takeIf { it.isNotBlank() && it.all(Char::isDigit) } ?: WEBVIEW_UNKNOWN_VERSION
         }
 
     override fun onCreate(owner: LifecycleOwner) {
@@ -128,7 +128,7 @@ class NativeCrashInit @Inject constructor(
                 onCrash = {
                     appCoroutineScope.launch(dispatcherProvider.io()) {
                         // crashkit deletes the crash marker before calling this, so the pixel can't wait on a WebView lookup that may hang.
-                        val (webViewPackage, webViewVersion) = previousSession.await()
+                        val (webViewPackage, persistedVersion) = previousSession.await()
                         runCatching {
                             pixel.enqueueFire(
                                 APPLICATION_CRASH_NATIVE,
@@ -137,7 +137,7 @@ class NativeCrashInit @Inject constructor(
                                     "pn" to processName,
                                     "customTab" to "$isCustomTab",
                                     WEBVIEW_PACKAGE to webViewPackage,
-                                    WEBVIEW_VERSION to webViewVersion,
+                                    WEBVIEW_VERSION to reducedVersion(persistedVersion),
                                 ),
                             )
                         }.onFailure {
@@ -154,8 +154,8 @@ class NativeCrashInit @Inject constructor(
         if (initialized) {
             appCoroutineScope.launch(dispatcherProvider.io()) {
                 previousSession.await()
-                setAnnotation(WEBVIEW_PACKAGE) { webViewVersionProvider.getPackageName() }
-                setAnnotation(WEBVIEW_VERSION) { webViewVersion() }
+                setAnnotation(WEBVIEW_PACKAGE, { webViewVersionProvider.getPackageName() })
+                setAnnotation(WEBVIEW_VERSION, { webViewVersionProvider.getFullVersion() }, ::reducedVersion)
             }
             pixel.fire(
                 APPLICATION_CRASH_NATIVE_HANDLER_REGISTERED,
@@ -172,11 +172,12 @@ class NativeCrashInit @Inject constructor(
     private suspend fun setAnnotation(
         key: String,
         resolve: () -> String,
+        annotationOf: (String) -> String = { it },
     ) {
         runCatching {
             val value = resolve()
             prefs.edit(commit = true) { putString(key, value) }
-            withContext(dispatcherProvider.main()) { crashpadInitializer.setAnnotation(key, value) }
+            withContext(dispatcherProvider.main()) { crashpadInitializer.setAnnotation(key, annotationOf(value)) }
         }.onFailure {
             if (it is CancellationException) throw it
             logcat(ERROR) { "ndk-crash: error setting $key annotation: ${it.asLog()}" }
@@ -195,6 +196,7 @@ class NativeCrashInit @Inject constructor(
     internal companion object {
         const val WEBVIEW_PACKAGE = "webViewPackage"
         const val WEBVIEW_VERSION = "webViewVersion"
+        private const val WEBVIEW_VERSION_DELIMITER = '.'
 
         fun prefsName(processName: String) = "com.duckduckgo.app.anr.ndk.webview.v1.${processName.replace(':', '_')}"
     }

@@ -81,7 +81,6 @@ class NativeCrashInitTest {
         whenever(mockAppBuildConfig.flavor).thenReturn(BuildFlavor.PLAY)
         whenever(mockAppBuildConfig.sdkInt).thenReturn(33)
         whenever(mockCustomTabDetector.isCustomTab()).thenReturn(false)
-        whenever(mockWebViewVersionProvider.getMajorVersion()).thenReturn("120")
         whenever(mockWebViewVersionProvider.getFullVersion()).thenReturn(FULL_VERSION)
         whenever(mockWebViewVersionProvider.getPackageName()).thenReturn("com.google.android.webview")
         whenever(mockToggle.isEnabled()).thenReturn(false)
@@ -228,9 +227,9 @@ class NativeCrashInitTest {
             ranOn += QueueDispatcher.current
             "com.google.android.webview"
         }
-        whenever(mockWebViewVersionProvider.getMajorVersion()).thenAnswer {
+        whenever(mockWebViewVersionProvider.getFullVersion()).thenAnswer {
             ranOn += QueueDispatcher.current
-            "120"
+            FULL_VERSION
         }
 
         buildNativeCrashInit(dispatchers = splitDispatchers).onCreate(mockLifecycleOwner)
@@ -329,7 +328,7 @@ class NativeCrashInitTest {
 
         val prefs = prefsProvider.getSharedPreferences(NativeCrashInit.prefsName("com.example"))
         assertEquals("com.google.android.webview", prefs.getString("webViewPackage", null))
-        assertEquals("120", prefs.getString("webViewVersion", null))
+        assertEquals(FULL_VERSION, prefs.getString("webViewVersion", null))
     }
 
     @Test
@@ -410,7 +409,7 @@ class NativeCrashInitTest {
 
     @Test
     fun `a failing version lookup does not skip the package annotation and does not throw`() {
-        whenever(mockWebViewVersionProvider.getMajorVersion()).thenThrow(RuntimeException("no WebView"))
+        whenever(mockWebViewVersionProvider.getFullVersion()).thenThrow(RuntimeException("no WebView"))
         buildNativeCrashInit().onCreate(mockLifecycleOwner)
         coroutineRule.testScope.advanceUntilIdle()
 
