@@ -343,6 +343,11 @@ interface DuckChatInternal : DuckChat {
      * @return `true` if the given [url] can be handled in the duck ai webview and `false` otherwise.
      */
     fun canHandleOnAiWebView(url: String): Boolean
+
+    /**
+     * Returns the Duck.ai URL that opens with the settings panel open at the chats section.
+     */
+    fun getDuckChatChatsSettingsUrl(): String
 }
 
 enum class ChatState(
@@ -783,6 +788,8 @@ class RealDuckChat @Inject constructor(
 
     override fun getDuckChatSettingsUrl(): String = resolveDuckAiUrl(DUCK_CHAT_SETTINGS_WEB_LINK)
 
+    override fun getDuckChatChatsSettingsUrl(): String = resolveDuckAiUrl(DUCK_CHAT_CHATS_SETTINGS_WEB_LINK)
+
     private fun addChatParameters(
         query: String,
         autoPrompt: Boolean,
@@ -1178,6 +1185,7 @@ class RealDuckChat @Inject constructor(
     companion object {
         private const val DUCK_CHAT_WEB_LINK = "https://duck.ai/chat?duckai=5"
         private const val DUCK_CHAT_SETTINGS_WEB_LINK = "https://duck.ai?settings=open"
+        private const val DUCK_CHAT_CHATS_SETTINGS_WEB_LINK = "https://duck.ai?settings=open&section=chats"
         private const val DUCKDUCKGO_HOST = "duckduckgo.com"
         private const val CHAT_QUERY_NAME = "ia"
         private const val CHAT_QUERY_VALUE = "chat"

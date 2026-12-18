@@ -1203,6 +1203,20 @@ class DuckChatSettingsViewModelTest {
         }
 
     @Test
+    fun `when onResponseNotificationsRequiresHistoryClicked then OpenDuckAiWebSettings command sent with chats settings url`() =
+        runTest {
+            val expectedUrl = "https://duck.ai?settings=open&section=chats"
+            whenever(duckChat.getDuckChatChatsSettingsUrl()).thenReturn(expectedUrl)
+
+            testee.onResponseNotificationsRequiresHistoryClicked()
+
+            testee.commands.test {
+                assertEquals(OpenDuckAiWebSettings(expectedUrl), awaitItem())
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun whenAutomaticContextAttachmentToggledThenSetUserSetting() =
         runTest {
             testee.onAutomaticContextAttachmentToggled(true)

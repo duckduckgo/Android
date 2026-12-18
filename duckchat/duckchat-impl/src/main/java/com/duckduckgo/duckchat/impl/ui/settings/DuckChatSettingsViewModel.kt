@@ -381,6 +381,12 @@ class DuckChatSettingsViewModel @AssistedInject constructor(
         }
     }
 
+    fun onResponseNotificationsRequiresHistoryClicked() {
+        viewModelScope.launch {
+            commandChannel.send(Command.OpenDuckAiWebSettings(duckChat.getDuckChatChatsSettingsUrl()))
+        }
+    }
+
     fun onDuckAiInputScreenWithoutAiSelected() {
         viewModelScope.launch {
             pixel.fire(DuckChatPixelName.DUCK_CHAT_EXPERIMENTAL_ADDRESS_BAR_SETTING_OFF)

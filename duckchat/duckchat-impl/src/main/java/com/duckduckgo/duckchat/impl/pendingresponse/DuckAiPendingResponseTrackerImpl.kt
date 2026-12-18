@@ -381,7 +381,11 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         if (response.wait !== action.wait) return
         response.wait = null
         when (action.result) {
-            WaitResult.Ready -> notifyReady(response)
+            WaitResult.Ready -> {
+                // The wait can end from the stored response while the paused page never reports a terminal status.
+                response.done = true
+                notifyReady(response)
+            }
             WaitResult.TimedOut -> {
                 logcat(tag = TAG) { "Duck.ai response wait timed out" }
                 pixels.value.reportResponseReadyWaitTimedOut()
@@ -485,7 +489,10 @@ class DuckAiPendingResponseTrackerImpl @Inject constructor(
         /** True from when the user leaves it while generating until they are back on its chat. */
         var away = false
 
-        /** True once the page reports a terminal status or the user taps stop. A done response is dropped once it leaves or returns. */
+        /**
+         * True once the page reports a terminal status, the user taps stop or a wait finds the response ready. A done response is dropped
+         * once it leaves or returns.
+         */
         var done = false
 
         /**
