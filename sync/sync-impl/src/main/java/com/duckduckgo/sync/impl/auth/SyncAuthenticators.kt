@@ -16,37 +16,54 @@
 
 package com.duckduckgo.sync.impl.auth
 
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.LifecycleOwner
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Event
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Request
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.deviceauth.api.DeviceSecurity
 import com.duckduckgo.di.scopes.AppScope
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Event
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Request
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationResult
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
 import com.duckduckgo.sync.impl.wideevents.SyncSetupWideEvent
 import dev.zacsweers.metro.ContributesBinding
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.CoroutineScope
 import javax.inject.Inject
 
-interface SyncDeviceAuthenticator {
-    val currentPrompt: StateFlow<AuthPrompt?>
+interface SyncAuthenticators {
+    fun newAuthenticator(ownerScope: CoroutineScope): SyncAuthenticator
+}
 
+interface SyncAuthenticator {
     suspend fun authenticate(
         source: AuthenticationSource,
-        request: Request,
+        request: Request = SyncAuthRequest,
         onEvent: (Event) -> Unit = {},
     ): Response
+
+    fun showPromptsIn(activity: FragmentActivity, lifecycleOwner: LifecycleOwner = activity)
 }
 
 @ContributesBinding(AppScope::class)
-class RealSyncDeviceAuthenticator @Inject constructor(
+class RealSyncAuthenticators @Inject constructor(
+    private val deviceSecurity: DeviceSecurity,
+    private val syncPixels: SyncPixels,
+    private val syncSetupWideEvent: SyncSetupWideEvent,
+) : SyncAuthenticators {
+    override fun newAuthenticator(ownerScope: CoroutineScope): SyncAuthenticator = RealSyncAuthenticator(
+        authenticator = deviceSecurity.newAuthenticator(SyncAuthScope, ownerScope),
+        syncPixels = syncPixels,
+        syncSetupWideEvent = syncSetupWideEvent,
+    )
+}
+
+private class RealSyncAuthenticator(
     private val authenticator: DeviceAuthenticator,
     private val syncPixels: SyncPixels,
     private val syncSetupWideEvent: SyncSetupWideEvent,
-) : SyncDeviceAuthenticator {
-    override val currentPrompt: StateFlow<AuthPrompt?>
-        get() = authenticator.currentPrompt
-
+) : SyncAuthenticator {
     override suspend fun authenticate(
         source: AuthenticationSource,
         request: Request,
@@ -65,11 +82,15 @@ class RealSyncDeviceAuthenticator @Inject constructor(
         return response
     }
 
+    override fun showPromptsIn(activity: FragmentActivity, lifecycleOwner: LifecycleOwner) {
+        authenticator.showPromptsIn(activity, lifecycleOwner)
+    }
+
     private fun Response.toPixelResult(): AuthenticationResult? = when (this) {
-        is Response.Allowed.UserAuthenticated -> AuthenticationResult.SUCCEEDED
-        is Response.Cancelled.VerificationDismissed -> AuthenticationResult.CANCELLED
-        is Response.Failed -> AuthenticationResult.FAILED
-        is Response.Cancelled.EnrollmentClosed -> AuthenticationResult.UNCONFIGURED
-        is Response.Allowed.WithinGracePeriod, is Response.Allowed.NotRequiredForBuild -> null
+        Response.Allowed.UserVerified -> AuthenticationResult.SUCCEEDED
+        Response.Canceled.ByUser -> AuthenticationResult.CANCELLED
+        Response.Canceled.ByLifecycle, is Response.Failed -> AuthenticationResult.FAILED
+        Response.NotEnrolled -> AuthenticationResult.UNCONFIGURED
+        Response.Allowed.VerificationReused, Response.Allowed.NotRequiredForBuild, Response.Allowed.AuthenticationSuppressed -> null
     }
 }

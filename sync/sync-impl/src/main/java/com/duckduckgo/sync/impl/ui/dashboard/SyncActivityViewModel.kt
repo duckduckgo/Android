@@ -26,6 +26,9 @@ import com.duckduckgo.app.clipboard.ClipboardInteractor
 import com.duckduckgo.app.di.AppCoroutineScope
 import com.duckduckgo.common.utils.ConflatedJob
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Request
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.VerifyText
 import com.duckduckgo.settings.api.SettingsPageFeature
 import com.duckduckgo.sync.api.SyncAutoRestore
 import com.duckduckgo.sync.api.SyncState.OFF
@@ -46,10 +49,9 @@ import com.duckduckgo.sync.impl.auditlog.NewLoginNotificationPermission
 import com.duckduckgo.sync.impl.auditlog.NewLoginNotificationPermission.Step
 import com.duckduckgo.sync.impl.auditlog.NewLoginNotificationSetting
 import com.duckduckgo.sync.impl.auditlog.NewLoginNotifier
-import com.duckduckgo.sync.impl.auth.AuthPrompt
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Request
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
-import com.duckduckgo.sync.impl.auth.SyncDeviceAuthenticator
+import com.duckduckgo.sync.impl.auth.SyncAuthRequest
+import com.duckduckgo.sync.impl.auth.SyncAuthenticator
+import com.duckduckgo.sync.impl.auth.SyncAuthenticators
 import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.onFailure
 import com.duckduckgo.sync.impl.onSuccess
@@ -93,7 +95,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -114,7 +115,7 @@ import java.io.File
 
 class SyncActivityViewModel @AssistedInject constructor(
     @Assisted private val screenLaunchSource: String,
-    private val deviceAuthenticator: SyncDeviceAuthenticator,
+    syncAuthenticators: SyncAuthenticators,
     private val recoveryCodePDF: RecoveryCodePDF,
     private val clipboard: ClipboardInteractor,
     private val syncAccountRepository: SyncAccountRepository,
@@ -159,7 +160,7 @@ class SyncActivityViewModel @AssistedInject constructor(
 
     private val newLoginNotifications = MutableStateFlow<NewLoginNotificationsLoad>(NewLoginNotificationsLoad.Loading)
 
-    val authPrompts: StateFlow<AuthPrompt?> = deviceAuthenticator.currentPrompt
+    val syncAuthenticator: SyncAuthenticator = syncAuthenticators.newAuthenticator(viewModelScope)
 
     fun onScreenOpened() {
         syncPixels.fireSyncSettingsShown(screenLaunchSource)
@@ -842,20 +843,21 @@ class SyncActivityViewModel @AssistedInject constructor(
 
     private suspend fun withAuthentication(
         source: AuthenticationSource,
-        request: Request = Request(),
+        request: Request = SyncAuthRequest,
         pairing: Boolean = false,
         action: suspend () -> Unit,
     ) {
         // We show the settings because the prompt would otherwise appear over a blank screen.
         isContentHidden.value = false
-        val response = deviceAuthenticator.authenticate(source, request)
+        val response = syncAuthenticator.authenticate(source, request)
         if (pairing && response !is Response.Allowed) syncSetupWideEvent.onUnifiedUserClosed()
 
         when (response) {
             is Response.Allowed -> action()
-            is Response.Cancelled -> Unit
+            is Response.Canceled, Response.NotEnrolled -> Unit
             is Response.Failed -> {
-                command.send(ShowError(R.string.sync_simplified_error_dialog_generic_body, response.reason))
+                logcat(LogPriority.WARN) { "Sync: device authentication failed: ${response.reason.value} ${response.message}" }
+                command.send(ShowError(R.string.sync_simplified_error_dialog_generic_body, "${response.message}\n${response.reason.value}"))
             }
         }
     }
@@ -967,9 +969,11 @@ class SyncActivityViewModel @AssistedInject constructor(
 
     companion object {
         private const val SETTINGS_REFRESH_RATE_MS = 5_000L
-        private val DEEP_LINK_AUTH_REQUEST = Request(
-            verifyPromptTitle = R.string.sync_simplified_deep_link_auth_prompt_title,
-            verifyPromptMessage = R.string.sync_simplified_deep_link_auth_prompt_message,
+        private val DEEP_LINK_AUTH_REQUEST = SyncAuthRequest.copy(
+            verifyText = VerifyText(
+                title = R.string.sync_simplified_deep_link_auth_prompt_title,
+                message = R.string.sync_simplified_deep_link_auth_prompt_message,
+            ),
         )
         private const val LEARN_MORE_URL =
             "https://duckduckgo.com/duckduckgo-help-pages/sync-and-backup/recovery-codes-and-troubleshooting#data-expiration"

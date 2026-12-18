@@ -21,16 +21,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Event
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
 import com.duckduckgo.sync.impl.AccountErrorCodes.ALREADY_SIGNED_IN
 import com.duckduckgo.sync.impl.ConnectedDevice
 import com.duckduckgo.sync.impl.R
 import com.duckduckgo.sync.impl.Result
 import com.duckduckgo.sync.impl.SyncAccountRepository
-import com.duckduckgo.sync.impl.auth.AuthPrompt
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Event
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Request
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
-import com.duckduckgo.sync.impl.auth.SyncDeviceAuthenticator
+import com.duckduckgo.sync.impl.auth.SyncAuthenticator
+import com.duckduckgo.sync.impl.auth.SyncAuthenticators
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AnotherDevicePromptOption
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
@@ -43,7 +42,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -53,7 +51,7 @@ import logcat.logcat
 
 class SyncThisDeviceViewModel @AssistedInject constructor(
     @Assisted private val isAuthRequired: Boolean,
-    private val deviceAuthenticator: SyncDeviceAuthenticator,
+    syncAuthenticators: SyncAuthenticators,
     private val syncAccountRepository: SyncAccountRepository,
     private val syncPixels: SyncPixels,
     private val dispatchers: DispatcherProvider,
@@ -65,7 +63,7 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
     private val _viewState = MutableStateFlow(ViewState())
     val viewState = _viewState.asStateFlow()
 
-    val authPrompts: StateFlow<AuthPrompt?> = deviceAuthenticator.currentPrompt
+    val syncAuthenticator: SyncAuthenticator = syncAuthenticators.newAuthenticator(viewModelScope)
 
     private var syncThisDeviceJob: Job? = null
 
@@ -166,11 +164,10 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
 
     private suspend fun authenticate(): Boolean {
         if (!isAuthRequired) return true
-        val response = deviceAuthenticator.authenticate(AuthenticationSource.THIS_DEVICE, Request()) { event ->
+        val response = syncAuthenticator.authenticate(AuthenticationSource.THIS_DEVICE) { event ->
             when (event) {
                 Event.EnrollmentNeeded -> syncSetupWideEvent.onDeviceAuthNotEnrolled()
-                Event.EnrollmentShown -> Unit
-                Event.VerificationShown -> Unit
+                Event.EnrollmentShown, Event.EnrollmentSettingsRequested, Event.VerificationShown -> Unit
             }
         }
         return when (response) {
@@ -179,10 +176,10 @@ class SyncThisDeviceViewModel @AssistedInject constructor(
                 true
             }
 
-            is Response.Cancelled -> false
+            is Response.Canceled, Response.NotEnrolled -> false
 
             is Response.Failed -> {
-                logcat(WARN) { "Sync: device authentication failed: ${response.reason}" }
+                logcat(WARN) { "Sync: device authentication failed: ${response.reason.value} ${response.message}" }
                 _commands.send(Command.ShowAuthError)
                 false
             }

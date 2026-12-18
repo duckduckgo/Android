@@ -33,7 +33,6 @@ import com.duckduckgo.common.ui.viewbinding.viewBinding
 import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
 import com.duckduckgo.di.scopes.ActivityScope
 import com.duckduckgo.sync.impl.R
-import com.duckduckgo.sync.impl.auth.AuthPromptRenderer
 import com.duckduckgo.sync.impl.databinding.ActivitySyncThisDeviceBinding
 import com.duckduckgo.sync.impl.ui.SyncEntryPoint
 import com.duckduckgo.sync.impl.ui.pairing.SyncPairingResult
@@ -58,9 +57,6 @@ class SyncThisDeviceActivity : DuckDuckGoActivity() {
 
     @Inject
     lateinit var syncSetupWideEvent: SyncSetupWideEvent
-
-    @Inject
-    lateinit var authPromptRenderer: AuthPromptRenderer
 
     @Inject
     lateinit var vmFactory: SyncThisDeviceViewModel.Factory
@@ -104,7 +100,7 @@ class SyncThisDeviceActivity : DuckDuckGoActivity() {
         configureSyncWithThisCta()
 
         observeViewModel()
-        authPromptRenderer.bind(viewModel.authPrompts)
+        viewModel.syncAuthenticator.showPromptsIn(this)
     }
 
     private fun configureEdgeToEdgeInsets() {

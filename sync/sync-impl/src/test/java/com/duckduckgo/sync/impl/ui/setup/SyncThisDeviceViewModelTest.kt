@@ -18,15 +18,16 @@ package com.duckduckgo.sync.impl.ui.setup
 
 import app.cash.turbine.test
 import com.duckduckgo.common.test.CoroutineTestRule
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Event
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.FailureReason
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
 import com.duckduckgo.sync.impl.AccountErrorCodes
 import com.duckduckgo.sync.impl.ConnectedDevice
 import com.duckduckgo.sync.impl.DeviceType
 import com.duckduckgo.sync.impl.Result
 import com.duckduckgo.sync.impl.SyncAccountRepository
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Event
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.FailureReason
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
-import com.duckduckgo.sync.impl.auth.FakeSyncDeviceAuthenticator
+import com.duckduckgo.sync.impl.auth.FakeSyncAuthenticator
+import com.duckduckgo.sync.impl.auth.FakeSyncAuthenticators
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AnotherDevicePromptOption
 import com.duckduckgo.sync.impl.ui.setup.SyncThisDeviceViewModel.Command.AbortSyncing
@@ -64,11 +65,12 @@ class SyncThisDeviceViewModelTest {
     private val syncAccountRepository = mock<SyncAccountRepository>()
     private val syncPixels = mock<SyncPixels>()
     private val syncSetupWideEvent = mock<SyncSetupWideEvent>()
-    private val deviceAuthenticator = FakeSyncDeviceAuthenticator()
+    private val syncAuthenticator = FakeSyncAuthenticator()
+    private val syncAuthenticators = FakeSyncAuthenticators(syncAuthenticator)
 
     private fun createTestee(isAuthRequired: Boolean = true) = SyncThisDeviceViewModel(
         isAuthRequired = isAuthRequired,
-        deviceAuthenticator = deviceAuthenticator,
+        syncAuthenticators = syncAuthenticators,
         syncAccountRepository = syncAccountRepository,
         syncPixels = syncPixels,
         dispatchers = coroutineTestRule.testDispatcherProvider,
@@ -348,7 +350,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when the user dismisses verification while syncing this device then the preparing sync step is not recorded`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
 
         val testee = createTestee()
 
@@ -497,7 +499,7 @@ class SyncThisDeviceViewModelTest {
             testee.syncThisDevice(launchSource = "other")
             skipItems(1)
 
-            assertEquals(1, deviceAuthenticator.requests.size)
+            assertEquals(1, syncAuthenticator.requests.size)
 
             cancel()
         }
@@ -513,7 +515,7 @@ class SyncThisDeviceViewModelTest {
             testee.syncThisDevice(launchSource = "other")
             assertIs<FinishSyncing>(awaitItem())
 
-            assertTrue(deviceAuthenticator.requests.isEmpty())
+            assertTrue(syncAuthenticator.requests.isEmpty())
 
             cancel()
         }
@@ -521,7 +523,24 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when the user dismisses verification while syncing this device then syncing does not start`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
+
+        val testee = createTestee()
+
+        testee.commands.test {
+            testee.syncThisDevice(launchSource = "other")
+            expectNoEvents()
+
+            verify(syncSetupWideEvent, never()).onSyncEnabled()
+            verify(syncAccountRepository, never()).createAccount()
+
+            cancel()
+        }
+    }
+
+    @Test
+    fun `when the device locks during verification while syncing this device then syncing does not start`() = runTest {
+        syncAuthenticator.response = Response.Canceled.ByLifecycle
 
         val testee = createTestee()
 
@@ -538,7 +557,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when the user closes enrollment while syncing this device then syncing does not start`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
+        syncAuthenticator.response = Response.NotEnrolled
 
         val testee = createTestee()
 
@@ -555,7 +574,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when the user dismisses verification while syncing this device then the syncing state is not shown`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
 
         val testee = createTestee()
 
@@ -571,7 +590,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when authentication is pending while syncing this device then the syncing state is not shown`() = runTest {
-        deviceAuthenticator.suspendResponse()
+        syncAuthenticator.suspendResponse()
 
         val testee = createTestee()
 
@@ -587,32 +606,32 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when syncing this device is already in progress then another tap is ignored`() = runTest {
-        deviceAuthenticator.suspendResponse()
+        syncAuthenticator.suspendResponse()
 
         val testee = createTestee()
 
         testee.syncThisDevice(launchSource = "other")
         testee.syncThisDevice(launchSource = "other")
 
-        assertEquals(1, deviceAuthenticator.requests.size)
+        assertEquals(1, syncAuthenticator.requests.size)
         verify(syncPixels).fireSyncAnotherDevicePromptOptionTapped(AnotherDevicePromptOption.THIS_DEVICE_ONLY)
     }
 
     @Test
     fun `when syncing this device was cancelled then another tap starts it again`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
 
         val testee = createTestee()
 
         testee.syncThisDevice(launchSource = "other")
         testee.syncThisDevice(launchSource = "other")
 
-        assertEquals(2, deviceAuthenticator.requests.size)
+        assertEquals(2, syncAuthenticator.requests.size)
     }
 
     @Test
     fun `when syncing this device is in progress then choosing to sync with another device is ignored`() = runTest {
-        deviceAuthenticator.suspendResponse()
+        syncAuthenticator.suspendResponse()
 
         val testee = createTestee()
 
@@ -621,7 +640,7 @@ class SyncThisDeviceViewModelTest {
             testee.onSyncWithAnotherDeviceClicked()
             expectNoEvents()
 
-            assertEquals(1, deviceAuthenticator.requests.size)
+            assertEquals(1, syncAuthenticator.requests.size)
             verify(syncPixels, never()).fireSyncAnotherDevicePromptOptionTapped(AnotherDevicePromptOption.WITH_ANOTHER_DEVICE)
 
             cancel()
@@ -630,13 +649,13 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when syncing this device was cancelled then choosing to sync with another device starts that flow`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
 
         val testee = createTestee()
 
         testee.commands.test {
             testee.syncThisDevice(launchSource = "other")
-            deviceAuthenticator.response = Response.Allowed.UserAuthenticated
+            syncAuthenticator.response = Response.Allowed.UserVerified
             testee.onSyncWithAnotherDeviceClicked()
             assertIs<SyncWithAnotherDevice>(awaitItem())
 
@@ -646,7 +665,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when authentication fails while syncing this device then an auth error is shown`() = runTest {
-        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
+        syncAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "error")
 
         val testee = createTestee()
 
@@ -668,7 +687,7 @@ class SyncThisDeviceViewModelTest {
             testee.onSyncWithAnotherDeviceClicked()
             skipItems(1)
 
-            assertEquals(1, deviceAuthenticator.requests.size)
+            assertEquals(1, syncAuthenticator.requests.size)
 
             cancel()
         }
@@ -682,7 +701,7 @@ class SyncThisDeviceViewModelTest {
             testee.onSyncWithAnotherDeviceClicked()
             assertIs<SyncWithAnotherDevice>(awaitItem())
 
-            assertTrue(deviceAuthenticator.requests.isEmpty())
+            assertTrue(syncAuthenticator.requests.isEmpty())
 
             cancel()
         }
@@ -690,7 +709,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when the user dismisses verification while choosing to sync with another device then that flow does not start`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
 
         val testee = createTestee()
 
@@ -704,7 +723,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when authentication fails while choosing to sync with another device then an auth error is shown`() = runTest {
-        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
+        syncAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "error")
 
         val testee = createTestee()
 
@@ -719,7 +738,7 @@ class SyncThisDeviceViewModelTest {
     @Test
     fun `when the user authenticates then the user auth success event is tracked`() = runTest {
         whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
-        deviceAuthenticator.response = Response.Allowed.UserAuthenticated
+        syncAuthenticator.response = Response.Allowed.UserVerified
 
         val testee = createTestee()
 
@@ -736,7 +755,7 @@ class SyncThisDeviceViewModelTest {
     @Test
     fun `when the user is within the grace period then the user auth success event is tracked`() = runTest {
         whenever(syncAccountRepository.isSignedIn()).thenReturn(true)
-        deviceAuthenticator.response = Response.Allowed.WithinGracePeriod
+        syncAuthenticator.response = Response.Allowed.VerificationReused
 
         val testee = createTestee()
 
@@ -752,7 +771,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when the user dismisses verification then no auth outcome event is tracked`() = runTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
 
         val testee = createTestee()
         testee.syncThisDevice(launchSource = "other")
@@ -762,7 +781,7 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when authentication fails then no auth outcome event is tracked`() = runTest {
-        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
+        syncAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "error")
 
         val testee = createTestee()
 
@@ -778,8 +797,8 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when the device has no screen lock then the device auth not enrolled event is tracked`() = runTest {
-        deviceAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
-        deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
+        syncAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
+        syncAuthenticator.response = Response.NotEnrolled
 
         val testee = createTestee()
         testee.syncThisDevice(launchSource = "other")
@@ -789,8 +808,8 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when the enroll dialog is shown then the setup flow is not aborted`() = runTest {
-        deviceAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
-        deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
+        syncAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
+        syncAuthenticator.response = Response.NotEnrolled
 
         val testee = createTestee()
         testee.syncThisDevice(launchSource = "other")
@@ -798,8 +817,8 @@ class SyncThisDeviceViewModelTest {
 
     @Test
     fun `when the user closes enrollment then no auth outcome event is tracked`() = runTest {
-        deviceAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
-        deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
+        syncAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
+        syncAuthenticator.response = Response.NotEnrolled
 
         val testee = createTestee()
         testee.syncThisDevice(launchSource = "other")

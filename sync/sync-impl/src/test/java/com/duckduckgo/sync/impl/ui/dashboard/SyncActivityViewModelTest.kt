@@ -29,6 +29,10 @@ import com.duckduckgo.app.statistics.wideevents.WideEventDefinition
 import com.duckduckgo.app.statistics.wideevents.WideEventDefinition.Version
 import com.duckduckgo.common.test.CoroutineTestRule
 import com.duckduckgo.common.utils.DispatcherProvider
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Event
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.FailureReason
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.deviceauth.test.FakeDeviceSecurity
 import com.duckduckgo.feature.toggles.api.FakeFeatureToggleFactory
 import com.duckduckgo.feature.toggles.api.Toggle.State
 import com.duckduckgo.settings.api.SettingsPageFeature
@@ -51,7 +55,6 @@ import com.duckduckgo.sync.impl.Result.Success
 import com.duckduckgo.sync.impl.SyncAccountRepository
 import com.duckduckgo.sync.impl.SyncAccountRepository.AuthCode
 import com.duckduckgo.sync.impl.SyncAuthCode
-import com.duckduckgo.sync.impl.SyncBuildConfig
 import com.duckduckgo.sync.impl.SyncFeature
 import com.duckduckgo.sync.impl.SyncFeatureToggle
 import com.duckduckgo.sync.impl.auditlog.AuditLogCheckState
@@ -65,10 +68,9 @@ import com.duckduckgo.sync.impl.auditlog.NewLoginNotificationSetting
 import com.duckduckgo.sync.impl.auditlog.NewLoginNotifier
 import com.duckduckgo.sync.impl.auditlog.PendingLogin
 import com.duckduckgo.sync.impl.auditlog.RealLoginAuditLogFeature
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Event
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.FailureReason
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
-import com.duckduckgo.sync.impl.auth.FakeSyncDeviceAuthenticator
+import com.duckduckgo.sync.impl.auth.FakeSyncAuthenticator
+import com.duckduckgo.sync.impl.auth.FakeSyncAuthenticators
+import com.duckduckgo.sync.impl.auth.SyncAuthRequest
 import com.duckduckgo.sync.impl.autorestore.SyncAutoRestoreManager
 import com.duckduckgo.sync.impl.exchange.ExchangeProtocolVersion
 import com.duckduckgo.sync.impl.exchange.v2.AdvertisedExchangeV2Version
@@ -146,7 +148,8 @@ class SyncActivityViewModelTest {
     private val syncEngine: SyncEngine = mock()
     private val syncFeatureToggle: SyncFeatureToggle = mock()
     private val syncPixels: SyncPixels = mock()
-    private val deviceAuthenticator = FakeSyncDeviceAuthenticator()
+    private val syncAuthenticator = FakeSyncAuthenticator()
+    private val syncAuthenticators = FakeSyncAuthenticators(syncAuthenticator)
     private val syncSetupWideEvent: SyncSetupWideEvent = mock()
     private val syncAutoRestoreManager: SyncAutoRestoreManager = mock()
     private val syncAutoRestore: SyncAutoRestore = mock()
@@ -192,7 +195,7 @@ class SyncActivityViewModelTest {
         settingsPageFeature = fakeSettingsPageFeature,
         syncPixels = syncPixels,
         syncSetupWideEvent = setupWideEvent,
-        deviceAuthenticator = deviceAuthenticator,
+        syncAuthenticators = syncAuthenticators,
         syncAutoRestoreManager = syncAutoRestoreManager,
         syncAutoRestore = syncAutoRestore,
         appCoroutineScope = coroutineTestRule.testScope,
@@ -687,7 +690,7 @@ class SyncActivityViewModelTest {
         testee.commands().test {
             testee.onSyncThisDevice()
             awaitItem()
-            assertTrue(deviceAuthenticator.requests.isEmpty())
+            assertTrue(syncAuthenticator.requests.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -759,7 +762,7 @@ class SyncActivityViewModelTest {
         testee.commands().test {
             testee.onSyncWithAnotherDevice()
             assertEquals(ShowPreviousSessionReady(SyncEntryPoint.ADD_DEVICE, "settings_page"), awaitItem())
-            assertTrue(deviceAuthenticator.requests.isEmpty())
+            assertTrue(syncAuthenticator.requests.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -771,7 +774,7 @@ class SyncActivityViewModelTest {
         testee.commands().test {
             testee.onSyncThisDevice()
             assertEquals(ShowPreviousSessionReady(SyncEntryPoint.SYNC_NEW_ACCOUNT, "settings_page"), awaitItem())
-            assertTrue(deviceAuthenticator.requests.isEmpty())
+            assertTrue(syncAuthenticator.requests.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -783,14 +786,14 @@ class SyncActivityViewModelTest {
         testee.commands().test {
             testee.onRecoverYourSyncedData()
             assertEquals(ShowPreviousSessionReady(SyncEntryPoint.RECOVER_SYNCED_DATA, "settings_page"), awaitItem())
-            assertTrue(deviceAuthenticator.requests.isEmpty())
+            assertTrue(syncAuthenticator.requests.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
     fun whenSyncWithAnotherDeviceVerificationDismissedThenMultiDeviceAttemptEnds() = runViewModelTest {
-        deviceAuthenticator.response = Response.Cancelled.VerificationDismissed
+        syncAuthenticator.response = Response.Canceled.ByUser
 
         testee.onSyncWithAnotherDevice()
 
@@ -802,21 +805,47 @@ class SyncActivityViewModelTest {
     }
 
     @Test
+    fun whenSyncWithAnotherDeviceVerificationEndsByDeviceLockThenNoCommandAndMultiDeviceAttemptEnds() = runViewModelTest {
+        syncAuthenticator.response = Response.Canceled.ByLifecycle
+
+        testee.commands().test {
+            testee.onSyncWithAnotherDevice()
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(syncSetupWideEvent).onUnifiedUserClosed()
+    }
+
+    @Test
+    fun whenAddAnotherDeviceVerificationEndsByDeviceLockThenNoCommandAndMultiDeviceAttemptEnds() = runViewModelTest {
+        syncAuthenticator.response = Response.Canceled.ByLifecycle
+
+        testee.commands().test {
+            testee.onAddAnotherDevice()
+            expectNoEvents()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(syncSetupWideEvent).onUnifiedUserClosed()
+    }
+
+    @Test
     fun whenAddAnotherDeviceVerificationFailsThenShowError() = runViewModelTest {
-        deviceAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "reason")
+        syncAuthenticator.response = Response.Failed(FailureReason.HwUnavailable, "error")
 
         testee.commands().test {
             testee.onAddAnotherDevice()
             val command = awaitItem()
             command.assertCommandType(Command.ShowError::class)
-            assertEquals("reason", (command as Command.ShowError).reason)
+            assertEquals(Command.ShowError(R.string.sync_simplified_error_dialog_generic_body, "error\nhw_unavailable"), command)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun whenViewModelCreatedThenAuthPromptsExposeAuthenticatorPrompts() = runViewModelTest {
-        assertEquals(deviceAuthenticator.currentPrompt, testee.authPrompts)
+    fun whenViewModelCreatedThenItsAuthenticatorLivesOnTheViewModelScope() = runViewModelTest {
+        assertEquals(listOf(testee.viewModelScope), syncAuthenticators.ownerScopes)
     }
 
     @Test
@@ -955,7 +984,7 @@ class SyncActivityViewModelTest {
             wideEventClient = wideEventClient,
             syncFeature = lazy { fakeSyncFeature },
             dispatchers = eventDispatchers,
-            buildConfig = mock<SyncBuildConfig>(),
+            deviceSecurity = FakeDeviceSecurity(authenticationRequired = false),
             syncStore = mock<SyncStore>(),
             advertisedExchangeVersion = advertisedExchangeVersion,
             cameraAccess = mock<CameraAccess>(),
@@ -995,7 +1024,7 @@ class SyncActivityViewModelTest {
         testee.commands().test {
             testee.onRecoverYourSyncedData()
             awaitItem()
-            assertTrue(deviceAuthenticator.requests.isEmpty())
+            assertTrue(syncAuthenticator.requests.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -2222,9 +2251,10 @@ class SyncActivityViewModelTest {
 
         testee.processSetupDeepLink(url)
 
-        val request = deviceAuthenticator.requests.single()
-        assertEquals(R.string.sync_simplified_deep_link_auth_prompt_title, request.verifyPromptTitle)
-        assertEquals(R.string.sync_simplified_deep_link_auth_prompt_message, request.verifyPromptMessage)
+        val request = syncAuthenticator.requests.single()
+        assertEquals(R.string.sync_simplified_deep_link_auth_prompt_title, request.verifyText.title)
+        assertEquals(R.string.sync_simplified_deep_link_auth_prompt_message, request.verifyText.message)
+        assertEquals(SyncAuthRequest.enrollText, request.enrollText)
     }
 
     @Test
@@ -2618,11 +2648,11 @@ class SyncActivityViewModelTest {
 
     private fun givenUserHasDeviceAuthentication(hasDeviceAuthentication: Boolean) {
         if (hasDeviceAuthentication) {
-            deviceAuthenticator.events = listOf(Event.VerificationShown)
-            deviceAuthenticator.response = Response.Allowed.UserAuthenticated
+            syncAuthenticator.events = listOf(Event.VerificationShown)
+            syncAuthenticator.response = Response.Allowed.UserVerified
         } else {
-            deviceAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
-            deviceAuthenticator.response = Response.Cancelled.EnrollmentClosed
+            syncAuthenticator.events = listOf(Event.EnrollmentNeeded, Event.EnrollmentShown)
+            syncAuthenticator.response = Response.NotEnrolled
         }
     }
 }

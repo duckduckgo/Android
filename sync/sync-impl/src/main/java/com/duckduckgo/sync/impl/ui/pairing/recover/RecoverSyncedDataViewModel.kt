@@ -19,10 +19,9 @@ package com.duckduckgo.sync.impl.ui.pairing.recover
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.duckduckgo.sync.impl.auth.AuthPrompt
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Request
-import com.duckduckgo.sync.impl.auth.DeviceAuthenticator.Response
-import com.duckduckgo.sync.impl.auth.SyncDeviceAuthenticator
+import com.duckduckgo.deviceauth.api.DeviceAuthenticator.Response
+import com.duckduckgo.sync.impl.auth.SyncAuthenticator
+import com.duckduckgo.sync.impl.auth.SyncAuthenticators
 import com.duckduckgo.sync.impl.pixels.SyncPixels
 import com.duckduckgo.sync.impl.pixels.SyncPixels.AuthenticationSource
 import dev.zacsweers.metro.Assisted
@@ -30,7 +29,6 @@ import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import logcat.LogPriority.WARN
@@ -38,13 +36,13 @@ import logcat.logcat
 
 class RecoverSyncedDataViewModel @AssistedInject constructor(
     @Assisted private val isAuthRequired: Boolean,
-    private val deviceAuthenticator: SyncDeviceAuthenticator,
+    syncAuthenticators: SyncAuthenticators,
     private val syncPixels: SyncPixels,
 ) : ViewModel() {
     private val _commands = Channel<Command>()
     val commands = _commands.receiveAsFlow()
 
-    val authPrompts: StateFlow<AuthPrompt?> = deviceAuthenticator.currentPrompt
+    val syncAuthenticator: SyncAuthenticator = syncAuthenticators.newAuthenticator(viewModelScope)
 
     private var authJob: Job? = null
 
@@ -56,11 +54,11 @@ class RecoverSyncedDataViewModel @AssistedInject constructor(
                 _commands.send(Command.ReadSyncCode)
                 return@launch
             }
-            when (val response = deviceAuthenticator.authenticate(AuthenticationSource.RECOVER, Request())) {
+            when (val response = syncAuthenticator.authenticate(AuthenticationSource.RECOVER)) {
                 is Response.Allowed -> _commands.send(Command.ReadSyncCode)
-                is Response.Cancelled -> Unit
+                is Response.Canceled, Response.NotEnrolled -> Unit
                 is Response.Failed -> {
-                    logcat(WARN) { "Sync: device authentication failed: ${response.reason}" }
+                    logcat(WARN) { "Sync: device authentication failed: ${response.reason.value} ${response.message}" }
                     _commands.send(Command.ShowAuthError)
                 }
             }
