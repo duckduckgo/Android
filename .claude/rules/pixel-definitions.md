@@ -191,6 +191,12 @@ Check that:
 
 See the existing `wide_*.json5` files for the current shape.
 
+## Privacy
+
+Before the PR is ready, run the `verify-pixel-privacy` skill. It checks each new or changed definition
+against the shared [pixel privacy checklist](https://github.com/duckduckgo/pixel-schema/blob/main/docs/privacy-checklist.md) and decides where the privacy triage label
+goes.
+
 ## Validation
 
 ```bash

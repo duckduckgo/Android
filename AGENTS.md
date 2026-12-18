@@ -30,7 +30,7 @@ reports, debug output — not just telemetry you are deliberately designing.
   and unanalysable.
 
 Adding or changing a pixel or the pixel registry also requires privacy triage — see
-`.claude/docs/pixels.md`.
+`.claude/docs/pixels.md` — and a run of the `verify-pixel-privacy` skill before the PR is ready.
 
 ---
 

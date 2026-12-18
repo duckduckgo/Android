@@ -70,7 +70,9 @@ Breakage reports are the one exception: `BrokenSiteSender` adds `atb` as a param
 ## Privacy Pitfalls
 
 Pixels that look harmless in a diff can still single out a user or reveal what they did. Check every
-new or changed pixel against these, in addition to the AGENTS.md invariants.
+new or changed pixel against these, in addition to the AGENTS.md invariants and the shared
+[pixel privacy checklist](https://github.com/duckduckgo/pixel-schema/blob/main/docs/privacy-checklist.md#a-rules), which also covers the self-service
+shape, frequent events and outcome pixels. The `verify-pixel-privacy` skill runs both.
 
 ### Bound every string
 
@@ -158,7 +160,7 @@ For the definition-file schema, the dictionaries, and the local validation comma
 Any PR that **adds a new pixel or modifies the pixel registry** (anything under `PixelDefinitions/pixels` — pixel definitions, wide-event definitions, and the shared params/suffixes dictionaries) must go through privacy triage. The mechanism is a single label:
 
 - **Apply the `privacy review required` label to the PR.** This automatically creates a Privacy Triage task in Asana and adds the PR author as a collaborator; the Privacy Triage DRI follows up there. Applying the label *is* how the triage is created — there is no separate manual step.
-- An agent that opens a pixel PR adds the label right after creating it with `gh pr edit <number> --add-label "privacy review required"`, on top of updating the pixel definitions. If it cannot set labels, it says so explicitly so the author applies it.
+- When and where to apply the label follows section C of the [pixel privacy checklist](https://github.com/duckduckgo/pixel-schema/blob/main/docs/privacy-checklist.md#c-requesting-triage): only on a PR that is ready for review, only on the top PR of a stack, and once per stack. An agent runs the `verify-pixel-privacy` skill, then applies the label with `gh pr edit <number> --add-label "privacy review required"`. If it cannot set labels, it says so explicitly so the author applies it.
 - Self-service still applies: you may proceed with implementation without blocking on triage where appropriate, but the label must still be applied so triage happens.
 
 **Modifying an existing pixel that isn't in the registry yet:** first document the old pixel in the registry. If the change is small, note in the PR/code which parts are new; if it's large, split into two commits/PRs (one documenting the already-approved existing pixel, one for the change). If a prior triage is known, record it in the pixel's `privacyReview` property.
@@ -174,5 +176,8 @@ Use a **wide event** rather than a pixel when:
 - The outcome of earlier steps affects the interpretation of later steps
 
 Use **both** when a wide event makes sense but the journey spans a long time period where waiting for completion would delay monitoring.
+
+Either way, prefer measuring the outcome of the whole flow over a pixel per interaction (checklist
+[A4](https://github.com/duckduckgo/pixel-schema/blob/main/docs/privacy-checklist.md#a4-outcomes-over-interactions)).
 
 For designing and implementing wide events, read `.claude/rules/wide-events.md`.
