@@ -688,7 +688,7 @@ class RealDuckChatJSHelper @Inject constructor(
                 put(SUPPORTS_OPENING_SETTINGS, true)
                 put(SUPPORTS_NATIVE_CHAT_INPUT, duckChat.isNativeChatInputEnabled())
                 put(SUPPORTS_NATIVE_PROMPT, duckChat.isNativeChatInputEnabled())
-                put(SUPPORTS_NATIVE_PROMPT_EDITING, duckChat.isNativePromptEditingEnabled())
+                put(SUPPORTS_NATIVE_PROMPT_EDITING, duckChat.isNativeChatInputEnabled())
                 put(SUPPORTS_CHAT_ID_RESTORATION, duckChat.isDuckChatFullScreenModeEnabled())
                 put(SUPPORTS_IMAGE_UPLOAD, duckChat.isImageUploadEnabled())
                 put(SUPPORTS_STANDALONE_MIGRATION, duckChat.isStandaloneMigrationEnabled())
