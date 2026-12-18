@@ -56,7 +56,7 @@ object LocalModelPrompts {
     }
 
     private fun removingTags(tag: String, content: String): String {
-        val tagPattern = Regex("<\\s*/?\\s*${Regex.escape(tag)}\\s*>", RegexOption.IGNORE_CASE)
+        val tagPattern = Regex("<\\s*/?\\s*${Regex.escape(tag)}\\b[^>]*>", RegexOption.IGNORE_CASE)
         var safeContent = content
         while (tagPattern.containsMatchIn(safeContent)) {
             safeContent = tagPattern.replace(safeContent, "")
