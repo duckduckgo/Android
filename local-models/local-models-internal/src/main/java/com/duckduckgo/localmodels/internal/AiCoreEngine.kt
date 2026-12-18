@@ -79,14 +79,22 @@ class AiCoreEngine @Inject constructor(
     @Volatile
     private var lastSetupError: LocalModelError? = null
 
+    @Volatile
+    private var inForeground = false
+
+    override fun onStart(owner: LifecycleOwner) {
+        inForeground = true
+    }
+
     override fun onStop(owner: LifecycleOwner) {
+        inForeground = false
         refreshJob.cancel()
     }
 
     override fun setUp() {
         if (downloadJob.isActive) return
         val job = appCoroutineScope.launch(dispatcherProvider.io()) {
-            if (statusOrUnavailable() == FeatureStatus.DOWNLOADABLE) download()
+            if (statusOrNull() == FeatureStatus.DOWNLOADABLE) download()
         }
         downloadJob += job
         job.invokeOnCompletion { refresh() }
@@ -133,7 +141,9 @@ class AiCoreEngine @Inject constructor(
         )
     }.catch { e ->
         if (e is CancellationException) throw e
-        emit(LocalModelRunEvent.Failed(runErrorFor(e)))
+        val error = runErrorFor(e)
+        if (error == LocalModelError.MODEL_UNAVAILABLE) refresh()
+        emit(LocalModelRunEvent.Failed(error))
     }
 
     private suspend fun fit(request: LocalModelRequest, prompt: LocalModelPrompt): Pair<String, Boolean>? {
@@ -176,36 +186,42 @@ class AiCoreEngine @Inject constructor(
     override fun refresh() {
         refreshJob += appCoroutineScope.launch(dispatcherProvider.io()) {
             while (true) {
-                val status = statusOrUnavailable()
-                setState(stateFor(status))
-                if (status != FeatureStatus.DOWNLOADING || downloadJob.isActive) break
+                val status = statusOrNull() ?: break
+                setState(stateFor(status) ?: break)
+                if (status != FeatureStatus.DOWNLOADING || downloadJob.isActive || !inForeground) break
                 delay(DOWNLOADING_POLL_INTERVAL)
             }
         }
     }
 
-    private suspend fun stateFor(status: Int): LocalModelState = when (status) {
+    private suspend fun stateFor(status: Int): LocalModelState? = when (status) {
         FeatureStatus.DOWNLOADABLE -> LocalModelState.NotSetUp(lastSetupError)
         FeatureStatus.DOWNLOADING -> LocalModelState.Downloading
-        FeatureStatus.AVAILABLE -> readyOrUnsupported()
+        FeatureStatus.AVAILABLE -> readyOrNull()
         else -> LocalModelState.Unsupported
     }
 
-    private suspend fun readyOrUnsupported(): LocalModelState = try {
+    // A failed check keeps the previous state: reporting Unsupported on a one-off error would make
+    // RealLocalModels switch to another engine, and engines must only change when the device's support does.
+    private suspend fun readyOrNull(): LocalModelState? = try {
         LocalModelState.Ready(LocalModel(id = client.modelName(), name = MODEL_NAME), TASKS)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        LocalModelState.Unsupported
+        logcat { "LocalModels: aicore model name check failed ${e.javaClass.simpleName}" }
+        if (e.isModelUnavailable()) LocalModelState.Unsupported else null
     }
 
-    private suspend fun statusOrUnavailable(): Int = try {
+    private suspend fun statusOrNull(): Int? = try {
         client.status()
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        FeatureStatus.UNAVAILABLE
+        logcat { "LocalModels: aicore status check failed ${e.javaClass.simpleName}" }
+        if (e.isModelUnavailable()) FeatureStatus.UNAVAILABLE else null
     }
+
+    private fun Throwable.isModelUnavailable(): Boolean = this is GenAiException && errorCode in MODEL_UNAVAILABLE_CODES
 
     private fun setState(newState: LocalModelState) {
         if (_state.value == newState) return
@@ -233,13 +249,7 @@ class AiCoreEngine @Inject constructor(
         ErrorCode.BACKGROUND_USE_BLOCKED,
         -> LocalModelError.RATE_LIMITED
         ErrorCode.REQUEST_TOO_LARGE -> LocalModelError.CONTEXT_EXCEEDED
-        ErrorCode.NOT_AVAILABLE,
-        ErrorCode.FEATURE_NOT_FOUND,
-        ErrorCode.AICORE_INCOMPATIBLE,
-        ErrorCode.NEEDS_SYSTEM_UPDATE,
-        ErrorCode.NOT_SUPPORTED,
-        -> LocalModelError.MODEL_UNAVAILABLE
-        else -> LocalModelError.UNKNOWN
+        else -> if (e.isModelUnavailable()) LocalModelError.MODEL_UNAVAILABLE else LocalModelError.UNKNOWN
     }
 
     companion object {
@@ -251,5 +261,12 @@ class AiCoreEngine @Inject constructor(
         private const val FIT_SLACK = 0.95
         private const val AICORE_DOWNLOAD_ERROR_TYPE = 1
         private val DOWNLOADING_POLL_INTERVAL = 10.seconds
+        private val MODEL_UNAVAILABLE_CODES = setOf(
+            ErrorCode.NOT_AVAILABLE,
+            ErrorCode.FEATURE_NOT_FOUND,
+            ErrorCode.AICORE_INCOMPATIBLE,
+            ErrorCode.NEEDS_SYSTEM_UPDATE,
+            ErrorCode.NOT_SUPPORTED,
+        )
     }
 }

@@ -97,6 +97,51 @@ class AiCoreEngineTest {
     }
 
     @Test
+    fun whenStatusCheckFailsWithTransientErrorThenPreviousStateIsKept() = runTest(UnconfinedTestDispatcher()) {
+        val testee = readyTestee()
+
+        client.statusError = GenAiException("busy", null, ErrorCode.BUSY)
+        testee.refresh()
+        assertEquals(ready, testee.state.value)
+
+        client.statusError = IllegalStateException("binder died")
+        testee.refresh()
+        assertEquals(ready, testee.state.value)
+    }
+
+    @Test
+    fun whenStatusCheckFailsWithModelUnavailableErrorThenStateIsUnsupported() = runTest(UnconfinedTestDispatcher()) {
+        val testee = readyTestee()
+
+        client.statusError = GenAiException("not supported", null, ErrorCode.NOT_SUPPORTED)
+        testee.refresh()
+
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+    }
+
+    @Test
+    fun whenModelNameCheckFailsWithTransientErrorThenPreviousStateIsKept() = runTest(UnconfinedTestDispatcher()) {
+        val testee = readyTestee()
+
+        client.modelNameError = GenAiException("busy", null, ErrorCode.BUSY)
+        testee.refresh()
+
+        assertEquals(ready, testee.state.value)
+    }
+
+    @Test
+    fun whenStatusCheckFailsWhileDownloadingThenStateStaysDownloading() = runTest(UnconfinedTestDispatcher()) {
+        client.status = FeatureStatus.DOWNLOADING
+        val testee = testee()
+        testee.refresh()
+
+        client.statusError = GenAiException("busy", null, ErrorCode.BUSY)
+        advanceTimeBy(10_001)
+
+        assertEquals(LocalModelState.Downloading, testee.state.value)
+    }
+
+    @Test
     fun whenUnavailableBecomesAvailableThenNextRefreshReportsReady() = runTest(UnconfinedTestDispatcher()) {
         val testee = testee()
         testee.refresh()
@@ -133,6 +178,27 @@ class AiCoreEngineTest {
 
         testee.refresh()
         assertEquals(ready, testee.state.value)
+    }
+
+    @Test
+    fun whenDownloadEndsWhileInBackgroundThenStatusIsCheckedOnceAndNotPolled() = runTest(UnconfinedTestDispatcher()) {
+        val downloadGate = CompletableDeferred<Unit>()
+        client.status = FeatureStatus.DOWNLOADABLE
+        client.downloadFlow = flow {
+            downloadGate.await()
+            emit(DownloadStatus.DownloadCompleted)
+        }
+        val testee = testee()
+        testee.setUp()
+
+        testee.onStop(lifecycleOwner)
+        client.status = FeatureStatus.DOWNLOADING
+        val statusCallsBefore = client.statusCalls
+        downloadGate.complete(Unit)
+        advanceTimeBy(30_001)
+
+        assertEquals(statusCallsBefore + 1, client.statusCalls)
+        assertEquals(LocalModelState.Downloading, testee.state.value)
     }
 
     @Test
@@ -221,6 +287,32 @@ class AiCoreEngineTest {
 
         assertEquals(listOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE)), testee.run(request).toList())
         assertEquals(0, client.generateCalls)
+        assertEquals(1, client.statusCalls)
+    }
+
+    @Test
+    fun whenRunFailsWithModelUnavailableThenStateIsRefreshed() = runTest(UnconfinedTestDispatcher()) {
+        val testee = readyTestee()
+        client.status = FeatureStatus.UNAVAILABLE
+        client.outputs = flow { throw GenAiException("gone", null, ErrorCode.NOT_AVAILABLE) }
+
+        assertEquals(listOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE)), testee.run(request).toList())
+        assertEquals(LocalModelState.Unsupported, testee.state.value)
+
+        assertEquals(listOf(LocalModelRunEvent.Failed(LocalModelError.MODEL_UNAVAILABLE)), testee.run(request).toList())
+        assertEquals(1, client.generateCalls)
+    }
+
+    @Test
+    fun whenRunFailsWithOtherErrorThenStateIsNotRefreshed() = runTest(UnconfinedTestDispatcher()) {
+        val testee = readyTestee()
+        val statusCallsBefore = client.statusCalls
+        client.outputs = flow { throw GenAiException("busy", null, ErrorCode.BUSY) }
+
+        testee.run(request).toList()
+
+        assertEquals(statusCallsBefore, client.statusCalls)
+        assertEquals(ready, testee.state.value)
     }
 
     @Test
@@ -348,7 +440,7 @@ class AiCoreEngineTest {
             dispatcherProvider = object : DispatcherProvider {
                 override fun io(): CoroutineDispatcher = dispatcher
             },
-        )
+        ).also { it.onStart(lifecycleOwner) }
     }
 
     private val lifecycleOwner = object : LifecycleOwner {
@@ -359,6 +451,7 @@ class AiCoreEngineTest {
         var status = FeatureStatus.UNAVAILABLE
         var statusError: Exception? = null
         var statusCalls = 0
+        var modelNameError: Exception? = null
         var downloadFlow: Flow<DownloadStatus> = flowOf(DownloadStatus.DownloadCompleted)
         var tokenLimit = 4_000
         var tokensFor: (String) -> Int = { it.length / 4 }
@@ -378,7 +471,7 @@ class AiCoreEngineTest {
             return downloadFlow
         }
 
-        override suspend fun modelName(): String = "nano-v4-fast"
+        override suspend fun modelName(): String = modelNameError?.let { throw it } ?: "nano-v4-fast"
 
         override suspend fun tokenLimit(): Int = tokenLimit
 
