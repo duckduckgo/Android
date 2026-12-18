@@ -54,8 +54,10 @@ import com.duckduckgo.downloads.api.DownloadsRepository
 import com.duckduckgo.downloads.api.model.DownloadItem
 import com.duckduckgo.downloads.store.DownloadStatus
 import com.duckduckgo.duckchat.api.DuckChat
+import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,6 +97,7 @@ class SingleTabFireDialogViewModelTest {
     private val mockWebViewCapabilityChecker: WebViewCapabilityChecker = mock()
     private val mockDownloadsRepository: DownloadsRepository = mock()
     private val mockDuckChat: DuckChat = mock()
+    private val mockDuckAiChatStore: DuckAiChatStore = mock()
     private val selectedTabFlow = MutableStateFlow<TabEntity?>(null)
 
     @Before
@@ -135,6 +138,7 @@ class SingleTabFireDialogViewModelTest {
         downloadsRepository = mockDownloadsRepository,
         duckChat = mockDuckChat,
         browserMode = browserMode,
+        duckAiChatStore = mockDuckAiChatStore,
     )
 
     // region Initialization
@@ -2164,6 +2168,208 @@ class SingleTabFireDialogViewModelTest {
         }
 
         verify(mockDataClearing, never()).clearSingleTabData(any(), any(), any())
+    }
+
+    // endregion
+
+    // region Chats not deleted subtitle
+
+    private suspend fun givenChatsSubtitleEligible() {
+        // The site data subtitle takes precedence while it is still within its show limit.
+        whenever(mockSettingsDataStore.singleTabFireDialogShownCount).thenReturn(2)
+        whenever(mockSettingsDataStore.fireDialogChatsSubtitleShownCount).thenReturn(0)
+        whenever(mockTabRepository.getOpenTabCount()).thenReturn(1)
+        whenever(mockDuckChat.isEnabled()).thenReturn(true)
+        whenever(mockDuckAiChatStore.hasChats()).thenReturn(true)
+    }
+
+    private suspend fun loadedStateFor(
+        origin: FireDialogOrigin,
+        browserMode: BrowserMode = BrowserMode.REGULAR,
+    ): SingleTabFireDialogViewModel.ViewState.Loaded {
+        testee = createViewModel(browserMode)
+        testee.setOrigin(origin)
+        return testee.viewState.filterIsInstance<SingleTabFireDialogViewModel.ViewState.Loaded>().first()
+    }
+
+    private suspend fun isChatsSubtitleVisibleFor(
+        origin: FireDialogOrigin,
+        browserMode: BrowserMode = BrowserMode.REGULAR,
+    ): Boolean = loadedStateFor(origin, browserMode).isChatsSubtitleVisible
+
+    @Test
+    fun `when user has chats on a website then chats subtitle is shown`() = runTest {
+        givenChatsSubtitleEligible()
+
+        assertTrue(isChatsSubtitleVisibleFor(FireDialogOrigin.Browser))
+    }
+
+    @Test
+    fun `when user has chats in the tab switcher then chats subtitle is shown`() = runTest {
+        givenChatsSubtitleEligible()
+
+        assertTrue(isChatsSubtitleVisibleFor(FireDialogOrigin.TabSwitcher))
+    }
+
+    @Test
+    fun `when user has chats on the new tab hatch then chats subtitle is shown`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockTabRepository.getTab("tab1")).thenReturn(TabEntity(tabId = "tab1", url = "https://example.com"))
+
+        assertTrue(isChatsSubtitleVisibleFor(FireDialogOrigin.Hatch("tab1")))
+    }
+
+    @Test
+    fun `when chats subtitle was shown 3 times then it is hidden`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockSettingsDataStore.fireDialogChatsSubtitleShownCount).thenReturn(3)
+
+        assertFalse(isChatsSubtitleVisibleFor(FireDialogOrigin.Browser))
+    }
+
+    @Test
+    fun `when user has no chats then chats subtitle is hidden`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockDuckAiChatStore.hasChats()).thenReturn(false)
+
+        assertFalse(isChatsSubtitleVisibleFor(FireDialogOrigin.Browser))
+    }
+
+    @Test
+    fun `when Duck ai is turned off then chats subtitle is hidden`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockDuckChat.isEnabled()).thenReturn(false)
+
+        assertFalse(isChatsSubtitleVisibleFor(FireDialogOrigin.Browser))
+    }
+
+    @Test
+    fun `when chats are already cleared by the fire button then chats subtitle is hidden`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockFireDataStore.isManualClearOptionSelected(FireClearOption.DUCKAI_CHATS)).thenReturn(true)
+
+        assertFalse(isChatsSubtitleVisibleFor(FireDialogOrigin.Browser))
+    }
+
+    @Test
+    fun `when in fire mode then chats subtitle is hidden`() = runTest {
+        givenChatsSubtitleEligible()
+
+        assertFalse(isChatsSubtitleVisibleFor(FireDialogOrigin.Browser, BrowserMode.FIRE))
+    }
+
+    @Test
+    fun `when opened from settings then chats subtitle is hidden`() = runTest {
+        givenChatsSubtitleEligible()
+
+        assertFalse(isChatsSubtitleVisibleFor(FireDialogOrigin.Settings))
+    }
+
+    @Test
+    fun `when on a Duck ai tab then chats subtitle is hidden`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockTabRepository.getSelectedTab()).thenReturn(TabEntity(tabId = "tab1", url = "https://duck.ai/chat"))
+        whenever(mockDuckChat.isDuckChatUrl(any())).thenReturn(true)
+
+        assertFalse(isChatsSubtitleVisibleFor(FireDialogOrigin.Browser))
+    }
+
+    @Test
+    fun `when site data subtitle is showing then chats subtitle is hidden`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockSettingsDataStore.singleTabFireDialogShownCount).thenReturn(0)
+
+        assertFalse(isChatsSubtitleVisibleFor(FireDialogOrigin.Browser))
+    }
+
+    @Test
+    fun `when a download is in progress then chats subtitle is hidden`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockDownloadsRepository.getDownloads()).thenReturn(
+            listOf(
+                DownloadItem(
+                    downloadId = 1L,
+                    downloadStatus = DownloadStatus.STARTED,
+                    fileName = "file.zip",
+                    contentLength = 1000L,
+                    createdAt = "2025-12-15",
+                    filePath = "/path/file.zip",
+                ),
+            ),
+        )
+
+        assertFalse(isChatsSubtitleVisibleFor(FireDialogOrigin.Browser))
+    }
+
+    @Test
+    fun `when chats subtitle is shown then its shown count is incremented`() = runTest {
+        givenChatsSubtitleEligible()
+
+        isChatsSubtitleVisibleFor(FireDialogOrigin.Browser)
+
+        verify(mockSettingsDataStore).fireDialogChatsSubtitleShownCount = 1
+    }
+
+    @Test
+    fun `when chats subtitle was shown 3 times then its shown count is not incremented`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockSettingsDataStore.fireDialogChatsSubtitleShownCount).thenReturn(3)
+
+        isChatsSubtitleVisibleFor(FireDialogOrigin.Browser)
+
+        verify(mockSettingsDataStore, never()).fireDialogChatsSubtitleShownCount = any()
+    }
+
+    @Test
+    fun `when site data subtitle is showing then chats subtitle shown count is not incremented`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockSettingsDataStore.singleTabFireDialogShownCount).thenReturn(0)
+
+        isChatsSubtitleVisibleFor(FireDialogOrigin.Browser)
+
+        verify(mockSettingsDataStore, never()).fireDialogChatsSubtitleShownCount = any()
+    }
+
+    // endregion
+
+    // region Data Clearing settings button
+
+    @Test
+    fun `when opened from settings then data clearing settings button is hidden`() = runTest {
+        assertFalse(loadedStateFor(FireDialogOrigin.Settings).isDataClearingSettingsButtonVisible)
+    }
+
+    @Test
+    fun `when opened anywhere but settings then data clearing settings button is shown`() = runTest {
+        whenever(mockTabRepository.getTab("tab1")).thenReturn(TabEntity(tabId = "tab1", url = "https://example.com"))
+        val origins = listOf(
+            FireDialogOrigin.Browser,
+            FireDialogOrigin.TabSwitcher,
+            FireDialogOrigin.DuckAiContextualChat,
+            FireDialogOrigin.Hatch("tab1"),
+            FireDialogOrigin.ChatHistory(selectedChatUrls = setOf("https://duck.ai?chatID=a")),
+            FireDialogOrigin.ChatAutocomplete("https://duck.ai?chatID=a"),
+        )
+
+        origins.forEach { origin ->
+            assertTrue("$origin", loadedStateFor(origin).isDataClearingSettingsButtonVisible)
+        }
+    }
+
+    @Test
+    fun `when in fire mode then data clearing settings button is shown`() = runTest {
+        assertTrue(loadedStateFor(FireDialogOrigin.Browser, BrowserMode.FIRE).isDataClearingSettingsButtonVisible)
+    }
+
+    @Test
+    fun `when chats subtitle was shown 3 times then data clearing settings button is still shown`() = runTest {
+        givenChatsSubtitleEligible()
+        whenever(mockSettingsDataStore.fireDialogChatsSubtitleShownCount).thenReturn(3)
+
+        val state = loadedStateFor(FireDialogOrigin.Browser)
+
+        assertFalse(state.isChatsSubtitleVisible)
+        assertTrue(state.isDataClearingSettingsButtonVisible)
     }
 
     // endregion

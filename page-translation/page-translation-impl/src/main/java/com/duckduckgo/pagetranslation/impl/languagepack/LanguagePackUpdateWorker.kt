@@ -83,7 +83,7 @@ internal class LanguagePackUpdateWorker(
         if (result !is PackTransferResult.Failed) return@withContext Result.success()
         if (runAttemptCount + 1 < MAX_ATTEMPTS) return@withContext Result.retry()
 
-        pixels.modelUpdateFailed(pair, result.exception)
+        pixels.modelUpdateFailed(pair, result.reason, result.exception)
         Result.success()
     }
 

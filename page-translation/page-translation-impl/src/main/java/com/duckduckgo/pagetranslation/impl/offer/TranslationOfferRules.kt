@@ -67,9 +67,12 @@ class RealTranslationOfferRules @Inject constructor(
 
         val detected = detection.language
         if (detected == preferred) return TranslationOffer.None
-        val pair = LanguagePair(detected, preferred)
+        val manifest = manifestStore.readManifest()
         // a pair listed in the manifest is offered even if its language pack isn't installed yet, the download sheet installs it
-        if (manifestStore.readManifest()?.getModel(pair) == null) {
+        val pair = languages.filter { it != detected }
+            .map { LanguagePair(detected, it) }
+            .firstOrNull { manifest?.getModel(it) != null }
+        if (pair == null) {
             pixels.offerMissingLanguage(detected)
             return TranslationOffer.None
         }

@@ -23,16 +23,20 @@ import com.duckduckgo.app.trackerdetection.db.TrackerDetectionDatabase
 import com.duckduckgo.app.trackerdetection.model.Entity
 import com.duckduckgo.common.utils.baseHost
 import com.duckduckgo.di.scopes.AppScope
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.binding
 import java.util.concurrent.Callable
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 
+@ContributesBinding(AppScope::class, binding = binding<EntityLookup>())
+@ContributesBinding(AppScope::class, binding = binding<EntityLookupRefresher>())
 @SingleIn(AppScope::class)
 class CachedTdsEntityLookup @Inject constructor(
     private val database: TrackerDetectionDatabase,
-) : EntityLookupWithRefresh {
+) : EntityLookup, EntityLookupRefresher {
 
     private data class Snapshot(
         val version: Long,
@@ -98,5 +102,3 @@ class CachedTdsEntityLookup @Inject constructor(
         },
     )
 }
-
-internal interface EntityLookupWithRefresh : EntityLookup, EntityLookupRefresher

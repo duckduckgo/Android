@@ -48,10 +48,40 @@ class RealTranslationBatchPlannerTest {
     }
 
     @Test
-    fun startANewBatchWhenTheKindChanges() {
-        val batches = planner.plan(listOf(createPlainUnit(0, "a"), createHtmlUnit(1, "<b>b</b>"), createHtmlUnit(2, "c"), createPlainUnit(3, "d")))
+    fun packPlainAndHtmlUnitsSeparatelyInPageOrder() {
+        val batches = planner.plan(
+            listOf(
+                createPlainUnit(0, "a"),
+                createHtmlUnit(1, "<b>b</b>"),
+                createPlainUnit(2, "c"),
+                createHtmlUnit(3, "<i>d</i>"),
+                createPlainUnit(4, "e"),
+            ),
+        )
 
-        assertEquals(listOf(listOf(0), listOf(1, 2), listOf(3)), batches.map { batch -> batch.units.map { it.id } })
+        assertEquals(listOf(listOf(0, 2, 4), listOf(1, 3)), batches.map { batch -> batch.units.map { it.id } })
+    }
+
+    @Test
+    fun orderBatchesOfBothKindsByTheirFirstUnit() {
+        val batches = planner.plan(listOf(createHtmlUnit(0, "<b>a</b>"), createPlainUnit(1, "b"), createHtmlUnit(2, "<b>c</b>")))
+
+        assertEquals(listOf(listOf(0, 2), listOf(1)), batches.map { batch -> batch.units.map { it.id } })
+    }
+
+    @Test
+    fun packEachKindSeparatelyWithinTheViewport() {
+        val batches = planner.plan(
+            listOf(
+                createPlainUnit(0, "a", vp = true),
+                createHtmlUnit(1, "<b>b</b>", vp = true),
+                createPlainUnit(2, "c"),
+                createPlainUnit(3, "d", vp = true),
+            ),
+        )
+
+        assertEquals(listOf(listOf(0, 3), listOf(1), listOf(2)), batches.map { batch -> batch.units.map { it.id } })
+        assertEquals(listOf(true, true, false), batches.map { it.isViewport })
     }
 
     @Test

@@ -37,9 +37,9 @@
     <string name="pageTranslationProgressTranslatedTitle">Página traduzida</string>
 
     <!-- Language pack download sheet -->
-    <string name="pageTranslationDownloadSheetTitleLanguagePack" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Transferir o pacote de idiomas?</string>
-    <string name="pageTranslationDownloadSheetDescriptionThisLanguage" instruction="Explains the language pack download; the language is named on the line below">Esta transferência única permite-te traduzir páginas neste idioma de forma privada no teu dispositivo.</string>
-    <string name="pageTranslationDownloadSheetLanguage" instruction="Languages of the language pack, shown above its size. Placeholder is the page&apos;s language and the language it&apos;s translated to, e.g. Spanish → English">Idioma: %1$s</string>
+    <string name="pageTranslationDownloadSheetTitle" instruction="Title of the sheet asking to download what&apos;s needed to translate pages in a language on the device">Transferir o pacote de idiomas?</string>
+    <string name="pageTranslationDownloadSheetDescription" instruction="Explains the language pack download; the language is named on the line below">Esta transferência única permite-te traduzir páginas de forma privada no teu dispositivo.</string>
+    <string name="pageTranslationDownloadSheetPageLanguage" instruction="Language of the language pack, shown above its size. Placeholder is the page&apos;s language, e.g. Spanish">Idioma: %1$s</string>
     <string name="pageTranslationDownloadSheetSize" instruction="Placeholder is a file size with its unit, e.g. 23 MB">Tamanho da transferência: %1$s</string>
     <string name="pageTranslationDownloadSheetButton" instruction="Button that downloads the language pack and then translates the current page">Transferir e traduzir</string>
 

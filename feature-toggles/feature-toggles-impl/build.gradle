@@ -23,6 +23,7 @@ plugins {
 apply from: "$rootProject.projectDir/gradle/android-library.gradle"
 
 dependencies {
+    implementation project(':app-build-config-api')
     implementation project(':codegen-annotations')
     implementation project(':common-utils')
     implementation project(":data-store-api")
@@ -37,10 +38,7 @@ dependencies {
     implementation AndroidX.core.ktx
     implementation Google.android.material
     implementation Square.okHttp3.okHttp
-
-    testImplementation project(':app-build-config-api')
     testImplementation project(':common-test')
-    testImplementation project(':data-store-api')
     testImplementation project(':data-store-test')
     testImplementation project(':experiments-api')
     testImplementation project(':feature-toggles-test')

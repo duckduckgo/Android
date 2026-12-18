@@ -34,7 +34,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
-import com.duckduckgo.mobile.android.R as DesignSystemR
 
 @InjectWith(ViewScope::class)
 class TranslationMenuRowView @JvmOverloads constructor(
@@ -55,8 +54,7 @@ class TranslationMenuRowView @JvmOverloads constructor(
     private val menuItem: MenuItemView by lazy {
         MenuItemView(context).apply {
             setSize(MenuItemViewSize.MEDIUM)
-            // Placeholder until the Translate-24 icon can be imported from the internal Icons repository.
-            setIcon(DesignSystemR.drawable.ic_globe_24)
+            setIcon(R.drawable.ic_translate_24)
         }
     }
 

@@ -13,8 +13,8 @@
             android:layout_height="wrap_content"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:paddingHorizontal="40dp"
-            android:paddingVertical="@dimen/keyline_5">
+            android:paddingHorizontal="@dimen/keyline_5"
+            android:paddingVertical="@dimen/keyline_6">
 
             <ImageView
                 android:layout_width="96dp"
@@ -26,18 +26,18 @@
                 android:id="@+id/languagePackSheetTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/keyline_4"
+                android:layout_marginTop="@dimen/keyline_1"
                 android:gravity="center"
-                android:text="@string/pageTranslationDownloadSheetTitleLanguagePack"
+                android:text="@string/pageTranslationDownloadSheetTitle"
                 app:typography="h2" />
 
             <com.duckduckgo.common.ui.view.text.DaxTextView
                 android:id="@+id/languagePackSheetDescription"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/keyline_1"
+                android:layout_marginTop="6dp"
                 android:gravity="center"
-                android:text="@string/pageTranslationDownloadSheetDescriptionThisLanguage"
+                android:text="@string/pageTranslationDownloadSheetDescription"
                 app:textType="secondary"
                 app:typography="body1" />
 
@@ -62,7 +62,7 @@
                 android:id="@+id/languagePackSheetButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/keyline_4"
+                android:layout_marginTop="@dimen/keyline_6"
                 android:text="@string/pageTranslationDownloadSheetButton"
                 app:daxButtonSize="large" />
         </LinearLayout>

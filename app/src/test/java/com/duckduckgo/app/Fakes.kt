@@ -248,6 +248,12 @@ class FakeSettingsDataStore :
             store["singleTabFireDialogShownCount"] = value
         }
 
+    override var fireDialogChatsSubtitleShownCount: Int
+        get() = store["fireDialogChatsSubtitleShownCount"] as Int? ?: 0
+        set(value) {
+            store["fireDialogChatsSubtitleShownCount"] = value
+        }
+
     override var getDesktopBrowserSettingDismissed: Boolean
         get() = store["getDesktopBrowserSettingDismissed"] as Boolean? ?: false
         set(value) {

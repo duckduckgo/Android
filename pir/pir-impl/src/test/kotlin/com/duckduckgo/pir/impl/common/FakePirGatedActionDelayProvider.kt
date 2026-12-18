@@ -18,6 +18,9 @@ package com.duckduckgo.pir.impl.common
 
 class FakePirGatedActionDelayProvider(
     var delayMs: Long = PirJobConstants.DEFAULT_GATED_ACTION_PUSH_DELAY_MS,
+    var optOutFillFormDelayMs: Long = PirJobConstants.OPT_OUT_FILL_FORM_PUSH_DELAY_MS,
 ) : PirGatedActionDelayProvider {
     override suspend fun getGatedActionDelayMs(): Long = delayMs
+
+    override suspend fun getOptOutFillFormDelayMs(): Long = optOutFillFormDelayMs
 }

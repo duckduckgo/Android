@@ -28,17 +28,17 @@
         ]
     },
     "m_page_translation_translate_started": {
-        "description": "The user starts a translation using an installed pack or confirms its download.",
+        "description": "A translation starts: the user starts it using an installed pack or confirms its download, or a page the tab translated is loaded again and translated automatically.",
         "owners": ["0nko"],
-        "triggers": ["user_interaction"],
+        "triggers": ["user_interaction", "page_load"],
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": [
             "appVersion",
             {
                 "key": "entry",
                 "type": "string",
-                "description": "Where the user starts the translation.",
-                "enum": ["banner", "menu", "retry"]
+                "description": "Where the translation starts: the banner, the menu, a retry, or loading again a page the tab translated.",
+                "enum": ["banner", "menu", "retry", "revisit"]
             },
             {
                 "key": "pair",
@@ -388,6 +388,12 @@
         "suffixes": ["daily_count_short", "form_factor"],
         "parameters": [
             "appVersion",
+            {
+                "key": "reason",
+                "type": "string",
+                "description": "Reason the update failed.",
+                "enum": ["storage", "http", "hash", "other"]
+            },
             {
                 "key": "pair",
                 "type": "string",

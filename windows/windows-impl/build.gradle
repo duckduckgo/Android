@@ -28,12 +28,13 @@ android {
 
 dependencies {
     implementation project(':app-build-config-api')
-    implementation project(':browser-api')
     implementation project(':codegen-annotations')
     implementation project(':common-utils')
     implementation project(':design-system')
     implementation project(':di')
+    implementation project(':experiments-api')
     implementation project(':feature-toggles-api')
+    implementation project(':feature-toggles-internal-api')
     implementation project(':macos-api')
     implementation project(':navigation-api')
     implementation project(':privacy-config-api')
